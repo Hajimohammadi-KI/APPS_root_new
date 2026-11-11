@@ -33,7 +33,7 @@ function elementsIn(node: ts.Node): Element[] {
   return elements;
 }
 
-test("a visible update notice stays inside the main column of the two-column Studio grid", () => {
+test("Studio uses the shared navigation and keeps its update notice in the main column", () => {
   const elements = elementsIn(source);
   const page = elements.find(
     (element) =>
@@ -53,8 +53,9 @@ test("a visible update notice stays inside the main column of the two-column Stu
   // The notice normally renders nothing, so initial SSR alone misses the
   // waiting-update case. Inspect the JSX hierarchy with the notice present.
   const gridChildren = page.children.filter(isElement);
-  expect(gridChildren.map(tagName)).toEqual(["aside", "main"]);
-  const main = gridChildren[1];
+  expect(gridChildren.map(tagName)).toEqual(["main"]);
+  expect(elements.filter((element) => tagName(element) === "LearningNavigation")).toHaveLength(0);
+  const main = gridChildren[0];
   if (!main || !ts.isJsxElement(main))
     throw new Error("Studio main is missing");
 

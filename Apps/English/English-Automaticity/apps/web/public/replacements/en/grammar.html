@@ -2208,7 +2208,7 @@
           history.replaceState(null, "", contextUrl);
           window.dispatchEvent(new Event("language-topic-changed"));
           $(".foundations").textContent = current.family;
-          $("#canDoGoal").textContent = unit.transferTest;
+          $("#canDoGoal").textContent = unit.canDoGoal || current.goal;
           $("#ruleIntro").textContent = unit.rule;
           $("#examplesContent").innerHTML =
             `<p><strong>Compare the models:</strong></p><ul>${unit.examples.map((example) => `<li>${escapeHtml(example)}</li>`).join("")}</ul>`;

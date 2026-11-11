@@ -911,8 +911,10 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
   };
 
+  // هدفِ نمایشی از کاتالوگ می‌آید؛ متن تاریخی transferTest و نمره‌ها دست‌نخورده‌اند.
   const deriveGoal = (unit) =>
-    `Ich kann ${unit.title} in verständlichen, eigenen Sätzen passend verwenden.`;
+    unit.canDoGoal ||
+    "Schreibe eine eigene Nachricht mit drei Sätzen zu einer Alltagssituation und überarbeite sie anschließend gezielt.";
 
   const renderCardBody = (items, fallback) => {
     if (Array.isArray(items) && items.length) {

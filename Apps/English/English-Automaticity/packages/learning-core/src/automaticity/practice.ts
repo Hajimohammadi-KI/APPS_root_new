@@ -84,6 +84,12 @@ import {
 } from "./learning-path";
 import { promptTextParts } from "./prompt-text";
 import { disablePracticeControls } from "./practice-controls";
+import { prioritizePracticeResponse } from "./practice-layout";
+import {
+  needsPatternIntroduction,
+  nextIndependentTask,
+  practiceGoal,
+} from "./practice-journey";
 import { LEARNING_TARGET, learningTarget } from "./learning-target";
 import {
   mountSupportLanguageGuide,
@@ -390,7 +396,11 @@ export async function mountPractice(
   const errorBox = element("p", "", "error");
   errorBox.id = "practice-error";
   errorBox.setAttribute("role", "alert");
-  const taskPanel = element("section", undefined, "card task-panel");
+  const taskPanel = element(
+    "section",
+    undefined,
+    "card task-panel learner-first-task",
+  );
   const languageGuideHost = element(
     "div",
     undefined,
@@ -1050,9 +1060,9 @@ export async function mountPractice(
   root.replaceChildren(
     header,
     errorBox,
+    grid,
     notebookPanel,
     focusSection,
-    grid,
     tools,
   );
   if (staffRole)
@@ -1836,13 +1846,14 @@ export async function mountPractice(
     );
     const retirement = unit.retiredTasks?.find((row) => row.taskId === task.id);
     topicSelect.value = unit.id;
+    const lessonTitle = element("h2", unit.title, "worksheet-lesson-title");
     taskPanel.replaceChildren(
       element(
         "p",
         `${unit.level} · ${unit.familyIds.map((family) => GRAMMAR_FAMILIES.find((row) => row[0] === family)?.[en ? 1 : 2] ?? family).join(" · ")}`,
         "eyebrow",
       ),
-      element("h2", unit.title, "worksheet-lesson-title"),
+      lessonTitle,
     );
     if (
       !retirement &&
@@ -1952,7 +1963,7 @@ export async function mountPractice(
     phaseHeader.append(
       element(
         "p",
-        `${f("بخش", "Phase", "Phase")} ${currentPhase} / 3 · ${phaseNames[currentPhase - 1]}`,
+        `${readSupportLanguage(language) === "fa" ? `بخش ${currentPhase} از ۳` : `Phase ${currentPhase} / 3`} · ${phaseNames[currentPhase - 1]}`,
         "worksheet-phase-label",
       ),
       phaseTrack,
@@ -1963,6 +1974,19 @@ export async function mountPractice(
       ),
     );
     taskPanel.append(phaseHeader, languageGuideHost);
+    const lessonGoal = element("details", undefined, "practice-lesson-goal");
+    lessonGoal.append(
+      element(
+        "summary",
+        f(
+          "هدف کاربردی این درس",
+          "A real task for this lesson",
+          "Eine konkrete Aufgabe für diese Lektion",
+        ),
+      ),
+      element("p", practiceGoal(unit)),
+    );
+    taskPanel.append(lessonGoal);
     if (unit.learningCycle && task.modality === "writing") {
       const goals = element("details", undefined, "learning-cycle-goals");
       goals.open = readSupportLanguage(language) === "fa";
@@ -2026,8 +2050,10 @@ export async function mountPractice(
             row.attempt.task.modality === task.modality,
         )
       : undefined;
+    let repairContext: HTMLElement | null = null;
     if (requestedRepair) {
       const context = element("details", undefined, "reference");
+      repairContext = context;
       context.open = true;
       context.append(
         element(
@@ -2329,6 +2355,70 @@ export async function mountPractice(
       for (const example of unit.examples)
         reference.append(element("p", example));
     };
+    const preparationKey = `automaticity:v2:${language}:preparation:${unit.id}`;
+    let prepared = session.exampleSeen || session.solutionRevealed;
+    try {
+      prepared ||= ["example", "ready"].includes(
+        localStorage.getItem(preparationKey) ?? "",
+      );
+    } catch {
+      /* معرفی بدون دسترسی به ذخیره نیز قابل استفاده است. */
+    }
+    const introduction = element(
+      "div",
+      undefined,
+      "practice-preparation toolbar",
+    );
+    introduction.setAttribute(
+      "aria-label",
+      f(
+        "پیش از پاسخ نخست",
+        "Before your first answer",
+        "Vor deiner ersten Antwort",
+      ),
+    );
+    const choosePreparation = (examples: boolean) => {
+      if (examples) {
+        expose("example");
+        showExamples();
+      }
+      try {
+        localStorage.setItem(preparationKey, examples ? "example" : "ready");
+      } catch {
+        /* ذخیرهٔ این انتخاب اختیاری است؛ پاسخ دست‌نخورده می‌ماند. */
+      }
+      introduction.hidden = true;
+      if (examples) reference.scrollIntoView({ block: "nearest" });
+      else answer.focus();
+    };
+    if (
+      needsPatternIntroduction({
+        hasAttempt: ledger().attempts.some(
+          (row) => row.attempt.task.constructionId === unit.id,
+        ),
+        draft: session.draft,
+        submitted: !!session.submittedId,
+        prepared,
+      })
+    )
+      introduction.append(
+        button(
+          f(
+            "اول الگو و مثال را ببینم",
+            "Show the pattern first",
+            "Zuerst Muster und Beispiel ansehen",
+          ),
+          () => choosePreparation(true),
+        ),
+        button(
+          f(
+            "الگو را بلدم؛ پاسخ می‌دهم",
+            "I know the pattern — try now",
+            "Ich kenne das Muster – selbst versuchen",
+          ),
+          () => choosePreparation(false),
+        ),
+      );
     const showHint = () => {
       reference.replaceChildren(
         referenceLabel(),
@@ -2798,12 +2888,61 @@ export async function mountPractice(
           }
         });
     };
+    const independentNext = element(
+      "section",
+      undefined,
+      "practice-independent-next",
+    );
+    independentNext.hidden = true;
     taskPanel.append(form, feedback);
     if (session.submittedId) {
       const saved = ledger().attempts.find(
         (row) => row.attempt.id === session.submittedId,
       );
       if (saved) observeResponse(saved.attempt);
+      if (saved?.assessment?.verdict === "pass" && isCheckedTask(task)) {
+        const use = independentNext;
+        use.hidden = false;
+        use.append(
+          element(
+            "h3",
+            f(
+              "حالا خودت به کار ببر",
+              "Now use it yourself",
+              "Jetzt selbst anwenden",
+            ),
+          ),
+          element(
+            "p",
+            f(
+              "یک پاسخ شخصی بساز. پاسخ آزاد بدون داوری معتبر نمرهٔ تسلط ندارد؛ متن یا ضبطت ذخیره می‌شود.",
+              "Create a personal response. Free writing and speaking are saved for review, not scored as mastery.",
+              "Formuliere eine eigene Antwort. Freies Schreiben und Sprechen wird zur Prüfung gespeichert, nicht als Beherrschung bewertet.",
+            ),
+          ),
+        );
+        for (const modality of ["writing", "speaking"] as const) {
+          const independent = nextIndependentTask(unit, task.id, modality);
+          if (independent)
+            use.append(
+              button(
+                modality === "writing"
+                  ? f(
+                      "در موقعیت تازه بنویس",
+                      "Write in a new situation",
+                      "In einer neuen Situation schreiben",
+                    )
+                  : f(
+                      "با صدای خودت بگو",
+                      "Say it in your own words",
+                      "Mit eigenen Worten sprechen",
+                    ),
+                () => fresh(independent),
+                modality === "writing" ? "primary" : "",
+              ),
+            );
+        }
+      }
       showAssessmentFeedback(
         feedback,
         saved?.assessment?.feedback ??
@@ -3200,6 +3339,19 @@ export async function mountPractice(
       taskPanel.append(
         button(t("Next task", "Nächste Aufgabe"), () => fresh(next)),
       );
+    // اول سؤال و پاسخ؛ راهنما، دفتر مسیر و گزینه‌ها پس از اقدام اصلی می‌آیند.
+    prioritizePracticeResponse(taskPanel, [
+      lessonTitle,
+      introduction,
+      promptHeading,
+      prompt,
+      ...(repairContext ? [repairContext] : []),
+      form,
+      feedback,
+      independentNext,
+      help,
+      reference,
+    ]);
   }
   document.addEventListener("visibilitychange", () => {
     timer?.visibility(!document.hidden);

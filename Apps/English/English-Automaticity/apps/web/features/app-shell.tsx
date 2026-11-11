@@ -1,4 +1,5 @@
 "use client";
+import { PersianRouteHelp } from "@/components/persian-route-help";
 import { AutomaticityEvidenceSummary } from "./components/automaticity-evidence-summary";
 
 import * as React from "react";
@@ -454,27 +455,7 @@ export function AppShell({ screen = "home" }: { screen?: ScreenId }) {
               />
             </section>
           ) : null}
-          {persianGuide ? (
-            <section
-              className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-right leading-7"
-              lang="fa"
-              dir="rtl"
-              aria-label="راهنمای فارسی این صفحه"
-            >
-              <h2 className="mb-2 font-bold">{persianGuide.title}</h2>
-              <ol className="list-decimal space-y-1 ps-6">
-                {persianGuide.steps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-              <a
-                className="mt-3 inline-block font-semibold underline"
-                href={persianGuide.next.href}
-              >
-                {persianGuide.next.label} ←
-              </a>
-            </section>
-          ) : null}
+          {persianGuide ? <PersianRouteHelp guide={persianGuide} /> : null}
           {screen === "errors" && (
             <Disclosure summary="Saved responses & learning evidence">
               <AutomaticityEvidenceSummary />

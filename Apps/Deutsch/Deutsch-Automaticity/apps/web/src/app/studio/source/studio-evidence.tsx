@@ -77,7 +77,7 @@ export function SessionEvidence({
           </div>
           <StaffOnly>
             <div className="coach-tip">
-              <b>☼ Evidence rule</b>
+              <b>☼ Bewertungsgrundlage</b>
               <p>
                 Keine Bewertung wird angezeigt, wenn der echte Anbieter nicht
                 geantwortet hat.
@@ -168,7 +168,7 @@ export function StudioFooter({
     <footer>
       <div className="turns">
         <b>
-          {attempts} {attempts === 1 ? "attempt" : "attempts"}
+          {attempts} {attempts === 1 ? "Versuch" : "Versuche"}
         </b>
         <span>
           {evaluation ? "●" : "○"} {audioUrl ? "●" : "○"} {savedId ? "●" : "○"}
@@ -188,8 +188,8 @@ export function StudioFooter({
       <button className="continue" onClick={onContinue}>
         {active === 6
           ? savedId
-            ? "Session saved ✓"
-            : "Save session"
+            ? "Sitzung gespeichert ✓"
+            : "Sitzung speichern"
           : "Weiter →"}
       </button>
     </footer>

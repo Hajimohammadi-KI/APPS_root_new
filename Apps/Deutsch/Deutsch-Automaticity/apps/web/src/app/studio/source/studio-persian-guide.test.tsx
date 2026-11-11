@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CoachCard, StepPicker } from "./studio-cards";
-import { conversationTopics } from "./conversation-data";
+import { CoachCard, RecordCard, StepPicker } from "./studio-cards";
+import { conversationTopics, copy } from "./conversation-data";
+import { StudioFooter } from "./studio-evidence";
 
 test("a German conversation question has visible Persian steps", () => {
   const topic = conversationTopics[0];
@@ -12,6 +13,46 @@ test("a German conversation question has visible Persian steps", () => {
   expect(html).toContain("این گفت‌وگو را چگونه انجام دهم؟");
   expect(html).toContain('dir="rtl"');
   expect(html).toContain(topic.task);
+});
+
+test("German recorder actions and recording states use German labels", () => {
+  for (const state of ["idle", "recording", "paused"] as const) {
+    const html = renderToStaticMarkup(
+      <RecordCard
+        text={copy.de}
+        recordingState={state}
+        audioUrl="blob:test-recording"
+        seconds={12}
+        maxSeconds={120}
+        message={null}
+        voiceRecoveryAvailable={false}
+        transcript=""
+        interimTranscript=""
+        evaluating={false}
+        audioRef={{ current: null }}
+        transcriptRef={{ current: null }}
+        onContinueTyping={() => {}}
+        onReplay={() => {}}
+        onRecord={() => {}}
+        onPauseOrResume={() => {}}
+        onStop={() => {}}
+        onEvaluate={() => {}}
+        consentNeeded={false}
+        onAllowOnline={() => {}}
+        onTranscriptChange={() => {}}
+      />,
+    );
+    expect(html).toContain("Abspielen");
+    expect(html).toContain("Aufnehmen");
+    expect(html).toContain("Stoppen");
+    expect(html).toContain('aria-label="Aufgezeichnete Antwort"');
+    expect(html).not.toMatch(/\b(?:Replay|Record|Resume|Paused|Listening)\b/);
+    if (state === "recording") expect(html).toContain("Aufnahme läuft");
+    if (state === "paused") {
+      expect(html).toContain("Pausiert");
+      expect(html).toContain("Fortsetzen");
+    }
+  }
 });
 
 test("the seven studio steps have clear Persian action labels", () => {
@@ -33,4 +74,38 @@ test("the seven studio steps have clear Persian action labels", () => {
   );
   expect(html).toContain("پاسخ بده");
   expect(html).toContain("ذخیره کن");
+});
+
+test("German studio step accessibility stays in the product language", () => {
+  const steps = renderToStaticMarkup(
+    <StepPicker
+      stepLabels={["Hören", "Antwort"]}
+      active={1}
+      onSelect={() => {}}
+      supportLanguage="de"
+    />,
+  );
+  expect(steps).toContain('aria-label="Übungsschritte"');
+});
+
+test("German studio footer actions and counters stay in the product language", () => {
+  for (const savedId of [null, "saved-response"]) {
+    const footer = renderToStaticMarkup(
+      <StudioFooter
+        attempts={2}
+        evaluation={null}
+        audioUrl={null}
+        savedId={savedId}
+        goal="Ziel"
+        active={6}
+        onSave={() => {}}
+        onContinue={() => {}}
+      />,
+    );
+    expect(footer).toContain("2 Versuche");
+    expect(footer).toContain(
+      savedId ? "Sitzung gespeichert" : "Sitzung speichern",
+    );
+    expect(footer).not.toMatch(/\b(?:attempts|Session|session)\b/);
+  }
 });

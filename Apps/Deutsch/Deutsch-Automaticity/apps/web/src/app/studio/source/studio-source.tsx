@@ -41,7 +41,7 @@ const path = "Komplettes Deutsch";
 const stepLabels = [
   "Hören",
   "Antwort",
-  "Replay",
+  "Wieder anhören",
   "Prüfen",
   "Korrigieren",
   "Verbessern",

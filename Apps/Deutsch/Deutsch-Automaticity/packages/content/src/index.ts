@@ -47,6 +47,7 @@ import {
 } from "./explanations";
 import { repairGermanGrammarLinks } from "./resource-links";
 import { supplementalGrammarUnits } from "./grammar-supplement";
+import { grammarCanDoGoal } from "./grammar-can-do";
 export {
   FERTIGKEITEN,
   cefrCurriculum,
@@ -457,6 +458,7 @@ export const grammarUnits: readonly GrammarUnit[] = [
 export const browserGrammarCatalog = grammarUnits.map((unit) => ({
   level: unit.level,
   title: unit.title,
+  canDoGoal: grammarCanDoGoal(unit),
   contentType: unit.contentType,
   rule: unit.rule,
   explanation: unit.explanation,

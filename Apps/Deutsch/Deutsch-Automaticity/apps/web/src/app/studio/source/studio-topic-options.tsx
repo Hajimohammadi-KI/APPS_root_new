@@ -110,7 +110,7 @@ export function TopicOptions({
           </label>
         </div>
       </section>
-      <section className="mode-cards" aria-label="Practice mode">
+      <section className="mode-cards" aria-label="Übungsart">
         {modeCards.map(([mode, icon, title, description], index) => (
           <button
             disabled={disabled}

@@ -48,7 +48,7 @@ export function assessControlledTask(
     },
     evaluator: {
       id: "controlled-answer",
-      version: "1.0.0",
+      version: "1.1.0",
       kind: "rule",
       scopeApproved: false,
       reviewId: null,

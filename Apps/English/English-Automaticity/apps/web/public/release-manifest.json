@@ -1,8 +1,8 @@
 {
-  "publishedAt": "2026-11-06",
+  "publishedAt": "2026-11-11",
   "version": "27.4.15",
-  "webRelease": "2026.11.06.6",
+  "webRelease": "2026.11.11.1",
   "changes": [
-    "Native-language staff interface. Owner-chosen email/password accounts with private persistent storage, owner-only in-app and local account management, and no learner notebook counters."
+    "One navigation menu, question-first practice, optional pattern introduction, personal writing/speaking follow-up, clearer incomplete-answer feedback and compact Persian guidance."
   ]
 }

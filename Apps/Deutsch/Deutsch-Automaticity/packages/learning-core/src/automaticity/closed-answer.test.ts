@@ -9,6 +9,49 @@ const labTask = (prompt: string, ...acceptedAnswers: string[]) => ({
   terminalFullStop: true,
 });
 
+test("a one-word gap answer asks for the complete sentence without a misleading list of missing words", () => {
+  for (const [language, prompt, answer, fragment] of [
+    [
+      "en",
+      "Complete and write the full sentence: I ___ ready. (be)",
+      "I am ready.",
+      "am",
+    ],
+    [
+      "de",
+      "Ergänze und schreibe den ganzen Satz: Ich ___ bereit. (sein)",
+      "Ich bin bereit.",
+      "bin",
+    ],
+  ] as const) {
+    expect(
+      checkClosedAnswer(labTask(prompt, answer), fragment, language),
+    ).toMatchObject({
+      verdict: "not_assessed",
+      reason: "incomplete",
+      spans: [],
+    });
+  }
+});
+
+test("bare be cannot pass or remain unexplained in an explicitly present-tense am/is/are gap", () => {
+  const task = labTask(
+    "Complete with am, is or are. Write the full sentence: I ___ ready for the lesson.",
+    "I am ready for the lesson.",
+  );
+  expect(
+    checkClosedAnswer(task, "I be ready for the lesson.", "en"),
+  ).toMatchObject({ verdict: "needs_repair", reason: "agreement" });
+  // A different context never inherits this bounded present-tense decision.
+  expect(
+    checkClosedAnswer(
+      { ...task, prompt: "Complete: It is essential that I ___ ready." },
+      "I be ready for the lesson.",
+      "en",
+    ).verdict,
+  ).toBe("not_assessed");
+});
+
 test("a Lab prompt names its response kind as the learning path does", () => {
   expect(closedResponseKind("Complete the sentence: I ___ here.")).toBe(
     "cloze",

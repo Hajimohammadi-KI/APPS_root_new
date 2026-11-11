@@ -197,6 +197,40 @@
   position: relative;
   padding-top: 64px !important;
 }
+/* در مسیر تمرین، سؤال و ورودی پیش از تزئینات و راهنما دیده می‌شوند. */
+#practice-root > .practice-header {
+  padding: 0 0 10px;
+}
+#practice-root > .practice-header h1 {
+  font-size: 1.2rem !important;
+  line-height: 1.3;
+  margin-bottom: 4px;
+}
+#practice-root > .practice-header p {
+  display: none;
+}
+#practice-root .learner-first-task {
+  padding-top: 18px !important;
+}
+#practice-root .learner-first-task > :is(.ws-tab, .ws-icon) {
+  display: none;
+}
+#practice-root .learner-first-task .worksheet-lesson-title {
+  padding-inline-start: 0;
+  font-size: 1.15rem !important;
+  line-height: 1.35;
+  margin: 0 0 8px;
+}
+#practice-root .learner-first-task .worksheet-prompt-icon {
+  display: none;
+}
+#practice-root .learner-first-task .task-prompt {
+  padding: 12px;
+  margin-bottom: 12px;
+}
+#practice-root .learner-first-task textarea {
+  min-height: 100px;
+}
 .task-panel > .ws-tab {
   font-size: 0.95rem;
 }

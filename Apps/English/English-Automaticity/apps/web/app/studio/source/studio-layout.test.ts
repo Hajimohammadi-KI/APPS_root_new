@@ -54,7 +54,9 @@ test("Studio uses the shared navigation and keeps its update notice in the main 
   // waiting-update case. Inspect the JSX hierarchy with the notice present.
   const gridChildren = page.children.filter(isElement);
   expect(gridChildren.map(tagName)).toEqual(["main"]);
-  expect(elements.filter((element) => tagName(element) === "LearningNavigation")).toHaveLength(0);
+  expect(
+    elements.filter((element) => tagName(element) === "LearningNavigation"),
+  ).toHaveLength(0);
   const main = gridChildren[0];
   if (!main || !ts.isJsxElement(main))
     throw new Error("Studio main is missing");

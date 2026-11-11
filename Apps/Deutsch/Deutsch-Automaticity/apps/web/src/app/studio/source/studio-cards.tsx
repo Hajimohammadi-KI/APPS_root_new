@@ -90,7 +90,7 @@ export function StepPicker({
       </summary>
       <div
         className="steps"
-        aria-label={persian ? "گام‌های تمرین" : "Practice steps"}
+        aria-label={persian ? "گام‌های تمرین" : "Übungsschritte"}
       >
         {labels.map((step, index) => (
           <button
@@ -224,9 +224,9 @@ export function RecordCard({
         </strong>
         <span className="ready">
           {recordingState === "paused"
-            ? "Paused"
+            ? "Pausiert"
             : recordingState === "recording"
-              ? "Listening"
+              ? "Aufnahme läuft"
               : text.ready}
         </span>
         <div
@@ -257,24 +257,24 @@ export function RecordCard({
             className="audio-player"
             src={audioUrl}
             controls
-            aria-label="Recorded answer"
+            aria-label="Aufgezeichnete Antwort"
           />
         )}
         <div className="record-controls">
           <button onClick={onReplay} disabled={!audioUrl}>
-            ♧ Replay
+            ♧ Abspielen
           </button>
           <button onClick={onRecord} disabled={recordingState !== "idle"}>
-            <em /> Record
+            <em /> Aufnehmen
           </button>
           <button
             onClick={onPauseOrResume}
             disabled={recordingState === "idle"}
           >
-            Ⅱ {recordingState === "paused" ? "Resume" : "Pause"}
+            Ⅱ {recordingState === "paused" ? "Fortsetzen" : "Pause"}
           </button>
           <button onClick={onStop} disabled={recordingState === "idle"}>
-            ■ Stop
+            ■ Stoppen
           </button>
           <button
             className="primary"

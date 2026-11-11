@@ -1,8 +1,8 @@
 {
-  "publishedAt": "2026-11-06",
+  "publishedAt": "2026-11-11",
   "version": "20.9.13",
-  "webRelease": "2026.11.06.6",
+  "webRelease": "2026.11.11.1",
   "changes": [
-    "Native-language staff interface. Owner-chosen email/password accounts with private persistent storage, owner-only in-app and local account management, and no learner notebook counters."
+    "Eine Navigation, Aufgaben zuerst, Einstieg mit Musterbeispiel, eigene Schreib- und Sprechaufgaben, verständliche Rückmeldung und kompakte persische Hilfe."
   ]
 }

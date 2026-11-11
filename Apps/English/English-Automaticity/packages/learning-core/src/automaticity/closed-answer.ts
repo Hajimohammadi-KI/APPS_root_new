@@ -8,6 +8,8 @@ import type { PracticeTask } from "./curriculum";
 import { correctionSource, optionDistractors } from "./curriculum-audit";
 
 export type ClosedAnswerReason =
+  | "incomplete"
+  | "agreement"
   | "accepted"
   | "rejected"
   | "unchanged"
@@ -125,6 +127,34 @@ export function checkClosedAnswer(
         : "Diese Antwort entspricht einer zulässigen Form der kontrollierten Aufgabe. Verwende das Muster nun mit eigenen Worten.",
       spans: [],
     };
+  // در جای خالیِ جمله، واژهٔ تنها هنوز پاسخ کامل نیست؛ آن را غلط نمی‌نامیم.
+  if (
+    task.responseKind === "cloze" &&
+    task.acceptedAnswers.length > 0 &&
+    /^[\p{L}’'-]+[.!?]?$/u.test(value) &&
+    task.acceptedAnswers.every(
+      (answer) => plain(answer).split(/\s+/u).length > 1,
+    )
+  )
+    return {
+      verdict: "not_assessed",
+      reason: "incomplete",
+      spans: [],
+      feedback: english
+        ? "Write the full sentence, including the word you chose for the gap. Your short response is saved without a score."
+        : "Schreibe den vollständigen Satz mit dem eingesetzten Wort. Deine kurze Antwort ist ohne Bewertung gespeichert.",
+    };
+  // فقط قاب صریح am/is/are با I am و واژه‌های ثابتِ عیناً یکسان؛ تعمیم به وجه التزامی ممنوع است.
+  const bareBe =
+    english &&
+    task.modality === "writing" &&
+    task.responseKind === "cloze" &&
+    /^Complete with am, is or are\./u.test(task.prompt) &&
+    task.acceptedAnswers.some(
+      (answer) =>
+        /^I am\b/u.test(plain(answer)) &&
+        plain(answer).replace(/^I am\b/u, "I be") === value,
+    );
   const rejected = task.rejectedAnswers?.find(
     (row) => plain(row.answer) === value,
   );
@@ -150,47 +180,49 @@ export function checkClosedAnswer(
     ClosedAnswerCheck["verdict"],
     ClosedAnswerReason,
     string,
-  ] = rejected
-    ? [
-        "needs_repair",
-        "rejected",
-        english
-          ? `This form was reviewed and is not correct here. ${rejected.explanation}`
-          : `Diese Form wurde geprüft und ist hier nicht richtig. ${rejected.explanation}`,
-      ]
-    : unchanged
+  ] = bareBe
+    ? ["needs_repair", "agreement", "Use am with I in this present-tense task."]
+    : rejected
       ? [
           "needs_repair",
-          "unchanged",
+          "rejected",
           english
-            ? "This is still the sentence to correct. Change the part the instruction names and write the full sentence."
-            : "Das ist noch der Satz, der korrigiert werden soll. Ändere die genannte Stelle und schreibe den ganzen Satz.",
+            ? `This form was reviewed and is not correct here. ${rejected.explanation}`
+            : `Diese Form wurde geprüft und ist hier nicht richtig. ${rejected.explanation}`,
         ]
-      : option
+      : unchanged
         ? [
             "needs_repair",
-            "option",
+            "unchanged",
             english
-              ? "This is one of the given options, but not the one that fits here."
-              : "Das ist eine der angegebenen Möglichkeiten, aber nicht die passende.",
+              ? "This is still the sentence to correct. Change the part the instruction names and write the full sentence."
+              : "Das ist noch der Satz, der korrigiert werden soll. Ändere die genannte Stelle und schreibe den ganzen Satz.",
           ]
-        : caseOnly
+        : option
           ? [
               "needs_repair",
-              "case",
+              "option",
               english
-                ? "Check the capitalization, including sentence starts and names."
-                : "Prüfe die Groß- und Kleinschreibung, besonders am Satzanfang und bei Nomen.",
+                ? "This is one of the given options, but not the one that fits here."
+                : "Das ist eine der angegebenen Möglichkeiten, aber nicht die passende.",
             ]
-          : punctuation
+          : caseOnly
             ? [
                 "needs_repair",
-                "punctuation",
+                "case",
                 english
-                  ? "Check the punctuation: the words match, but a mark differs from the stored answer."
-                  : "Prüfe die Zeichensetzung: Die Wörter stimmen, aber ein Satzzeichen weicht von der gespeicherten Lösung ab.",
+                  ? "Check the capitalization, including sentence starts and names."
+                  : "Prüfe die Groß- und Kleinschreibung, besonders am Satzanfang und bei Nomen.",
               ]
-            : ["not_assessed", "unmatched", ""];
+            : punctuation
+              ? [
+                  "needs_repair",
+                  "punctuation",
+                  english
+                    ? "Check the punctuation: the words match, but a mark differs from the stored answer."
+                    : "Prüfe die Zeichensetzung: Die Wörter stimmen, aber ein Satzzeichen weicht von der gespeicherten Lösung ab.",
+                ]
+              : ["not_assessed", "unmatched", ""];
   if (!task.acceptedAnswers.length)
     return { verdict, reason, feedback, spans: [] };
   // The token edits to the nearest stored form: an unscored answer gets one

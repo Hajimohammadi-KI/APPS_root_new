@@ -4,7 +4,7 @@ import {
   type WaveformDescription,
   type RecognitionEvidence,
 } from "@automaticity/learning-core/speech";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   appendEvidenceInvalidationToStorage,
   appendLearningEvidenceBundleToStorage,
@@ -18,6 +18,10 @@ import {
   type StudioLanguage,
 } from "./conversation-data";
 import { saveConversationSession } from "./conversation-storage";
+import {
+  readConversationDraft,
+  saveConversationDraft,
+} from "./conversation-draft";
 import {
   countWords,
   type EvaluationResponse,
@@ -96,6 +100,7 @@ export function useStudioRecorder({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const attemptIdRef = useRef<string | null>(null);
   const savedEvidenceIdRef = useRef<string | null>(null);
+  const draftScopeRef = useRef({ language, topicId: selected.id });
 
   const wordCount = countWords(transcript);
   const wordsPerMinute =
@@ -140,7 +145,7 @@ export function useStudioRecorder({
     [audioUrl],
   );
 
-  function resetSession(clearBaseline = true) {
+  const resetSession = useCallback((clearBaseline = true) => {
     transcriptEditedRef.current = false;
     recognitionSessionRef.current.reset();
     setRecognitionEvidence(null);
@@ -158,9 +163,46 @@ export function useStudioRecorder({
     setHasAudioBlob(false);
     setAudioUrl(null);
     window.speechSynthesis?.cancel();
+  }, []);
+
+  // پیش‌نویس فقط متن است؛ وضعیت ضبط، نمره و تأیید صوت بازیابی نمی‌شوند.
+  useEffect(() => {
+    resetSession();
+    draftScopeRef.current = { language, topicId: selected.id };
+    let draft = null;
+    try {
+      draft = readConversationDraft(language, selected.id, window.localStorage);
+    } catch {
+      /* storage can be blocked */
+    }
+    if (!draft) return;
+    transcriptEditedRef.current = true;
+    recognitionSessionRef.current.setManualText(draft.transcript);
+    setTranscript(draft.transcript);
+  }, [language, selected.id, resetSession]);
+
+  function persistTranscriptDraft(value: string) {
+    const scope = draftScopeRef.current;
+    let saved = false;
+    try {
+      saved = saveConversationDraft(
+        scope.language,
+        scope.topicId,
+        value,
+        false,
+        window.localStorage,
+      );
+    } catch {
+      /* storage can be blocked */
+    }
+    if (!saved)
+      setMessage(
+        "Dein Entwurf konnte auf diesem Gerät nicht gespeichert werden. Lass diesen Tab geöffnet und kopiere deinen Text, bevor du ihn verlässt.",
+      );
   }
 
   function editTranscript(value: string) {
+    persistTranscriptDraft(value);
     transcriptEditedRef.current = true;
     recognitionSessionRef.current.setManualText(value);
     setRecognitionEvidence(null);
@@ -259,7 +301,9 @@ export function useStudioRecorder({
         onRecorded();
       };
 
-      setTranscript("");
+      // متنِ صریح کاربر با شروع یا نتیجهٔ دیررس تشخیص گفتار جایگزین نمی‌شود.
+      const keepManualTranscript = transcriptEditedRef.current;
+      if (!keepManualTranscript) setTranscript("");
       setInterimTranscript("");
       setEvaluation(null);
       if (!keepBaseline) setBaseline(null);
@@ -267,10 +311,9 @@ export function useStudioRecorder({
       setSeconds(0);
       setAudioUrl(null);
 
-      transcriptEditedRef.current = false;
-      recognitionSessionRef.current.reset();
+      if (!keepManualTranscript) recognitionSessionRef.current.reset();
       setRecognitionEvidence(null);
-      if (!startSpeechRecognition()) {
+      if (!keepManualTranscript && !startSpeechRecognition()) {
         setMessage(
           "Audio wird aufgenommen, aber Live-Transkription ist nicht verfügbar. Du kannst das Transkript manuell eingeben.",
         );

@@ -109,3 +109,36 @@ test("German studio footer actions and counters stay in the product language", (
     expect(footer).not.toMatch(/\b(?:attempts|Session|session)\b/);
   }
 });
+
+test("Persian studio progress uses an unambiguous RTL phrase and keeps product-language progress", () => {
+  const labels = [
+    "Listen",
+    "Answer",
+    "Replay",
+    "Check",
+    "Correct",
+    "Improve",
+    "Save",
+  ];
+  const persian = renderToStaticMarkup(
+    <StepPicker
+      stepLabels={labels}
+      active={1}
+      onSelect={() => {}}
+      supportLanguage="fa"
+    />,
+  );
+  expect(persian).toContain("گام 2 از 7");
+  expect(persian).not.toContain("گام 2 / 7");
+  expect(persian).toContain('aria-label="گام‌های تمرین"');
+  const localized = renderToStaticMarkup(
+    <StepPicker
+      stepLabels={labels}
+      active={1}
+      onSelect={() => {}}
+      supportLanguage="de"
+    />,
+  );
+  expect(localized).toContain("Schritt 2 / 7");
+  expect(localized).toContain("Answer");
+});

@@ -105,6 +105,7 @@ try {
                 const style = getComputedStyle(node),
                   box = node.getBoundingClientRect();
                 return (
+                  node.querySelector('a[href="/"]') !== null &&
                   style.display !== "none" &&
                   style.visibility !== "hidden" &&
                   box.width > 100 &&
@@ -128,6 +129,18 @@ try {
           await expect(
             page.getByRole("button", { name: /^\s*Record\s*$/, exact: false }),
           ).toHaveCount(0);
+        }
+        if (exercise) {
+          const transcript = page.getByRole("textbox", {
+            name: language === "en" ? "Your transcript" : "Dein Transkript",
+            exact: true,
+          });
+          const studioDraft = `Keep this ${language} Studio draft exactly.`;
+          await transcript.fill(studioDraft);
+          await page.goto(base, { waitUntil: "networkidle" });
+          await page.goto(`${base}/studio`, { waitUntil: "networkidle" });
+          await page.reload({ waitUntil: "networkidle" });
+          await expect(transcript).toHaveValue(studioDraft);
         }
         await page.goto(base, { waitUntil: "networkidle" });
         const guide = page.locator("[data-persian-route-guide]");

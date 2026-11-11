@@ -3,6 +3,7 @@
   "version": "20.9.13",
   "webRelease": "2026.11.11.1",
   "changes": [
-    "Eine Navigation, Aufgaben zuerst, Einstieg mit Musterbeispiel, eigene Schreib- und Sprechaufgaben, verständliche Rückmeldung und kompakte persische Hilfe."
+    "Eine Navigation, Aufgaben zuerst, Einstieg mit Musterbeispiel, eigene Schreib- und Sprechaufgaben, verständliche Rückmeldung und kompakte persische Hilfe.",
+    "Textentwürfe im Studio bleiben bei Seitenwechsel und Neuladen erhalten. Lerndaten und der bestehende geschützte Zugang bleiben erhalten."
   ]
 }

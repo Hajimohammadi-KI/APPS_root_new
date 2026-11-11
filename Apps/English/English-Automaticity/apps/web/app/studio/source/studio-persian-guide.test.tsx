@@ -40,3 +40,36 @@ test("the seven English studio steps have clear Persian action labels", () => {
   expect(html).toContain("پاسخ بده");
   expect(html).toContain("ذخیره کن");
 });
+
+test("Persian studio progress uses an unambiguous RTL phrase and keeps product-language progress", () => {
+  const labels = [
+    "Listen",
+    "Answer",
+    "Replay",
+    "Check",
+    "Correct",
+    "Improve",
+    "Save",
+  ];
+  const persian = renderToStaticMarkup(
+    <StepPicker
+      stepLabels={labels}
+      active={1}
+      onSelect={() => {}}
+      supportLanguage="fa"
+    />,
+  );
+  expect(persian).toContain("گام 2 از 7");
+  expect(persian).not.toContain("گام 2 / 7");
+  expect(persian).toContain('aria-label="گام‌های تمرین"');
+  const localized = renderToStaticMarkup(
+    <StepPicker
+      stepLabels={labels}
+      active={1}
+      onSelect={() => {}}
+      supportLanguage="en"
+    />,
+  );
+  expect(localized).toContain("Step 2 / 7");
+  expect(localized).toContain("Answer");
+});

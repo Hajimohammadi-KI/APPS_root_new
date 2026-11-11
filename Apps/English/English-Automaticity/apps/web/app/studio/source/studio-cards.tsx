@@ -111,8 +111,10 @@ export function StepPicker({
       dir={persian ? "rtl" : "ltr"}
     >
       <summary>
-        {persian ? "گام" : "Step"} {active + 1} / {stepLabels.length} ·{" "}
-        {labels[active]}
+        {persian
+          ? `گام ${active + 1} از ${labels.length}`
+          : `Step ${active + 1} / ${stepLabels.length}`}{" "}
+        · {labels[active]}
       </summary>
       <div
         className="steps"

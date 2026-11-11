@@ -3,7 +3,7 @@ import {
   describeRecording,
   type WaveformDescription,
 } from "@automaticity/learning-core/speech";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   appendEvidenceInvalidationToStorage,
   appendLearningEvidenceBundleToStorage,
@@ -15,6 +15,10 @@ import {
   type StudioLanguage,
 } from "./conversation-data";
 import { saveConversationSession } from "./conversation-storage";
+import {
+  readConversationDraft,
+  saveConversationDraft,
+} from "./conversation-draft";
 import {
   mayApplyTranscriptionDraft,
   prepareLocalTranscriptionSamples,
@@ -106,6 +110,7 @@ export function useStudioRecorder({
   const transcriptionRequestRef = useRef(0);
   const transcriptionWorkerRef = useRef<Worker | null>(null);
   const transcriptionTimerRef = useRef<number | null>(null);
+  const draftScopeRef = useRef({ language, topicId: selected.id });
 
   const wordCount = countWords(transcript);
   const wordsPerMinute =
@@ -138,7 +143,7 @@ export function useStudioRecorder({
     [],
   );
 
-  function cancelLocalTranscription() {
+  const cancelLocalTranscription = useCallback(() => {
     transcriptionRequestRef.current += 1;
     transcriptionWorkerRef.current?.terminate();
     transcriptionWorkerRef.current = null;
@@ -147,7 +152,7 @@ export function useStudioRecorder({
       transcriptionTimerRef.current = null;
     }
     setTranscriptionStatus("idle");
-  }
+  }, []);
 
   async function transcribeRecording(blob: Blob, generation: number) {
     if (language !== "en" || !blob.size) return;
@@ -289,42 +294,87 @@ export function useStudioRecorder({
     [audioUrl],
   );
 
-  function resetSession(clearBaseline = true) {
-    captureGenerationRef.current += 1;
-    cancelLocalTranscription();
+  const resetSession = useCallback(
+    (clearBaseline = true) => {
+      captureGenerationRef.current += 1;
+      cancelLocalTranscription();
+      manualRevisionRef.current += 1;
+      confirmedTranscriptRef.current = "";
+      setDraftTranscript("");
+      setDraftPending(false);
+      setTranscriptReviewRequired(false);
+      evaluationRequestRef.current += 1;
+      setEvaluating(false);
+      startBusyRef.current = false;
+      setStarting(false);
+      setRecordingVersion((current) => current + 1);
+      const recorder = recorderRef.current;
+      if (recorder && recorder.state !== "inactive") recorder.stop();
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      setRecordingState("idle");
+      setWaveform(null);
+      setTranscript("");
+      setInterimTranscript("");
+      setEvaluation(null);
+      setConsentNeeded(false);
+      if (clearBaseline) setBaseline(null);
+      setSavedId(null);
+      setSeconds(0);
+      setMessage(null);
+      audioBlobRef.current = null;
+      setAudioBlob(null);
+      attemptIdRef.current = null;
+      savedEvidenceIdRef.current = null;
+      setHasAudioBlob(false);
+      setAudioUrl(null);
+      window.speechSynthesis?.cancel();
+    },
+    [cancelLocalTranscription],
+  );
+
+  // هر موضوع پیش‌نویس جدا دارد؛ بازیابی متن، ضبط یا تأیید صوت قبلی را زنده نمی‌کند.
+  useEffect(() => {
+    resetSession();
+    draftScopeRef.current = { language, topicId: selected.id };
+    let draft = null;
+    try {
+      draft = readConversationDraft(language, selected.id, window.localStorage);
+    } catch {
+      /* storage can be blocked */
+    }
+    if (!draft) return;
     manualRevisionRef.current += 1;
-    confirmedTranscriptRef.current = "";
-    setDraftTranscript("");
-    setDraftPending(false);
-    setTranscriptReviewRequired(false);
-    evaluationRequestRef.current += 1;
-    setEvaluating(false);
-    startBusyRef.current = false;
-    setStarting(false);
-    setRecordingVersion((current) => current + 1);
-    const recorder = recorderRef.current;
-    if (recorder && recorder.state !== "inactive") recorder.stop();
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    setRecordingState("idle");
-    setWaveform(null);
-    setTranscript("");
-    setInterimTranscript("");
-    setEvaluation(null);
-    setConsentNeeded(false);
-    if (clearBaseline) setBaseline(null);
-    setSavedId(null);
-    setSeconds(0);
-    setMessage(null);
-    audioBlobRef.current = null;
-    setAudioBlob(null);
-    attemptIdRef.current = null;
-    savedEvidenceIdRef.current = null;
-    setHasAudioBlob(false);
-    setAudioUrl(null);
-    window.speechSynthesis?.cancel();
+    if (draft.reviewRequired) {
+      setDraftTranscript(draft.transcript);
+      setDraftPending(true);
+    } else {
+      confirmedTranscriptRef.current = draft.transcript;
+      setTranscript(draft.transcript);
+    }
+  }, [language, selected.id, resetSession]);
+
+  function persistTranscriptDraft(value: string, reviewRequired = false) {
+    const scope = draftScopeRef.current;
+    let saved = false;
+    try {
+      saved = saveConversationDraft(
+        scope.language,
+        scope.topicId,
+        value,
+        reviewRequired,
+        window.localStorage,
+      );
+    } catch {
+      /* storage can be blocked */
+    }
+    if (!saved)
+      setMessage(
+        "Your draft could not be saved on this device. Keep this tab open and copy your text before leaving.",
+      );
   }
 
   function editTranscript(value: string) {
+    persistTranscriptDraft(value, draftPending);
     manualRevisionRef.current += 1;
     if (!draftPending) cancelLocalTranscription();
     evaluationRequestRef.current += 1;
@@ -350,6 +400,7 @@ export function useStudioRecorder({
     if (!draftPending || !draftTranscript.trim()) return;
     manualRevisionRef.current += 1;
     confirmedTranscriptRef.current = draftTranscript.trim();
+    persistTranscriptDraft(draftTranscript.trim());
     setTranscript(draftTranscript.trim());
     setDraftTranscript("");
     setDraftPending(false);
@@ -362,6 +413,7 @@ export function useStudioRecorder({
   function clearTranscriptForRecording() {
     if (!audioBlobRef.current || !confirmedTranscriptRef.current.trim()) return;
     manualRevisionRef.current += 1;
+    persistTranscriptDraft("");
     cancelLocalTranscription();
     confirmedTranscriptRef.current = "";
     setTranscript("");

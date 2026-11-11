@@ -61,6 +61,10 @@ try {
         exact: true,
       });
       await expect(notice).toBeVisible();
+      const marker = await (
+        await context.request.get(base + "/web-release.json")
+      ).json();
+      await expect(notice).toContainText(marker.release);
       await page.screenshot({
         path: resolve(
           "artifacts",
@@ -124,6 +128,18 @@ try {
         await expect(transcript).toHaveValue(
           "My manual draft stays after dismissing the update.",
         );
+      if (action === "Later") {
+        // تعویق باید در جابه‌جایی صفحه و بارگذاری دوبارهٔ همان نشست حفظ شود.
+        await page.goto(base + "/progress", { waitUntil: "networkidle" });
+        await expect(notice).toHaveCount(0);
+        await page.goto(base + "/studio", { waitUntil: "networkidle" });
+        await expect(notice).toHaveCount(0);
+        await page.reload({ waitUntil: "networkidle" });
+        await expect(notice).toHaveCount(0);
+        await expect(transcript).toHaveValue(
+          "My manual draft stays after dismissing the update.",
+        );
+      }
       await expect(
         page.getByRole("button", { name: "Record", exact: true }),
       ).toBeEnabled();

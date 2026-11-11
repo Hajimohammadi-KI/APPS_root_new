@@ -636,3 +636,19 @@ html .conversation-page .speech-practice button {
   margin: 0;
   padding-inline-start: 1.5rem;
 }
+.conversation-page .studio-record-link {
+  display: inline-block;
+  margin: 8px 0;
+  font-weight: 700;
+  color: var(--worksheet-teal, #007f83);
+}
+.conversation-page #studio-recording {
+  scroll-margin-top: 5rem;
+}
+.conversation-page
+  :is(.studio-persian-task-guide, .spoken-chunk-bank)
+  > summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 44px;
+}

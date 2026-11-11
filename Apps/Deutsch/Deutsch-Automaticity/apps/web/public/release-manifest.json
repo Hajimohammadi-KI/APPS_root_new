@@ -1,9 +1,9 @@
 {
   "publishedAt": "2026-11-11",
   "version": "20.9.13",
-  "webRelease": "2026.11.11.1",
+  "webRelease": "2026.11.11.2",
   "changes": [
-    "Eine Navigation, Aufgaben zuerst, Einstieg mit Musterbeispiel, eigene Schreib- und Sprechaufgaben, verständliche Rückmeldung und kompakte persische Hilfe.",
-    "Textentwürfe im Studio bleiben bei Seitenwechsel und Neuladen erhalten. Lerndaten und der bestehende geschützte Zugang bleiben erhalten."
+    "Passende Rückmeldung für offene Antworten, klare Überarbeitung und einfach erreichbare Niveauwahl.",
+    "Kompakte Studiohilfe, direkter Weg zur Aufnahme sowie verständlicher Fortschritt im Lernweg und Grammatiklabor."
   ]
 }

@@ -37,3 +37,21 @@ export function practiceFeedbackCategory(
   if (assessment.verdict === "target_not_observed") return "target";
   return "unscored";
 }
+
+/** An unknown result must not imply that a learner made a mistake. */
+export function practiceFeedbackAction(
+  category: ReturnType<typeof practiceFeedbackCategory>,
+  language: "en" | "de",
+): { label: string; primary: boolean } {
+  const unscored = category === "unscored";
+  return {
+    label: unscored
+      ? language === "en"
+        ? "Edit my response"
+        : "Meine Antwort bearbeiten"
+      : language === "en"
+        ? "Revise my response"
+        : "Meine Antwort überarbeiten",
+    primary: !unscored,
+  };
+}

@@ -494,6 +494,7 @@ describe("scoped feedback and task selection", () => {
       withTasks,
     );
     expect(view.repairs[0]?.attemptId).toBe(attempt.id);
+    expect(view.summary).toEqual({ matched: 0, unscored: 0, needsRepair: 1 });
     expect(
       new URL(view.repairs[0]!.href, "http://localhost").searchParams.get(
         "repairOf",
@@ -520,6 +521,19 @@ describe("scoped feedback and task selection", () => {
         withTasks,
       ).repairs,
     ).toEqual([]);
+    expect(
+      evidenceOverview(
+        reduceAutomaticityEvents([wrong, judgment, replacement], "de", at),
+        withTasks,
+      ).summary,
+    ).toEqual({ matched: 1, unscored: 0, needsRepair: 0 });
+  });
+  test("saved answers without a judgment remain unscored in the progress summary", () => {
+    const view = evidenceOverview(
+      reduceAutomaticityEvents([attempt], "de", at),
+      pack,
+    );
+    expect(view.summary).toEqual({ matched: 0, unscored: 1, needsRepair: 0 });
   });
   test("lesson aliases support many-to-many mappings without changing construction IDs", () => {
     const linked: CurriculumPack = {

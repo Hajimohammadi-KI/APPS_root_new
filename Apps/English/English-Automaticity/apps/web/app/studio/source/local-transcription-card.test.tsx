@@ -78,3 +78,7 @@ test("a completed suggestion is announced for screen readers", () => {
   expect(html).toContain("Transcript suggestion ready. Review and confirm.");
   expect(html).toContain('aria-live="polite"');
 });
+test("focusing the transcript does not open overlapping contextual help", () => {
+  const html = recordCard(false, "", "");
+  expect(html).toMatch(/<textarea[^>]*data-no-context-help/);
+});

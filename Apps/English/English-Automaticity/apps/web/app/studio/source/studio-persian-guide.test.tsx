@@ -20,6 +20,24 @@ test("an English conversation question has visible Persian steps", () => {
   expect(html).toContain(topic.task);
 });
 
+test("the speaking prompt offers a direct recording link and optional guidance", () => {
+  const topic = conversationTopics[0];
+  if (!topic) throw new Error("English conversation catalog is empty");
+  const html = renderToStaticMarkup(
+    <CoachCard
+      language="en"
+      selected={topic}
+      matchedChunkTexts={new Set()}
+      onSpeak={() => {}}
+      supportLanguage="fa"
+    />,
+  );
+  expect(html).toContain('href="#studio-recording"');
+  expect(html).toContain('<details class="studio-persian-task-guide"');
+  expect(html).toContain('<details class="spoken-chunk-bank"');
+  expect(html).toContain(topic.task);
+});
+
 test("the seven English studio steps have clear Persian action labels", () => {
   const html = renderToStaticMarkup(
     <StepPicker

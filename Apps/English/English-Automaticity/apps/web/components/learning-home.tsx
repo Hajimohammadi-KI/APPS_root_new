@@ -22,6 +22,8 @@ const copy = {
     intro: "A little practice. A clearer voice. One step at a time.",
     settings: "Learning settings",
     level: "Practice level",
+    levelSetup:
+      "Change your level above. Choose your explanation language in Tools & help.",
     next: "Your next step",
     start: "Make room for a little English.",
     repair: "Turn a mistake into progress.",
@@ -85,6 +87,8 @@ const copy = {
     intro: "Ein wenig Übung. Mehr Ausdruck. Schritt für Schritt.",
     settings: "Lerneinstellungen",
     level: "Übungsniveau",
+    levelSetup:
+      "Niveau ändern: oben wählen. Die Sprache für Erklärungen findest du unter Hilfe & Werkzeuge.",
     next: "Dein nächster Schritt",
     start: "Ein kleiner Schritt für dein Deutsch.",
     repair: "Aus einem Fehler wird Fortschritt.",
@@ -223,17 +227,19 @@ export function LearningHome({
           </h1>
           <p>{t.intro}</p>
         </div>
-        <a
-          className="lh-settings"
-          href={language === "en" ? "/settings" : "/einstellungen"}
-        >
+        <a className="lh-settings" href="/practice?options=1#practice-options">
           <Settings2 aria-hidden="true" />
           <span>
             {t.level} <strong>{nextStep?.level ?? level}</strong>
           </span>
-          <span className="lh-sr-only"> · {t.settings}</span>
+          <span className="lh-sr-only">
+            {" "}
+            · {language === "en" ? "Change your level" : "Niveau ändern"}
+          </span>
         </a>
       </header>
+
+      {firstVisit ? <p className="lh-data-notice">{t.levelSetup}</p> : null}
 
       <section className="lh-hero" aria-labelledby="lh-next-title">
         <div className="lh-hero-copy">

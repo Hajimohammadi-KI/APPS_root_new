@@ -1,5 +1,4 @@
 import { normalizeText } from "../text";
-import { discourseFeedback } from "../discourse";
 import { checkClosedAnswer } from "./closed-answer";
 import {
   parseAutomaticityEvent,
@@ -152,10 +151,9 @@ export function assessControlledTask(
     return parseAutomaticityEvent(base, attempt.language) as AssessmentEvent;
   }
   if (task.answerPolicy !== "closed") {
-    base.feedback +=
-      " " +
-      discourseFeedback(attempt.response.text, attempt.language, "")
-        .description;
+    base.feedback += english
+      ? " Check whether your message answers the task and uses the requested pattern."
+      : " Prüfe, ob deine Antwort zur Aufgabe passt und das gefragte Muster verwendet.";
     return base;
   }
   if (auditClosedTask(task).some((issue) => issue.severity === "error")) {

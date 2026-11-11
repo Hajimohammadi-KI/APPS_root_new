@@ -76,6 +76,7 @@ import { syncLegacyPractice } from "./legacy";
 import {
   prepareLearnerRepair,
   practiceFeedbackCategory,
+  practiceFeedbackAction,
 } from "./repair-session";
 import {
   resolveLearningPath,
@@ -89,6 +90,7 @@ import {
   needsPatternIntroduction,
   nextIndependentTask,
   practiceGoal,
+  shouldOpenPracticeOptions,
 } from "./practice-journey";
 import { LEARNING_TARGET, learningTarget } from "./learning-target";
 import {
@@ -390,6 +392,7 @@ export async function mountPractice(
     recordingPending = false;
   let lockRelease: (() => void) | null = null;
   let editing = true;
+  let stageOptionsExpanded = false;
   const feedback = element("div", "", "feedback");
   feedback.setAttribute("role", "status");
   feedback.setAttribute("aria-live", "polite");
@@ -875,7 +878,11 @@ export async function mountPractice(
   );
   if (editing) recordChoice(resume ? "resume" : "daily_selection");
   const focusSection = element("details", undefined, "card practice-options");
-  focusSection.open = loadDailyPlan(localStorage, language, now()).plan.paused;
+  focusSection.id = "practice-options";
+  focusSection.open = shouldOpenPracticeOptions(
+    requested,
+    loadDailyPlan(localStorage, language, now()).plan.paused,
+  );
   focusSection.append(
     element(
       "summary",
@@ -2125,8 +2132,11 @@ export async function mountPractice(
       undefined,
       "practice-stage-options",
     );
-    stageOptions.open = readSupportLanguage(language) === "fa";
-    if (stageOptions.open) stageOptions.dir = "rtl";
+    stageOptions.open = stageOptionsExpanded;
+    stageOptions.addEventListener("toggle", () => {
+      stageOptionsExpanded = stageOptions.open;
+    });
+    if (readSupportLanguage(language) === "fa") stageOptions.dir = "rtl";
     stageOptions.append(
       element(
         "summary",
@@ -2180,7 +2190,7 @@ export async function mountPractice(
         ? learningCycleTask(unit, nextStep.stage, "writing")
         : undefined;
       if (nextCycleTask)
-        taskPanel.append(
+        stageOptions.append(
           button(
             f(
               "گام بعدی همین مبحث",
@@ -2996,8 +3006,9 @@ export async function mountPractice(
                 ),
           ),
         );
+        const action = practiceFeedbackAction(category, language);
         const repair = button(
-          t("Try again as a repair", "Als Korrektur erneut versuchen"),
+          action.label,
           async () => {
             const original = saved.attempt;
             await fresh(task, original.id);
@@ -3013,7 +3024,7 @@ export async function mountPractice(
               );
             input?.focus();
           },
-          "primary",
+          action.primary ? "primary" : "",
         );
         repair.dataset.repairAction = "";
         box.append(repair);
@@ -3280,14 +3291,14 @@ export async function mountPractice(
           assessment: saved.assessment ?? null,
         });
       if (
-        !saved ||
-        saved.assessment?.verdict === "pass" ||
-        task.modality !== "writing" ||
-        task.answerPolicy === "reflection"
+        saved &&
+        (saved.assessment?.verdict === "pass" ||
+          task.modality !== "writing" ||
+          task.answerPolicy === "reflection")
       )
         taskPanel.append(
           button(
-            t("Try again as a repair", "Als Korrektur erneut versuchen"),
+            t("Try this task again", "Diese Aufgabe erneut versuchen"),
             () => fresh(task, session.submittedId),
           ),
         );
@@ -3300,15 +3311,21 @@ export async function mountPractice(
       recommendationPack(),
     );
     if (session.submittedId && recommendation?.task) {
-      taskPanel.append(
-        button(
-          recommendation.reason === "repair"
-            ? t("Repair before continuing", "Vor dem Weitergehen korrigieren")
-            : t("Continue learning path", "Lernweg fortsetzen"),
-          continueRecommended,
-          "primary",
-        ),
-      );
+      const currentResponseRepair =
+        recommendation.reason === "repair" &&
+        recommendation.previousAttemptId === session.submittedId &&
+        task.modality === "writing" &&
+        task.answerPolicy !== "reflection";
+      if (!currentResponseRepair)
+        taskPanel.append(
+          button(
+            recommendation.reason === "repair"
+              ? t("Repair before continuing", "Vor dem Weitergehen korrigieren")
+              : t("Continue learning path", "Lernweg fortsetzen"),
+            continueRecommended,
+            "primary",
+          ),
+        );
       taskPanel.append(
         element(
           "p",
@@ -3336,7 +3353,7 @@ export async function mountPractice(
               .find((row) => row.modality === task.modality) ??
             activeTasks.find((row) => row.modality === task.modality)!);
     if (!session.submittedId && next)
-      taskPanel.append(
+      stageOptions.append(
         button(t("Next task", "Nächste Aufgabe"), () => fresh(next)),
       );
     // اول سؤال و پاسخ؛ راهنما، دفتر مسیر و گزینه‌ها پس از اقدام اصلی می‌آیند.
@@ -3500,6 +3517,13 @@ export async function mountPractice(
     tools.open = true;
     transferGuide.open = true;
     tools.scrollIntoView({ block: "start" });
+  }
+  if (
+    location.hash === "#practice-options" &&
+    requested.get("options") === "1"
+  ) {
+    focusSection.scrollIntoView({ block: "start" });
+    levelSelect.focus({ preventScroll: true });
   }
   if ("serviceWorker" in navigator)
     void navigator.serviceWorker.register("/sw.js").catch(() => {

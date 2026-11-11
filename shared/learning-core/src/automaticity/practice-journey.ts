@@ -5,6 +5,14 @@ import {
   type PracticeTask,
 } from "./curriculum";
 
+/** Open navigation options only on an explicit request or for a paused plan. */
+export function shouldOpenPracticeOptions(
+  query: URLSearchParams,
+  paused: boolean,
+): boolean {
+  return paused || query.get("options") === "1";
+}
+
 /** معرفی فقط پیش از پاسخ نخست پیشنهاد می‌شود؛ پیش‌نویس و انتخاب صریح مقدم‌اند. */
 export function needsPatternIntroduction(input: {
   hasAttempt: boolean;

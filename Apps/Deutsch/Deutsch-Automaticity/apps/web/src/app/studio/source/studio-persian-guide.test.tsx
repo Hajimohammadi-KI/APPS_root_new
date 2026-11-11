@@ -15,6 +15,17 @@ test("a German conversation question has visible Persian steps", () => {
   expect(html).toContain(topic.task);
 });
 
+test("the speaking prompt offers a direct recording link and optional guidance", () => {
+  const topic = conversationTopics[0];
+  if (!topic) throw new Error("German conversation catalog is empty");
+  const html = renderToStaticMarkup(
+    <CoachCard selected={topic} onSpeak={() => {}} supportLanguage="fa" />,
+  );
+  expect(html).toContain('href="#studio-recording"');
+  expect(html).toContain('<details class="studio-persian-task-guide"');
+  expect(html).toContain(topic.task);
+});
+
 test("German recorder actions and recording states use German labels", () => {
   for (const state of ["idle", "recording", "paused"] as const) {
     const html = renderToStaticMarkup(
@@ -46,6 +57,7 @@ test("German recorder actions and recording states use German labels", () => {
     expect(html).toContain("Aufnehmen");
     expect(html).toContain("Stoppen");
     expect(html).toContain('aria-label="Aufgezeichnete Antwort"');
+    expect(html).toMatch(/<textarea[^>]*data-no-context-help/);
     expect(html).not.toMatch(/\b(?:Replay|Record|Resume|Paused|Listening)\b/);
     if (state === "recording") expect(html).toContain("Aufnahme läuft");
     if (state === "paused") {

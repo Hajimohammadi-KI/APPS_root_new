@@ -101,6 +101,15 @@ describe("home evidence and navigation", () => {
     );
     expect(render("en", null)).not.toContain("Welcome, <bdi>");
   });
+  test("new learners can find their level and explanation-language choices", () => {
+    const html = render("en", daily);
+    expect(html).toContain('href="/practice?options=1#practice-options"');
+    expect(html).toContain("Change your level");
+    expect(html).toContain("Tools &amp; help");
+    expect(render("en", { ...daily, responses: 1 })).not.toContain(
+      "Choose your explanation language",
+    );
+  });
   test("paused plan takes precedence over repair and review prompts", () => {
     const html = render("en", {
       ...daily,

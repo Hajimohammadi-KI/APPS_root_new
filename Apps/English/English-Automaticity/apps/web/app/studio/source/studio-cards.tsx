@@ -182,11 +182,18 @@ export function CoachCard({
                 ? "Aufgabe anhören"
                 : "Hear prompt"}
           </button>
+          <a className="studio-record-link" href="#studio-recording">
+            {persian
+              ? "برو به ضبط پاسخ"
+              : language === "de"
+                ? "Zur Aufnahme"
+                : "Go to recording"}
+          </a>
         </div>
       </div>
       {persian ? (
-        <section className="studio-persian-task-guide" lang="fa" dir="rtl">
-          <h3>این گفت‌وگو را چگونه انجام دهم؟</h3>
+        <details className="studio-persian-task-guide" lang="fa" dir="rtl">
+          <summary>این گفت‌وگو را چگونه انجام دهم؟</summary>
           <ol>
             {persianTaskSteps(
               language,
@@ -197,12 +204,12 @@ export function CoachCard({
               <li key={step}>{step}</li>
             ))}
           </ol>
-        </section>
+        </details>
       ) : null}
-      <section
-        className="spoken-chunk-bank"
-        aria-labelledby="spoken-chunk-title"
-      >
+      <details className="spoken-chunk-bank">
+        <summary>
+          {persian ? "عبارت‌های کمکی اختیاری" : "Optional speaking phrases"}
+        </summary>
         <div className="spoken-chunk-heading">
           <div>
             <small>NATURAL SPOKEN ENGLISH</small>
@@ -247,7 +254,7 @@ export function CoachCard({
             );
           })}
         </ul>
-      </section>
+      </details>
     </div>
   );
 }
@@ -313,7 +320,7 @@ export function RecordCard({
   onClearTranscriptForRecording: () => void;
 }>) {
   return (
-    <div className="record-card">
+    <div className="record-card" id="studio-recording" tabIndex={-1}>
       <div
         className={`mic ${recordingState === "recording" ? "recording" : ""}`}
         aria-hidden="true"
@@ -431,6 +438,7 @@ export function RecordCard({
         <b>{text.transcript}</b>
         <textarea
           ref={transcriptRef}
+          data-no-context-help=""
           aria-describedby="studio-transcript-basis"
           value={`${displayTranscript}${interimTranscript ? ` ${interimTranscript}` : ""}`}
           placeholder={text.transcriptPlaceholder}

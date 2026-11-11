@@ -274,6 +274,21 @@ test("proofreading never establishes target mastery or assesses speech", () => {
   expect(state.attempts[0]!.eligibleForMastery).toBe(false);
   expect(state.attempts[0]!.checked).toBe(false);
 });
+test("proofreading does not add argument counts to an unrelated response", () => {
+  const { attempt } = fixture();
+  attempt.task.modality = "writing";
+  attempt.audio = null;
+  const result = parseGrammarProvider({ matches: [] }, attempt.response.text);
+  const assessment = grammarFeedbackAssessment(
+    attempt,
+    result,
+    at,
+    "proofreading",
+    null,
+  );
+  expect(assessment.verdict).toBe("not_assessed");
+  expect(assessment.feedback).not.toMatch(/claim cues|reason cues/);
+});
 test("viewing feedback on a later day resets retention and prevents same-family independent credit", () => {
   const { attempt: original, assessment: first } = fixture();
   original.task.modality = "writing";

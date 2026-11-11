@@ -142,11 +142,14 @@ export function CoachCard({
           >
             ▶ {persian ? "متن سؤال را به آلمانی بشنو" : "Aufgabe anhören"}
           </button>
+          <a className="studio-record-link" href="#studio-recording">
+            {persian ? "برو به ضبط پاسخ" : "Zur Aufnahme"}
+          </a>
         </div>
       </div>
       {persian ? (
-        <section className="studio-persian-task-guide" lang="fa" dir="rtl">
-          <h3>این گفت‌وگو را چگونه انجام دهم؟</h3>
+        <details className="studio-persian-task-guide" lang="fa" dir="rtl">
+          <summary>این گفت‌وگو را چگونه انجام دهم؟</summary>
           <ol>
             {persianTaskSteps("de", "produce", "speaking", selected.task).map(
               (step) => (
@@ -154,7 +157,7 @@ export function CoachCard({
               ),
             )}
           </ol>
-        </section>
+        </details>
       ) : null}
     </div>
   );
@@ -206,7 +209,7 @@ export function RecordCard({
   onTranscriptChange: (value: string) => void;
 }>) {
   return (
-    <div className="record-card">
+    <div className="record-card" id="studio-recording" tabIndex={-1}>
       <div
         className={`mic ${recordingState === "recording" ? "recording" : ""}`}
         aria-hidden="true"
@@ -305,6 +308,7 @@ export function RecordCard({
         <b>{text.transcript}</b>
         <textarea
           ref={transcriptRef}
+          data-no-context-help=""
           value={`${transcript}${interimTranscript ? ` ${interimTranscript}` : ""}`}
           placeholder={text.transcriptPlaceholder}
           onChange={(event) => onTranscriptChange(event.target.value)}

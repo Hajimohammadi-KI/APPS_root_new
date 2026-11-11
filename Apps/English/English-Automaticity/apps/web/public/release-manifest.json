@@ -1,9 +1,9 @@
 {
   "publishedAt": "2026-11-11",
   "version": "27.4.15",
-  "webRelease": "2026.11.11.1",
+  "webRelease": "2026.11.11.2",
   "changes": [
-    "One navigation menu, question-first practice, optional pattern introduction, personal writing/speaking follow-up, clearer incomplete-answer feedback and compact Persian guidance.",
-    "Studio text drafts survive navigation and reload; update deferral stays in the session. Saved learning data and existing professional access are preserved."
+    "Relevant feedback for open responses, clearer revision choices, and an accessible level selector.",
+    "Compact Studio guidance, direct recording access, clearer progress and separate library counts."
   ]
 }

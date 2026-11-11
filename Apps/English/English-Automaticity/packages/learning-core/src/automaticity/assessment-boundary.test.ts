@@ -205,6 +205,38 @@ function attempt(overrides: Partial<TaskIdentity> = {}): AttemptEvent {
     previousAttemptId: null,
   };
 }
+test("open personal messages in either language do not receive unrelated argument counts", () => {
+  for (const language of ["en", "de"] as const) {
+    const open: PracticeTask = {
+      ...task,
+      constructionId: `${language}.c.001`,
+      answerPolicy: "open",
+      responseKind: "free_output",
+      prompt: "Write a short welcome message.",
+      acceptedAnswers: [],
+      solution: null,
+    };
+    const response = {
+      ...attempt(),
+      language,
+      task: open,
+      response: {
+        ...attempt().response,
+        text: language === "en" ? "I am ready." : "Ich bin bereit.",
+      },
+    };
+    const result = assessControlledTask(
+      response,
+      open,
+      at,
+      `personal-${language}`,
+    );
+    expect(result.verdict).toBe("not_assessed");
+    expect(result.feedback).not.toMatch(
+      /claim cues|reason cues|Behauptungssignale|Begründungssignale/,
+    );
+  }
+});
 test("closed-answer assessment requires matching task context, version, language and review status", () => {
   expect(assessControlledTask(attempt(), task, at, "match").verdict).toBe(
     "pass",

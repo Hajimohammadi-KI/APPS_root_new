@@ -43,7 +43,7 @@ test("read-aloud keeps target comparison controls and hides waveform and discour
       }}
       language="de"
       level="C1"
-      onSpeak={() => {}}
+      voiceLocale="de-DE"
     />,
   );
   expect(html).toContain("Zielsatz (optional)");

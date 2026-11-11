@@ -1,12 +1,13 @@
 "use client";
 import { discourseFeedback } from "@automaticity/learning-core/discourse";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StaffOnly } from "@/components/staff-access";
 import {
   compareSpeechTarget,
   compareSpeechSounds,
   describeAnswerEdits,
   phoneticPractice,
+  playLocalSpeechReference,
   type WaveformDescription,
   type RecognitionEvidence,
 } from "@automaticity/learning-core/speech";
@@ -16,17 +17,38 @@ export function SpeechPracticePanel({
   waveform,
   language,
   level,
-  onSpeak,
+  voiceLocale,
 }: {
   readonly transcript: string;
   readonly evidence: RecognitionEvidence | null;
   readonly waveform: WaveformDescription | null;
   readonly language: "en" | "de";
   readonly level: string;
-  readonly onSpeak: (text: string) => void;
+  readonly voiceLocale: "en-US" | "en-GB" | "de-DE";
 }) {
   const [target, setTarget] = useState("");
+  const [referenceMessage, setReferenceMessage] = useState<string | null>(null);
+  const referenceRun = useRef(0);
   const en = language === "en";
+  useEffect(
+    () => () => {
+      referenceRun.current++;
+    },
+    [],
+  );
+  function playReference(value: string) {
+    const run = ++referenceRun.current;
+    setReferenceMessage(null);
+    const failed = () => {
+      if (referenceRun.current === run)
+        setReferenceMessage(
+          en
+            ? "A matching on-device voice is unavailable. Check your device voice settings and try again."
+            : "Eine passende Gerätestimme ist nicht verfügbar. Prüfe die Spracheinstellungen und versuche es erneut.",
+        );
+    };
+    if (!playLocalSpeechReference(value, voiceLocale, failed)) failed();
+  }
   const comparison =
     target.trim() && transcript.trim()
       ? compareSpeechTarget(transcript, target)
@@ -45,6 +67,11 @@ export function SpeechPracticePanel({
           {en
             ? "Recognition can miss sounds. Review the transcript; these comparisons do not score pronunciation."
             : "Vergleiche den Transkripttext mit dem Ziel und höre die Aufnahme an. Der Textvergleich bewertet keine Aussprache."}
+        </p>
+        <p>
+          {en
+            ? "The reference uses a computer voice on your device and may not sound like a human speaker."
+            : "Das Hörbeispiel verwendet eine Computerstimme auf deinem Gerät und kann von menschlicher Aussprache abweichen."}
         </p>
         {evidence && (
           <p role="status">
@@ -114,10 +141,11 @@ export function SpeechPracticePanel({
         <button
           type="button"
           disabled={!target.trim()}
-          onClick={() => onSpeak(target)}
+          onClick={() => playReference(target)}
         >
-          {en ? "Hear target" : "Zielsatz hören"}
+          {en ? "Hear target (device voice)" : "Zielsatz hören (Gerätestimme)"}
         </button>
+        {referenceMessage && <p role="status">{referenceMessage}</p>}
         {comparison && (
           <p>
             {!comparison.comparable
@@ -162,9 +190,9 @@ export function SpeechPracticePanel({
                   {pair.words.join(" / ")} ({pair.phonemes.join(" / ")}){" "}
                   <button
                     type="button"
-                    onClick={() => onSpeak(pair.words.join(", "))}
+                    onClick={() => playReference(pair.words.join(", "))}
                   >
-                    {en ? "Listen" : "Anhören"}
+                    {en ? "Listen (device voice)" : "Anhören (Gerätestimme)"}
                   </button>
                 </li>
               ))}

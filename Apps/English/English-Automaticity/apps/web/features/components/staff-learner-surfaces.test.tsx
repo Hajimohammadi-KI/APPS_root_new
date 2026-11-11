@@ -88,7 +88,7 @@ test("read-aloud practice keeps a target without exposing waveform or discourse 
       }}
       language="en"
       level="C1"
-      onSpeak={() => {}}
+      voiceLocale="en-US"
     />,
   );
   expect(html).toContain("Target sentence");

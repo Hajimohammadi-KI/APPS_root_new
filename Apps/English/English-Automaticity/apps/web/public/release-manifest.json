@@ -1,9 +1,9 @@
 {
   "publishedAt": "2026-11-11",
   "version": "27.4.15",
-  "webRelease": "2026.11.11.6",
+  "webRelease": "2026.11.11.7",
   "changes": [
-    "Valid local sound observations survive an extra model frame outside the recording.",
-    "Waveform descriptions support mirrored channels and decoder overshoot; no pronunciation grade is produced."
+    "Target phrases and word contrasts can use an explicitly identified on-device computer voice when available.",
+    "No pronunciation score or human assessment is inferred from the reference voice."
   ]
 }

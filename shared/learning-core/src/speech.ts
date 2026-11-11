@@ -208,6 +208,49 @@ export function pronunciationWarning(
   // has been published for the target language and speaker population.
   return null;
 }
+
+/** Only a voice explicitly marked local can read an entered reference aloud.
+ * This is a listening aid, not a pronunciation assessment. */
+export function playLocalSpeechReference(
+  text: string,
+  locale: string,
+  onError: () => void,
+  environment: {
+    readonly speechSynthesis?: Pick<
+      SpeechSynthesis,
+      "getVoices" | "speak" | "cancel"
+    >;
+    readonly SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance;
+  } | null = typeof window === "undefined" ? null : window,
+): boolean {
+  if (!text.trim() || text.length > 500 || !environment) return false;
+  const synthesis = environment.speechSynthesis;
+  const Utterance = environment.SpeechSynthesisUtterance;
+  if (!synthesis || !Utterance) return false;
+  try {
+    const voice = synthesis
+      .getVoices()
+      .find(
+        (candidate) =>
+          candidate.localService === true &&
+          candidate.lang.toLowerCase() === locale.toLowerCase(),
+      );
+    if (!voice) return false;
+    const utterance = new Utterance(text);
+    utterance.lang = locale;
+    utterance.voice = voice;
+    utterance.onerror = (event) => {
+      if (event.error !== "canceled" && event.error !== "interrupted")
+        onError();
+    };
+    synthesis.cancel();
+    synthesis.speak(utterance);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const contrasts = {
   en: [
     { words: ["thin", "tin"], phonemes: ["θɪn", "tɪn"] },

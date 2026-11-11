@@ -366,7 +366,7 @@ export default function Home() {
               waveform={recorder.waveform}
               language={language}
               level={selected.level}
-              onSpeak={(value) => void speak(value)}
+              voiceLocale={state.settings.englishVariant}
             />
 
             {active === 0 && (

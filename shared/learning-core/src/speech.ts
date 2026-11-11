@@ -219,32 +219,102 @@ export function playLocalSpeechReference(
     readonly speechSynthesis?: Pick<
       SpeechSynthesis,
       "getVoices" | "speak" | "cancel"
-    >;
+    > &
+      Partial<
+        Pick<SpeechSynthesis, "addEventListener" | "removeEventListener">
+      >;
     readonly SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance;
   } | null = typeof window === "undefined" ? null : window,
+  options: {
+    readonly signal?: AbortSignal;
+    readonly waitForVoicesMs?: number;
+  } = {},
 ): boolean {
-  if (!text.trim() || text.length > 500 || !environment) return false;
+  if (
+    !text.trim() ||
+    text.length > 500 ||
+    !environment ||
+    options.signal?.aborted
+  )
+    return false;
   const synthesis = environment.speechSynthesis;
   const Utterance = environment.SpeechSynthesisUtterance;
   if (!synthesis || !Utterance) return false;
-  try {
-    const voice = synthesis
-      .getVoices()
-      .find(
-        (candidate) =>
-          candidate.localService === true &&
-          candidate.lang.toLowerCase() === locale.toLowerCase(),
-      );
-    if (!voice) return false;
+  const matchingVoice = (voices: SpeechSynthesisVoice[]) =>
+    voices.find(
+      (candidate) =>
+        candidate.localService === true &&
+        candidate.lang.toLowerCase() === locale.toLowerCase(),
+    );
+  const speak = (voice: SpeechSynthesisVoice) => {
     const utterance = new Utterance(text);
     utterance.lang = locale;
     utterance.voice = voice;
     utterance.onerror = (event) => {
-      if (event.error !== "canceled" && event.error !== "interrupted")
+      if (
+        !options.signal?.aborted &&
+        event.error !== "canceled" &&
+        event.error !== "interrupted"
+      )
         onError();
     };
     synthesis.cancel();
     synthesis.speak(utterance);
+  };
+  try {
+    const voices = synthesis.getVoices();
+    const voice = matchingVoice(voices);
+    if (voice) {
+      speak(voice);
+      return true;
+    }
+    if (
+      voices.length ||
+      !synthesis.addEventListener ||
+      !synthesis.removeEventListener
+    )
+      return false;
+
+    let done = false;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const cleanup = () => {
+      synthesis.removeEventListener?.("voiceschanged", onVoicesChanged);
+      options.signal?.removeEventListener("abort", onAbort);
+      if (timeout !== undefined) clearTimeout(timeout);
+    };
+    const onAbort = () => {
+      if (done) return;
+      done = true;
+      cleanup();
+    };
+    const onVoicesChanged = () => {
+      if (done) return;
+      if (options.signal?.aborted) {
+        onAbort();
+        return;
+      }
+      try {
+        const available = matchingVoice(synthesis.getVoices());
+        if (!available) return;
+        done = true;
+        cleanup();
+        speak(available);
+      } catch {
+        done = true;
+        cleanup();
+        if (!options.signal?.aborted) onError();
+      }
+    };
+    synthesis.addEventListener("voiceschanged", onVoicesChanged);
+    options.signal?.addEventListener("abort", onAbort, { once: true });
+    timeout = setTimeout(() => {
+      if (done) return;
+      done = true;
+      cleanup();
+      if (!options.signal?.aborted) onError();
+    }, options.waitForVoicesMs ?? 1500);
+    // A voice may arrive between the first read and registering the listener.
+    onVoicesChanged();
     return true;
   } catch {
     return false;

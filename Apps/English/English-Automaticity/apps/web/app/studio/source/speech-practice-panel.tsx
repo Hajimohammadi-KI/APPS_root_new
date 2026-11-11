@@ -29,15 +29,20 @@ export function SpeechPracticePanel({
   const [target, setTarget] = useState("");
   const [referenceMessage, setReferenceMessage] = useState<string | null>(null);
   const referenceRun = useRef(0);
+  const referenceAbort = useRef<AbortController | null>(null);
   const en = language === "en";
   useEffect(
     () => () => {
       referenceRun.current++;
+      referenceAbort.current?.abort();
     },
     [],
   );
   function playReference(value: string) {
     const run = ++referenceRun.current;
+    referenceAbort.current?.abort();
+    const controller = new AbortController();
+    referenceAbort.current = controller;
     setReferenceMessage(null);
     const failed = () => {
       if (referenceRun.current === run)
@@ -47,7 +52,12 @@ export function SpeechPracticePanel({
             : "Eine passende Gerätestimme ist nicht verfügbar. Prüfe die Spracheinstellungen und versuche es erneut.",
         );
     };
-    if (!playLocalSpeechReference(value, voiceLocale, failed)) failed();
+    if (
+      !playLocalSpeechReference(value, voiceLocale, failed, undefined, {
+        signal: controller.signal,
+      })
+    )
+      failed();
   }
   const comparison =
     target.trim() && transcript.trim()

@@ -1,9 +1,9 @@
 {
   "publishedAt": "2026-11-11",
   "version": "27.4.15",
-  "webRelease": "2026.11.11.7",
+  "webRelease": "2026.11.11.8",
   "changes": [
-    "Target phrases and word contrasts can use an explicitly identified on-device computer voice when available.",
-    "No pronunciation score or human assessment is inferred from the reference voice."
+    "Wait briefly for local device voices to finish loading before reporting that a reference is unavailable.",
+    "A small human-rated English accent research pilot remains exploratory; no pronunciation score is claimed."
   ]
 }

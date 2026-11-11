@@ -25,6 +25,7 @@ const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 await page.addInitScript(() => {
   window.__referenceCalls = [];
+  window.__referenceVoiceListeners = new Set();
   window.__referenceVoices = [
     { lang: "en-US", localService: true, name: "local American" },
     { lang: "en-GB", localService: true, name: "local British" },
@@ -43,6 +44,14 @@ await page.addInitScript(() => {
     configurable: true,
     value: {
       getVoices: () => window.__referenceVoices,
+      addEventListener: (type, listener) => {
+        if (type === "voiceschanged")
+          window.__referenceVoiceListeners.add(listener);
+      },
+      removeEventListener: (type, listener) => {
+        if (type === "voiceschanged")
+          window.__referenceVoiceListeners.delete(listener);
+      },
       cancel: () => {},
       speak: (utterance) => {
         window.__lastReferenceUtterance = utterance;
@@ -120,6 +129,38 @@ try {
         : /passende Gerätestimme ist nicht verfügbar/u,
     ),
   ).toBeVisible();
+  await page.evaluate(() => {
+    window.__referenceVoices = [];
+  });
+  await input.fill("old reference");
+  await panel
+    .getByRole("button", {
+      name: language === "en" ? /Hear target/u : /Zielsatz hören/u,
+    })
+    .click();
+  await input.fill("new reference");
+  await panel
+    .getByRole("button", {
+      name: language === "en" ? /Hear target/u : /Zielsatz hören/u,
+    })
+    .click();
+  await page.evaluate((voiceLocale) => {
+    window.__referenceVoices = [
+      { lang: voiceLocale, localService: true, name: "late local voice" },
+    ];
+    for (const listener of window.__referenceVoiceListeners) listener();
+  }, locale);
+  await expect
+    .poll(() => page.evaluate(() => window.__referenceCalls.length))
+    .toBe(3);
+  assert.equal(
+    await page.evaluate(() => window.__referenceCalls[2].text),
+    "new reference",
+  );
+  assert.equal(
+    await page.evaluate(() => window.__referenceVoiceListeners.size),
+    0,
+  );
   assert.deepEqual(errors, []);
   console.log(
     `${language} ${width}px: target uses a local voice while offline`,

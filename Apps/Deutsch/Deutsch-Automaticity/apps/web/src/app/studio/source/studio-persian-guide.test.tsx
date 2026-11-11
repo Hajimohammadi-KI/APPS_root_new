@@ -34,6 +34,7 @@ test("German recorder actions and recording states use German labels", () => {
         recordingState={state}
         requestingMicrophone={false}
         audioUrl="blob:test-recording"
+        audioMimeType="audio/webm;codecs=opus"
         seconds={12}
         maxSeconds={120}
         message={null}

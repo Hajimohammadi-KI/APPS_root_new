@@ -1,7 +1,11 @@
 import { useEffect, useState, type RefObject } from "react";
 import { AvaCoachAvatar } from "@/components/ava-coach-avatar";
 import type { ConversationTopic, copy } from "./conversation-data";
-import { formatTime, type RecordingState } from "./studio-helpers";
+import {
+  formatTime,
+  recordingDownloadName,
+  type RecordingState,
+} from "./studio-helpers";
 import {
   persianTaskSteps,
   readSupportLanguage,
@@ -168,6 +172,7 @@ export function RecordCard({
   recordingState,
   requestingMicrophone,
   audioUrl,
+  audioMimeType,
   seconds,
   maxSeconds,
   message,
@@ -194,6 +199,7 @@ export function RecordCard({
   recordingState: RecordingState;
   requestingMicrophone: boolean;
   audioUrl: string | null;
+  audioMimeType: string;
   seconds: number;
   maxSeconds: number;
   message: string | null;
@@ -268,13 +274,38 @@ export function RecordCard({
           </button>
         )}
         {audioUrl && (
-          <audio
-            ref={audioRef}
-            className="audio-player"
-            src={audioUrl}
-            controls
-            aria-label="Aufgezeichnete Antwort"
-          />
+          <>
+            <audio
+              ref={audioRef}
+              className="audio-player"
+              src={audioUrl}
+              controls
+              aria-label="Aufgezeichnete Antwort"
+            />
+            <a
+              href={audioUrl}
+              data-recording-download=""
+              download={recordingDownloadName(audioMimeType)}
+              lang={persian ? "fa" : english ? "en" : "de"}
+              dir={persian ? "rtl" : "ltr"}
+            >
+              {persian
+                ? "دریافت فایل اصلی ضبط برای بازبینی"
+                : english
+                  ? "Download the original recording for review"
+                  : "Originalaufnahme zur Überprüfung herunterladen"}
+            </a>
+            <p
+              lang={persian ? "fa" : english ? "en" : "de"}
+              dir={persian ? "rtl" : "ltr"}
+            >
+              {persian
+                ? "فایل روی دستگاه شما دریافت می‌شود؛ برای بازبینی می‌توانید خودتان آن را با داور به اشتراک بگذارید."
+                : english
+                  ? "The file is saved on your device; you decide whether to share it with a reviewer."
+                  : "Die Datei wird auf deinem Gerät gespeichert; du entscheidest, ob du sie zur Prüfung weitergibst."}
+            </p>
+          </>
         )}
         <label
           className="browser-speech-choice"

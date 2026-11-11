@@ -284,6 +284,7 @@ export default function Home() {
               recordingState={recorder.recordingState}
               requestingMicrophone={recorder.requestingMicrophone}
               audioUrl={recorder.audioUrl}
+              audioMimeType={recorder.audioMimeType}
               seconds={recorder.seconds}
               maxSeconds={maxSeconds}
               message={recorder.message}

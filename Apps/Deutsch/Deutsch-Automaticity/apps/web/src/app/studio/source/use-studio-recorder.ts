@@ -78,6 +78,7 @@ export function useStudioRecorder({
   const [transcript, setTranscript] = useState("");
   const [interimTranscript, setInterimTranscript] = useState("");
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioMimeType, setAudioMimeType] = useState("");
   const [hasAudioBlob, setHasAudioBlob] = useState(false);
   const [evaluation, setEvaluation] = useState<EvaluationResponse | null>(null);
   const [baseline, setBaseline] = useState<EvaluationResponse | null>(null);
@@ -192,6 +193,7 @@ export function useStudioRecorder({
     savedEvidenceIdRef.current = null;
     setHasAudioBlob(false);
     setAudioUrl(null);
+    setAudioMimeType("");
     window.speechSynthesis?.cancel();
   }, []);
 
@@ -375,6 +377,7 @@ export function useStudioRecorder({
             if (audioBlobRef.current === blob) setWaveform(null);
           });
         setHasAudioBlob(blob.size > 0);
+        setAudioMimeType(blob.size > 0 ? blob.type : "");
         setAudioUrl(blob.size > 0 ? URL.createObjectURL(blob) : null);
         setRecordingState("idle");
         onRecorded();
@@ -402,6 +405,7 @@ export function useStudioRecorder({
       setSavedId(null);
       setSeconds(0);
       setAudioUrl(null);
+      setAudioMimeType("");
 
       if (!keepManualTranscript) recognitionSessionRef.current.reset();
       setRecognitionEvidence(null);
@@ -602,6 +606,7 @@ export function useStudioRecorder({
     transcript,
     interimTranscript,
     audioUrl,
+    audioMimeType,
     hasAudioBlob,
     evaluation,
     baseline,

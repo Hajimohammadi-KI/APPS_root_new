@@ -7,6 +7,7 @@ import {
   issueSegments,
   isEvaluationResponse,
   readStudioEntry,
+  recordingDownloadName,
   RecognitionSession,
   safeSameOriginPath,
   studioAudioToStore,
@@ -120,6 +121,23 @@ describe("studio helpers", () => {
       audio,
       audioReferenceId: "a1",
     });
+  });
+  test("the review download name reflects the recorded audio container", () => {
+    expect(recordingDownloadName("audio/webm;codecs=opus")).toBe(
+      "meine-ausspracheaufnahme.webm",
+    );
+    expect(recordingDownloadName("audio/ogg")).toBe(
+      "meine-ausspracheaufnahme.ogg",
+    );
+    expect(recordingDownloadName("audio/mp4")).toBe(
+      "meine-ausspracheaufnahme.m4a",
+    );
+    expect(recordingDownloadName("audio/wav")).toBe(
+      "meine-ausspracheaufnahme.wav",
+    );
+    expect(recordingDownloadName("application/unknown")).toBe(
+      "meine-ausspracheaufnahme.audio",
+    );
   });
   test("flagged words are located exactly, without overlapping highlights", () => {
     const issue = (offset: number, length: number) => ({

@@ -1,9 +1,9 @@
 {
   "publishedAt": "2026-11-11",
   "version": "27.4.15",
-  "webRelease": "2026.11.11.4",
+  "webRelease": "2026.11.11.5",
   "changes": [
-    "Microphone requests can be cancelled, and audio access ends when you leave the page.",
-    "A previous recording and transcript stay available if a new recording cannot start."
+    "Local sound analysis accepts recordings whose two channels are nearly identical; different channels remain unsupported.",
+    "Pronunciation grades remain unavailable without independent validation."
   ]
 }

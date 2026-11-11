@@ -1,9 +1,9 @@
 {
   "publishedAt": "2026-11-11",
   "version": "20.9.13",
-  "webRelease": "2026.11.11.4",
+  "webRelease": "2026.11.11.5",
   "changes": [
-    "Browser-Transkription ist optional und startet erst nach ausdrücklicher Auswahl.",
-    "Mikrofonanfragen können abgebrochen werden; frühere Aufnahmen und Texte bleiben bei einem fehlgeschlagenen Start erhalten."
+    "Der Textvergleich beschreibt den Transkripttext und bewertet keine Aussprache.",
+    "Die Originalaufnahme kann lokal für eine menschliche Überprüfung heruntergeladen werden."
   ]
 }

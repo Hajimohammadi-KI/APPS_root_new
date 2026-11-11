@@ -44,7 +44,7 @@ export function SpeechPracticePanel({
         <p>
           {en
             ? "Recognition can miss sounds. Review the transcript; these comparisons do not score pronunciation."
-            : "Die Erkennung kann Laute übersehen. Prüfe das Transkript; dieser Vergleich bewertet keine Aussprache."}
+            : "Vergleiche den Transkripttext mit dem Ziel und höre die Aufnahme an. Der Textvergleich bewertet keine Aussprache."}
         </p>
         {evidence && (
           <p role="status">
@@ -128,7 +128,7 @@ export function SpeechPracticePanel({
                 ? describeAnswerEdits(comparison.edits, language)
                 : en
                   ? "The recognized words match the target. Pronunciation still needs listening."
-                  : "Die erkannten Wörter entsprechen dem Ziel. Die Aussprache muss weiter angehört werden."}
+                  : "Der Transkripttext entspricht dem Zieltext. Die Aussprache muss weiter angehört werden."}
           </p>
         )}
         {soundComparisons.length > 0 && (

@@ -25,6 +25,36 @@ export function validatePronunciationAudio(audio: {
     );
 }
 
+/** Some browsers encode a mono microphone twice. Only accept stereo when both
+ * channels are nearly identical; a silent or different channel is not mixed. */
+export function selectMirroredStereoChannel(
+  first: Float32Array,
+  second: Float32Array,
+): Float32Array {
+  if (!first.length || first.length !== second.length)
+    throw new Error("Use a mono recording; audio channels do not match.");
+  let firstEnergy = 0;
+  let secondEnergy = 0;
+  let differenceEnergy = 0;
+  for (let index = 0; index < first.length; index++) {
+    const a = first[index]!;
+    const b = second[index]!;
+    if (!Number.isFinite(a) || !Number.isFinite(b))
+      throw new Error("The recording contains invalid audio samples.");
+    firstEnergy += a * a;
+    secondEnergy += b * b;
+    differenceEnergy += (a - b) ** 2;
+  }
+  const referenceEnergy = Math.max(firstEnergy, secondEnergy);
+  if (referenceEnergy === 0)
+    throw new Error("This recording is silent or too quiet.");
+  if (differenceEnergy > referenceEnergy * 0.0001)
+    throw new Error(
+      "Use a mono recording; different audio channels cannot be assessed here.",
+    );
+  return first;
+}
+
 /** Preserve float samples for local inference, with safe uniform attenuation. */
 export function normalizePronunciationSamples(
   samples: Float32Array,
@@ -108,14 +138,29 @@ export async function preparePronunciationSamples(
         "This browser could not decode the recording. No audio was sent.",
       );
     }
-    validatePronunciationAudio(decoded);
+    const isStereo = decoded.numberOfChannels === 2;
+    validatePronunciationAudio({
+      numberOfChannels: isStereo ? 1 : decoded.numberOfChannels,
+      sampleRate: decoded.sampleRate,
+      length: decoded.length,
+    });
+    let sourceBuffer = decoded;
+    if (isStereo) {
+      const channel = selectMirroredStereoChannel(
+        decoded.getChannelData(0),
+        decoded.getChannelData(1),
+      );
+      const mono = context.createBuffer(1, decoded.length, decoded.sampleRate);
+      mono.getChannelData(0).set(channel);
+      sourceBuffer = mono;
+    }
     const renderer = new OfflineAudioContext(
       1,
       Math.ceil((decoded.length / decoded.sampleRate) * SAMPLE_RATE),
       SAMPLE_RATE,
     );
     const source = renderer.createBufferSource();
-    source.buffer = decoded;
+    source.buffer = sourceBuffer;
     source.connect(renderer.destination);
     source.start();
     const rendered = await renderer.startRendering();

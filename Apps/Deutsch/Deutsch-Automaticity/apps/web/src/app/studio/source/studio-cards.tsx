@@ -166,6 +166,7 @@ export function CoachCard({
 export function RecordCard({
   text,
   recordingState,
+  requestingMicrophone,
   audioUrl,
   seconds,
   maxSeconds,
@@ -185,9 +186,13 @@ export function RecordCard({
   consentNeeded,
   onAllowOnline,
   onTranscriptChange,
+  browserSpeechAllowed,
+  onBrowserSpeechAllowedChange,
+  onCancelMicrophoneRequest,
 }: Readonly<{
   text: StudioCopy;
   recordingState: RecordingState;
+  requestingMicrophone: boolean;
   audioUrl: string | null;
   seconds: number;
   maxSeconds: number;
@@ -207,7 +212,13 @@ export function RecordCard({
   consentNeeded: boolean;
   onAllowOnline: () => void;
   onTranscriptChange: (value: string) => void;
+  browserSpeechAllowed: boolean;
+  onBrowserSpeechAllowedChange: (allowed: boolean) => void;
+  onCancelMicrophoneRequest: () => void;
 }>) {
+  const supportLanguage = useStudioSupportLanguage();
+  const persian = supportLanguage === "fa";
+  const english = supportLanguage === "en";
   return (
     <div className="record-card" id="studio-recording" tabIndex={-1}>
       <div
@@ -265,13 +276,59 @@ export function RecordCard({
             aria-label="Aufgezeichnete Antwort"
           />
         )}
+        <label
+          className="browser-speech-choice"
+          lang={persian ? "fa" : english ? "en" : "de"}
+          dir={persian ? "rtl" : "ltr"}
+        >
+          <input
+            type="checkbox"
+            data-browser-speech-consent=""
+            checked={browserSpeechAllowed}
+            onChange={(event) =>
+              onBrowserSpeechAllowedChange(event.target.checked)
+            }
+          />
+          <span>
+            <b>
+              {persian
+                ? "تبدیل گفتار به متن با مرورگر"
+                : english
+                  ? "Enable browser speech transcription"
+                  : "Browser-Transkription aktivieren"}
+            </b>
+            <small>
+              {persian
+                ? "مرورگر ممکن است صدای شما را برای تبدیل به متن به سرویس سازندهٔ مرورگر بفرستد. ضبط و تایپ بدون این گزینه هم کار می‌کند. این انتخاب فقط در این صفحه می‌ماند؛ ویرایش دستی متن، تبدیل گفتار را متوقف می‌کند."
+                : english
+                  ? "Your browser may send audio to its speech service. Recording and typing also work without this option. The choice lasts only on this page; editing the transcript stops recognition."
+                  : "Der Browser kann Audio an seinen Spracherkennungsdienst senden. Aufnahme und Tippen funktionieren auch ohne diese Option. Die Auswahl gilt nur auf dieser Seite; manuelles Bearbeiten stoppt die Erkennung."}
+            </small>
+          </span>
+        </label>
         <div className="record-controls">
           <button onClick={onReplay} disabled={!audioUrl}>
             ♧ Abspielen
           </button>
-          <button onClick={onRecord} disabled={recordingState !== "idle"}>
+          <button
+            onClick={onRecord}
+            disabled={requestingMicrophone || recordingState !== "idle"}
+          >
             <em /> Aufnehmen
           </button>
+          {requestingMicrophone && (
+            <button
+              type="button"
+              data-cancel-microphone-request=""
+              onClick={onCancelMicrophoneRequest}
+            >
+              {persian
+                ? "لغو درخواست میکروفون"
+                : english
+                  ? "Cancel microphone request"
+                  : "Mikrofonanfrage abbrechen"}
+            </button>
+          )}
           <button
             onClick={onPauseOrResume}
             disabled={recordingState === "idle"}

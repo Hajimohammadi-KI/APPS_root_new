@@ -1,9 +1,9 @@
 {
   "publishedAt": "2026-11-11",
   "version": "27.4.15",
-  "webRelease": "2026.11.11.3",
+  "webRelease": "2026.11.11.4",
   "changes": [
-    "Two German time and sequence exercises now use one clearly cued gap each.",
-    "Earlier exercise definitions, accepted answers, drafts and learning history remain available."
+    "Microphone requests can be cancelled, and audio access ends when you leave the page.",
+    "A previous recording and transcript stay available if a new recording cannot start."
   ]
 }

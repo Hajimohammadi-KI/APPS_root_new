@@ -332,6 +332,7 @@ export default function Home() {
               }}
               onReplay={() => void recorder.audioRef.current?.play()}
               onRecord={() => void recorder.startRecording()}
+              onCancelMicrophoneRequest={recorder.cancelMicrophoneRequest}
               onPauseOrResume={recorder.pauseOrResume}
               onStop={recorder.finishRecording}
               onEvaluate={() => void recorder.evaluateTranscript()}

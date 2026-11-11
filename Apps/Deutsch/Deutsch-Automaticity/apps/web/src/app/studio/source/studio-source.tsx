@@ -223,7 +223,9 @@ export default function Home() {
           text={text}
           path={path}
           selected={selected}
-          disabled={recorder.recordingState !== "idle"}
+          disabled={
+            recorder.requestingMicrophone || recorder.recordingState !== "idle"
+          }
           levels={levels}
           skills={skills}
           categories={categories}
@@ -280,6 +282,7 @@ export default function Home() {
             <RecordCard
               text={text}
               recordingState={recorder.recordingState}
+              requestingMicrophone={recorder.requestingMicrophone}
               audioUrl={recorder.audioUrl}
               seconds={recorder.seconds}
               maxSeconds={maxSeconds}
@@ -307,6 +310,9 @@ export default function Home() {
                 void recorder.evaluateTranscript({ consented: true });
               }}
               onTranscriptChange={recorder.editTranscript}
+              browserSpeechAllowed={recorder.browserSpeechAllowed}
+              onBrowserSpeechAllowedChange={recorder.setBrowserSpeechAllowed}
+              onCancelMicrophoneRequest={recorder.cancelMicrophoneRequest}
             />
 
             <SpeechPracticePanel

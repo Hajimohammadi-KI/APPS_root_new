@@ -280,6 +280,7 @@ export function RecordCard({
   onContinueTyping,
   onReplay,
   onRecord,
+  onCancelMicrophoneRequest,
   onPauseOrResume,
   onStop,
   onEvaluate,
@@ -310,6 +311,7 @@ export function RecordCard({
   onContinueTyping: () => void;
   onReplay: () => void;
   onRecord: () => void;
+  onCancelMicrophoneRequest: () => void;
   onPauseOrResume: () => void;
   onStop: () => void;
   onEvaluate: () => void;
@@ -319,6 +321,7 @@ export function RecordCard({
   onConfirmTranscript: () => void;
   onClearTranscriptForRecording: () => void;
 }>) {
+  const persian = useStudioSupportLanguage("en") === "fa";
   return (
     <div className="record-card" id="studio-recording" tabIndex={-1}>
       <div
@@ -399,6 +402,17 @@ export function RecordCard({
           >
             <em /> Record
           </button>
+          {starting && (
+            <button
+              type="button"
+              data-cancel-microphone-request=""
+              onClick={onCancelMicrophoneRequest}
+              lang={persian ? "fa" : "en"}
+              dir={persian ? "rtl" : "ltr"}
+            >
+              {persian ? "لغو درخواست میکروفون" : "Cancel microphone request"}
+            </button>
+          )}
           <button
             onClick={onPauseOrResume}
             disabled={recordingState === "idle"}

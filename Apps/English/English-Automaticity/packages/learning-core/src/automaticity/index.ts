@@ -21,6 +21,7 @@ export {
 export * from "./assessment";
 export * from "./assessment-feedback";
 export * from "./media";
+export * from "./microphone-request";
 export * from "./migration";
 export * from "./legacy";
 export * from "./prospective";

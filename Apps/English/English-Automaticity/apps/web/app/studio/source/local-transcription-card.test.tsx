@@ -31,6 +31,7 @@ function recordCard(
       onContinueTyping={() => {}}
       onReplay={() => {}}
       onRecord={() => {}}
+      onCancelMicrophoneRequest={() => {}}
       onPauseOrResume={() => {}}
       onStop={() => {}}
       onEvaluate={() => {}}

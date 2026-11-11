@@ -4,6 +4,7 @@ import {
   type WaveformDescription,
 } from "@automaticity/learning-core/speech";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { requestMicrophone } from "@automaticity/learning-core/automaticity";
 import {
   appendEvidenceInvalidationToStorage,
   appendLearningEvidenceBundleToStorage,
@@ -97,6 +98,7 @@ export function useStudioRecorder({
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const microphoneRequestRef = useRef<AbortController | null>(null);
   const audioBlobRef = useRef<Blob | null>(null);
   const transcriptRef = useRef<HTMLTextAreaElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -130,8 +132,30 @@ export function useStudioRecorder({
     if (recorder && recorder.state !== "inactive") recorder.stop();
   }, [maxSeconds, recordingState, seconds]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const onPageHide = () => {
+      const pending = microphoneRequestRef.current;
+      if (pending) {
+        microphoneRequestRef.current = null;
+        pending.abort();
+        startBusyRef.current = false;
+        setStarting(false);
+      }
+      const recorder = recorderRef.current;
+      try {
+        if (recorder && recorder.state !== "inactive") recorder.stop();
+      } catch {
+        // The recorder may already have stopped.
+      }
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      setRecordingState("idle");
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      microphoneRequestRef.current?.abort();
+      microphoneRequestRef.current = null;
       captureGenerationRef.current += 1;
       transcriptionRequestRef.current += 1;
       transcriptionWorkerRef.current?.terminate();
@@ -139,9 +163,8 @@ export function useStudioRecorder({
         window.clearTimeout(transcriptionTimerRef.current);
       streamRef.current?.getTracks().forEach((track) => track.stop());
       window.speechSynthesis?.cancel();
-    },
-    [],
-  );
+    };
+  }, []);
 
   const cancelLocalTranscription = useCallback(() => {
     transcriptionRequestRef.current += 1;
@@ -297,6 +320,8 @@ export function useStudioRecorder({
   const resetSession = useCallback(
     (clearBaseline = true) => {
       captureGenerationRef.current += 1;
+      microphoneRequestRef.current?.abort();
+      microphoneRequestRef.current = null;
       cancelLocalTranscription();
       manualRevisionRef.current += 1;
       confirmedTranscriptRef.current = "";
@@ -439,21 +464,8 @@ export function useStudioRecorder({
     if (startBusyRef.current || recordingState !== "idle") return;
     startBusyRef.current = true;
     setStarting(true);
-    const generation = ++captureGenerationRef.current;
-    cancelLocalTranscription();
-    setDraftTranscript("");
-    setDraftPending(false);
-    setTranscriptReviewRequired(Boolean(confirmedTranscriptRef.current.trim()));
-    evaluationRequestRef.current += 1;
-    setEvaluating(false);
-    setRecordingVersion((current) => current + 1);
-    audioBlobRef.current = null;
-    setAudioBlob(null);
-    setHasAudioBlob(false);
-    setAudioUrl(null);
-    setWaveform(null);
+    let generation = captureGenerationRef.current;
     setMessage(null);
-    setConsentNeeded(false);
     setVoiceRecoveryAvailable(false);
     if (
       !navigator.mediaDevices?.getUserMedia ||
@@ -469,36 +481,36 @@ export function useStudioRecorder({
       setStarting(false);
       return;
     }
+    const pending = new AbortController();
+    microphoneRequestRef.current = pending;
+    let pendingRecorder: MediaRecorder | null = null;
     try {
       streamRef.current?.getTracks().forEach((track) => track.stop());
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-        },
-      });
-      if (generation !== captureGenerationRef.current) {
+      const stream = await requestMicrophone(
+        () =>
+          navigator.mediaDevices.getUserMedia({
+            audio: {
+              channelCount: 1,
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false,
+            },
+          }),
+        { signal: pending.signal },
+      );
+      if (
+        generation !== captureGenerationRef.current ||
+        microphoneRequestRef.current !== pending ||
+        pending.signal.aborted
+      ) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
-      const nextAttemptId = crypto.randomUUID();
-      if (savedEvidenceIdRef.current) {
-        appendEvidenceInvalidationToStorage(window.localStorage, {
-          evidenceId: savedEvidenceIdRef.current,
-          occurredAt: new Date().toISOString(),
-          supersedingResponseId: `${nextAttemptId}:response`,
-        });
-      }
-      attemptIdRef.current = nextAttemptId;
-      savedEvidenceIdRef.current = null;
       streamRef.current = stream;
-      const chunks: Blob[] = [];
-      audioBlobRef.current = null;
-      setHasAudioBlob(false);
       const recorder = new MediaRecorder(stream);
-      recorderRef.current = recorder;
+      pendingRecorder = recorder;
+      const nextAttemptId = crypto.randomUUID();
+      const chunks: Blob[] = [];
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) chunks.push(event.data);
       };
@@ -519,12 +531,37 @@ export function useStudioRecorder({
           });
         setHasAudioBlob(blob.size > 0);
         setAudioUrl(blob.size > 0 ? URL.createObjectURL(blob) : null);
-        stream.getTracks().forEach((track) => track.stop());
         setRecordingState("idle");
         onRecorded();
         if (blob.size > 0) void transcribeRecording(blob, generation);
       };
 
+      recorder.start(250);
+      if (savedEvidenceIdRef.current) {
+        appendEvidenceInvalidationToStorage(window.localStorage, {
+          evidenceId: savedEvidenceIdRef.current,
+          occurredAt: new Date().toISOString(),
+          supersedingResponseId: `${nextAttemptId}:response`,
+        });
+      }
+      generation = ++captureGenerationRef.current;
+      cancelLocalTranscription();
+      setDraftTranscript("");
+      setDraftPending(false);
+      setTranscriptReviewRequired(
+        Boolean(confirmedTranscriptRef.current.trim()),
+      );
+      evaluationRequestRef.current += 1;
+      setEvaluating(false);
+      setRecordingVersion((current) => current + 1);
+      setAudioBlob(null);
+      setWaveform(null);
+      setConsentNeeded(false);
+      attemptIdRef.current = nextAttemptId;
+      savedEvidenceIdRef.current = null;
+      audioBlobRef.current = null;
+      setHasAudioBlob(false);
+      recorderRef.current = recorder;
       setInterimTranscript("");
       setEvaluation(null);
       if (!keepBaseline) setBaseline(null);
@@ -535,31 +572,57 @@ export function useStudioRecorder({
       setMessage(
         "Recording stays on this device. After you stop, the local model will suggest editable text.",
       );
-      recorder.start(250);
       setRecordingState("recording");
       onRecordingStarted();
     } catch (error) {
-      if (generation !== captureGenerationRef.current) return;
+      if (
+        generation !== captureGenerationRef.current ||
+        microphoneRequestRef.current !== pending
+      )
+        return;
+      if (pendingRecorder) {
+        pendingRecorder.ondataavailable = null;
+        pendingRecorder.onstop = null;
+        try {
+          if (pendingRecorder.state !== "inactive") pendingRecorder.stop();
+        } catch {
+          // The recorder may already have stopped.
+        }
+      }
       streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
       const blocked =
         error instanceof DOMException &&
         ["NotAllowedError", "SecurityError"].includes(error.name);
       setMessage(
-        blocked
-          ? language === "de"
-            ? "Mikrofonzugriff wurde blockiert. Erlaube ihn im Browser und versuche es erneut."
-            : "Microphone access was blocked. Allow it in your browser and try again."
-          : language === "de"
-            ? "Das Mikrofon konnte nicht gestartet werden."
-            : "The microphone could not be started.",
+        error instanceof DOMException && error.name === "TimeoutError"
+          ? "The microphone request timed out. Please try again."
+          : blocked
+            ? language === "de"
+              ? "Mikrofonzugriff wurde blockiert. Erlaube ihn im Browser und versuche es erneut."
+              : "Microphone access was blocked. Allow it in your browser and try again."
+            : language === "de"
+              ? "Das Mikrofon konnte nicht gestartet werden."
+              : "The microphone could not be started.",
       );
       setVoiceRecoveryAvailable(true);
     } finally {
-      if (generation === captureGenerationRef.current) {
+      if (microphoneRequestRef.current === pending) {
+        microphoneRequestRef.current = null;
         startBusyRef.current = false;
         setStarting(false);
       }
     }
+  }
+
+  function cancelMicrophoneRequest() {
+    const pending = microphoneRequestRef.current;
+    if (!pending) return;
+    microphoneRequestRef.current = null;
+    pending.abort();
+    startBusyRef.current = false;
+    setStarting(false);
+    setMessage("Microphone request cancelled.");
   }
 
   function pauseOrResume() {
@@ -731,6 +794,7 @@ export function useStudioRecorder({
     audioBlob,
     recordingVersion,
     starting,
+    cancelMicrophoneRequest,
     hasAudioBlob,
     evaluation,
     baseline,

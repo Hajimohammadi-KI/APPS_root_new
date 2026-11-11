@@ -32,6 +32,7 @@ test("German recorder actions and recording states use German labels", () => {
       <RecordCard
         text={copy.de}
         recordingState={state}
+        requestingMicrophone={false}
         audioUrl="blob:test-recording"
         seconds={12}
         maxSeconds={120}
@@ -51,6 +52,9 @@ test("German recorder actions and recording states use German labels", () => {
         consentNeeded={false}
         onAllowOnline={() => {}}
         onTranscriptChange={() => {}}
+        browserSpeechAllowed={false}
+        onBrowserSpeechAllowedChange={() => {}}
+        onCancelMicrophoneRequest={() => {}}
       />,
     );
     expect(html).toContain("Abspielen");

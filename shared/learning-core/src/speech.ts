@@ -84,6 +84,29 @@ export function describeWaveform(
     fluencyScore: null,
   };
 }
+
+/** Duplicate microphone channels can be read without mixing distinct signals. */
+export function selectMirroredMicrophoneChannel(
+  first: Float32Array,
+  second: Float32Array,
+): Float32Array | null {
+  if (!first.length || first.length !== second.length) return null;
+  let firstEnergy = 0,
+    secondEnergy = 0,
+    differenceEnergy = 0;
+  for (let i = 0; i < first.length; i++) {
+    const a = first[i]!,
+      b = second[i]!;
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+    firstEnergy += a * a;
+    secondEnergy += b * b;
+    differenceEnergy += (a - b) ** 2;
+  }
+  const referenceEnergy = Math.max(firstEnergy, secondEnergy);
+  return referenceEnergy > 0 && differenceEnergy <= referenceEnergy * 0.0001
+    ? first
+    : null;
+}
 /** Decode and describe on this device; no raw audio leaves this function. */
 export async function describeRecording(
   blob: Blob,
@@ -97,8 +120,30 @@ export async function describeRecording(
   const context = new AudioContext();
   try {
     const audio = await context.decodeAudioData(await blob.arrayBuffer());
-    if (audio.numberOfChannels !== 1) return null; // Do not hide a silent channel by averaging.
-    return describeWaveform(audio.getChannelData(0), audio.sampleRate);
+    // کانال‌ها فقط اگر نسخهٔ تقریباً یکسان باشند پذیرفته می‌شوند؛ میانگین‌گیری
+    // می‌تواند کانال خاموش یا متفاوت را پنهان و مشاهده را گمراه‌کننده کند.
+    const samples =
+      audio.numberOfChannels === 1
+        ? audio.getChannelData(0)
+        : audio.numberOfChannels === 2
+          ? selectMirroredMicrophoneChannel(
+              audio.getChannelData(0),
+              audio.getChannelData(1),
+            )
+          : null;
+    if (!samples) return null;
+    // رمزگشایی Opus ممکن است قله‌ای کمی بالاتر از یک بسازد؛ کاهش یکسان
+    // کل سیگنال مانع حذف ضبط می‌شود و نسبت دامنه‌ها را نگه می‌دارد.
+    let peak = 1;
+    for (const sample of samples) {
+      if (!Number.isFinite(sample)) return null;
+      peak = Math.max(peak, Math.abs(sample));
+    }
+    const bounded =
+      peak > 1
+        ? Float32Array.from(samples, (sample) => sample / peak)
+        : samples;
+    return describeWaveform(bounded, audio.sampleRate);
   } catch {
     return null;
   } finally {

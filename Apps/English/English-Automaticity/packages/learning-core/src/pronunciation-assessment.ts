@@ -97,6 +97,8 @@ export function decodeLocalPhonemeFrames(
   for (let i = 0; i < emissions.length; i++) {
     const item = emissions[i]!;
     if (item.phoneme === "<wb>") continue;
+    // قاب افزودهٔ مدل پس از پایان صوت زمان واقعی ندارد؛ آوا یا بازپخش نساز.
+    if (item.frame * 20 >= durationMs) continue;
     const startMs = Math.min(durationMs, item.frame * 20),
       endMs = Math.min(
         durationMs,

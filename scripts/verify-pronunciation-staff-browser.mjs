@@ -69,17 +69,23 @@ try {
           }
         };
         window.__phonemeResult = null;
+        window.__phonemeError = null;
         window.__phonemeMessageKeys = [];
         const NativeWorker = window.Worker;
         window.Worker = class extends NativeWorker {
           constructor(...args) {
             super(...args);
+            const phonemeWorker = String(args[0]).includes(
+              "local-pronunciation-worker.js",
+            );
             this.addEventListener("message", (event) => {
               if (
                 event.data?.type === "result" &&
                 event.data?.result?.source === "local_phoneme_model"
               )
                 window.__phonemeResult = event.data.result;
+              if (phonemeWorker && event.data?.type === "error")
+                window.__phonemeError = event.data.error;
             });
           }
           postMessage(message, ...args) {
@@ -107,6 +113,9 @@ try {
       await expect(
         panel.getByRole("link", { name: "Download original recording" }),
       ).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "Read aloud practice" }),
+      ).toContainText("Waveform description");
       const audioUrl = await panel
         .getByRole("link", { name: "Download original recording" })
         .getAttribute("href");
@@ -155,6 +164,17 @@ try {
       await expect(analyse).toBeEnabled({ timeout: 120000 });
       await context.setOffline(true);
       await analyse.click();
+      await page.waitForFunction(
+        () => window.__phonemeResult || window.__phonemeError,
+        null,
+        { timeout: 120000 },
+      );
+      const workerError = await page.evaluate(() => window.__phonemeError);
+      assert.equal(
+        workerError,
+        null,
+        `Local sound worker failed: ${workerError}`,
+      );
       await expect(
         panel.getByRole("region", { name: "Acoustic observations" }),
       ).toBeVisible({ timeout: 120000 });

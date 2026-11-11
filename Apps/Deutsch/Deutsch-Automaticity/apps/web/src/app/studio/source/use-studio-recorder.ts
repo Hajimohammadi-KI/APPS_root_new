@@ -346,7 +346,13 @@ export function useStudioRecorder({
       const stream = await requestMicrophone(
         () =>
           navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: true, noiseSuppression: true },
+            // برای شنیدن دقیق‌تر، پردازش مرورگر را در صورت پشتیبانی خاموش می‌خواهیم.
+            audio: {
+              channelCount: 1,
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false,
+            },
           }),
         { signal: pending.signal },
       );
@@ -394,6 +400,8 @@ export function useStudioRecorder({
       attemptIdRef.current = nextAttemptId;
       savedEvidenceIdRef.current = null;
       audioBlobRef.current = null;
+      // مشخصات ضبط قبلی نباید هنگام ضبط تازه به آن نسبت داده شود.
+      setWaveform(null);
       setHasAudioBlob(false);
       recorderRef.current = recorder;
       // متنِ صریح کاربر با شروع یا نتیجهٔ دیررس تشخیص گفتار جایگزین نمی‌شود.

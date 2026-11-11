@@ -7,6 +7,7 @@ import {
   calibrateWarningThreshold,
   pronunciationWarning,
   describeWaveform,
+  describeRecording,
   spokenPracticeEvidence,
   splitSpokenSentences,
 } from "./speech";
@@ -65,6 +66,58 @@ test("W27 waveform descriptions count interior quiet intervals without giving a 
     0,
   );
   expect(describeWaveform(new Float32Array([NaN]), 1000)).toBeNull();
+});
+
+test("recording descriptions accept mirrored microphone channels but reject different or silent channels", async () => {
+  const originalAudioContext = globalThis.AudioContext;
+  const samples = new Float32Array(1000).fill(0.2);
+  let channels = [
+    samples,
+    Float32Array.from(samples, (sample) => sample * 0.999),
+  ];
+  let closes = 0;
+  class FakeAudioContext {
+    async decodeAudioData() {
+      return {
+        numberOfChannels: channels.length,
+        sampleRate: 1000,
+        getChannelData: (index: number) => channels[index]!,
+      };
+    }
+    async close() {
+      closes++;
+    }
+  }
+  globalThis.AudioContext = FakeAudioContext as unknown as typeof AudioContext;
+  try {
+    const blob = new Blob(["recording"]);
+    expect(await describeRecording(blob)).toMatchObject({
+      durationSeconds: 1,
+      activeSeconds: 1,
+      fluencyScore: null,
+    });
+    channels = [new Float32Array(samples.length).fill(1.09)];
+    expect(await describeRecording(blob)).toMatchObject({
+      durationSeconds: 1,
+      activeSeconds: 1,
+      clipped: true,
+      fluencyScore: null,
+    });
+    channels = [samples, new Float32Array(samples.length)];
+    expect(await describeRecording(blob)).toBeNull();
+    channels = [samples, Float32Array.from(samples, (sample) => -sample)];
+    expect(await describeRecording(blob)).toBeNull();
+    channels = [samples, new Float32Array(1)];
+    expect(await describeRecording(blob)).toBeNull();
+    channels = [
+      new Float32Array(samples.length),
+      new Float32Array(samples.length),
+    ];
+    expect(await describeRecording(blob)).toBeNull();
+    expect(closes).toBe(6);
+  } finally {
+    globalThis.AudioContext = originalAudioContext;
+  }
 });
 test("W26 asymmetric calibration abstains without reviewed acoustic evidence", () => {
   expect(calibrateWarningThreshold([])).toBeNull();

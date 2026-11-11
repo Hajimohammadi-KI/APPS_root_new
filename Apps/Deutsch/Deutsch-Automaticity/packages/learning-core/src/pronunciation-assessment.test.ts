@@ -36,6 +36,20 @@ test("CTC repeats separated by blank are real repeats and word separators are no
     ).phonemes,
   ).toEqual(["h", "h", "ɑ"]);
 });
+test("a padded CTC frame beyond the recording cannot invalidate or invent a sound", () => {
+  const tokens = ["<blank>", "h", "m"];
+  const endPadding = decodeLocalPhonemeFrames([1, 0, 2], tokens, 40);
+  expect(endPadding.phonemes).toEqual(["h"]);
+  expect(endPadding.spans).toEqual([{ phoneme: "h", startMs: 0, endMs: 40 }]);
+  const partialFrame = decodeLocalPhonemeFrames([1, 0, 2], tokens, 50);
+  expect(partialFrame.phonemes).toEqual(["h", "m"]);
+  expect(partialFrame.spans[1]).toEqual({
+    phoneme: "m",
+    startMs: 40,
+    endMs: 50,
+  });
+  expect(() => decodeLocalPhonemeFrames([0, 0, 2], tokens, 40)).toThrow();
+});
 test("no speech, invalid frame IDs, excessive duration and unknown tokens fail closed", () => {
   for (const frames of [[], [0, 0], [9], [1.2]])
     expect(() =>

@@ -1,9 +1,9 @@
 {
   "publishedAt": "2026-11-11",
   "version": "27.4.15",
-  "webRelease": "2026.11.11.5",
+  "webRelease": "2026.11.11.6",
   "changes": [
-    "Local sound analysis accepts recordings whose two channels are nearly identical; different channels remain unsupported.",
-    "Pronunciation grades remain unavailable without independent validation."
+    "Valid local sound observations survive an extra model frame outside the recording.",
+    "Waveform descriptions support mirrored channels and decoder overshoot; no pronunciation grade is produced."
   ]
 }

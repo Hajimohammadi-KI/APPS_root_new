@@ -1,3 +1,5 @@
+import { selectMirroredMicrophoneChannel } from "@automaticity/learning-core/speech";
+
 const SAMPLE_RATE = 16_000;
 const MAX_SECONDS = 30;
 const MAX_RECORDING_BYTES = 20_000_000;
@@ -31,28 +33,12 @@ export function selectMirroredStereoChannel(
   first: Float32Array,
   second: Float32Array,
 ): Float32Array {
-  if (!first.length || first.length !== second.length)
-    throw new Error("Use a mono recording; audio channels do not match.");
-  let firstEnergy = 0;
-  let secondEnergy = 0;
-  let differenceEnergy = 0;
-  for (let index = 0; index < first.length; index++) {
-    const a = first[index]!;
-    const b = second[index]!;
-    if (!Number.isFinite(a) || !Number.isFinite(b))
-      throw new Error("The recording contains invalid audio samples.");
-    firstEnergy += a * a;
-    secondEnergy += b * b;
-    differenceEnergy += (a - b) ** 2;
-  }
-  const referenceEnergy = Math.max(firstEnergy, secondEnergy);
-  if (referenceEnergy === 0)
-    throw new Error("This recording is silent or too quiet.");
-  if (differenceEnergy > referenceEnergy * 0.0001)
+  const channel = selectMirroredMicrophoneChannel(first, second);
+  if (!channel)
     throw new Error(
-      "Use a mono recording; different audio channels cannot be assessed here.",
+      "Use a mono recording; silent, invalid or different audio channels cannot be assessed here.",
     );
-  return first;
+  return channel;
 }
 
 /** Preserve float samples for local inference, with safe uniform attenuation. */

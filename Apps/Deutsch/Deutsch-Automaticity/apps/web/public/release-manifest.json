@@ -1,9 +1,9 @@
 {
   "publishedAt": "2026-11-11",
   "version": "20.9.13",
-  "webRelease": "2026.11.11.5",
+  "webRelease": "2026.11.11.6",
   "changes": [
-    "Der Textvergleich beschreibt den Transkripttext und bewertet keine Aussprache.",
-    "Die Originalaufnahme kann lokal für eine menschliche Überprüfung heruntergeladen werden."
+    "Recording requests reduced browser audio processing when supported and clears the previous recording description.",
+    "Waveform descriptions support mirrored channels and decoder overshoot; no pronunciation grade is produced."
   ]
 }

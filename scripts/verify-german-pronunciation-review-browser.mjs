@@ -20,7 +20,7 @@ assert.ok(
   existsSync(wav),
   "Provide a public, consented 16-bit mono WAV sample",
 );
-assert.ok(["copy", "download", "all"].includes(mode));
+assert.ok(["copy", "download", "all", "staff-waveform"].includes(mode));
 assert.ok([390, 1280].includes(width));
 const browser = await chromium.launch({
   channel: "msedge",
@@ -39,6 +39,18 @@ const context = await browser.newContext({
 });
 const page = await context.newPage();
 await page.addInitScript(() => {
+  window.__recordingConstraints = null;
+  window.__recordingSettings = null;
+  const getUserMedia = navigator.mediaDevices.getUserMedia.bind(
+    navigator.mediaDevices,
+  );
+  navigator.mediaDevices.getUserMedia = (constraints) => {
+    window.__recordingConstraints = constraints;
+    return getUserMedia(constraints).then((stream) => {
+      window.__recordingSettings = stream.getAudioTracks()[0]?.getSettings();
+      return stream;
+    });
+  };
   window.__recordedBlobs = new Map();
   const createUrl = URL.createObjectURL.bind(URL);
   URL.createObjectURL = (blob) => {
@@ -51,10 +63,44 @@ const pageErrors = [];
 page.on("pageerror", (error) => pageErrors.push(error.message));
 
 try {
-  await page.goto(`${base}/studio`, { waitUntil: "networkidle" });
+  if (mode === "staff-waveform") {
+    const credentialsPath =
+      process.env.LANGUAGE_STAFF_CREDENTIALS ??
+      resolve(
+        import.meta.dirname,
+        "../artifacts/private/language-staff-access.json",
+      );
+    const credentials = JSON.parse(await readFile(credentialsPath, "utf8"));
+    const login = await context.request.post(`${base}/api/staff-session`, {
+      headers: { origin: base },
+      data: { role: "developer", password: credentials.developerPassword },
+    });
+    assert.ok(login.ok(), `staff session returned ${login.status()}`);
+  }
+  await page.goto(
+    `${base}/${mode === "staff-waveform" ? "staff/" : ""}studio`,
+    { waitUntil: "networkidle" },
+  );
+  if (mode === "staff-waveform")
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-staff-role",
+      "developer",
+    );
   await context.setOffline(true);
   const card = page.locator("#studio-recording");
-  if (mode !== "download") {
+  if (mode === "staff-waveform") {
+    const practice = page.getByRole("region", { name: "Laut lesen" });
+    await card.getByRole("button", { name: /Aufnehmen/ }).click();
+    await expect(card.locator(".ready")).toHaveText("Aufnahme läuft");
+    await page.waitForTimeout(3200);
+    await card.getByRole("button", { name: /Stoppen/ }).click();
+    await expect(practice).toContainText("Beschreibung der Wellenform");
+    await card.getByRole("button", { name: /Aufnehmen/ }).click();
+    await expect(card.locator(".ready")).toHaveText("Aufnahme läuft");
+    await expect(practice).not.toContainText("Beschreibung der Wellenform");
+    await card.getByRole("button", { name: /Stoppen/ }).click();
+  }
+  if (mode !== "download" && mode !== "staff-waveform") {
     await card.locator("textarea").fill("Ein kurzes Beispiel");
     const practice = page.getByRole("region", { name: "Laut lesen" });
     await practice
@@ -67,9 +113,41 @@ try {
       "Die erkannten Wörter entsprechen",
     );
   }
-  if (mode !== "copy") {
+  if (mode !== "copy" && mode !== "staff-waveform") {
     await card.getByRole("button", { name: /Aufnehmen/ }).click();
     await expect(card.locator(".ready")).toHaveText("Aufnahme läuft");
+    const constraints = await page.evaluate(
+      () => window.__recordingConstraints,
+    );
+    assert.equal(
+      constraints.audio.echoCancellation,
+      false,
+      "capture should request no echo processing",
+    );
+    assert.equal(
+      constraints.audio.noiseSuppression,
+      false,
+      "capture should request no noise processing",
+    );
+    assert.equal(
+      constraints.audio.autoGainControl,
+      false,
+      "capture should request no automatic gain",
+    );
+    const settings = await page.evaluate(() => window.__recordingSettings);
+    for (const property of [
+      "echoCancellation",
+      "noiseSuppression",
+      "autoGainControl",
+    ]) {
+      if (typeof settings?.[property] === "boolean") {
+        assert.equal(
+          settings[property],
+          false,
+          `browser still applies ${property}`,
+        );
+      }
+    }
     await page.waitForTimeout(5600);
     await card.getByRole("button", { name: /Stoppen/ }).click();
     await expect(card.getByLabel("Aufgezeichnete Antwort")).toBeVisible();
@@ -119,8 +197,15 @@ try {
     assert.match(download.suggestedFilename(), /\.(?:webm|ogg|m4a|wav|audio)$/);
   }
   assert.deepEqual(pageErrors, []);
+  const verified = {
+    "staff-waveform":
+      "previous waveform cleared after starting a new recording",
+    all: "offline text attribution and original recording download",
+    copy: "offline text attribution",
+    download: "original recording download",
+  }[mode];
   console.log(
-    `German pronunciation review ${mode} ${width}px: offline text attribution and original recording download passed`,
+    `German pronunciation review ${mode} ${width}px: ${verified} passed`,
   );
 } finally {
   await context.close();

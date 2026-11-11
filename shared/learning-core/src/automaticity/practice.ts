@@ -84,6 +84,7 @@ import {
 } from "./learning-path";
 import { promptTextParts } from "./prompt-text";
 import { disablePracticeControls } from "./practice-controls";
+import { prioritizePracticeResponse } from "./practice-layout";
 import { LEARNING_TARGET, learningTarget } from "./learning-target";
 import {
   mountSupportLanguageGuide,
@@ -390,7 +391,7 @@ export async function mountPractice(
   const errorBox = element("p", "", "error");
   errorBox.id = "practice-error";
   errorBox.setAttribute("role", "alert");
-  const taskPanel = element("section", undefined, "card task-panel");
+  const taskPanel = element("section", undefined, "card task-panel learner-first-task");
   const languageGuideHost = element(
     "div",
     undefined,
@@ -1050,9 +1051,9 @@ export async function mountPractice(
   root.replaceChildren(
     header,
     errorBox,
+    grid,
     notebookPanel,
     focusSection,
-    grid,
     tools,
   );
   if (staffRole)
@@ -1836,13 +1837,14 @@ export async function mountPractice(
     );
     const retirement = unit.retiredTasks?.find((row) => row.taskId === task.id);
     topicSelect.value = unit.id;
+    const lessonTitle = element("h2", unit.title, "worksheet-lesson-title");
     taskPanel.replaceChildren(
       element(
         "p",
         `${unit.level} · ${unit.familyIds.map((family) => GRAMMAR_FAMILIES.find((row) => row[0] === family)?.[en ? 1 : 2] ?? family).join(" · ")}`,
         "eyebrow",
       ),
-      element("h2", unit.title, "worksheet-lesson-title"),
+      lessonTitle,
     );
     if (
       !retirement &&
@@ -3200,6 +3202,10 @@ export async function mountPractice(
       taskPanel.append(
         button(t("Next task", "Nächste Aufgabe"), () => fresh(next)),
       );
+    // اول سؤال و پاسخ؛ راهنما، دفتر مسیر و گزینه‌ها پس از اقدام اصلی می‌آیند.
+    prioritizePracticeResponse(taskPanel, [
+      lessonTitle, promptHeading, prompt, form, feedback, help, reference,
+    ]);
   }
   document.addEventListener("visibilitychange", () => {
     timer?.visibility(!document.hidden);

@@ -1,7 +1,6 @@
 "use client";
 import { SpeechPracticePanel } from "./speech-practice-panel";
 import { PronunciationPanel } from "./pronunciation-panel";
-import { LearningNavigation } from "@/components/learning-navigation";
 import { Disclosure } from "@/components/ui/disclosure";
 import { AutomaticityEvidenceSummary } from "@/features/components/automaticity-evidence-summary";
 import { AppUpdateNotice } from "@/features/components/app-update-notice";
@@ -217,19 +216,7 @@ export default function Home() {
 
   return (
     <div className="conversation-page conversation-standalone">
-      <aside className="sidebar">
-        <a className="studio-brand" href="/">
-          English Automaticity
-        </a>
-        <LearningNavigation language="en" current="/studio" />
-      </aside>
-
       <main className="studio-main">
-        <details className="studio-mobile-navigation">
-          <summary>Navigation</summary>
-          <LearningNavigation language="en" current="/studio" />
-        </details>
-
         <header>
           <div>
             <h1>{text.title}</h1>

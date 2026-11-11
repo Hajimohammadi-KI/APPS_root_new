@@ -14,8 +14,8 @@
   min-height: 0;
 }
 .conversation-page.conversation-standalone {
-  display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
+  /* منوی عمومی در layout رندر می‌شود؛ استودیو فقط ستون تمرین را دارد. */
+  display: block;
 }
 .conversation-page .sidebar {
   padding: 28px 18px;

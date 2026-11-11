@@ -1,9 +1,9 @@
 {
   "publishedAt": "2026-11-11",
   "version": "27.4.15",
-  "webRelease": "2026.11.11.2",
+  "webRelease": "2026.11.11.3",
   "changes": [
-    "Relevant feedback for open responses, clearer revision choices, and an accessible level selector.",
-    "Compact Studio guidance, direct recording access, clearer progress and separate library counts."
+    "Two German time and sequence exercises now use one clearly cued gap each.",
+    "Earlier exercise definitions, accepted answers, drafts and learning history remain available."
   ]
 }

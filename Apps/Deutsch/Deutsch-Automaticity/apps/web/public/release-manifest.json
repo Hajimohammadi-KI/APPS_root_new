@@ -1,9 +1,9 @@
 {
   "publishedAt": "2026-11-11",
   "version": "20.9.13",
-  "webRelease": "2026.11.11.2",
+  "webRelease": "2026.11.11.3",
   "changes": [
-    "Passende Rückmeldung für offene Antworten, klare Überarbeitung und einfach erreichbare Niveauwahl.",
-    "Kompakte Studiohilfe, direkter Weg zur Aufnahme sowie verständlicher Fortschritt im Lernweg und Grammatiklabor."
+    "Zwei Übungen zu Zeitangaben und Reihenfolge haben jeweils eine eindeutig angeleitete Lücke.",
+    "Frühere Aufgaben, zulässige Antworten, Entwürfe und der Lernverlauf bleiben erhalten."
   ]
 }

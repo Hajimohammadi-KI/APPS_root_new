@@ -5,6 +5,8 @@ import { activePracticeTasks, type CurriculumPack } from "./curriculum";
 import {
   c2PersianSelfReview,
   c2TransferGuidance,
+  c2WrittenObservation,
+  makeC2TeacherReview,
 } from "./c2-transfer-guidance";
 
 function workspaceRoot(): string {
@@ -43,6 +45,97 @@ test("each active C2 transfer has its own guidance without changing the stored e
     }
   }
   expect(c2TransferGuidance("en.c.079.transfer.0.writing")).toBeNull();
+});
+
+test("C2 comparison reports actual differences between two lines without grading them", () => {
+  const en =
+    "en.c.079.transfer.0.writing.clarity-202611064.c2-transfer-20261112";
+  const de =
+    "de.c.076.transfer.0.writing.clarity-202611064.c2-transfer-20261112";
+  const first = "1. The researcher approved the report.";
+  const second = "2. The supervisor approved the report.";
+  const difference = c2WrittenObservation(en, `${first}\n${second}`, "fa");
+  expect(difference).toContain("researcher");
+  expect(difference).toContain("supervisor");
+  expect(difference).toContain("صحت معنی و دستور");
+  const german = c2WrittenObservation(
+    de,
+    "1. Die Forscherin wurde ausgewählt.\n2. Die Teilnehmerin wurde ausgewählt.",
+    "fa",
+  );
+  expect(german).toContain("Forscherin");
+  expect(german).toContain("Teilnehmerin");
+  expect(c2WrittenObservation(en, "1. I agree.\n2. I agree.", "fa")).toContain(
+    "یکسان",
+  );
+  expect(
+    c2WrittenObservation(
+      en,
+      "Both are possible; each has a different meaning.",
+      "fa",
+    ),
+  ).toContain("هر نسخه را در یک خط جدا");
+  expect(
+    c2WrittenObservation(
+      "en.c.079.transfer.0.writing",
+      `${first}\n${second}`,
+      "fa",
+    ),
+  ).toBeNull();
+});
+
+test("a narrow C2 fact contradiction is flagged only for an unqualified direct assertion", () => {
+  const id =
+    "de.c.137.transfer.0.writing.clarity-202611064.c2-transfer-20261112";
+  expect(
+    c2WrittenObservation(
+      id,
+      "Alle fünf Ergebnisse waren nicht signifikant.",
+      "fa",
+    ),
+  ).toContain("سه نتیجه");
+  expect(
+    c2WrittenObservation(
+      id,
+      "Es ist falsch, dass alle fünf Ergebnisse nicht signifikant waren.",
+      "fa",
+    ),
+  ).toBeNull();
+  expect(
+    c2WrittenObservation(
+      id,
+      "Alle fünf Ergebnisse waren nicht signifikant. Das ist falsch.",
+      "fa",
+    ),
+  ).toBeNull();
+});
+
+test("the optional teacher handoff contains only the selected C2 task, response and review criteria", () => {
+  const task = {
+    id: "en.c.079.transfer.0.writing.clarity-202611064.c2-transfer-20261112",
+    prompt: "Rewrite the ambiguous report in two versions.",
+    modality: "writing" as const,
+    answerPolicy: "open" as const,
+  };
+  const response = "My exact first version.\nMy exact second version.";
+  const packet = makeC2TeacherReview(task, response);
+  expect(packet).toContain(task.prompt);
+  expect(packet).toContain(response);
+  expect(packet).toContain("different person");
+  expect(packet).toContain("not automatically assessed");
+  expect(
+    makeC2TeacherReview({ ...task, modality: "speaking" }, response),
+  ).toBeNull();
+  expect(
+    makeC2TeacherReview({ ...task, answerPolicy: "closed" }, response),
+  ).toBeNull();
+  expect(
+    makeC2TeacherReview(
+      { ...task, id: "en.c.079.transfer.0.writing" },
+      response,
+    ),
+  ).toBeNull();
+  expect(makeC2TeacherReview(task, "   ")).toBeNull();
 });
 
 test("Persian C2 self-review names the two versions without claiming a score", () => {

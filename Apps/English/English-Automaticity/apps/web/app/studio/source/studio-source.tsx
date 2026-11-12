@@ -403,6 +403,7 @@ export default function Home() {
             <ConversationFollowupCard
               key={selected.id}
               language="en"
+              voiceLocale={state.settings.englishVariant}
               topicId={selected.id}
               transcript={recorder.transcript}
               ready={

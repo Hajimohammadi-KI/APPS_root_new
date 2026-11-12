@@ -12,6 +12,7 @@ function speechFixture() {
     readonly text: string;
     lang = "";
     voice: unknown = null;
+    rate = 1;
     onerror: ((event: { error: string }) => void) | null = null;
     onend: (() => void) | null = null;
     constructor(text: string) {
@@ -44,6 +45,7 @@ function speechFixture() {
     emitVoicesChanged: () => voiceListeners.forEach((listener) => listener()),
     listenerCount: () => voiceListeners.size,
     cancellations: () => cancellations,
+    lastRate: () => (lastUtterance as FakeUtterance | null)?.rate,
     error: (error: string) =>
       (lastUtterance as FakeUtterance | null)?.onerror?.({ error }),
     end: () => (lastUtterance as FakeUtterance | null)?.onend?.(),
@@ -51,6 +53,26 @@ function speechFixture() {
       utterances[index]?.onerror?.({ error }),
   };
 }
+
+test("local reference can be played slowly without selecting a network voice", () => {
+  const fake = speechFixture();
+  fake.setVoices([
+    { lang: "en-US", localService: false, name: "network" },
+    { lang: "en-US", localService: true, name: "local" },
+  ]);
+  expect(
+    playLocalSpeechReference("A short phrase", "en-US", () => {}, fake.env, {
+      rate: 0.75,
+    }),
+  ).toBe(true);
+  expect(fake.lastRate()).toBe(0.75);
+  expect(fake.calls[0]?.voice).toMatchObject({ localService: true });
+  expect(
+    playLocalSpeechReference("A short phrase", "en-US", () => {}, fake.env, {
+      rate: Number.NaN,
+    }),
+  ).toBe(false);
+});
 
 test("one click waits for local voices announced after initial enumeration", () => {
   const fake = speechFixture();

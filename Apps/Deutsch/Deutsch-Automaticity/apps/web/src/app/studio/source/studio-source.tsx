@@ -368,6 +368,7 @@ export default function Home() {
             <ConversationFollowupCard
               key={selected.id}
               language="de"
+              voiceLocale="de-DE"
               topicId={selected.id}
               transcript={recorder.transcript}
               ready={!recordingBusy && !recorder.localTranscriptPending}

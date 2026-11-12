@@ -41,3 +41,28 @@ test("directions and negative descriptions get relevant follow-ups without inven
     conversationFollowup("en", "I live in Berlin, but I dislike it.")?.prompt,
   ).not.toMatch(/what do you like/i);
 });
+
+test("reciprocal questions follow the stated context and repeated prompts are avoided", () => {
+  const english = conversationFollowup(
+    "en",
+    "I work as a teacher. How about you?",
+  );
+  expect(english?.prompt).toMatch(/work|team/i);
+  expect(english?.prompt).toContain("practice conversation");
+  const german = conversationFollowup(
+    "de",
+    "Ich arbeite als Lehrerin. Und du?",
+  );
+  expect(german?.prompt).toMatch(/Arbeit|arbeite/i);
+  expect(
+    conversationFollowup("en", "I don't work. How about you?")?.prompt,
+  ).toMatch(/work options/i);
+  expect(
+    conversationFollowup("de", "Ich bin arbeitslos. Und du?")?.prompt,
+  ).toMatch(/Arbeitssuche/i);
+  const first = conversationFollowup("en", "Here is my answer.");
+  const second = conversationFollowup("en", "Another answer.", {
+    avoidPrompt: first?.prompt ?? "",
+  });
+  expect(second?.prompt).not.toBe(first?.prompt);
+});

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   conversationFollowup,
   readSupportLanguage,
   type SupportLanguage,
 } from "@automaticity/learning-core/automaticity";
+import { playLocalSpeechReference } from "@automaticity/learning-core/speech";
 import {
   readConversationDraft,
   saveConversationDraft,
@@ -21,16 +22,34 @@ export function ConversationFollowupCard({
   topicId,
   transcript,
   ready,
+  voiceLocale,
 }: Readonly<{
   language: Language;
   topicId: string;
   transcript: string;
   ready: boolean;
+  voiceLocale: "en-US" | "en-GB" | "de-DE";
 }>) {
   const [support, setSupport] = useState<SupportLanguage | null>(null);
   const [questions, setQuestions] = useState<string[]>([]);
   const [answers, setAnswers] = useState<[string, string]>(["", ""]);
   const [saveError, setSaveError] = useState(false);
+  const [voiceError, setVoiceError] = useState(false);
+  const voiceRun = useRef(0);
+  const voiceAbort = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      voiceRun.current++;
+      voiceAbort.current?.abort();
+    },
+    [],
+  );
+  useEffect(() => {
+    if (ready) return;
+    voiceRun.current++;
+    voiceAbort.current?.abort();
+    voiceAbort.current = null;
+  }, [ready]);
   useEffect(() => {
     const refresh = () => setSupport(readSupportLanguage(language));
     refresh();
@@ -79,7 +98,11 @@ export function ConversationFollowupCard({
     }
   }
   function ask(response: string, turn: 0 | 1) {
-    const next = conversationFollowup(language, response);
+    const next = conversationFollowup(
+      language,
+      response,
+      turn === 1 ? { avoidPrompt: questions[0] ?? "" } : undefined,
+    );
     if (!next) return;
     setQuestions((previous) =>
       turn === 0
@@ -88,6 +111,23 @@ export function ConversationFollowupCard({
           ? [previous[0], next.prompt]
           : previous,
     );
+  }
+  function listen(question: string) {
+    if (!ready) return;
+    const run = ++voiceRun.current;
+    voiceAbort.current?.abort();
+    const controller = new AbortController();
+    voiceAbort.current = controller;
+    setVoiceError(false);
+    const failed = () => {
+      if (voiceRun.current === run) setVoiceError(true);
+    };
+    if (
+      !playLocalSpeechReference(question, voiceLocale, failed, undefined, {
+        signal: controller.signal,
+      })
+    )
+      failed();
   }
   return (
     <section
@@ -123,6 +163,17 @@ export function ConversationFollowupCard({
             <p lang={language} dir="ltr">
               {question}
             </p>
+            <button
+              type="button"
+              disabled={!ready}
+              onClick={() => listen(question)}
+            >
+              {label(
+                `شنیدن پرسش پیگیری ${turn + 1}`,
+                `Hear follow-up question ${turn + 1}`,
+                `Rückfrage ${turn + 1} anhören`,
+              )}
+            </button>
             <label htmlFor={id}>
               {label(
                 `پاسخ پیگیری ${turn + 1}`,
@@ -150,6 +201,15 @@ export function ConversationFollowupCard({
           </div>
         );
       })}
+      {voiceError && (
+        <p role="status">
+          {label(
+            "صدای مناسب روی این دستگاه در دسترس نیست؛ تنظیمات صدای دستگاه را بررسی کنید.",
+            "A matching device voice is unavailable. Check your device voice settings.",
+            "Eine passende Gerätestimme ist nicht verfügbar. Prüfe die Spracheinstellungen.",
+          )}
+        </p>
+      )}
       {saveError && (
         <p role="status">
           {label(

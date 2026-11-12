@@ -231,13 +231,18 @@ export function playLocalSpeechReference(
   options: {
     readonly signal?: AbortSignal;
     readonly waitForVoicesMs?: number;
+    readonly rate?: number;
   } = {},
 ): boolean {
   if (
     !text.trim() ||
     text.length > 500 ||
     !environment ||
-    options.signal?.aborted
+    options.signal?.aborted ||
+    (options.rate !== undefined &&
+      (!Number.isFinite(options.rate) ||
+        options.rate < 0.5 ||
+        options.rate > 2))
   )
     return false;
   const synthesis = environment.speechSynthesis;
@@ -253,6 +258,7 @@ export function playLocalSpeechReference(
     const utterance = new Utterance(text);
     utterance.lang = locale;
     utterance.voice = voice;
+    utterance.rate = options.rate ?? 1;
     const release = () => {
       options.signal?.removeEventListener("abort", abortPlayback);
       if (activeLocalReferences.get(synthesis) === owner)

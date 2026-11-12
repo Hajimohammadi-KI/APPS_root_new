@@ -35,6 +35,9 @@ export function SpeechPracticePanel({
   readonly recordingBusy?: boolean;
 }) {
   const [target, setTarget] = useState("");
+  const [focus, setFocus] = useState("");
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const originalAudio = useRef<HTMLAudioElement | null>(null);
   const [support, setSupport] = useState<SupportLanguage | null>(null);
   const [referenceMessage, setReferenceMessage] = useState<string | null>(null);
   const referenceRun = useRef(0);
@@ -65,7 +68,11 @@ export function SpeechPracticePanel({
     referenceAbort.current = null;
     window.speechSynthesis?.cancel();
   }, [recordingBusy]);
-  function playReference(value: string) {
+  useEffect(() => {
+    if (originalAudio.current)
+      originalAudio.current.playbackRate = playbackRate;
+  }, [audioUrl, recordingBusy, playbackRate]);
+  function playReference(value: string, rate = 1) {
     if (recordingBusy) return;
     const run = ++referenceRun.current;
     referenceAbort.current?.abort();
@@ -83,6 +90,7 @@ export function SpeechPracticePanel({
     if (
       !playLocalSpeechReference(value, voiceLocale, failed, undefined, {
         signal: controller.signal,
+        rate,
       })
     )
       failed();
@@ -93,7 +101,10 @@ export function SpeechPracticePanel({
       : null;
   const discourse = discourseFeedback(transcript, language, level);
   const soundComparisons = compareSpeechSounds(transcript, target, language);
-  const contrasts = phoneticPractice(target || transcript, language);
+  const contrasts = phoneticPractice(
+    focus.trim() || target || transcript,
+    language,
+  );
   return (
     <section
       className="record-card speech-practice"
@@ -190,6 +201,35 @@ export function SpeechPracticePanel({
         >
           {en ? "Hear target (device voice)" : "Zielsatz hören (Gerätestimme)"}
         </button>
+        <label>
+          {support === "fa"
+            ? "واژه یا عبارت کوتاه برای مقایسه"
+            : en
+              ? "Focus word or phrase"
+              : "Fokuswort oder kurze Phrase"}
+          <input
+            value={focus}
+            maxLength={120}
+            onChange={(event) => {
+              referenceRun.current++;
+              referenceAbort.current?.abort();
+              referenceAbort.current = null;
+              setReferenceMessage(null);
+              setFocus(event.target.value);
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          disabled={recordingBusy || !focus.trim()}
+          onClick={() => playReference(focus, 0.75)}
+        >
+          {support === "fa"
+            ? "شنیدن آرام بخش انتخابی"
+            : en
+              ? "Hear focus slowly"
+              : "Fokus langsam anhören"}
+        </button>
         {referenceMessage && <p role="status">{referenceMessage}</p>}
         {audioUrl && !recordingBusy && (
           <div>
@@ -201,6 +241,7 @@ export function SpeechPracticePanel({
                   : "Die eigene Aufnahme anhören und mit dem Hörbeispiel vergleichen."}
             </p>
             <audio
+              ref={originalAudio}
               controls
               src={audioUrl}
               aria-label={
@@ -211,6 +252,37 @@ export function SpeechPracticePanel({
                     : "Eigene Aufnahme abspielen"
               }
             />
+            <label>
+              {support === "fa"
+                ? "سرعت ضبط اصلی"
+                : en
+                  ? "Original recording speed"
+                  : "Geschwindigkeit der Originalaufnahme"}
+              <select
+                aria-label={
+                  support === "fa"
+                    ? "سرعت ضبط اصلی"
+                    : en
+                      ? "Original recording speed"
+                      : "Geschwindigkeit der Originalaufnahme"
+                }
+                value={playbackRate}
+                onChange={(event) =>
+                  setPlaybackRate(Number(event.target.value))
+                }
+              >
+                <option value={1}>
+                  {support === "fa" ? "عادی" : en ? "Normal" : "Normal"}
+                </option>
+                <option value={0.75}>
+                  {support === "fa"
+                    ? "آهسته، ۰٫۷۵ برابر"
+                    : en
+                      ? "Slow, 0.75×"
+                      : "Langsam, 0,75×"}
+                </option>
+              </select>
+            </label>
           </div>
         )}
         <details
@@ -234,10 +306,10 @@ export function SpeechPracticePanel({
             </li>
             <li>
               {support === "fa"
-                ? "صدای نمونه را بشنو و یک بخش نامطمئن را دوباره مقایسه کن."
+                ? "یک واژه یا عبارت را انتخاب کن، نمونه و ضبط خودت را آرام بشنو و به صداهای آغاز، پایان و تکیه گوش بده."
                 : en
-                  ? "Listen to the reference and compare one uncertain sound."
-                  : "Höre das Beispiel und vergleiche einen unsicheren Laut."}
+                  ? "Choose a short phrase, replay both slowly and listen to its beginning, ending and stress."
+                  : "Wähle eine kurze Phrase, höre beide langsam und achte auf Anfang, Ende und Betonung."}
             </li>
             <li>
               {support === "fa"
@@ -263,9 +335,11 @@ export function SpeechPracticePanel({
         )}
         {soundComparisons.length > 0 && (
           <p>
-            {en
-              ? "Possible lexical sound contrasts in the transcript"
-              : "Mögliche lexikalische Lautkontraste im Transkript"}
+            {support === "fa"
+              ? "تفاوت احتمالی واژه‌ها در متن تایپ‌شده یا رونوشت، نه تشخیص از صدا"
+              : en
+                ? "Possible lexical sound contrasts in the entered transcript, not an audio diagnosis"
+                : "Mögliche Wortkontraste im eingegebenen Transkript, keine Audiodiagnose"}
             :{" "}
             {soundComparisons
               .map(
@@ -282,9 +356,11 @@ export function SpeechPracticePanel({
         {contrasts.length > 0 && (
           <div>
             <p>
-              {en
-                ? "Optional sound contrasts — no pronunciation error has been diagnosed."
-                : "Freiwillige Lautkontraste — es wurde kein Aussprachefehler festgestellt."}
+              {support === "fa"
+                ? "تمرین اختیاری تفاوت آواها؛ خطای تلفظی تشخیص داده نشده است."
+                : en
+                  ? "Optional sound contrasts — no pronunciation error has been diagnosed."
+                  : "Freiwillige Lautkontraste — es wurde kein Aussprachefehler festgestellt."}
             </p>
             <ul>
               {contrasts.map((pair) => (

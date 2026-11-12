@@ -1,3 +1,5 @@
+import { alignAnswers } from "./answer-alignment";
+
 /** Task-specific self-review only: none of these descriptions grades a response. */
 export interface C2TransferGuidance {
   fa: string;
@@ -233,6 +235,115 @@ export function c2OneSentenceNotice(
     : "Dein Text scheint aus einem Satz zu bestehen; prüfe, ob beide Fassungen enthalten sind. Diese grobe Zählung bewertet weder Bedeutung noch Grammatik.";
 }
 
+/** Reports a few bounded text observations, never general semantic correctness. */
+export function c2WrittenObservation(
+  taskId: string,
+  text: string,
+  language: "fa" | "en" | "de",
+): string | null {
+  const item = c2TransferGuidance(taskId);
+  if (!item || !text.trim()) return null;
+  if (
+    taskId.startsWith("de.c.137.") &&
+    /^alle\s+(?:fünf|5)\s+ergebnisse\s+(?:waren|sind)\s+nicht\s+signifikant[.!]?$/iu.test(
+      text.trim().normalize("NFC"),
+    )
+  ) {
+    return language === "fa"
+      ? "در این جمله هر پنج نتیجه غیرمعنادار معرفی شده‌اند، اما صورت سؤال سه نتیجهٔ معنادار و دو نتیجهٔ غیرمعنادار دارد. جمله را با اطلاعات سؤال مقایسه کن؛ این مشاهده بقیهٔ پاسخ را ارزیابی نمی‌کند."
+      : language === "en"
+        ? "This sentence says all five results were non-significant; the task states that three were significant and two were not. Compare the sentence with the task. This observation does not assess the rest."
+        : "Dieser Satz bezeichnet alle fünf Ergebnisse als nicht signifikant; in der Aufgabe sind drei signifikant und zwei nicht. Vergleiche den Satz mit der Aufgabe. Der übrige Text wird nicht bewertet.";
+  }
+  if (!item.twoVersions) return null;
+  const lines = text
+    .trim()
+    .split(/\r?\n+/u)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) =>
+      line
+        .replace(
+          /^(?:\(?[12][.)]|[AB][.):]|(?:version|fassung)\s*[12AB]\s*[:.)-])\s+/iu,
+          "",
+        )
+        .trim(),
+    );
+  if (lines.length !== 2 || lines.some((line) => !line)) {
+    return language === "fa"
+      ? "برای مقایسهٔ متنی، هر نسخه را در یک خط جدا بنویس. برنامه از این شکل نمی‌تواند با اطمینان دو نسخه را جدا کند."
+      : language === "en"
+        ? "For a text comparison, put each version on a separate line. The app cannot reliably separate versions in this format."
+        : "Schreibe für einen Textvergleich jede Fassung in eine eigene Zeile. In dieser Form kann die App die Fassungen nicht zuverlässig trennen.";
+  }
+  const [first, second] = lines as [string, string];
+  if (first.normalize("NFC") === second.normalize("NFC")) {
+    return language === "fa"
+      ? "دو خط پس از حذف شماره‌گذاری یکسان‌اند؛ بررسی کن آیا تفاوت خواسته‌شده را نشان داده‌ای. این مشاهده صحت معنی و دستور را نمی‌سنجد."
+      : language === "en"
+        ? "The two lines are identical after removing numbering; check the requested distinction. This observation does not assess meaning or grammar."
+        : "Die beiden Zeilen sind nach Entfernen der Nummerierung identisch; prüfe den gefragten Unterschied. Diese Beobachtung bewertet weder Bedeutung noch Grammatik.";
+  }
+  const substitutions =
+    first.length <= 1500 && second.length <= 1500
+      ? alignAnswers(first, second)
+          .filter(
+            (edit) =>
+              edit.type === "replace" &&
+              /[\p{L}\p{N}]/u.test(edit.original) &&
+              /[\p{L}\p{N}]/u.test(edit.expected),
+          )
+          .slice(0, 3)
+          .map(
+            (edit) =>
+              `«${edit.original.slice(0, 40)}» ↔ «${edit.expected.slice(0, 40)}»`,
+          )
+      : [];
+  const changes = substitutions.length ? `: ${substitutions.join("؛ ")}.` : ".";
+  return language === "fa"
+    ? `تفاوت نوشتاری دو خط${changes} بررسی کن که تفاوت خواسته‌شده روشن است و واقعیت‌ها حفظ شده‌اند؛ این مقایسه صحت معنی و دستور را نمی‌سنجد.`
+    : language === "en"
+      ? `Text differences between the two lines${changes} Check the requested distinction and retained facts; this comparison does not assess meaning or grammar.`
+      : `Textunterschiede zwischen den beiden Zeilen${changes} Prüfe den gefragten Unterschied und die beibehaltenen Fakten; dieser Vergleich bewertet weder Bedeutung noch Grammatik.`;
+}
+
+/** A learner-initiated local handoff; it contains no profile, history or audio. */
+export function makeC2TeacherReview(
+  task: Readonly<{
+    id: string;
+    prompt: string;
+    modality: "writing" | "speaking";
+    answerPolicy: "closed" | "open" | "reflection";
+  }>,
+  response: string,
+): string | null {
+  const item = c2TransferGuidance(task.id);
+  if (
+    !item ||
+    task.modality !== "writing" ||
+    task.answerPolicy !== "open" ||
+    !response.trim()
+  )
+    return null;
+  return [
+    "بازبینی نوشتار C2 / C2 writing review",
+    "این پاسخ ارزیابی خودکار نشده است / This response is not automatically assessed.",
+    `Task ID: ${task.id}`,
+    "",
+    "صورت سؤال / Task:",
+    task.prompt,
+    "",
+    "پاسخ انتخاب‌شده / Selected response:",
+    response,
+    "",
+    "معیار بازبینی / Review criterion:",
+    item.fa,
+    item.target,
+    "",
+    "Only the selected task and response are included. No profile, history or audio is included.",
+  ].join("\n");
+}
+
 export function c2PersianSelfReview(
   taskId: string,
   text: string,
@@ -244,5 +355,7 @@ export function c2PersianSelfReview(
     item.twoVersions && modality === "writing" && appearsToBeOneSentence(text)
       ? " پاسخ ظاهراً یک جمله دارد؛ بررسی کن هر دو نسخه را آورده باشی. این شمارش، معنی یا دستور را ارزیابی نمی‌کند."
       : "";
-  return `خودبازبینی بدون نمره: ${item.fa}${count}`;
+  const observation =
+    modality === "writing" ? c2WrittenObservation(taskId, text, "fa") : null;
+  return `خودبازبینی بدون نمره: ${item.fa}${count}${observation ? ` ${observation}` : ""}`;
 }

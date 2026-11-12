@@ -1,10 +1,10 @@
 {
   "publishedAt": "2026-11-12",
   "version": "27.4.15",
-  "webRelease": "2026.11.12.6",
+  "webRelease": "2026.11.12.7",
   "changes": [
-    "More privacy and protection for manually entered speech transcripts.",
-    "Clearer self-review for unscored integrated skills responses.",
-    "Short reading and listening practice with in-app navigation."
+    "More specific unscored feedback for selected C2 writing tasks.",
+    "Slow local reference and original recording playback for pronunciation review.",
+    "Learner responses and saved choices remain unchanged."
   ]
 }

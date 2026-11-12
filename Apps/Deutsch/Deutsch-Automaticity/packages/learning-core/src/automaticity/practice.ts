@@ -27,7 +27,10 @@ import {
 } from "./learner-feedback-panel";
 import { reduceAutomaticityEvents } from "./evidence";
 import { assessControlledTask } from "./assessment";
-import { c2PersianSelfReview } from "./c2-transfer-guidance";
+import {
+  c2PersianSelfReview,
+  makeC2TeacherReview,
+} from "./c2-transfer-guidance";
 import { learningCycleTask } from "./learning-cycle";
 import { markedAnswer } from "./answer-alignment";
 import { PERSIAN_PRACTICE_GUIDE } from "./app-usage-guide";
@@ -199,6 +202,46 @@ function showAssessmentFeedback(
     review.lang = "fa";
     review.dir = "rtl";
     target.append(review);
+  }
+  const packet = task ? makeC2TeacherReview(task, response) : null;
+  if (packet) {
+    const support = readSupportLanguage(language);
+    const description = element(
+      "p",
+      support === "fa"
+        ? "فایل بازبینی شامل همین سؤال، پاسخ و معیار بازبینی است و روی دستگاه دریافت می‌شود؛ ارسال آن به معلم با انتخاب خودت است."
+        : support === "en"
+          ? "The review file contains this task, response and review criterion. It downloads to your device; you decide whether to share it."
+          : "Die Datei enthält diese Aufgabe, Antwort und das Prüfkriterium. Sie wird auf deinem Gerät gespeichert; du entscheidest über das Teilen.",
+      "muted",
+    );
+    const download = element(
+      "button",
+      support === "fa"
+        ? "دریافت پاسخ برای بازبینی معلم"
+        : support === "en"
+          ? "Download response for teacher review"
+          : "Antwort für Lehrkraft herunterladen",
+    );
+    download.type = "button";
+    download.dataset.c2ReviewExport = "";
+    download.onclick = () => {
+      const url = URL.createObjectURL(
+        new Blob([packet], { type: "text/plain;charset=utf-8" }),
+      );
+      const link = element("a");
+      link.href = url;
+      link.download = `c2-writing-review-${language}.txt`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    if (support === "fa") {
+      description.lang = "fa";
+      description.dir = "rtl";
+      download.lang = "fa";
+      download.dir = "rtl";
+    }
+    target.append(description, download);
   }
   if (rule) {
     const line = element("p", undefined, "answer-rule");

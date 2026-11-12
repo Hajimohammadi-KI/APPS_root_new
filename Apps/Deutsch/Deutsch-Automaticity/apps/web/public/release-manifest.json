@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-11-11",
+  "publishedAt": "2026-11-12",
   "version": "20.9.13",
-  "webRelease": "2026.11.11.8",
+  "webRelease": "2026.11.12.1",
   "changes": [
-    "Wait briefly for local device voices to finish loading before reporting that a reference is unavailable.",
-    "A small human-rated English accent research pilot remains exploratory; no pronunciation score is claimed."
+    "Make recording controls easier to read in both studios.",
+    "Continue independent speech-data research without claiming a pronunciation score."
   ]
 }

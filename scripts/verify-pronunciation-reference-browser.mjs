@@ -291,6 +291,25 @@ try {
   await expect
     .poll(() => page.evaluate(() => window.__referenceCalls.length))
     .toBe(expectedCalls + 1);
+  // Editing after playback has actually begun must stop the old reference.
+  const cancellationsBeforeEdit = await page.evaluate(
+    () => window.__referenceCancelCount,
+  );
+  await input.fill("changed after playback started");
+  assert.equal(
+    await page.evaluate(() => window.__referenceCancelCount),
+    cancellationsBeforeEdit + 1,
+  );
+  await hearTarget.click();
+  await page.evaluate(() => window.__lastReferenceUtterance.onend?.());
+  const cancellationsAfterEnd = await page.evaluate(
+    () => window.__referenceCancelCount,
+  );
+  await input.fill("changed after playback ended");
+  assert.equal(
+    await page.evaluate(() => window.__referenceCancelCount),
+    cancellationsAfterEnd,
+  );
   assert.deepEqual(errors, []);
   console.log(
     `${language} ${width}px: target uses a local voice while offline`,

@@ -1,10 +1,10 @@
 {
   "publishedAt": "2026-11-12",
   "version": "20.9.13",
-  "webRelease": "2026.11.12.2",
+  "webRelease": "2026.11.12.3",
   "changes": [
-    "Prevent stale device speech from overlapping recording or reading an edited target.",
-    "Wait briefly for a matching local voice in a partially loaded voice list.",
-    "Report unavailable teacher audio playback and clear stale errors after retry."
+    "Stop a playing device reference when its target is edited.",
+    "Prevent an old cancellation from stopping a newer reference.",
+    "Keep speech feedback experimental pending independent validation."
   ]
 }

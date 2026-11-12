@@ -209,6 +209,9 @@ export function pronunciationWarning(
   return null;
 }
 
+// مالکیت پخش جلوی قطع‌شدن صدای تازه توسط لغوِ درخواست قدیمی را می‌گیرد.
+const activeLocalReferences = new WeakMap<object, { release: () => void }>();
+
 /** Only a voice explicitly marked local can read an entered reference aloud.
  * This is a listening aid, not a pronunciation assessment. */
 export function playLocalSpeechReference(
@@ -250,16 +253,43 @@ export function playLocalSpeechReference(
     const utterance = new Utterance(text);
     utterance.lang = locale;
     utterance.voice = voice;
+    const release = () => {
+      options.signal?.removeEventListener("abort", abortPlayback);
+      if (activeLocalReferences.get(synthesis) === owner)
+        activeLocalReferences.delete(synthesis);
+    };
+    const abortPlayback = () => {
+      const ownsPlayback = activeLocalReferences.get(synthesis) === owner;
+      release();
+      if (ownsPlayback) synthesis.cancel();
+    };
+    const owner = { release };
+    utterance.onend = release;
     utterance.onerror = (event) => {
+      const ownsPlayback = activeLocalReferences.get(synthesis) === owner;
+      release();
       if (
+        ownsPlayback &&
         !options.signal?.aborted &&
         event.error !== "canceled" &&
         event.error !== "interrupted"
       )
         onError();
     };
+    activeLocalReferences.get(synthesis)?.release();
     synthesis.cancel();
-    synthesis.speak(utterance);
+    activeLocalReferences.set(synthesis, owner);
+    options.signal?.addEventListener("abort", abortPlayback, { once: true });
+    if (options.signal?.aborted) {
+      abortPlayback();
+      return;
+    }
+    try {
+      synthesis.speak(utterance);
+    } catch (error) {
+      release();
+      throw error;
+    }
   };
   try {
     const voices = synthesis.getVoices();

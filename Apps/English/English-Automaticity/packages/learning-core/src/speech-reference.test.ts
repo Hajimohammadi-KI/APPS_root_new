@@ -6,15 +6,18 @@ function speechFixture() {
   let voices: { lang: string; localService: boolean; name: string }[] = [];
   let cancellations = 0;
   let lastUtterance: FakeUtterance | null = null;
+  const utterances: FakeUtterance[] = [];
   const voiceListeners = new Set<() => void>();
   class FakeUtterance {
     readonly text: string;
     lang = "";
     voice: unknown = null;
     onerror: ((event: { error: string }) => void) | null = null;
+    onend: (() => void) | null = null;
     constructor(text: string) {
       this.text = text;
       lastUtterance = this;
+      utterances.push(this);
     }
   }
   const env = {
@@ -43,6 +46,9 @@ function speechFixture() {
     cancellations: () => cancellations,
     error: (error: string) =>
       (lastUtterance as FakeUtterance | null)?.onerror?.({ error }),
+    end: () => (lastUtterance as FakeUtterance | null)?.onend?.(),
+    errorAt: (index: number, error: string) =>
+      utterances[index]?.onerror?.({ error }),
   };
 }
 
@@ -63,6 +69,79 @@ test("one click waits for local voices announced after initial enumeration", () 
   expect(fake.cancellations()).toBe(1);
   expect(fake.listenerCount()).toBe(0);
   expect(errors).toBe(0);
+});
+
+test("aborting an already playing reference stops it without reporting a failure", () => {
+  const fake = speechFixture();
+  const controller = new AbortController();
+  fake.setVoices([{ lang: "en-US", localService: true, name: "local" }]);
+  let errors = 0;
+  expect(
+    playLocalSpeechReference("Old target", "en-US", () => errors++, fake.env, {
+      signal: controller.signal,
+    }),
+  ).toBe(true);
+  expect(fake.cancellations()).toBe(1);
+  controller.abort();
+  expect(fake.cancellations()).toBe(2);
+  fake.error("interrupted");
+  expect(errors).toBe(0);
+});
+
+test("an old reference cannot cancel a newer one or audio after it ended", () => {
+  const fake = speechFixture();
+  const old = new AbortController();
+  const current = new AbortController();
+  fake.setVoices([{ lang: "en-US", localService: true, name: "local" }]);
+  expect(
+    playLocalSpeechReference("Old", "en-US", () => {}, fake.env, {
+      signal: old.signal,
+    }),
+  ).toBe(true);
+  expect(
+    playLocalSpeechReference("New", "en-US", () => {}, fake.env, {
+      signal: current.signal,
+    }),
+  ).toBe(true);
+  expect(fake.cancellations()).toBe(2);
+  old.abort();
+  expect(fake.cancellations()).toBe(2);
+  fake.end();
+  current.abort();
+  expect(fake.cancellations()).toBe(2);
+});
+
+test("an older utterance's late error cannot take ownership from a newer one", () => {
+  const fake = speechFixture();
+  const old = new AbortController();
+  const current = new AbortController();
+  fake.setVoices([{ lang: "en-US", localService: true, name: "local" }]);
+  playLocalSpeechReference("Old", "en-US", () => {}, fake.env, {
+    signal: old.signal,
+  });
+  playLocalSpeechReference("New", "en-US", () => {}, fake.env, {
+    signal: current.signal,
+  });
+  fake.errorAt(0, "interrupted");
+  old.abort();
+  expect(fake.cancellations()).toBe(2);
+  current.abort();
+  expect(fake.cancellations()).toBe(3);
+});
+
+test("a reference found after delayed voice discovery also stops on abort", () => {
+  const fake = speechFixture();
+  const controller = new AbortController();
+  expect(
+    playLocalSpeechReference("Waited target", "en-US", () => {}, fake.env, {
+      signal: controller.signal,
+    }),
+  ).toBe(true);
+  fake.setVoices([{ lang: "en-US", localService: true, name: "local" }]);
+  fake.emitVoicesChanged();
+  expect(fake.cancellations()).toBe(1);
+  controller.abort();
+  expect(fake.cancellations()).toBe(2);
 });
 
 test("a partial voice list waits for the requested local voice", () => {
@@ -180,8 +259,14 @@ test("playback failures are reported, but cancellation does not report an error"
     playLocalSpeechReference("Das ist gut", "de-DE", () => errors++, fake.env),
   ).toBe(true);
   fake.error("interrupted");
+  expect(
+    playLocalSpeechReference("Das ist gut", "de-DE", () => errors++, fake.env),
+  ).toBe(true);
   fake.error("canceled");
   expect(errors).toBe(0);
+  expect(
+    playLocalSpeechReference("Das ist gut", "de-DE", () => errors++, fake.env),
+  ).toBe(true);
   fake.error("synthesis-failed");
   expect(errors).toBe(1);
 });

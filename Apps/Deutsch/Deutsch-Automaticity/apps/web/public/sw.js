@@ -1,8 +1,9 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
-const CACHE = "deutschflow-web-2026.11.12.3";
+const CACHE = "deutschflow-web-2026.11.12.4";
 const CORE = [
   "/learning-core/text.js",
   "/learning-core/task-guide.js",
+  "/local-transcription/worker.js",
   "/replacements/de/grammar-runtime.js?v=2026.11.02.2",
   "/replacements/de/grammar-catalog.js?v=20261102-content-2",
   "/device-access/learning-path.js",
@@ -95,6 +96,8 @@ self.addEventListener("fetch", (event) => {
   if (
     url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/local-transcription/models/") ||
+    url.pathname.startsWith("/local-transcription/wasm/") ||
     url.searchParams.has("_rsc") ||
     event.request.headers.get("RSC") === "1"
   )

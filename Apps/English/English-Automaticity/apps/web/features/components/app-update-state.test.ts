@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createElement } from "react";
+import { UpdateNotes } from "./app-update-notice";
 import {
   createUpdateSession,
   parseUpdateRelease,
@@ -87,4 +90,14 @@ test("notice identity and visible version use webRelease rather than the package
   );
   expect(component).toContain("release.webRelease");
   expect(component).not.toContain("Version {release.version}");
+});
+
+test("release details start collapsed but remain available to learners", () => {
+  const html = renderToStaticMarkup(
+    createElement(UpdateNotes, { changes: ["Technical change"] }),
+  );
+  expect(html).toContain("<details");
+  expect(html).not.toContain("<details open");
+  expect(html).toContain("What’s new");
+  expect(html).toContain("Technical change");
 });

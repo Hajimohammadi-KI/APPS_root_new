@@ -633,6 +633,12 @@ a {
   margin: 0 0 0.5rem;
   font-size: 1rem;
 }
+.practice-task-brief {
+  margin: 0.4rem 0 0.8rem;
+  color: #17464a;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
 .practice-prompt-heading {
   margin: 1.25rem 0 0;
   font-size: 1rem;

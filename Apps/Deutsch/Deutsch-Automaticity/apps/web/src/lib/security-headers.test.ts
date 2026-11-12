@@ -1,5 +1,17 @@
 import { expect, test } from "bun:test";
-import { contentSecurityPolicy, securityHeaders } from "../../security-headers";
+import {
+  contentSecurityPolicy,
+  securityHeaders,
+  localWorkerContentSecurityPolicy,
+} from "../../security-headers";
+
+test("local transcription worker can compile its model but cannot connect to another origin", () => {
+  const csp = localWorkerContentSecurityPolicy(true);
+  expect(csp).toContain("'wasm-unsafe-eval'");
+  expect(csp).toContain("connect-src 'self'");
+  expect(csp).not.toContain("connect-src 'self' https:");
+  expect(csp).not.toContain("'unsafe-eval'");
+});
 
 test("Die Produktionsrichtlinie blockiert Einbettung, Plugins und eval, lokale Dienste bleiben erreichbar", () => {
   const csp = contentSecurityPolicy(true);

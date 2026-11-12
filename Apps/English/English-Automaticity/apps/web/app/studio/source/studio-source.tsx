@@ -1,6 +1,7 @@
 "use client";
 import { SpeechPracticePanel } from "./speech-practice-panel";
 import { PronunciationPanel } from "./pronunciation-panel";
+import { ConversationFollowupCard } from "./conversation-followup-card";
 import { Disclosure } from "@/components/ui/disclosure";
 import { AutomaticityEvidenceSummary } from "@/features/components/automaticity-evidence-summary";
 import { AppUpdateNotice } from "@/features/components/app-update-notice";
@@ -397,6 +398,18 @@ export default function Home() {
                 recorder.starting || recorder.recordingState !== "idle"
               }
               variant={state.settings.englishVariant}
+            />
+
+            <ConversationFollowupCard
+              key={selected.id}
+              language="en"
+              topicId={selected.id}
+              transcript={recorder.transcript}
+              ready={
+                !recordingBusy &&
+                !recorder.draftPending &&
+                !recorder.transcriptReviewRequired
+              }
             />
 
             <SpeechPracticePanel

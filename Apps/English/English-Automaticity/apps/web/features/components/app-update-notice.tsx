@@ -14,6 +14,23 @@ import {
 // گرفتن storage تنبل است تا رندر سرور به window وابسته نشود.
 const updateSession = createUpdateSession(() => window.sessionStorage);
 
+export function UpdateNotes({
+  changes,
+}: Readonly<{ changes: readonly string[] }>) {
+  return (
+    <details className="mt-2 text-sm text-slate-700">
+      <summary>What’s new</summary>
+      <ul className="mt-2 space-y-1 pl-5">
+        {changes.map((change) => (
+          <li className="list-disc" key={change}>
+            {change}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export function AppUpdateNotice() {
   const [registration, setRegistration] =
     React.useState<ServiceWorkerRegistration | null>(null);
@@ -134,13 +151,7 @@ export function AppUpdateNotice() {
           Your saved learning data will stay on this device. Nothing changes
           until you choose Update now.
         </p>
-        <ul className="mt-3 space-y-1 pl-5 text-sm leading-6 text-slate-700">
-          {release.changes.map((change) => (
-            <li className="list-disc" key={change}>
-              {change}
-            </li>
-          ))}
-        </ul>
+        <UpdateNotes changes={release.changes} />
         <div className="mt-4 flex flex-wrap gap-2">
           <Button disabled={updating} onClick={installUpdate}>
             <ArrowUpCircle aria-hidden />

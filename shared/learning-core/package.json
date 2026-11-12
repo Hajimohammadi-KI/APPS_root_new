@@ -6,6 +6,7 @@
   "exports": {
     "./content-repairs": "./src/content-repairs.ts",
     "./content-revisions": "./src/content-revisions.ts",
+    "./regional-variation": "./src/regional-variation.ts",
     "./discourse": "./src/discourse.ts",
     "./speech": "./src/speech.ts",
     "./pronunciation-assessment": "./src/pronunciation-assessment.ts",

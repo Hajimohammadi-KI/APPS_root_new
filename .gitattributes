@@ -69,5 +69,6 @@ Apps/**/packages/learning-core/src/vendor/hama-js/engine.js -text
 # The English offline transcription model must deploy as real pinned bytes.
 # Global *.onnx LFS rules would publish a small pointer when LFS is unavailable.
 Apps/English/English-Automaticity/apps/web/public/local-transcription/** -filter -diff -merge -text
+Apps/Deutsch/Deutsch-Automaticity/apps/web/public/local-transcription/** -filter -diff -merge -text
 # The public ASR regression fixture must remain readable without an LFS fetch.
 scripts/fixtures/openslr101-011860256.wav -filter -diff -merge -text

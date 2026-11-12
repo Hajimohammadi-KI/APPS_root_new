@@ -108,6 +108,27 @@ export function checkClosedAnswer(
   const plain = (text: string) =>
     normalizeText(text, { allowOptionalFinalPeriod: task.terminalFullStop });
   const value = plain(response);
+  // علامت تعجب تنها در جای خالیِ جملهٔ کامل و بدون دستور صریح نشانه‌گذاری
+  // مجاز است؛ متن داخلی، بزرگی حروف و پاسخ ردشده همچنان دقیق بررسی می‌شوند.
+  const expressiveEnding =
+    task.modality === "writing" &&
+    task.responseKind === "cloze" &&
+    task.terminalFullStop &&
+    /(?:write the (?:full|complete) sentence|schreibe (?:den|die) (?:ganzen|vollständigen|vollständige) (?:satz|antwort))/iu.test(
+      task.prompt,
+    ) &&
+    !/(?:punctuat|full stop|period|exclamation|question mark|exactly|verbatim|unchanged|zeichensetzung|satzzeichen|ausrufezeichen|fragezeichen|wortgetreu|wortwörtlich|\bpunkt\b)/iu.test(
+      task.prompt,
+    ) &&
+    /[\p{L}\p{N}]!$/u.test(value) &&
+    !task.rejectedAnswers?.some((row) => plain(row.answer) === value) &&
+    task.acceptedAnswers.some(
+      (answer) =>
+        /(?<![.!?])\.$/u.test(answer.trim()) &&
+        !/[!?]/u.test(answer) &&
+        plain(answer).split(/\s+/u).length > 1 &&
+        plain(value.slice(0, -1)) === plain(answer),
+    );
   const accepted = task.acceptedAnswers.some((answer) => {
     const expected = plain(answer);
     return (
@@ -118,7 +139,7 @@ export function checkClosedAnswer(
         value === expected[0]!.toUpperCase() + expected.slice(1))
     );
   });
-  if (accepted)
+  if (accepted || expressiveEnding)
     return {
       verdict: "pass",
       reason: "accepted",

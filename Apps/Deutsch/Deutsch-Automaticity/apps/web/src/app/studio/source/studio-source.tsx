@@ -1,5 +1,6 @@
 "use client";
 import { SpeechPracticePanel } from "./speech-practice-panel";
+import { ConversationFollowupCard } from "./conversation-followup-card";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizeDailySessionMinutes } from "@automaticity/learning-core";
 import { useLearnerState } from "@/features/learner-state/learner-state-provider";
@@ -353,7 +354,21 @@ export default function Home() {
               onTranscriptChange={recorder.editTranscript}
               browserSpeechAllowed={recorder.browserSpeechAllowed}
               onBrowserSpeechAllowedChange={recorder.setBrowserSpeechAllowed}
+              localTranscriptPending={recorder.localTranscriptPending}
+              localModelStatus={recorder.localModelStatus}
+              onTranscribeWithLocalModel={() =>
+                void recorder.transcribeWithLocalModel()
+              }
+              onConfirmLocalTranscript={recorder.confirmLocalTranscript}
               onCancelMicrophoneRequest={recorder.cancelMicrophoneRequest}
+            />
+
+            <ConversationFollowupCard
+              key={selected.id}
+              language="de"
+              topicId={selected.id}
+              transcript={recorder.transcript}
+              ready={!recordingBusy && !recorder.localTranscriptPending}
             />
 
             <SpeechPracticePanel

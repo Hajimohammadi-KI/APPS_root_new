@@ -213,6 +213,19 @@ export function persianTaskSteps(
   ];
 }
 
+/** جملهٔ کوتاه کنار سؤال؛ راهنمای کامل همچنان به‌صورت جداگانه باقی می‌ماند. */
+export function persianTaskSummary(
+  language: Language,
+  stage: Stage,
+  modality: Modality,
+  prompt: string,
+): string {
+  const steps = persianTaskSteps(language, stage, modality, prompt);
+  return steps[0]?.startsWith("متن ")
+    ? (steps[1] ?? steps[0])
+    : (steps[0] ?? "دستور سؤال را دنبال کن.");
+}
+
 type Goals = { form: string; meaning: string; use: string };
 const cycleGoals: Record<string, Goals> = {
   "en.c.001": {

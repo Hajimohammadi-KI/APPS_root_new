@@ -34,6 +34,57 @@ test("a one-word gap answer asks for the complete sentence without a misleading 
   }
 });
 
+test("a full declarative cloze may end in an exclamation mark without becoming a grammar error", () => {
+  for (const [language, prompt, expected, response] of [
+    [
+      "en",
+      "Complete with am, is or are. Write the full sentence: I ___ ready for the lesson.",
+      "I am ready for the lesson.",
+      "I am ready for the lesson!",
+    ],
+    [
+      "de",
+      "Setze die fehlende Form ein und schreibe die vollständige Antwort auf Deutsch: Ich ___ Studentin.",
+      "Ich bin Studentin.",
+      "Ich bin Studentin!",
+    ],
+  ] as const) {
+    expect(
+      checkClosedAnswer(labTask(prompt, expected), response, language),
+    ).toMatchObject({ verdict: "pass", reason: "accepted" });
+  }
+});
+
+test("expressive punctuation cannot excuse wrong words, an explicitly requested full stop, or a question mark", () => {
+  const task = labTask(
+    "Complete with am, is or are. Write the full sentence: I ___ ready for the lesson.",
+    "I am ready for the lesson.",
+  );
+  expect(
+    checkClosedAnswer(task, "I be ready for the lesson!", "en").verdict,
+  ).not.toBe("pass");
+  expect(
+    checkClosedAnswer(task, "I am ready for the lesson?", "en").verdict,
+  ).not.toBe("pass");
+  expect(
+    checkClosedAnswer(
+      { ...task, prompt: task.prompt + " End with a full stop." },
+      "I am ready for the lesson!",
+      "en",
+    ).verdict,
+  ).not.toBe("pass");
+  expect(
+    checkClosedAnswer(
+      { ...task, prompt: task.prompt + " Copy the punctuation exactly." },
+      "I am ready for the lesson!",
+      "en",
+    ).verdict,
+  ).not.toBe("pass");
+  expect(
+    checkClosedAnswer(task, "I am ready for the lesson!!", "en").verdict,
+  ).not.toBe("pass");
+});
+
 test("bare be cannot pass or remain unexplained in an explicitly present-tense am/is/are gap", () => {
   const task = labTask(
     "Complete with am, is or are. Write the full sentence: I ___ ready for the lesson.",

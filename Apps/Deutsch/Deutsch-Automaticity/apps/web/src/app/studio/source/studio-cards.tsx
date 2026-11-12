@@ -196,6 +196,10 @@ export function RecordCard({
   onTranscriptChange,
   browserSpeechAllowed,
   onBrowserSpeechAllowedChange,
+  localTranscriptPending,
+  localModelStatus,
+  onTranscribeWithLocalModel,
+  onConfirmLocalTranscript,
   onCancelMicrophoneRequest,
 }: Readonly<{
   text: StudioCopy;
@@ -223,6 +227,10 @@ export function RecordCard({
   onTranscriptChange: (value: string) => void;
   browserSpeechAllowed: boolean;
   onBrowserSpeechAllowedChange: (allowed: boolean) => void;
+  localTranscriptPending: boolean;
+  localModelStatus: "idle" | "preparing" | "loading" | "transcribing" | "error";
+  onTranscribeWithLocalModel: () => void;
+  onConfirmLocalTranscript: () => void;
   onCancelMicrophoneRequest: () => void;
 }>) {
   const supportLanguage = useStudioSupportLanguage();
@@ -310,6 +318,69 @@ export function RecordCard({
             </p>
           </>
         )}
+        {(audioUrl || localTranscriptPending) && (
+          <div
+            className="browser-speech-choice"
+            lang={persian ? "fa" : english ? "en" : "de"}
+            dir={persian ? "rtl" : "ltr"}
+          >
+            {audioUrl && (
+              <>
+                <button
+                  type="button"
+                  disabled={
+                    recordingState !== "idle" ||
+                    ["preparing", "loading", "transcribing"].includes(
+                      localModelStatus,
+                    )
+                  }
+                  onClick={onTranscribeWithLocalModel}
+                >
+                  {persian
+                    ? "رونویسی ضبط با مدل محلی"
+                    : english
+                      ? "Transcribe recording on this device"
+                      : "Aufnahme mit lokalem Modell transkribieren"}
+                </button>
+                <small>
+                  {persian
+                    ? "بار اول حدود ۱۰۶ مگابایت فایل مدل دریافت می‌شود. صوت به سرویس گفتار فرستاده نمی‌شود؛ پس از ذخیرهٔ فایل‌ها، پردازش آفلاین هم ممکن است."
+                    : english
+                      ? "The first use downloads about 106 MB of model files. Audio is not sent to a speech service; after caching, transcription can work offline."
+                      : "Beim ersten Mal werden etwa 106 MB Modelldateien heruntergeladen. Das Audio wird nicht an einen Sprachdienst gesendet; nach dem Speichern ist die Transkription auch offline möglich."}
+                </small>
+                {localModelStatus !== "idle" && (
+                  <small role="status">
+                    {localModelStatus === "error"
+                      ? persian
+                        ? "رونویسی محلی انجام نشد؛ می‌توانی متن را تایپ کنی."
+                        : english
+                          ? "Local transcription failed; you can type the text."
+                          : "Lokale Transkription fehlgeschlagen; du kannst den Text tippen."
+                      : persian
+                        ? "مدل محلی در حال آماده‌سازی و رونویسی است…"
+                        : english
+                          ? "Preparing the local model and transcribing…"
+                          : "Lokales Modell wird vorbereitet und transkribiert…"}
+                  </small>
+                )}
+              </>
+            )}
+            {localTranscriptPending && (
+              <button
+                type="button"
+                disabled={recordingState !== "idle"}
+                onClick={onConfirmLocalTranscript}
+              >
+                {persian
+                  ? "متن را بررسی و تأیید کردم"
+                  : english
+                    ? "I checked and confirm the transcript"
+                    : "Transkript geprüft und bestätigt"}
+              </button>
+            )}
+          </div>
+        )}
         <label
           className="browser-speech-choice"
           lang={persian ? "fa" : english ? "en" : "de"}
@@ -375,7 +446,9 @@ export function RecordCard({
           <button
             className="primary"
             disabled={
-              evaluating || (!transcript.trim() && !interimTranscript.trim())
+              evaluating ||
+              localTranscriptPending ||
+              (!transcript.trim() && !interimTranscript.trim())
             }
             onClick={onEvaluate}
           >

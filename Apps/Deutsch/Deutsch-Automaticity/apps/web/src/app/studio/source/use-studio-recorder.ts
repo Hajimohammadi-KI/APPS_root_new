@@ -7,6 +7,10 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestMicrophone } from "@automaticity/learning-core/automaticity";
 import {
+  mayApplyTranscriptionDraft,
+  prepareLocalTranscriptionSamples,
+} from "./local-transcription-audio";
+import {
   appendEvidenceInvalidationToStorage,
   appendLearningEvidenceBundleToStorage,
   buildAttemptVerticalSlice,
@@ -90,6 +94,16 @@ export function useStudioRecorder({
   const [consentNeeded, setConsentNeeded] = useState(false);
   const [browserSpeechAllowed, setBrowserSpeechAllowedState] = useState(false);
   const browserSpeechAllowedRef = useRef(false);
+  const [localTranscriptPending, setLocalTranscriptPending] = useState(false);
+  const localTranscriptPendingRef = useRef(false);
+  const [localModelStatus, setLocalModelStatus] = useState<
+    "idle" | "preparing" | "loading" | "transcribing" | "error"
+  >("idle");
+  const localModelRequestRef = useRef(0);
+  const localModelWorkerRef = useRef<Worker | null>(null);
+  const localModelTimerRef = useRef<number | null>(null);
+  const manualRevisionRef = useRef(0);
+  const transcriptValueRef = useRef("");
   const [recognitionEvidence, setRecognitionEvidence] =
     useState<RecognitionEvidence | null>(null);
   const transcriptEditedRef = useRef(false);
@@ -106,6 +120,16 @@ export function useStudioRecorder({
   const attemptIdRef = useRef<string | null>(null);
   const savedEvidenceIdRef = useRef<string | null>(null);
   const draftScopeRef = useRef({ language, topicId: selected.id });
+
+  const cancelLocalModel = useCallback((update = true) => {
+    localModelRequestRef.current += 1;
+    localModelWorkerRef.current?.terminate();
+    localModelWorkerRef.current = null;
+    if (localModelTimerRef.current !== null)
+      window.clearTimeout(localModelTimerRef.current);
+    localModelTimerRef.current = null;
+    if (update) setLocalModelStatus("idle");
+  }, []);
 
   const wordCount = countWords(transcript);
   const wordsPerMinute =
@@ -136,6 +160,7 @@ export function useStudioRecorder({
       microphoneRequestRef.current = null;
     };
     const onPageHide = () => {
+      cancelLocalModel(false);
       cancelPendingMicrophone();
       setRequestingMicrophone(false);
       const recognition = recognitionRef.current;
@@ -158,6 +183,7 @@ export function useStudioRecorder({
     window.addEventListener("pagehide", onPageHide);
     return () => {
       window.removeEventListener("pagehide", onPageHide);
+      cancelLocalModel(false);
       cancelPendingMicrophone();
       streamRef.current?.getTracks().forEach((track) => track.stop());
       try {
@@ -167,7 +193,7 @@ export function useStudioRecorder({
       }
       window.speechSynthesis?.cancel();
     };
-  }, []);
+  }, [cancelLocalModel]);
 
   useEffect(
     () => () => {
@@ -176,26 +202,34 @@ export function useStudioRecorder({
     [audioUrl],
   );
 
-  const resetSession = useCallback((clearBaseline = true) => {
-    transcriptEditedRef.current = false;
-    recognitionSessionRef.current.reset();
-    setRecognitionEvidence(null);
-    setWaveform(null);
-    setTranscript("");
-    setInterimTranscript("");
-    setEvaluation(null);
-    if (clearBaseline) setBaseline(null);
-    setSavedId(null);
-    setSeconds(0);
-    setMessage(null);
-    audioBlobRef.current = null;
-    attemptIdRef.current = null;
-    savedEvidenceIdRef.current = null;
-    setHasAudioBlob(false);
-    setAudioUrl(null);
-    setAudioMimeType("");
-    window.speechSynthesis?.cancel();
-  }, []);
+  const resetSession = useCallback(
+    (clearBaseline = true) => {
+      cancelLocalModel();
+      manualRevisionRef.current += 1;
+      transcriptValueRef.current = "";
+      localTranscriptPendingRef.current = false;
+      setLocalTranscriptPending(false);
+      transcriptEditedRef.current = false;
+      recognitionSessionRef.current.reset();
+      setRecognitionEvidence(null);
+      setWaveform(null);
+      setTranscript("");
+      setInterimTranscript("");
+      setEvaluation(null);
+      if (clearBaseline) setBaseline(null);
+      setSavedId(null);
+      setSeconds(0);
+      setMessage(null);
+      audioBlobRef.current = null;
+      attemptIdRef.current = null;
+      savedEvidenceIdRef.current = null;
+      setHasAudioBlob(false);
+      setAudioUrl(null);
+      setAudioMimeType("");
+      window.speechSynthesis?.cancel();
+    },
+    [cancelLocalModel],
+  );
 
   // پیش‌نویس فقط متن است؛ وضعیت ضبط، نمره و تأیید صوت بازیابی نمی‌شوند.
   useEffect(() => {
@@ -209,11 +243,17 @@ export function useStudioRecorder({
     }
     if (!draft) return;
     transcriptEditedRef.current = true;
+    transcriptValueRef.current = draft.transcript;
     recognitionSessionRef.current.setManualText(draft.transcript);
     setTranscript(draft.transcript);
+    localTranscriptPendingRef.current = draft.reviewRequired;
+    setLocalTranscriptPending(draft.reviewRequired);
   }, [language, selected.id, resetSession]);
 
-  function persistTranscriptDraft(value: string) {
+  function persistTranscriptDraft(
+    value: string,
+    reviewRequired = localTranscriptPendingRef.current,
+  ) {
     const scope = draftScopeRef.current;
     let saved = false;
     try {
@@ -221,7 +261,7 @@ export function useStudioRecorder({
         scope.language,
         scope.topicId,
         value,
-        false,
+        reviewRequired,
         window.localStorage,
       );
     } catch {
@@ -234,6 +274,9 @@ export function useStudioRecorder({
   }
 
   function editTranscript(value: string) {
+    manualRevisionRef.current += 1;
+    transcriptValueRef.current = value;
+    cancelLocalModel();
     persistTranscriptDraft(value);
     transcriptEditedRef.current = true;
     stopSpeechRecognition();
@@ -279,6 +322,8 @@ export function useStudioRecorder({
       setRecognitionEvidence(evidence);
       setTranscript(evidence.finalText);
       setInterimTranscript(evidence.interimText);
+      transcriptValueRef.current =
+        `${evidence.finalText} ${evidence.interimText}`.trim();
     };
     recognition.onerror = (event) => {
       if (recognitionRef.current !== recognition) return;
@@ -312,6 +357,142 @@ export function useStudioRecorder({
         "Live-Transkription ist in diesem Browser nicht verfügbar. Du kannst das Transkript manuell eingeben.",
       );
       setVoiceRecoveryAvailable(true);
+    }
+  }
+
+  function confirmLocalTranscript() {
+    const reviewed = `${transcript} ${interimTranscript}`.trim();
+    if (
+      !localTranscriptPendingRef.current ||
+      !reviewed ||
+      recordingState !== "idle"
+    )
+      return;
+    stopSpeechRecognition();
+    recognitionSessionRef.current.setManualText(reviewed);
+    transcriptEditedRef.current = true;
+    setTranscript(reviewed);
+    transcriptValueRef.current = reviewed;
+    setInterimTranscript("");
+    persistTranscriptDraft(reviewed, false);
+    localTranscriptPendingRef.current = false;
+    setLocalTranscriptPending(false);
+  }
+
+  async function transcribeWithLocalModel() {
+    const blob = audioBlobRef.current;
+    if (!blob?.size || recordingState !== "idle") return;
+    if (transcriptValueRef.current.trim()) {
+      setMessage(
+        "Dein vorhandener Text bleibt erhalten. Leere das Transkript selbst, wenn du einen neuen lokalen Vorschlag möchtest.",
+      );
+      return;
+    }
+    cancelLocalModel();
+    const request = localModelRequestRef.current;
+    const revision = manualRevisionRef.current;
+    const current = () =>
+      request === localModelRequestRef.current && audioBlobRef.current === blob;
+    setLocalModelStatus("preparing");
+    try {
+      const samples = await prepareLocalTranscriptionSamples(blob);
+      if (!current()) return;
+      const worker = new Worker("/local-transcription/worker.js", {
+        type: "module",
+      });
+      localModelWorkerRef.current = worker;
+      const requestId = crypto.randomUUID();
+      const finish = () => {
+        worker.terminate();
+        if (localModelWorkerRef.current === worker)
+          localModelWorkerRef.current = null;
+        if (localModelTimerRef.current !== null)
+          window.clearTimeout(localModelTimerRef.current);
+        localModelTimerRef.current = null;
+      };
+      const fail = () => {
+        if (!current()) return;
+        finish();
+        setLocalModelStatus("error");
+        setMessage(
+          "Die lokale Transkription konnte nicht abgeschlossen werden. Deine Aufnahme bleibt erhalten; du kannst den Text selbst eingeben.",
+        );
+      };
+      localModelTimerRef.current = window.setTimeout(fail, 180_000);
+      worker.onerror = fail;
+      worker.onmessage = (event: MessageEvent<unknown>) => {
+        if (
+          !current() ||
+          !event.data ||
+          typeof event.data !== "object" ||
+          !("requestId" in event.data) ||
+          event.data.requestId !== requestId ||
+          !("type" in event.data)
+        )
+          return;
+        const data = event.data;
+        if (data.type === "progress" && "stage" in data) {
+          if (data.stage === "loading") setLocalModelStatus("loading");
+          if (data.stage === "transcribing")
+            setLocalModelStatus("transcribing");
+          return;
+        }
+        if (data.type === "error") {
+          fail();
+          return;
+        }
+        if (
+          data.type !== "result" ||
+          !("result" in data) ||
+          !data.result ||
+          typeof data.result !== "object" ||
+          !("text" in data.result) ||
+          typeof data.result.text !== "string" ||
+          !("source" in data.result) ||
+          data.result.source !== "local_whisper" ||
+          !("verified" in data.result) ||
+          data.result.verified !== false
+        ) {
+          fail();
+          return;
+        }
+        const suggestion = data.result.text.trim();
+        if (!suggestion) {
+          fail();
+          return;
+        }
+        finish();
+        if (
+          !mayApplyTranscriptionDraft({
+            requestRevision: revision,
+            currentRevision: manualRevisionRef.current,
+            confirmedTranscript: transcriptValueRef.current,
+          })
+        ) {
+          setLocalModelStatus("idle");
+          return;
+        }
+        transcriptValueRef.current = suggestion;
+        transcriptEditedRef.current = true;
+        recognitionSessionRef.current.setManualText(suggestion);
+        setTranscript(suggestion);
+        setInterimTranscript("");
+        localTranscriptPendingRef.current = true;
+        setLocalTranscriptPending(true);
+        persistTranscriptDraft(suggestion, true);
+        setLocalModelStatus("idle");
+      };
+      worker.postMessage(
+        { type: "transcribe", requestId, sampleRate: 16000, samples },
+        [samples.buffer],
+      );
+    } catch {
+      if (!current()) return;
+      cancelLocalModel();
+      setLocalModelStatus("error");
+      setMessage(
+        "Die lokale Transkription ist für diese Aufnahme nicht verfügbar. Du kannst sie anhören und den Text selbst eingeben.",
+      );
     }
   }
 
@@ -390,6 +571,7 @@ export function useStudioRecorder({
       };
 
       recorder.start(250);
+      cancelLocalModel();
       if (savedEvidenceIdRef.current) {
         appendEvidenceInvalidationToStorage(window.localStorage, {
           evidenceId: savedEvidenceIdRef.current,
@@ -406,7 +588,20 @@ export function useStudioRecorder({
       recorderRef.current = recorder;
       // متنِ صریح کاربر با شروع یا نتیجهٔ دیررس تشخیص گفتار جایگزین نمی‌شود.
       const keepManualTranscript = transcriptEditedRef.current;
-      if (!keepManualTranscript) setTranscript("");
+      if (!keepManualTranscript) {
+        setTranscript("");
+        transcriptValueRef.current = "";
+        localTranscriptPendingRef.current = false;
+        setLocalTranscriptPending(false);
+      } else if (transcriptValueRef.current.trim()) {
+        // متن قبلی حفظ می‌شود، اما نسبت‌دادن آن به ضبط تازه تأیید دوباره می‌خواهد.
+        localTranscriptPendingRef.current = true;
+        setLocalTranscriptPending(true);
+        persistTranscriptDraft(transcriptValueRef.current, true);
+        setMessage(
+          "Dein bisheriger Text bleibt erhalten. Prüfe und bestätige ihn für die neue Aufnahme erneut.",
+        );
+      }
       setInterimTranscript("");
       setEvaluation(null);
       if (!keepBaseline) setBaseline(null);
@@ -489,6 +684,10 @@ export function useStudioRecorder({
 
   /** `consented` is true only when called from the in-place "allow online checks" action. */
   async function evaluateTranscript({ consented = false } = {}) {
+    if (localTranscriptPendingRef.current) {
+      setMessage("Prüfe und bestätige zuerst den lokal erkannten Text.");
+      return;
+    }
     const reviewedTranscript = `${transcript} ${interimTranscript}`.trim();
     if (!reviewedTranscript) {
       setMessage("Prüfe oder ergänze zuerst dein Transkript.");
@@ -625,6 +824,8 @@ export function useStudioRecorder({
     voiceRecoveryAvailable,
     consentNeeded,
     browserSpeechAllowed,
+    localTranscriptPending,
+    localModelStatus,
     recognitionEvidence,
     waveform,
     wordCount,
@@ -635,6 +836,8 @@ export function useStudioRecorder({
     resetSession,
     editTranscript,
     setBrowserSpeechAllowed,
+    confirmLocalTranscript,
+    transcribeWithLocalModel,
     cancelMicrophoneRequest,
     startRecording,
     pauseOrResume,

@@ -1,10 +1,10 @@
 {
   "publishedAt": "2026-11-12",
   "version": "27.4.15",
-  "webRelease": "2026.11.12.3",
+  "webRelease": "2026.11.12.4",
   "changes": [
-    "Stop a playing device reference when its target is edited.",
-    "Prevent an old cancellation from stopping a newer reference.",
-    "Keep speech feedback experimental pending independent validation."
+    "Clearer controlled-answer checks and C2 practice.",
+    "Local follow-up questions and concise task guidance.",
+    "A shorter update notice with optional details."
   ]
 }

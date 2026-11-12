@@ -55,6 +55,10 @@ test("German recorder actions and recording states use German labels", () => {
         onTranscriptChange={() => {}}
         browserSpeechAllowed={false}
         onBrowserSpeechAllowedChange={() => {}}
+        localTranscriptPending={false}
+        localModelStatus="idle"
+        onTranscribeWithLocalModel={() => {}}
+        onConfirmLocalTranscript={() => {}}
         onCancelMicrophoneRequest={() => {}}
       />,
     );

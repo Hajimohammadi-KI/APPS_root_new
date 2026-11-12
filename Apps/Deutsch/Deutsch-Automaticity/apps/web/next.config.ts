@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 import path from "node:path";
-import { securityHeaders } from "./security-headers";
+import {
+  localWorkerContentSecurityPolicy,
+  securityHeaders,
+} from "./security-headers";
 
 const nextConfig: NextConfig = {
   // Vercel builds apps/web directly; desktop builds keep standalone output.
@@ -66,6 +69,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders() },
+      {
+        source: "/local-transcription/worker.js",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: localWorkerContentSecurityPolicy(),
+          },
+        ],
+      },
       {
         source: "/sw.js",
         headers: [

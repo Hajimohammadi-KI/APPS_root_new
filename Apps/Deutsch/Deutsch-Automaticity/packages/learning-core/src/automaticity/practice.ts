@@ -102,6 +102,7 @@ import {
   persianStageAction,
   persianStageLabel,
   persianTaskSteps,
+  persianTaskSummary,
 } from "./persian-task-guide.js";
 import {
   grammarFeedbackAssessment,
@@ -2218,6 +2219,7 @@ export async function mountPractice(
     }
     taskPanel.append(modalityNav);
     if (isCheckedTask(task)) taskPanel.append(optionalPractice(activeTasks));
+    let briefGuide: HTMLElement | null = null;
     if (readSupportLanguage(language) === "fa") {
       const guideTask = retirement
         ? taskById.get(retirement.replacementTaskId)!
@@ -2236,6 +2238,20 @@ export async function mountPractice(
         list.append(element("li", step));
       guide.append(element("h3", "از من چه پاسخی خواسته شده؟"), list);
       taskPanel.append(guide);
+      briefGuide = element(
+        "p",
+        persianTaskSummary(
+          language,
+          guideTask.stage,
+          guideTask.modality,
+          guideTask.prompt,
+        ),
+        "practice-task-brief",
+      );
+      briefGuide.lang = "fa";
+      briefGuide.dir = "rtl";
+      briefGuide.id = "practice-task-brief";
+      taskPanel.append(briefGuide);
     }
     const prompt = element("p", undefined, "task-prompt");
     appendPromptParts(prompt, task.prompt, language);
@@ -3362,6 +3378,7 @@ export async function mountPractice(
       introduction,
       promptHeading,
       prompt,
+      ...(briefGuide ? [briefGuide] : []),
       ...(repairContext ? [repairContext] : []),
       form,
       feedback,

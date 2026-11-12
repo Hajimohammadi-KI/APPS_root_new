@@ -5,6 +5,7 @@ import {
   persianCycleGoals,
   persianStageLabel,
   persianTaskSteps,
+  persianTaskSummary,
 } from "./persian-task-guide";
 
 function workspaceRoot() {
@@ -28,6 +29,33 @@ test("a German gap exercise has concrete Persian steps while the German sentence
   expect(steps.join(" ")).toContain("جملهٔ کامل");
   expect(steps.join(" ")).toContain("آلمانی");
   expect(steps.join(" ")).not.toContain("Studentin");
+});
+
+test("the brief instruction next to the prompt names the actual required response", () => {
+  expect(
+    persianTaskSummary(
+      "de",
+      "retrieve",
+      "writing",
+      "Setze die fehlende Form ein und schreibe die vollständige Antwort auf Deutsch: Ich ___ Studentin.",
+    ),
+  ).toContain("جملهٔ کامل");
+  expect(
+    persianTaskSummary(
+      "en",
+      "retrieve",
+      "writing",
+      "Write only the missing word: I ___ ready.",
+    ),
+  ).toContain("فقط واژه");
+  expect(
+    persianTaskSummary(
+      "en",
+      "repair",
+      "writing",
+      "Correct the sentence: She are ready.",
+    ),
+  ).toContain("خطا");
 });
 
 test("English correction and speaking directions are explained without supplying a solution", () => {

@@ -7,6 +7,12 @@ import {
   gapCueRevisionsFor,
 } from "@automaticity/learning-core/content-revisions";
 import { gapFill, normalizeText } from "@automaticity/learning-core/text";
+import {
+  DE_REGIONAL_CHOICE_PROMPT,
+  DE_REGIONAL_COMMON_NOTE,
+  DE_REGIONAL_EXAMPLES,
+  DE_REGIONAL_REPAIR_PROMPT,
+} from "@automaticity/learning-core/regional-variation";
 import topicsData from "./data/topics.json";
 import { labGapCueFor } from "./lab-gap-cues";
 import {
@@ -397,6 +403,38 @@ function withNotebookItems(
   return [...result, ...controlled];
 }
 
+function clarifyRegionalVariation(unit: GrammarUnit): GrammarUnit {
+  if (unit.title !== "Regionale Variation und Standardregister") return unit;
+  const exercises = unit.exercises.map<GrammarExercise>((exercise) => {
+    const [prompt, answer, metadata] = exercise;
+    const clarified = prompt.includes("das dort übliche Hilfsverb bei sitzen")
+      ? DE_REGIONAL_REPAIR_PROMPT
+      : prompt.includes("Die Gruppe ist eine Stunde vor dem Gebäude gestanden")
+        ? DE_REGIONAL_CHOICE_PROMPT
+        : null;
+    if (!clarified) return exercise;
+    if (!metadata) return [clarified, answer];
+    return [
+      clarified,
+      answer,
+      {
+        ...metadata,
+        prompt: {
+          Deutsch: clarified,
+          English: `Follow this German instruction and write the complete answer in German: ${clarified}`,
+          فارسی: `طبق این دستور آلمانی عمل کن و پاسخ کامل را به آلمانی بنویس: ${clarified}`,
+        },
+      },
+    ];
+  });
+  return {
+    ...unit,
+    commonError: DE_REGIONAL_COMMON_NOTE,
+    examples: [...DE_REGIONAL_EXAMPLES],
+    exercises,
+  };
+}
+
 export const grammarUnits: readonly GrammarUnit[] = [
   ...legacyGrammarUnits.map((original) => {
     const repair = knownContentRepair("de", original.title);
@@ -452,7 +490,7 @@ export const grammarUnits: readonly GrammarUnit[] = [
       ),
     });
   }),
-];
+].map(clarifyRegionalVariation);
 
 /** The payload of public/replacements/de/grammar-catalog.js for the browser Grammar Lab. */
 export const browserGrammarCatalog = grammarUnits.map((unit) => ({

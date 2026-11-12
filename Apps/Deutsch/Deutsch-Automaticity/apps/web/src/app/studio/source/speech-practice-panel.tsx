@@ -1,5 +1,9 @@
 "use client";
 import { discourseFeedback } from "@automaticity/learning-core/discourse";
+import {
+  readSupportLanguage,
+  type SupportLanguage,
+} from "@automaticity/learning-core/automaticity";
 import { useEffect, useRef, useState } from "react";
 import { StaffOnly } from "@/components/staff-access";
 import {
@@ -18,6 +22,7 @@ export function SpeechPracticePanel({
   language,
   level,
   voiceLocale,
+  audioUrl = null,
   recordingBusy = false,
 }: {
   readonly transcript: string;
@@ -26,13 +31,25 @@ export function SpeechPracticePanel({
   readonly language: "en" | "de";
   readonly level: string;
   readonly voiceLocale: "en-US" | "en-GB" | "de-DE";
+  readonly audioUrl?: string | null;
   readonly recordingBusy?: boolean;
 }) {
   const [target, setTarget] = useState("");
+  const [support, setSupport] = useState<SupportLanguage | null>(null);
   const [referenceMessage, setReferenceMessage] = useState<string | null>(null);
   const referenceRun = useRef(0);
   const referenceAbort = useRef<AbortController | null>(null);
   const en = language === "en";
+  useEffect(() => {
+    const refresh = () => setSupport(readSupportLanguage(language));
+    refresh();
+    window.addEventListener("storage", refresh);
+    window.addEventListener("automaticity:support-language", refresh);
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("automaticity:support-language", refresh);
+    };
+  }, [language]);
   useEffect(
     () => () => {
       referenceRun.current++;
@@ -174,6 +191,63 @@ export function SpeechPracticePanel({
           {en ? "Hear target (device voice)" : "Zielsatz hören (Gerätestimme)"}
         </button>
         {referenceMessage && <p role="status">{referenceMessage}</p>}
+        {audioUrl && !recordingBusy && (
+          <div>
+            <p>
+              {support === "fa"
+                ? "ضبط خودت را بشنو و با صدای نمونه مقایسه کن."
+                : en
+                  ? "Listen to your recording and compare it with the reference."
+                  : "Die eigene Aufnahme anhören und mit dem Hörbeispiel vergleichen."}
+            </p>
+            <audio
+              controls
+              src={audioUrl}
+              aria-label={
+                support === "fa"
+                  ? "پخش ضبط اصلی"
+                  : en
+                    ? "Play original recording"
+                    : "Eigene Aufnahme abspielen"
+              }
+            />
+          </div>
+        )}
+        <details
+          lang={support === "fa" ? "fa" : language}
+          dir={support === "fa" ? "rtl" : "ltr"}
+        >
+          <summary>
+            {support === "fa"
+              ? "چطور تلفظم را بازبینی کنم؟"
+              : en
+                ? "How can I review pronunciation?"
+                : "Wie kann ich meine Aussprache überprüfen?"}
+          </summary>
+          <ol>
+            <li>
+              {support === "fa"
+                ? "یک عبارت کوتاه را ضبط و به صدای خودت گوش کن."
+                : en
+                  ? "Record a short phrase and listen to your own voice."
+                  : "Nimm eine kurze Phrase auf und höre sie an."}
+            </li>
+            <li>
+              {support === "fa"
+                ? "صدای نمونه را بشنو و یک بخش نامطمئن را دوباره مقایسه کن."
+                : en
+                  ? "Listen to the reference and compare one uncertain sound."
+                  : "Höre das Beispiel und vergleiche einen unsicheren Laut."}
+            </li>
+            <li>
+              {support === "fa"
+                ? "برای بازخورد انسانی، فایل اصلی را خودت با معلم در میان بگذار. این مقایسه نمرهٔ تلفظ نیست."
+                : en
+                  ? "For human review, share the original recording with a teacher yourself. This comparison is not a pronunciation score."
+                  : "Für menschliche Rückmeldung gib die Originalaufnahme selbst an eine Lehrkraft weiter. Dieser Vergleich ist keine Aussprachebewertung."}
+            </li>
+          </ol>
+        </details>
         {comparison && (
           <p>
             {!comparison.comparable

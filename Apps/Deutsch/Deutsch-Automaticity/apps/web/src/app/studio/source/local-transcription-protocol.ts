@@ -14,6 +14,8 @@ export type LocalTranscriptionResponse =
       type: "progress";
       requestId: string;
       stage: "loading" | "transcribing";
+      loadedBytes?: number;
+      totalBytes?: number;
     }
   | {
       type: "result";

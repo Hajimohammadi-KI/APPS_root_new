@@ -27,6 +27,7 @@ import {
 } from "./learner-feedback-panel";
 import { reduceAutomaticityEvents } from "./evidence";
 import { assessControlledTask } from "./assessment";
+import { c2PersianSelfReview } from "./c2-transfer-guidance";
 import { learningCycleTask } from "./learning-cycle";
 import { markedAnswer } from "./answer-alignment";
 import { PERSIAN_PRACTICE_GUIDE } from "./app-usage-guide";
@@ -85,6 +86,7 @@ import {
 } from "./learning-path";
 import { promptTextParts } from "./prompt-text";
 import { disablePracticeControls } from "./practice-controls";
+import { practiceActionCopy } from "./practice-action-copy";
 import { prioritizePracticeResponse } from "./practice-layout";
 import {
   needsPatternIntroduction,
@@ -185,8 +187,19 @@ function showAssessmentFeedback(
   spans: readonly { start: number; end: number; explanation: string }[],
   language: "en" | "de",
   rule?: string,
+  task?: PracticeTask,
 ): void {
   target.replaceChildren(element("p", feedback));
+  const persianReview =
+    task && readSupportLanguage(language) === "fa"
+      ? c2PersianSelfReview(task.id, response, task.modality)
+      : null;
+  if (persianReview) {
+    const review = element("p", persianReview, "answer-rule");
+    review.lang = "fa";
+    review.dir = "rtl";
+    target.append(review);
+  }
   if (rule) {
     const line = element("p", undefined, "answer-rule");
     line.lang = language;
@@ -2234,6 +2247,7 @@ export async function mountPractice(
         guideTask.stage,
         guideTask.modality,
         guideTask.prompt,
+        guideTask.id,
       ))
         list.append(element("li", step));
       guide.append(element("h3", "از من چه پاسخی خواسته شده؟"), list);
@@ -2245,6 +2259,7 @@ export async function mountPractice(
           guideTask.stage,
           guideTask.modality,
           guideTask.prompt,
+          guideTask.id,
         ),
         "practice-task-brief",
       );
@@ -2457,22 +2472,27 @@ export async function mountPractice(
       );
     };
     const help = element("div", undefined, "toolbar");
+    const actionCopy = practiceActionCopy(
+      language,
+      readSupportLanguage(language),
+    );
+    if (readSupportLanguage(language) === "fa") {
+      help.lang = "fa";
+      help.dir = "rtl";
+    }
     help.append(
-      button(
-        t("Read explanation and examples", "Erklärung und Beispiele lesen"),
-        () => {
-          expose("example");
-          showExamples();
-        },
-      ),
-      button(t("Show a hint", "Hinweis anzeigen"), () => {
+      button(actionCopy.explain, () => {
+        expose("example");
+        showExamples();
+      }),
+      button(actionCopy.hint, () => {
         expose("hint");
         showHint();
       }),
     );
     if (task.solution)
       help.append(
-        button(t("Reveal a model", "Musterlösung zeigen"), () => {
+        button(actionCopy.solution, () => {
           expose("solution");
           reference.replaceChildren(element("p", task.solution!));
         }),
@@ -2707,6 +2727,10 @@ export async function mountPractice(
     form.append(label, answer);
     const assistance = element("label", undefined, "check-label"),
       checkbox = element("input");
+    if (readSupportLanguage(language) === "fa") {
+      assistance.lang = "fa";
+      assistance.dir = "rtl";
+    }
     checkbox.type = "checkbox";
     checkbox.checked = session.selfReportedAssistance;
     checkbox.disabled = !!session.submittedId || !editing;
@@ -2718,24 +2742,18 @@ export async function mountPractice(
         writeError(error);
       }
     };
-    assistance.append(
-      checkbox,
-      document.createTextNode(
-        t(
-          "I used another source, translator, or suggested wording",
-          "Ich habe eine andere Quelle, Übersetzung oder Formulierungshilfe verwendet",
-        ),
-      ),
-    );
+    assistance.append(checkbox, document.createTextNode(actionCopy.assistance));
     form.append(assistance);
     const submit = element(
       "button",
-      isCheckedTask(task)
-        ? t("Save and check", "Speichern und prüfen")
-        : t("Save response", "Antwort speichern"),
+      isCheckedTask(task) ? actionCopy.checked : actionCopy.open,
       "primary",
     );
     submit.type = "submit";
+    if (readSupportLanguage(language) === "fa") {
+      submit.lang = "fa";
+      submit.dir = "rtl";
+    }
     submit.disabled = !!session.submittedId || !editing;
     form.append(submit);
     form.onsubmit = (event) => {
@@ -2871,6 +2889,7 @@ export async function mountPractice(
           shown.spans,
           language,
           ruleFor(shown),
+          task,
         );
         if (
           !guarded &&
@@ -2890,6 +2909,7 @@ export async function mountPractice(
               shown.spans,
               language,
               ruleFor(shown),
+              task,
             );
           }
         }
@@ -2984,6 +3004,7 @@ export async function mountPractice(
           task.answerPolicy === "closed"
           ? unit.rule
           : undefined,
+        task,
       );
       if (
         saved &&

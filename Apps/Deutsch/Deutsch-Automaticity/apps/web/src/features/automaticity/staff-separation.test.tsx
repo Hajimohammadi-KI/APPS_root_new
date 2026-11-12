@@ -53,6 +53,25 @@ test("read-aloud keeps target comparison controls and hides waveform and discour
   expect(html).not.toContain("Konnektoren / vorsichtige Haltung");
 });
 
+test("read-aloud places the recording next to an unscored listening review", () => {
+  const props = {
+    transcript: "Ich bin bereit.",
+    evidence: null,
+    waveform: null,
+    language: "de" as const,
+    level: "A1",
+    voiceLocale: "de-DE" as const,
+    audioUrl: "blob:recording",
+  };
+  const html = renderToStaticMarkup(<SpeechPracticePanel {...props} />);
+  expect(html).toContain('src="blob:recording"');
+  expect(html).toContain("eigene Aufnahme anhören");
+  expect(html).toContain("menschliche Rückmeldung");
+  expect(
+    renderToStaticMarkup(<SpeechPracticePanel {...props} recordingBusy />),
+  ).not.toContain('src="blob:recording"');
+});
+
 test("session feedback stays available without provider methodology", () => {
   const selected = conversationTopics[0];
   if (!selected) throw new Error("Missing German topic");

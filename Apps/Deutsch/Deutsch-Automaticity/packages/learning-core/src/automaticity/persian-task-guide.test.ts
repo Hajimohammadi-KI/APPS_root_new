@@ -58,6 +58,23 @@ test("the brief instruction next to the prompt names the actual required respons
   ).toContain("خطا");
 });
 
+test("C2 ambiguity prompts tell Persian readers to make both meanings explicit", () => {
+  for (const [language, constructionId] of [
+    ["en", "en.c.079"],
+    ["de", "de.c.076"],
+  ] as const) {
+    const summary = persianTaskSummary(
+      language,
+      "transfer",
+      "writing",
+      "Rewrite this in two versions.",
+      `${constructionId}.transfer.0.writing.c2-transfer-20261112`,
+    );
+    expect(summary).toContain("دو نسخه");
+    expect(summary).toMatch(/معنی|مرجع/);
+  }
+});
+
 test("English correction and speaking directions are explained without supplying a solution", () => {
   const steps = persianTaskSteps(
     "en",

@@ -65,11 +65,22 @@ test("Studio uses the shared navigation and keeps its update notice in the main 
     (element) => tagName(element) === "AppUpdateNotice",
   );
   expect(notices).toHaveLength(1);
-  expect(notices[0]?.parent).toBe(main);
+  const notice = notices[0];
+  if (!notice) throw new Error("Studio update notice is missing");
+  expect(elementsIn(main)).toContain(notice);
   const mainChildren = main.children.filter(isElement);
   const headerIndex = mainChildren.findIndex(
     (element) => tagName(element) === "header",
   );
   expect(headerIndex).toBeGreaterThanOrEqual(0);
-  expect(mainChildren[headerIndex + 1]).toBe(notices[0]);
+  const panel = notice.parent;
+  if (!panel || !ts.isJsxElement(panel))
+    throw new Error("Studio panel is missing");
+  const panelChildren = panel.children.filter(isElement).map(tagName);
+  expect(panelChildren.indexOf("CoachCard")).toBeLessThan(
+    panelChildren.indexOf("AppUpdateNotice"),
+  );
+  expect(panelChildren.indexOf("AppUpdateNotice")).toBeLessThan(
+    panelChildren.indexOf("RecordCard"),
+  );
 });

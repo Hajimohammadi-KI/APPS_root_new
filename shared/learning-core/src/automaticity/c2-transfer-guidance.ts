@@ -1,0 +1,248 @@
+/** Task-specific self-review only: none of these descriptions grades a response. */
+export interface C2TransferGuidance {
+  fa: string;
+  target: string;
+  twoVersions?: true;
+}
+
+// The identifiers and version guard keep guidance attached to the authored
+// replacement, never to a retired task with different wording.
+const guidance: Record<string, C2TransferGuidance> = {
+  "en.c.071": {
+    fa: "نتیجه را با عبارت آغازینِ داده‌شده و به لحن رسمی بازنویسی کن؛ ترتیب بررسی داده‌ها و روشن‌شدن نتیجه را حفظ کن.",
+    target:
+      "Does your formal finding begin with the requested phrase and preserve the order of the data check and the finding?",
+  },
+  "en.c.072": {
+    fa: "روش شفاف و محدودیت نمونه را با ساختارهای خواسته‌شده ترکیب کن و بگو بررسی بعدی چیست.",
+    target:
+      "Does your recommendation include both the transparent method and the narrow sample, the requested clause types, and a next check?",
+  },
+  "en.c.073": {
+    fa: "هر دو موقعیت گذشته را طوری شرح بده که مشخص شود چه کسی چتر را همراه آورد و چه کسی نیاورد.",
+    target:
+      "Have you described both situations and made clear who actually brought an umbrella?",
+  },
+  "en.c.074": {
+    fa: "درخواستی مؤدبانه و محتاطانه برای بررسی پیش‌نویس بساز و زمان پاسخ را به انتخاب همکار بگذار.",
+    target:
+      "Is the request tentative and does the colleague have a real choice about when to respond?",
+  },
+  "en.c.075": {
+    fa: "در دو جملهٔ مرتبط توضیح بده دو محدودیت نظرسنجی چگونه نتیجه را تضعیف می‌کنند و با یک عبارت اسمی به آن‌ها اشاره کن.",
+    target:
+      "Do two connected sentences explain both limitations and refer back to them with a clear noun phrase?",
+  },
+  "en.c.076": {
+    fa: "علت واقعی و علت ردشدهٔ تأخیر را با ساختارهای موازی مقایسه کن و پیامد آن را توضیح بده.",
+    target:
+      "Does the sentence contrast the actual and rejected reasons in parallel clauses, followed by the consequence?",
+  },
+  "en.c.077": {
+    fa: "دو واقعیت دربارهٔ مدل را در یک جملهٔ فشرده با ساختار وصفی خواسته‌شده ترکیب کن؛ فاعل دوم اضافه نکن.",
+    target:
+      "Does your report combine both facts with a participial modifier and avoid adding a second subject?",
+  },
+  "en.c.078": {
+    fa: "هزینهٔ طرح را بپذیر، اما با ساختار خواسته‌شده یک دلیل برای بررسی مزایای آن بیاور.",
+    target:
+      "Do you acknowledge the cost, use a concession, and give a reason to consider the benefits?",
+  },
+  "en.c.079": {
+    fa: "دو نسخه با دو معنی روشن بنویس: در یکی پژوهشگر و در دیگری سرپرست گزارش را تأیید کرده باشد؛ ترتیب رویدادها را حفظ کن.",
+    target:
+      "Have you written two versions, clearly identifying a different person as approving the report in each, while keeping the event order?",
+    twoVersions: true,
+  },
+  "en.c.080": {
+    fa: "یک یافته را در دو نسخهٔ دوستانه و رسمی بیان کن؛ شواهد و معنی را تغییر نده.",
+    target:
+      "Are there two versions of the same finding, one friendly and one formal, with unchanged evidence and meaning?",
+    twoVersions: true,
+  },
+  "en.c.081": {
+    fa: "نتیجهٔ امیدوارکننده و قطعی‌نبودن شواهد را با واژهٔ ربط خواسته‌شده در تضاد قرار بده.",
+    target:
+      "Does your response contrast the promising result with inconclusive evidence using the requested connector?",
+  },
+  "en.c.082": {
+    fa: "توصیه را برای ایمیل رسمی طبیعی بازنویسی کن و یک دلیل بیاور؛ موضوع توصیه را تغییر نده.",
+    target:
+      "Is the recommendation natural and formal, does it keep the same action, and does it include a reason?",
+  },
+  "en.c.083": {
+    fa: "همان واقعیت‌ها را در دو نسخه بنویس: درخواست تأمین مالی و جملهٔ گزارش خنثی؛ هدف را حفظ کن.",
+    target:
+      "Are there two versions, a funding request and a neutral report, with the same facts and purpose?",
+    twoVersions: true,
+  },
+  "en.c.084": {
+    fa: "کارهای تمام‌شده را از برنامهٔ آینده جدا کن و یک محدودیت یا پرسش بعدی اضافه کن.",
+    target:
+      "Does the update distinguish completed work from the future plan and include a limitation or next question?",
+  },
+  "de.c.071": {
+    fa: "دربارهٔ مزیت احتمالی با احتیاط نظر بده و یک اطلاعاتِ هنوز نامعلوم برای تصمیم را نام ببر.",
+    target:
+      "Ist die Einschätzung vorsichtig, und nennt sie eine für die Entscheidung fehlende Information?",
+  },
+  "de.c.072": {
+    fa: "نتیجهٔ موقت را در آغاز برجسته کن، یک توضیح میان‌جمله‌ای بیاور و دلیل احتیاط را بگو.",
+    target:
+      "Steht das vorläufige Ergebnis am Anfang, enthält der Text einen Einschub und begründet er die Vorsicht?",
+  },
+  "de.c.073": {
+    fa: "شفافیت مطالعه، امکان تکرار و کوچکی نمونه را با بند خواسته‌شده پیوند بده و محدودیت نتیجه را توضیح بده.",
+    target:
+      "Sind Transparenz, Wiederholbarkeit und kleine Stichprobe verbunden und die Grenze der Aussage erklärt?",
+  },
+  "de.c.074": {
+    fa: "تفاوت نظر دو گروه را کوتاه و بدون تکرار غیرضروری فعل بیان کن و گام بعدی را بگو.",
+    target:
+      "Ist der Gegensatz beider Gruppen klar, ohne unnötige Verbwiederholung, und ist der nächste Schritt genannt?",
+  },
+  "de.c.075": {
+    fa: "تفاوت اندازه و ترکیب نمونه را با ساختارهای موازی بیان کن و کوتاه دلیل بیاور.",
+    target:
+      "Wird der Gegensatz zwischen Größe und Zusammensetzung parallel formuliert und kurz begründet?",
+  },
+  "de.c.076": {
+    fa: "دو نسخه با دو معنی روشن بنویس: در یکی پژوهشگر و در دیگری شرکت‌کننده انتخاب شده باشد؛ مرجع را در هر نسخه روشن کن.",
+    target:
+      "Gibt es zwei Fassungen, in denen jeweils eindeutig eine andere Person ausgewählt wurde?",
+    twoVersions: true,
+  },
+  "de.c.077": {
+    fa: "تصمیم تیم و مسئولیت پیامدهای آن را با ترکیب‌های مناسب در یک اعلام کوتاه بیان کن.",
+    target:
+      "Nennt die Ankündigung sowohl den Beschluss als auch die Verantwortung mit passenden Verbindungen?",
+  },
+  "de.c.078": {
+    fa: "همان واقعیت‌ها را در دو نسخهٔ درخواست مؤدبانه و گزارش خنثی بنویس؛ هدف و زمان‌بندی یکسان بماند.",
+    target:
+      "Gibt es zwei Fassungen als höflicher Antrag und neutraler Bericht mit gleichem Zweck und Zeitplan?",
+    twoVersions: true,
+  },
+  "de.c.079": {
+    fa: "زمان انتشار، استنادها و نتیجهٔ مطالعه را خلاصه کن و یک محدودیت یافته را اضافه کن.",
+    target:
+      "Sind Veröffentlichungszeit, Zitierungen und Ergebnis enthalten und wird eine Grenze genannt?",
+  },
+  "de.c.080": {
+    fa: "برای دریافت مدارک تا جمعه درخواستی مؤدبانه با حق انتخاب و یک تشکر کوتاه بنویس.",
+    target:
+      "Enthält die Bitte die Frist, eine Wahlmöglichkeit und einen kurzen Dank?",
+  },
+  "de.c.081": {
+    fa: "کارآمدی، هزینه و پیشنهاد آزمون محدود را با نشان‌دادن تضاد به هم وصل کن.",
+    target:
+      "Sind Effizienz, Kosten und begrenzter Test verbunden und ist der Gegensatz deutlich?",
+  },
+  "de.c.082": {
+    fa: "تاریخ را از دوشنبه به سه‌شنبه روشن اصلاح کن و زمان دریافت تأیید را بگو.",
+    target:
+      "Ist die Korrektur von Montag auf Dienstag klar und der Zeitpunkt der Bestätigung genannt?",
+  },
+  "de.c.083": {
+    fa: "علاقه‌ات به همکاری پژوهشی را طبیعی بیان کن و مؤدبانه دربارهٔ گام بعدی بپرس.",
+    target:
+      "Sind Interesse und höfliche Frage nach dem weiteren Vorgehen natürlich formuliert?",
+  },
+  "de.c.084": {
+    fa: "تحلیل و گزارش انجام‌شده را از بررسی برنامه‌ریزی‌شده برای هفتهٔ بعد جدا کن.",
+    target:
+      "Trennt die Aktualisierung die abgeschlossene Analyse und den versendeten Bericht vom späteren Plan?",
+  },
+  "de.c.135": {
+    fa: "در دو جمله زمان و مکان تصمیم گذشته را از زمان و مکان گزارش امروز جدا کن.",
+    target:
+      "Unterscheiden zwei Sätze die damalige und heutige Zeit sowie beide Orte?",
+  },
+  "de.c.136": {
+    fa: "رابطهٔ گفت‌وگو و اندازه‌گیری را بازنویسی کن تا شخصِ تکرارکنندهٔ اندازه‌گیری روشن باشد.",
+    target:
+      "Ist eindeutig, welche Person die Messung wiederholte, ohne mehrdeutige Referenz?",
+  },
+  "de.c.137": {
+    fa: "روشن کن سه نتیجه معنادار و دو نتیجه غیرمعنادار بوده‌اند؛ تفاوت را کوتاه توضیح بده.",
+    target:
+      "Sind drei signifikante und zwei nicht signifikante Ergebnisse korrekt unterschieden und erklärt?",
+  },
+  "de.c.138": {
+    fa: "شکست مطالعهٔ دوم را بدون ادعای بی‌پایه دربارهٔ اولی بیان کن و انتخاب واژه را توضیح بده.",
+    target:
+      "Bleibt das Ergebnis der ersten Studie offen, und ist die Wortwahl erklärt?",
+  },
+  "de.c.139": {
+    fa: "همان اطلاعات را یک‌بار فشرده و یک‌بار در دو جملهٔ خواناتر بیان کن؛ واقعیت تازه اضافه نکن.",
+    target:
+      "Gibt es zwei Fassungen, eine verdichtete und eine mit zwei lesbaren Sätzen, ohne zusätzliche Fakten?",
+    twoVersions: true,
+  },
+  "de.c.140": {
+    fa: "یک گزارش خنثی بساز و توضیح بده شکل‌های رایج گذشتهٔ نقلی در منطقه‌ها متفاوت‌اند؛ هیچ گونهٔ منطقه‌ای را به‌طور کلی غلط نخوان.",
+    target:
+      "Enthält der Bericht die Situation und beschreibt er regionale Perfektvarianten ohne eine pauschale Fehlerwertung?",
+  },
+  "de.c.141": {
+    fa: "نتیجهٔ احتمالی را محتاطانه بیان کن و منبع این برآورد را نام ببر.",
+    target:
+      "Ist die Schlussfolgerung vorsichtig und die Quelle der Einschätzung genannt?",
+  },
+  "de.c.142": {
+    fa: "یک عمل را در دو نسخهٔ پیام شخصی و گزارش روش بیان کن؛ انجام‌دهنده در هر دو روشن بماند.",
+    target:
+      "Gibt es zwei Fassungen als persönliche Nachricht und sachlicher Bericht, und bleibt der Handelnde erkennbar?",
+    twoVersions: true,
+  },
+  "de.c.143": {
+    fa: "نظر اصلی و پرسش‌های باز را در جمله‌ای خوانا بدون فاصلهٔ طولانی میان بخش‌های فعل بیان کن و مهم‌ترین پرسش را اضافه کن.",
+    target:
+      "Ist der Satz lesbar, bleiben die Verbteile gut verbunden und wird die wichtigste offene Frage genannt?",
+  },
+  "de.c.144": {
+    fa: "جملهٔ گزارش را هدفمند اصلاح کن و توضیح بده کدام واژه‌ها باید با هم هماهنگ باشند؛ معنی حفظ شود.",
+    target:
+      "Ist der Satz gezielt überarbeitet, die Übereinstimmung erklärt und die Aussage erhalten?",
+  },
+};
+
+export function c2TransferGuidance(taskId: string): C2TransferGuidance | null {
+  const match =
+    /^((?:en|de)\.c\.\d{3})\.transfer\..*\.c2-transfer-20261112$/u.exec(taskId);
+  return match ? (guidance[match[1]!] ?? null) : null;
+}
+
+function appearsToBeOneSentence(text: string): boolean {
+  const parts = text
+    .trim()
+    .split(/(?:[.!?]+\s+|\n+)/u)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.length === 1;
+}
+
+/** Sentence count is an uncertain prompt for checking, never a verdict. */
+export function c2OneSentenceNotice(
+  language: "en" | "de",
+  text: string,
+): string {
+  if (!appearsToBeOneSentence(text)) return "";
+  return language === "en"
+    ? "Your answer appears to contain one sentence; check whether both versions are present. This rough count does not judge meaning or grammar."
+    : "Dein Text scheint aus einem Satz zu bestehen; prüfe, ob beide Fassungen enthalten sind. Diese grobe Zählung bewertet weder Bedeutung noch Grammatik.";
+}
+
+export function c2PersianSelfReview(
+  taskId: string,
+  text: string,
+  modality: "writing" | "speaking" = "writing",
+): string | null {
+  const item = c2TransferGuidance(taskId);
+  if (!item) return null;
+  const count =
+    item.twoVersions && modality === "writing" && appearsToBeOneSentence(text)
+      ? " پاسخ ظاهراً یک جمله دارد؛ بررسی کن هر دو نسخه را آورده باشی. این شمارش، معنی یا دستور را ارزیابی نمی‌کند."
+      : "";
+  return `خودبازبینی بدون نمره: ${item.fa}${count}`;
+}

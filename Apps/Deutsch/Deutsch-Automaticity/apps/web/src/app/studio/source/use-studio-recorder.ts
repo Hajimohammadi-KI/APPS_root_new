@@ -97,8 +97,11 @@ export function useStudioRecorder({
   const [localTranscriptPending, setLocalTranscriptPending] = useState(false);
   const localTranscriptPendingRef = useRef(false);
   const [localModelStatus, setLocalModelStatus] = useState<
-    "idle" | "preparing" | "loading" | "transcribing" | "error"
+    "idle" | "preparing" | "loading" | "transcribing" | "cancelled" | "error"
   >("idle");
+  const [localModelProgress, setLocalModelProgress] = useState<number | null>(
+    null,
+  );
   const localModelRequestRef = useRef(0);
   const localModelWorkerRef = useRef<Worker | null>(null);
   const localModelTimerRef = useRef<number | null>(null);
@@ -128,8 +131,16 @@ export function useStudioRecorder({
     if (localModelTimerRef.current !== null)
       window.clearTimeout(localModelTimerRef.current);
     localModelTimerRef.current = null;
-    if (update) setLocalModelStatus("idle");
+    if (update) {
+      setLocalModelStatus("idle");
+      setLocalModelProgress(null);
+    }
   }, []);
+
+  function cancelLocalTranscription() {
+    cancelLocalModel();
+    setLocalModelStatus("cancelled");
+  }
 
   const wordCount = countWords(transcript);
   const wordsPerMinute =
@@ -432,7 +443,23 @@ export function useStudioRecorder({
           return;
         const data = event.data;
         if (data.type === "progress" && "stage" in data) {
-          if (data.stage === "loading") setLocalModelStatus("loading");
+          if (data.stage === "loading") {
+            setLocalModelStatus("loading");
+            if (
+              "loadedBytes" in data &&
+              typeof data.loadedBytes === "number" &&
+              Number.isFinite(data.loadedBytes) &&
+              "totalBytes" in data &&
+              typeof data.totalBytes === "number" &&
+              Number.isFinite(data.totalBytes) &&
+              data.totalBytes > 0 &&
+              data.loadedBytes >= 0 &&
+              data.loadedBytes <= data.totalBytes
+            )
+              setLocalModelProgress(
+                Math.floor((data.loadedBytes / data.totalBytes) * 100),
+              );
+          }
           if (data.stage === "transcribing")
             setLocalModelStatus("transcribing");
           return;
@@ -826,6 +853,7 @@ export function useStudioRecorder({
     browserSpeechAllowed,
     localTranscriptPending,
     localModelStatus,
+    localModelProgress,
     recognitionEvidence,
     waveform,
     wordCount,
@@ -838,6 +866,7 @@ export function useStudioRecorder({
     setBrowserSpeechAllowed,
     confirmLocalTranscript,
     transcribeWithLocalModel,
+    cancelLocalTranscription,
     cancelMicrophoneRequest,
     startRecording,
     pauseOrResume,

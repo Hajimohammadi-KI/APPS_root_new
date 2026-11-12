@@ -76,6 +76,48 @@ test("German recorder actions and recording states use German labels", () => {
   }
 });
 
+test("local transcription exposes real loading progress and a cancel action", () => {
+  const html = renderToStaticMarkup(
+    <RecordCard
+      text={copy.de}
+      recordingState="idle"
+      requestingMicrophone={false}
+      audioUrl="blob:test-recording"
+      audioMimeType="audio/webm"
+      seconds={12}
+      maxSeconds={120}
+      message={null}
+      voiceRecoveryAvailable={false}
+      transcript=""
+      interimTranscript=""
+      evaluating={false}
+      audioRef={{ current: null }}
+      transcriptRef={{ current: null }}
+      onContinueTyping={() => {}}
+      onReplay={() => {}}
+      onRecord={() => {}}
+      onPauseOrResume={() => {}}
+      onStop={() => {}}
+      onEvaluate={() => {}}
+      consentNeeded={false}
+      onAllowOnline={() => {}}
+      onTranscriptChange={() => {}}
+      browserSpeechAllowed={false}
+      onBrowserSpeechAllowedChange={() => {}}
+      localTranscriptPending={false}
+      localModelStatus="loading"
+      localModelProgress={25}
+      onTranscribeWithLocalModel={() => {}}
+      onCancelLocalModel={() => {}}
+      onConfirmLocalTranscript={() => {}}
+      onCancelMicrophoneRequest={() => {}}
+    />,
+  );
+  expect(html).toContain('value="25"');
+  expect(html).toContain("Transkription abbrechen");
+  expect(html).toContain("25%");
+});
+
 test("the seven studio steps have clear Persian action labels", () => {
   const html = renderToStaticMarkup(
     <StepPicker

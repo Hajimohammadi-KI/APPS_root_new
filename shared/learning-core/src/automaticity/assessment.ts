@@ -9,6 +9,10 @@ import type { PracticeTask } from "./curriculum";
 import { resolveRepresentativeTask } from "./representative-tasks";
 import { auditClosedTask } from "./curriculum-audit";
 import {
+  c2OneSentenceNotice,
+  c2TransferGuidance,
+} from "./c2-transfer-guidance";
+import {
   CONSTRUCTION_RULE_VERSION,
   constructionFeedback,
   parseConstruction,
@@ -88,6 +92,9 @@ export function assessControlledTask(
     base.feedback = english
       ? "Saved for review of the original recording. Typed text cannot establish spoken accuracy."
       : "Zur Prüfung der Originalaufnahme gespeichert. Getippter Text belegt keine mündliche Richtigkeit.";
+    const c2 =
+      task.answerPolicy === "open" ? c2TransferGuidance(task.id) : null;
+    if (c2) base.feedback += ` ${c2.target}`;
     return base;
   }
   if (!attempt.response.text.trim()) {
@@ -151,9 +158,13 @@ export function assessControlledTask(
     return parseAutomaticityEvent(base, attempt.language) as AssessmentEvent;
   }
   if (task.answerPolicy !== "closed") {
-    base.feedback += english
-      ? " Check whether your message answers the task and uses the requested pattern."
-      : " Prüfe, ob deine Antwort zur Aufgabe passt und das gefragte Muster verwendet.";
+    const c2 =
+      task.answerPolicy === "open" ? c2TransferGuidance(task.id) : null;
+    base.feedback += c2
+      ? ` ${c2.target}${c2.twoVersions ? ` ${c2OneSentenceNotice(attempt.language, attempt.response.text)}` : ""}`
+      : english
+        ? " Check whether your message answers the task and uses the requested pattern."
+        : " Prüfe, ob deine Antwort zur Aufgabe passt und das gefragte Muster verwendet.";
     return base;
   }
   if (auditClosedTask(task).some((issue) => issue.severity === "error")) {

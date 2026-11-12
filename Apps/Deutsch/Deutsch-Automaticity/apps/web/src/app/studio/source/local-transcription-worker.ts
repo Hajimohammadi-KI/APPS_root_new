@@ -9,6 +9,7 @@ import {
   validateTranscriptionRequest,
 } from "./local-transcription-protocol";
 import { VerifiedLocalTranscriptionAssets } from "./local-transcription-asset-loader";
+import { LOCAL_TRANSCRIPTION_ASSETS } from "./local-transcription-assets";
 
 const MODEL = "onnx-community/whisper-base";
 const MODEL_PATH = "/local-transcription/models/";
@@ -37,9 +38,39 @@ env.useCustomCache = false;
 env.useWasmCache = false;
 
 const localFetch = globalThis.fetch.bind(globalThis);
+const loadedAssets = new Map<string, number>();
+const totalAssetBytes = LOCAL_TRANSCRIPTION_ASSETS.reduce(
+  (sum, asset) => sum + asset.bytes,
+  0,
+);
+let activeProgressRequest = "";
+let lastProgressBytes = 0;
 const assets = new VerifiedLocalTranscriptionAssets(
   self.location.origin,
   localFetch,
+  undefined,
+  (path, loaded, total) => {
+    loadedAssets.set(path, loaded);
+    const loadedBytes = [...loadedAssets.values()].reduce(
+      (sum, count) => sum + count,
+      0,
+    );
+    if (
+      !activeProgressRequest ||
+      (loadedBytes >= lastProgressBytes &&
+        loadedBytes - lastProgressBytes < 262144 &&
+        loaded !== total)
+    )
+      return;
+    lastProgressBytes = loadedBytes;
+    send({
+      type: "progress",
+      requestId: activeProgressRequest,
+      stage: "loading",
+      loadedBytes,
+      totalBytes: totalAssetBytes,
+    });
+  },
 );
 env.fetch = async (input) => {
   const url = new URL(String(input), self.location.href);
@@ -94,6 +125,9 @@ self.addEventListener("message", async (event: MessageEvent<unknown>) => {
     if (busy) throw new Error("A recording is already being transcribed.");
     busy = true;
     ownsJob = true;
+    activeProgressRequest = requestId;
+    loadedAssets.clear();
+    lastProgressBytes = 0;
     send({ type: "progress", requestId, stage: "loading" });
     const transcriber = await getTranscriber();
     send({ type: "progress", requestId, stage: "transcribing" });
@@ -147,6 +181,9 @@ self.addEventListener("message", async (event: MessageEvent<unknown>) => {
           : "Local transcription is unavailable for this recording.",
     });
   } finally {
-    if (ownsJob) busy = false;
+    if (ownsJob) {
+      busy = false;
+      activeProgressRequest = "";
+    }
   }
 });

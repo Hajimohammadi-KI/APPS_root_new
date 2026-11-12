@@ -65,6 +65,12 @@ try {
         await context.request.get(base + "/web-release.json")
       ).json();
       await expect(notice).toContainText(marker.release);
+      if (width === 390) {
+        // A pending update must not push the actual speaking task below the first screen.
+        await expect(
+          page.getByText(/Give four short sentences:/),
+        ).toBeInViewport({ ratio: 0.5 });
+      }
       await page.screenshot({
         path: resolve(
           "artifacts",

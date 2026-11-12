@@ -89,6 +89,13 @@ try {
     ).toBeVisible();
   }
   await record();
+  await card.getByRole("button", { name: "رونویسی ضبط با مدل محلی" }).click();
+  await card.getByRole("button", { name: "لغو رونویسی" }).click();
+  await expect(
+    card.getByText("رونویسی لغو شد؛ ضبط اصلی حفظ شد."),
+  ).toBeVisible();
+  await expect(card.locator("audio")).toBeVisible();
+  await expect(box).toHaveValue("");
   await transcribe();
   const first = await box.inputValue();
   await box.fill("Mein überprüfter Entwurf bleibt erhalten.");

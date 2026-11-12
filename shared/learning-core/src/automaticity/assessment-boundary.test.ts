@@ -237,6 +237,40 @@ test("open personal messages in either language do not receive unrelated argumen
     );
   }
 });
+test("C2 ambiguous-reference tasks offer a specific unscored self-check for both versions", () => {
+  for (const language of ["en", "de"] as const) {
+    const constructionId = language === "en" ? "en.c.079" : "de.c.076";
+    const open: PracticeTask = {
+      ...task,
+      id: `${constructionId}.transfer.0.writing.c2-transfer-20261112`,
+      constructionId,
+      stage: "transfer",
+      answerPolicy: "open",
+      responseKind: "free_output",
+      acceptedAnswers: [],
+      solution: null,
+    };
+    const response = {
+      ...attempt(),
+      language,
+      task: open,
+      response: {
+        ...attempt().response,
+        text: language === "en" ? "I agree." : "Ja.",
+      },
+    };
+    const result = assessControlledTask(response, open, at, `c2-${language}`);
+    expect(result.verdict).toBe("not_assessed");
+    expect(result.uncertainty).toBe(true);
+    expect(result.feedback).toMatch(
+      language === "en" ? /two versions/i : /zwei Fassungen/i,
+    );
+    expect(result.feedback).toMatch(
+      language === "en" ? /one sentence/i : /ein(?:en|em)? Satz/i,
+    );
+    expect(result.dimensions.grammar).toBe("unknown");
+  }
+});
 test("closed-answer assessment requires matching task context, version, language and review status", () => {
   expect(assessControlledTask(attempt(), task, at, "match").verdict).toBe(
     "pass",

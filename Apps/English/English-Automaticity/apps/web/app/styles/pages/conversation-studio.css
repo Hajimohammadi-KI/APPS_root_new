@@ -170,6 +170,13 @@
   box-shadow: 0 24px 70px rgba(36, 27, 76, 0.25);
 }
 
+.studio > .app-update-notice {
+  position: static;
+  width: 100%;
+  margin-block: 1rem;
+  box-shadow: none;
+}
+
 .conversation-followup-card {
   margin-block: 1rem;
   padding: 1rem;

@@ -1,5 +1,6 @@
 import type { Language, Modality, Stage } from "./contracts";
 import { cyclePromptGuide } from "./cycle-prompt-guide";
+import { c2TransferGuidance } from "./c2-transfer-guidance";
 
 const stageLabels: Record<Stage, string> = {
   notice: "الگو را پیدا کن",
@@ -34,6 +35,7 @@ export function persianTaskSteps(
   stage: Stage,
   modality: Modality,
   prompt: string,
+  taskId?: string,
 ): readonly string[] {
   const target = language === "de" ? "آلمانی" : "انگلیسی";
   // Quoted/source sentences are not commands (e.g. “Choose your seat”).
@@ -45,6 +47,11 @@ export function persianTaskSteps(
       : `پاسخ را به ${target} بنویس. سپس آن را ثبت کن و بازخورد را بخوان.`;
   const authored = cyclePromptGuide(language, stage, prompt);
   if (authored) return [...authored, submit];
+  const c2 =
+    stage === "transfer" && taskId?.startsWith(`${language}.`)
+      ? c2TransferGuidance(taskId)
+      : null;
+  if (c2) return [c2.fa, submit];
   if (
     /^you are sending a short message to a new classmate\.|^du schickst einem neuen kursmitglied eine kurze nachricht\./u.test(
       allWords,
@@ -219,8 +226,9 @@ export function persianTaskSummary(
   stage: Stage,
   modality: Modality,
   prompt: string,
+  taskId?: string,
 ): string {
-  const steps = persianTaskSteps(language, stage, modality, prompt);
+  const steps = persianTaskSteps(language, stage, modality, prompt, taskId);
   return steps[0]?.startsWith("متن ")
     ? (steps[1] ?? steps[0])
     : (steps[0] ?? "دستور سؤال را دنبال کن.");

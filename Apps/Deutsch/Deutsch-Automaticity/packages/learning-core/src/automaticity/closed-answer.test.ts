@@ -55,6 +55,67 @@ test("a full declarative cloze may end in an exclamation mark without becoming a
   }
 });
 
+test("a full-sentence gap still accepts an expressive ending when the curriculum calls it a transformation", () => {
+  for (const [language, prompt, expected, response] of [
+    [
+      "en",
+      "At a station, two friends are late. Complete with am, is or are; write the full sentence: They ___ late for the train.",
+      "They are late for the train.",
+      "They are late for the train!",
+    ],
+    [
+      "de",
+      "Ergänze die passende Form von sein und schreibe den ganzen Satz: Ihr ___ im richtigen Raum.",
+      "Ihr seid im richtigen Raum.",
+      "Ihr seid im richtigen Raum!",
+    ],
+  ] as const) {
+    const task = {
+      ...labTask(prompt, expected),
+      responseKind: "transformation" as const,
+    };
+    expect(checkClosedAnswer(task, response, language)).toMatchObject({
+      verdict: "pass",
+      reason: "accepted",
+    });
+    expect(
+      checkClosedAnswer(task, response.replace(/!$/u, "?"), language).verdict,
+    ).not.toBe("pass");
+    expect(
+      checkClosedAnswer(
+        { ...task, prompt: `${prompt} End with a full stop.` },
+        response,
+        language,
+      ).verdict,
+    ).not.toBe("pass");
+  }
+});
+
+test("an otherwise matching expressive ending outside the proven full-sentence scope is saved without a score", () => {
+  for (const [language, prompt, expected, response] of [
+    [
+      "en",
+      "Complete the sentence with is or are: My parents ___ at home today.",
+      "My parents are at home today.",
+      "My parents are at home today!",
+    ],
+    ["de", "Ergänze: Sie ___ .", "Sie kommt.", "Sie kommt!"],
+  ] as const) {
+    const task = labTask(prompt, expected);
+    expect(checkClosedAnswer(task, response, language)).toMatchObject({
+      verdict: "not_assessed",
+      reason: "unmatched",
+    });
+    expect(
+      checkClosedAnswer(
+        { ...task, prompt: `${prompt} End with a full stop.` },
+        response,
+        language,
+      ).verdict,
+    ).toBe("needs_repair");
+  }
+});
+
 test("expressive punctuation cannot excuse wrong words, an explicitly requested full stop, or a question mark", () => {
   const task = labTask(
     "Complete with am, is or are. Write the full sentence: I ___ ready for the lesson.",
@@ -173,15 +234,13 @@ test("the unchanged sentence to correct and a wrong case are certainly wrong", (
 
 test("the same words with a different mark are certainly wrong; a possibly optional comma is not", () => {
   const statement = labTask("Ergänze: Sie ___.", "Sie kommt.");
-  for (const answer of [
-    "Sie kommt?",
-    "Sie kommt!",
-    "Sie kommt...",
-    "Sie kommt. .",
-  ])
+  for (const answer of ["Sie kommt?", "Sie kommt...", "Sie kommt. ."])
     expect(
       `${answer} ${checkClosedAnswer(statement, answer, "de").reason}`,
     ).toBe(`${answer} punctuation`);
+  expect(checkClosedAnswer(statement, "Sie kommt!", "de").verdict).toBe(
+    "not_assessed",
+  );
   const clause = labTask(
     "Ergänze: Ich weiß, ___ er kommt.",
     "Ich weiß, dass er kommt.",

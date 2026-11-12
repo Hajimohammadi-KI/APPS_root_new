@@ -33,6 +33,7 @@ export function localTranscriptionAssetFor(
 async function verifiedBytes(
   response: Response,
   asset: LocalTranscriptionAsset,
+  onProgress?: (path: string, loaded: number, total: number) => void,
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (response.status !== 200 || !response.body)
     throw new Error(`Local transcription asset unavailable: ${asset.path}`);
@@ -47,6 +48,7 @@ async function verifiedBytes(
         throw new Error(`Local transcription asset too large: ${asset.path}`);
       bytes.set(value, loaded);
       loaded += value.byteLength;
+      onProgress?.(asset.path, loaded, asset.bytes);
     }
   } catch (error) {
     await reader.cancel().catch(() => {});
@@ -80,6 +82,11 @@ export class VerifiedLocalTranscriptionAssets {
     "undefined"
       ? undefined
       : caches,
+    private readonly onProgress?: (
+      path: string,
+      loaded: number,
+      total: number,
+    ) => void,
   ) {}
 
   get(input: string | URL): Promise<Uint8Array<ArrayBuffer>> {
@@ -105,8 +112,9 @@ export class VerifiedLocalTranscriptionAssets {
       const cached = await cache?.match(url.href);
       if (cached) {
         try {
-          return await verifiedBytes(cached, asset);
+          return await verifiedBytes(cached, asset, this.onProgress);
         } catch {
+          this.onProgress?.(asset.path, 0, asset.bytes);
           await cache?.delete(url.href);
         }
       }
@@ -120,7 +128,7 @@ export class VerifiedLocalTranscriptionAssets {
     });
     if (response.redirected || response.url !== url.href)
       throw new Error(`Local transcription asset redirected: ${asset.path}`);
-    const bytes = await verifiedBytes(response, asset);
+    const bytes = await verifiedBytes(response, asset, this.onProgress);
     try {
       await cache?.put(url.href, new Response(bytes.slice(), { status: 200 }));
     } catch {

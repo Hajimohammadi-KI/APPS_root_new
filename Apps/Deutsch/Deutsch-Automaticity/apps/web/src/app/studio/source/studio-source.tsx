@@ -356,6 +356,8 @@ export default function Home() {
               onBrowserSpeechAllowedChange={recorder.setBrowserSpeechAllowed}
               localTranscriptPending={recorder.localTranscriptPending}
               localModelStatus={recorder.localModelStatus}
+              localModelProgress={recorder.localModelProgress}
+              onCancelLocalModel={recorder.cancelLocalTranscription}
               onTranscribeWithLocalModel={() =>
                 void recorder.transcribeWithLocalModel()
               }
@@ -378,6 +380,7 @@ export default function Home() {
               language={language}
               level={selected.level}
               voiceLocale="de-DE"
+              audioUrl={recorder.audioUrl}
               recordingBusy={recordingBusy}
             />
 

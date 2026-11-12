@@ -198,7 +198,9 @@ export function RecordCard({
   onBrowserSpeechAllowedChange,
   localTranscriptPending,
   localModelStatus,
+  localModelProgress = null,
   onTranscribeWithLocalModel,
+  onCancelLocalModel,
   onConfirmLocalTranscript,
   onCancelMicrophoneRequest,
 }: Readonly<{
@@ -228,8 +230,11 @@ export function RecordCard({
   browserSpeechAllowed: boolean;
   onBrowserSpeechAllowedChange: (allowed: boolean) => void;
   localTranscriptPending: boolean;
-  localModelStatus: "idle" | "preparing" | "loading" | "transcribing" | "error";
+  localModelStatus:
+    "idle" | "preparing" | "loading" | "transcribing" | "cancelled" | "error";
+  localModelProgress?: number | null;
   onTranscribeWithLocalModel: () => void;
+  onCancelLocalModel?: () => void;
   onConfirmLocalTranscript: () => void;
   onCancelMicrophoneRequest: () => void;
 }>) {
@@ -357,13 +362,55 @@ export function RecordCard({
                         : english
                           ? "Local transcription failed; you can type the text."
                           : "Lokale Transkription fehlgeschlagen; du kannst den Text tippen."
-                      : persian
-                        ? "مدل محلی در حال آماده‌سازی و رونویسی است…"
-                        : english
-                          ? "Preparing the local model and transcribing…"
-                          : "Lokales Modell wird vorbereitet und transkribiert…"}
+                      : localModelStatus === "cancelled"
+                        ? persian
+                          ? "رونویسی لغو شد؛ ضبط اصلی حفظ شد."
+                          : english
+                            ? "Transcription cancelled; the recording is kept."
+                            : "Transkription abgebrochen; die Aufnahme bleibt erhalten."
+                        : localModelStatus === "loading"
+                          ? persian
+                            ? "فایل‌های مدل در حال دریافت یا خواندن‌اند…"
+                            : english
+                              ? "Loading model files…"
+                              : "Modelldateien werden geladen…"
+                          : localModelStatus === "transcribing"
+                            ? persian
+                              ? "مدل در حال رونویسی ضبط است…"
+                              : english
+                                ? "Transcribing the recording…"
+                                : "Die Aufnahme wird transkribiert…"
+                            : persian
+                              ? "ضبط برای رونویسی آماده می‌شود…"
+                              : english
+                                ? "Preparing the recording…"
+                                : "Aufnahme wird vorbereitet…"}
                   </small>
                 )}
+                {localModelStatus === "loading" &&
+                  localModelProgress !== null && (
+                    <label>
+                      {persian
+                        ? "پیشرفت فایل‌های مدل"
+                        : english
+                          ? "Model-file progress"
+                          : "Fortschritt der Modelldateien"}
+                      : {localModelProgress}%
+                      <progress max={100} value={localModelProgress} />
+                    </label>
+                  )}
+                {onCancelLocalModel &&
+                  ["preparing", "loading", "transcribing"].includes(
+                    localModelStatus,
+                  ) && (
+                    <button type="button" onClick={onCancelLocalModel}>
+                      {persian
+                        ? "لغو رونویسی"
+                        : english
+                          ? "Cancel transcription"
+                          : "Transkription abbrechen"}
+                    </button>
+                  )}
               </>
             )}
             {localTranscriptPending && (

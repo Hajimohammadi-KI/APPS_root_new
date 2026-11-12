@@ -110,14 +110,10 @@ export function checkClosedAnswer(
   const value = plain(response);
   // علامت تعجب تنها در جای خالیِ جملهٔ کامل و بدون دستور صریح نشانه‌گذاری
   // مجاز است؛ متن داخلی، بزرگی حروف و پاسخ ردشده همچنان دقیق بررسی می‌شوند.
-  const expressiveEnding =
+  const expressiveCandidate =
     task.modality === "writing" &&
-    task.responseKind === "cloze" &&
     task.terminalFullStop &&
-    /(?:write the (?:full|complete) sentence|schreibe (?:den|die) (?:ganzen|vollständigen|vollständige) (?:satz|antwort))/iu.test(
-      task.prompt,
-    ) &&
-    !/(?:punctuat|full stop|period|exclamation|question mark|exactly|verbatim|unchanged|zeichensetzung|satzzeichen|ausrufezeichen|fragezeichen|wortgetreu|wortwörtlich|\bpunkt\b)/iu.test(
+    !/(?:punctuat|full stop|period|exclamation|question mark|exactly|verbatim|unchanged|\bcopy\b|\bonly\b|zeichensetzung|satzzeichen|ausrufezeichen|fragezeichen|wortgetreu|wortwörtlich|\bpunkt\b|\bnur\b)/iu.test(
       task.prompt,
     ) &&
     /[\p{L}\p{N}]!$/u.test(value) &&
@@ -128,6 +124,13 @@ export function checkClosedAnswer(
         !/[!?]/u.test(answer) &&
         plain(answer).split(/\s+/u).length > 1 &&
         plain(value.slice(0, -1)) === plain(answer),
+    );
+  const expressiveEnding =
+    expressiveCandidate &&
+    (task.responseKind === "cloze" ||
+      (task.responseKind === "transformation" && /_{2,}/u.test(task.prompt))) &&
+    /(?:write the (?:full|complete) sentence|schreibe (?:den|die) (?:ganzen|vollständigen|vollständige) (?:satz|antwort))/iu.test(
+      task.prompt,
     );
   const accepted = task.acceptedAnswers.some((answer) => {
     const expected = plain(answer);
@@ -192,6 +195,15 @@ export function checkClosedAnswer(
         plain(answer).toLocaleLowerCase(language) ===
         value.toLocaleLowerCase(language),
     );
+  if (expressiveCandidate && !rejected && !unchanged && !option && !caseOnly)
+    return {
+      verdict: "not_assessed",
+      reason: "unmatched",
+      feedback: english
+        ? "Saved without a score. The words match, but an expressive ending may also be appropriate; review the punctuation in context."
+        : "Ohne Bewertung gespeichert. Die Wörter stimmen; ein Ausrufezeichen kann im Kontext ebenfalls passen. Bitte die Zeichensetzung prüfen.",
+      spans: [],
+    };
   const punctuation =
     task.modality === "writing" &&
     task.acceptedAnswers.some((answer) =>

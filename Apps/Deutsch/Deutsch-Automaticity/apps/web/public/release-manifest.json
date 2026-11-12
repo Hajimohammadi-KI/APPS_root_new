@@ -1,10 +1,10 @@
 {
   "publishedAt": "2026-11-12",
   "version": "20.9.13",
-  "webRelease": "2026.11.12.4",
+  "webRelease": "2026.11.12.5",
   "changes": [
-    "Clearer controlled-answer checks and C2 practice.",
-    "Local follow-up questions and concise task guidance.",
-    "On-device German transcription after an initial model download."
+    "Fairer punctuation checks and task-specific C2 self-review.",
+    "More relevant conversation follow-ups and guided listening.",
+    "Local transcription progress and cancellation, with Persian practice controls."
   ]
 }

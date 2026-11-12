@@ -270,8 +270,6 @@ export default function Home() {
           </div>
         </header>
 
-        <AppUpdateNotice />
-
         {dailyActivity !== null && (
           <DailyContextBar
             activity={dailyActivity}
@@ -346,6 +344,8 @@ export default function Home() {
               audioDisabled={recordingBusy}
             />
 
+            <AppUpdateNotice />
+
             <RecordCard
               text={text}
               recordingState={recorder.recordingState}
@@ -419,6 +419,7 @@ export default function Home() {
               language={language}
               level={selected.level}
               voiceLocale={state.settings.englishVariant}
+              audioUrl={recorder.audioUrl}
               recordingBusy={recordingBusy}
             />
 

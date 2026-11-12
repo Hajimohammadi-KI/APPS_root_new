@@ -18,6 +18,7 @@ export function SpeechPracticePanel({
   language,
   level,
   voiceLocale,
+  recordingBusy = false,
 }: {
   readonly transcript: string;
   readonly evidence: RecognitionEvidence | null;
@@ -25,6 +26,7 @@ export function SpeechPracticePanel({
   readonly language: "en" | "de";
   readonly level: string;
   readonly voiceLocale: "en-US" | "en-GB" | "de-DE";
+  readonly recordingBusy?: boolean;
 }) {
   const [target, setTarget] = useState("");
   const [referenceMessage, setReferenceMessage] = useState<string | null>(null);
@@ -38,7 +40,16 @@ export function SpeechPracticePanel({
     },
     [],
   );
+  useEffect(() => {
+    if (!recordingBusy) return;
+    // هنگام درخواست یا ضبط میکروفون، صدای مرجع نباید وارد نمونهٔ کاربر شود.
+    referenceRun.current++;
+    referenceAbort.current?.abort();
+    referenceAbort.current = null;
+    window.speechSynthesis?.cancel();
+  }, [recordingBusy]);
   function playReference(value: string) {
+    if (recordingBusy) return;
     const run = ++referenceRun.current;
     referenceAbort.current?.abort();
     const controller = new AbortController();
@@ -137,12 +148,19 @@ export function SpeechPracticePanel({
           <input
             value={target}
             maxLength={500}
-            onChange={(e) => setTarget(e.target.value)}
+            onChange={(e) => {
+              // متن تازه نباید با پخش دیررسِ درخواست متن قبلی اشتباه گرفته شود.
+              referenceRun.current++;
+              referenceAbort.current?.abort();
+              referenceAbort.current = null;
+              setReferenceMessage(null);
+              setTarget(e.target.value);
+            }}
           />
         </label>
         <button
           type="button"
-          disabled={!target.trim()}
+          disabled={recordingBusy || !target.trim()}
           onClick={() => playReference(target)}
         >
           {en ? "Hear target (device voice)" : "Zielsatz hören (Gerätestimme)"}
@@ -192,6 +210,7 @@ export function SpeechPracticePanel({
                   {pair.words.join(" / ")} ({pair.phonemes.join(" / ")}){" "}
                   <button
                     type="button"
+                    disabled={recordingBusy}
                     onClick={() => playReference(pair.words.join(", "))}
                   >
                     {en ? "Listen (device voice)" : "Anhören (Gerätestimme)"}

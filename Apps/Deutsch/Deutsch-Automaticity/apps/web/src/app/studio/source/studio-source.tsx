@@ -1,6 +1,6 @@
 "use client";
 import { SpeechPracticePanel } from "./speech-practice-panel";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizeDailySessionMinutes } from "@automaticity/learning-core";
 import { useLearnerState } from "@/features/learner-state/learner-state-provider";
 import { playTeacherAudioByContextKey } from "@/lib/teacher-content";
@@ -163,23 +163,62 @@ export default function Home() {
     onSaved: finishDailyActivity,
   });
 
+  const recordingBusy =
+    recorder.requestingMicrophone || recorder.recordingState !== "idle";
+  const teacherPlaybackRun = useRef(0);
+  const teacherPlaybackAbort = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!recordingBusy) return;
+    teacherPlaybackRun.current++;
+    teacherPlaybackAbort.current?.abort();
+    teacherPlaybackAbort.current = null;
+  }, [recordingBusy]);
+  useEffect(
+    () => () => {
+      teacherPlaybackRun.current++;
+      teacherPlaybackAbort.current?.abort();
+    },
+    [],
+  );
+
   async function speak(contextKey?: string) {
+    if (recordingBusy) return;
+    const run = ++teacherPlaybackRun.current;
+    teacherPlaybackAbort.current?.abort();
+    const controller = new AbortController();
+    teacherPlaybackAbort.current = controller;
+    recorder.setMessage(null);
+    const reportPlaybackFailure = () => {
+      if (teacherPlaybackRun.current === run)
+        recorder.setMessage(
+          "Die Aufnahme konnte auf diesem Gerät nicht abgespielt werden. Prüfe die Toneinstellungen oder versuche einen anderen Browser.",
+        );
+    };
     const teacherKey =
       contextKey === selected.task
         ? `conversation.${selected.id}`
         : contextKey?.startsWith("conversation.")
           ? contextKey
           : undefined;
-    const played = teacherKey
-      ? await playTeacherAudioByContextKey(teacherKey)
-      : false;
-    if (!played)
+    const result = teacherKey
+      ? await playTeacherAudioByContextKey(
+          teacherKey,
+          reportPlaybackFailure,
+          controller.signal,
+        )
+      : "missing";
+    if (teacherPlaybackRun.current !== run) return;
+    if (result === "unavailable") reportPlaybackFailure();
+    if (result === "missing")
       recorder.setMessage(
         "Für diesen Text ist noch keine Aufnahme zum Anhören verfügbar.",
       );
   }
 
   const chooseTopic = (update: () => void) => {
+    teacherPlaybackRun.current++;
+    teacherPlaybackAbort.current?.abort();
+    teacherPlaybackAbort.current = null;
     update();
     recorder.resetSession();
   };
@@ -277,6 +316,7 @@ export default function Home() {
             <CoachCard
               selected={selected}
               onSpeak={(value) => void speak(value)}
+              audioDisabled={recordingBusy}
             />
 
             <RecordCard
@@ -323,6 +363,7 @@ export default function Home() {
               language={language}
               level={selected.level}
               voiceLocale="de-DE"
+              recordingBusy={recordingBusy}
             />
 
             {active === 0 && (
@@ -331,6 +372,7 @@ export default function Home() {
                 task={selected.task}
                 onPlay={() => void speak(selected.task)}
                 onReady={() => setActive(1)}
+                audioDisabled={recordingBusy}
               />
             )}
             {active === 2 && (

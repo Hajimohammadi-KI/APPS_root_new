@@ -65,6 +65,25 @@ test("one click waits for local voices announced after initial enumeration", () 
   expect(errors).toBe(0);
 });
 
+test("a partial voice list waits for the requested local voice", () => {
+  const fake = speechFixture();
+  const local = { lang: "en-US", localService: true, name: "late local" };
+  fake.setVoices([
+    { lang: "en-GB", localService: true, name: "other local" },
+    { lang: "en-US", localService: false, name: "remote" },
+  ]);
+  let errors = 0;
+  expect(
+    playLocalSpeechReference("Hello", "en-US", () => errors++, fake.env),
+  ).toBe(true);
+  expect(fake.calls).toEqual([]);
+  fake.setVoices([local]);
+  fake.emitVoicesChanged();
+  expect(fake.calls).toEqual([{ text: "Hello", lang: "en-US", voice: local }]);
+  expect(fake.listenerCount()).toBe(0);
+  expect(errors).toBe(0);
+});
+
 test("an aborted voice lookup cannot play after a newer user action", () => {
   const fake = speechFixture();
   const controller = new AbortController();
@@ -120,20 +139,26 @@ test("a matching local voice reads the exact target without using remote voices"
   expect(fake.cancellations()).toBe(1);
 });
 
-test("unavailable or wrong-locale voices never trigger playback or cancel other audio", () => {
+test("unavailable or wrong-locale voices time out without playing or cancelling audio", async () => {
   const fake = speechFixture();
+  let errors = 0;
   fake.setVoices([
     { lang: "de-DE", localService: false, name: "remote" },
     { lang: "en-US", localService: true, name: "wrong language" },
   ]);
   expect(
-    playLocalSpeechReference("Das ist gut", "de-DE", () => {}, fake.env),
-  ).toBe(false);
+    playLocalSpeechReference("Das ist gut", "de-DE", () => errors++, fake.env, {
+      waitForVoicesMs: 10,
+    }),
+  ).toBe(true);
   expect(playLocalSpeechReference(" ", "en-US", () => {}, fake.env)).toBe(
     false,
   );
+  await Bun.sleep(30);
   expect(fake.calls).toEqual([]);
   expect(fake.cancellations()).toBe(0);
+  expect(fake.listenerCount()).toBe(0);
+  expect(errors).toBe(1);
 });
 
 test("the selected British variant is not replaced by another English voice", () => {

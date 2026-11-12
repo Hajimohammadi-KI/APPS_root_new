@@ -268,11 +268,8 @@ export function playLocalSpeechReference(
       speak(voice);
       return true;
     }
-    if (
-      voices.length ||
-      !synthesis.addEventListener ||
-      !synthesis.removeEventListener
-    )
+    // فهرست ممکن است از پیش دارای صداهای دیگر باشد و صدای هدف دیرتر برسد.
+    if (!synthesis.addEventListener || !synthesis.removeEventListener)
       return false;
 
     let done = false;

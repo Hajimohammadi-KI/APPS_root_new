@@ -118,10 +118,12 @@ export function CoachCard({
   selected,
   onSpeak,
   supportLanguage,
+  audioDisabled = false,
 }: Readonly<{
   selected: ConversationTopic;
   onSpeak: (text: string) => void;
   supportLanguage?: SupportLanguage;
+  audioDisabled?: boolean;
 }>) {
   const selectedLanguage = useStudioSupportLanguage();
   const persian = (supportLanguage ?? selectedLanguage) === "fa";
@@ -142,6 +144,7 @@ export function CoachCard({
           <p>{selected.task}</p>
           <button
             className="prompt-audio"
+            disabled={audioDisabled}
             onClick={() => onSpeak(selected.task)}
           >
             ▶ {persian ? "متن سؤال را به آلمانی بشنو" : "Aufgabe anhören"}

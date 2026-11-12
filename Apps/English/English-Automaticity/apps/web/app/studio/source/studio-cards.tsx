@@ -142,12 +142,14 @@ export function CoachCard({
   matchedChunkTexts,
   onSpeak,
   supportLanguage,
+  audioDisabled = false,
 }: Readonly<{
   language: StudioLanguage;
   selected: ConversationTopic;
   matchedChunkTexts: ReadonlySet<string>;
   onSpeak: (text: string) => void;
   supportLanguage?: SupportLanguage;
+  audioDisabled?: boolean;
 }>) {
   const selectedLanguage = useStudioSupportLanguage(language);
   const persian = (supportLanguage ?? selectedLanguage) === "fa";
@@ -173,6 +175,7 @@ export function CoachCard({
           <p>{selected.task}</p>
           <button
             className="prompt-audio"
+            disabled={audioDisabled}
             onClick={() => onSpeak(selected.task)}
           >
             ▶{" "}
@@ -243,6 +246,7 @@ export function CoachCard({
                 <div className="spoken-chunk-actions">
                   <button
                     type="button"
+                    disabled={audioDisabled}
                     onClick={() => onSpeak(chunk.example)}
                     aria-label={`Hear ${chunk.text}`}
                   >

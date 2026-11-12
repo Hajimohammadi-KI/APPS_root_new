@@ -13,6 +13,8 @@ const [base, language, widthArgument = "390"] = process.argv.slice(2);
 assert.ok(base && ["en", "de"].includes(language));
 const width = Number(widthArgument);
 assert.ok([390, 1280].includes(width));
+const testPartialVoices = process.argv[5] !== "recording-only";
+const testTargetEdits = process.argv[5] !== "recording-only";
 const target = language === "en" ? "They heard a funny noise" : "Das ist gut";
 const locale = language === "en" ? "en-US" : "de-DE";
 const browser = await chromium.launch({ channel: "msedge", headless: true });
@@ -25,6 +27,7 @@ const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 await page.addInitScript(() => {
   window.__referenceCalls = [];
+  window.__referenceCancelCount = 0;
   window.__referenceVoiceListeners = new Set();
   window.__referenceVoices = [
     { lang: "en-US", localService: true, name: "local American" },
@@ -52,7 +55,7 @@ await page.addInitScript(() => {
         if (type === "voiceschanged")
           window.__referenceVoiceListeners.delete(listener);
       },
-      cancel: () => {},
+      cancel: () => window.__referenceCancelCount++,
       speak: (utterance) => {
         window.__lastReferenceUtterance = utterance;
         window.__referenceCalls.push({
@@ -63,6 +66,30 @@ await page.addInitScript(() => {
       },
     },
   });
+  window.__referenceMicrophoneRequests = 0;
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: {
+      getUserMedia: () => {
+        window.__referenceMicrophoneRequests++;
+        return new Promise((resolve) => {
+          window.__grantReferenceMicrophone = () =>
+            resolve({ getTracks: () => [{ stop: () => {} }] });
+        });
+      },
+    },
+  });
+  window.MediaRecorder = class {
+    state = "inactive";
+    mimeType = "audio/webm";
+    start() {
+      this.state = "recording";
+    }
+    stop() {
+      this.state = "inactive";
+      this.onstop?.();
+    }
+  };
 });
 try {
   await page.goto(`${base.replace(/\/$/u, "")}/studio`, {
@@ -161,6 +188,109 @@ try {
     await page.evaluate(() => window.__referenceVoiceListeners.size),
     0,
   );
+  const hearTarget = panel.getByRole("button", {
+    name: language === "en" ? /Hear target/u : /Zielsatz hören/u,
+  });
+  if (testTargetEdits) {
+    // Editing the target invalidates a pending request for the old wording.
+    await page.evaluate(() => {
+      window.__referenceVoices = [];
+    });
+    await input.fill("superseded target");
+    await hearTarget.click();
+    await input.fill("revised target");
+    await page.evaluate((voiceLocale) => {
+      window.__referenceVoices = [
+        { lang: voiceLocale, localService: true, name: "late local voice" },
+      ];
+      for (const listener of window.__referenceVoiceListeners) listener();
+    }, locale);
+    assert.equal(await page.evaluate(() => window.__referenceCalls.length), 3);
+  }
+  if (testPartialVoices) {
+    // A partially populated list may gain the requested local voice later.
+    await page.evaluate((voiceLocale) => {
+      window.__referenceVoices = [
+        { lang: voiceLocale, localService: false, name: "remote only" },
+        { lang: "fr-FR", localService: true, name: "other local voice" },
+      ];
+    }, locale);
+    await input.fill("late local reference");
+    await hearTarget.click();
+    await page.evaluate((voiceLocale) => {
+      window.__referenceVoices.push({
+        lang: voiceLocale,
+        localService: true,
+        name: "late requested local voice",
+      });
+      for (const listener of window.__referenceVoiceListeners) listener();
+    }, locale);
+    await expect
+      .poll(() => page.evaluate(() => window.__referenceCalls.length))
+      .toBe(4);
+    assert.equal(
+      await page.evaluate(() => window.__referenceCalls[3].text),
+      "late local reference",
+    );
+  }
+  const expectedCalls = testPartialVoices ? 4 : 3;
+
+  // Starting a microphone request must cancel pending playback, even if the
+  // voice is announced while the learner is still granting permission.
+  await page.evaluate(() => {
+    window.__referenceVoices = [];
+  });
+  const recordingTarget = language === "en" ? "think" : "ich";
+  await input.fill(recordingTarget);
+  await hearTarget.click();
+  const cancellationsBeforeRecording = await page.evaluate(
+    () => window.__referenceCancelCount,
+  );
+  const card = page.locator("#studio-recording");
+  await card
+    .getByRole("button", {
+      name: language === "en" ? "Record" : "Aufnehmen",
+      exact: true,
+    })
+    .click();
+  await expect
+    .poll(() => page.evaluate(() => window.__referenceMicrophoneRequests))
+    .toBe(1);
+  await expect
+    .poll(() => page.evaluate(() => window.__referenceCancelCount))
+    .toBeGreaterThan(cancellationsBeforeRecording);
+  await page.evaluate((voiceLocale) => {
+    window.__referenceVoices = [
+      { lang: voiceLocale, localService: true, name: "late local voice" },
+    ];
+    for (const listener of window.__referenceVoiceListeners) listener();
+  }, locale);
+  assert.equal(
+    await page.evaluate(() => window.__referenceCalls.length),
+    expectedCalls,
+  );
+  await expect(hearTarget).toBeDisabled();
+  const hearContrast = panel.getByRole("button", {
+    name:
+      language === "en" ? "Listen (device voice)" : "Anhören (Gerätestimme)",
+  });
+  await expect(hearContrast).toBeDisabled();
+  await page.evaluate(() => window.__grantReferenceMicrophone());
+  await expect(card.locator(".ready")).toHaveText(
+    language === "en" ? "Listening" : "Aufnahme läuft",
+  );
+  await expect(hearTarget).toBeDisabled();
+  await card
+    .getByRole("button", {
+      name: language === "en" ? /Stop$/u : /Stoppen$/u,
+    })
+    .click();
+  await expect(hearTarget).toBeEnabled();
+  await expect(hearContrast).toBeEnabled();
+  await hearTarget.click();
+  await expect
+    .poll(() => page.evaluate(() => window.__referenceCalls.length))
+    .toBe(expectedCalls + 1);
   assert.deepEqual(errors, []);
   console.log(
     `${language} ${width}px: target uses a local voice while offline`,

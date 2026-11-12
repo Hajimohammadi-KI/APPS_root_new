@@ -1,9 +1,10 @@
 {
   "publishedAt": "2026-11-12",
   "version": "27.4.15",
-  "webRelease": "2026.11.12.1",
+  "webRelease": "2026.11.12.2",
   "changes": [
-    "Make recording controls easier to read in both studios.",
-    "Continue independent speech-data research without claiming a pronunciation score."
+    "Prevent stale device speech from overlapping recording or reading an edited target.",
+    "Wait briefly for a matching local voice in a partially loaded voice list.",
+    "Report unavailable teacher audio playback and clear stale errors after retry."
   ]
 }

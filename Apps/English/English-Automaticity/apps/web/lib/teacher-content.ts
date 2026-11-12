@@ -251,21 +251,64 @@ export async function findTeacherContentByContextKey(
 
 export async function playTeacherAudioByContextKey(
   contextKey: string,
-): Promise<boolean> {
-  const item = await findTeacherContentByContextKey(contextKey);
-  if (!item) return false;
-  const blob = await getTeacherAudio(item.id);
-  if (!blob) return false;
-  const url = URL.createObjectURL(blob);
-  const audio = new Audio(url);
-  audio.addEventListener("ended", () => URL.revokeObjectURL(url), {
-    once: true,
+  onPlaybackError?: () => void,
+  signal?: AbortSignal,
+): Promise<"played" | "missing" | "unavailable" | "cancelled"> {
+  let url: string | null = null;
+  let audio: HTMLAudioElement | null = null;
+  let resolveAbort: (() => void) | null = null;
+  const aborted = new Promise<"cancelled">((resolve) => {
+    resolveAbort = () => resolve("cancelled");
   });
-  audio.addEventListener("error", () => URL.revokeObjectURL(url), {
-    once: true,
-  });
-  audio.play().catch(() => {
-    URL.revokeObjectURL(url);
-  });
-  return true;
+  const stop = () => {
+    try {
+      audio?.pause();
+    } finally {
+      release();
+      resolveAbort?.();
+    }
+  };
+  const release = () => {
+    signal?.removeEventListener("abort", stop);
+    if (url !== null) URL.revokeObjectURL(url);
+    url = null;
+  };
+  try {
+    if (signal?.aborted) return "cancelled";
+    const item = await findTeacherContentByContextKey(contextKey);
+    if (signal?.aborted) return "cancelled";
+    if (!item) return "missing";
+    const blob = await getTeacherAudio(item.id);
+    if (signal?.aborted) return "cancelled";
+    if (!blob) return "missing";
+    url = URL.createObjectURL(blob);
+    audio = new Audio(url);
+    signal?.addEventListener("abort", stop, { once: true });
+    if (signal?.aborted) {
+      stop();
+      return "cancelled";
+    }
+    audio.addEventListener("ended", release, { once: true });
+    audio.addEventListener(
+      "error",
+      () => {
+        release();
+        if (!signal?.aborted) onPlaybackError?.();
+      },
+      { once: true },
+    );
+    // موفقیت فقط زمانی گزارش می‌شود که مرورگر پخش را پذیرفته باشد.
+    const started = audio.play().then(
+      () => "played" as const,
+      () => "unavailable" as const,
+    );
+    const outcome = signal
+      ? await Promise.race([started, aborted])
+      : await started;
+    if (outcome !== "played") release();
+    return signal?.aborted ? "cancelled" : outcome;
+  } catch {
+    release();
+    return signal?.aborted ? "cancelled" : "unavailable";
+  }
 }

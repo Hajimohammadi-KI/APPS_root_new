@@ -564,6 +564,8 @@ export function AutomaticityScreen({
           shadowing={shadowing}
           recording={recorder.recording}
           seconds={recorder.seconds}
+          browserSpeechAllowed={recorder.browserSpeechAllowed}
+          onBrowserSpeechAllowed={recorder.setBrowserSpeechAllowed}
           transcript={transcript}
           analysis={speechAnalysis}
           onPlayModel={() => speak(modelText)}
@@ -572,7 +574,7 @@ export function AutomaticityScreen({
           }
           onRecord={() => void startRecording()}
           onStop={() => void stopRecording()}
-          onTranscript={setTranscript}
+          onTranscript={recorder.editTranscript}
           onSave={() => void saveSpeaking()}
         />
       ) : null}

@@ -376,6 +376,8 @@ export function SpeakingStepCard({
   shadowing,
   recording,
   seconds,
+  browserSpeechAllowed,
+  onBrowserSpeechAllowed,
   transcript,
   analysis,
   onPlayModel,
@@ -390,6 +392,8 @@ export function SpeakingStepCard({
   shadowing: readonly boolean[];
   recording: boolean;
   seconds: number;
+  browserSpeechAllowed: boolean;
+  onBrowserSpeechAllowed: (allowed: boolean) => void;
   transcript: string;
   analysis: LessonOutputAssessment | null;
   onPlayModel: () => void;
@@ -447,6 +451,21 @@ export function SpeakingStepCard({
           </Button>
           <Badge variant="secondary">{seconds}s</Badge>
         </div>
+        <label className="flex items-start gap-3 rounded-xl border p-3 text-sm leading-6">
+          <input
+            checked={browserSpeechAllowed}
+            className="mt-1 size-4 shrink-0"
+            name="browserSpeechToText"
+            onChange={(event) => onBrowserSpeechAllowed(event.target.checked)}
+            type="checkbox"
+          />
+          <span>
+            Optional browser speech-to-text may send your voice to the browser
+            provider. It starts with the next recording only when the transcript
+            is empty; editing the transcript stops it. Recording and typing work
+            without it. For local transcription, use the conversation studio.
+          </span>
+        </label>
         <Textarea
           aria-label="Speaking transcript"
           onChange={(event) => onTranscript(event.target.value)}

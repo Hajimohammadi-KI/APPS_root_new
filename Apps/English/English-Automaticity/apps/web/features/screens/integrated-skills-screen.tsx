@@ -65,6 +65,16 @@ type SpeechRecognitionLike = {
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 
 const REVIEW_DELAY_MS = 86_400_000;
+const selfReview: Record<IntegratedSkill, string> = {
+  listening:
+    "Replay the recording or open the script. Does your answer include the main point and a detail you heard?",
+  reading:
+    "Find the words in the passage that support your answer. Did you include the requested details?",
+  speaking:
+    "Listen to your recording and compare it with the task. Did you answer every part clearly?",
+  writing:
+    "Read your response against the task. Did you include the requested information and make your meaning clear?",
+};
 
 function wordCount(value: string) {
   return value.trim().split(/\s+/).filter(Boolean).length;
@@ -139,6 +149,8 @@ export function IntegratedSkillsScreen({
   ]);
   const [unitQuery, setUnitQuery] = React.useState("");
   const [dictating, setDictating] = React.useState(false);
+  const [browserSpeechAllowed, setBrowserSpeechAllowed] = React.useState(false);
+  const browserSpeechAllowedRef = React.useRef(false);
   const recognitionRef = React.useRef<SpeechRecognitionLike | null>(null);
   const unitPickerRef = React.useRef<HTMLDetailsElement | null>(null);
   const currentUnitIdRef = React.useRef(unit.id);
@@ -168,8 +180,10 @@ export function IntegratedSkillsScreen({
 
   React.useEffect(
     () => () => {
+      const recognition = recognitionRef.current;
+      recognitionRef.current = null;
       try {
-        recognitionRef.current?.stop();
+        recognition?.stop();
       } catch {
         // The browser already stopped recognition.
       }
@@ -302,7 +316,7 @@ export function IntegratedSkillsScreen({
     }
     if (responseWords < step.minWords) {
       setMessage(
-        `Add a little more evidence: ${responseWords}/${step.minWords} words. Dictation is available if typing is difficult.`,
+        `Add a little more to your response: ${responseWords}/${step.minWords} words.`,
       );
       return;
     }
@@ -325,12 +339,12 @@ export function IntegratedSkillsScreen({
     });
     setMessage(
       step.stage === "transfer"
-        ? "Transfer evidence saved. Tomorrow’s delayed recall has been scheduled."
+        ? "Response saved without a correctness check. Tomorrow’s delayed recall has been scheduled."
         : step.stage === "review"
-          ? "Delayed recall saved. This skill now has retention evidence."
+          ? "Delayed recall response saved without a correctness check; retention has not been measured."
           : missionMode === "rescue"
-            ? "Rescue mission complete. One real step is enough for today."
-            : "Evidence saved. Continue when you feel ready.",
+            ? "Response saved without a correctness check. One practice step is enough for today."
+            : "Response saved without a correctness check. Continue when you feel ready.",
     );
   }
 
@@ -368,6 +382,7 @@ export function IntegratedSkillsScreen({
   }
 
   function startDictation() {
+    if (!browserSpeechAllowedRef.current) return;
     const Recognition = getSpeechRecognition();
     if (!Recognition) {
       setMessage(
@@ -382,6 +397,11 @@ export function IntegratedSkillsScreen({
     const startingText = draftResponse.trim();
     let finalText = startingText;
     recognition.onresult = (event) => {
+      if (
+        recognitionRef.current !== recognition ||
+        !browserSpeechAllowedRef.current
+      )
+        return;
       let interim = "";
       for (
         let index = event.resultIndex;
@@ -398,13 +418,25 @@ export function IntegratedSkillsScreen({
       }
       setDraftResponse(`${finalText} ${interim}`.trim());
     };
-    recognition.onend = () => setDictating(false);
+    recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
+      setDictating(false);
+    };
     recognition.onerror = () => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
       setDictating(false);
       setMessage("Dictation stopped. Your existing text is still safe.");
     };
     recognitionRef.current = recognition;
-    recognition.start();
+    try {
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+      setMessage("Speech-to-text could not start. You can type your response.");
+      return;
+    }
     setDictating(true);
     setMessage(
       "Listening now. Speak naturally; you can correct the transcript afterward.",
@@ -412,8 +444,12 @@ export function IntegratedSkillsScreen({
   }
 
   function stopDictation() {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
     try {
-      recognitionRef.current?.stop();
+      recognition?.stop();
+    } catch {
+      // The browser may already have stopped recognition.
     } finally {
       setDictating(false);
     }
@@ -477,7 +513,7 @@ export function IntegratedSkillsScreen({
             </Badge>
           </div>
           <Progress
-            aria-label={`${completedInPath} of 7 skill stages completed`}
+            aria-label={`${completedInPath} of 7 practice stages recorded`}
             className="mt-4 bg-white/20"
             value={pathProgress}
           />
@@ -510,7 +546,7 @@ export function IntegratedSkillsScreen({
             <Badge variant="secondary">Step {activeStep + 1} of 7</Badge>
             {progressState.completedAt[step.id] ? (
               <Badge variant="success">
-                <Check aria-hidden /> Evidence saved
+                <Check aria-hidden /> Response saved, not graded
               </Badge>
             ) : null}
           </div>
@@ -638,6 +674,13 @@ export function IntegratedSkillsScreen({
               <p className="mt-2 text-base leading-7 text-slate-700">
                 {step.responsePrompt}
               </p>
+              <p className="mt-3 text-sm leading-6 text-slate-700">
+                Responses are saved but not automatically checked for
+                correctness or meaning. Recorded steps do not prove mastery.
+              </p>
+              <p className="mt-2 text-sm font-semibold leading-6 text-slate-700">
+                {selfReview[skill]}
+              </p>
               {reviewLocked ? (
                 <Notice className="mt-4 font-bold" tone="warning">
                   {reviewDue
@@ -649,7 +692,10 @@ export function IntegratedSkillsScreen({
                 aria-label="Integrated skills evidence"
                 className="mt-4 min-h-44 text-base leading-7"
                 disabled={reviewLocked}
-                onChange={(event) => setDraftResponse(event.target.value)}
+                onChange={(event) => {
+                  if (recognitionRef.current) stopDictation();
+                  setDraftResponse(event.target.value);
+                }}
                 placeholder="Type here, or use speech-to-text below. Short, clear evidence is enough."
                 value={draftResponse}
               />
@@ -668,8 +714,26 @@ export function IntegratedSkillsScreen({
                     Studio
                   </Button>
                 ) : null}
+                <label className="flex w-full items-start gap-3 rounded-xl border p-3 text-sm leading-6">
+                  <input
+                    checked={browserSpeechAllowed}
+                    className="mt-1 size-4 shrink-0"
+                    name="integratedBrowserSpeech"
+                    onChange={(event) => {
+                      browserSpeechAllowedRef.current = event.target.checked;
+                      setBrowserSpeechAllowed(event.target.checked);
+                      if (!event.target.checked) stopDictation();
+                    }}
+                    type="checkbox"
+                  />
+                  <span>
+                    Optional browser speech-to-text may send your voice to the
+                    browser provider. Editing your response stops it. You can
+                    type without enabling it.
+                  </span>
+                </label>
                 <Button
-                  disabled={dictating || reviewLocked}
+                  disabled={dictating || reviewLocked || !browserSpeechAllowed}
                   onClick={startDictation}
                   variant="outline"
                 >
@@ -684,7 +748,7 @@ export function IntegratedSkillsScreen({
                   <Save aria-hidden /> Save and continue later
                 </Button>
                 <Button disabled={reviewLocked} onClick={completeStep}>
-                  <Check aria-hidden /> Save evidence and complete
+                  <Check aria-hidden /> Save response and continue
                 </Button>
               </div>
             </section>

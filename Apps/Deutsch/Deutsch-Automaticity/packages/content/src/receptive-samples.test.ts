@@ -1,0 +1,58 @@
+import { describe, expect, test } from "bun:test";
+
+import { checkReceptiveAnswer, receptiveSamples } from "./receptive-samples";
+
+describe("short reading and listening examples", () => {
+  test("provide one distinct, bounded practice question for each level", () => {
+    expect(receptiveSamples.map((sample) => sample.level)).toEqual([
+      "A1",
+      "A2",
+      "B1",
+      "B2",
+      "C1",
+      "C2",
+    ]);
+    for (const sample of receptiveSamples) {
+      expect(sample.passage.trim()).not.toBe("");
+      expect(sample.question.trim()).not.toBe("");
+      expect(sample.questionFa.trim()).not.toBe("");
+      expect(sample.questionEn.trim()).not.toBe("");
+      expect(sample.explanationFa.trim()).not.toBe("");
+      expect(sample.explanationEn.trim()).not.toBe("");
+      expect(sample.explanationDe.trim()).not.toBe("");
+      expect(sample.hintFa.trim()).not.toBe("");
+      expect(sample.hintEn.trim()).not.toBe("");
+      expect(sample.hintDe.trim()).not.toBe("");
+      expect(sample.options.length).toBe(3);
+      expect(new Set(sample.options.map((option) => option.id)).size).toBe(3);
+      expect(
+        sample.options.filter((option) => option.id === sample.correctId),
+      ).toHaveLength(1);
+      for (const option of sample.options) {
+        expect(checkReceptiveAnswer(sample, option.id)).toBe(
+          option.id === sample.correctId ? "correct" : "try_again",
+        );
+      }
+    }
+  });
+
+  test("accepts only the authored answer and never accepts missing or invented choices", () => {
+    const expected = [
+      ["A1", "ten", "nine"],
+      ["A2", "bus", "train"],
+      ["B1", "parking", "trees"],
+      ["B2", "preliminary", "proven"],
+      ["C1", "limits", "universal"],
+      ["C2", "unproven", "proven"],
+    ] as const;
+    for (const [level, correct, incorrect] of expected) {
+      const sample = receptiveSamples.find((entry) => entry.level === level);
+      expect(sample).toBeDefined();
+      if (!sample) continue;
+      expect(checkReceptiveAnswer(sample, correct)).toBe("correct");
+      expect(checkReceptiveAnswer(sample, incorrect)).toBe("try_again");
+      expect(checkReceptiveAnswer(sample, "")).toBe("unanswered");
+      expect(checkReceptiveAnswer(sample, "invented")).toBe("unanswered");
+    }
+  });
+});

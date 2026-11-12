@@ -1,7 +1,11 @@
 "use client";
 
 import { FERTIGKEITEN, cefrCurriculum } from "@grammar/content";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  readSupportLanguage,
+  type SupportLanguage,
+} from "@automaticity/learning-core/automaticity";
 
 import { Button } from "@/components/ui/button";
 import { IntegratedSkillsPathCards } from "./integrated-skills-path-cards";
@@ -28,6 +32,17 @@ export function IntegratedSkillsCatalog() {
   const [visibleSkills, setVisibleSkills] = useState<SkillId[]>([
     ...FERTIGKEITEN,
   ]);
+  const [language, setLanguage] = useState<SupportLanguage>("de");
+  useEffect(() => {
+    const refresh = () => setLanguage(readSupportLanguage("de"));
+    refresh();
+    window.addEventListener("storage", refresh);
+    window.addEventListener("automaticity:support-language", refresh);
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("automaticity:support-language", refresh);
+    };
+  }, []);
 
   const matchingLevels = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase("de");
@@ -206,6 +221,7 @@ export function IntegratedSkillsCatalog() {
       <IntegratedSkillsPathCards
         levels={selectedLevels}
         skills={visibleSkills}
+        language={language}
       />
     </div>
   );

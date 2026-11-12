@@ -417,6 +417,8 @@ export function SpeakingStepCard({
   shadowing,
   recording,
   seconds,
+  browserSpeechAllowed,
+  onBrowserSpeechAllowed,
   requiredSeconds,
   audioUrl,
   canSave,
@@ -434,6 +436,8 @@ export function SpeakingStepCard({
   shadowing: readonly boolean[];
   recording: boolean;
   seconds: number;
+  browserSpeechAllowed: boolean;
+  onBrowserSpeechAllowed: (allowed: boolean) => void;
   requiredSeconds: number;
   audioUrl: string | null;
   canSave: boolean;
@@ -518,6 +522,20 @@ export function SpeakingStepCard({
           </Button>
           <Badge>{seconds} Sek.</Badge>
         </div>
+        <label className="flex items-start gap-3 rounded-xl border p-3 text-sm leading-6">
+          <input
+            checked={browserSpeechAllowed}
+            className="mt-1 size-4 shrink-0"
+            name="browserSpeechToText"
+            onChange={(event) => onBrowserSpeechAllowed(event.target.checked)}
+            type="checkbox"
+          />
+          <span>
+            {showPersianGuide
+              ? "تبدیل اختیاری گفتار با مرورگر ممکن است صدای شما را به سرویس سازندهٔ مرورگر بفرستد. فقط در ضبط بعدی و وقتی متن خالی است شروع می‌شود؛ ویرایش متن آن را متوقف می‌کند. ضبط و تایپ بدون این گزینه هم ممکن است. برای رونویسی محلی از استودیو استفاده کن."
+              : "Die optionale Browser-Spracherkennung kann deine Stimme an den Browseranbieter senden. Sie startet erst bei der nächsten Aufnahme und nur bei leerem Transkript; Bearbeiten stoppt sie. Aufnahme und Tippen funktionieren auch ohne sie. Lokale Transkription findest du im Gesprächsstudio."}
+          </span>
+        </label>
         {audioUrl ? (
           <audio
             aria-label="Eigene Aufnahme anhören"

@@ -24,12 +24,39 @@ export function useLessonRecorder({
 }) {
   const [recording, setRecording] = React.useState(false);
   const [seconds, setSeconds] = React.useState(0);
+  const [browserSpeechAllowed, setBrowserSpeechAllowedState] =
+    React.useState(false);
+  const browserSpeechAllowedRef = React.useRef(false);
+  const transcriptRef = React.useRef(transcript);
+  transcriptRef.current = transcript;
   const recorderRef = React.useRef<MediaRecorder | null>(null);
   const recognitionRef = React.useRef<SpeechRecognitionLike | null>(null);
   const streamRef = React.useRef<MediaStream | null>(null);
   const chunksRef = React.useRef<Blob[]>([]);
   const audioRef = React.useRef<Blob | null>(null);
   const startedAtRef = React.useRef(0);
+
+  function stopBrowserSpeech() {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    try {
+      recognition?.stop();
+    } catch {
+      // The browser may already have stopped recognition.
+    }
+  }
+
+  function setBrowserSpeechAllowed(allowed: boolean) {
+    browserSpeechAllowedRef.current = allowed;
+    setBrowserSpeechAllowedState(allowed);
+    if (!allowed) stopBrowserSpeech();
+  }
+
+  function editTranscript(value: string) {
+    stopBrowserSpeech();
+    transcriptRef.current = value;
+    setTranscript(value);
+  }
 
   React.useEffect(() => {
     if (!recording) return;
@@ -46,8 +73,10 @@ export function useLessonRecorder({
   React.useEffect(
     () => () => {
       streamRef.current?.getTracks().forEach((track) => track.stop());
+      const recognition = recognitionRef.current;
+      recognitionRef.current = null;
       try {
-        recognitionRef.current?.stop();
+        recognition?.stop();
       } catch {
         /* already stopped */
       }
@@ -78,22 +107,39 @@ export function useLessonRecorder({
       setSeconds(0);
       setRecording(true);
 
-      const Recognition = getSpeechRecognition();
-      if (Recognition) {
+      const Recognition = browserSpeechAllowedRef.current
+        ? getSpeechRecognition()
+        : undefined;
+      // A learner's existing text is never replaced by a new recognition run.
+      if (Recognition && !transcriptRef.current.trim()) {
         const recognition = new Recognition();
         recognition.lang = "en-US";
         recognition.continuous = true;
         recognition.interimResults = true;
         recognition.maxAlternatives = 3;
-        const collector = new RecognitionCollector(transcript);
+        const collector = new RecognitionCollector("");
+        let recognitionText = "";
         recognition.onresult = (event) => {
+          if (
+            recognitionRef.current !== recognition ||
+            !browserSpeechAllowedRef.current ||
+            transcriptRef.current !== recognitionText
+          )
+            return;
           const result = collector.update(event);
-          setTranscript(
-            [result.finalText, result.interimText].filter(Boolean).join(" "),
-          );
+          const value = [result.finalText, result.interimText]
+            .filter(Boolean)
+            .join(" ");
+          recognitionText = value;
+          transcriptRef.current = value;
+          setTranscript(value);
         };
-        recognition.start();
         recognitionRef.current = recognition;
+        try {
+          recognition.start();
+        } catch {
+          recognitionRef.current = null;
+        }
       }
       return null;
     } catch (error) {
@@ -104,15 +150,11 @@ export function useLessonRecorder({
   async function stopRecording() {
     const recorder = recorderRef.current;
     if (!recorder || recorder.state === "inactive") return false;
+    stopBrowserSpeech();
     await new Promise<void>((resolve) => {
       recorder.addEventListener("stop", () => resolve(), { once: true });
       recorder.stop();
     });
-    try {
-      recognitionRef.current?.stop();
-    } catch {
-      /* already stopped */
-    }
     setRecording(false);
     return true;
   }
@@ -120,6 +162,9 @@ export function useLessonRecorder({
   return {
     recording,
     seconds,
+    browserSpeechAllowed,
+    setBrowserSpeechAllowed,
+    editTranscript,
     audioBlob: () => audioRef.current,
     startRecording,
     stopRecording,

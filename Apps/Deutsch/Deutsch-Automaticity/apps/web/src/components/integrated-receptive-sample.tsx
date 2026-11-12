@@ -1,0 +1,181 @@
+"use client";
+
+import { checkReceptiveAnswer, type ReceptiveSample } from "@grammar/content";
+import type { SupportLanguage } from "@automaticity/learning-core/automaticity";
+import { useState } from "react";
+
+const copy = {
+  fa: {
+    title: "نمونهٔ خواندن و شنیدن",
+    scope:
+      "فقط همین سؤال بررسی می‌شود. پاسخ در این کارت موقت است و این نتیجه سطح زبان را تعیین نمی‌کند.",
+    listen: "شنیدن با صدای محلی دستگاه",
+    show: "نمایش متن برای خواندن",
+    check: "بررسی پاسخ",
+    missing: "ابتدا یک گزینه را انتخاب کن.",
+    wrong: "هنوز درست نیست؛ متن را دوباره بررسی کن.",
+    correct: "درست است؛ پاسخ از متن به دست می‌آید.",
+    noVoice: "صدای محلی آلمانی در دسترس نیست؛ می‌توانی متن را بخوانی.",
+  },
+  en: {
+    title: "Reading and listening sample",
+    scope:
+      "Only this question is checked. The response is temporary and does not establish your language level.",
+    listen: "Listen with a local device voice",
+    show: "Show the text for reading",
+    check: "Check answer",
+    missing: "Choose an answer first.",
+    wrong: "Not yet; check the text again.",
+    correct: "Correct; the answer follows from the text.",
+    noVoice:
+      "A local German voice is unavailable; you can read the text instead.",
+  },
+  de: {
+    title: "Lese- und Hörbeispiel",
+    scope:
+      "Nur diese Frage wird geprüft. Die Antwort ist vorübergehend und bestimmt kein Sprachniveau.",
+    listen: "Mit lokaler Gerätestimme hören",
+    show: "Text zum Lesen anzeigen",
+    check: "Antwort prüfen",
+    missing: "Wähle zuerst eine Antwort.",
+    wrong: "Noch nicht richtig; prüfe den Text erneut.",
+    correct: "Richtig; die Antwort ergibt sich aus dem Text.",
+    noVoice:
+      "Keine lokale deutsche Stimme verfügbar; du kannst den Text lesen.",
+  },
+} as const;
+
+export function IntegratedReceptiveSample({
+  sample,
+  language,
+}: Readonly<{ sample: ReceptiveSample; language: SupportLanguage }>) {
+  const [selected, setSelected] = useState("");
+  const [result, setResult] = useState<ReturnType<
+    typeof checkReceptiveAnswer
+  > | null>(null);
+  const [audioMessage, setAudioMessage] = useState("");
+  const ui = copy[language];
+
+  function playLocally() {
+    if (
+      !("speechSynthesis" in window) ||
+      !("SpeechSynthesisUtterance" in window)
+    ) {
+      setAudioMessage(ui.noVoice);
+      return;
+    }
+    const voice = window.speechSynthesis
+      .getVoices()
+      .find(
+        (candidate) =>
+          candidate.localService && /^de(?:-|$)/i.test(candidate.lang),
+      );
+    if (!voice) {
+      setAudioMessage(ui.noVoice);
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(sample.passage);
+    utterance.lang = voice.lang;
+    utterance.voice = voice;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+    setAudioMessage("");
+  }
+
+  const explanation =
+    language === "fa"
+      ? sample.explanationFa
+      : language === "en"
+        ? sample.explanationEn
+        : sample.explanationDe;
+  const hint =
+    language === "fa"
+      ? sample.hintFa
+      : language === "en"
+        ? sample.hintEn
+        : sample.hintDe;
+
+  return (
+    <details className="mt-4 rounded-2xl border bg-background p-4">
+      <summary className="min-h-11 cursor-pointer font-bold">
+        {ui.title}
+      </summary>
+      <div
+        className="space-y-4"
+        dir={language === "fa" ? "rtl" : "ltr"}
+        lang={language}
+      >
+        <p className="text-sm leading-6 text-muted-foreground">{ui.scope}</p>
+        <button
+          className="min-h-11 rounded-xl border px-4 font-semibold"
+          onClick={playLocally}
+          type="button"
+        >
+          {ui.listen}
+        </button>
+        {audioMessage ? <p role="status">{audioMessage}</p> : null}
+        <details className="rounded-xl border p-3">
+          <summary className="min-h-11 cursor-pointer font-semibold">
+            {ui.show}
+          </summary>
+          <p className="leading-7" dir="ltr" lang="de">
+            {sample.passage}
+          </p>
+        </details>
+        <fieldset className="space-y-2">
+          <legend className="font-bold leading-7" dir="ltr" lang="de">
+            {sample.question}
+          </legend>
+          {language === "fa" ? <p>{sample.questionFa}</p> : null}
+          {language === "en" ? <p>{sample.questionEn}</p> : null}
+          {sample.options.map((option) => (
+            <label
+              className="flex min-h-11 items-center gap-3 rounded-xl border px-3"
+              dir="ltr"
+              key={option.id}
+              lang="de"
+            >
+              <input
+                checked={selected === option.id}
+                name={`receptive-${sample.level}`}
+                onChange={() => {
+                  setSelected(option.id);
+                  setResult(null);
+                }}
+                type="radio"
+                value={option.id}
+              />
+              {option.label}
+            </label>
+          ))}
+        </fieldset>
+        <button
+          className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground"
+          onClick={() => setResult(checkReceptiveAnswer(sample, selected))}
+          type="button"
+        >
+          {ui.check}
+        </button>
+        {result ? (
+          <div
+            aria-live="polite"
+            className="rounded-xl border p-3"
+            role="status"
+          >
+            <p>
+              {result === "correct"
+                ? ui.correct
+                : result === "try_again"
+                  ? ui.wrong
+                  : ui.missing}
+            </p>
+            {result === "correct" ? (
+              <p className="mt-2">{explanation}</p>
+            ) : null}
+            {result === "try_again" ? <p className="mt-2">{hint}</p> : null}
+          </div>
+        ) : null}
+      </div>
+    </details>
+  );
+}

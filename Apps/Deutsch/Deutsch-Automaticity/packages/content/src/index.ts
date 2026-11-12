@@ -61,6 +61,11 @@ export {
   type CefrStufe,
 } from "./cefr-curriculum";
 export {
+  checkReceptiveAnswer,
+  receptiveSamples,
+  type ReceptiveSample,
+} from "./receptive-samples";
+export {
   germanMediationB1Pilot,
   releasedGermanMediationB1,
 } from "./mediation-b1-pilot";

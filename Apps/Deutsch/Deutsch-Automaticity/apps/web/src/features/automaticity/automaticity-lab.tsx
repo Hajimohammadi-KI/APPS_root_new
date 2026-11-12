@@ -103,6 +103,7 @@ export function AutomaticityLab({
       0,
   );
   const recorder = useLessonRecorder({
+    transcript,
     setTranscript,
     onStart: () => setSpeechAnalysis(null),
   });
@@ -495,6 +496,8 @@ export function AutomaticityLab({
           shadowing={shadowing}
           recording={recorder.recording}
           seconds={recorder.seconds}
+          browserSpeechAllowed={recorder.browserSpeechAllowed}
+          onBrowserSpeechAllowed={recorder.setBrowserSpeechAllowed}
           requiredSeconds={requiredSeconds}
           audioUrl={recorder.audioUrl}
           canSave={recorder.hasAudioBlob && !recorder.recording}
@@ -509,7 +512,7 @@ export function AutomaticityLab({
           }
           onRecord={() => void startRecording()}
           onStop={() => void stopRecording()}
-          onTranscript={setTranscript}
+          onTranscript={recorder.editTranscript}
           onSave={() => void saveSpeaking()}
         />
       ) : null}

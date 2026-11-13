@@ -6,6 +6,8 @@ import {
   readReceptivePractice,
   receptiveOutcome,
   receptiveDue,
+  loadReceptiveRecords,
+  receptiveQuestionIdentity,
 } from "./receptive-practice";
 const question = {
   language: "en" as const,
@@ -47,6 +49,13 @@ test("receptive choices belong to the same language's complete backup", () => {
   const key = [...store.values.keys()][0]!;
   expect(ownsStorageKey(key, "en")).toBe(true);
   expect(ownsStorageKey(key, "de")).toBe(false);
+});
+
+test("blocked access to the browser store is reported and changed answer keys have distinct identities",()=>{
+ const snapshot=loadReceptiveRecords(()=>{throw Error("SecurityError");},"en");
+ expect(snapshot.available).toBe(false);expect(snapshot.records).toEqual([]);
+ expect(receptiveQuestionIdentity(question)).not.toBe(receptiveQuestionIdentity({...question,correctId:"b"}));
+ expect(receptiveQuestionIdentity(question)).not.toBe(receptiveQuestionIdentity({...question,options:[{id:"a",label:"A changed option"},{id:"b",label:"Sunday"}]}));
 });
 test("wrong and corrected choices remain in history and schedule a next-day retrieval", () => {
   const store = memory();

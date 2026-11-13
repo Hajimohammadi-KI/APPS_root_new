@@ -82,7 +82,11 @@ export function listFollowupDrafts(
   }
   const merged = new Map(saved.map((entry) => [entryKey(entry), entry]));
   for (const entry of pending.get(store)?.get(key(language, topicId)) ?? [])
-    merged.set(entryKey(entry), entry);
+    if (
+      !merged.has(entryKey(entry)) ||
+      merged.get(entryKey(entry))!.updatedAt <= entry.updatedAt
+    )
+      merged.set(entryKey(entry), entry);
   return [...merged.values()].sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
@@ -124,13 +128,22 @@ export function saveFollowupDraft(
   try {
     const journal = parse(store.getItem(storageKey), language, topicId);
     if (!journal) return false;
-    const entries = journal.entries.filter(
-      (entry) => entry.context !== context || entry.prompt !== prompt,
+    const merged = new Map(
+      journal.entries.map((saved) => [entryKey(saved), saved]),
     );
-    entries.push({ context, prompt, answer, updatedAt });
+    for (const waiting of memory.get(storageKey) ?? []) {
+      const saved = merged.get(entryKey(waiting));
+      if (!saved || waiting.updatedAt >= saved.updatedAt)
+        merged.set(entryKey(waiting), waiting);
+    }
+    // This call is an explicit edit; other pending entries respect newer disk choices.
+    merged.set(entryKey(entry), entry);
+    const entries = [...merged.values()];
     const bytes = JSON.stringify({ ...journal, entries });
     store.setItem(storageKey, bytes);
-    return store.getItem(storageKey) === bytes;
+    const written = store.getItem(storageKey) === bytes;
+    if (written) memory.delete(storageKey);
+    return written;
   } catch {
     return false;
   }

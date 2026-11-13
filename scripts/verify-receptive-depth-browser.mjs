@@ -78,7 +78,8 @@ try {
                 name: "Show support",
                 exact: true,
               });
-              if (await show.isVisible()) await show.click();
+              if (skill === "listening") await show.click();
+              else if (await show.isVisible()) await show.click();
               await expect(material).toBeVisible();
               await expect(material).toHaveText(text);
               await expect(

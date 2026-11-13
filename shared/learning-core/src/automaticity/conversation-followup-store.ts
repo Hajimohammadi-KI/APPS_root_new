@@ -14,6 +14,10 @@ interface Journal {
 }
 const key = (language: Language, topicId: string) =>
   `automaticity:v3:${language}:followups:${encodeURIComponent(topicId)}`;
+// A failed disk write must not discard answers while this page remains open.
+const pending = new WeakMap<Store, Map<string, FollowupDraft[]>>();
+const entryKey = (entry: Pick<FollowupDraft, "context" | "prompt">) =>
+  JSON.stringify([entry.context, entry.prompt]);
 
 /** Exact preceding text binds each answer; a changed context never reuses it. */
 export function followupContext(
@@ -68,14 +72,18 @@ export function listFollowupDrafts(
   language: Language,
   topicId: string,
 ): FollowupDraft[] {
+  let saved: FollowupDraft[] = [];
   try {
-    return [
-      ...(parse(store.getItem(key(language, topicId)), language, topicId)
-        ?.entries ?? []),
-    ].sort((a, b) => b.updatedAt - a.updatedAt);
+    saved =
+      parse(store.getItem(key(language, topicId)), language, topicId)
+        ?.entries ?? [];
   } catch {
-    return [];
+    /* Retain the in-memory copy. */
   }
+  const merged = new Map(saved.map((entry) => [entryKey(entry), entry]));
+  for (const entry of pending.get(store)?.get(key(language, topicId)) ?? [])
+    merged.set(entryKey(entry), entry);
+  return [...merged.values()].sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 export function readFollowupDraft(
@@ -102,9 +110,18 @@ export function saveFollowupDraft(
   answer: string,
   updatedAt: number,
 ): boolean {
+  if (!topicId || !prompt || !Number.isFinite(updatedAt)) return false;
+  const storageKey = key(language, topicId);
+  const entry = { context, prompt, answer, updatedAt };
+  const memory = pending.get(store) ?? new Map<string, FollowupDraft[]>();
+  memory.set(storageKey, [
+    ...(memory.get(storageKey) ?? []).filter(
+      (e) => entryKey(e) !== entryKey(entry),
+    ),
+    entry,
+  ]);
+  pending.set(store, memory);
   try {
-    if (!topicId || !prompt || !Number.isFinite(updatedAt)) return false;
-    const storageKey = key(language, topicId);
     const journal = parse(store.getItem(storageKey), language, topicId);
     if (!journal) return false;
     const entries = journal.entries.filter(

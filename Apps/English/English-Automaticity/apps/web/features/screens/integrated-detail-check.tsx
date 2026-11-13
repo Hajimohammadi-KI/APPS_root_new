@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { type IntegratedDetailCheck } from "@grammar/content";
+import type { IntegratedDetailCheck } from "@grammar/content";
 import { useReceptivePractice } from "./use-receptive-practice";
 
 /** This local check concerns one authored detail and does not update mastery. */

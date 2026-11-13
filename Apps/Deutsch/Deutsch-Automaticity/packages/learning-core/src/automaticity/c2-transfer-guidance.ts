@@ -245,9 +245,10 @@ export function c2WrittenObservation(
   if (!item || !text.trim()) return null;
   if (
     taskId.startsWith("de.c.137.") &&
-    /^(?:(?:insgesamt\s+(?:waren|sind)\s+alle\s+(?:fünf|5)\s+ergebnisse)|(?:alle\s+(?:fünf|5)\s+ergebnisse\s+(?:waren|sind)))\s+nicht\s+signifikant(?:,\s+wie\s+die\s+studie\s+zeigt)?[.!]?$/iu.test(
-      text.trim().normalize("NFC"),
-    )
+    [
+      /^(?:(?:insgesamt\s+(?:waren|sind)\s+alle\s+(?:fünf|5)\s+ergebnisse)|(?:alle\s+(?:fünf|5)\s+ergebnisse\s+(?:waren|sind)))\s+nicht\s+signifikant(?:,\s+wie\s+die\s+studie\s+zeigt)?[.!]?$/iu,
+      /^(?:keines|kein\s+einziges)\s+der\s+(?:fünf|5)\s+ergebnisse\s+(?:war|ist)\s+signifikant[.!]?$/iu,
+    ].some((pattern) => pattern.test(text.trim().normalize("NFC")))
   ) {
     return language === "fa"
       ? "در این جمله هر پنج نتیجه غیرمعنادار معرفی شده‌اند، اما صورت سؤال سه نتیجهٔ معنادار و دو نتیجهٔ غیرمعنادار دارد. جمله را با اطلاعات سؤال مقایسه کن؛ این مشاهده بقیهٔ پاسخ را ارزیابی نمی‌کند."
@@ -279,10 +280,16 @@ export function c2WrittenObservation(
   const [first, second] = lines as [string, string];
   const reversedOrder =
     taskId.startsWith("en.c.079.") &&
+    !/\b(?:if|unless|false|incorrect|wrong|not|never|hypothetical|suppose)\b|[“”"]/iu.test(
+      text,
+    ) &&
     lines.some((line) =>
-      /^(?:the\s+)?researcher\s+met\s+(?:the\s+)?supervisor\s+before\s+(?:the\s+)?(?:researcher|supervisor)\s+(?:had\s+)?approved\s+(?:the\s+)?report[.!]?$/iu.test(
-        line.normalize("NFC"),
-      ),
+      [
+        /^(?:the\s+)?researcher\s+met\s+(?:the\s+)?supervisor\s+before\s+(?:the\s+)?(?:researcher|supervisor)\s+(?:had\s+)?approved\s+(?:the\s+)?report[.!]?$/iu,
+        /^(?:the\s+)?report\s+(?:was|had\s+been)\s+approved\s+by\s+(?:the\s+)?(?:researcher|supervisor)\s+after\s+(?:the\s+)?meeting[.!]?$/iu,
+        /^after\s+(?:the\s+)?meeting,?\s+(?:the\s+)?(?:researcher|supervisor)\s+approved\s+(?:the\s+)?report[.!]?$/iu,
+        /^(?:the\s+)?researcher\s+approved\s+(?:the\s+)?report\s+after\s+meeting\s+(?:the\s+)?supervisor[.!]?$/iu,
+      ].some((pattern) => pattern.test(line.normalize("NFC"))),
     );
   const orderNotice = reversedOrder
     ? language === "fa"

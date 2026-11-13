@@ -220,7 +220,11 @@ export function ReceptiveReviewSummary({
             <p dir="ltr">{r.question.prompt}</p>
             <p>
               {receptiveDue(r, Date.now())
-                ? t("آمادهٔ مرور", "Ready for review", "Zur Wiederholung bereit")
+                ? t(
+                    "آمادهٔ مرور",
+                    "Ready for review",
+                    "Zur Wiederholung bereit",
+                  )
                 : t("مرور بعدی: ", "Next review: ", "Nächste Wiederholung: ")}
               {!receptiveDue(r, Date.now()) && r.dueAt !== null
                 ? new Date(r.dueAt).toLocaleDateString(

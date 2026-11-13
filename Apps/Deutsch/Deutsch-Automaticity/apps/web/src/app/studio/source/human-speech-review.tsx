@@ -3,13 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { makeSpeechReviewDocument } from "@automaticity/learning-core/speech";
 
 export function HumanSpeechReview({
-  audioUrl,
+  audioBlob,
   intendedWords,
   language,
   supportLanguage,
   disabled,
 }: Readonly<{
-  audioUrl: string | null;
+  audioBlob: Blob | null;
   intendedWords: string;
   language: "en" | "de";
   supportLanguage: string;
@@ -19,32 +19,22 @@ export function HumanSpeechReview({
   const [message, setMessage] = useState("");
   const [exporting, setExporting] = useState(false);
   const run = useRef(0);
-  const request = useRef<AbortController | null>(null);
   const readerRef = useRef<FileReader | null>(null);
   const fa = supportLanguage === "fa";
   useEffect(() => {
     setExporting(false);
     return () => {
       run.current++;
-      request.current?.abort();
       readerRef.current?.abort();
     };
-  }, [audioUrl, disabled]);
+  }, [audioBlob, disabled]);
   async function download() {
-    if (!audioUrl || disabled) return;
+    if (!audioBlob || disabled) return;
     const current = ++run.current;
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
     setExporting(true);
     setMessage("");
     try {
-      const url = new URL(audioUrl);
-      if (url.protocol !== "blob:" || url.origin !== window.location.origin)
-        throw Error("Only this page's recording can be included.");
-      const response = await fetch(audioUrl, { signal: controller.signal });
-      if (!response.ok) throw Error("The recording is no longer available.");
-      const blob = await response.blob();
+      const blob = audioBlob;
       if (blob.size === 0 || blob.size > 12000000)
         throw Error("Use a shorter recording (under 12 MB).");
       const encoded = await new Promise<string>((resolve, reject) => {
@@ -56,7 +46,7 @@ export function HumanSpeechReview({
           resolve(String(reader.result).split(",", 2)[1] ?? "");
         reader.readAsDataURL(blob);
       });
-      if (current !== run.current || controller.signal.aborted) return;
+      if (current !== run.current) return;
       const html = makeSpeechReviewDocument({
         language,
         intendedWords,
@@ -71,7 +61,7 @@ export function HumanSpeechReview({
       const link = document.createElement("a");
       link.href = file;
       link.download = `${language}-pronunciation-human-review.html`;
-      if (current !== run.current || controller.signal.aborted) {
+      if (current !== run.current) {
         URL.revokeObjectURL(file);
         return;
       }
@@ -119,7 +109,7 @@ export function HumanSpeechReview({
       </label>
       <button
         type="button"
-        disabled={disabled || !audioUrl || exporting}
+        disabled={disabled || !audioBlob || exporting}
         onClick={() => void download()}
       >
         {fa

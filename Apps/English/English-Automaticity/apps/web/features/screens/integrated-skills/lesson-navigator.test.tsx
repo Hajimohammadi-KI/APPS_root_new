@@ -4,14 +4,16 @@ import { getIntegratedSkillsLevel } from "@grammar/content";
 import { LessonNavigator } from "./lesson-navigator";
 test("recorded activity is distinguished from assessed performance and goals are not shown as passed", () => {
   const level = getIntegratedSkillsLevel("A1");
+  const unit = level.units[0];
+  if (!unit) throw new Error("A1 unit missing");
   const noop = () => {};
   const html = renderToStaticMarkup(
     <LessonNavigator
       level={level}
-      unit={level.units[0]!}
+      unit={unit}
       skill="listening"
       visibleSkills={["listening"]}
-      visibleUnitIds={[level.units[0]!.id]}
+      visibleUnitIds={[unit.id]}
       missionMode="standard"
       levelProgress={14}
       completedInLevel={1}

@@ -83,7 +83,8 @@ export function useStudioRecorder({
   const [interimTranscript, setInterimTranscript] = useState("");
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audioMimeType, setAudioMimeType] = useState("");
-  const [hasAudioBlob, setHasAudioBlob] = useState(false);
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  const hasAudioBlob = audioBlob !== null;
   const [evaluation, setEvaluation] = useState<EvaluationResponse | null>(null);
   const [baseline, setBaseline] = useState<EvaluationResponse | null>(null);
   const [evaluating, setEvaluating] = useState(false);
@@ -234,7 +235,7 @@ export function useStudioRecorder({
       audioBlobRef.current = null;
       attemptIdRef.current = null;
       savedEvidenceIdRef.current = null;
-      setHasAudioBlob(false);
+      setAudioBlob(null);
       setAudioUrl(null);
       setAudioMimeType("");
       window.speechSynthesis?.cancel();
@@ -590,7 +591,7 @@ export function useStudioRecorder({
           .catch(() => {
             if (audioBlobRef.current === blob) setWaveform(null);
           });
-        setHasAudioBlob(blob.size > 0);
+        setAudioBlob(blob.size > 0 ? blob : null);
         setAudioMimeType(blob.size > 0 ? blob.type : "");
         setAudioUrl(blob.size > 0 ? URL.createObjectURL(blob) : null);
         setRecordingState("idle");
@@ -611,7 +612,7 @@ export function useStudioRecorder({
       audioBlobRef.current = null;
       // مشخصات ضبط قبلی نباید هنگام ضبط تازه به آن نسبت داده شود.
       setWaveform(null);
-      setHasAudioBlob(false);
+      setAudioBlob(null);
       recorderRef.current = recorder;
       // متنِ صریح کاربر با شروع یا نتیجهٔ دیررس تشخیص گفتار جایگزین نمی‌شود.
       const keepManualTranscript = transcriptEditedRef.current;
@@ -840,6 +841,7 @@ export function useStudioRecorder({
     transcript,
     interimTranscript,
     audioUrl,
+    audioBlob,
     audioMimeType,
     hasAudioBlob,
     evaluation,

@@ -24,6 +24,7 @@ export function SpeechPracticePanel({
   level,
   voiceLocale,
   audioUrl = null,
+  audioBlob = null,
   recordingBusy = false,
 }: {
   readonly transcript: string;
@@ -33,6 +34,7 @@ export function SpeechPracticePanel({
   readonly level: string;
   readonly voiceLocale: "en-US" | "en-GB" | "de-DE";
   readonly audioUrl?: string | null;
+  readonly audioBlob?: Blob | null;
   readonly recordingBusy?: boolean;
 }) {
   const [target, setTarget] = useState("");
@@ -381,7 +383,7 @@ export function SpeechPracticePanel({
         )}
         <HumanSpeechReview
           key={audioUrl ?? "empty"}
-          audioUrl={audioUrl}
+          audioBlob={audioBlob}
           intendedWords={target}
           language={language}
           supportLanguage={support ?? language}

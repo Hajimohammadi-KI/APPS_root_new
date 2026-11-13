@@ -1,5 +1,6 @@
 import { normalizeText, tokenizeText } from "./text";
 import { alignAnswers } from "./automaticity/answer-alignment";
+export { makeSpeechReviewDocument } from "./speech-review-document";
 export { describeAnswerEdits } from "./automaticity/answer-alignment";
 /** Legacy numeric accuracy is a placeholder on unverified evidence, never a grade. */
 export function spokenPracticeEvidence() {

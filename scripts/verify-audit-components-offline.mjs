@@ -40,7 +40,7 @@ try {
         : "src/components/use-receptive-practice.ts",
     );
     const quoted = (p) => JSON.stringify(p.replaceAll("\\", "/"));
-    const source = `import React,{useState} from ${quoted(createRequire(join(web, "package.json")).resolve("react"))};import{createRoot}from ${quoted(createRequire(join(web, "package.json")).resolve("react-dom/client"))};import{HumanSpeechReview}from ${quoted(component)};import{ReceptiveReviewSummary}from ${quoted(summary)};import{useReceptivePractice}from ${quoted(hook)};const audio=URL.createObjectURL(new Blob(['synthetic test audio'],{type:'audio/webm'}));function Choice(){const p=useReceptivePractice({language:'${language}',id:'q',revision:'text',title:'Test',destination:'/fertigkeiten',prompt:'Question?',options:[{id:'a',label:'A'},{id:'b',label:'B'}],correctId:'a'});return <div id="choice">{p.saveError?'Storage unavailable':'Ready'}</div>}function App(){const[busy,setBusy]=useState(false);return <><button id="toggle" onClick={()=>setBusy(!busy)}>Toggle recording</button><HumanSpeechReview audioUrl={audio} intendedWords="test" language="${language}" supportLanguage="fa" disabled={busy}/><Choice/><ReceptiveReviewSummary language="${language}"/></>}createRoot(document.getElementById('root')).render(<App/>);`;
+    const source = `import React,{useState} from ${quoted(createRequire(join(web, "package.json")).resolve("react"))};import{createRoot}from ${quoted(createRequire(join(web, "package.json")).resolve("react-dom/client"))};import{HumanSpeechReview}from ${quoted(component)};import{ReceptiveReviewSummary}from ${quoted(summary)};import{useReceptivePractice}from ${quoted(hook)};const blob=new Blob(['synthetic test audio'],{type:'audio/webm'});function Choice(){const p=useReceptivePractice({language:'${language}',id:'q',revision:'text',title:'Test',destination:'/fertigkeiten',prompt:'Question?',options:[{id:'a',label:'A'},{id:'b',label:'B'}],correctId:'a'});return <div id="choice">{p.saveError?'Storage unavailable':'Ready'}</div>}function App(){const[busy,setBusy]=useState(false);return <><button id="toggle" onClick={()=>setBusy(!busy)}>Toggle recording</button><HumanSpeechReview audioBlob={blob} intendedWords="test" language="${language}" supportLanguage="fa" disabled={busy}/><Choice/><ReceptiveReviewSummary language="${language}"/></>}createRoot(document.getElementById('root')).render(<App/>);`;
     const fixture = join(folder, language + ".tsx");
     const bundle = join(folder, language + ".js");
     await writeFile(fixture, source);
@@ -64,7 +64,9 @@ try {
     const downloads = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("download", (d) => downloads.push(d));
-    await page.setContent('<meta http-equiv="Content-Security-Policy" content="connect-src &#39;none&#39;"><main id="root"></main>');
+    await page.setContent(
+      '<meta http-equiv="Content-Security-Policy" content="connect-src &#39;none&#39;"><main id="root"></main>',
+    );
     await page.evaluate(() => {
       Object.defineProperty(window, "localStorage", {
         configurable: true,

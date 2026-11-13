@@ -1,10 +1,11 @@
 {
   "publishedAt": "2026-11-13",
   "version": "20.9.13",
-  "webRelease": "2026.11.13.1",
+  "webRelease": "2026.11.13.2",
   "changes": [
-    "Improved reading and listening practice content.",
-    "More useful, explicitly unscored writing feedback and conversation support.",
-    "Learner data and saved choices are preserved."
+    "Extended C2 source-based reading and listening practice.",
+    "Saved receptive choices, scheduled review and question-bound conversation drafts.",
+    "Private original-audio packet for optional human review; no automatic pronunciation grade.",
+    "Clear activity labels and preserved learner history."
   ]
 }

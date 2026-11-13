@@ -421,6 +421,7 @@ export default function Home() {
               level={selected.level}
               voiceLocale={state.settings.englishVariant}
               audioUrl={recorder.audioUrl}
+              audioBlob={recorder.audioBlob}
               recordingBusy={recordingBusy}
             />
 

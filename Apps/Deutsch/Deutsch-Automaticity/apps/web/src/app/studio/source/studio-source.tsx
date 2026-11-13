@@ -382,6 +382,7 @@ export default function Home() {
               level={selected.level}
               voiceLocale="de-DE"
               audioUrl={recorder.audioUrl}
+              audioBlob={recorder.audioBlob}
               recordingBusy={recordingBusy}
             />
 

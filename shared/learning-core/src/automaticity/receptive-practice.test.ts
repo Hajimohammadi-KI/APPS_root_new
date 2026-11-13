@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { ownsStorageKey } from "./storage";
 import {
   saveReceptiveChoice,
   listReceptivePractice,
@@ -38,6 +39,11 @@ test("a selected option survives re-opening without being checked or counted as 
   expect(receptiveDue(restored, 100)).toBe(false);
   expect(receptiveOutcome(question, "b")).toBe("try_again");
   expect(receptiveOutcome(question, "missing")).toBe("unanswered");
+});
+
+test("receptive choices belong to the same language's complete backup",()=>{
+ const store=memory();saveReceptiveChoice(store,question,"b",100,true);const key=[...store.values.keys()][0]!;
+ expect(ownsStorageKey(key,"en")).toBe(true);expect(ownsStorageKey(key,"de")).toBe(false);
 });
 test("wrong and corrected choices remain in history and schedule a next-day retrieval", () => {
   const store = memory();

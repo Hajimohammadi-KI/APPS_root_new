@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { ownsStorageKey } from "./storage";
 import {
   followupContext,
   readFollowupDraft,
@@ -126,4 +127,19 @@ test("unsaved later answers stay recoverable on the current page after context c
   expect(
     listFollowupDrafts(store, "en", "intro").map((entry) => entry.answer),
   ).toEqual(["Changed earlier answer", "My unsaved later answer"]);
+});
+
+test("follow-up journals belong to exactly one language backup",()=>{
+ const store=memory();saveFollowupDraft(store,"en","intro","context","prompt","answer",1);
+ const key=[...store.values.keys()][0]!;expect(ownsStorageKey(key,"en")).toBe(true);expect(ownsStorageKey(key,"de")).toBe(false);
+});
+test("storage recovery flushes pending drafts and a successful write does not mask another tab's newer choice",()=>{
+ const backing=memory();let fail=true;
+ const store={getItem:backing.getItem,setItem:(key:string,value:string)=>{if(fail)throw Error("quota");backing.setItem(key,value);}};
+ saveFollowupDraft(store,"en","intro","one","question1","pending",1);fail=false;
+ expect(saveFollowupDraft(store,"en","intro","two","question2","saved",2)).toBe(true);
+ const fresh={getItem:backing.getItem,setItem:backing.setItem};
+ expect(readFollowupDraft(fresh,"en","intro","one","question1")).toBe("pending");
+ saveFollowupDraft(fresh,"en","intro","two","question2","newer explicit choice",3);
+ expect(readFollowupDraft(store,"en","intro","two","question2")).toBe("newer explicit choice");
 });

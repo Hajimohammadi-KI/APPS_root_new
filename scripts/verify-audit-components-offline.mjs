@@ -64,7 +64,7 @@ try {
     const downloads = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("download", (d) => downloads.push(d));
-    await page.setContent('<main id="root"></main>');
+    await page.setContent('<meta http-equiv="Content-Security-Policy" content="connect-src &#39;none&#39;"><main id="root"></main>');
     await page.evaluate(() => {
       Object.defineProperty(window, "localStorage", {
         configurable: true,

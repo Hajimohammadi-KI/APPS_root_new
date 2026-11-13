@@ -370,11 +370,15 @@ export default function Home() {
               language="de"
               voiceLocale="de-DE"
               topicId={selected.id}
+              level={selected.level}
+              topic={selected.topic}
+              task={selected.task}
               transcript={recorder.transcript}
               ready={!recordingBusy && !recorder.localTranscriptPending}
             />
 
             <SpeechPracticePanel
+              key={`speech:${selected.id}`}
               transcript={recorder.transcript}
               evidence={recorder.recognitionEvidence}
               waveform={recorder.waveform}

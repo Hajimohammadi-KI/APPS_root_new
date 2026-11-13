@@ -405,6 +405,9 @@ export default function Home() {
               language="en"
               voiceLocale={state.settings.englishVariant}
               topicId={selected.id}
+              level={selected.level}
+              topic={selected.topic}
+              task={selected.task}
               transcript={recorder.transcript}
               ready={
                 !recordingBusy &&
@@ -414,6 +417,7 @@ export default function Home() {
             />
 
             <SpeechPracticePanel
+              key={`speech:${selected.id}`}
               transcript={recorder.transcript}
               evidence={recorder.recognitionEvidence}
               waveform={recorder.waveform}

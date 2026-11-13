@@ -49,10 +49,72 @@ function speechFixture() {
     error: (error: string) =>
       (lastUtterance as FakeUtterance | null)?.onerror?.({ error }),
     end: () => (lastUtterance as FakeUtterance | null)?.onend?.(),
+    endAt: (index: number) => utterances[index]?.onend?.(),
     errorAt: (index: number, error: string) =>
       utterances[index]?.onerror?.({ error }),
   };
 }
+
+test("long authored passages require a bounded explicit text limit, while the default stays 500", () => {
+  const fake = speechFixture();
+  fake.setVoices([{ lang: "de-DE", localService: true, name: "local" }]);
+  const long = "a".repeat(10000);
+  expect(playLocalSpeechReference(long, "de-DE", () => {}, fake.env)).toBe(
+    false,
+  );
+  expect(
+    playLocalSpeechReference(long, "de-DE", () => {}, fake.env, {
+      maxTextLength: 10000,
+    }),
+  ).toBe(true);
+  expect(fake.calls.at(-1)?.text).toBe(long);
+  for (const limit of [0, 10001, Number.NaN, 1.5])
+    expect(
+      playLocalSpeechReference("A", "de-DE", () => {}, fake.env, {
+        maxTextLength: limit,
+      }),
+    ).toBe(false);
+  expect(
+    playLocalSpeechReference("AA", "de-DE", () => {}, fake.env, {
+      maxTextLength: 1,
+    }),
+  ).toBe(false);
+  expect(
+    playLocalSpeechReference("A", "de-DE", () => {}, fake.env, {
+      maxTextLength: 1,
+    }),
+  ).toBe(true);
+});
+
+test("only the current non-aborted utterance can notify completion, once", () => {
+  const fake = speechFixture();
+  fake.setVoices([{ lang: "de-DE", localService: true, name: "local" }]);
+  let oldEnds = 0,
+    newEnds = 0;
+  const old = new AbortController();
+  playLocalSpeechReference("Old", "de-DE", () => {}, fake.env, {
+    signal: old.signal,
+    onEnd: () => oldEnds++,
+  });
+  playLocalSpeechReference("New", "de-DE", () => {}, fake.env, {
+    onEnd: () => newEnds++,
+  });
+  fake.endAt(0);
+  expect(oldEnds).toBe(0);
+  old.abort();
+  expect(fake.cancellations()).toBe(2);
+  fake.end();
+  fake.end();
+  expect(newEnds).toBe(1);
+  const aborted = new AbortController();
+  playLocalSpeechReference("Canceled", "de-DE", () => {}, fake.env, {
+    signal: aborted.signal,
+    onEnd: () => newEnds++,
+  });
+  aborted.abort();
+  fake.end();
+  expect(newEnds).toBe(1);
+});
 
 test("local reference can be played slowly without selecting a network voice", () => {
   const fake = speechFixture();

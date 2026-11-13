@@ -8,6 +8,7 @@ import {
   saveFollowupDraft,
   listFollowupDrafts,
   type FollowupDraft,
+  type ConversationFollowup,
   readSupportLanguage,
   type SupportLanguage,
 } from "@automaticity/learning-core/automaticity";
@@ -15,7 +16,9 @@ import { playLocalSpeechReference } from "@automaticity/learning-core/speech";
 import { readConversationDraft } from "./conversation-draft";
 
 type Language = "en" | "de";
-type Turn = 0 | 1 | 2 | 3;
+type Turn = number;
+type Question = Pick<FollowupDraft, "context" | "prompt" | "answer"> &
+  Pick<ConversationFollowup, "goal" | "goalFa" | "review" | "reviewFa">;
 const draftTopic = (topicId: string, turn: number) =>
   `${topicId}:followup:${turn}`;
 
@@ -23,6 +26,9 @@ const draftTopic = (topicId: string, turn: number) =>
 export function ConversationFollowupCard({
   language,
   topicId,
+  level = "A1",
+  topic = "",
+  task = "",
   transcript,
   ready,
   voiceLocale,
@@ -30,21 +36,35 @@ export function ConversationFollowupCard({
 }: Readonly<{
   language: Language;
   topicId: string;
+  level?: string;
+  topic?: string;
+  task?: string;
   transcript: string;
   ready: boolean;
   voiceLocale: "en-US" | "en-GB" | "de-DE";
   supportLanguage?: SupportLanguage;
 }>) {
   const [support, setSupport] = useState<SupportLanguage | null>(null);
-  const [questions, setQuestions] = useState<
-    Pick<FollowupDraft, "context" | "prompt" | "answer">[]
-  >([]);
+  const [storedQuestions, setQuestions] = useState<Question[]>([]);
   const [history, setHistory] = useState<FollowupDraft[]>([]);
   const [legacy, setLegacy] = useState<string[]>([]);
   const [saveError, setSaveError] = useState(false);
   const [voiceError, setVoiceError] = useState(false);
   const voiceRun = useRef(0);
   const voiceAbort = useRef<AbortController | null>(null);
+  // سطح، مأموریت و متن اصلی جزئی از مالکیت پیش‌نویس‌اند؛ سابقهٔ قدیمی بازنویسی نمی‌شود.
+  const rootContext = JSON.stringify([
+    language,
+    topicId,
+    level,
+    topic,
+    task,
+    transcript,
+  ]);
+  const questions =
+    storedQuestions[0]?.context === followupContext(rootContext, [])
+      ? storedQuestions
+      : [];
   useEffect(
     () => () => {
       voiceRun.current++;
@@ -86,10 +106,14 @@ export function ConversationFollowupCard({
     };
   }, [language, topicId]);
   useEffect(() => {
+    voiceRun.current++;
+    voiceAbort.current?.abort();
+    voiceAbort.current = null;
+    setVoiceError(false);
     setQuestions((current) =>
-      current[0]?.context === followupContext(transcript, []) ? current : [],
+      current[0]?.context === followupContext(rootContext, []) ? current : [],
     );
-  }, [transcript]);
+  }, [rootContext]);
   const fa = (supportLanguage ?? support) === "fa";
   const label = (farsi: string, english: string, german: string) =>
     fa ? farsi : language === "en" ? english : german;
@@ -115,17 +139,22 @@ export function ConversationFollowupCard({
     }
   }
   function ask(response: string, turn: Turn) {
-    const next = conversationFollowup(
-      language,
-      response,
-      turn > 0
-        ? { avoidPrompts: questions.slice(0, turn).map((q) => q.prompt) }
-        : undefined,
-    );
-    if (!next) return;
     const previous = questions.slice(0, turn);
-    if (previous.length !== turn) return;
-    const context = followupContext(transcript, previous);
+    if (previous.length !== turn || turn >= 8) return;
+    const next = conversationFollowup(language, response, {
+      level,
+      topic,
+      task,
+      previousTurns: previous,
+      avoidPrompts: previous.map((q) => q.prompt),
+    });
+    if (!next) return;
+    voiceRun.current++;
+    voiceAbort.current?.abort();
+    const context = followupContext(rootContext, previous);
+    // حتی در صورت بسته‌بودن Storage، سؤال و پاسخ فعلی در حافظهٔ صفحه قابل استفاده‌اند.
+    const question: Question = { ...next, context, answer: "" };
+    setQuestions([...previous, question]);
     try {
       const answer = readFollowupDraft(
         window.localStorage,
@@ -134,7 +163,7 @@ export function ConversationFollowupCard({
         context,
         next.prompt,
       );
-      setQuestions([...previous, { context, prompt: next.prompt, answer }]);
+      setQuestions([...previous, { ...question, answer }]);
     } catch {
       setSaveError(true);
     }
@@ -170,14 +199,37 @@ export function ConversationFollowupCard({
       </h3>
       <p>
         {label(
-          "چهار سؤال پیگیری محلی بر اساس متن پاسخ ساخته می‌شود. پاسخ‌ها جدا ذخیره می‌شوند و نمره ندارند.",
-          "Four local follow-up prompts depend on your response. Drafts are saved separately and are not scored.",
-          "Vier lokale Rückfragen richten sich nach deiner Antwort. Entwürfe werden getrennt gespeichert und nicht bewertet.",
+          "هشت نوبت گفت‌وگوی هدایت‌شده با هدف متناسب با سطح و موضوع. نقش مقابل فرضی است؛ پاسخ‌ها جدا ذخیره می‌شوند و نمره ندارند.",
+          "Eight guided turns with goals for your level and topic. The partner is simulated; answers are saved separately and are not scored.",
+          "Acht geführte Gesprächsschritte mit Zielen für dein Niveau und Thema. Die Gegenrolle ist simuliert; Antworten werden getrennt gespeichert und nicht bewertet.",
         )}
       </p>
+      <p lang={language} dir="ltr">
+        <strong>
+          {level}
+          {topic ? ` · ${topic}` : ""}
+        </strong>
+      </p>
+      {task && (
+        <details>
+          <summary>
+            {label(
+              "مأموریت این گفت‌وگو",
+              "Conversation task",
+              "Gesprächsaufgabe",
+            )}
+          </summary>
+          <p lang={language} dir="ltr">
+            {task}
+          </p>
+        </details>
+      )}
       <button
         type="button"
-        disabled={!ready || !conversationFollowup(language, transcript)}
+        disabled={
+          !ready ||
+          !conversationFollowup(language, transcript, { level, topic, task })
+        }
         onClick={() => ask(transcript, 0)}
       >
         {label("پرسش پیگیری", "Ask a follow-up", "Rückfrage stellen")}
@@ -187,9 +239,39 @@ export function ConversationFollowupCard({
         const id = `conversation-followup-${turn + 1}`;
         return (
           <div key={id}>
+            <p>
+              {label(
+                `نوبت ${turn + 1} از ۸`,
+                `Turn ${turn + 1} of 8`,
+                `Schritt ${turn + 1} von 8`,
+              )}
+            </p>
             <p lang={language} dir="ltr">
               {question.prompt}
             </p>
+            <p lang={fa ? "fa" : language} dir={fa ? "rtl" : "ltr"}>
+              {label("هدف پاسخ: ", "Response goal: ", "Antwortziel: ")}
+              {fa ? question.goalFa : question.goal}
+            </p>
+            {question.review && (
+              <details>
+                <summary>
+                  {label(
+                    "بازبینی پاسخ قبلی، بدون نمره",
+                    "Review the previous answer, without a score",
+                    "Vorherige Antwort ohne Bewertung prüfen",
+                  )}
+                </summary>
+                <p lang={fa ? "fa" : language} dir={fa ? "rtl" : "ltr"}>
+                  {label(
+                    "پاسخ قبلی را با این هدف مقایسه کن و در صورت نیاز همان پاسخ را ویرایش کن: ",
+                    "Compare your previous answer with this goal and edit that answer if needed: ",
+                    "Vergleiche deine vorherige Antwort mit diesem Ziel und bearbeite sie bei Bedarf: ",
+                  )}
+                  {fa ? question.reviewFa : question.review}
+                </p>
+              </details>
+            )}
             <button
               type="button"
               disabled={!ready}
@@ -214,32 +296,66 @@ export function ConversationFollowupCard({
               dir="ltr"
               value={question.answer}
               rows={3}
+              maxLength={5000}
               onChange={(event) => save(turn, event.target.value)}
             />
-            {turn < 3 && (
+            {turn < 7 && (
               <button
                 type="button"
                 disabled={
-                  !ready || !conversationFollowup(language, question.answer)
+                  !ready ||
+                  !conversationFollowup(language, question.answer, {
+                    level,
+                    topic,
+                    task,
+                    previousTurns: questions.slice(0, turn + 1),
+                  })
                 }
                 onClick={() => ask(question.answer, (turn + 1) as Turn)}
               >
                 {label(
-                  ["پرسش دوم", "پرسش سوم", "پرسش چهارم"][turn]!,
+                  [
+                    "پرسش دوم",
+                    "پرسش سوم",
+                    "پرسش چهارم",
+                    "پرسش پنجم",
+                    "پرسش ششم",
+                    "پرسش هفتم",
+                    "پرسش هشتم",
+                  ][turn] ?? "پرسش بعدی",
                   [
                     "Ask a second question",
                     "Ask a third question",
                     "Ask a fourth question",
-                  ][turn]!,
-                  ["Zweite Rückfrage", "Dritte Rückfrage", "Vierte Rückfrage"][
-                    turn
-                  ]!,
+                    "Ask a fifth question",
+                    "Ask a sixth question",
+                    "Ask a seventh question",
+                    "Ask an eighth question",
+                  ][turn] ?? "Ask the next question",
+                  [
+                    "Zweite Rückfrage",
+                    "Dritte Rückfrage",
+                    "Vierte Rückfrage",
+                    "Fünfte Rückfrage",
+                    "Sechste Rückfrage",
+                    "Siebte Rückfrage",
+                    "Achte Rückfrage",
+                  ][turn] ?? "Nächste Rückfrage",
                 )}
               </button>
             )}
           </div>
         );
       })}
+      {questions.length === 8 && questions[7]?.answer.trim() && (
+        <p role="status">
+          {label(
+            "این دور هشت‌نوبتی به پایان رسید. جمع‌بندی خودت را با هدف نوبت هشتم مقایسه کن؛ برای تمرین تازه موضوع دیگری انتخاب کن. تکمیل این دور نمرهٔ مهارت نیست.",
+            "You have reached the end of this eight-turn round. Compare your summary with the final goal; choose another topic for a fresh round. Completing a round is not a skill score.",
+            "Du bist am Ende dieser Runde mit acht Schritten. Vergleiche deine Zusammenfassung mit dem letzten Ziel und wähle danach ein anderes Thema. Eine abgeschlossene Runde ist keine Kompetenzbewertung.",
+          )}
+        </p>
+      )}
       {history.some(
         (entry) =>
           entry.answer &&

@@ -166,6 +166,10 @@ export function LearningHome({
 }) {
   const t = copy[language];
   const usable = daily !== null && daily.percentage !== null;
+  // مرور موعدرسیده به صف همان نسخه می‌رود؛ انتخاب گرامر در پیوند مستقل محفوظ است.
+  const receptive =
+    usable && !daily.paused && daily.repairs === 0 ? daily.receptiveNext : null;
+  const mainHref = receptive?.href ?? nextStep?.href ?? "/practice";
   // A learner with no saved practice has nothing to come "back" to; a wrong
   // "Welcome back" on the first visit reads as a bug, so greet them plainly.
   const firstVisit =
@@ -249,15 +253,28 @@ export function LearningHome({
           </p>
           <h2 id="lh-next-title">{t[priority]}</h2>
           <p>{reason}</p>
-          {nextStep ? (
+          {receptive ? (
+            <p data-learning-path-focus>
+              <strong>{receptive.title}</strong>
+            </p>
+          ) : nextStep ? (
             <p data-learning-path-focus>
               <strong>{nextStep.unit.title}</strong> · {nextStep.level}
             </p>
           ) : null}
-          <a className="lh-primary" href={nextStep?.href ?? "/practice"}>
+          <a className="lh-primary" href={mainHref}>
             {daily?.paused ? t.resume : t.cta}
             <ArrowRight aria-hidden="true" />
           </a>
+          {receptive && nextStep ? (
+            <p>
+              <a href={nextStep.href}>
+                {language === "en"
+                  ? "Continue my selected grammar practice"
+                  : "Gewählte Grammatikübung fortsetzen"}
+              </a>
+            </p>
+          ) : null}
           <p className="lh-local">
             <Check aria-hidden="true" />
             {t.local}
@@ -316,7 +333,10 @@ export function LearningHome({
               />
             ) : null}
           </a>
-          <a className="lh-metric" href={nextStep?.href ?? "/practice"}>
+          <a
+            className="lh-metric"
+            href={daily?.receptiveNext?.href ?? nextStep?.href ?? "/practice"}
+          >
             <span className="lh-metric-label">
               {t.due}
               <CalendarDays aria-hidden="true" />

@@ -1,4 +1,5 @@
 import { alignAnswers } from "./answer-alignment";
+import { c2SpecificFactObservation } from "./writing-task-guidance";
 
 /** Task-specific self-review only: none of these descriptions grades a response. */
 export interface C2TransferGuidance {
@@ -240,9 +241,15 @@ export function c2WrittenObservation(
   taskId: string,
   text: string,
   language: "fa" | "en" | "de",
+  options: { readonly includeSpecificFacts?: boolean } = {},
 ): string | null {
   const item = c2TransferGuidance(taskId);
   if (!item || !text.trim()) return null;
+  const specificFact =
+    options.includeSpecificFacts === false
+      ? null
+      : c2SpecificFactObservation(taskId, text, language);
+  if (specificFact) return specificFact;
   if (
     taskId.startsWith("de.c.137.") &&
     [

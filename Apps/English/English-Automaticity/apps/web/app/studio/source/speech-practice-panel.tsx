@@ -1,11 +1,12 @@
 "use client";
 import { HumanSpeechReview } from "./human-speech-review";
+import { PronunciationCoachCard } from "./pronunciation-coach-card";
 import { discourseFeedback } from "@automaticity/learning-core/discourse";
 import {
   readSupportLanguage,
   type SupportLanguage,
 } from "@automaticity/learning-core/automaticity";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { StaffOnly } from "@/components/staff-access";
 import {
   compareSpeechTarget,
@@ -41,6 +42,11 @@ export function SpeechPracticePanel({
   const [focus, setFocus] = useState("");
   const [playbackRate, setPlaybackRate] = useState(1);
   const originalAudio = useRef<HTMLAudioElement | null>(null);
+  const attachOriginalAudio = useCallback((node: HTMLAudioElement | null) => {
+    if (originalAudio.current !== node) originalAudio.current?.pause();
+    originalAudio.current = node;
+  }, []);
+  const panel = useRef<HTMLElement | null>(null);
   const [support, setSupport] = useState<SupportLanguage | null>(null);
   const [referenceMessage, setReferenceMessage] = useState<string | null>(null);
   const referenceRun = useRef(0);
@@ -70,6 +76,7 @@ export function SpeechPracticePanel({
     referenceAbort.current?.abort();
     referenceAbort.current = null;
     window.speechSynthesis?.cancel();
+    panel.current?.querySelectorAll("audio").forEach((audio) => audio.pause());
   }, [recordingBusy]);
   useEffect(() => {
     if (originalAudio.current)
@@ -77,6 +84,7 @@ export function SpeechPracticePanel({
   }, [audioUrl, recordingBusy, playbackRate]);
   function playReference(value: string, rate = 1) {
     if (recordingBusy) return;
+    panel.current?.querySelectorAll("audio").forEach((audio) => audio.pause());
     const run = ++referenceRun.current;
     referenceAbort.current?.abort();
     const controller = new AbortController();
@@ -110,8 +118,18 @@ export function SpeechPracticePanel({
   );
   return (
     <section
+      ref={panel}
       className="record-card speech-practice"
       aria-label={en ? "Read aloud practice" : "Laut lesen"}
+      onPlayCapture={(event) => {
+        // هر بار فقط همان صوت انتخابی پخش می‌شود؛ صدای مرجع نباید روی ضبط بیفتد.
+        referenceRun.current++;
+        referenceAbort.current?.abort();
+        referenceAbort.current = null;
+        panel.current?.querySelectorAll("audio").forEach((audio) => {
+          if (audio !== event.target) audio.pause();
+        });
+      }}
     >
       <div className="record-main">
         <h3>{en ? "Read aloud practice" : "Laut lesen"}</h3>
@@ -185,6 +203,9 @@ export function SpeechPracticePanel({
               referenceAbort.current?.abort();
               referenceAbort.current = null;
               setReferenceMessage(null);
+              panel.current
+                ?.querySelectorAll("audio")
+                .forEach((audio) => audio.pause());
               setTarget(e.target.value);
             }}
           />
@@ -210,6 +231,9 @@ export function SpeechPracticePanel({
               referenceAbort.current?.abort();
               referenceAbort.current = null;
               setReferenceMessage(null);
+              panel.current
+                ?.querySelectorAll("audio")
+                .forEach((audio) => audio.pause());
               setFocus(event.target.value);
             }}
           />
@@ -236,7 +260,7 @@ export function SpeechPracticePanel({
                   : "Die eigene Aufnahme anhören und mit dem Hörbeispiel vergleichen."}
             </p>
             <audio
-              ref={originalAudio}
+              ref={attachOriginalAudio}
               controls
               src={audioUrl}
               aria-label={
@@ -373,6 +397,17 @@ export function SpeechPracticePanel({
             </ul>
           </div>
         )}
+        <PronunciationCoachCard
+          language={language}
+          level={level}
+          target={target}
+          focus={focus}
+          transcript={transcript}
+          audioBlob={audioBlob}
+          audioUrl={audioUrl}
+          busy={recordingBusy}
+          supportLanguage={support ?? language}
+        />
         <HumanSpeechReview
           key={audioUrl ?? "empty"}
           audioBlob={audioBlob}

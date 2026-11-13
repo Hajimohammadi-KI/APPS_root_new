@@ -46,6 +46,7 @@ import { defaultIntegratedSupport } from "./integrated-support";
 import { IntegratedDetailCheckCard } from "./integrated-detail-check";
 import { previousIntegratedResponses } from "./integrated-history";
 import { ReceptiveReviewSummary } from "@/features/components/receptive-review-summary";
+import { ContextVocabulary } from "./context-vocabulary";
 
 type SpeechRecognitionResultLike = {
   isFinal: boolean;
@@ -684,7 +685,7 @@ export function IntegratedSkillsScreen({
                   </Button>
                 </div>
               </div>
-              {supportVisible ? (
+              <div hidden={!supportVisible}>
                 <div className="mt-4 space-y-4 text-base leading-7">
                   <p className="whitespace-pre-line rounded-xl bg-slate-50 p-4">
                     {material}
@@ -694,26 +695,26 @@ export function IntegratedSkillsScreen({
                     <p className="text-slate-700">{unit.grammar}</p>
                   </div>
                   <div>
-                    <strong>Word bank</strong>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {unit.vocabulary.map((word) => (
-                        <Badge key={word} variant="secondary">
-                          {word}
-                        </Badge>
-                      ))}
-                    </div>
+                    <ContextVocabulary
+                      language="en"
+                      words={unit.vocabulary}
+                      text={material}
+                      sourceId={`${unit.id}:${skill}:${unit.contentRevision ?? "base"}`}
+                      destination={`/integrated-skills?unit=${encodeURIComponent(unit.id)}&skill=${skill}`}
+                    />
                   </div>
                   <div>
                     <strong>Pronunciation focus</strong>
                     <p className="text-slate-700">{unit.pronunciation}</p>
                   </div>
                 </div>
-              ) : (
+              </div>
+              {!supportVisible ? (
                 <p className="mt-4 rounded-xl bg-slate-50 p-4 text-base leading-7 text-slate-700">
                   Support is hidden. Retrieve what you can before opening it
                   again.
                 </p>
-              )}
+              ) : null}
               {detailChecks.map((detailCheck) => (
                 <IntegratedDetailCheckCard
                   key={`${unit.id}:${skill}:${detailCheck.question}`}

@@ -1,4 +1,6 @@
 import { advancedReceptive } from "./advanced-receptive";
+import { levelReceptive } from "./level-receptive";
+import { foundationDetailChecks } from "./foundation-detail-checks";
 
 export interface IntegratedDetailCheck {
   readonly question: string;
@@ -979,8 +981,11 @@ export function getIntegratedDetailChecks(
   unitId: string,
   skill: "reading" | "listening",
 ): readonly IntegratedDetailCheck[] {
+  const levelMaterial = levelReceptive[unitId];
+  if (levelMaterial) return levelMaterial.checks[skill];
   const advanced = advancedReceptive[unitId];
   if (advanced) return advanced.checks[skill];
   const check = supplementalDetailChecks[unitId]?.[skill];
-  return check ? [check] : [];
+  const foundation = foundationDetailChecks[unitId]?.[skill] ?? [];
+  return check ? [check, ...foundation] : foundation;
 }

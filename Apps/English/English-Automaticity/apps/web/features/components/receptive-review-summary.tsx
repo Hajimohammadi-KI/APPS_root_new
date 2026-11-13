@@ -171,6 +171,7 @@ export function ReceptiveReviewSummary({
   const due = records.filter((r) => receptiveDue(r, Date.now()));
   return (
     <details
+      id="receptive-reviews"
       className="receptive-review-summary rounded-2xl border p-4"
       dir={fa ? "rtl" : "ltr"}
     >

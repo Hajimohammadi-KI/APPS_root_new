@@ -2449,6 +2449,49 @@ export const ACCEPTED_FORM_REVISIONS: readonly {
   ["en.c.122.repair.supplement.writing", "He’s a colleague of mine."],
 ].map(([taskId, answer]) => ({ taskId: taskId!, answers: [answer!] }));
 
+/** پاسخ‌های هم‌معنیِ تألیفیِ تازه؛ نسخه‌های قبلی و کلیدهای تاریخی تغییر نمی‌کنند. */
+export const ACCEPTED_ALTERNATIVE_VERSION = "2026-11-13.3";
+export const ACCEPTED_ALTERNATIVES = [
+  {
+    taskId:
+      "en.c.048.retrieve.mastery-20261031-0.forms-202611012.errors-202611041.writing",
+    prompt:
+      "Use would and help in the third conditional. Write the full sentence: If I had known, I ___ you.",
+    originalVersion: "2026-11-04.1",
+    sourceId: "authored-controlled-errors-2026-11-04.1:en.c.048",
+    originalAnswers: [
+      "If I had known, I would have helped you.",
+      "If I’d known, I would have helped you.",
+    ],
+    answers: [
+      "If I had known, I'd have helped you.",
+      "If I'd known, I'd have helped you.",
+    ],
+  },
+  {
+    taskId: "en.c.072.retrieve.mastery-20261031-1.errors-202611041.writing",
+    prompt:
+      "Combine all three statements using Although and a relative clause beginning which. Keep their meaning: The study was small. Its method was transparent. Its method convinced the reviewers.",
+    originalVersion: "2026-11-04.1",
+    sourceId: "authored-controlled-errors-2026-11-04.1:en.c.072",
+    originalAnswers: [
+      "Although the study was small, its method, which was transparent, convinced the reviewers.",
+    ],
+    answers: [
+      "Although the study was small, its method, which convinced the reviewers, was transparent.",
+    ],
+  },
+  {
+    taskId: "de.c.071.retrieve.mastery-20261031-0.errors-202611041.writing",
+    prompt:
+      "Formuliere dieselbe Möglichkeit mit könnte, ohne sie als Tatsache auszugeben: Die Maßnahme hat möglicherweise unbeabsichtigte Folgen.",
+    originalVersion: "2026-11-04.1",
+    sourceId: "authored-controlled-errors-2026-11-04.1:de.c.071",
+    originalAnswers: ["Die Maßnahme könnte unbeabsichtigte Folgen haben."],
+    answers: ["Unbeabsichtigte Folgen könnte die Maßnahme haben."],
+  },
+] as const;
+
 /** One-gap items whose missing words the learner could not work out (Sie ist
  * ___.), each given a visible cue: the word in brackets, an instruction that
  * names it, or options of which only one fits (2026-11-01, W33). Where the gap

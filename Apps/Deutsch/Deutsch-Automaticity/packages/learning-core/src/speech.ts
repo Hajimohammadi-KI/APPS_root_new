@@ -1,5 +1,12 @@
 import { normalizeText, tokenizeText } from "./text";
 import { alignAnswers } from "./automaticity/answer-alignment";
+import { pronunciationContrasts as contrasts } from "./pronunciation-coach";
+export {
+  pronunciationPracticePlan,
+  canKeepSpeechTake,
+  canCompareSpeechTakes,
+  type SpeechPracticeTake,
+} from "./pronunciation-coach";
 export { makeSpeechReviewDocument } from "./speech-review-document";
 export { describeAnswerEdits } from "./automaticity/answer-alignment";
 /** Legacy numeric accuracy is a placeholder on unverified evidence, never a grade. */
@@ -233,11 +240,18 @@ export function playLocalSpeechReference(
     readonly signal?: AbortSignal;
     readonly waitForVoicesMs?: number;
     readonly rate?: number;
+    readonly maxTextLength?: number;
+    readonly onEnd?: () => void;
   } = {},
 ): boolean {
+  const maxTextLength =
+    options.maxTextLength === undefined ? 500 : options.maxTextLength;
   if (
     !text.trim() ||
-    text.length > 500 ||
+    !Number.isInteger(maxTextLength) ||
+    maxTextLength < 1 ||
+    maxTextLength > 10000 ||
+    text.length > maxTextLength ||
     !environment ||
     options.signal?.aborted ||
     (options.rate !== undefined &&
@@ -271,7 +285,11 @@ export function playLocalSpeechReference(
       if (ownsPlayback) synthesis.cancel();
     };
     const owner = { release };
-    utterance.onend = release;
+    utterance.onend = () => {
+      const ownsPlayback = activeLocalReferences.get(synthesis) === owner;
+      release();
+      if (ownsPlayback && !options.signal?.aborted) options.onEnd?.();
+    };
     utterance.onerror = (event) => {
       const ownsPlayback = activeLocalReferences.get(synthesis) === owner;
       release();
@@ -355,30 +373,6 @@ export function playLocalSpeechReference(
   }
 }
 
-const contrasts = {
-  en: [
-    { words: ["thin", "tin"], phonemes: ["θɪn", "tɪn"] },
-    { words: ["think", "sink"], phonemes: ["θɪŋk", "sɪŋk"] },
-    { words: ["wet", "vet"], phonemes: ["wɛt", "vɛt"] },
-    { words: ["west", "vest"], phonemes: ["wɛst", "vɛst"] },
-    { words: ["ship", "sheep"], phonemes: ["ʃɪp", "ʃiːp"] },
-    { words: ["cat", "cut"], phonemes: ["kæt", "kʌt"] },
-    { words: ["full", "fool"], phonemes: ["fʊl", "fuːl"] },
-    { words: ["fan", "van"], phonemes: ["fæn", "væn"] },
-    { words: ["light", "right"], phonemes: ["laɪt", "raɪt"] },
-    { words: ["pat", "bat"], phonemes: ["pæt", "bæt"] },
-  ],
-  de: [
-    { words: ["schön", "schon"], phonemes: ["ʃøːn", "ʃoːn"] },
-    { words: ["fühlen", "fielen"], phonemes: ["ˈfyːlən", "ˈfiːlən"] },
-    { words: ["drücken", "drucken"], phonemes: ["ˈdʁʏkən", "ˈdʁʊkən"] },
-    { words: ["ich", "ach"], phonemes: ["ɪç", "ax"] },
-    { words: ["bieten", "bitten"], phonemes: ["ˈbiːtən", "ˈbɪtən"] },
-    { words: ["leben", "lieben"], phonemes: ["ˈleːbən", "ˈliːbən"] },
-    { words: ["füllen", "fallen"], phonemes: ["ˈfʏlən", "ˈfalən"] },
-    { words: ["müssen", "missen"], phonemes: ["ˈmʏsən", "ˈmɪsən"] },
-  ],
-} as const;
 /** A small reviewed pronunciation lexicon; no G2P guess for unknown words. */
 export function phoneticPractice(text: string, language: "en" | "de") {
   const words = new Set(

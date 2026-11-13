@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-
 import {
   additionalReceptiveSamples,
   checkReceptiveAnswer,
@@ -8,6 +7,60 @@ import {
 } from "./receptive-samples";
 
 describe("short reading and listening examples", () => {
+  test("advanced authored practice includes substantial reading, a distinct spoken script and three checks for each mode", () => {
+    for (const level of ["B2", "C1", "C2"] as const) {
+      const samples = getReceptiveSamples(level);
+      for (const sample of samples) {
+        expect(sample.passage.split(/\s+/u).length).toBeGreaterThanOrEqual(
+          level === "C1" ? 160 : 110,
+        );
+        expect(sample.passage.split(/\n\n/u).length).toBeGreaterThanOrEqual(3);
+        expect(sample.listeningPassage).toBeTruthy();
+        expect(sample.listeningPassage).not.toBe(sample.passage);
+        expect(sample.additionalChecks).toHaveLength(2);
+        expect(sample.listeningChecks).toHaveLength(3);
+        const readingChecks = [sample, ...(sample.additionalChecks ?? [])];
+        for (let index = 0; index < 3; index++) {
+          expect(sample.listeningChecks?.[index]?.question).not.toBe(
+            readingChecks[index]?.question,
+          );
+          expect(sample.listeningChecks?.[index]?.questionFa).not.toBe(
+            readingChecks[index]?.questionFa,
+          );
+        }
+        for (const question of [
+          sample,
+          ...(sample.additionalChecks ?? []),
+          ...(sample.listeningChecks ?? []),
+        ]) {
+          expect(new Set(question.options.map((row) => row.id)).size).toBe(3);
+          expect(
+            question.options.filter((row) => row.id === question.correctId),
+          ).toHaveLength(1);
+          for (const option of question.options)
+            expect(checkReceptiveAnswer(question, option.id)).toBe(
+              option.id === question.correctId ? "correct" : "try_again",
+            );
+          for (const suffix of ["Fa", "En", "De"] as const) {
+            expect(question[`hint${suffix}`].length).toBeGreaterThan(8);
+            expect(question[`explanation${suffix}`].length).toBeGreaterThan(8);
+          }
+        }
+      }
+    }
+  });
+  test("lower-level samples retain their original question and add an independent second check", () => {
+    for (const level of ["A1", "A2", "B1"] as const) {
+      for (const sample of getReceptiveSamples(level)) {
+        expect(sample.additionalChecks).toHaveLength(1);
+        expect(sample.additionalChecks?.[0]?.question).not.toBe(
+          sample.question,
+        );
+      }
+    }
+    expect(getReceptiveSamples("A1")[0]?.correctId).toBe("ten");
+    expect(getReceptiveSamples("A2")[0]?.correctId).toBe("bus");
+  });
   test("each level offers four distinct authored samples and C2 requires integrating sources", () => {
     for (const level of ["A1", "A2", "B1", "B2", "C1", "C2"] as const) {
       const samples = getReceptiveSamples(level);

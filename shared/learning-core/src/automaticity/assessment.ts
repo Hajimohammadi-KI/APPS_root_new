@@ -7,6 +7,7 @@ import {
 } from "./contracts";
 import type { PracticeTask } from "./curriculum";
 import { resolveRepresentativeTask } from "./representative-tasks";
+import { openWritingObservation } from "./writing-task-guidance";
 import { auditClosedTask } from "./curriculum-audit";
 import {
   c2OneSentenceNotice,
@@ -123,6 +124,12 @@ export function assessControlledTask(
       base.feedback = english
         ? "Saved for review. Check the requested pattern, who does what, and whether the meaning fits the situation. For speech, a reviewer must listen to the original recording; typed text cannot establish spoken accuracy."
         : "Zur Prüfung gespeichert. Prüfe das gefragte Muster, die Rollen und die Bedeutung im Kontext. Bei einer Sprechaufgabe muss eine prüfende Person die Originalaufnahme anhören; getippter Text belegt keine mündliche Richtigkeit.";
+      const observation = openWritingObservation(
+        task,
+        attempt.response.text,
+        attempt.language,
+      );
+      if (observation) base.feedback += ` ${observation}`;
       return base;
     }
     const value = normaliseAnswer(attempt.response.text, task);
@@ -161,14 +168,23 @@ export function assessControlledTask(
   if (task.answerPolicy !== "closed") {
     const c2 =
       task.answerPolicy === "open" ? c2TransferGuidance(task.id) : null;
-    const observation = c2
-      ? c2WrittenObservation(task.id, attempt.response.text, attempt.language)
-      : null;
+    const observation =
+      openWritingObservation(task, attempt.response.text, attempt.language) ??
+      (c2
+        ? c2WrittenObservation(
+            task.id,
+            attempt.response.text,
+            attempt.language,
+            { includeSpecificFacts: false },
+          )
+        : null);
     base.feedback += c2
       ? ` ${c2.target}${c2.twoVersions ? ` ${c2OneSentenceNotice(attempt.language, attempt.response.text)}` : ""}${observation ? ` ${observation}` : ""}`
-      : english
-        ? " Check whether your message answers the task and uses the requested pattern."
-        : " Prüfe, ob deine Antwort zur Aufgabe passt und das gefragte Muster verwendet.";
+      : observation
+        ? ` ${observation}`
+        : english
+          ? " Check whether your message answers the task and uses the requested pattern."
+          : " Prüfe, ob deine Antwort zur Aufgabe passt und das gefragte Muster verwendet.";
     return base;
   }
   if (auditClosedTask(task).some((issue) => issue.severity === "error")) {

@@ -11,6 +11,7 @@ const daily: DailyDashboard = {
   paused: false,
   streak: 0,
   dueReviews: 0,
+  receptiveNext: null,
   repairs: 0,
   percentage: 0,
   week: [{ date: "2026-10-03", weekday: 6, count: 0 }],

@@ -2,17 +2,24 @@ import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ConversationFollowupCard } from "./conversation-followup-card";
 
-test("the learner is told that four unscored local follow-ups are available", () => {
+test("the learner sees the selected topic and eight unscored simulated turns", () => {
   const html = renderToStaticMarkup(
     <ConversationFollowupCard
       language="en"
       voiceLocale="en-US"
       topicId="test"
+      level="C2"
+      topic="Reliable knowledge"
+      task="Compare independent sources and their limits."
       transcript="A response."
       ready
       supportLanguage="fa"
     />,
   );
-  expect(html).toContain("چهار سؤال پیگیری");
+  expect(html).toContain("هشت نوبت");
+  expect(html).toContain("نقش مقابل فرضی است");
+  expect(html).toContain("C2");
+  expect(html).toContain("Reliable knowledge");
+  expect(html).toContain("Compare independent sources and their limits.");
   expect(html).toContain("نمره ندارند");
 });

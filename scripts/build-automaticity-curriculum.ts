@@ -18,6 +18,7 @@ import { applyLearningCycles } from "./lib/learning-cycle-revisions";
 import { revisePromptClarity } from "./lib/prompt-clarity-revisions";
 import { reviseSingleGapTasks } from "./lib/single-gap-revisions";
 import { reviseC2Transfers } from "./lib/c2-transfer-revisions";
+import { reviseAcceptedAlternatives } from "./lib/accepted-alternative-revisions";
 
 const root = resolve(import.meta.dir, "..");
 const checkOnly = Bun.argv.includes("--check");
@@ -72,10 +73,12 @@ for (const [language, app] of [
     console.log(
       `${language}: decision #${row.issue} not applied: ${row.reason}`,
     );
-  const pack = reviseC2Transfers(
-    reviseSingleGapTasks(
-      revisePromptClarity(
-        applyLearningCycles(applyControlledErrorRevisions(applied.pack)),
+  const pack = reviseAcceptedAlternatives(
+    reviseC2Transfers(
+      reviseSingleGapTasks(
+        revisePromptClarity(
+          applyLearningCycles(applyControlledErrorRevisions(applied.pack)),
+        ),
       ),
     ),
   );

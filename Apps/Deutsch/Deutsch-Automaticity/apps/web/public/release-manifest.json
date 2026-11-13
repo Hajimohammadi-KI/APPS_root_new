@@ -1,11 +1,12 @@
 {
-  "publishedAt": "2026-11-13",
+  "publishedAt": "2026-11-13T17:01:24.654Z",
   "version": "20.9.13",
-  "webRelease": "2026.11.13.2",
+  "webRelease": "2026.11.13.3",
   "changes": [
-    "Extended C2 source-based reading and listening practice.",
-    "Saved receptive choices, scheduled review and question-bound conversation drafts.",
-    "Private original-audio packet for optional human review; no automatic pronunciation grade.",
-    "Clear activity labels and preserved learner history."
+    "Level-aware guided conversation A1-C2 with saved contextual drafts",
+    "Focused pronunciation coaching and original-take comparison without automatic grades",
+    "Task-bound free writing feedback and versioned valid alternatives",
+    "Expanded B2/C1 reading/listening and distinct German modalities",
+    "Home receptive-review integration and contextual vocabulary retrieval"
   ]
 }

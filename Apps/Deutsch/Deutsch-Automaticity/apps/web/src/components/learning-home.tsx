@@ -169,6 +169,10 @@ export function LearningHome({
 }) {
   const t = copy[language];
   const usable = daily !== null && daily.percentage !== null;
+  // مرور موعدرسیده به صف همان نسخه می‌رود؛ انتخاب گرامر در پیوند مستقل محفوظ است.
+  const receptive =
+    usable && !daily.paused && daily.repairs === 0 ? daily.receptiveNext : null;
+  const mainHref = receptive?.href ?? learningPath?.href ?? "/practice";
   // A learner with no saved practice has nothing to come "back" to; a wrong
   // "Welcome back" on the first visit reads as a bug, so greet them plainly.
   const firstVisit =
@@ -252,19 +256,28 @@ export function LearningHome({
           </p>
           <h2 id="lh-next-title">{t[priority]}</h2>
           <p>{reason}</p>
-          {learningPath ? (
+          {receptive ? (
+            <p data-learning-path-topic>
+              <strong>{receptive.title}</strong>
+            </p>
+          ) : learningPath ? (
             <p data-learning-path-topic>
               {learningPath.unit.title} · {learningPath.level}
             </p>
           ) : null}
-          <a
-            className="lh-primary"
-            data-learning-path-primary
-            href={learningPath?.href ?? "/practice"}
-          >
+          <a className="lh-primary" data-learning-path-primary href={mainHref}>
             {daily?.paused ? t.resume : t.cta}
             <ArrowRight aria-hidden="true" />
           </a>
+          {receptive && learningPath ? (
+            <p>
+              <a href={learningPath.href}>
+                {language === "en"
+                  ? "Continue my selected grammar practice"
+                  : "Gewählte Grammatikübung fortsetzen"}
+              </a>
+            </p>
+          ) : null}
           <p className="lh-local">
             <Check aria-hidden="true" />
             {t.local}
@@ -323,7 +336,12 @@ export function LearningHome({
               />
             ) : null}
           </a>
-          <a className="lh-metric" href="/practice">
+          <a
+            className="lh-metric"
+            href={
+              daily?.receptiveNext?.href ?? learningPath?.href ?? "/practice"
+            }
+          >
             <span className="lh-metric-label">
               {t.due}
               <CalendarDays aria-hidden="true" />

@@ -102,3 +102,191 @@ test("four follow-up turns avoid all earlier prompts without grading the text", 
     expect(new Set(questions).size).toBe(4);
   }
 });
+
+test("guided conversation changes with the selected level and topic", () => {
+  const response = "I enjoy learning because it helps me understand new ideas.";
+  const beginner = conversationFollowup("en", response, {
+    level: "A1",
+    topic: "Introducing yourself",
+    task: "Introduce yourself and ask your partner a question.",
+  });
+  const advanced = conversationFollowup("en", response, {
+    level: "C2",
+    topic: "What counts as reliable knowledge",
+    task: "Discuss the limits of evidence.",
+  });
+  expect(beginner?.prompt).not.toBe(advanced?.prompt);
+  expect(advanced?.prompt).toMatch(/premise|assumption|evidence/i);
+  expect(advanced?.goalFa).toBeTruthy();
+  const travel = conversationFollowup("en", response, {
+    level: "A1",
+    topic: "A trip",
+    task: "Ask about travel plans.",
+  });
+  expect(travel?.prompt).not.toBe(beginner?.prompt);
+});
+
+test("all twelve language-level paths provide eight distinct contextual turns and stop", () => {
+  for (const language of ["en", "de"] as const) {
+    for (const level of ["A1", "A2", "B1", "B2", "C1", "C2"] as const) {
+      const previousTurns: { prompt: string; answer: string }[] = [];
+      const response =
+        language === "en"
+          ? "For example, I learn with a friend."
+          : "Zum Beispiel lerne ich mit einer Freundin.";
+      for (let turn = 0; turn < 8; turn++) {
+        const result = conversationFollowup(language, response, {
+          level,
+          topic: "Learning",
+          task: "Talk about learning together.",
+          previousTurns,
+        });
+        expect(result).not.toBeNull();
+        expect(previousTurns.map((row) => row.prompt)).not.toContain(
+          result!.prompt,
+        );
+        expect(result!.prompt.length).toBeLessThanOrEqual(500);
+        expect(result!.goalFa).toBeTruthy();
+        previousTurns.push({ prompt: result!.prompt, answer: response });
+      }
+      expect(
+        conversationFollowup(language, response, { level, previousTurns }),
+      ).toBeNull();
+    }
+  }
+});
+
+test("guided replies react to disagreement, uncertainty, questions and the preceding exchange", () => {
+  const options = {
+    level: "C1",
+    topic: "Evidence",
+    task: "Compare sources.",
+  } as const;
+  const uncertain = conversationFollowup(
+    "en",
+    "I am not sure whether that is reliable.",
+    options,
+  );
+  const disagree = conversationFollowup(
+    "en",
+    "I disagree with this claim.",
+    options,
+  );
+  const reason = conversationFollowup(
+    "en",
+    "I prefer it because the source is independent.",
+    options,
+  );
+  const question = conversationFollowup("en", "What about you?", options);
+  expect(
+    new Set([
+      uncertain?.prompt,
+      disagree?.prompt,
+      reason?.prompt,
+      question?.prompt,
+    ]).size,
+  ).toBe(4);
+  expect(uncertain?.prompt).toMatch(/uncertain|uncertainty/i);
+  expect(disagree?.prompt).toMatch(/another|alternative|different/i);
+  expect(question?.prompt).toMatch(/role-play/i);
+  const next = conversationFollowup("en", "A specific answer.", {
+    ...options,
+    previousTurns: [{ prompt: reason!.prompt, answer: "I disagree." }],
+  });
+  expect(next?.reviewFa).toBeTruthy();
+  expect(next?.prompt).not.toBe(reason?.prompt);
+});
+
+test("guided conversation bounds inputs and never turns empty text into a response", () => {
+  expect(conversationFollowup("en", "?", { level: "C2" })).toBeNull();
+  expect(
+    conversationFollowup("en", "x".repeat(10001), { level: "C2" }),
+  ).toBeNull();
+  const result = conversationFollowup("en", "A response.", {
+    level: "C2",
+    topic: "x".repeat(2000),
+    task: "y".repeat(5000),
+  });
+  expect(result?.prompt.length).toBeLessThanOrEqual(500);
+  expect(result?.prompt).not.toContain("undefined");
+});
+
+test("guided questions get a simulated answer for names, place, work and study", () => {
+  const probes = {
+    en: [
+      ["What is your name?", "Alex"],
+      ["Where do you live?", "small town"],
+      ["What are you studying?", "languages"],
+      ["What do you do?", "small team"],
+      ["How do I get to the station?", "starting point"],
+    ],
+    de: [
+      ["Wie heißt du?", "Alex"],
+      ["Wo wohnst du?", "kleinen Stadt"],
+      ["Was studierst du?", "Sprachen"],
+      ["Was machst du beruflich?", "kleinen Team"],
+      ["Wie komme ich zum Bahnhof?", "Startpunkt"],
+    ],
+  } as const;
+  for (const language of ["en", "de"] as const) {
+    for (const [response, phrase] of probes[language]) {
+      expect(
+        conversationFollowup(language, response, {
+          level: "A1",
+          topic: "A conversation",
+        })?.prompt,
+      ).toContain(phrase);
+    }
+    for (const topic of [
+      "Travel",
+      "Learning",
+      "Technology",
+      "Evidence",
+      "Work",
+      "Health",
+      "Society",
+      "Everyday",
+    ]) {
+      const prompt = conversationFollowup(language, "A response.", {
+        level: "B2",
+        topic,
+      })?.prompt;
+      expect(prompt).toContain(topic);
+      expect(prompt?.length).toBeLessThanOrEqual(500);
+    }
+  }
+});
+
+test("German guided reactions also distinguish uncertainty, disagreement and reason", () => {
+  const options = { level: "C2", topic: "Quellen und Wissen" } as const;
+  const prompts = [
+    "Ich bin unsicher.",
+    "Ich widerspreche.",
+    "Das stimmt, weil die Quelle unabhängig ist.",
+    "Zum Beispiel gibt es zwei Quellen.",
+    "Und du?",
+    "Eine kurze Aussage.",
+  ].map((response) => conversationFollowup("de", response, options)?.prompt);
+  expect(new Set(prompts).size).toBe(6);
+  expect(prompts[0]).toContain("Unsicherheit");
+  expect(
+    conversationFollowup("de", "Eine Aussage.", { level: "Z9" }),
+  ).toBeNull();
+  const avoided = Array.from(
+    { length: 8 },
+    (_, count) =>
+      conversationFollowup("de", "Eine Aussage.", {
+        ...options,
+        previousTurns: Array.from({ length: count }, () => ({
+          prompt: "Earlier question",
+          answer: "Earlier answer",
+        })),
+      })!.prompt,
+  );
+  expect(
+    conversationFollowup("de", "Eine Aussage.", {
+      ...options,
+      avoidPrompts: avoided,
+    }),
+  ).toBeNull();
+});

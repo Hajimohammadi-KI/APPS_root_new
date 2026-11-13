@@ -3,10 +3,9 @@ import {
   extendedC2Samples,
   extendedReceptiveSamples,
 } from "./extended-receptive-samples";
+import { deepenReceptiveSample } from "./receptive-depth";
 
-export interface ReceptiveSample {
-  readonly level: CefrStufe;
-  readonly passage: string;
+export interface ReceptiveCheck {
   readonly question: string;
   readonly questionFa: string;
   readonly questionEn: string;
@@ -20,18 +19,30 @@ export interface ReceptiveSample {
   readonly explanationDe: string;
 }
 
+export interface ReceptiveSample extends ReceptiveCheck {
+  readonly level: CefrStufe;
+  readonly passage: string;
+  readonly listeningPassage?: string;
+  readonly additionalChecks?: readonly ReceptiveCheck[];
+  readonly listeningChecks?: readonly ReceptiveCheck[];
+}
+
 export function getReceptiveSamples(
   level: CefrStufe,
 ): readonly ReceptiveSample[] {
-  return level === "C2"
-    ? extendedC2Samples
-    : [
-        ...receptiveSamples.filter((sample) => sample.level === level),
-        ...additionalReceptiveSamples.filter(
-          (sample) => sample.level === level,
-        ),
-        ...extendedReceptiveSamples.filter((sample) => sample.level === level),
-      ];
+  const samples =
+    level === "C2"
+      ? extendedC2Samples
+      : [
+          ...receptiveSamples.filter((sample) => sample.level === level),
+          ...additionalReceptiveSamples.filter(
+            (sample) => sample.level === level,
+          ),
+          ...extendedReceptiveSamples.filter(
+            (sample) => sample.level === level,
+          ),
+        ];
+  return samples.map((sample, index) => deepenReceptiveSample(sample, index));
 }
 
 // These are short practice samples, not a calibrated level assessment.
@@ -377,7 +388,7 @@ export const additionalReceptiveSamples: readonly ReceptiveSample[] = [
 ];
 
 export function checkReceptiveAnswer(
-  sample: ReceptiveSample,
+  sample: Pick<ReceptiveCheck, "options" | "correctId">,
   selectedId: string,
 ): "unanswered" | "try_again" | "correct" {
   if (!sample.options.some((option) => option.id === selectedId)) {

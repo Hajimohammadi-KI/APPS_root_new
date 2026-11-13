@@ -1,0 +1,67 @@
+import { expect, test } from "bun:test";
+import { renderToStaticMarkup } from "react-dom/server";
+import { LearningHome } from "./learning-home";
+test("a due receptive question is counted and has a direct next action on home", () => {
+  const html = renderToStaticMarkup(
+    <LearningHome
+      language="de"
+      name="Learner"
+      level="A1"
+      ready
+      daily={{
+        responses: 0,
+        goal: 3,
+        paused: false,
+        streak: 0,
+        week: [],
+        dueReviews: 1,
+        repairs: 0,
+        percentage: 0,
+        receptiveNext: {
+          title: "A1 · Library",
+          href: "/progress#receptive-reviews",
+        },
+      }}
+    >
+      <p>Evidence</p>
+    </LearningHome>,
+  );
+  expect(html.match(/<a[^>]+class="lh-primary"[^>]+>/u)?.[0]).toContain(
+    'href="/progress#receptive-reviews"',
+  );
+  expect(html).toContain("A1 · Library");
+  expect(html.match(/<a class="lh-metric"[^>]+>/u)?.[0]).toContain(
+    'href="/progress#receptive-reviews"',
+  );
+});
+
+for (const priority of ["paused", "repair"])
+  test(`a receptive review does not displace ${priority}`, () => {
+    const html = renderToStaticMarkup(
+      <LearningHome
+        language="de"
+        name="Learner"
+        level="A1"
+        ready
+        daily={{
+          responses: 0,
+          goal: 3,
+          paused: priority === "paused",
+          streak: 0,
+          week: [],
+          dueReviews: 1,
+          repairs: priority === "repair" ? 1 : 0,
+          percentage: 0,
+          receptiveNext: {
+            title: "A1 · Library",
+            href: "/progress#receptive-reviews",
+          },
+        }}
+      >
+        <p>Evidence</p>
+      </LearningHome>,
+    );
+    expect(html.match(/<a[^>]+class="lh-primary"[^>]+>/u)?.[0]).toContain(
+      'href="/practice"',
+    );
+  });

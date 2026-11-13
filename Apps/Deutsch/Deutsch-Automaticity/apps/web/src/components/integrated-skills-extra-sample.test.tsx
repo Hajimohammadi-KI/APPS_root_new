@@ -20,6 +20,9 @@ test("four samples on one level have distinct labels and independent radio group
   const names = [...html.matchAll(/name="(receptive-[^"]+)"/gu)].map(
     (match) => match[1],
   );
-  expect(names).toHaveLength(12);
-  expect(new Set(names).size).toBe(4);
+  // Four samples × two modes × two questions, each with three authored options.
+  expect(names).toHaveLength(48);
+  expect(new Set(names).size).toBe(16);
+  for (const name of new Set(names))
+    expect(names.filter((value) => value === name)).toHaveLength(3);
 });

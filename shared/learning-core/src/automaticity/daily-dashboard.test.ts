@@ -17,9 +17,17 @@ const now = new Date(2026, 9, 3, 12).toISOString();
 test("home includes checked receptive reviews, keeps unchecked choices out, and stays language scoped", () => {
   const saved = store();
   const question = {
-    language: "en" as const, id: "reading:A1", revision: "one",
-    title: "A1 · Library opening", destination: "/integrated-skills?unit=a1-library&skill=reading",
-    prompt: "When does it open?", options: [{ id: "yes", label: "Ten" }, { id: "no", label: "Nine" }], correctId: "yes",
+    language: "en" as const,
+    id: "reading:A1",
+    revision: "one",
+    title: "A1 · Library opening",
+    destination: "/integrated-skills?unit=a1-library&skill=reading",
+    prompt: "When does it open?",
+    options: [
+      { id: "yes", label: "Ten" },
+      { id: "no", label: "Nine" },
+    ],
+    correctId: "yes",
   };
   const at = Date.parse(now);
   saveReceptiveChoice(saved, question, "no", at, false);

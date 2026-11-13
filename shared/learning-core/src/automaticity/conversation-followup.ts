@@ -1,12 +1,31 @@
+import {
+  guidedConversation,
+  type GuidedConversationOptions,
+} from "./guided-conversation";
+
+export type { GuidedConversationOptions } from "./guided-conversation";
+
 export type ConversationFollowupKind =
   "place" | "reason" | "question" | "detail";
+
+export interface ConversationFollowup {
+  readonly kind: ConversationFollowupKind;
+  readonly prompt: string;
+  readonly goal?: string;
+  readonly goalFa?: string;
+  readonly review?: string;
+  readonly reviewFa?: string;
+  readonly phase?: number;
+}
 
 /** پرسش محلی است، چیزی از پاسخ نقل نمی‌کند و ادعای درک معنایی یا نمره ندارد. */
 export function conversationFollowup(
   language: "en" | "de",
   response: string,
-  options: { avoidPrompt?: string; avoidPrompts?: readonly string[] } = {},
-): { kind: ConversationFollowupKind; prompt: string } | null {
+  options: GuidedConversationOptions = {},
+): ConversationFollowup | null {
+  if (options.level !== undefined)
+    return guidedConversation(language, response, options);
   const text = response.trim();
   if (!/\p{L}/u.test(text)) return null;
   const place =

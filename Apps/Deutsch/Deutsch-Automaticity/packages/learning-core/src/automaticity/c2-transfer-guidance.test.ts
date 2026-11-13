@@ -84,6 +84,22 @@ test("C2 comparison reports actual differences between two lines without grading
   ).toBeNull();
 });
 
+test("C2 fact observations are available in the Persian self-review without creating a grade", () => {
+  const en =
+    "en.c.080.transfer.0.writing.clarity-202611064.c2-transfer-20261112";
+  const text =
+    "Friendly: Our review showed that the original plan was successful!\nFormal: The policy review established the success of the original plan.";
+  expect(c2PersianSelfReview(en, text)).toContain("شکست خورده بود");
+  const de =
+    "de.c.138.transfer.0.writing.clarity-202611064.c2-transfer-20261112";
+  expect(c2PersianSelfReview(de, "Beide Studien waren erfolgreich.")).toContain(
+    "شکست مطالعهٔ دوم",
+  );
+  expect(
+    c2WrittenObservation(en.replace(".c2-transfer-20261112", ""), text, "fa"),
+  ).toBeNull();
+});
+
 test("a narrow C2 fact contradiction is flagged only for an unqualified direct assertion", () => {
   const id =
     "de.c.137.transfer.0.writing.clarity-202611064.c2-transfer-20261112";

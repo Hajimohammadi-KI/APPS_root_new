@@ -1,6 +1,7 @@
 import type { CefrLevel } from "./types";
 import { supplementalSkillTexts } from "./integrated-supplemental-texts";
 import { advancedReceptive } from "./advanced-receptive";
+import { levelReceptive } from "./level-receptive";
 
 export const INTEGRATED_SKILLS = [
   "listening",
@@ -1642,6 +1643,15 @@ const completeLevels: readonly IntegratedSkillsLevel[] = levels.map(
         ),
       ),
     ].map((unit) => {
+      const levelMaterial = levelReceptive[unit.id];
+      if (levelMaterial)
+        return {
+          ...unit,
+          contentRevision: "content-20261113c",
+          readingText: levelMaterial.reading,
+          listeningText: levelMaterial.listening,
+          model: levelMaterial.listening,
+        };
       const advanced = advancedReceptive[unit.id];
       return advanced
         ? {

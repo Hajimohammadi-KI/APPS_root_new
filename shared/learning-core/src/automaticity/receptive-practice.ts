@@ -23,6 +23,21 @@ const key = (language: Language) =>
   `automaticity:v1:${language}:receptive-practice`;
 const identity = (q: ReceptiveQuestion) =>
   JSON.stringify([q.id, q.revision, q.prompt, q.options, q.correctId]);
+export const receptiveQuestionIdentity = identity;
+
+export function loadReceptiveRecords(
+  access: () => Store,
+  language: Language,
+): { available: boolean; records: ReceptivePractice[] } {
+  try {
+    const records = parse(access().getItem(key(language)), language);
+    return records
+      ? { available: true, records }
+      : { available: false, records: [] };
+  } catch {
+    return { available: false, records: [] };
+  }
+}
 
 function validQuestion(value: unknown): value is ReceptiveQuestion {
   if (!value || typeof value !== "object") return false;

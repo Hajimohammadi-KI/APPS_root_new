@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   readReceptivePractice,
+  loadReceptiveRecords,
+  receptiveQuestionIdentity,
   receptiveOutcome,
   saveReceptiveChoice,
   type ReceptiveQuestion,
@@ -21,7 +23,19 @@ export function useReceptivePractice(definition: ReceptiveQuestion) {
   const [attempts, setAttempts] = useState(0);
   const [saveError, setSaveError] = useState(false);
   useEffect(() => {
-    const record = readReceptivePractice(window.localStorage, question);
+    const snapshot = loadReceptiveRecords(
+      () => window.localStorage,
+      question.language,
+    );
+    if (!snapshot.available) {
+      setSaveError(true);
+      return;
+    }
+    const record = snapshot.records.find(
+      (r) =>
+        receptiveQuestionIdentity(r.question) ===
+        receptiveQuestionIdentity(question),
+    );
     setSelected(record?.selectedId ?? "");
     const last = record?.attempts.at(-1);
     setResult(

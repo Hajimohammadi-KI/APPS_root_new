@@ -89,7 +89,7 @@ export function ConversationFollowupCard({
     setQuestions((current) =>
       current[0]?.context === followupContext(transcript, []) ? current : [],
     );
-  }, [transcript, language, topicId]);
+  }, [transcript]);
   const fa = (supportLanguage ?? support) === "fa";
   const label = (farsi: string, english: string, german: string) =>
     fa ? farsi : language === "en" ? english : german;

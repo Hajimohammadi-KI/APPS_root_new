@@ -199,14 +199,18 @@ export function IntegratedReceptiveSample({
               ? practice.dueAt <= Date.now()
                 ? "این سؤال آمادهٔ مرور است؛ بخش مرور خواندن و شنیدن را باز کن."
                 : `مرور بعدی: ${new Date(practice.dueAt).toLocaleDateString("fa-IR")}`
-              : `Next review: ${new Date(practice.dueAt).toLocaleDateString("en-GB")}`}
+              : language === "de"
+                ? `Nächste Wiederholung: ${new Date(practice.dueAt).toLocaleDateString("de-DE")}`
+                : `Next review: ${new Date(practice.dueAt).toLocaleDateString("en-GB")}`}
           </p>
         )}
         {practice.saveError && (
           <p role="alert">
             {language === "fa"
               ? "ذخیره انجام نشد. پیش از خروج، پاسخ را کپی کن و این صفحه را باز نگه دار."
-              : "This choice could not be saved. Copy it before leaving this page."}
+              : language === "de"
+                ? "Die Auswahl konnte nicht gespeichert werden. Kopiere sie vor dem Verlassen dieser Seite."
+                : "This choice could not be saved. Copy it before leaving this page."}
           </p>
         )}
       </div>

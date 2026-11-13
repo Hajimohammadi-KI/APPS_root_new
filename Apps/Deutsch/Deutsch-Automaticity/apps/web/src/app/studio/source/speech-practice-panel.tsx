@@ -1,4 +1,5 @@
 "use client";
+import { HumanSpeechReview } from "./human-speech-review";
 import { discourseFeedback } from "@automaticity/learning-core/discourse";
 import {
   readSupportLanguage,
@@ -378,6 +379,14 @@ export function SpeechPracticePanel({
             </ul>
           </div>
         )}
+        <HumanSpeechReview
+          key={audioUrl ?? "empty"}
+          audioUrl={audioUrl}
+          intendedWords={target}
+          language={language}
+          supportLanguage={support ?? language}
+          disabled={recordingBusy}
+        />
       </div>
     </section>
   );

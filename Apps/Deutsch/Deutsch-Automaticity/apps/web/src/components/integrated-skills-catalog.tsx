@@ -9,6 +9,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { IntegratedSkillsPathCards } from "./integrated-skills-path-cards";
+import { ReceptiveReviewSummary } from "./receptive-review-summary";
 
 type LevelId = (typeof cefrCurriculum)[number]["stufe"];
 type SkillId = (typeof FERTIGKEITEN)[number];
@@ -33,6 +34,13 @@ export function IntegratedSkillsCatalog() {
     ...FERTIGKEITEN,
   ]);
   const [language, setLanguage] = useState<SupportLanguage>("de");
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("level");
+    if (requested && ALL_LEVELS.includes(requested as LevelId)) {
+      setVisibleLevels([requested as LevelId]);
+      setPendingLevels([requested as LevelId]);
+    }
+  }, []);
   useEffect(() => {
     const refresh = () => setLanguage(readSupportLanguage("de"));
     refresh();
@@ -70,6 +78,7 @@ export function IntegratedSkillsCatalog() {
 
   return (
     <div className="space-y-4">
+      <ReceptiveReviewSummary language="de" />
       {/* This compact multi-select replaces the always-expanded catalogue so
           learners can choose several levels and skills without scrolling past
           unrelated content. Apply keeps tentative checkbox changes reversible. */}

@@ -7,7 +7,13 @@ test("an authored detail check exposes its question and three labelled choices",
   const check = supplementalDetailChecks["a1-family"]?.listening;
   if (!check) throw new Error("A1 listening check is missing");
   const html = renderToStaticMarkup(
-    <IntegratedDetailCheckCard check={check} />,
+    <IntegratedDetailCheckCard
+      check={check}
+      unitId="a1-family"
+      skill="listening"
+      revision="test material"
+      title="Family"
+    />,
   );
   expect(html).toContain(check.question);
   expect(html).toContain("This checks one detail, not your language level");

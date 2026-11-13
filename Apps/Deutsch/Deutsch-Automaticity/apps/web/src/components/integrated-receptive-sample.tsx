@@ -1,15 +1,16 @@
 "use client";
 
-import { checkReceptiveAnswer, type ReceptiveSample } from "@grammar/content";
+import { type ReceptiveSample } from "@grammar/content";
 import type { SupportLanguage } from "@automaticity/learning-core/automaticity";
 import { useId, useState } from "react";
+import { useReceptivePractice } from "./use-receptive-practice";
 
 const copy = {
   fa: {
     title: "نمونهٔ خواندن و شنیدن",
     secondTitle: "نمونهٔ دوم خواندن و شنیدن",
     scope:
-      "فقط همین سؤال بررسی می‌شود. پاسخ در این کارت موقت است و این نتیجه سطح زبان را تعیین نمی‌کند.",
+      "فقط همین سؤال بررسی می‌شود. انتخاب و سابقهٔ بررسی روی دستگاه ذخیره می‌شوند و نتیجه سطح زبان را تعیین نمی‌کند.",
     listen: "شنیدن با صدای محلی دستگاه",
     show: "نمایش متن برای خواندن",
     check: "بررسی پاسخ",
@@ -22,7 +23,7 @@ const copy = {
     title: "Reading and listening sample",
     secondTitle: "Second reading and listening sample",
     scope:
-      "Only this question is checked. The response is temporary and does not establish your language level.",
+      "Only this question is checked. Choices and checked attempts are saved on this device; they do not establish your language level.",
     listen: "Listen with a local device voice",
     show: "Show the text for reading",
     check: "Check answer",
@@ -36,7 +37,7 @@ const copy = {
     title: "Lese- und Hörbeispiel",
     secondTitle: "Zweites Lese- und Hörbeispiel",
     scope:
-      "Nur diese Frage wird geprüft. Die Antwort ist vorübergehend und bestimmt kein Sprachniveau.",
+      "Nur diese Frage wird geprüft. Auswahl und Prüfversuche bleiben auf diesem Gerät und bestimmen kein Sprachniveau.",
     listen: "Mit lokaler Gerätestimme hören",
     show: "Text zum Lesen anzeigen",
     check: "Antwort prüfen",
@@ -58,10 +59,17 @@ export function IntegratedReceptiveSample({
   ordinal?: 1 | 2;
 }>) {
   const groupName = `receptive-${sample.level}-${useId()}`;
-  const [selected, setSelected] = useState("");
-  const [result, setResult] = useState<ReturnType<
-    typeof checkReceptiveAnswer
-  > | null>(null);
+  const practice = useReceptivePractice({
+    language: "de",
+    id: `${sample.level}:${ordinal}`,
+    revision: sample.passage,
+    title: `${sample.level} · ${ordinal}`,
+    destination: `/fertigkeiten?level=${sample.level}`,
+    prompt: sample.question,
+    options: sample.options,
+    correctId: sample.correctId,
+  });
+  const { selected, result } = practice;
   const [audioMessage, setAudioMessage] = useState("");
   const ui = copy[language];
 
@@ -147,10 +155,7 @@ export function IntegratedReceptiveSample({
               <input
                 checked={selected === option.id}
                 name={groupName}
-                onChange={() => {
-                  setSelected(option.id);
-                  setResult(null);
-                }}
+                onChange={() => practice.select(option.id)}
                 type="radio"
                 value={option.id}
               />
@@ -160,7 +165,7 @@ export function IntegratedReceptiveSample({
         </fieldset>
         <button
           className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground"
-          onClick={() => setResult(checkReceptiveAnswer(sample, selected))}
+          onClick={practice.check}
           type="button"
         >
           {ui.check}
@@ -184,6 +189,22 @@ export function IntegratedReceptiveSample({
             {result === "try_again" ? <p className="mt-2">{hint}</p> : null}
           </div>
         ) : null}
+        {practice.dueAt !== null && (
+          <p>
+            {language === "fa"
+              ? practice.dueAt <= Date.now()
+                ? "این سؤال آمادهٔ مرور است؛ بخش مرور خواندن و شنیدن را باز کن."
+                : `مرور بعدی: ${new Date(practice.dueAt).toLocaleDateString("fa-IR")}`
+              : `Next review: ${new Date(practice.dueAt).toLocaleDateString("en-GB")}`}
+          </p>
+        )}
+        {practice.saveError && (
+          <p role="alert">
+            {language === "fa"
+              ? "ذخیره انجام نشد. پیش از خروج، پاسخ را کپی کن و این صفحه را باز نگه دار."
+              : "This choice could not be saved. Copy it before leaving this page."}
+          </p>
+        )}
       </div>
     </details>
   );

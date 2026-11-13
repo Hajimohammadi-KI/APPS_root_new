@@ -18,6 +18,7 @@ import {
   INTEGRATED_SKILLS,
   buildAutomaticitySteps,
   getIntegratedSkillsLevel,
+  integratedSkillsLevels,
   supplementalDetailChecks,
   type CefrLevel,
   type IntegratedSkill,
@@ -44,6 +45,7 @@ import { skillMeta } from "./integrated-skills/display-meta";
 import { defaultIntegratedSupport } from "./integrated-support";
 import { IntegratedDetailCheckCard } from "./integrated-detail-check";
 import { previousIntegratedResponses } from "./integrated-history";
+import { ReceptiveReviewSummary } from "@/features/components/receptive-review-summary";
 
 type SpeechRecognitionResultLike = {
   isFinal: boolean;
@@ -123,6 +125,29 @@ export function IntegratedSkillsScreen({
   navigate: (screen: string, params?: Record<string, string | null>) => void;
 }) {
   const { state, hydrated, mutate } = useAppStore();
+  const reviewLinkApplied = React.useRef(false);
+  React.useEffect(() => {
+    if (!hydrated || reviewLinkApplied.current) return;
+    reviewLinkApplied.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const unitId = params.get("unit");
+    const requestedSkill = params.get("skill");
+    const target = integratedSkillsLevels.find((level) =>
+      level.units.some((unit) => unit.id === unitId),
+    );
+    if (
+      !target ||
+      !unitId ||
+      (requestedSkill !== "reading" && requestedSkill !== "listening")
+    )
+      return;
+    mutate((draft) => {
+      draft.integratedSkills.activeLevel = target.cefr;
+      draft.integratedSkills.activeUnitId = unitId;
+      draft.integratedSkills.activeSkill = requestedSkill;
+      draft.integratedSkills.activeStep = 0;
+    });
+  }, [hydrated, mutate]);
   const progressState = state.integratedSkills;
   const level = getIntegratedSkillsLevel(progressState.activeLevel);
   const unit =
@@ -509,6 +534,7 @@ export function IntegratedSkillsScreen({
         chooseUnit={chooseUnit}
         chooseSkill={chooseSkill}
       />
+      <ReceptiveReviewSummary language="en" />
 
       <Card
         className="overflow-hidden border-2 border-worksheet-line!"
@@ -690,6 +716,10 @@ export function IntegratedSkillsScreen({
                 <IntegratedDetailCheckCard
                   key={`${unit.id}:${skill}`}
                   check={detailCheck}
+                  unitId={unit.id}
+                  title={`${level.cefr} · ${unit.title} · ${skill}`}
+                  skill={skill}
+                  revision={material}
                 />
               ) : null}
             </section>

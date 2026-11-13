@@ -1,5 +1,6 @@
 "use client";
 import { AutomaticityEvidenceSummary } from "./automaticity-evidence-summary";
+import { ReceptiveReviewSummary } from "@/components/receptive-review-summary";
 
 import {
   AlertTriangle,
@@ -225,6 +226,7 @@ export function ProgressEvidence() {
       <ProgressIntro />
 
       <AutomaticityEvidenceSummary />
+      <ReceptiveReviewSummary language="de" />
       <LearningAccordion
         eyebrow="Persönlicher Lernstand"
         group="progress-evidence"

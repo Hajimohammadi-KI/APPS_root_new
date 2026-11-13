@@ -1,6 +1,7 @@
 "use client";
 import { PersianRouteHelp } from "@/components/persian-route-help";
 import { AutomaticityEvidenceSummary } from "./components/automaticity-evidence-summary";
+import { ReceptiveReviewSummary } from "./components/receptive-review-summary";
 
 import * as React from "react";
 import {
@@ -169,6 +170,7 @@ function ProgressScreen() {
         </p>
       </header>
       <AutomaticityEvidenceSummary />
+      <ReceptiveReviewSummary language="en" />
       <Disclosure summary="Additional practice & earlier learning tools">
         <AutomaticityScreen />
       </Disclosure>

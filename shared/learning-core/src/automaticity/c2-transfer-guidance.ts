@@ -280,6 +280,9 @@ export function c2WrittenObservation(
   const [first, second] = lines as [string, string];
   const reversedOrder =
     taskId.startsWith("en.c.079.") &&
+    !/\b(?:if|unless|false|incorrect|wrong|not|never|hypothetical|suppose)\b|[“”"]/iu.test(
+      text,
+    ) &&
     lines.some((line) =>
       [
         /^(?:the\s+)?researcher\s+met\s+(?:the\s+)?supervisor\s+before\s+(?:the\s+)?(?:researcher|supervisor)\s+(?:had\s+)?approved\s+(?:the\s+)?report[.!]?$/iu,

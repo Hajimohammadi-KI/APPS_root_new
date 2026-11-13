@@ -256,13 +256,18 @@ test("C2 quantity feedback recognises none of five without mistaking a correctio
 });
 
 test("C2 chronology abstains when a different line rejects or qualifies the statement", () => {
-  const id = "en.c.079.transfer.0.writing.clarity-202611064.c2-transfer-20261112";
-  const statement = "The report was approved by the researcher after the meeting.";
+  const id =
+    "en.c.079.transfer.0.writing.clarity-202611064.c2-transfer-20261112";
+  const statement =
+    "The report was approved by the researcher after the meeting.";
   for (const text of [
     `${statement}\nThat statement is false.`,
     `If the following were true, the chronology would change:\n${statement}`,
     `This is an incorrect version:\n${statement}`,
-  ]) expect(c2WrittenObservation(id, text, "fa")).not.toContain("ملاقات پیش از تأیید گزارش");
+  ])
+    expect(c2WrittenObservation(id, text, "fa")).not.toContain(
+      "ملاقات پیش از تأیید گزارش",
+    );
 });
 
 test("Persian C2 self-review names the two versions without claiming a score", () => {

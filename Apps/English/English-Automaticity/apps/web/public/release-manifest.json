@@ -3,7 +3,7 @@
   "version": "27.4.16",
   "webRelease": "2026.11.13.4",
   "changes": [
-    "Human recordings with two voices per level and listening checks",
+    "Human recordings with two recordings per level and listening checks",
     "Temporary pronunciation recording and first/new take comparison",
     "Separate free-writing revision workspace with task-bound evidence",
     "Preserved original answers, explicit choices and existing review history"

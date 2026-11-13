@@ -282,8 +282,8 @@ export function mountHumanSpeechPractice(
         "p",
         label(
           "در هر سطح یک نمونهٔ کوتاه با دو اجرای انسانی و سؤال‌های تألیفی وجود دارد. هدف‌ها متناسب با سطح‌اند؛ این نمونه‌ها به‌تنهایی یک دوره یا آزمون تعیین سطح نیستند.",
-          "Each level has one short sample read by two human speakers with authored questions. Goals vary by level; these samples alone are not a full course or a placement test.",
-          "Jedes Niveau bietet eine kurze, von zwei Menschen gelesene Aufnahme mit erstellten Fragen. Die Ziele variieren; diese Beispiele allein sind kein vollständiger Kurs oder Einstufungstest.",
+          "Each level has one short sample with two human recordings and authored questions. Goals vary by level; these samples alone are not a full course or a placement test.",
+          "Jedes Niveau bietet einen kurzen Text mit zwei menschlichen Aufnahmen und erstellten Fragen. Die Ziele variieren; diese Beispiele allein sind kein vollständiger Kurs oder Einstufungstest.",
         ),
       ),
     );

@@ -554,7 +554,7 @@ export function IntegratedSkillsScreen({
               </CardDescription>
             </div>
             <Badge className="bg-white text-worksheet-teal!">
-              {pathProgress}% path
+              {pathProgress}% stages recorded
             </Badge>
           </div>
           <Progress
@@ -727,7 +727,7 @@ export function IntegratedSkillsScreen({
             </section>
 
             <section className="rounded-2xl border border-worksheet-line! bg-white p-5">
-              <h3 className="text-base font-black">Your evidence</h3>
+              <h3 className="text-base font-black">Your response</h3>
               <p className="mt-2 text-base leading-7 text-slate-700">
                 {step.responsePrompt}
               </p>

@@ -11,6 +11,7 @@ export * from "./daily-plan";
 export * from "./daily-dashboard";
 export * from "./persian-task-guide";
 export * from "./conversation-followup";
+export * from "./conversation-followup-store";
 export * from "./persian-route-guide";
 export * from "./support-language";
 export * from "./app-usage-guide";

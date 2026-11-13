@@ -3,14 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import {
   conversationFollowup,
+  followupContext,
+  readFollowupDraft,
+  saveFollowupDraft,
+  listFollowupDrafts,
+  type FollowupDraft,
   readSupportLanguage,
   type SupportLanguage,
 } from "@automaticity/learning-core/automaticity";
 import { playLocalSpeechReference } from "@automaticity/learning-core/speech";
-import {
-  readConversationDraft,
-  saveConversationDraft,
-} from "./conversation-draft";
+import { readConversationDraft } from "./conversation-draft";
 
 type Language = "en" | "de";
 type Turn = 0 | 1 | 2 | 3;
@@ -34,13 +36,11 @@ export function ConversationFollowupCard({
   supportLanguage?: SupportLanguage;
 }>) {
   const [support, setSupport] = useState<SupportLanguage | null>(null);
-  const [questions, setQuestions] = useState<string[]>([]);
-  const [answers, setAnswers] = useState<[string, string, string, string]>([
-    "",
-    "",
-    "",
-    "",
-  ]);
+  const [questions, setQuestions] = useState<
+    Pick<FollowupDraft, "context" | "prompt" | "answer">[]
+  >([]);
+  const [history, setHistory] = useState<FollowupDraft[]>([]);
+  const [legacy, setLegacy] = useState<string[]>([]);
   const [saveError, setSaveError] = useState(false);
   const [voiceError, setVoiceError] = useState(false);
   const voiceRun = useRef(0);
@@ -70,12 +70,13 @@ export function ConversationFollowupCard({
           draftTopic(topicId, turn),
           window.localStorage,
         )?.transcript ?? "";
-      setAnswers([
+      setLegacy([
         savedAnswer(1),
         savedAnswer(2),
         savedAnswer(3),
         savedAnswer(4),
       ]);
+      setHistory(listFollowupDrafts(window.localStorage, language, topicId));
     } catch {
       setSaveError(true);
     }
@@ -84,25 +85,31 @@ export function ConversationFollowupCard({
       window.removeEventListener("automaticity:support-language", refresh);
     };
   }, [language, topicId]);
+  useEffect(() => {
+    setQuestions((current) =>
+      current[0]?.context === followupContext(transcript, []) ? current : [],
+    );
+  }, [transcript, language, topicId]);
   const fa = (supportLanguage ?? support) === "fa";
   const label = (farsi: string, english: string, german: string) =>
     fa ? farsi : language === "en" ? english : german;
   function save(turn: Turn, value: string) {
-    setAnswers((previous) => {
-      const next: [string, string, string, string] = [...previous];
-      next[turn] = value;
-      return next;
-    });
+    const question = questions[turn];
+    if (!question) return;
+    setQuestions([...questions.slice(0, turn), { ...question, answer: value }]);
     try {
       setSaveError(
-        !saveConversationDraft(
-          language,
-          draftTopic(topicId, turn + 1),
-          value,
-          false,
+        !saveFollowupDraft(
           window.localStorage,
+          language,
+          topicId,
+          question.context,
+          question.prompt,
+          value,
+          Date.now(),
         ),
       );
+      setHistory(listFollowupDrafts(window.localStorage, language, topicId));
     } catch {
       setSaveError(true);
     }
@@ -111,16 +118,26 @@ export function ConversationFollowupCard({
     const next = conversationFollowup(
       language,
       response,
-      turn > 0 ? { avoidPrompts: questions.slice(0, turn) } : undefined,
+      turn > 0
+        ? { avoidPrompts: questions.slice(0, turn).map((q) => q.prompt) }
+        : undefined,
     );
     if (!next) return;
-    setQuestions((previous) =>
-      turn === 0
-        ? [next.prompt]
-        : previous.length >= turn
-          ? [...previous.slice(0, turn), next.prompt]
-          : previous,
-    );
+    const previous = questions.slice(0, turn);
+    if (previous.length !== turn) return;
+    const context = followupContext(transcript, previous);
+    try {
+      const answer = readFollowupDraft(
+        window.localStorage,
+        language,
+        topicId,
+        context,
+        next.prompt,
+      );
+      setQuestions([...previous, { context, prompt: next.prompt, answer }]);
+    } catch {
+      setSaveError(true);
+    }
   }
   function listen(question: string) {
     if (!ready) return;
@@ -171,12 +188,12 @@ export function ConversationFollowupCard({
         return (
           <div key={id}>
             <p lang={language} dir="ltr">
-              {question}
+              {question.prompt}
             </p>
             <button
               type="button"
               disabled={!ready}
-              onClick={() => listen(question)}
+              onClick={() => listen(question.prompt)}
             >
               {label(
                 `شنیدن پرسش پیگیری ${turn + 1}`,
@@ -195,7 +212,7 @@ export function ConversationFollowupCard({
               id={id}
               lang={language}
               dir="ltr"
-              value={answers[turn]}
+              value={question.answer}
               rows={3}
               onChange={(event) => save(turn, event.target.value)}
             />
@@ -203,9 +220,9 @@ export function ConversationFollowupCard({
               <button
                 type="button"
                 disabled={
-                  !ready || !conversationFollowup(language, answers[turn])
+                  !ready || !conversationFollowup(language, question.answer)
                 }
-                onClick={() => ask(answers[turn], (turn + 1) as Turn)}
+                onClick={() => ask(question.answer, (turn + 1) as Turn)}
               >
                 {label(
                   ["پرسش دوم", "پرسش سوم", "پرسش چهارم"][turn]!,
@@ -223,6 +240,75 @@ export function ConversationFollowupCard({
           </div>
         );
       })}
+      {history.some(
+        (entry) =>
+          entry.answer &&
+          !questions.some(
+            (q) => q.context === entry.context && q.prompt === entry.prompt,
+          ),
+      ) && (
+        <details className="followup-history">
+          <summary>
+            {label(
+              "پاسخ‌های قبلی همراه با سؤال خودشان",
+              "Earlier answers with their questions",
+              "Frühere Antworten mit ihren Fragen",
+            )}
+          </summary>
+          <p>
+            {label(
+              "با تغییر پاسخ قبلی یا موضوع، پرسش تازه پیش‌نویس جدا دارد. پاسخ‌های قبلی اینجا حفظ شده‌اند.",
+              "Changed context opens a separate draft. Earlier answers stay here.",
+              "Ein geänderter Kontext erhält einen eigenen Entwurf. Frühere Antworten bleiben hier.",
+            )}
+          </p>
+          {history
+            .filter(
+              (entry) =>
+                entry.answer &&
+                !questions.some(
+                  (q) =>
+                    q.context === entry.context && q.prompt === entry.prompt,
+                ),
+            )
+            .map((entry) => (
+              <blockquote
+                key={JSON.stringify([entry.context, entry.prompt])}
+                lang={language}
+                dir="ltr"
+              >
+                <p>{entry.prompt}</p>
+                <p>{entry.answer}</p>
+              </blockquote>
+            ))}
+        </details>
+      )}
+      {legacy.some(Boolean) && (
+        <details>
+          <summary>
+            {label(
+              "پیش‌نویس‌های قدیمی بدون سؤال ذخیره‌شده",
+              "Earlier drafts without a saved question",
+              "Ältere Entwürfe ohne gespeicherte Frage",
+            )}
+          </summary>
+          <p>
+            {label(
+              "این متن‌ها از نسخهٔ قبلی حفظ شده‌اند؛ سؤال آن‌ها ثبت نشده و به سؤال تازه نسبت داده نمی‌شوند.",
+              "These drafts are preserved from the previous version. Their questions were not saved, so they are not attached to a new question.",
+              "Diese Entwürfe bleiben erhalten. Ihre Fragen wurden nicht gespeichert; sie werden keiner neuen Frage zugeordnet.",
+            )}
+          </p>
+          {legacy.map(
+            (answer, index) =>
+              answer && (
+                <p key={index} lang={language} dir="ltr">
+                  {answer}
+                </p>
+              ),
+          )}
+        </details>
+      )}
       {voiceError && (
         <p role="status">
           {label(

@@ -353,7 +353,7 @@ export function vocabularyQuestion(
   return {
     language: entry.language,
     id: `vocabulary:${sourceId}:${entry.word}`,
-    revision: JSON.stringify([entry, support]),
+    revision: `${entry.collocation}\n${entry.example}`,
     title: `${support === "fa" ? "واژگان" : entry.language === "en" ? "Vocabulary" : "Wortschatz"} · ${entry.word}`,
     destination,
     prompt:

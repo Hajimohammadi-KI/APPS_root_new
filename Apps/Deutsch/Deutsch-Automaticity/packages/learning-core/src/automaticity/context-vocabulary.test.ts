@@ -17,6 +17,7 @@ test("a lesson word leads to a contextual meaning check and keeps incorrect mean
   );
   expect(q.id).toContain("vocabulary");
   expect(q.prompt).toContain(entry.collocation);
+  expect(q.revision).toBe(`${entry.collocation}\n${entry.example}`);
   for (const option of q.options)
     expect(receptiveOutcome(q, option.id)).toBe(
       option.id === q.correctId ? "correct" : "try_again",

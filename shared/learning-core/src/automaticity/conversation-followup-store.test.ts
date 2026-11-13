@@ -76,7 +76,6 @@ test("failed storage and unreadable journals are reported without rewriting exis
     saveFollowupDraft(store, "en", "intro", "context", "prompt", "edited", 2),
   ).toBe(false);
   expect(store.values.get(key)).toBe("unreadable original");
-  expect(listFollowupDrafts(store, "en", "intro")).toEqual([]);
   expect(
     saveFollowupDraft(
       {
@@ -93,4 +92,11 @@ test("failed storage and unreadable journals are reported without rewriting exis
       1,
     ),
   ).toBe(false);
+});
+
+test("unsaved later answers stay recoverable on the current page after context changes", () => {
+  const store = { getItem: () => null, setItem: () => { throw Error("quota"); } };
+  expect(saveFollowupDraft(store, "en", "intro", "earlier-context", "Later question?", "My unsaved later answer", 1)).toBe(false);
+  expect(saveFollowupDraft(store, "en", "intro", "changed-context", "New question?", "Changed earlier answer", 2)).toBe(false);
+  expect(listFollowupDrafts(store, "en", "intro").map((entry) => entry.answer)).toEqual(["Changed earlier answer", "My unsaved later answer"]);
 });

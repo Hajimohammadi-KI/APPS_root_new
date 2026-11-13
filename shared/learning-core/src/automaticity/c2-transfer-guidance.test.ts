@@ -203,6 +203,42 @@ test("the optional teacher handoff contains only the selected C2 task, response 
   expect(makeC2TeacherReview(task, "   ")).toBeNull();
 });
 
+test("C2 temporal feedback recognises direct passive reversals and keeps correct or qualified statements unjudged", () => {
+  const id = "en.c.079.transfer.0.writing.clarity-202611064.c2-transfer-20261112";
+  for (const first of [
+    "The report was approved by the researcher after the meeting.",
+    "After the meeting, the supervisor approved the report.",
+    "The researcher approved the report after meeting the supervisor.",
+  ]) {
+    expect(c2WrittenObservation(id, `${first}\nThe supervisor approved the report before the meeting.`, "fa")).toContain("ملاقات پیش از تأیید گزارش");
+  }
+  for (const first of [
+    "The report was approved by the researcher before the meeting.",
+    "It is false that the report was approved by the researcher after the meeting.",
+    "If the report was approved after the meeting, the chronology would change.",
+    '“The report was approved by the researcher after the meeting.” is incorrect.',
+    "The report was not approved by the researcher after the meeting.",
+  ]) {
+    expect(c2WrittenObservation(id, `${first}\nThe supervisor approved the report before the meeting.`, "fa")).not.toContain("ملاقات پیش از تأیید گزارش");
+  }
+});
+
+test("C2 quantity feedback recognises none of five without mistaking a correction or question for an assertion", () => {
+  const id = "de.c.137.transfer.0.writing.clarity-202611064.c2-transfer-20261112";
+  for (const text of [
+    "Keines der fünf Ergebnisse war signifikant.",
+    "Keines der 5 Ergebnisse ist signifikant.",
+    "Kein einziges der fünf Ergebnisse war signifikant.",
+  ]) expect(c2WrittenObservation(id, text, "fa")).toContain("سه نتیجه");
+  for (const text of [
+    "Keines der fünf Ergebnisse war nicht signifikant.",
+    "War keines der fünf Ergebnisse signifikant?",
+    "Es ist falsch, dass keines der fünf Ergebnisse signifikant war.",
+    "Keines der fünf Ergebnisse war signifikant. Diese Aussage ist falsch.",
+    "Drei der fünf Ergebnisse waren signifikant, zwei nicht.",
+  ]) expect(c2WrittenObservation(id, text, "fa")).toBeNull();
+});
+
 test("Persian C2 self-review names the two versions without claiming a score", () => {
   const message = c2PersianSelfReview(
     "en.c.079.transfer.0.writing.c2-transfer-20261112",

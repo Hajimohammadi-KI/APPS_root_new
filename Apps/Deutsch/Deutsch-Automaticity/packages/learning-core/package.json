@@ -9,6 +9,7 @@
     "./regional-variation": "./src/regional-variation.ts",
     "./discourse": "./src/discourse.ts",
     "./speech": "./src/speech.ts",
+    "./human-speech": "./src/automaticity/human-speech-panel.ts",
     "./pronunciation-assessment": "./src/pronunciation-assessment.ts",
     "./writing-rules": "./src/writing-rules.ts",
     ".": "./src/index.ts",

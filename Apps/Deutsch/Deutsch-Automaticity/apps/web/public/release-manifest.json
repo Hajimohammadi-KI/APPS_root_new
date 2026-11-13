@@ -1,12 +1,11 @@
 {
-  "publishedAt": "2026-11-13T17:01:24.654Z",
-  "version": "20.9.13",
-  "webRelease": "2026.11.13.3",
+  "publishedAt": "2026-11-13T21:18:50.859Z",
+  "version": "20.9.14",
+  "webRelease": "2026.11.13.4",
   "changes": [
-    "Level-aware guided conversation A1-C2 with saved contextual drafts",
-    "Focused pronunciation coaching and original-take comparison without automatic grades",
-    "Task-bound free writing feedback and versioned valid alternatives",
-    "Expanded B2/C1 reading/listening and distinct German modalities",
-    "Home receptive-review integration and contextual vocabulary retrieval"
+    "Human recordings with two voices per level and listening checks",
+    "Temporary pronunciation recording and first/new take comparison",
+    "Separate free-writing revision workspace with task-bound evidence",
+    "Preserved original answers, explicit choices and existing review history"
   ]
 }

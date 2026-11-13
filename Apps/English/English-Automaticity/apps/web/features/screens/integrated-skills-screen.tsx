@@ -47,6 +47,7 @@ import { IntegratedDetailCheckCard } from "./integrated-detail-check";
 import { previousIntegratedResponses } from "./integrated-history";
 import { ReceptiveReviewSummary } from "@/features/components/receptive-review-summary";
 import { ContextVocabulary } from "./context-vocabulary";
+import { HumanSpeechPractice } from "./human-speech-practice";
 
 type SpeechRecognitionResultLike = {
   isFinal: boolean;
@@ -536,6 +537,9 @@ export function IntegratedSkillsScreen({
         chooseSkill={chooseSkill}
       />
       <ReceptiveReviewSummary language="en" />
+      <a className="text-sm font-bold underline" href="#human-speech-practice">
+        Practise with human recordings and compare your pronunciation
+      </a>
 
       <Card
         className="overflow-hidden border-2 border-worksheet-line!"
@@ -859,6 +863,8 @@ export function IntegratedSkillsScreen({
           </div>
         </CardContent>
       </Card>
+
+      <HumanSpeechPractice level={level.cefr} />
 
       <details className="overflow-hidden rounded-2xl border border-worksheet-line! bg-worksheet-cyan/70 shadow-sm">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 marker:content-none">

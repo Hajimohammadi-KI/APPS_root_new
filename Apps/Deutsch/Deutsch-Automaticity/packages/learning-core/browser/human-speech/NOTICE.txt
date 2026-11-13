@@ -1,0 +1,8 @@
+Human read-speech excerpts from Google FLEURS, test splits en_us/de_de.
+Dataset revision: 70bb2e84b976b7e960aa89f1c648e09c59f894dd
+Source: https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+License terms: https://creativecommons.org/licenses/by/4.0/legalcode.en
+Attribution: Alexis Conneau, Min Ma, Simran Khanuja, Yu Zhang, Vera Axelrod, Siddharth Dalmia, Jason Riesa, Clara Rivera, Ankur Bapna. FLEURS: Few-shot Learning Evaluation of Universal Representations of Speech (2022), https://arxiv.org/abs/2205.12446
+Changes: Original 16kHz mono float32 WAVs converted to signed16-bit PCM WAV without resampling, cutting, voice synthesis or content changes. Exact file origins, original and converted SHA-256 hashes and transcripts are in human-speech-data.json in the canonical learning-core source.
+The accompanying level-specific questions are newly authored practice material; these short excerpts are not a complete CEFR listening course or a pronunciation-error benchmark.

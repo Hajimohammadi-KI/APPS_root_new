@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { IntegratedSkillsPathCards } from "./integrated-skills-path-cards";
 import { ReceptiveReviewSummary } from "./receptive-review-summary";
+import { HumanSpeechPractice } from "./human-speech-practice";
 
 type LevelId = (typeof cefrCurriculum)[number]["stufe"];
 type SkillId = (typeof FERTIGKEITEN)[number];
@@ -79,6 +80,13 @@ export function IntegratedSkillsCatalog() {
   return (
     <div className="space-y-4">
       <ReceptiveReviewSummary language="de" />
+      <a className="text-sm font-bold underline" href="#human-speech-practice">
+        {language === "fa"
+          ? "تمرین با صدای انسانی و مقایسهٔ تلفظ خودت"
+          : language === "en"
+            ? "Practise with human recordings and compare your pronunciation"
+            : "Mit menschlichen Aufnahmen üben und die eigene Aussprache vergleichen"}
+      </a>
       {/* This compact multi-select replaces the always-expanded catalogue so
           learners can choose several levels and skills without scrolling past
           unrelated content. Apply keeps tentative checkbox changes reversible. */}
@@ -232,6 +240,7 @@ export function IntegratedSkillsCatalog() {
         skills={visibleSkills}
         language={language}
       />
+      <HumanSpeechPractice level={visibleLevels[0] ?? "A1"} />
     </div>
   );
 }

@@ -129,6 +129,7 @@ import {
   notebookProgress,
   RECENT_GERMAN_NOTEBOOK_VERSION,
 } from "./notebook-practice";
+import { mountWritingRevisionWorkbench } from "./writing-revision-workbench";
 
 const stages: Stage[] = [
   "notice",
@@ -451,6 +452,7 @@ export async function mountPractice(
   let lockRelease: (() => void) | null = null;
   let editing = true;
   let stageOptionsExpanded = false;
+  let disposeWritingRevision: (() => void) | null = null;
   const feedback = element("div", "", "feedback");
   feedback.setAttribute("role", "status");
   feedback.setAttribute("aria-live", "polite");
@@ -1906,6 +1908,8 @@ export async function mountPractice(
     return section;
   }
   function renderTask(): void {
+    disposeWritingRevision?.();
+    disposeWritingRevision = null;
     const activeTasks = activePracticeTasks(unit).filter(
       (row) => row.partition === "practice",
     );
@@ -3052,6 +3056,25 @@ export async function mountPractice(
       );
       if (
         saved &&
+        task.modality === "writing" &&
+        task.answerPolicy === "open"
+      ) {
+        disposeWritingRevision = mountWritingRevisionWorkbench(feedback, {
+          language,
+          level: unit.level,
+          topic: unit.title,
+          rule: unit.rule,
+          task,
+          response: saved.attempt.response.text,
+          attemptId: saved.attempt.id,
+          taskId: task.id,
+          taskVersion: task.version,
+          responseSha256: saved.attempt.response.sha256,
+          rubricVersion: task.rubricVersion,
+        });
+      }
+      if (
+        saved &&
         saved.assessment?.verdict !== "pass" &&
         task.modality === "writing" &&
         task.answerPolicy !== "reflection"
@@ -3478,6 +3501,8 @@ export async function mountPractice(
     renderTask();
   });
   window.addEventListener("pagehide", () => {
+    disposeWritingRevision?.();
+    disposeWritingRevision = null;
     microphoneRequest?.abort();
     stream?.getTracks().forEach((track) => track.stop());
     lockRelease?.();

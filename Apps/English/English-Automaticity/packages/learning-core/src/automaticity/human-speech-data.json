@@ -1,0 +1,878 @@
+[
+  {
+    "id": "human-en-a1-fleurs-1720",
+    "language": "en",
+    "level": "A1",
+    "title": "Drinks at a café",
+    "titleFa": "نوشیدنی‌های کافه",
+    "transcript": "The hot chocolate is up to Belgian standards. Fruit juices are pricey but excellent.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1720",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/en/a1-1.wav",
+        "sourceFile": "11374239868879585530.wav",
+        "sha256": "3ca6e6df713442e564f6bf450b4efff6d989416ad9f9d1ffe97668b1c9c53d04",
+        "originalSha256": "f42cea08615fab29cbbe5076d44e035906e02985e9ca62e71e994e81813d8136",
+        "bytes": 205484,
+        "durationSeconds": 6.42
+      },
+      {
+        "path": "/learning-core/human-speech/en/a1-2.wav",
+        "sourceFile": "1800879378797955911.wav",
+        "sha256": "a1cafa1183a48f2de40dad412484fec87598255f8446e583d357ca700414f628",
+        "originalSha256": "fac684f113ac7c37ea97a6823229c728c704aa25da989e06a7b3066cc1974f8e",
+        "bytes": 223404,
+        "durationSeconds": 6.98
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Which hot drink is mentioned?",
+        "promptFa": "کدام نوشیدنی گرم نام برده می‌شود؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Hot chocolate"
+          },
+          {
+            "id": "b",
+            "label": "Coffee"
+          },
+          {
+            "id": "c",
+            "label": "Tea"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "Hot chocolate",
+        "hintFa": "نام نوشیدنی را در جملهٔ اول پیدا کن."
+      },
+      {
+        "prompt": "What does the speaker say about fruit juices?",
+        "promptFa": "دربارهٔ آبمیوه چه می‌گوید؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "Cheap and poor"
+          },
+          {
+            "id": "c",
+            "label": "Not available"
+          },
+          {
+            "id": "a",
+            "label": "Expensive but excellent"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "pricey but excellent",
+        "hintFa": "دو صفت قبل و بعد از but را دوباره گوش کن."
+      }
+    ]
+  },
+  {
+    "id": "human-en-a2-fleurs-1832",
+    "language": "en",
+    "level": "A2",
+    "title": "Sports in a list",
+    "titleFa": "شنیدن فهرست ورزش‌ها",
+    "transcript": "Popular sports include football, basketball, volleyball, water-polo, fencing, rugby, cycling, ice hockey, roller hockey and F1 motor racing.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1832",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/en/a2-1.wav",
+        "sourceFile": "18066939864018796519.wav",
+        "sha256": "d777d99c0a039e9e21f9528e2bf0f8a2a6b38f8dc9f3229defb1596ec0a745e8",
+        "originalSha256": "4ce8347add453a5b8b9d182e7c40e127d53bd5b82383748cbff8cc1b49a361a4",
+        "bytes": 332204,
+        "durationSeconds": 10.38
+      },
+      {
+        "path": "/learning-core/human-speech/en/a2-2.wav",
+        "sourceFile": "15648812079343683412.wav",
+        "sha256": "8b72d9fe48556a15909672c9a788c7d62345b1bb37bd0599194eb531de7860c0",
+        "originalSha256": "448647ad45fae0c64b33c495a9aad7b99eff3e3b6e09deda7075a661a387d566",
+        "bytes": 297644,
+        "durationSeconds": 9.3
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Which activity is in the list?",
+        "promptFa": "کدام ورزش در فهرست هست؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "Skiing"
+          },
+          {
+            "id": "c",
+            "label": "Boxing"
+          },
+          {
+            "id": "a",
+            "label": "Cycling"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "cycling",
+        "hintFa": "صدای واژهٔ cycling را جست‌وجو کن."
+      },
+      {
+        "prompt": "How many forms of hockey are named?",
+        "promptFa": "چند نوع هاکی نام برده می‌شود؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "Three"
+          },
+          {
+            "id": "a",
+            "label": "Two"
+          },
+          {
+            "id": "b",
+            "label": "One"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "ice hockey, roller hockey",
+        "hintFa": "به دو واژهٔ پیش از hockey دقت کن."
+      }
+    ]
+  },
+  {
+    "id": "human-en-b1-fleurs-1737",
+    "language": "en",
+    "level": "B1",
+    "title": "Lions in groups",
+    "titleFa": "شیرها در گروه",
+    "transcript": "Lions are the most social cats, living in large groups called prides.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1737",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/en/b1-1.wav",
+        "sourceFile": "9989642899702468851.wav",
+        "sha256": "fd37730a9973d3cf2e68116e67908a2dc8d2a086400ea7cb676e004f96cdbf48",
+        "originalSha256": "ec2a461dc541f6f8ec1a78586d9e43e22758946216cf3ff9b9081c25155a2789",
+        "bytes": 132524,
+        "durationSeconds": 4.14
+      },
+      {
+        "path": "/learning-core/human-speech/en/b1-2.wav",
+        "sourceFile": "6351367445025505944.wav",
+        "sha256": "942669dfd7a8a80d4a8ed878d1dc500c833f28917450f7921dababf3be2f7cd2",
+        "originalSha256": "66a82edc7d22d1cc6d10d10a7f36ea11ef3f2b9fb784bb7796ca1e1839daf6a9",
+        "bytes": 211244,
+        "durationSeconds": 6.6
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "What are groups of lions called?",
+        "promptFa": "گروه شیرها چه نام دارد؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "Herds"
+          },
+          {
+            "id": "a",
+            "label": "Prides"
+          },
+          {
+            "id": "b",
+            "label": "Teams"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "groups called prides",
+        "hintFa": "پاسخ بعد از called می‌آید."
+      },
+      {
+        "prompt": "Which statement stays closest to the recording?",
+        "promptFa": "کدام جمله با ضبط سازگار است؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Lions are highly social cats."
+          },
+          {
+            "id": "b",
+            "label": "All cats live in large groups."
+          },
+          {
+            "id": "c",
+            "label": "Lions usually live alone."
+          }
+        ],
+        "correctId": "a",
+        "evidence": "the most social cats",
+        "hintFa": "حکم دربارهٔ شیرهاست؛ آن را به همهٔ گربه‌سانان گسترش نده."
+      }
+    ]
+  },
+  {
+    "id": "human-en-b2-fleurs-1818",
+    "language": "en",
+    "level": "B2",
+    "title": "Returning home",
+    "titleFa": "برگشتن به خانه",
+    "transcript": "People may not anticipate that patience and understanding are also necessary for travellers returning home.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1818",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/en/b2-1.wav",
+        "sourceFile": "2372674739221720006.wav",
+        "sha256": "a48c48a861a9cbcd18321b5cf94048d6417cc5d9b95b1833bed82ef670d70d90",
+        "originalSha256": "b101b7f29adf9cc797ef70b1c058a72696decf6a1c685ebdd57e05660bc80e33",
+        "bytes": 190124,
+        "durationSeconds": 5.94
+      },
+      {
+        "path": "/learning-core/human-speech/en/b2-2.wav",
+        "sourceFile": "4727095276781970486.wav",
+        "sha256": "88db44e603b3995f004a57b9c38410cbebf13acd76816025b59d55561539b8de",
+        "originalSha256": "af4c9aa640cf2dc949473b7b5c10716a1cdda7478910e01687b7c7eec18a1427",
+        "bytes": 265004,
+        "durationSeconds": 8.28
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Who may need patience and understanding?",
+        "promptFa": "چه کسانی ممکن است به صبر و درک نیاز داشته باشند؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Travellers returning home"
+          },
+          {
+            "id": "b",
+            "label": "Only people leaving home"
+          },
+          {
+            "id": "c",
+            "label": "Only tour guides"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "travellers returning home",
+        "hintFa": "به عبارت انتهای جمله گوش کن."
+      },
+      {
+        "prompt": "What expectation does the speaker challenge?",
+        "promptFa": "کدام انتظار زیر سؤال می‌رود؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "Travel is always expensive."
+          },
+          {
+            "id": "c",
+            "label": "Returning travellers cannot speak."
+          },
+          {
+            "id": "a",
+            "label": "Coming home is always easy."
+          }
+        ],
+        "correctId": "a",
+        "evidence": "may not anticipate that patience and understanding are also necessary",
+        "hintFa": "روی may not anticipate و also تمرکز کن."
+      }
+    ]
+  },
+  {
+    "id": "human-en-c1-fleurs-1980",
+    "language": "en",
+    "level": "C1",
+    "title": "Predicting traffic",
+    "titleFa": "پیش‌بینی ترافیک",
+    "transcript": "Unfortunately, studying traffic flow is difficult because driver behavior cannot be predicted with one-hundred percent certainty.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1980",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/en/c1-1.wav",
+        "sourceFile": "12741024238657315067.wav",
+        "sha256": "f82d059b9fa6f43f13a68473afa6c2e8985a018fedc52d090f4054253ea64992",
+        "originalSha256": "3e76cc5728bfd7c24f1039b5c9a47e8d79c7f225605862e977833a4f79249bff",
+        "bytes": 404524,
+        "durationSeconds": 12.64
+      },
+      {
+        "path": "/learning-core/human-speech/en/c1-2.wav",
+        "sourceFile": "9055240296608129734.wav",
+        "sha256": "34e5ce5f8d3e8b0a0f44720483ae202656921bc6803619b7cac49bffdc975220",
+        "originalSha256": "bd5092d79fb9ebee7fee37e428ec3648d09f650f981cd3d2ba1040f06cb52b32",
+        "bytes": 253484,
+        "durationSeconds": 7.92
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Why is studying traffic flow difficult?",
+        "promptFa": "چرا بررسی جریان ترافیک دشوار است؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "Roads never change."
+          },
+          {
+            "id": "c",
+            "label": "All drivers act identically."
+          },
+          {
+            "id": "a",
+            "label": "Driver behaviour is not fully predictable."
+          }
+        ],
+        "correctId": "a",
+        "evidence": "driver behavior cannot be predicted with one-hundred percent certainty",
+        "hintFa": "بخش پس از because علت را بیان می‌کند."
+      },
+      {
+        "prompt": "Which conclusion is supported, without overstating it?",
+        "promptFa": "کدام نتیجه بدون اغراق پشتیبانی می‌شود؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "Every prediction is wrong."
+          },
+          {
+            "id": "a",
+            "label": "Perfect certainty is unavailable."
+          },
+          {
+            "id": "b",
+            "label": "No useful prediction is possible."
+          }
+        ],
+        "correctId": "a",
+        "evidence": "cannot be predicted with one-hundred percent certainty",
+        "hintFa": "نبود قطعیت صددرصد با ناممکن‌بودن هر پیش‌بینی فرق دارد."
+      }
+    ]
+  },
+  {
+    "id": "human-en-c2-fleurs-1906",
+    "language": "en",
+    "level": "C2",
+    "title": "A new chapter",
+    "titleFa": "فصل تازه",
+    "transcript": "\"This is not going to be goodbye. This is the closing of one chapter and the opening of a new one.\"",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1906",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/en/c2-1.wav",
+        "sourceFile": "13359752682314548.wav",
+        "sha256": "d923fa0b7bea36a22bb511263eefebd841f505d8fd98ebf7d3b1aaed3d1f93d8",
+        "originalSha256": "5dac57e67adbf238dbb363afaac062f9f1d0a0f09b8fc54dd3c8416ba0ede35f",
+        "bytes": 188204,
+        "durationSeconds": 5.88
+      },
+      {
+        "path": "/learning-core/human-speech/en/c2-2.wav",
+        "sourceFile": "7702334162140062110.wav",
+        "sha256": "7cab00efe51f3ae78e92be50d3b182406bbce23fac9ff8bd7ad7826e875120f7",
+        "originalSha256": "f30c7b49a12f3f8f03b2c1d004acec4a14a1c7ac57f15597e1e0cb0f2db0d8a9",
+        "bytes": 203564,
+        "durationSeconds": 6.36
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "What does the chapter metaphor frame the event as?",
+        "promptFa": "استعارهٔ فصل، رویداد را چگونه قاب‌بندی می‌کند؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "An absolute end with no continuation"
+          },
+          {
+            "id": "a",
+            "label": "A transition that also starts something"
+          },
+          {
+            "id": "b",
+            "label": "A literal book sale"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "the closing of one chapter and the opening of a new one",
+        "hintFa": "دو بخش closing و opening را کنار هم بگذار."
+      },
+      {
+        "prompt": "Which interpretation goes beyond the evidence?",
+        "promptFa": "کدام برداشت از شواهد فراتر می‌رود؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "The speaker guarantees a specific future reunion."
+          },
+          {
+            "id": "b",
+            "label": "The speaker rejects a final goodbye."
+          },
+          {
+            "id": "c",
+            "label": "The speaker presents an ending and a beginning."
+          }
+        ],
+        "correctId": "a",
+        "evidence": "not going to be goodbye",
+        "hintFa": "ضبط هیچ زمان یا تضمین مشخصی برای دیدار بعدی نمی‌دهد."
+      }
+    ]
+  },
+  {
+    "id": "human-de-a1-fleurs-1720",
+    "language": "de",
+    "level": "A1",
+    "title": "Getränke im Café",
+    "titleFa": "نوشیدنی‌های کافه",
+    "transcript": "Die heiße Schokolade entspricht belgischen Standards. Fruchtsäfte sind zwar teuer, aber hervorragend.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1720",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/de/a1-1.wav",
+        "sourceFile": "5260016815738444266.wav",
+        "sha256": "00dea4768f10f8c2e8dd4da760514c555963e7a908a5df0123aa2a0bad6a0159",
+        "originalSha256": "311e602f973c5e04ff16e142951da5637abbc0ba291fece6703b0824b6da1a96",
+        "bytes": 495404,
+        "durationSeconds": 15.48
+      },
+      {
+        "path": "/learning-core/human-speech/de/a1-2.wav",
+        "sourceFile": "13421564449731385833.wav",
+        "sha256": "7e303c6f9c5ef58ef7b12530bf5abea9bd12024dc2089283f2adac5eac84aa20",
+        "originalSha256": "739bdf3fc9da97c2acb416144bf7f16092f3f8cb80419271691942c3e272b998",
+        "bytes": 351404,
+        "durationSeconds": 10.98
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Welches warme Getränk wird genannt?",
+        "promptFa": "کدام نوشیدنی گرم نام برده می‌شود؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Heiße Schokolade"
+          },
+          {
+            "id": "b",
+            "label": "Kaffee"
+          },
+          {
+            "id": "c",
+            "label": "Tee"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "heiße Schokolade",
+        "hintFa": "نام نوشیدنی را در جملهٔ اول پیدا کن."
+      },
+      {
+        "prompt": "Wie werden die Fruchtsäfte beschrieben?",
+        "promptFa": "آبمیوه‌ها چگونه توصیف می‌شوند؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "Billig und schlecht"
+          },
+          {
+            "id": "c",
+            "label": "Nicht erhältlich"
+          },
+          {
+            "id": "a",
+            "label": "Teuer, aber hervorragend"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "teuer, aber hervorragend",
+        "hintFa": "به دو صفتِ دو سوی aber گوش کن."
+      }
+    ]
+  },
+  {
+    "id": "human-de-a2-fleurs-1832",
+    "language": "de",
+    "level": "A2",
+    "title": "Sportarten in einer Liste",
+    "titleFa": "شنیدن فهرست ورزش‌ها",
+    "transcript": "Zu den beliebten Sportarten gehören Fußball, Basketball, Volleyball, Wasserball, Fechten, Rugby, Radfahren, Eishockey, Rollhockey und Formel-1-Motorsport.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1832",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/de/a2-1.wav",
+        "sourceFile": "9703954378187457337.wav",
+        "sha256": "d577eb89858fc8173038294f71ef9c7f027bba4937dc51008aa743bed2c65b62",
+        "originalSha256": "484c2b6161af2a281c63c92eb1bb1f1d4fb4030598d72b865449f7f4fd6021b8",
+        "bytes": 326444,
+        "durationSeconds": 10.2
+      },
+      {
+        "path": "/learning-core/human-speech/de/a2-2.wav",
+        "sourceFile": "14144394006048311064.wav",
+        "sha256": "6e9c17131c91e008a2942d4da25f6672cf5d2710660a747fdeeb2325b81dc07f",
+        "originalSha256": "edb78fc22dd47ead0e4064b5594b321e6a171cf21e9cbc8b72ac96f258af9e02",
+        "bytes": 537644,
+        "durationSeconds": 16.8
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Welche Sportart wird genannt?",
+        "promptFa": "کدام ورزش در فهرست هست؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "Skifahren"
+          },
+          {
+            "id": "c",
+            "label": "Boxen"
+          },
+          {
+            "id": "a",
+            "label": "Radfahren"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "Radfahren",
+        "hintFa": "واژهٔ Radfahren در بخش دوم فهرست می‌آید."
+      },
+      {
+        "prompt": "Wie viele Hockeyarten werden genannt?",
+        "promptFa": "چند نوع هاکی نام برده می‌شود؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "Drei"
+          },
+          {
+            "id": "a",
+            "label": "Zwei"
+          },
+          {
+            "id": "b",
+            "label": "Eine"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "Eishockey, Rollhockey",
+        "hintFa": "به Eis و Roll پیش از Hockey دقت کن."
+      }
+    ]
+  },
+  {
+    "id": "human-de-b1-fleurs-1737",
+    "language": "de",
+    "level": "B1",
+    "title": "Löwen in Gruppen",
+    "titleFa": "شیرها در گروه",
+    "transcript": "Löwen sind die sozialsten Katzen. Sie leben in großen Gruppen, die Rudel genannt werden.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1737",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/de/b1-1.wav",
+        "sourceFile": "13733246753245083133.wav",
+        "sha256": "10d75635b2d53087e0d64652237f73f52ac25f18dd6ed007cec4bb09a79b03e2",
+        "originalSha256": "d06840aeedd881ed1612f06d9a045c9adb5283f996e62a015df6573cc88805b7",
+        "bytes": 180524,
+        "durationSeconds": 5.64
+      },
+      {
+        "path": "/learning-core/human-speech/de/b1-2.wav",
+        "sourceFile": "6127189982535861294.wav",
+        "sha256": "f60cc0202593c166b46d706b347349f8966cf7db57aafde993db36520a2deef2",
+        "originalSha256": "2f3f96f089679567236866e1df9bd1496486d91d9fb0d878c448ca17dc456e15",
+        "bytes": 268844,
+        "durationSeconds": 8.4
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Wie heißen die Gruppen der Löwen?",
+        "promptFa": "گروه شیرها چه نام دارد؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "Schwärme"
+          },
+          {
+            "id": "a",
+            "label": "Rudel"
+          },
+          {
+            "id": "b",
+            "label": "Mannschaften"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "Rudel genannt werden",
+        "hintFa": "پاسخ کنار genannt werden می‌آید."
+      },
+      {
+        "prompt": "Welche Aussage entspricht der Aufnahme?",
+        "promptFa": "کدام گزاره با ضبط سازگار است؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Löwen leben in großen Gruppen."
+          },
+          {
+            "id": "b",
+            "label": "Alle Katzen leben in großen Gruppen."
+          },
+          {
+            "id": "c",
+            "label": "Löwen leben grundsätzlich allein."
+          }
+        ],
+        "correctId": "a",
+        "evidence": "Sie leben in großen Gruppen",
+        "hintFa": "ضمیر Sie به شیرها اشاره دارد؛ حکم را به همهٔ گربه‌سانان گسترش نده."
+      }
+    ]
+  },
+  {
+    "id": "human-de-b2-fleurs-1818",
+    "language": "de",
+    "level": "B2",
+    "title": "Nach Hause zurückkehren",
+    "titleFa": "برگشتن به خانه",
+    "transcript": "Man erwartet vielleicht nicht, dass auch zurückkehrenden Reisenden gegenüber Geduld und Verständnis erforderlich sind.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1818",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/de/b2-1.wav",
+        "sourceFile": "2745275940392191404.wav",
+        "sha256": "21826a07113cde59c45fceeb25bc604117fe03dae9162fe513a402a23d08ecca",
+        "originalSha256": "f08adaa934b0e34cd99c546ecbf1c5fbae41556a92ff5d5ba5bd35135bec2764",
+        "bytes": 645164,
+        "durationSeconds": 20.16
+      },
+      {
+        "path": "/learning-core/human-speech/de/b2-2.wav",
+        "sourceFile": "8587807115480407132.wav",
+        "sha256": "3db210f66cee943195dc03530d1db2fab11f2b0d7a05eae85fc613002079df7a",
+        "originalSha256": "252004500b50d59ea0a5a558ebd72ccc6c54486791c4274fd9653684aeaf7208",
+        "bytes": 343724,
+        "durationSeconds": 10.74
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Wem gegenüber sind Geduld und Verständnis nötig?",
+        "promptFa": "برای چه کسانی صبر و درک لازم است؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Zurückkehrenden Reisenden"
+          },
+          {
+            "id": "b",
+            "label": "Nur Reiseleitern"
+          },
+          {
+            "id": "c",
+            "label": "Nur ausreisenden Personen"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "zurückkehrenden Reisenden",
+        "hintFa": "به صفتِ پیش از Reisenden گوش کن."
+      },
+      {
+        "prompt": "Welche Erwartung wird hinterfragt?",
+        "promptFa": "کدام انتظار زیر سؤال می‌رود؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "Jede Reise sei teuer."
+          },
+          {
+            "id": "c",
+            "label": "Reisende könnten nicht sprechen."
+          },
+          {
+            "id": "a",
+            "label": "Die Rückkehr sei immer problemlos."
+          }
+        ],
+        "correctId": "a",
+        "evidence": "Man erwartet vielleicht nicht",
+        "hintFa": "vielleicht nicht و auch دامنهٔ این مشاهده را محدود می‌کنند."
+      }
+    ]
+  },
+  {
+    "id": "human-de-c1-fleurs-1980",
+    "language": "de",
+    "level": "C1",
+    "title": "Verkehr vorhersagen",
+    "titleFa": "پیش‌بینی ترافیک",
+    "transcript": "Leider fällt das Studium von Verkehrsflüssen schwer, da man Fahrerverhalten nicht mit hundertprozentiger Sicherheit voraussagen kann.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1980",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/de/c1-1.wav",
+        "sourceFile": "12482370299689904904.wav",
+        "sha256": "f5b91f8ad622a43a8c4f1b6eaf8e9c185f3230d05fb2ca89b07cd1b2910cee4e",
+        "originalSha256": "dd52e69275e22b67b8d6a5ed7484d8477c9d3aa319ee5d2ec0223b73768a3390",
+        "bytes": 347564,
+        "durationSeconds": 10.86
+      },
+      {
+        "path": "/learning-core/human-speech/de/c1-2.wav",
+        "sourceFile": "2561524221067958936.wav",
+        "sha256": "eb3ab516f5c15331e791aab34f267f2ae39e56a050d1224df88cf54475eb8691",
+        "originalSha256": "79c76128b79f11d8ec352de25c26716fa0bf0e63826b48ebd96e4e2899e498b5",
+        "bytes": 272684,
+        "durationSeconds": 8.52
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Warum ist die Untersuchung von Verkehrsflüssen schwierig?",
+        "promptFa": "چرا بررسی جریان ترافیک دشوار است؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "Straßen verändern sich nie."
+          },
+          {
+            "id": "c",
+            "label": "Alle Fahrer handeln gleich."
+          },
+          {
+            "id": "a",
+            "label": "Fahrerverhalten ist nicht völlig vorhersehbar."
+          }
+        ],
+        "correctId": "a",
+        "evidence": "Fahrerverhalten nicht mit hundertprozentiger Sicherheit voraussagen",
+        "hintFa": "بخش پس از da علت را می‌گوید."
+      },
+      {
+        "prompt": "Welche Schlussfolgerung bleibt im Rahmen der Aussage?",
+        "promptFa": "کدام نتیجه در دامنهٔ گفته باقی می‌ماند؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "Alle Vorhersagen sind falsch."
+          },
+          {
+            "id": "a",
+            "label": "Vollständige Sicherheit fehlt."
+          },
+          {
+            "id": "b",
+            "label": "Jede Vorhersage ist unmöglich."
+          }
+        ],
+        "correctId": "a",
+        "evidence": "nicht mit hundertprozentiger Sicherheit",
+        "hintFa": "نبود قطعیت صددرصد با ناممکن‌بودن هر پیش‌بینی فرق دارد."
+      }
+    ]
+  },
+  {
+    "id": "human-de-c2-fleurs-1906",
+    "language": "de",
+    "level": "C2",
+    "title": "Ein neues Kapitel",
+    "titleFa": "فصل تازه",
+    "transcript": "„Dies wird kein Abschied sein. Dies ist das Ende eines Kapitels und der Beginn eines neuen Kapitels.“",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1906",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/de/c2-1.wav",
+        "sourceFile": "230273595301736083.wav",
+        "sha256": "5be2aba55e630e863934ac2a524e24903ceb7d050f897b812a0bf3d9f7b157f8",
+        "originalSha256": "d6f395f024d9f7304557c3c3e67ea1784a7002cc9a7d4f67b01df94b773f3b93",
+        "bytes": 537644,
+        "durationSeconds": 16.8
+      },
+      {
+        "path": "/learning-core/human-speech/de/c2-2.wav",
+        "sourceFile": "11623925159235282028.wav",
+        "sha256": "fed26aefb35b69d06d1512e254ca61dd304e2848422f87463022d1efcee8320f",
+        "originalSha256": "7749c11388256e41f5c52bbba09d8b48119d4f1c9fc404bc5b00965d80efdb53",
+        "bytes": 612524,
+        "durationSeconds": 19.14
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Wie deutet das Kapitelbild das Ereignis?",
+        "promptFa": "تصویر فصل، رویداد را چگونه تفسیر می‌کند؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "Als Ende ohne jede Fortsetzung"
+          },
+          {
+            "id": "a",
+            "label": "Als Übergang mit einem Neubeginn"
+          },
+          {
+            "id": "b",
+            "label": "Als wörtlichen Buchverkauf"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "das Ende eines Kapitels und der Beginn eines neuen Kapitels",
+        "hintFa": "Ende و Beginn را در کنار هم تفسیر کن."
+      },
+      {
+        "prompt": "Welche Deutung ist durch die Aufnahme nicht belegt?",
+        "promptFa": "کدام برداشت با ضبط اثبات نمی‌شود؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Ein bestimmtes Wiedersehen wird garantiert."
+          },
+          {
+            "id": "b",
+            "label": "Ein endgültiger Abschied wird zurückgewiesen."
+          },
+          {
+            "id": "c",
+            "label": "Ein Ende wird mit einem Anfang verbunden."
+          }
+        ],
+        "correctId": "a",
+        "evidence": "Dies wird kein Abschied sein",
+        "hintFa": "هیچ زمان یا تضمین مشخصی برای دیدار بعدی بیان نشده است."
+      }
+    ]
+  }
+]

@@ -31,10 +31,22 @@ test("earlier responses remain readable without becoming evidence for revised ma
   ).toEqual([]);
 });
 
-test("a second revision keeps responses to the first revision visible without reusing active responses",()=>{
-  const responses={"c2-multisource:reading:understand:content-20261113":"My first-revision response.","c2-multisource:reading:understand:content-20261113b":"My current response."};
-  const before=JSON.stringify(responses);
-  const earlier=previousIntegratedResponses({id:"c2-multisource",contentRevision:"content-20261113b"},"reading",[{stage:"understand",title:"Understand"}],responses);
-  expect(earlier.map(row=>row.text)).toEqual(["My first-revision response."]);
+test("a second revision keeps responses to the first revision visible without reusing active responses", () => {
+  const responses = {
+    "c2-multisource:reading:understand:content-20261113":
+      "My first-revision response.",
+    "c2-multisource:reading:understand:content-20261113b":
+      "My current response.",
+  };
+  const before = JSON.stringify(responses);
+  const earlier = previousIntegratedResponses(
+    { id: "c2-multisource", contentRevision: "content-20261113b" },
+    "reading",
+    [{ stage: "understand", title: "Understand" }],
+    responses,
+  );
+  expect(earlier.map((row) => row.text)).toEqual([
+    "My first-revision response.",
+  ]);
   expect(JSON.stringify(responses)).toBe(before);
 });

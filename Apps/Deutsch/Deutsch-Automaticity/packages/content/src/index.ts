@@ -64,6 +64,7 @@ export {
   checkReceptiveAnswer,
   additionalReceptiveSamples,
   receptiveSamples,
+  getReceptiveSamples,
   type ReceptiveSample,
 } from "./receptive-samples";
 export {

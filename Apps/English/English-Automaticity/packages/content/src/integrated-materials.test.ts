@@ -46,9 +46,9 @@ describe("authored supplemental listening and reading material", () => {
     expect(a1?.listeningText).toMatch(/sister/iu);
     expect(a1?.listeningText).toMatch(/saturday/iu);
     expect(a1?.readingText).toMatch(/community centre/iu);
-    expect(c2?.listeningText).toMatch(/evidence/iu);
-    expect(c2?.listeningText).toMatch(/risk/iu);
-    expect(c2?.readingText).toMatch(/panel/iu);
+    expect(c2?.listeningText).toMatch(/stopping conditions/iu);
+    expect(c2?.listeningText).toMatch(/permanent commitment/iu);
+    expect(c2?.readingText).toMatch(/independent comparison/iu);
   });
 
   test("new material gets new evidence identities without changing the selected unit id", () => {
@@ -57,7 +57,9 @@ describe("authored supplemental listening and reading material", () => {
       const updated = level.units[4]!;
       expect(
         buildAutomaticitySteps(level.cefr, original, "listening")[0]?.id,
-      ).toBe(`${original.id}:listening:understand`);
+      ).toBe(
+        `${original.id}:listening:understand${original.contentRevision ? `:${original.contentRevision}` : ""}`,
+      );
       for (const skill of INTEGRATED_SKILLS) {
         const step = buildAutomaticitySteps(level.cefr, updated, skill)[0]!;
         expect(step.id).not.toBe(`${updated.id}:${skill}:understand`);

@@ -56,7 +56,7 @@ export function IntegratedReceptiveSample({
 }: Readonly<{
   sample: ReceptiveSample;
   language: SupportLanguage;
-  ordinal?: 1 | 2;
+  ordinal?: number;
 }>) {
   const groupName = `receptive-${sample.level}-${useId()}`;
   const practice = useReceptivePractice({
@@ -115,7 +115,11 @@ export function IntegratedReceptiveSample({
   return (
     <details className="mt-4 rounded-2xl border bg-background p-4">
       <summary className="min-h-11 cursor-pointer font-bold">
-        {ordinal === 2 ? ui.secondTitle : ui.title}
+        {ordinal === 1
+          ? ui.title
+          : ordinal === 2
+            ? ui.secondTitle
+            : `${ui.title} · ${ordinal}`}
       </summary>
       <div
         className="space-y-4"
@@ -135,7 +139,7 @@ export function IntegratedReceptiveSample({
           <summary className="min-h-11 cursor-pointer font-semibold">
             {ui.show}
           </summary>
-          <p className="leading-7" dir="ltr" lang="de">
+          <p className="whitespace-pre-line leading-7" dir="ltr" lang="de">
             {sample.passage}
           </p>
         </details>

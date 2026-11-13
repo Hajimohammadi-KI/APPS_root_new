@@ -8,11 +8,24 @@ import {
 } from "./receptive-samples";
 
 describe("short reading and listening examples", () => {
-  test("each level offers four distinct authored samples and C2 requires integrating sources",()=>{
-    for(const level of ["A1","A2","B1","B2","C1","C2"] as const){
-      const samples=getReceptiveSamples(level);expect(samples).toHaveLength(4);
-      expect(new Set(samples.map(s=>s.passage)).size).toBe(4);
-      for(const sample of samples){expect(sample.options.filter(o=>o.id===sample.correctId)).toHaveLength(1);if(level==="C2"){expect(sample.passage.split(/\s+/u).length).toBeGreaterThanOrEqual(100);expect(sample.passage.split(/\n\n/u).length).toBeGreaterThanOrEqual(3);}}
+  test("each level offers four distinct authored samples and C2 requires integrating sources", () => {
+    for (const level of ["A1", "A2", "B1", "B2", "C1", "C2"] as const) {
+      const samples = getReceptiveSamples(level);
+      expect(samples).toHaveLength(4);
+      expect(new Set(samples.map((s) => s.passage)).size).toBe(4);
+      for (const sample of samples) {
+        expect(
+          sample.options.filter((o) => o.id === sample.correctId),
+        ).toHaveLength(1);
+        if (level === "C2") {
+          expect(sample.passage.split(/\s+/u).length).toBeGreaterThanOrEqual(
+            100,
+          );
+          expect(sample.passage.split(/\n\n/u).length).toBeGreaterThanOrEqual(
+            3,
+          );
+        }
+      }
     }
   });
   test("a second authored example for every level checks exactly one supported answer", () => {

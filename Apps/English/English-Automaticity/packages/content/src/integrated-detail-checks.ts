@@ -1,3 +1,5 @@
+import { advancedReceptive } from "./advanced-receptive";
+
 export interface IntegratedDetailCheck {
   readonly question: string;
   readonly options: readonly { readonly id: string; readonly label: string }[];
@@ -971,4 +973,14 @@ export function checkIntegratedDetail(
   if (!check.options.some((option) => option.id === selectedId))
     return "unanswered";
   return selectedId === check.correctId ? "correct" : "try_again";
+}
+
+export function getIntegratedDetailChecks(
+  unitId: string,
+  skill: "reading" | "listening",
+): readonly IntegratedDetailCheck[] {
+  const advanced = advancedReceptive[unitId];
+  if (advanced) return advanced.checks[skill];
+  const check = supplementalDetailChecks[unitId]?.[skill];
+  return check ? [check] : [];
 }

@@ -19,7 +19,7 @@ import {
   buildAutomaticitySteps,
   getIntegratedSkillsLevel,
   integratedSkillsLevels,
-  supplementalDetailChecks,
+  getIntegratedDetailChecks,
   type CefrLevel,
   type IntegratedSkill,
   type IntegratedSkillsUnit,
@@ -225,11 +225,11 @@ export function IntegratedSkillsScreen({
   );
 
   const material = lessonMaterial(unit, skill);
-  const detailCheck =
+  const detailChecks =
     step.stage === "understand" &&
     (skill === "listening" || skill === "reading")
-      ? supplementalDetailChecks[unit.id]?.[skill]
-      : undefined;
+      ? getIntegratedDetailChecks(unit.id, skill)
+      : [];
   const previousResponses = previousIntegratedResponses(
     unit,
     skill,
@@ -686,7 +686,9 @@ export function IntegratedSkillsScreen({
               </div>
               {supportVisible ? (
                 <div className="mt-4 space-y-4 text-base leading-7">
-                  <p className="rounded-xl bg-slate-50 p-4">{material}</p>
+                  <p className="whitespace-pre-line rounded-xl bg-slate-50 p-4">
+                    {material}
+                  </p>
                   <div>
                     <strong>Language base</strong>
                     <p className="text-slate-700">{unit.grammar}</p>
@@ -712,16 +714,16 @@ export function IntegratedSkillsScreen({
                   again.
                 </p>
               )}
-              {detailCheck ? (
+              {detailChecks.map((detailCheck) => (
                 <IntegratedDetailCheckCard
-                  key={`${unit.id}:${skill}`}
+                  key={`${unit.id}:${skill}:${detailCheck.question}`}
                   check={detailCheck}
                   unitId={unit.id}
                   title={`${level.cefr} · ${unit.title} · ${skill}`}
                   skill={skill}
                   revision={material}
                 />
-              ) : null}
+              ))}
             </section>
 
             <section className="rounded-2xl border border-worksheet-line! bg-white p-5">

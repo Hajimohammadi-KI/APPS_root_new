@@ -20,6 +20,7 @@ export {
 } from "./integrated-skills";
 export {
   checkIntegratedDetail,
+  getIntegratedDetailChecks,
   supplementalDetailChecks,
   type IntegratedDetailCheck,
 } from "./integrated-detail-checks";

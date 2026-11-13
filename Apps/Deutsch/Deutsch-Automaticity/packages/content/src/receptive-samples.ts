@@ -1,4 +1,8 @@
 import type { CefrStufe } from "./cefr-curriculum";
+import {
+  extendedC2Samples,
+  extendedReceptiveSamples,
+} from "./extended-receptive-samples";
 
 export interface ReceptiveSample {
   readonly level: CefrStufe;
@@ -14,6 +18,20 @@ export interface ReceptiveSample {
   readonly explanationFa: string;
   readonly explanationEn: string;
   readonly explanationDe: string;
+}
+
+export function getReceptiveSamples(
+  level: CefrStufe,
+): readonly ReceptiveSample[] {
+  return level === "C2"
+    ? extendedC2Samples
+    : [
+        ...receptiveSamples.filter((sample) => sample.level === level),
+        ...additionalReceptiveSamples.filter(
+          (sample) => sample.level === level,
+        ),
+        ...extendedReceptiveSamples.filter((sample) => sample.level === level),
+      ];
 }
 
 // These are short practice samples, not a calibrated level assessment.

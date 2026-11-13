@@ -2,8 +2,7 @@ import {
   cefrCurriculum,
   FERTIGKEITEN,
   grammarUnits,
-  receptiveSamples,
-  additionalReceptiveSamples,
+  getReceptiveSamples,
 } from "@grammar/content";
 import type { SupportLanguage } from "@automaticity/learning-core/automaticity";
 import { IntegratedReceptiveSample } from "./integrated-receptive-sample";
@@ -25,12 +24,7 @@ export function IntegratedSkillsPathCards({
         const grammarCount = grammarUnits.filter(
           (unit) => unit.level === level.stufe,
         ).length;
-        const receptiveSample = receptiveSamples.find(
-          (sample) => sample.level === level.stufe,
-        );
-        const secondReceptiveSample = additionalReceptiveSamples.find(
-          (sample) => sample.level === level.stufe,
-        );
+        const samples = getReceptiveSamples(level.stufe);
         return (
           <details
             className="group overflow-hidden rounded-3xl border bg-card shadow-sm"
@@ -105,21 +99,16 @@ export function IntegratedSkillsPathCards({
                   </article>
                 ))}
               </div>
-              {receptiveSample &&
-              skills.some((skill) => skill === "Hören" || skill === "Lesen") ? (
-                <IntegratedReceptiveSample
-                  language={language}
-                  sample={receptiveSample}
-                />
-              ) : null}
-              {secondReceptiveSample &&
-              skills.some((skill) => skill === "Hören" || skill === "Lesen") ? (
-                <IntegratedReceptiveSample
-                  language={language}
-                  sample={secondReceptiveSample}
-                  ordinal={2}
-                />
-              ) : null}
+              {skills.some((skill) => skill === "Hören" || skill === "Lesen")
+                ? samples.map((sample, index) => (
+                    <IntegratedReceptiveSample
+                      key={sample.passage}
+                      language={language}
+                      sample={sample}
+                      ordinal={index + 1}
+                    />
+                  ))
+                : null}
               <p className="mt-4 text-sm leading-6 text-muted-foreground">
                 {language === "fa"
                   ? "برای تمرین بیشتر مسیر تمرین یا استودیو را باز کن؛ سطح انتخاب‌شدهٔ تو تغییر نمی‌کند."

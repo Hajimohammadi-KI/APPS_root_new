@@ -10,8 +10,26 @@ export function previousIntegratedResponses(
   if (!unit.contentRevision) return [];
   return steps.flatMap((step) => {
     const key = `${unit.id}:${skill}:${step.stage}`;
-    if (!Object.hasOwn(responses, key)) return [];
-    const text = responses[key];
-    return typeof text === "string" ? [{ title: step.title, text }] : [];
+    const current = `${key}:${unit.contentRevision}`;
+    return Object.keys(responses)
+      .filter(
+        (candidate) =>
+          candidate !== current &&
+          (candidate === key || candidate.startsWith(`${key}:content-`)),
+      )
+      .flatMap((candidate) => {
+        const text = responses[candidate];
+        return typeof text === "string"
+          ? [
+              {
+                title:
+                  candidate === key
+                    ? step.title
+                    : `${step.title} · ${candidate.slice(key.length + 1)}`,
+                text,
+              },
+            ]
+          : [];
+      });
   });
 }

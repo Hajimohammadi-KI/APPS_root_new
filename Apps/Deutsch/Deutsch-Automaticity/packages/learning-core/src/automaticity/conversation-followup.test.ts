@@ -66,3 +66,39 @@ test("reciprocal questions follow the stated context and repeated prompts are av
   });
   expect(second?.prompt).not.toBe(first?.prompt);
 });
+
+test("reciprocal replies distinguish studying, occupations, and looking for work", () => {
+  const student = conversationFollowup("en", "I am a student. How about you?");
+  expect(student?.prompt).toMatch(/stud(?:y|ies)/iu);
+  expect(student?.prompt).not.toContain("your work");
+  expect(
+    conversationFollowup("en", "I am a nurse. How about you?")?.prompt,
+  ).toContain("work");
+  expect(
+    conversationFollowup("de", "Ich bin Studentin. Und du?")?.prompt,
+  ).toMatch(/studium/iu);
+  expect(
+    conversationFollowup("de", "Ich suche eine Stelle. Und du?")?.prompt,
+  ).toMatch(/arbeitssuche/iu);
+  expect(
+    conversationFollowup("en", "I am not a student. How about you?")?.prompt,
+  ).not.toContain("your studies");
+  expect(
+    conversationFollowup("de", "Ich bin keine Studentin. Und du?")?.prompt,
+  ).not.toContain("deinem Studium");
+});
+
+test("four follow-up turns avoid all earlier prompts without grading the text", () => {
+  for (const language of ["en", "de"] as const) {
+    const questions: string[] = [];
+    for (let turn = 0; turn < 4; turn++) {
+      const prompt = conversationFollowup(language, "A simple answer.", {
+        avoidPrompts: questions,
+      })?.prompt;
+      expect(prompt).toBeDefined();
+      expect(questions).not.toContain(prompt);
+      if (prompt) questions.push(prompt);
+    }
+    expect(new Set(questions).size).toBe(4);
+  }
+});

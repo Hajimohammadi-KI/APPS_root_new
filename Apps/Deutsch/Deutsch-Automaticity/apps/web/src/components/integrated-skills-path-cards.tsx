@@ -3,6 +3,7 @@ import {
   FERTIGKEITEN,
   grammarUnits,
   receptiveSamples,
+  additionalReceptiveSamples,
 } from "@grammar/content";
 import type { SupportLanguage } from "@automaticity/learning-core/automaticity";
 import { IntegratedReceptiveSample } from "./integrated-receptive-sample";
@@ -25,6 +26,9 @@ export function IntegratedSkillsPathCards({
           (unit) => unit.level === level.stufe,
         ).length;
         const receptiveSample = receptiveSamples.find(
+          (sample) => sample.level === level.stufe,
+        );
+        const secondReceptiveSample = additionalReceptiveSamples.find(
           (sample) => sample.level === level.stufe,
         );
         return (
@@ -106,6 +110,14 @@ export function IntegratedSkillsPathCards({
                 <IntegratedReceptiveSample
                   language={language}
                   sample={receptiveSample}
+                />
+              ) : null}
+              {secondReceptiveSample &&
+              skills.some((skill) => skill === "Hören" || skill === "Lesen") ? (
+                <IntegratedReceptiveSample
+                  language={language}
+                  sample={secondReceptiveSample}
+                  ordinal={2}
                 />
               ) : null}
               <p className="mt-4 text-sm leading-6 text-muted-foreground">

@@ -68,9 +68,9 @@ try {
     box = card.locator("textarea");
   await expect(box).toHaveValue("");
   async function record() {
-    await card.getByRole("button", { name: /Aufnehmen/ }).click();
+    await card.getByRole("button", { name: /Aufnehmen|شروع ضبط/ }).click();
     await page.waitForTimeout(5500);
-    await card.getByRole("button", { name: /Stoppen/ }).click();
+    await card.getByRole("button", { name: /Stoppen|توقف ضبط/ }).click();
     await expect(card.locator("audio")).toBeVisible();
   }
   async function transcribe() {
@@ -82,7 +82,7 @@ try {
       })
       .toMatch(/Berlin|Deutsch/i);
     await expect(
-      card.getByRole("button", { name: /Antwort auswerten/ }),
+      card.getByRole("button", { name: /Antwort auswerten|بررسی دستور متن/ }),
     ).toBeDisabled();
     await expect(
       card.getByRole("button", { name: "متن را بررسی و تأیید کردم" }),
@@ -102,16 +102,16 @@ try {
   await page.reload({ waitUntil: "networkidle" });
   await expect(box).toHaveValue("Mein überprüfter Entwurf bleibt erhalten.");
   await expect(
-    card.getByRole("button", { name: /Antwort auswerten/ }),
+    card.getByRole("button", { name: /Antwort auswerten|بررسی دستور متن/ }),
   ).toBeDisabled();
   await card.getByRole("button", { name: "متن را بررسی و تأیید کردم" }).click();
   await expect(
-    card.getByRole("button", { name: /Antwort auswerten/ }),
+    card.getByRole("button", { name: /Antwort auswerten|بررسی دستور متن/ }),
   ).toBeEnabled();
   await record();
   await expect(box).toHaveValue("Mein überprüfter Entwurf bleibt erhalten.");
   await expect(
-    card.getByRole("button", { name: /Antwort auswerten/ }),
+    card.getByRole("button", { name: /Antwort auswerten|بررسی دستور متن/ }),
   ).toBeDisabled();
   await card.getByRole("button", { name: "متن را بررسی و تأیید کردم" }).click();
   await box.fill("");

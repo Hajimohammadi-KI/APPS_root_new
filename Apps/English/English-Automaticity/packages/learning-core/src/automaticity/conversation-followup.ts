@@ -5,7 +5,7 @@ export type ConversationFollowupKind =
 export function conversationFollowup(
   language: "en" | "de",
   response: string,
-  options: { avoidPrompt?: string } = {},
+  options: { avoidPrompt?: string; avoidPrompts?: readonly string[] } = {},
 ): { kind: ConversationFollowupKind; prompt: string } | null {
   const text = response.trim();
   if (!/\p{L}/u.test(text)) return null;
@@ -22,15 +22,31 @@ export function conversationFollowup(
       : reason
         ? "reason"
         : "detail";
-  const choose = (prompt: string) => ({
-    kind,
-    prompt:
-      prompt === options.avoidPrompt
-        ? language === "en"
-          ? "Can you add a different detail about that situation?"
-          : "Kannst du ein weiteres Detail zu dieser Situation ergänzen?"
-        : prompt,
-  });
+  const choose = (prompt: string) => {
+    const previous = new Set([
+      ...(options.avoidPrompts ?? []),
+      options.avoidPrompt,
+    ]);
+    const alternatives =
+      language === "en"
+        ? [
+            "Can you add a different detail about that situation?",
+            "What is one example that would help explain it?",
+            "What would you like to add about what happens next?",
+          ]
+        : [
+            "Kannst du ein weiteres Detail zu dieser Situation ergänzen?",
+            "Welches Beispiel hilft, deine Aussage zu erklären?",
+            "Was möchtest du über den nächsten Schritt sagen?",
+          ];
+    return {
+      kind,
+      prompt:
+        [prompt, ...alternatives].find(
+          (candidate) => !previous.has(candidate),
+        ) ?? prompt,
+    };
+  };
   const reciprocal =
     language === "en"
       ? /\b(?:how|what)\s+about\s+you\b/iu.test(text)
@@ -41,16 +57,32 @@ export function conversationFollowup(
         ? /\b(?:unemployed|out of work|looking for (?:a )?job|do not work|don['’]t work)\b/iu.test(
             text,
           )
-        : /\b(?:arbeitslos|arbeitssuche|keine arbeit)\b/iu.test(text);
+        : /\b(?:arbeitslos|arbeitssuche|keine arbeit|ich\s+suche\s+(?:eine\s+)?(?:stelle|arbeit|job))\b/iu.test(
+            text,
+          );
     if (seekingWork)
       return choose(
         language === "en"
           ? "In this practice conversation, I am exploring work options. What kind of work interests you?"
           : "In diesem Übungsgespräch bin ich auf Arbeitssuche. Welche Art von Arbeit interessiert dich?",
       );
+    const studying =
+      language === "en"
+        ? /\bi(?:\s+am|['’]m)\s+(?:a\s+)?student\b|\bi\s+stud(?:y|ies)\b|\bi(?:\s+am|['’]m)\s+studying\b/iu.test(
+            text,
+          )
+        : /\bich\s+(?:bin\s+(?:eine?\s+)?student(?:in)?|studiere)\b/iu.test(
+            text,
+          );
+    if (studying)
+      return choose(
+        language === "en"
+          ? "In this practice conversation, I am learning something new too. What do you enjoy about your studies?"
+          : "In diesem Übungsgespräch lerne ich auch etwas Neues. Was gefällt dir an deinem Studium?",
+      );
     const work =
       language === "en"
-        ? /\b(?:work|working|job|profession|teacher|student|study)\b/iu.test(
+        ? /\b(?:work|working|job|profession|teacher)\b|\bi(?:\s+am|['’]m)\s+(?:an?\s+)?(?:nurse|doctor|engineer|teacher|driver|designer|chef)\b/iu.test(
             text,
           )
         : /\b(?:arbeit(?:e|en)?|beruf|lehrerin|lehrer|studier(?:e|en)?)\b/iu.test(

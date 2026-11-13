@@ -11,12 +11,18 @@ export function Progress({
 }: React.ComponentProps<typeof ProgressPrimitive.Root>) {
   return (
     <ProgressPrimitive.Root
-      className={cn("relative h-2.5 w-full overflow-hidden rounded-full bg-muted", className)}
+      className={cn(
+        "relative h-2.5 w-full overflow-hidden rounded-full bg-muted",
+        className,
+      )}
+      value={value}
       {...props}
     >
       <ProgressPrimitive.Indicator
         className="h-full bg-gradient-to-r from-primary to-primary/70 transition-transform"
-        style={{ transform: `translateX(-${100 - Math.min(100, Math.max(0, value ?? 0))}%)` }}
+        style={{
+          transform: `translateX(-${100 - Math.min(100, Math.max(0, value ?? 0))}%)`,
+        }}
       />
     </ProgressPrimitive.Root>
   );

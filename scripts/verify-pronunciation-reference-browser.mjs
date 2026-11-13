@@ -249,7 +249,7 @@ try {
   const card = page.locator("#studio-recording");
   await card
     .getByRole("button", {
-      name: language === "en" ? "Record" : "Aufnehmen",
+      name: language === "en" ? "Record" : /^(?:Aufnehmen|شروع ضبط)$/,
       exact: true,
     })
     .click();
@@ -277,12 +277,12 @@ try {
   await expect(hearContrast).toBeDisabled();
   await page.evaluate(() => window.__grantReferenceMicrophone());
   await expect(card.locator(".ready")).toHaveText(
-    language === "en" ? "Listening" : "Aufnahme läuft",
+    language === "en" ? "Listening" : /Aufnahme läuft|ضبط در حال انجام است/,
   );
   await expect(hearTarget).toBeDisabled();
   await card
     .getByRole("button", {
-      name: language === "en" ? /Stop$/u : /Stoppen$/u,
+      name: language === "en" ? /Stop$/u : /(?:Stoppen|توقف ضبط)$/u,
     })
     .click();
   await expect(hearTarget).toBeEnabled();

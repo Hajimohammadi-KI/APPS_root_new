@@ -1,10 +1,10 @@
 {
-  "publishedAt": "2026-11-12",
+  "publishedAt": "2026-11-13",
   "version": "20.9.13",
-  "webRelease": "2026.11.12.7",
+  "webRelease": "2026.11.13.1",
   "changes": [
-    "More specific unscored feedback for selected C2 writing tasks.",
-    "Slow local reference and original recording playback for pronunciation review.",
-    "Learner responses and saved choices remain unchanged."
+    "Improved reading and listening practice content.",
+    "More useful, explicitly unscored writing feedback and conversation support.",
+    "Learner data and saved choices are preserved."
   ]
 }

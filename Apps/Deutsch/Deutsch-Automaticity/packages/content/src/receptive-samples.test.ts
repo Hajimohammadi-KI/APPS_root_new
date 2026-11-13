@@ -1,8 +1,39 @@
 import { describe, expect, test } from "bun:test";
 
-import { checkReceptiveAnswer, receptiveSamples } from "./receptive-samples";
+import {
+  additionalReceptiveSamples,
+  checkReceptiveAnswer,
+  receptiveSamples,
+} from "./receptive-samples";
 
 describe("short reading and listening examples", () => {
+  test("a second authored example for every level checks exactly one supported answer", () => {
+    expect(additionalReceptiveSamples.map((sample) => sample.level)).toEqual([
+      "A1",
+      "A2",
+      "B1",
+      "B2",
+      "C1",
+      "C2",
+    ]);
+    for (const sample of additionalReceptiveSamples) {
+      expect(sample.passage.length).toBeGreaterThan(45);
+      expect(sample.options).toHaveLength(3);
+      expect(new Set(sample.options.map((option) => option.id)).size).toBe(3);
+      expect(
+        sample.options.filter((option) => option.id === sample.correctId),
+      ).toHaveLength(1);
+      expect(sample.explanationFa).not.toBe("");
+      for (const option of sample.options) {
+        expect(checkReceptiveAnswer(sample, option.id)).toBe(
+          option.id === sample.correctId ? "correct" : "try_again",
+        );
+      }
+      expect(checkReceptiveAnswer(sample, "invented")).toBe("unanswered");
+    }
+    expect(additionalReceptiveSamples[0]?.correctId).toBe("tuesday");
+    expect(additionalReceptiveSamples[5]?.correctId).toBe("incomplete");
+  });
   test("provide one distinct, bounded practice question for each level", () => {
     expect(receptiveSamples.map((sample) => sample.level)).toEqual([
       "A1",

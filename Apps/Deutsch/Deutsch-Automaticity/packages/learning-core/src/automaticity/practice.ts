@@ -66,6 +66,7 @@ import {
 import {
   hasUnfinishedPractice,
   parseSavedPracticeSession,
+  practiceResumeNotice,
   preparePracticeSession,
   type PracticeSession as Session,
 } from "./practice-session";
@@ -3518,9 +3519,9 @@ export async function mountPractice(
     renderTask();
     renderProgress();
     if (!resume.submittedId)
-      feedback.textContent = t(
-        "Your draft was restored. Timing is unavailable for this interrupted attempt.",
-        "Dein Entwurf wurde wiederhergestellt. Für diesen unterbrochenen Versuch ist keine Zeitmessung verfügbar.",
+      feedback.textContent = practiceResumeNotice(
+        resume,
+        readSupportLanguage(language),
       );
   } else if (editing) {
     const recommendation = selectDailyTask(unit, ledger(), now());

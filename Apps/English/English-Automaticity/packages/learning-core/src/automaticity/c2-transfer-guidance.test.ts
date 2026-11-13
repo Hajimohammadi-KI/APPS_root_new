@@ -110,6 +110,71 @@ test("a narrow C2 fact contradiction is flagged only for an unqualified direct a
   ).toBeNull();
 });
 
+test("C2 fact feedback recognises a bounded qualifier without judging other contexts", () => {
+  const id =
+    "de.c.137.transfer.0.writing.clarity-202611064.c2-transfer-20261112";
+  expect(
+    c2WrittenObservation(
+      id,
+      "Insgesamt waren alle fünf Ergebnisse nicht signifikant.",
+      "fa",
+    ),
+  ).toContain("سه نتیجه");
+  expect(
+    c2WrittenObservation(
+      id,
+      "Alle fünf Ergebnisse waren nicht signifikant, wie die Studie zeigt.",
+      "fa",
+    ),
+  ).toContain("سه نتیجه");
+  expect(
+    c2WrittenObservation(
+      id,
+      "Wenn insgesamt alle fünf Ergebnisse nicht signifikant waren, wäre das falsch.",
+      "fa",
+    ),
+  ).toBeNull();
+  expect(
+    c2WrittenObservation(
+      id,
+      "Insgesamt waren alle fünf Ergebnisse nicht signifikant. Das ist falsch.",
+      "fa",
+    ),
+  ).toBeNull();
+  expect(
+    c2WrittenObservation(
+      id,
+      "„Insgesamt waren alle fünf Ergebnisse nicht signifikant.“ Das ist falsch.",
+      "fa",
+    ),
+  ).toBeNull();
+});
+
+test("C2 event-order feedback points to a direct reversal but not a negation or hypothetical", () => {
+  const id =
+    "en.c.079.transfer.0.writing.clarity-202611064.c2-transfer-20261112";
+  const reversed =
+    "The researcher met the supervisor before the researcher approved the report.\nThe researcher met the supervisor before the supervisor approved the report.";
+  expect(c2WrittenObservation(id, reversed, "en")).toContain(
+    "before the report was approved",
+  );
+  const correct =
+    "The researcher met the supervisor after the researcher had approved the report.\nThe researcher met the supervisor after the supervisor had approved the report.";
+  expect(c2WrittenObservation(id, correct, "en")).not.toContain(
+    "before the report was approved",
+  );
+  const negated =
+    "It is false that the researcher met the supervisor before the researcher approved the report.\nThe researcher met the supervisor after the supervisor approved the report.";
+  expect(c2WrittenObservation(id, negated, "en")).not.toContain(
+    "before the report was approved",
+  );
+  const hypothetical =
+    "If the researcher met the supervisor before the researcher approved the report, the order would change.\nThe researcher met the supervisor after the supervisor approved the report.";
+  expect(c2WrittenObservation(id, hypothetical, "en")).not.toContain(
+    "before the report was approved",
+  );
+});
+
 test("the optional teacher handoff contains only the selected C2 task, response and review criteria", () => {
   const task = {
     id: "en.c.079.transfer.0.writing.clarity-202611064.c2-transfer-20261112",

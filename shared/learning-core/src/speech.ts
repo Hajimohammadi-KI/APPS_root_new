@@ -361,12 +361,21 @@ const contrasts = {
     { words: ["wet", "vet"], phonemes: ["wɛt", "vɛt"] },
     { words: ["west", "vest"], phonemes: ["wɛst", "vɛst"] },
     { words: ["ship", "sheep"], phonemes: ["ʃɪp", "ʃiːp"] },
+    { words: ["cat", "cut"], phonemes: ["kæt", "kʌt"] },
+    { words: ["full", "fool"], phonemes: ["fʊl", "fuːl"] },
+    { words: ["fan", "van"], phonemes: ["fæn", "væn"] },
+    { words: ["light", "right"], phonemes: ["laɪt", "raɪt"] },
+    { words: ["pat", "bat"], phonemes: ["pæt", "bæt"] },
   ],
   de: [
     { words: ["schön", "schon"], phonemes: ["ʃøːn", "ʃoːn"] },
     { words: ["fühlen", "fielen"], phonemes: ["ˈfyːlən", "ˈfiːlən"] },
     { words: ["drücken", "drucken"], phonemes: ["ˈdʁʏkən", "ˈdʁʊkən"] },
     { words: ["ich", "ach"], phonemes: ["ɪç", "ax"] },
+    { words: ["bieten", "bitten"], phonemes: ["ˈbiːtən", "ˈbɪtən"] },
+    { words: ["leben", "lieben"], phonemes: ["ˈleːbən", "ˈliːbən"] },
+    { words: ["füllen", "fallen"], phonemes: ["ˈfʏlən", "ˈfalən"] },
+    { words: ["müssen", "missen"], phonemes: ["ˈmʏsən", "ˈmɪsən"] },
   ],
 } as const;
 /** A small reviewed pronunciation lexicon; no G2P guess for unknown words. */

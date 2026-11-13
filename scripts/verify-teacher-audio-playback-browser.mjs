@@ -160,7 +160,7 @@ try {
   await page
     .locator("#studio-recording")
     .getByRole("button", {
-      name: language === "en" ? "Record" : "Aufnehmen",
+      name: language === "en" ? "Record" : /^(?:Aufnehmen|شروع ضبط)$/,
       exact: true,
     })
     .click();

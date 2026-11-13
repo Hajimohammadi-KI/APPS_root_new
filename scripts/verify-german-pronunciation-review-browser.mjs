@@ -90,15 +90,19 @@ try {
   const card = page.locator("#studio-recording");
   if (mode === "staff-waveform") {
     const practice = page.getByRole("region", { name: "Laut lesen" });
-    await card.getByRole("button", { name: /Aufnehmen/ }).click();
-    await expect(card.locator(".ready")).toHaveText("Aufnahme läuft");
+    await card.getByRole("button", { name: /Aufnehmen|شروع ضبط/ }).click();
+    await expect(card.locator(".ready")).toHaveText(
+      /Aufnahme läuft|ضبط در حال انجام است/,
+    );
     await page.waitForTimeout(3200);
-    await card.getByRole("button", { name: /Stoppen/ }).click();
+    await card.getByRole("button", { name: /Stoppen|توقف ضبط/ }).click();
     await expect(practice).toContainText("Beschreibung der Wellenform");
-    await card.getByRole("button", { name: /Aufnehmen/ }).click();
-    await expect(card.locator(".ready")).toHaveText("Aufnahme läuft");
+    await card.getByRole("button", { name: /Aufnehmen|شروع ضبط/ }).click();
+    await expect(card.locator(".ready")).toHaveText(
+      /Aufnahme läuft|ضبط در حال انجام است/,
+    );
     await expect(practice).not.toContainText("Beschreibung der Wellenform");
-    await card.getByRole("button", { name: /Stoppen/ }).click();
+    await card.getByRole("button", { name: /Stoppen|توقف ضبط/ }).click();
   }
   if (mode !== "download" && mode !== "staff-waveform") {
     await card.locator("textarea").fill("Ein kurzes Beispiel");
@@ -114,8 +118,10 @@ try {
     );
   }
   if (mode !== "copy" && mode !== "staff-waveform") {
-    await card.getByRole("button", { name: /Aufnehmen/ }).click();
-    await expect(card.locator(".ready")).toHaveText("Aufnahme läuft");
+    await card.getByRole("button", { name: /Aufnehmen|شروع ضبط/ }).click();
+    await expect(card.locator(".ready")).toHaveText(
+      /Aufnahme läuft|ضبط در حال انجام است/,
+    );
     const constraints = await page.evaluate(
       () => window.__recordingConstraints,
     );
@@ -149,8 +155,10 @@ try {
       }
     }
     await page.waitForTimeout(5600);
-    await card.getByRole("button", { name: /Stoppen/ }).click();
-    await expect(card.getByLabel("Aufgezeichnete Antwort")).toBeVisible();
+    await card.getByRole("button", { name: /Stoppen|توقف ضبط/ }).click();
+    await expect(
+      card.getByLabel(/Aufgezeichnete Antwort|پخش پاسخ ضبط‌شده/),
+    ).toBeVisible();
     const downloadLink = card.locator("a[data-recording-download]");
     await expect(downloadLink).toBeVisible();
     const audioUrl = await downloadLink.getAttribute("href");

@@ -18,6 +18,7 @@ import {
   INTEGRATED_SKILLS,
   buildAutomaticitySteps,
   getIntegratedSkillsLevel,
+  supplementalDetailChecks,
   type CefrLevel,
   type IntegratedSkill,
   type IntegratedSkillsUnit,
@@ -40,6 +41,9 @@ import { useAppStore } from "@/features/store/app-store";
 import { requiredFirst, todayKey } from "@/lib/utils";
 import { LessonNavigator } from "./integrated-skills/lesson-navigator";
 import { skillMeta } from "./integrated-skills/display-meta";
+import { defaultIntegratedSupport } from "./integrated-support";
+import { IntegratedDetailCheckCard } from "./integrated-detail-check";
+import { previousIntegratedResponses } from "./integrated-history";
 
 type SpeechRecognitionResultLike = {
   isFinal: boolean;
@@ -134,7 +138,7 @@ export function IntegratedSkillsScreen({
   const [message, setMessage] = React.useState(
     "Choose one level, one unit, and one skill. The app will show only the next action.",
   );
-  const [supportVisible, setSupportVisible] = React.useState(true);
+  const [supportVisible, setSupportVisible] = React.useState(false);
   const [missionMode, setMissionMode] = React.useState<"standard" | "rescue">(
     "standard",
   );
@@ -159,8 +163,12 @@ export function IntegratedSkillsScreen({
   React.useEffect(() => {
     if (!hydrated) return;
     setDraftResponse(progressState.responses[step.id] ?? "");
-    setSupportVisible(step.supportAvailable);
   }, [hydrated, progressState.responses, step.id, step.supportAvailable]);
+
+  React.useEffect(() => {
+    if (!hydrated) return;
+    setSupportVisible(defaultIntegratedSupport(skill, step.supportAvailable));
+  }, [hydrated, skill, step.id, step.supportAvailable]);
 
   React.useEffect(() => {
     if (unit.id === progressState.activeUnitId) return;
@@ -192,6 +200,17 @@ export function IntegratedSkillsScreen({
   );
 
   const material = lessonMaterial(unit, skill);
+  const detailCheck =
+    step.stage === "understand" &&
+    (skill === "listening" || skill === "reading")
+      ? supplementalDetailChecks[unit.id]?.[skill]
+      : undefined;
+  const previousResponses = previousIntegratedResponses(
+    unit,
+    skill,
+    steps,
+    progressState.responses,
+  );
   const completedInPath = steps.filter(
     (candidate) => progressState.completedAt[candidate.id],
   ).length;
@@ -358,7 +377,7 @@ export function IntegratedSkillsScreen({
     }
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "en-US";
+    utterance.lang = state.settings.englishVariant;
     utterance.rate = options.rate ?? state.settings.ttsRate;
     utterance.onstart = () =>
       setMessage(
@@ -391,7 +410,7 @@ export function IntegratedSkillsScreen({
       return;
     }
     const recognition = new Recognition();
-    recognition.lang = "en-US";
+    recognition.lang = state.settings.englishVariant;
     recognition.continuous = true;
     recognition.interimResults = true;
     const startingText = draftResponse.trim();
@@ -667,6 +686,12 @@ export function IntegratedSkillsScreen({
                   again.
                 </p>
               )}
+              {detailCheck ? (
+                <IntegratedDetailCheckCard
+                  key={`${unit.id}:${skill}`}
+                  check={detailCheck}
+                />
+              ) : null}
             </section>
 
             <section className="rounded-2xl border border-worksheet-line! bg-white p-5">
@@ -753,6 +778,28 @@ export function IntegratedSkillsScreen({
               </div>
             </section>
           </div>
+
+          {previousResponses.length > 0 && (
+            <details className="rounded-xl border bg-white p-4">
+              <summary className="cursor-pointer font-bold">
+                Earlier responses to the previous material
+              </summary>
+              <p className="mt-2 text-sm leading-6 text-slate-700">
+                These responses are preserved from the earlier material and are
+                not counted as answers to the revised passages.
+              </p>
+              <ul className="mt-3 space-y-3">
+                {previousResponses.map((response) => (
+                  <li key={response.title}>
+                    <strong>{response.title}</strong>
+                    <p className="whitespace-pre-wrap">
+                      {response.text || "(No written text)"}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
 
           <p
             aria-live="polite"

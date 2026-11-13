@@ -93,11 +93,15 @@ try {
           : "de.c.076.transfer.0.writing.clarity-202611064.c2-transfer-20261112";
       const answer =
         language === "en"
-          ? "1. The researcher approved the report.\n2. The supervisor approved the report."
+          ? "1. The researcher met the supervisor before the researcher approved the report.\n2. The researcher met the supervisor before the supervisor approved the report."
           : "1. Die Forscherin wurde ausgewählt.\n2. Die Teilnehmerin wurde ausgewählt.";
       await page.goto(`${base}/practice?task=${encodeURIComponent(task)}`, {
         waitUntil: "networkidle",
       });
+      await page.reload({ waitUntil: "networkidle" });
+      await expect(page.locator(".feedback")).toContainText(
+        "پاسخ نوشتاری برای بازیابی وجود نداشت",
+      );
       await page.locator("#practice-response").fill(answer);
       await page
         .getByRole("button", { name: "ذخیرهٔ پاسخ", exact: true })
@@ -111,6 +115,8 @@ try {
         language === "en" ? "supervisor" : "Teilnehmerin",
       );
       await expect(feedback).toContainText("صحت معنی و دستور را نمی‌سنجد");
+      if (language === "en")
+        await expect(feedback).toContainText("ملاقات پیش از تأیید گزارش");
       await expect(
         page.locator('[data-feedback-category="unscored"]'),
       ).toBeVisible();
@@ -156,7 +162,7 @@ try {
         });
         await page
           .locator("#practice-response")
-          .fill("Alle fünf Ergebnisse waren nicht signifikant.");
+          .fill("Insgesamt waren alle fünf Ergebnisse nicht signifikant.");
         await page
           .getByRole("button", { name: "ذخیرهٔ پاسخ", exact: true })
           .click();
@@ -174,8 +180,8 @@ try {
         .locator("textarea")
         .fill(
           language === "en"
-            ? "I work as a teacher. How about you?"
-            : "Ich arbeite als Lehrerin. Und du?",
+            ? "I am a student. How about you?"
+            : "Ich bin Studentin. Und du?",
         );
       await page
         .getByRole("button", { name: "پرسش پیگیری", exact: true })
@@ -188,7 +194,7 @@ try {
       });
       await expect(playQuestion).toBeVisible({ timeout: 5000 });
       await expect(firstQuestion).toContainText(
-        language === "en" ? "work" : "arbeite",
+        language === "en" ? "studies" : "Studium",
       );
       await playQuestion.click();
       await expect
@@ -202,8 +208,8 @@ try {
         .locator("#conversation-followup-1")
         .fill(
           language === "en"
-            ? "I work as a teacher. How about you?"
-            : "Ich arbeite als Lehrerin. Und du?",
+            ? "I am a student. How about you?"
+            : "Ich bin Studentin. Und du?",
         );
       await page.getByRole("button", { name: "پرسش دوم" }).click();
       const secondQuestion = page
@@ -214,11 +220,52 @@ try {
         await secondQuestion.textContent(),
         await firstQuestion.textContent(),
       );
-      const phrase = language === "en" ? "ship" : "schön";
+      const followupResponse =
+        language === "en"
+          ? "I am a student. How about you?"
+          : "Ich bin Studentin. Und du?";
+      await page.locator("#conversation-followup-2").fill(followupResponse);
+      await page.getByRole("button", { name: "پرسش سوم" }).click();
+      await page.locator("#conversation-followup-3").fill(followupResponse);
+      await page.getByRole("button", { name: "پرسش چهارم" }).click();
+      await page
+        .locator("#conversation-followup-4")
+        .fill("A fourth draft stays separate.");
+      const allQuestions = await page
+        .locator(".conversation-followup-card p[lang]")
+        .allTextContents();
+      assert.equal(allQuestions.length, 4);
+      assert.equal(new Set(allQuestions).size, 4);
+      await expect(page.locator("#conversation-followup-1")).toHaveValue(
+        followupResponse,
+      );
+      await expect(page.locator("#conversation-followup-2")).toHaveValue(
+        followupResponse,
+      );
+      await page.reload({ waitUntil: "networkidle" });
+      await page
+        .getByRole("button", { name: "پرسش پیگیری", exact: true })
+        .click();
+      await expect(page.locator("#conversation-followup-1")).toHaveValue(
+        followupResponse,
+      );
+      await page.getByRole("button", { name: "پرسش دوم" }).click();
+      await expect(page.locator("#conversation-followup-2")).toHaveValue(
+        followupResponse,
+      );
+      await page.getByRole("button", { name: "پرسش سوم" }).click();
+      await expect(page.locator("#conversation-followup-3")).toHaveValue(
+        followupResponse,
+      );
+      await page.getByRole("button", { name: "پرسش چهارم" }).click();
+      await expect(page.locator("#conversation-followup-4")).toHaveValue(
+        "A fourth draft stays separate.",
+      );
+      const phrase = language === "en" ? "cat" : "bieten";
       await page.getByLabel("واژه یا عبارت کوتاه برای مقایسه").fill(phrase);
       await expect(page.getByText(/تمرین اختیاری تفاوت آواها/)).toBeVisible();
       await expect(
-        page.getByText(language === "en" ? /ship \/ sheep/ : /schön \/ schon/),
+        page.getByText(language === "en" ? /cat \/ cut/ : /bieten \/ bitten/),
       ).toBeVisible();
       await page
         .getByRole("button", { name: "شنیدن آرام بخش انتخابی" })
@@ -232,8 +279,8 @@ try {
       );
       await recording
         .getByRole("button", {
-          name: language === "en" ? "Record" : "Aufnehmen",
-          exact: true,
+          name: language === "en" ? "Record" : /شروع ضبط/,
+          exact: language === "en",
         })
         .click();
       await expect(
@@ -243,7 +290,7 @@ try {
       await page.waitForTimeout(700);
       await recording
         .getByRole("button", {
-          name: language === "en" ? /Stop$/ : /Stoppen$/,
+          name: language === "en" ? /Stop$/ : /توقف ضبط/,
         })
         .click();
       const player = page.locator(".speech-practice audio").last();

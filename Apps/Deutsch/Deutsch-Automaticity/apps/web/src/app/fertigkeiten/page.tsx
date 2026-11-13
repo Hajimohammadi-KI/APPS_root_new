@@ -13,8 +13,8 @@ export default function FertigkeitenPage() {
           Deutsch in realen Situationen verwenden
         </h1>
         <p className="mt-3 max-w-3xl text-muted-foreground">
-          Hier findest du Lernziele für verschiedene Fertigkeiten und ein kurzes
-          Lese- und Hörbeispiel pro Stufe. Diese Übersicht und die Beispiele
+          Hier findest du Lernziele für verschiedene Fertigkeiten und zwei kurze
+          Lese- und Hörbeispiele pro Stufe. Diese Übersicht und die Beispiele
           stellen kein Sprachniveau fest; weitere Übungen findest du im Lernweg
           und im Gesprächsstudio.
         </p>

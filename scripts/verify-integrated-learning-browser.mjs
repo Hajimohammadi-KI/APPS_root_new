@@ -310,34 +310,37 @@ for (const width of widths) {
       });
       await page.goto(`${base}/fertigkeiten`);
       await page.locator('[data-level="A1"] > summary').click();
-      await page.getByText("نمونهٔ خواندن و شنیدن", { exact: true }).click();
-      await expect(page.getByText(/فقط همین سؤال/)).toBeVisible();
-      await page
+      const firstSample = page
+        .getByText("نمونهٔ خواندن و شنیدن", { exact: true })
+        .locator("..");
+      await firstSample.locator("summary").first().click();
+      await expect(firstSample.getByText(/فقط همین سؤال/)).toBeVisible();
+      await firstSample
         .getByRole("button", { name: "شنیدن با صدای محلی دستگاه" })
         .click();
       await expect(
-        page.getByText(/صدای محلی آلمانی در دسترس نیست/),
+        firstSample.getByText(/صدای محلی آلمانی در دسترس نیست/),
       ).toBeVisible();
       assert.equal(await page.evaluate(() => window.__spoken), 0);
       await page.evaluate(() => {
         window.__voices = [{ lang: "de-DE", localService: true }];
       });
-      await page
+      await firstSample
         .getByRole("button", { name: "شنیدن با صدای محلی دستگاه" })
         .click();
       assert.equal(await page.evaluate(() => window.__spoken), 1);
-      await page.getByLabel("Um neun Uhr").check();
-      await page.getByRole("button", { name: "بررسی پاسخ" }).click();
+      await firstSample.getByLabel("Um neun Uhr").check();
+      await firstSample.getByRole("button", { name: "بررسی پاسخ" }).click();
       await expect(
-        page.getByText("هنوز درست نیست؛ متن را دوباره بررسی کن."),
+        firstSample.getByText("هنوز درست نیست؛ متن را دوباره بررسی کن."),
       ).toBeVisible();
-      await page.getByLabel("Um zehn Uhr").check();
-      await page.getByRole("button", { name: "بررسی پاسخ" }).click();
+      await firstSample.getByLabel("Um zehn Uhr").check();
+      await firstSample.getByRole("button", { name: "بررسی پاسخ" }).click();
       await expect(
-        page.getByText("درست است؛ پاسخ از متن به دست می‌آید."),
+        firstSample.getByText("درست است؛ پاسخ از متن به دست می‌آید."),
       ).toBeVisible();
       await expect(
-        page.getByText(/این نتیجه سطح زبان را تعیین نمی‌کند/),
+        firstSample.getByText(/این نتیجه سطح زبان را تعیین نمی‌کند/),
       ).toBeVisible();
 
       await page.getByText("Lernpfad auswählen", { exact: true }).click();

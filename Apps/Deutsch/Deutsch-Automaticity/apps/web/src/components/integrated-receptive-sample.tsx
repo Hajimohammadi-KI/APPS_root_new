@@ -2,11 +2,12 @@
 
 import { checkReceptiveAnswer, type ReceptiveSample } from "@grammar/content";
 import type { SupportLanguage } from "@automaticity/learning-core/automaticity";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 const copy = {
   fa: {
     title: "نمونهٔ خواندن و شنیدن",
+    secondTitle: "نمونهٔ دوم خواندن و شنیدن",
     scope:
       "فقط همین سؤال بررسی می‌شود. پاسخ در این کارت موقت است و این نتیجه سطح زبان را تعیین نمی‌کند.",
     listen: "شنیدن با صدای محلی دستگاه",
@@ -19,6 +20,7 @@ const copy = {
   },
   en: {
     title: "Reading and listening sample",
+    secondTitle: "Second reading and listening sample",
     scope:
       "Only this question is checked. The response is temporary and does not establish your language level.",
     listen: "Listen with a local device voice",
@@ -32,6 +34,7 @@ const copy = {
   },
   de: {
     title: "Lese- und Hörbeispiel",
+    secondTitle: "Zweites Lese- und Hörbeispiel",
     scope:
       "Nur diese Frage wird geprüft. Die Antwort ist vorübergehend und bestimmt kein Sprachniveau.",
     listen: "Mit lokaler Gerätestimme hören",
@@ -48,7 +51,13 @@ const copy = {
 export function IntegratedReceptiveSample({
   sample,
   language,
-}: Readonly<{ sample: ReceptiveSample; language: SupportLanguage }>) {
+  ordinal = 1,
+}: Readonly<{
+  sample: ReceptiveSample;
+  language: SupportLanguage;
+  ordinal?: 1 | 2;
+}>) {
+  const groupName = `receptive-${sample.level}-${useId()}`;
   const [selected, setSelected] = useState("");
   const [result, setResult] = useState<ReturnType<
     typeof checkReceptiveAnswer
@@ -98,7 +107,7 @@ export function IntegratedReceptiveSample({
   return (
     <details className="mt-4 rounded-2xl border bg-background p-4">
       <summary className="min-h-11 cursor-pointer font-bold">
-        {ui.title}
+        {ordinal === 2 ? ui.secondTitle : ui.title}
       </summary>
       <div
         className="space-y-4"
@@ -137,7 +146,7 @@ export function IntegratedReceptiveSample({
             >
               <input
                 checked={selected === option.id}
-                name={`receptive-${sample.level}`}
+                name={groupName}
                 onChange={() => {
                   setSelected(option.id);
                   setResult(null);

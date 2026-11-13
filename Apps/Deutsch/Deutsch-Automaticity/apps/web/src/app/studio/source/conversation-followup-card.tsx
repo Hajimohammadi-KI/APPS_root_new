@@ -13,6 +13,7 @@ import {
 } from "./conversation-draft";
 
 type Language = "en" | "de";
+type Turn = 0 | 1 | 2 | 3;
 const draftTopic = (topicId: string, turn: number) =>
   `${topicId}:followup:${turn}`;
 
@@ -23,16 +24,23 @@ export function ConversationFollowupCard({
   transcript,
   ready,
   voiceLocale,
+  supportLanguage,
 }: Readonly<{
   language: Language;
   topicId: string;
   transcript: string;
   ready: boolean;
   voiceLocale: "en-US" | "en-GB" | "de-DE";
+  supportLanguage?: SupportLanguage;
 }>) {
   const [support, setSupport] = useState<SupportLanguage | null>(null);
   const [questions, setQuestions] = useState<string[]>([]);
-  const [answers, setAnswers] = useState<[string, string]>(["", ""]);
+  const [answers, setAnswers] = useState<[string, string, string, string]>([
+    "",
+    "",
+    "",
+    "",
+  ]);
   const [saveError, setSaveError] = useState(false);
   const [voiceError, setVoiceError] = useState(false);
   const voiceRun = useRef(0);
@@ -56,17 +64,17 @@ export function ConversationFollowupCard({
     window.addEventListener("storage", refresh);
     window.addEventListener("automaticity:support-language", refresh);
     try {
+      const savedAnswer = (turn: number) =>
+        readConversationDraft(
+          language,
+          draftTopic(topicId, turn),
+          window.localStorage,
+        )?.transcript ?? "";
       setAnswers([
-        readConversationDraft(
-          language,
-          draftTopic(topicId, 1),
-          window.localStorage,
-        )?.transcript ?? "",
-        readConversationDraft(
-          language,
-          draftTopic(topicId, 2),
-          window.localStorage,
-        )?.transcript ?? "",
+        savedAnswer(1),
+        savedAnswer(2),
+        savedAnswer(3),
+        savedAnswer(4),
       ]);
     } catch {
       setSaveError(true);
@@ -76,13 +84,15 @@ export function ConversationFollowupCard({
       window.removeEventListener("automaticity:support-language", refresh);
     };
   }, [language, topicId]);
-  const fa = support === "fa";
+  const fa = (supportLanguage ?? support) === "fa";
   const label = (farsi: string, english: string, german: string) =>
     fa ? farsi : language === "en" ? english : german;
-  function save(turn: 0 | 1, value: string) {
-    setAnswers((previous) =>
-      turn === 0 ? [value, previous[1]] : [previous[0], value],
-    );
+  function save(turn: Turn, value: string) {
+    setAnswers((previous) => {
+      const next: [string, string, string, string] = [...previous];
+      next[turn] = value;
+      return next;
+    });
     try {
       setSaveError(
         !saveConversationDraft(
@@ -97,18 +107,18 @@ export function ConversationFollowupCard({
       setSaveError(true);
     }
   }
-  function ask(response: string, turn: 0 | 1) {
+  function ask(response: string, turn: Turn) {
     const next = conversationFollowup(
       language,
       response,
-      turn === 1 ? { avoidPrompt: questions[0] ?? "" } : undefined,
+      turn > 0 ? { avoidPrompts: questions.slice(0, turn) } : undefined,
     );
     if (!next) return;
     setQuestions((previous) =>
       turn === 0
         ? [next.prompt]
-        : previous[0]
-          ? [previous[0], next.prompt]
+        : previous.length >= turn
+          ? [...previous.slice(0, turn), next.prompt]
           : previous,
     );
   }
@@ -143,9 +153,9 @@ export function ConversationFollowupCard({
       </h3>
       <p>
         {label(
-          "دو سؤال پیگیری محلی بر اساس متن پاسخ ساخته می‌شود. پاسخ‌ها جدا ذخیره می‌شوند و نمره ندارند.",
-          "Two local follow-up prompts depend on your response. Drafts are saved separately and are not scored.",
-          "Zwei lokale Rückfragen richten sich nach deiner Antwort. Entwürfe werden getrennt gespeichert und nicht bewertet.",
+          "چهار سؤال پیگیری محلی بر اساس متن پاسخ ساخته می‌شود. پاسخ‌ها جدا ذخیره می‌شوند و نمره ندارند.",
+          "Four local follow-up prompts depend on your response. Drafts are saved separately and are not scored.",
+          "Vier lokale Rückfragen richten sich nach deiner Antwort. Entwürfe werden getrennt gespeichert und nicht bewertet.",
         )}
       </p>
       <button
@@ -156,7 +166,7 @@ export function ConversationFollowupCard({
         {label("پرسش پیگیری", "Ask a follow-up", "Rückfrage stellen")}
       </button>
       {questions.map((question, index) => {
-        const turn = index as 0 | 1;
+        const turn = index as Turn;
         const id = `conversation-followup-${turn + 1}`;
         return (
           <div key={id}>
@@ -189,13 +199,25 @@ export function ConversationFollowupCard({
               rows={3}
               onChange={(event) => save(turn, event.target.value)}
             />
-            {turn === 0 && (
+            {turn < 3 && (
               <button
                 type="button"
-                disabled={!conversationFollowup(language, answers[0])}
-                onClick={() => ask(answers[0], 1)}
+                disabled={
+                  !ready || !conversationFollowup(language, answers[turn])
+                }
+                onClick={() => ask(answers[turn], (turn + 1) as Turn)}
               >
-                {label("پرسش دوم", "Ask a second question", "Zweite Rückfrage")}
+                {label(
+                  ["پرسش دوم", "پرسش سوم", "پرسش چهارم"][turn]!,
+                  [
+                    "Ask a second question",
+                    "Ask a third question",
+                    "Ask a fourth question",
+                  ][turn]!,
+                  ["Zweite Rückfrage", "Dritte Rückfrage", "Vierte Rückfrage"][
+                    turn
+                  ]!,
+                )}
               </button>
             )}
           </div>

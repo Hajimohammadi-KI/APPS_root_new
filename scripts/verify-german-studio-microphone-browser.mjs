@@ -55,7 +55,7 @@ try {
   await page.goto(`${base}/studio`, { waitUntil: "networkidle" });
   await context.setOffline(true);
   const card = page.locator("#studio-recording");
-  const record = card.getByRole("button", { name: /Aufnehmen/ });
+  const record = card.getByRole("button", { name: /Aufnehmen|شروع ضبط/ });
   await record.click();
   await expect.poll(() => page.evaluate(() => window.__micRequests)).toBe(1);
   await expect(record).toBeDisabled();
@@ -63,7 +63,9 @@ try {
   await expect(record).toBeEnabled();
   await page.evaluate(() => window.__grantMicrophone());
   await expect.poll(() => page.evaluate(() => window.__trackStops)).toBe(1);
-  await expect(card.locator(".ready")).not.toHaveText("Aufnahme läuft");
+  await expect(card.locator(".ready")).not.toHaveText(
+    /Aufnahme läuft|ضبط در حال انجام است/,
+  );
 
   await record.click();
   await expect.poll(() => page.evaluate(() => window.__micRequests)).toBe(2);
@@ -74,10 +76,14 @@ try {
   await record.click();
   await expect.poll(() => page.evaluate(() => window.__micRequests)).toBe(3);
   await page.evaluate(() => window.__grantMicrophone());
-  await expect(card.locator(".ready")).toHaveText("Aufnahme läuft");
+  await expect(card.locator(".ready")).toHaveText(
+    /Aufnahme läuft|ضبط در حال انجام است/,
+  );
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   await expect.poll(() => page.evaluate(() => window.__trackStops)).toBe(3);
-  await expect(card.locator(".ready")).not.toHaveText("Aufnahme läuft");
+  await expect(card.locator(".ready")).not.toHaveText(
+    /Aufnahme läuft|ضبط در حال انجام است/,
+  );
   console.log(
     "German Studio: pending microphone requests cancel and release late grants",
   );

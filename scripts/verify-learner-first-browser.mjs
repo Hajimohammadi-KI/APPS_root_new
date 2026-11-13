@@ -124,7 +124,10 @@ try {
         }
         if (language === "de") {
           await expect(
-            page.getByRole("button", { name: /Aufnehmen/, exact: false }),
+            page.getByRole("button", {
+              name: /Aufnehmen|شروع ضبط/,
+              exact: false,
+            }),
           ).toBeVisible();
           await expect(
             page.getByRole("button", { name: /^\s*Record\s*$/, exact: false }),
@@ -132,7 +135,10 @@ try {
         }
         if (exercise) {
           const transcript = page.getByRole("textbox", {
-            name: language === "en" ? "Your transcript" : "Dein Transkript",
+            name:
+              language === "en"
+                ? "Your transcript"
+                : /Dein Transkript|متن گفتار/,
             exact: true,
           });
           const studioDraft = `Keep this ${language} Studio draft exactly.`;

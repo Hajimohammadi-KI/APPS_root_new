@@ -194,6 +194,170 @@ export const receptiveSamples: readonly ReceptiveSample[] = [
   },
 ];
 
+/** Additional authored practice: each answer is supported by its own passage. */
+export const additionalReceptiveSamples: readonly ReceptiveSample[] = [
+  {
+    level: "A1",
+    passage:
+      "Mina hat am Dienstag um neun Uhr einen Termin. Am Mittwoch arbeitet sie zu Hause. Sie fährt am Dienstag mit dem Bus zum Termin.",
+    question: "An welchem Tag hat Mina den Termin?",
+    questionFa: "مینا چه روزی قرار دارد؟",
+    questionEn: "On which day is Mina's appointment?",
+    options: [
+      { id: "monday", label: "Am Montag" },
+      { id: "tuesday", label: "Am Dienstag" },
+      { id: "wednesday", label: "Am Mittwoch" },
+    ],
+    correctId: "tuesday",
+    hintFa: "روز قرار را از روز کار در خانه جدا کن.",
+    hintEn: "Distinguish the appointment day from the day she works at home.",
+    hintDe: "Unterscheide den Termintag vom Tag der Arbeit zu Hause.",
+    explanationFa: "قرار سه‌شنبه است؛ چهارشنبه روز کار در خانه است.",
+    explanationEn:
+      "The appointment is on Tuesday; Wednesday is the day she works at home.",
+    explanationDe:
+      "Der Termin ist am Dienstag; am Mittwoch arbeitet Mina zu Hause.",
+  },
+  {
+    level: "A2",
+    passage:
+      "Amir wollte seine Freundin am Donnerstag treffen. Sie muss an diesem Tag länger arbeiten. Deshalb verabreden sie sich für Freitag im Café am Bahnhof.",
+    question: "Wann treffen sich Amir und seine Freundin jetzt?",
+    questionFa: "امیر و دوستش اکنون چه روزی همدیگر را می‌بینند؟",
+    questionEn: "When will Amir and his friend meet now?",
+    options: [
+      { id: "thursday", label: "Am Donnerstag" },
+      { id: "friday", label: "Am Freitag" },
+      { id: "saturday", label: "Am Samstag" },
+    ],
+    correctId: "friday",
+    hintFa: "زمان نخست را از زمان تازه پس از تغییر برنامه جدا کن.",
+    hintEn: "Separate the original time from the revised plan.",
+    hintDe: "Unterscheide den ursprünglichen Termin vom neuen Plan.",
+    explanationFa: "پنج‌شنبه برنامهٔ اولیه بود؛ قرار تازه برای جمعه است.",
+    explanationEn: "Thursday was the original plan; they now meet on Friday.",
+    explanationDe:
+      "Donnerstag war der ursprüngliche Plan; nun treffen sie sich am Freitag.",
+  },
+  {
+    level: "B1",
+    passage:
+      "Eine Nachbarschaftsgruppe möchte einen leeren Raum als Treffpunkt nutzen. Einige Mitglieder schlagen einen Leseraum vor; andere wünschen sich einen Ort für gemeinsame Mahlzeiten. Vor der Entscheidung sollen die Bewohner befragt werden.",
+    question: "Was soll vor der Entscheidung geschehen?",
+    questionFa: "پیش از تصمیم‌گیری قرار است چه کاری انجام شود؟",
+    questionEn: "What will happen before the decision?",
+    options: [
+      { id: "survey", label: "Die Bewohner werden befragt." },
+      { id: "sell", label: "Der Raum wird sofort verkauft." },
+      { id: "meal", label: "Die Mahlzeiten beginnen schon morgen." },
+    ],
+    correctId: "survey",
+    hintFa:
+      "پیشنهادهای متفاوت را از گامی که پیش از تصمیم وعده داده شده جدا کن.",
+    hintEn:
+      "Distinguish the proposals from the promised step before a decision.",
+    hintDe:
+      "Trenne die Vorschläge vom angekündigten Schritt vor der Entscheidung.",
+    explanationFa: "پیش از انتخاب میان پیشنهادها، از ساکنان نظرخواهی می‌شود.",
+    explanationEn: "Residents will be consulted before a choice is made.",
+    explanationDe: "Vor der Auswahl werden die Bewohner befragt.",
+  },
+  {
+    level: "B2",
+    passage:
+      "Nach einer Änderung der Öffnungszeiten kamen mehr Menschen in die Beratungsstelle. Gleichzeitig begann eine Werbekampagne. Ohne weitere Untersuchung lässt sich nicht bestimmen, welche Änderung für den Anstieg verantwortlich war.",
+    question: "Was lässt sich aus dem Bericht schließen?",
+    questionFa: "از گزارش چه نتیجه‌ای می‌توان گرفت؟",
+    questionEn: "What conclusion does the report support?",
+    options: [
+      {
+        id: "hours",
+        label: "Allein die Öffnungszeiten verursachten den Anstieg.",
+      },
+      {
+        id: "uncertain",
+        label: "Der Grund für den Anstieg ist noch nicht geklärt.",
+      },
+      { id: "fell", label: "Die Zahl der Besucher ist gesunken." },
+    ],
+    correctId: "uncertain",
+    hintFa: "دو تغییر هم‌زمان را در نظر بگیر؛ متن علت را قطعی نمی‌داند.",
+    hintEn:
+      "Consider the two simultaneous changes; the cause is not established.",
+    hintDe:
+      "Beachte die beiden gleichzeitigen Änderungen; die Ursache ist nicht geklärt.",
+    explanationFa:
+      "ساعت و تبلیغات هم‌زمان تغییر کرده‌اند؛ سهم هر کدام هنوز مشخص نیست.",
+    explanationEn:
+      "Opening hours and publicity changed together, so their separate effects are unknown.",
+    explanationDe:
+      "Öffnungszeiten und Werbung änderten sich gleichzeitig; ihre jeweiligen Wirkungen sind offen.",
+  },
+  {
+    level: "C1",
+    passage:
+      "Die Kommission befürwortet einen begrenzten Versuch mit flexiblen Arbeitszeiten. Sie empfiehlt jedoch, die Auswirkungen auf Erreichbarkeit und Arbeitsbelastung zu dokumentieren, bevor die Regelung auf alle Abteilungen ausgeweitet wird.",
+    question: "Welche Haltung vertritt die Kommission?",
+    questionFa: "موضع کمیسیون چیست؟",
+    questionEn: "What position does the commission take?",
+    options: [
+      { id: "reject", label: "Sie lehnt jeden Versuch grundsätzlich ab." },
+      {
+        id: "pilot",
+        label:
+          "Sie unterstützt einen begrenzten Versuch und eine Prüfung vor der Ausweitung.",
+      },
+      {
+        id: "immediate",
+        label: "Sie verlangt eine sofortige Ausweitung ohne Beobachtung.",
+      },
+    ],
+    correctId: "pilot",
+    hintFa: "حمایت از آزمایش محدود را از تأیید گسترش فوری جدا کن.",
+    hintEn:
+      "Distinguish support for a limited trial from approval of immediate expansion.",
+    hintDe:
+      "Unterscheide die Zustimmung zum begrenzten Versuch von einer sofortigen Ausweitung.",
+    explanationFa:
+      "کمیسیون آزمایش محدود را می‌پذیرد و پیش از گسترش بررسی پیامدها را می‌خواهد.",
+    explanationEn:
+      "The commission supports a limited trial and wants its effects examined before expansion.",
+    explanationDe:
+      "Die Kommission unterstützt den begrenzten Versuch und verlangt eine Prüfung vor der Ausweitung.",
+  },
+  {
+    level: "C2",
+    passage:
+      "Zwei Berichte bestätigen, dass die Sitzung verschoben wurde. Einer nennt technische Probleme als Grund, der andere verweist auf fehlende Unterlagen. Ein späteres Protokoll bestätigt nur den neuen Termin, nicht aber die Ursache der Verschiebung.",
+    question: "Welche Schlussfolgerung ist durch die Quellen gedeckt?",
+    questionFa: "کدام نتیجه با این منابع پشتیبانی می‌شود؟",
+    questionEn: "Which conclusion is supported by these sources?",
+    options: [
+      {
+        id: "technical",
+        label: "Technische Probleme sind als einzige Ursache bewiesen.",
+      },
+      {
+        id: "incomplete",
+        label: "Die Verschiebung ist bestätigt, ihre Ursache bleibt ungeklärt.",
+      },
+      { id: "no-delay", label: "Die Sitzung wurde nicht verschoben." },
+    ],
+    correctId: "incomplete",
+    hintFa: "نکتهٔ مشترک منابع را از علت‌هایی که با هم اختلاف دارند جدا کن.",
+    hintEn:
+      "Separate the point shared by the sources from their conflicting explanations.",
+    hintDe:
+      "Trenne die gemeinsame Feststellung von den widersprüchlichen Gründen.",
+    explanationFa:
+      "هر دو گزارش تعویق را تأیید می‌کنند، اما علت‌ها متفاوت‌اند و صورت‌جلسه علت را تأیید نمی‌کند.",
+    explanationEn:
+      "Both reports confirm the postponement, but they give different reasons and the later record does not settle the cause.",
+    explanationDe:
+      "Beide Berichte bestätigen die Verschiebung; die Ursache bleibt wegen der unterschiedlichen Angaben offen.",
+  },
+];
+
 export function checkReceptiveAnswer(
   sample: ReceptiveSample,
   selectedId: string,

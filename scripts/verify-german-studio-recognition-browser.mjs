@@ -66,8 +66,10 @@ try {
     {
       const { context, page, card } = await openStudio(width);
       try {
-        await card.getByRole("button", { name: /Aufnehmen/ }).click();
-        await expect(card.locator(".ready")).toHaveText("Aufnahme läuft");
+        await card.getByRole("button", { name: /Aufnehmen|شروع ضبط/ }).click();
+        await expect(card.locator(".ready")).toHaveText(
+          /Aufnahme läuft|ضبط در حال انجام است/,
+        );
         assert.equal(
           await page.evaluate(() => window.__speechStarts),
           0,
@@ -89,8 +91,10 @@ try {
           `${width}px studio has no horizontal overflow`,
         );
         await card.locator("textarea").fill("A learner's own draft");
-        await card.getByRole("button", { name: /Pause/ }).click();
-        await card.getByRole("button", { name: /Fortsetzen/ }).click();
+        await card.getByRole("button", { name: /Pause|مکث/ }).click();
+        await card
+          .getByRole("button", { name: /Fortsetzen|ادامهٔ ضبط/ })
+          .click();
         assert.equal(
           await page.evaluate(() => window.__speechStarts),
           0,
@@ -110,12 +114,14 @@ try {
         const consent = card.locator("[data-browser-speech-consent]");
         await expect(consent).not.toBeChecked();
         await consent.check();
-        await card.getByRole("button", { name: /Aufnehmen/ }).click();
+        await card.getByRole("button", { name: /Aufnehmen|شروع ضبط/ }).click();
         await expect
           .poll(() => page.evaluate(() => window.__speechStarts))
           .toBe(1);
-        await card.getByRole("button", { name: /Pause/ }).click();
-        await card.getByRole("button", { name: /Fortsetzen/ }).click();
+        await card.getByRole("button", { name: /Pause|مکث/ }).click();
+        await card
+          .getByRole("button", { name: /Fortsetzen|ادامهٔ ضبط/ })
+          .click();
         await expect
           .poll(() => page.evaluate(() => window.__speechStarts))
           .toBe(2);
@@ -141,8 +147,10 @@ try {
         const startsBeforeResume = await page.evaluate(
           () => window.__speechStarts,
         );
-        await card.getByRole("button", { name: /Pause/ }).click();
-        await card.getByRole("button", { name: /Fortsetzen/ }).click();
+        await card.getByRole("button", { name: /Pause|مکث/ }).click();
+        await card
+          .getByRole("button", { name: /Fortsetzen|ادامهٔ ضبط/ })
+          .click();
         assert.equal(
           await page.evaluate(() => window.__speechStarts),
           startsBeforeResume,

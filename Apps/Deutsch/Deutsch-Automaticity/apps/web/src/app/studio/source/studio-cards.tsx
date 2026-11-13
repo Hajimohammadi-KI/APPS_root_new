@@ -203,6 +203,7 @@ export function RecordCard({
   onCancelLocalModel,
   onConfirmLocalTranscript,
   onCancelMicrophoneRequest,
+  supportLanguage,
 }: Readonly<{
   text: StudioCopy;
   recordingState: RecordingState;
@@ -237,10 +238,11 @@ export function RecordCard({
   onCancelLocalModel?: () => void;
   onConfirmLocalTranscript: () => void;
   onCancelMicrophoneRequest: () => void;
+  supportLanguage?: SupportLanguage;
 }>) {
-  const supportLanguage = useStudioSupportLanguage();
-  const persian = supportLanguage === "fa";
-  const english = supportLanguage === "en";
+  const selectedLanguage = useStudioSupportLanguage();
+  const persian = (supportLanguage ?? selectedLanguage) === "fa";
+  const english = (supportLanguage ?? selectedLanguage) === "en";
   return (
     <div className="record-card" id="studio-recording" tabIndex={-1}>
       <div
@@ -251,21 +253,33 @@ export function RecordCard({
       </div>
       <div className="record-main">
         <h3>
-          {recordingState === "recording"
-            ? text.recording
-            : audioUrl
-              ? text.recorded
-              : text.record}
+          {persian
+            ? recordingState === "recording"
+              ? "در حال ضبط پاسخ"
+              : audioUrl
+                ? "پاسخ ضبط شد"
+                : "ضبط پاسخ"
+            : recordingState === "recording"
+              ? text.recording
+              : audioUrl
+                ? text.recorded
+                : text.record}
         </h3>
         <strong>
           {formatTime(seconds)} / {formatTime(maxSeconds)}
         </strong>
         <span className="ready">
-          {recordingState === "paused"
-            ? "Pausiert"
-            : recordingState === "recording"
-              ? "Aufnahme läuft"
-              : text.ready}
+          {persian
+            ? recordingState === "paused"
+              ? "ضبط موقتاً متوقف است"
+              : recordingState === "recording"
+                ? "ضبط در حال انجام است"
+                : "آماده"
+            : recordingState === "paused"
+              ? "Pausiert"
+              : recordingState === "recording"
+                ? "Aufnahme läuft"
+                : text.ready}
         </span>
         <div
           className={`wave ${recordingState === "recording" ? "live" : ""}`}
@@ -286,7 +300,7 @@ export function RecordCard({
             onClick={onContinueTyping}
             type="button"
           >
-            Durch Tippen fortfahren
+            {persian ? "ادامه با تایپ" : "Durch Tippen fortfahren"}
           </button>
         )}
         {audioUrl && (
@@ -296,7 +310,9 @@ export function RecordCard({
               className="audio-player"
               src={audioUrl}
               controls
-              aria-label="Aufgezeichnete Antwort"
+              aria-label={
+                persian ? "پخش پاسخ ضبط‌شده" : "Aufgezeichnete Antwort"
+              }
             />
             <a
               href={audioUrl}
@@ -458,15 +474,19 @@ export function RecordCard({
             </small>
           </span>
         </label>
-        <div className="record-controls">
+        <div
+          className="record-controls"
+          lang={persian ? "fa" : undefined}
+          dir={persian ? "rtl" : undefined}
+        >
           <button onClick={onReplay} disabled={!audioUrl}>
-            ♧ Abspielen
+            ♧ {persian ? "پخش ضبط" : "Abspielen"}
           </button>
           <button
             onClick={onRecord}
             disabled={requestingMicrophone || recordingState !== "idle"}
           >
-            <em /> Aufnehmen
+            <em /> {persian ? "شروع ضبط" : "Aufnehmen"}
           </button>
           {requestingMicrophone && (
             <button
@@ -485,10 +505,17 @@ export function RecordCard({
             onClick={onPauseOrResume}
             disabled={recordingState === "idle"}
           >
-            Ⅱ {recordingState === "paused" ? "Fortsetzen" : "Pause"}
+            Ⅱ{" "}
+            {persian
+              ? recordingState === "paused"
+                ? "ادامهٔ ضبط"
+                : "مکث"
+              : recordingState === "paused"
+                ? "Fortsetzen"
+                : "Pause"}
           </button>
           <button onClick={onStop} disabled={recordingState === "idle"}>
-            ■ Stoppen
+            ■ {persian ? "توقف ضبط" : "Stoppen"}
           </button>
           <button
             className="primary"
@@ -499,7 +526,14 @@ export function RecordCard({
             }
             onClick={onEvaluate}
           >
-            ✣ {evaluating ? text.evaluating : text.evaluate}
+            ✣{" "}
+            {persian
+              ? evaluating
+                ? "در حال بررسی متن"
+                : "بررسی دستور متن"
+              : evaluating
+                ? text.evaluating
+                : text.evaluate}
           </button>
         </div>
         {consentNeeded && (
@@ -508,7 +542,7 @@ export function RecordCard({
             onClick={onAllowOnline}
             type="button"
           >
-            {text.allowOnline}
+            {persian ? "اجازه و بررسی آنلاین متن" : text.allowOnline}
           </button>
         )}
       </div>
@@ -516,12 +550,20 @@ export function RecordCard({
         ▂▄▆█
       </div>
       <label className="transcript">
-        <b>{text.transcript}</b>
+        <b lang={persian ? "fa" : undefined}>
+          {persian ? "متن گفتار" : text.transcript}
+        </b>
         <textarea
           ref={transcriptRef}
           data-no-context-help=""
           value={`${transcript}${interimTranscript ? ` ${interimTranscript}` : ""}`}
-          placeholder={text.transcriptPlaceholder}
+          placeholder={
+            persian
+              ? "پس از ضبط، متن پیشنهادی اینجا می‌آید؛ می‌توانی آن را ویرایش یا تایپ کنی."
+              : text.transcriptPlaceholder
+          }
+          lang="de"
+          dir="ltr"
           onChange={(event) => onTranscriptChange(event.target.value)}
         />
       </label>

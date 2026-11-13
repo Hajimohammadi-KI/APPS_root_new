@@ -166,6 +166,19 @@ test("W25 phonetic contrast exercises are optional practice, never an audio diag
   });
   expect(compareSpeechSounds("unknown", "invented", "en")).toEqual([]);
 });
+test("additional vowel contrasts remain optional and never diagnose a recording", () => {
+  expect(phoneticPractice("cat", "en")).toContainEqual({
+    words: ["cat", "cut"],
+    phonemes: ["kæt", "kʌt"],
+    diagnosis: null,
+  });
+  expect(phoneticPractice("bieten", "de")).toContainEqual({
+    words: ["bieten", "bitten"],
+    phonemes: ["ˈbiːtən", "ˈbɪtən"],
+    diagnosis: null,
+  });
+  expect(phoneticPractice("unlistedword", "en")).toEqual([]);
+});
 test("W24 spoken target alignment ignores punctuation and cannot certify pronunciation", () => {
   expect(compareSpeechTarget("I think", "I think.")).toMatchObject({
     edits: [],

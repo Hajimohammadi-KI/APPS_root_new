@@ -76,6 +76,49 @@ test("German recorder actions and recording states use German labels", () => {
   }
 });
 
+test("Persian support makes recording actions and transcript label understandable", () => {
+  const html = renderToStaticMarkup(
+    <RecordCard
+      supportLanguage="fa"
+      text={copy.de}
+      recordingState="idle"
+      requestingMicrophone={false}
+      audioUrl={null}
+      audioMimeType="audio/webm"
+      seconds={0}
+      maxSeconds={120}
+      message={null}
+      voiceRecoveryAvailable={false}
+      transcript=""
+      interimTranscript=""
+      evaluating={false}
+      audioRef={{ current: null }}
+      transcriptRef={{ current: null }}
+      onContinueTyping={() => {}}
+      onReplay={() => {}}
+      onRecord={() => {}}
+      onPauseOrResume={() => {}}
+      onStop={() => {}}
+      onEvaluate={() => {}}
+      consentNeeded={false}
+      onAllowOnline={() => {}}
+      onTranscriptChange={() => {}}
+      browserSpeechAllowed={false}
+      onBrowserSpeechAllowedChange={() => {}}
+      localTranscriptPending={false}
+      localModelStatus="idle"
+      onTranscribeWithLocalModel={() => {}}
+      onConfirmLocalTranscript={() => {}}
+      onCancelMicrophoneRequest={() => {}}
+    />,
+  );
+  expect(html).toContain("ضبط پاسخ");
+  expect(html).toContain("شروع ضبط");
+  expect(html).toContain("توقف ضبط");
+  expect(html).toContain("متن گفتار");
+  expect(html).toContain("بررسی دستور متن");
+});
+
 test("local transcription exposes real loading progress and a cancel action", () => {
   const html = renderToStaticMarkup(
     <RecordCard

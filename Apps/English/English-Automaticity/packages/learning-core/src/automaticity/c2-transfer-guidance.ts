@@ -245,7 +245,7 @@ export function c2WrittenObservation(
   if (!item || !text.trim()) return null;
   if (
     taskId.startsWith("de.c.137.") &&
-    /^alle\s+(?:fünf|5)\s+ergebnisse\s+(?:waren|sind)\s+nicht\s+signifikant[.!]?$/iu.test(
+    /^(?:(?:insgesamt\s+(?:waren|sind)\s+alle\s+(?:fünf|5)\s+ergebnisse)|(?:alle\s+(?:fünf|5)\s+ergebnisse\s+(?:waren|sind)))\s+nicht\s+signifikant(?:,\s+wie\s+die\s+studie\s+zeigt)?[.!]?$/iu.test(
       text.trim().normalize("NFC"),
     )
   ) {
@@ -277,12 +277,29 @@ export function c2WrittenObservation(
         : "Schreibe für einen Textvergleich jede Fassung in eine eigene Zeile. In dieser Form kann die App die Fassungen nicht zuverlässig trennen.";
   }
   const [first, second] = lines as [string, string];
-  if (first.normalize("NFC") === second.normalize("NFC")) {
-    return language === "fa"
-      ? "دو خط پس از حذف شماره‌گذاری یکسان‌اند؛ بررسی کن آیا تفاوت خواسته‌شده را نشان داده‌ای. این مشاهده صحت معنی و دستور را نمی‌سنجد."
+  const reversedOrder =
+    taskId.startsWith("en.c.079.") &&
+    lines.some((line) =>
+      /^(?:the\s+)?researcher\s+met\s+(?:the\s+)?supervisor\s+before\s+(?:the\s+)?(?:researcher|supervisor)\s+(?:had\s+)?approved\s+(?:the\s+)?report[.!]?$/iu.test(
+        line.normalize("NFC"),
+      ),
+    );
+  const orderNotice = reversedOrder
+    ? language === "fa"
+      ? " در دست‌کم یک خط، ملاقات پیش از تأیید گزارش آمده است؛ صورت سؤال ترتیب برعکس را می‌خواهد. این مشاهده بقیهٔ پاسخ را ارزیابی نمی‌کند."
       : language === "en"
-        ? "The two lines are identical after removing numbering; check the requested distinction. This observation does not assess meaning or grammar."
-        : "Die beiden Zeilen sind nach Entfernen der Nummerierung identisch; prüfe den gefragten Unterschied. Diese Beobachtung bewertet weder Bedeutung noch Grammatik.";
+        ? " At least one line places the meeting before the report was approved; the task states the opposite order. This observation does not assess the rest."
+        : " In mindestens einer Zeile findet das Treffen vor der Genehmigung des Berichts statt; die Aufgabe nennt die umgekehrte Reihenfolge. Der übrige Text wird nicht bewertet."
+    : "";
+  if (first.normalize("NFC") === second.normalize("NFC")) {
+    return (
+      (language === "fa"
+        ? "دو خط پس از حذف شماره‌گذاری یکسان‌اند؛ بررسی کن آیا تفاوت خواسته‌شده را نشان داده‌ای. این مشاهده صحت معنی و دستور را نمی‌سنجد."
+        : language === "en"
+          ? "The two lines are identical after removing numbering; check the requested distinction. This observation does not assess meaning or grammar."
+          : "Die beiden Zeilen sind nach Entfernen der Nummerierung identisch; prüfe den gefragten Unterschied. Diese Beobachtung bewertet weder Bedeutung noch Grammatik.") +
+      orderNotice
+    );
   }
   const substitutions =
     first.length <= 1500 && second.length <= 1500
@@ -300,11 +317,14 @@ export function c2WrittenObservation(
           )
       : [];
   const changes = substitutions.length ? `: ${substitutions.join("؛ ")}.` : ".";
-  return language === "fa"
-    ? `تفاوت نوشتاری دو خط${changes} بررسی کن که تفاوت خواسته‌شده روشن است و واقعیت‌ها حفظ شده‌اند؛ این مقایسه صحت معنی و دستور را نمی‌سنجد.`
-    : language === "en"
-      ? `Text differences between the two lines${changes} Check the requested distinction and retained facts; this comparison does not assess meaning or grammar.`
-      : `Textunterschiede zwischen den beiden Zeilen${changes} Prüfe den gefragten Unterschied und die beibehaltenen Fakten; dieser Vergleich bewertet weder Bedeutung noch Grammatik.`;
+  return (
+    (language === "fa"
+      ? `تفاوت نوشتاری دو خط${changes} بررسی کن که تفاوت خواسته‌شده روشن است و واقعیت‌ها حفظ شده‌اند؛ این مقایسه صحت معنی و دستور را نمی‌سنجد.`
+      : language === "en"
+        ? `Text differences between the two lines${changes} Check the requested distinction and retained facts; this comparison does not assess meaning or grammar.`
+        : `Textunterschiede zwischen den beiden Zeilen${changes} Prüfe den gefragten Unterschied und die beibehaltenen Fakten; dieser Vergleich bewertet weder Bedeutung noch Grammatik.`) +
+    orderNotice
+  );
 }
 
 /** A learner-initiated local handoff; it contains no profile, history or audio. */

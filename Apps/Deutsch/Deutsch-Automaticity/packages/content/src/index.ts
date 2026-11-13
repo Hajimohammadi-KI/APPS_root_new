@@ -62,6 +62,7 @@ export {
 } from "./cefr-curriculum";
 export {
   checkReceptiveAnswer,
+  additionalReceptiveSamples,
   receptiveSamples,
   type ReceptiveSample,
 } from "./receptive-samples";

@@ -48,10 +48,12 @@ try {
   await context.setOffline(true);
   const card = page.locator("#studio-recording");
   await card.locator("textarea").fill("A preserved learner draft");
-  const record = card.getByRole("button", { name: /Aufnehmen/ });
+  const record = card.getByRole("button", { name: /Aufnehmen|شروع ضبط/ });
   await record.click();
-  await expect(card.locator(".ready")).toHaveText("Aufnahme läuft");
-  await card.getByRole("button", { name: /Stoppen/ }).click();
+  await expect(card.locator(".ready")).toHaveText(
+    /Aufnahme läuft|ضبط در حال انجام است/,
+  );
+  await card.getByRole("button", { name: /Stoppen|توقف ضبط/ }).click();
   await expect(card.locator("audio")).toBeVisible();
   await record.click();
   await expect(card.locator("audio")).toBeVisible();

@@ -34,6 +34,7 @@ export function IntegratedSkillsCatalog() {
   const [visibleSkills, setVisibleSkills] = useState<SkillId[]>([
     ...FERTIGKEITEN,
   ]);
+  const [initialLevelReady, setInitialLevelReady] = useState(false);
   const [language, setLanguage] = useState<SupportLanguage>("de");
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("level");
@@ -41,6 +42,7 @@ export function IntegratedSkillsCatalog() {
       setVisibleLevels([requested as LevelId]);
       setPendingLevels([requested as LevelId]);
     }
+    setInitialLevelReady(true);
   }, []);
   useEffect(() => {
     const refresh = () => setLanguage(readSupportLanguage("de"));
@@ -240,7 +242,9 @@ export function IntegratedSkillsCatalog() {
         skills={visibleSkills}
         language={language}
       />
-      <HumanSpeechPractice level={visibleLevels[0] ?? "A1"} />
+      {initialLevelReady && (
+        <HumanSpeechPractice level={visibleLevels[0] ?? "A1"} />
+      )}
     </div>
   );
 }

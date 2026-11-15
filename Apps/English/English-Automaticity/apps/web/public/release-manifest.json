@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-11-15T12:46:14.623Z",
-  "version": "27.4.17",
-  "webRelease": "2026.11.15.1",
+  "publishedAt": "2026-11-15T13:13:40.753Z",
+  "version": "27.4.18",
+  "webRelease": "2026.11.15.2",
   "changes": [
+    "Fix direct human-listening lesson links after the initial level loads",
     "Context-aware guided conversation with additional rounds and preserved drafts",
     "Replay quiet recording sections locally without a pronunciation grade",
     "Additional human listening samples and independent beginner listening texts",

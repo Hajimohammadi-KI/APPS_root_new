@@ -111,6 +111,45 @@ function activeWriting(language, level) {
 }
 
 try {
+  // A direct lesson link must survive the parent page's initial level setup,
+  // and a later explicit level change must still win over that link.
+  for (const width of [390, 1280])
+    for (const language of ["en", "de"]) {
+      const context = await profile(language, width);
+      try {
+        const page = await context.newPage();
+        const route =
+          language === "en" ? "/integrated-skills" : "/fertigkeiten";
+        const id = `human-${language}-c2-fleurs-1852`;
+        await page.goto(`${bases[language]}${route}?level=C2&human=${id}`, {
+          waitUntil: "networkidle",
+        });
+        const panel = page.locator("[data-human-speech]");
+        await expect(panel).toHaveAttribute("data-human-lesson", id);
+        if (language === "de") {
+          await page.locator("details.group > summary").first().click();
+          await page
+            .getByRole("checkbox", { name: "Niveau A1 anzeigen" })
+            .check();
+          await page
+            .getByRole("checkbox", { name: "Niveau C2 anzeigen" })
+            .uncheck();
+          await page.getByRole("button", { name: "Auswahl anwenden" }).click();
+          await expect(panel).toHaveAttribute(
+            "data-human-lesson",
+            "human-de-a1-fleurs-1720",
+          );
+        }
+        report.push({
+          language,
+          width,
+          linkedLesson: true,
+          ...(language === "de" ? { laterLevelChoice: true } : {}),
+        });
+      } finally {
+        await context.close();
+      }
+    }
   // Verify actual hosted audio bytes, not only source manifests or HTTP status.
   for (const lesson of lessons) {
     for (const clip of lesson.clips) {

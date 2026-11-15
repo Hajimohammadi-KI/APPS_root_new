@@ -28,6 +28,11 @@ export function HumanSpeechPractice({ level }: Readonly<{ level: string }>) {
     return dispose;
   }, [level]);
   return (
-    <div ref={root} id="human-speech-practice" data-human-speech-host="en" />
+    <div
+      ref={root}
+      id="human-speech-practice"
+      data-human-speech-host="en"
+      style={{ scrollMarginTop: "5rem" }}
+    />
   );
 }

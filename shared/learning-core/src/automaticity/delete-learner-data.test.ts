@@ -112,3 +112,15 @@ test("restoring a backup made before deutschflow keys were included keeps them",
     ]),
   ).toEqual(["deutschflow:grammar-error-patterns:v1", "deutsch-old-setting"]);
 });
+
+test("an older backup keeps round selections even when it contains other newer key kinds", () => {
+  const round = "automaticity:v3:de:followup-rounds:intro";
+  const olderBackup = ["deutschflow-case-automaticity-v1"];
+  expect(keysRemovedByRestore([round], olderBackup)).toEqual([]);
+  expect(
+    keysRemovedByRestore(
+      [round],
+      [...olderBackup, "automaticity:v3:de:followup-rounds:travel"],
+    ),
+  ).toEqual([round]);
+});

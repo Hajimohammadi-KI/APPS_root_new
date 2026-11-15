@@ -154,6 +154,76 @@ const rows: Record<Language, readonly Row[]> = {
       "data retention",
       "Shorter data retention reduces how long identifiable records remain available.",
     ],
+    [
+      "library",
+      "a place where people can read or borrow books",
+      "کتابخانه؛ محل خواندن یا امانت‌گرفتن کتاب",
+      "visit the library",
+      "I visit the library after my class.",
+    ],
+    [
+      "weather",
+      "conditions outside such as rain, wind or sunshine",
+      "وضعیت هوا، مانند باران یا آفتاب",
+      "check the weather",
+      "We check the weather before our walk.",
+    ],
+    [
+      "journey",
+      "travel from one place to another",
+      "سفر یا مسیر رفتن از جایی به جای دیگر",
+      "a long journey",
+      "The long journey takes four hours by train.",
+    ],
+    [
+      "schedule",
+      "a plan showing the times of activities",
+      "برنامهٔ زمانی فعالیت‌ها",
+      "a work schedule",
+      "Her work schedule changes each week.",
+    ],
+    [
+      "cancelled",
+      "called off and no longer planned to happen",
+      "لغوشده؛ دیگر قرار نیست برگزار شود",
+      "a cancelled meeting",
+      "The cancelled meeting will be arranged again.",
+    ],
+    [
+      "receipt",
+      "a written record that something was paid for",
+      "رسید پرداخت یا خرید",
+      "keep the receipt",
+      "Keep the receipt in case you need to return the item.",
+    ],
+    [
+      "postpone",
+      "move an event to a later time",
+      "به زمان بعد موکول کردن",
+      "postpone a meeting",
+      "They postpone the meeting until Friday.",
+    ],
+    [
+      "reliable",
+      "able to be trusted or depended on",
+      "قابل اتکا یا قابل اعتماد",
+      "a reliable source",
+      "Check whether a reliable source supports the report.",
+    ],
+    [
+      "outcome",
+      "the result of an action or event",
+      "پیامد یا نتیجهٔ یک اقدام",
+      "the outcome of a trial",
+      "The outcome of the trial is still being evaluated.",
+    ],
+    [
+      "preliminary",
+      "not final and subject to further examination",
+      "مقدماتی و هنوز نهایی‌نشده",
+      "a preliminary finding",
+      "A preliminary finding needs further checks before a firm conclusion.",
+    ],
   ],
   de: [
     [
@@ -296,6 +366,76 @@ const rows: Record<Language, readonly Row[]> = {
       "eine Aussage überprüfen",
       "Wir müssen die Aussage anhand der Originalquelle überprüfen.",
     ],
+    [
+      "Wohnung",
+      "Räume, in denen jemand wohnt",
+      "آپارتمان یا واحد محل سکونت",
+      "eine Wohnung mieten",
+      "Neda möchte eine Wohnung in der Nähe mieten.",
+    ],
+    [
+      "Heizung",
+      "eine Anlage zum Wärmen von Räumen",
+      "سامانه یا وسیلهٔ گرم‌کردن فضا",
+      "die Heizung prüfen",
+      "Ein Techniker soll die Heizung prüfen.",
+    ],
+    [
+      "Techniker",
+      "eine Fachperson, die technische Geräte prüft oder repariert",
+      "تعمیرکار یا متخصص فنی",
+      "den Techniker erwarten",
+      "Neda erwartet den Techniker am Mittwoch.",
+    ],
+    [
+      "Teilnehmende",
+      "Personen, die an einem Angebot mitmachen",
+      "افراد شرکت‌کننده در یک برنامه",
+      "viele Teilnehmende",
+      "Viele Teilnehmende lernen nach der Arbeit.",
+    ],
+    [
+      "Auswertung",
+      "eine systematische Prüfung gesammelter Angaben",
+      "بررسی و تحلیل داده‌های گردآوری‌شده",
+      "eine Auswertung durchführen",
+      "Das Team führt nach dem Versuch eine Auswertung durch.",
+    ],
+    [
+      "Rückmeldung",
+      "eine Antwort oder Einschätzung zu einem Angebot",
+      "بازخورد یا نظر دربارهٔ یک کار",
+      "eine Rückmeldung geben",
+      "Die Besucher können eine Rückmeldung geben.",
+    ],
+    [
+      "Eingang",
+      "eine Stelle, an der man ein Gebäude betritt",
+      "ورودی ساختمان",
+      "vor dem Eingang",
+      "Marco wartet vor dem Eingang auf seine Freundin.",
+    ],
+    [
+      "Abendöffnung",
+      "Öffnung eines Angebots am Abend",
+      "بازبودن یک مکان در ساعت‌های عصر",
+      "die Abendöffnung erproben",
+      "Die Bibliothek möchte die Abendöffnung drei Monate erproben.",
+    ],
+    [
+      "Zugang",
+      "die Möglichkeit, etwas zu erreichen oder zu nutzen",
+      "دسترسی یا امکان استفاده",
+      "den Zugang verbessern",
+      "Der neue Weg soll den Zugang zur Bibliothek verbessern.",
+    ],
+    [
+      "Kurse",
+      "mehrere organisierte Angebote zum Lernen",
+      "دوره‌های آموزشی",
+      "kostenlose Kurse",
+      "Die Schule bietet am Abend kostenlose Kurse an.",
+    ],
   ],
 };
 const entries = (language: Language): ContextVocabularyEntry[] =>
@@ -340,7 +480,11 @@ export function vocabularyQuestion(
   destination: string,
   support: "en" | "de" | "fa",
 ): ReceptiveQuestion {
-  const bank = entries(entry.language);
+  const all = entries(entry.language);
+  const originalIndex = all.findIndex((e) => e.word === entry.word);
+  // گزینه‌های بیست مدخل قدیمی ثابت می‌مانند تا انتخاب‌های ذخیره‌شده جابه‌جا نشوند.
+  const bank =
+    originalIndex >= 0 && originalIndex < 20 ? all.slice(0, 20) : all;
   const index = bank.findIndex((e) => e.word === entry.word);
   const definitions = [
     entry,

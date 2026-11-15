@@ -126,7 +126,10 @@ try {
       assert.equal(bytes.subarray(0, 4).toString(), "RIFF");
     }
   }
-  report.push({ audioFiles: 24, hostedHashes: true });
+  report.push({
+    audioFiles: lessons.flatMap((lesson) => lesson.clips).length,
+    hostedHashes: true,
+  });
 
   for (const width of [390, 1280])
     for (const language of ["en", "de"]) {
@@ -146,89 +149,121 @@ try {
         const panel = page.locator("[data-human-speech]");
         await expect(panel).toHaveAttribute("lang", "fa");
         await expect(panel).toHaveAttribute("dir", "rtl");
+        const host = page.locator(`[data-human-speech-host="${language}"]`);
+        assert.ok(
+          await host.evaluate(
+            (element) =>
+              parseFloat(getComputedStyle(element).scrollMarginTop) >= 64,
+          ),
+        );
         assert.equal(
           audioRequests.length,
           0,
           "audio downloaded before an explicit play action",
         );
         for (const level of levels) {
-          const lesson = lessons.find(
-            (l) => l.language === language && l.level === level,
-          );
           await panel.locator('select[id$="-level"]').focus();
           await panel.locator('select[id$="-level"]').selectOption(level);
           await expect(panel.locator('select[id$="-level"]')).toBeFocused();
-          await expect(panel).toHaveAttribute("data-human-lesson", lesson.id);
-          assert.equal(await panel.locator("audio[src]").count(), 0);
-          assert.equal(
-            await panel.locator("details").first().getAttribute("open"),
-            null,
+          const levelLessons = lessons.filter(
+            (l) => l.language === language && l.level === level,
           );
-          for (const [index, clip] of lesson.clips.entries()) {
+          assert.ok(levelLessons.length >= 2);
+          for (const lesson of levelLessons) {
             await panel
-              .locator(`[data-play-human-voice="${index + 1}"]`)
-              .click();
-            const audio = panel.locator("audio").nth(index);
-            await expect(audio).toHaveAttribute("src", /^blob:/, {
-              timeout: 30000,
-            });
-            await expect
-              .poll(() => audio.evaluate((element) => element.readyState), {
-                timeout: 15000,
-              })
-              .toBeGreaterThanOrEqual(2);
-            const decoded = await page.evaluate(async (path) => {
-              const context = new AudioContext();
-              try {
-                const bytes = await (await fetch(path)).arrayBuffer();
-                const audio = await context.decodeAudioData(bytes);
-                return {
-                  duration: audio.duration,
-                  channels: audio.numberOfChannels,
-                };
-              } finally {
-                await context.close();
-              }
-            }, clip.path);
-            assert.equal(decoded.channels, 1);
-            assert.ok(Math.abs(decoded.duration - clip.durationSeconds) < 0.01);
-          }
-          const question = panel.locator("[data-human-check]").first();
-          const definition = lesson.checks[0];
-          const wrong = definition.options.find(
-            (o) => o.id !== definition.correctId,
-          ).id;
-          await question.locator(`input[value="${wrong}"]`).check();
-          await question.getByRole("button").click();
-          await panel
-            .locator('select[id$="-level"]')
-            .selectOption(level === "C2" ? "A1" : "C2");
-          await panel.locator('select[id$="-level"]').selectOption(level);
-          await expect(
-            panel
+              .locator('select[id$="-sample"]')
+              .selectOption(lesson.id);
+            await expect(panel).toHaveAttribute("data-human-lesson", lesson.id);
+            assert.ok(
+              await panel.evaluate((element) => {
+                const question = element.querySelector("[data-human-check]");
+                const audio = element.querySelector("audio");
+                return (
+                  !!question &&
+                  !!audio &&
+                  !!(
+                    question.compareDocumentPosition(audio) &
+                    Node.DOCUMENT_POSITION_FOLLOWING
+                  )
+                );
+              }),
+            );
+            assert.equal(await panel.locator("audio[src]").count(), 0);
+            assert.equal(
+              await panel.locator("details").first().getAttribute("open"),
+              null,
+            );
+            for (const [index, clip] of lesson.clips.entries()) {
+              await panel
+                .locator(`[data-play-human-voice="${index + 1}"]`)
+                .click();
+              const audio = panel.locator("audio").nth(index);
+              await expect(audio).toHaveAttribute("src", /^blob:/, {
+                timeout: 30000,
+              });
+              await expect
+                .poll(() => audio.evaluate((element) => element.readyState), {
+                  timeout: 15000,
+                })
+                .toBeGreaterThanOrEqual(2);
+              const decoded = await page.evaluate(async (path) => {
+                const context = new AudioContext();
+                try {
+                  const bytes = await (await fetch(path)).arrayBuffer();
+                  const audio = await context.decodeAudioData(bytes);
+                  return {
+                    duration: audio.duration,
+                    channels: audio.numberOfChannels,
+                  };
+                } finally {
+                  await context.close();
+                }
+              }, clip.path);
+              assert.equal(decoded.channels, 1);
+              assert.ok(
+                Math.abs(decoded.duration - clip.durationSeconds) < 0.01,
+              );
+            }
+            const question = panel.locator("[data-human-check]").first();
+            const definition = lesson.checks[0];
+            const wrong = definition.options.find(
+              (o) => o.id !== definition.correctId,
+            ).id;
+            await question.locator(`input[value="${wrong}"]`).check();
+            await question.getByRole("button").click();
+            await panel
+              .locator('select[id$="-level"]')
+              .selectOption(level === "C2" ? "A1" : "C2");
+            await panel.locator('select[id$="-level"]').selectOption(level);
+            await expect(panel.locator('select[id$="-sample"]')).toHaveValue(
+              lesson.id,
+            );
+            await expect(
+              panel
+                .locator("[data-human-check]")
+                .first()
+                .locator(`input[value="${wrong}"]`),
+            ).toBeChecked();
+            await panel
               .locator("[data-human-check]")
               .first()
-              .locator(`input[value="${wrong}"]`),
-          ).toBeChecked();
-          await panel
-            .locator("[data-human-check]")
-            .first()
-            .locator(`input[value="${definition.correctId}"]`)
-            .check();
-          await panel
-            .locator("[data-human-check]")
-            .first()
-            .getByRole("button")
-            .click();
-          await noOverflow(page);
-          report.push({
-            language,
-            width,
-            level,
-            humanVoices: 2,
-            decoded: true,
-            explicitChoiceRetained: true,
-          });
+              .locator(`input[value="${definition.correctId}"]`)
+              .check();
+            await panel
+              .locator("[data-human-check]")
+              .first()
+              .getByRole("button")
+              .click();
+            await noOverflow(page);
+            report.push({
+              language,
+              width,
+              level,
+              humanVoices: 2,
+              decoded: true,
+              explicitChoiceRetained: true,
+            });
+          }
         }
         await page.reload();
         await expect(

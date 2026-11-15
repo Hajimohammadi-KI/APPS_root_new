@@ -794,17 +794,19 @@ export function deepenReceptiveSample(
   index: number,
 ): ReceptiveSample {
   const level = sample.level;
-  const additionalChecks = extra[level]?.[index] ?? [];
+  const additionalChecks =
+    extra[level]?.[index] ?? sample.additionalChecks ?? [];
   const passage =
     level === "B2" || level === "C1"
       ? (readings[level][index] ?? sample.passage)
       : sample.passage;
   const spoken =
-    level === "B2" || level === "C1" || level === "C2"
+    (level === "B2" || level === "C1" || level === "C2"
       ? listening[level][index]
-      : undefined;
-  const listeningChecks = [sample, ...additionalChecks].map(
-    (row, questionIndex) => {
+      : undefined) ?? sample.listeningPassage;
+  const listeningChecks =
+    sample.listeningChecks ??
+    [sample, ...additionalChecks].map((row, questionIndex) => {
       const wording =
         level === "B2" || level === "C1" || level === "C2"
           ? hearingQuestions[level][index]?.[questionIndex]
@@ -815,8 +817,7 @@ export function deepenReceptiveSample(
         questionFa: wording?.[1] ?? row.questionFa,
         questionEn: wording?.[2] ?? row.questionEn,
       };
-    },
-  );
+    });
   return {
     ...sample,
     passage,

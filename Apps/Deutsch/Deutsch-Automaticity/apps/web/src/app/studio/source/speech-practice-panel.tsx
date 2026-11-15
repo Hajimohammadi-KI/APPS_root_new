@@ -49,6 +49,8 @@ export function SpeechPracticePanel({
   const panel = useRef<HTMLElement | null>(null);
   const [support, setSupport] = useState<SupportLanguage | null>(null);
   const [referenceMessage, setReferenceMessage] = useState<string | null>(null);
+  const [segmentMessage, setSegmentMessage] = useState<string | null>(null);
+  const segmentRun = useRef(0);
   const referenceRun = useRef(0);
   const referenceAbort = useRef<AbortController | null>(null);
   const en = language === "en";
@@ -82,6 +84,35 @@ export function SpeechPracticePanel({
     if (originalAudio.current)
       originalAudio.current.playbackRate = playbackRate;
   }, [audioUrl, recordingBusy, playbackRate]);
+  useEffect(() => {
+    segmentRun.current++;
+    setSegmentMessage(null);
+    return () => {
+      segmentRun.current++;
+    };
+  }, [audioUrl, recordingBusy]);
+  function listenNear(startSeconds: number) {
+    const audio = originalAudio.current;
+    if (!audio || recordingBusy || !Number.isFinite(startSeconds)) return;
+    const run = ++segmentRun.current;
+    setSegmentMessage(null);
+    const failed = () => {
+      if (segmentRun.current === run)
+        setSegmentMessage(
+          support === "fa"
+            ? "بازشنوی آماده نشد؛ ضبط اصلی را با کنترل پخش بشنو."
+            : en
+              ? "Could not replay this section; use the original recording control."
+              : "Dieser Abschnitt konnte nicht abgespielt werden; nutze die Originalaufnahme.",
+        );
+    };
+    try {
+      audio.currentTime = Math.max(0, startSeconds - 0.15);
+      void audio.play().catch(failed);
+    } catch {
+      failed();
+    }
+  }
   function playReference(value: string, rate = 1) {
     if (recordingBusy) return;
     panel.current?.querySelectorAll("audio").forEach((audio) => audio.pause());
@@ -116,6 +147,16 @@ export function SpeechPracticePanel({
     focus.trim() || target || transcript,
     language,
   );
+  const quietSpans = (waveform?.quietSpans ?? [])
+    .filter(
+      (span) =>
+        Number.isFinite(span.startSeconds) &&
+        Number.isFinite(span.endSeconds) &&
+        span.startSeconds >= 0 &&
+        span.endSeconds > span.startSeconds &&
+        span.endSeconds <= (waveform?.durationSeconds ?? 0),
+    )
+    .slice(0, 5);
   return (
     <section
       ref={panel}
@@ -302,6 +343,43 @@ export function SpeechPracticePanel({
                 </option>
               </select>
             </label>
+            {quietSpans.length > 0 && (
+              <section
+                aria-label={
+                  support === "fa"
+                    ? "بازشنوی بخش‌های کم‌صدا"
+                    : en
+                      ? "Replay quiet sections"
+                      : "Leise Abschnitte erneut anhören"
+                }
+                lang={support === "fa" ? "fa" : language}
+                dir={support === "fa" ? "rtl" : "ltr"}
+              >
+                <p>
+                  {support === "fa"
+                    ? "این بخش‌ها ممکن است گفتار آرام یا تحت تأثیر نویز باشند. خودت گوش کن و مرز عبارت را بررسی کن؛ این تشخیص تلفظ نیست."
+                    : en
+                      ? "These sections may be quiet speech or affected by background noise. Listen and check the phrase boundary yourself; this is not a pronunciation diagnosis."
+                      : "Diese Abschnitte können leise Sprache sein oder durch Hintergrundgeräusche beeinflusst werden. Höre selbst und prüfe die Phrasengrenze; dies ist keine Aussprachediagnose."}
+                </p>
+                {quietSpans.map((span, index) => (
+                  <button
+                    key={`${span.startSeconds}:${span.endSeconds}`}
+                    type="button"
+                    disabled={recordingBusy}
+                    onClick={() => listenNear(span.startSeconds)}
+                  >
+                    {support === "fa"
+                      ? `شنیدن حوالی ثانیهٔ ${span.startSeconds.toFixed(1)}`
+                      : en
+                        ? `Listen near ${span.startSeconds.toFixed(1)} seconds`
+                        : `Bei etwa ${span.startSeconds.toFixed(1)} Sekunden anhören`}
+                    {quietSpans.length > 1 ? ` (${index + 1})` : ""}
+                  </button>
+                ))}
+                {segmentMessage && <p role="status">{segmentMessage}</p>}
+              </section>
+            )}
           </div>
         )}
         <details

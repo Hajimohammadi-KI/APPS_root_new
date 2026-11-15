@@ -10,7 +10,7 @@ describe("human recordings for listening and shadowing", () => {
       const lessons = HUMAN_SPEECH_LESSONS.filter(
         (l) => l.language === language,
       );
-      expect(lessons.map((l) => l.level)).toEqual([
+      expect(lessons.slice(0, 6).map((l) => l.level)).toEqual([
         "A1",
         "A2",
         "B1",
@@ -18,6 +18,20 @@ describe("human recordings for listening and shadowing", () => {
         "C1",
         "C2",
       ]);
+      for (const level of ["A1", "A2", "B1", "B2", "C1", "C2"] as const) {
+        const levelLessons = lessons.filter((lesson) => lesson.level === level);
+        expect(levelLessons.length).toBeGreaterThanOrEqual(2);
+        expect(
+          new Set(levelLessons.map((lesson) => lesson.transcript)).size,
+        ).toBe(levelLessons.length);
+        expect(
+          levelLessons[1]!.checks.every((check) =>
+            levelLessons[1]!.transcript
+              .toLocaleLowerCase(language)
+              .includes(check.evidence.toLocaleLowerCase(language)),
+          ),
+        ).toBe(true);
+      }
       expect(
         new Set(
           lessons.flatMap((l) =>
@@ -37,6 +51,16 @@ describe("human recordings for listening and shadowing", () => {
         expect(lesson.license).toBe("CC-BY-4.0");
         const questions = humanSpeechQuestions(lesson);
         expect(questions).toHaveLength(2);
+        expect(questions[0]?.revision).toContain(
+          lesson.id.includes("fleurs-1805") ||
+            lesson.id.includes("fleurs-1746") ||
+            lesson.id.includes("fleurs-1977") ||
+            lesson.id.includes("fleurs-1771") ||
+            lesson.id.includes("fleurs-1968") ||
+            lesson.id.includes("fleurs-1852")
+            ? "authored-20261115-1"
+            : "authored-20261113-1",
+        );
         for (const question of questions) {
           expect(
             question.destination.startsWith(
@@ -80,5 +104,17 @@ describe("human recordings for listening and shadowing", () => {
         expect(clip.durationSeconds).toBeGreaterThan(2);
       }
     }
+  });
+
+  test("a festival question preserves the conditional rather than asserting an unproven event", () => {
+    const lesson = HUMAN_SPEECH_LESSONS.find(
+      (item) => item.id === "human-de-b2-fleurs-1771",
+    )!;
+    const question = lesson.checks[1]!;
+    expect(question.promptFa).toContain("اگر");
+    expect(
+      question.options.find((option) => option.id === question.correctId)
+        ?.label,
+    ).toContain("Nein");
   });
 });

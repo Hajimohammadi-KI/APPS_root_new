@@ -19,3 +19,27 @@ test("pronunciation practice offers focused slow reference and original playback
   expect(html).toContain("Geschwindigkeit der Originalaufnahme");
   expect(html).toContain("bewertet keine Aussprache");
 });
+
+test("quiet recording sections offer replay without an acoustic error verdict", () => {
+  const html = renderToStaticMarkup(
+    <SpeechPracticePanel
+      transcript=""
+      evidence={null}
+      waveform={{
+        durationSeconds: 2,
+        activeSeconds: 1.6,
+        quietIntervals: 1,
+        quietSpans: [{ startSeconds: 0.6, endSeconds: 1 }],
+        clipped: false,
+        fluencyScore: null,
+      }}
+      language="de"
+      level="B1"
+      voiceLocale="de-DE"
+      audioUrl="blob:test-recording"
+    />,
+  );
+  expect(html).toContain("0.6");
+  expect(html).toContain("keine Aussprachediagnose");
+  expect(html).toContain("leise Sprache");
+});

@@ -5,6 +5,8 @@ import {
   readFollowupDraft,
   saveFollowupDraft,
   listFollowupDrafts,
+  readFollowupRound,
+  saveFollowupRound,
 } from "./conversation-followup-store";
 
 function memory() {
@@ -17,6 +19,57 @@ function memory() {
     },
   };
 }
+
+test("an explicit new round is scoped to its conversation and is included in backups", () => {
+  const store = memory();
+  expect(readFollowupRound(store, "en", "intro", "root-one")).toBeNull();
+  expect(
+    saveFollowupRound(
+      store,
+      "en",
+      "intro",
+      "root-one",
+      "round-one",
+      "last answer",
+    ),
+  ).toBe(true);
+  expect(
+    saveFollowupRound(
+      store,
+      "en",
+      "intro",
+      "root-two",
+      "round-two",
+      "other answer",
+    ),
+  ).toBe(true);
+  expect(readFollowupRound(store, "en", "intro", "root-one")).toEqual({
+    roundId: "round-one",
+    seed: "last answer",
+  });
+  expect(readFollowupRound(store, "en", "intro", "root-two")).toEqual({
+    roundId: "round-two",
+    seed: "other answer",
+  });
+  expect(readFollowupRound(store, "de", "intro", "root-one")).toBeNull();
+  const key = [...store.values.keys()].find((k) =>
+    k.includes("followup-rounds"),
+  )!;
+  expect(ownsStorageKey(key, "en")).toBe(true);
+  expect(ownsStorageKey(key, "de")).toBe(false);
+  store.values.set(key, "unreadable original");
+  expect(
+    saveFollowupRound(
+      store,
+      "en",
+      "intro",
+      "root-one",
+      "round-three",
+      "third answer",
+    ),
+  ).toBe(false);
+  expect(store.values.get(key)).toBe("unreadable original");
+});
 test("a saved follow-up stays attached to its exact question and preceding context", () => {
   const store = memory();
   const work = followupContext("I am a nurse.", []);

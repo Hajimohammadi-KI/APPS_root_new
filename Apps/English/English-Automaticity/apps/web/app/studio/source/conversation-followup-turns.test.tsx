@@ -22,4 +22,5 @@ test("the learner sees the selected topic and eight unscored simulated turns", (
   expect(html).toContain("Reliable knowledge");
   expect(html).toContain("Compare independent sources and their limits.");
   expect(html).toContain("نمره ندارند");
+  expect(html).toContain("واژه‌های پاسخ را دنبال می‌کند");
 });

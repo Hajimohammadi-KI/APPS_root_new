@@ -19,3 +19,27 @@ test("pronunciation practice offers focused slow reference and original playback
   expect(html).toContain("Original recording speed");
   expect(html).toContain("does not give a pronunciation grade");
 });
+
+test("a quiet region can be replayed without claiming it is a pronunciation error", () => {
+  const html = renderToStaticMarkup(
+    <SpeechPracticePanel
+      transcript=""
+      evidence={null}
+      waveform={{
+        durationSeconds: 2,
+        activeSeconds: 1.6,
+        quietIntervals: 1,
+        quietSpans: [{ startSeconds: 0.6, endSeconds: 1 }],
+        clipped: false,
+        fluencyScore: null,
+      }}
+      language="en"
+      level="B1"
+      voiceLocale="en-US"
+      audioUrl="blob:test-recording"
+    />,
+  );
+  expect(html).toContain("Listen near 0.6 seconds");
+  expect(html).toContain("may be quiet speech");
+  expect(html).toContain("not a pronunciation diagnosis");
+});

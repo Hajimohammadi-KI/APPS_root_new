@@ -7,6 +7,10 @@ import {
   ACCEPTED_ALTERNATIVES,
 } from "../../shared/learning-core/src/content-revisions";
 import { normalizeText } from "../../shared/learning-core/src/text";
+import {
+  additionalAlternativeId,
+  reviseAdditionalAlternatives,
+} from "./accepted-alternative-expansion";
 
 /** نسخهٔ تازه فقط پاسخ‌های صریح هم‌معنی را اضافه می‌کند؛ تمام تعریف‌های قدیمی باقی می‌مانند. */
 export function reviseAcceptedAlternatives(
@@ -61,11 +65,22 @@ export function reviseAcceptedAlternatives(
     };
     const replacement = unit.tasks.find((row) => row.id === id);
     if (replacement) {
+      const nextId = additionalAlternativeId(id);
+      const advanced =
+        !!nextId &&
+        !!unit.retiredTasks?.some(
+          (row) => row.taskId === id && row.replacementTaskId === nextId,
+        );
+      if (JSON.stringify(replacement) !== JSON.stringify(expected))
+        throw new Error(`Changed accepted-alternative replacement: ${id}`);
+      // اگر نسخهٔ بعدی نصب است، خود آن هم قبل از پذیرش سابقه به‌طور کامل بررسی می‌شود.
+      if (advanced) reviseAdditionalAlternatives(pack);
+      const activeId = advanced ? nextId : id;
       if (
-        JSON.stringify(replacement) !== JSON.stringify(expected) ||
-        !activePracticeTasks(unit).some((row) => row.id === id) ||
+        !activePracticeTasks(unit).some((row) => row.id === activeId) ||
         !unit.retiredTasks?.some(
-          (row) => row.taskId === original.id && row.replacementTaskId === id,
+          (row) =>
+            row.taskId === original.id && row.replacementTaskId === activeId,
         )
       )
         throw new Error(`Changed accepted-alternative replacement: ${id}`);

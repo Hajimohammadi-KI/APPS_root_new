@@ -197,6 +197,43 @@ test("guided replies react to disagreement, uncertainty, questions and the prece
   expect(next?.prompt).not.toBe(reason?.prompt);
 });
 
+test("guided replies respond to the learner's actual wording while keeping the saved question stable", () => {
+  const options = { level: "C2", topic: "Evidence", task: "Compare sources." };
+  const children = conversationFollowup(
+    "en",
+    "The participants were children, and the intervention was banned.",
+    options,
+  );
+  const adults = conversationFollowup(
+    "en",
+    "The participants were adults, and the intervention was mandatory.",
+    options,
+  );
+  expect(children?.responseCue).toContain("children");
+  expect(children?.responseCue).toContain("restriction");
+  expect(adults?.responseCue).toContain("adults");
+  expect(adults?.responseCue).toContain("requirement");
+  expect(children?.responseCue).not.toBe(adults?.responseCue);
+  expect(children?.prompt).toBe(adults?.prompt);
+  const negative = conversationFollowup(
+    "en",
+    "The policy was not banned.",
+    options,
+  );
+  expect(negative?.responseCue).toContain("not banned");
+  expect(negative?.responseCue).not.toContain("policy is banned");
+  const german = conversationFollowup("de", "Die Regel war verboten.", options);
+  expect(german?.responseCue).toContain("verboten");
+  expect(german?.responseCue).toContain("Einschränkung");
+  const bounded = conversationFollowup(
+    "en",
+    `A statement \u202e${"x".repeat(800)}`,
+    options,
+  );
+  expect(bounded?.responseCue?.length).toBeLessThan(300);
+  expect(bounded?.responseCue).not.toContain("\u202e");
+});
+
 test("guided conversation bounds inputs and never turns empty text into a response", () => {
   expect(conversationFollowup("en", "?", { level: "C2" })).toBeNull();
   expect(

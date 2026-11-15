@@ -104,7 +104,7 @@ export function c2SpecificFactObservation(
           .trim(),
       );
     const success =
-      /^(?:(?:our|the)(?:\s+policy)?\s+review\s+(?:showed|found|established)(?:\s+that)?\s+(?:the\s+)?original\s+plan\s+(?:had\s+been|was|has\s+been)\s+successful|the\s+policy\s+review\s+established\s+the\s+success\s+of\s+the\s+original\s+plan|(?:the\s+)?original\s+plan\s+(?:was|had\s+been)\s+successful)[.!]?$/iu;
+      /^(?:(?:our|the)(?:\s+policy)?\s+review\s+(?:showed|found|established)(?:\s+that)?\s+(?:the\s+)?original\s+plan\s+(?:had\s+been|was|has\s+been)\s+successful|the\s+policy\s+review\s+established\s+the\s+success\s+of\s+the\s+original\s+plan|(?:the\s+)?original\s+plan\s+(?:was|had\s+been)\s+successful|(?:great\s+news:\s*)?our\s+first\s+plan\s+worked\s+(?:very\s+)?well|the\s+initial\s+proposal\s+achieved\s+its\s+goals(?:,\s*according\s+to\s+the\s+review)?)[.!]?$/iu;
     const failure =
       /^(?:(?:our|the)(?:\s+policy)?\s+review\s+(?:showed|found|established)(?:\s+that)?\s+)?(?:the\s+)?original\s+plan\s+(?:had\s+)?failed[.!]?$/iu;
     if (
@@ -121,7 +121,7 @@ export function c2SpecificFactObservation(
   }
   if (
     taskId === authored[11][0] &&
-    /^(?:beide\s+studien\s+waren\s+erfolgreich|die\s+erste\s+und\s+die\s+zweite\s+studie\s+waren\s+erfolgreich|die\s+zweite\s+studie\s+war\s+erfolgreich)[.!]?$/iu.test(
+    /^(?:beide\s+studien\s+waren\s+erfolgreich|die\s+erste\s+und\s+die\s+zweite\s+studie\s+waren\s+erfolgreich|die\s+zweite\s+studie\s+war\s+erfolgreich|die\s+ergebnisse\s+der\s+zweiten\s+(?:untersuchung|studie)\s+zeigen\s+einen\s+(?:deutlichen|klaren)\s+erfolg\.\s+auch\s+die\s+erste\s+(?:untersuchung|studie)\s+war\s+ein\s+erfolg)[.!]?$/iu.test(
       text,
     )
   )

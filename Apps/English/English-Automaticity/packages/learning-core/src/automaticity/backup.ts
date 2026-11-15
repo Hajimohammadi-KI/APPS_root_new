@@ -546,7 +546,11 @@ async function applySnapshot(
       throw new Error("Restored state could not be verified.");
 }
 // Keys an app owns that backups made before 2026-11-02 did not include.
-const LATER_OWNED_PREFIXES = ["deutschflow-", "deutschflow:"];
+const LATER_OWNED_KINDS = [
+  ["deutschflow-", "deutschflow:"],
+  ["automaticity:v3:en:followup-rounds:"],
+  ["automaticity:v3:de:followup-rounds:"],
+] as const;
 /** The app's keys a restore removes: those absent from the backup, except
  * keys of a kind the backup could not yet contain (it has none of that kind). */
 export function keysRemovedByRestore(
@@ -554,12 +558,17 @@ export function keysRemovedByRestore(
   restored: readonly string[],
 ): string[] {
   const kept = new Set(restored);
-  const laterKind = (key: string) =>
-    LATER_OWNED_PREFIXES.some((prefix) => key.startsWith(prefix));
-  const backupHasLaterKind = restored.some(laterKind);
-  return existing.filter(
-    (key) => !kept.has(key) && (backupHasLaterKind || !laterKind(key)),
-  );
+  const kind = (key: string) =>
+    LATER_OWNED_KINDS.findIndex((prefixes) =>
+      prefixes.some((prefix) => key.startsWith(prefix)),
+    );
+  return existing.filter((key) => {
+    if (kept.has(key)) return false;
+    const group = kind(key);
+    return (
+      group < 0 || restored.some((restoredKey) => kind(restoredKey) === group)
+    );
+  });
 }
 
 /** Deletes every record of one language that a complete backup covers, on the

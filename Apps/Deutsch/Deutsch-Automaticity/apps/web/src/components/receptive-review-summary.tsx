@@ -47,9 +47,9 @@ export function RecallQuestion({
       setMessage(
         receptiveOutcome(question, selected) === "correct"
           ? t(
-              "پاسخ درست است؛ مرور بعدی برای فردا ثبت شد.",
-              "Correct. Next review is tomorrow.",
-              "Richtig. Die nächste Wiederholung ist morgen.",
+              "پاسخ درست است؛ زمان مرور بعدی ثبت شد.",
+              "Correct. The next review has been scheduled.",
+              "Richtig. Die nächste Wiederholung wurde geplant.",
             )
           : t(
               "هنوز درست نیست؛ متن همین نسخه را دوباره بررسی کن.",
@@ -184,9 +184,9 @@ export function ReceptiveReviewSummary({
       </summary>
       <p>
         {t(
-          "انتخاب‌ها و بررسی‌ها روی این دستگاه ذخیره می‌شوند. پاسخ غلط برای مرور آماده است؛ پس از پاسخ درست، مرور بعدی فرداست. این‌ها نمرهٔ سطح زبان نیستند.",
-          "Choices and checks are saved on this device. Wrong answers are ready for review; a correct answer schedules tomorrow's retrieval. These are not language-level scores.",
-          "Auswahl und Prüfversuche bleiben auf diesem Gerät. Falsche Antworten sind zur Wiederholung bereit; nach einer richtigen Antwort folgt sie morgen. Das sind keine Sprachniveaunoten.",
+          "انتخاب‌ها و بررسی‌ها روی این دستگاه ذخیره می‌شوند. پاسخ غلط آمادهٔ مرور است؛ با پاسخ درست در موعد، فاصلهٔ مرور می‌تواند بیشتر شود. این‌ها نمرهٔ سطح زبان نیستند.",
+          "Choices and checks are saved on this device. Wrong answers are ready for review; after a correct due review, the interval can grow. These are not language-level scores.",
+          "Auswahl und Prüfversuche bleiben auf diesem Gerät. Falsche Antworten sind zur Wiederholung bereit; nach einer richtigen fälligen Wiederholung kann der Abstand wachsen. Das sind keine Sprachniveaunoten.",
         )}
       </p>
       {unavailable ? (

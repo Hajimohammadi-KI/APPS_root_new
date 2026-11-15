@@ -42,6 +42,10 @@ export interface WaveformDescription {
   readonly durationSeconds: number;
   readonly activeSeconds: number;
   readonly quietIntervals: number;
+  readonly quietSpans?: readonly {
+    readonly startSeconds: number;
+    readonly endSeconds: number;
+  }[];
   readonly clipped: boolean;
   readonly fluencyScore: null;
 }
@@ -58,7 +62,7 @@ export function describeWaveform(
   )
     return null;
   const windowSize = Math.max(1, Math.round(sampleRate * 0.02));
-  const frames: { active: boolean; samples: number }[] = [];
+  const frames: { active: boolean; samples: number; start: number }[] = [];
   let clipped = false,
     active = 0;
   for (let start = 0; start < samples.length; start += windowSize) {
@@ -72,14 +76,23 @@ export function describeWaveform(
     }
     const audible = Math.sqrt(sum / (end - start)) >= 0.01;
     if (audible) active += end - start;
-    frames.push({ active: audible, samples: end - start });
+    frames.push({ active: audible, samples: end - start, start });
   }
   let quiet = 0,
     quietIntervals = 0,
     heard = false;
+  const quietSpans: { startSeconds: number; endSeconds: number }[] = [];
   for (const frame of frames) {
     if (frame.active) {
-      if (heard && quiet / sampleRate >= 0.3) quietIntervals++;
+      if (heard && quiet / sampleRate >= 0.3) {
+        quietIntervals++;
+        // زمان‌ها فقط برای بازشنوی خود ضبط هستند؛ بخش آغاز و پایان و نمره حذف‌اند.
+        if (quietSpans.length < 12)
+          quietSpans.push({
+            startSeconds: (frame.start - quiet) / sampleRate,
+            endSeconds: frame.start / sampleRate,
+          });
+      }
       heard = true;
       quiet = 0;
     } else quiet += frame.samples;
@@ -88,6 +101,7 @@ export function describeWaveform(
     durationSeconds: samples.length / sampleRate,
     activeSeconds: active / sampleRate,
     quietIntervals,
+    quietSpans,
     clipped,
     fluencyScore: null,
   };

@@ -18,6 +18,8 @@ export interface ReceptivePractice {
     readonly at: number;
   }[];
   readonly dueAt: number | null;
+  /** اختیاری است تا دفترهای قدیمی بدون تغییر خوانده شوند. */
+  readonly reviewStage?: number;
 }
 const key = (language: Language) =>
   `automaticity:v1:${language}:receptive-practice`;
@@ -89,6 +91,12 @@ function parse(
           typeof row.selectedId !== "string" ||
           receptiveOutcome(row.question, row.selectedId) === "unanswered" ||
           !Array.isArray(row.attempts) ||
+          (row.reviewStage !== undefined &&
+            (!Number.isInteger(row.reviewStage) ||
+              (row.reviewStage as number) < 0 ||
+              (row.reviewStage as number) > 5 ||
+              row.attempts.length === 0 ||
+              row.dueAt === null)) ||
           (row.dueAt !== null &&
             (typeof row.dueAt !== "number" || !Number.isFinite(row.dueAt)))
         )
@@ -163,11 +171,32 @@ export function saveReceptiveChoice(
     const attempts = checked
       ? [...(previous?.attempts ?? []), { selectedId, at: now }]
       : (previous?.attempts ?? []);
-    const dueAt = checked
-      ? now +
-        (receptiveOutcome(question, selectedId) === "correct" ? 86400000 : 0)
-      : (previous?.dueAt ?? null);
-    const record: ReceptivePractice = { question, selectedId, attempts, dueAt };
+    let dueAt = previous?.dueAt ?? null;
+    let reviewStage = previous?.reviewStage;
+    if (checked) {
+      if (receptiveOutcome(question, selectedId) !== "correct") {
+        reviewStage = 0;
+        dueAt = now;
+      } else if (
+        reviewStage !== undefined &&
+        reviewStage > 0 &&
+        dueAt !== null &&
+        now < dueAt
+      ) {
+        // تکرار زودهنگام، فاصلهٔ بعدی را جلو نمی‌اندازد و موعد قبلی را تغییر نمی‌دهد.
+      } else {
+        reviewStage = reviewStage ? Math.min(reviewStage + 1, 5) : 1;
+        const days = [0, 1, 3, 7, 14, 30][reviewStage]!;
+        dueAt = now + days * 86400000;
+      }
+    }
+    const record: ReceptivePractice = {
+      question,
+      selectedId,
+      attempts,
+      dueAt,
+      ...(reviewStage === undefined ? {} : { reviewStage }),
+    };
     const bytes = JSON.stringify({
       version: 1,
       records: [

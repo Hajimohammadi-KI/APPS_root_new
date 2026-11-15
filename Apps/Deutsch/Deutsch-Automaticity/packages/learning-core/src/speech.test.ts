@@ -68,6 +68,23 @@ test("W27 waveform descriptions count interior quiet intervals without giving a 
   expect(describeWaveform(new Float32Array([NaN]), 1000)).toBeNull();
 });
 
+test("quiet signal spans point to the original recording without counting leading or trailing silence", () => {
+  const samples = new Float32Array(2400);
+  samples.fill(0.2, 200, 600);
+  samples.fill(0.2, 1000, 1400);
+  samples.fill(0.2, 1700, 2000);
+  const result = describeWaveform(samples, 1000);
+  expect(result?.quietSpans).toEqual([
+    { startSeconds: 0.6, endSeconds: 1 },
+    { startSeconds: 1.4, endSeconds: 1.7 },
+  ]);
+  expect(result?.quietIntervals).toBe(2);
+  expect(result?.fluencyScore).toBeNull();
+  expect(describeWaveform(new Float32Array(1000), 1000)?.quietSpans).toEqual(
+    [],
+  );
+});
+
 test("recording descriptions accept mirrored microphone channels but reject different or silent channels", async () => {
   const originalAudioContext = globalThis.AudioContext;
   const samples = new Float32Array(1000).fill(0.2);

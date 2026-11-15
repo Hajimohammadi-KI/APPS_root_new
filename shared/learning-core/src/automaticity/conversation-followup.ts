@@ -16,9 +16,10 @@ export interface ConversationFollowup {
   readonly review?: string;
   readonly reviewFa?: string;
   readonly phase?: number;
+  readonly responseCue?: string;
 }
 
-/** پرسش محلی است، چیزی از پاسخ نقل نمی‌کند و ادعای درک معنایی یا نمره ندارد. */
+/** پرسش محلی است و ادعای درک عمومی معنا یا نمره ندارد. */
 export function conversationFollowup(
   language: "en" | "de",
   response: string,

@@ -48,3 +48,32 @@ test("authored vocabulary checks have one unique correct option in each support 
       }
     }
 });
+
+test("expanded contextual vocabulary preserves the option identity of earlier learner choices", () => {
+  for (const language of ["en", "de"] as const)
+    expect(contextualWords("", language, true).length).toBeGreaterThanOrEqual(
+      30,
+    );
+  const english = vocabularyQuestion(
+    vocabularyEntry("retention", "en")!,
+    "legacy",
+    "/progress",
+    "en",
+  );
+  expect(english.options.map((option) => option.label)).toEqual([
+    "free to be used or able to meet",
+    "keeping something for a period of time",
+    "a restriction on what a result can establish",
+  ]);
+  const german = vocabularyQuestion(
+    vocabularyEntry("Aussage", "de")!,
+    "legacy",
+    "/progress",
+    "de",
+  );
+  expect(german.options.map((option) => option.label)).toEqual([
+    "ein vereinbarter Zeitpunkt für ein Treffen",
+    "etwas, das jemand behauptet oder mitteilt",
+    "eine zeitlich begrenzte Erprobung",
+  ]);
+});

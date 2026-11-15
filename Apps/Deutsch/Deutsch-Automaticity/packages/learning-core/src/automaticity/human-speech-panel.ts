@@ -162,6 +162,8 @@ export function mountHumanSpeechPractice(
     lessons.find((lesson) => lesson.level === options.level) ??
     lessons[0];
   if (!selected) throw new Error("Human speech lesson is unavailable.");
+  // جابه‌جایی سطح نباید نمونه‌ای را که همین کاربر انتخاب کرده فراموش کند.
+  const selectedByLevel = new Map([[selected.level, selected.id]]);
   let support = options.supportLanguage ?? readSupportLanguage(language);
   const answers =
     options.answers ?? new HumanSpeechAnswers(() => view.localStorage);
@@ -281,9 +283,9 @@ export function mountHumanSpeechPractice(
       element(
         "p",
         label(
-          "در هر سطح یک نمونهٔ کوتاه با دو اجرای انسانی و سؤال‌های تألیفی وجود دارد. هدف‌ها متناسب با سطح‌اند؛ این نمونه‌ها به‌تنهایی یک دوره یا آزمون تعیین سطح نیستند.",
-          "Each level has one short sample with two human recordings and authored questions. Goals vary by level; these samples alone are not a full course or a placement test.",
-          "Jedes Niveau bietet einen kurzen Text mit zwei menschlichen Aufnahmen und erstellten Fragen. Die Ziele variieren; diese Beispiele allein sind kein vollständiger Kurs oder Einstufungstest.",
+          "در هر سطح چند نمونهٔ کوتاه با دو اجرای انسانی و سؤال‌های تألیفی وجود دارد. هدف‌ها متناسب با سطح‌اند؛ این نمونه‌ها به‌تنهایی یک دوره یا آزمون تعیین سطح نیستند.",
+          "Each level has short samples with two human recordings and authored questions. Goals vary by level; these samples alone are not a full course or a placement test.",
+          "Jedes Niveau bietet kurze Texte mit jeweils zwei menschlichen Aufnahmen und erstellten Fragen. Die Ziele variieren; diese Beispiele allein sind kein vollständiger Kurs oder Einstufungstest.",
         ),
       ),
     );
@@ -303,7 +305,13 @@ export function mountHumanSpeechPractice(
     }
     levelSelect.addEventListener("change", () => {
       selected =
-        lessons.find((item) => item.level === levelSelect.value) ?? lesson;
+        lessons.find(
+          (item) =>
+            item.level === levelSelect.value &&
+            item.id === selectedByLevel.get(item.level),
+        ) ??
+        lessons.find((item) => item.level === levelSelect.value) ??
+        lesson;
       render();
     });
     const sampleLabel = element("label", label("نمونه", "Sample", "Beispiel"));
@@ -326,6 +334,7 @@ export function mountHumanSpeechPractice(
     sampleSelect.addEventListener("change", () => {
       selected =
         lessons.find((item) => item.id === sampleSelect.value) ?? lesson;
+      selectedByLevel.set(selected.level, selected.id);
       render();
     });
     picker.append(levelLabel, levelSelect, sampleLabel, sampleSelect);
@@ -561,7 +570,9 @@ export function mountHumanSpeechPractice(
       }
       fieldset.append(checkButton, status, savedStatus);
       refresh();
-      section.append(fieldset);
+      // نخستین سؤال پیش از کنترل پخش دیده می‌شود؛ پاسخ و گزینه‌های همان سؤال دست‌نخورده‌اند.
+      if (index === 0) section.insertBefore(fieldset, speedRow);
+      else section.append(fieldset);
     }
     disposeContent = mountRecorder(lesson);
     if (focused) doc.getElementById(focused)?.focus({ preventScroll: true });

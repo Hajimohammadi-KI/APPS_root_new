@@ -83,6 +83,58 @@ test("wrong and corrected choices remain in history and schedule a next-day retr
   expect(receptiveDue(record, 200)).toBe(false);
   expect(receptiveDue(record, 200 + 86400000)).toBe(true);
 });
+
+test("correct due reviews widen their interval; early repeats do not advance it and mistakes reset it", () => {
+  const store = memory();
+  const day = 86400000;
+  const start = 1000;
+  saveReceptiveChoice(store, question, "a", start, true);
+  let record = readReceptivePractice(store, question)!;
+  expect(record.reviewStage).toBe(1);
+  expect(record.dueAt).toBe(start + day);
+  saveReceptiveChoice(store, question, "a", start + 3600000, true);
+  record = readReceptivePractice(store, question)!;
+  expect(record.reviewStage).toBe(1);
+  expect(record.dueAt).toBe(start + day);
+  saveReceptiveChoice(store, question, "a", start + day, true);
+  record = readReceptivePractice(store, question)!;
+  expect(record.reviewStage).toBe(2);
+  expect(record.dueAt).toBe(start + 4 * day);
+  saveReceptiveChoice(store, question, "a", start + 4 * day, true);
+  record = readReceptivePractice(store, question)!;
+  expect(record.reviewStage).toBe(3);
+  expect(record.dueAt).toBe(start + 11 * day);
+  saveReceptiveChoice(store, question, "b", start + 5 * day, true);
+  record = readReceptivePractice(store, question)!;
+  expect(record.reviewStage).toBe(0);
+  expect(record.dueAt).toBe(start + 5 * day);
+  saveReceptiveChoice(store, question, "a", start + 5 * day + 1, true);
+  record = readReceptivePractice(store, question)!;
+  expect(record.reviewStage).toBe(1);
+  expect(record.dueAt).toBe(start + 6 * day + 1);
+  expect(record.attempts).toHaveLength(6);
+});
+
+test("older receptive records and an unchecked choice retain their original schedule", () => {
+  const store = memory();
+  const old = {
+    question,
+    selectedId: "a",
+    attempts: [{ selectedId: "a", at: 100 }],
+    dueAt: 86400100,
+  };
+  store.values.set(
+    "automaticity:v1:en:receptive-practice",
+    JSON.stringify({ version: 1, records: [old] }),
+  );
+  expect(readReceptivePractice(store, question)).toEqual(old);
+  saveReceptiveChoice(store, question, "b", 200, false);
+  const selected = readReceptivePractice(store, question)!;
+  expect(selected.selectedId).toBe("b");
+  expect(selected.attempts).toEqual(old.attempts);
+  expect(selected.dueAt).toBe(old.dueAt);
+  expect(selected.reviewStage).toBeUndefined();
+});
 test("changed passages, questions, languages and explicit choices never inherit older correctness", () => {
   const store = memory();
   saveReceptiveChoice(store, question, "a", 100, true);

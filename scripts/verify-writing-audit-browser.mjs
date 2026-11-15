@@ -52,9 +52,37 @@ const open = [
   },
   {
     language: "en",
+    id: "en.c.080.transfer.0.writing.clarity-202611064.c2-transfer-20261112",
+    answer:
+      "Friendly: Great news: our first plan worked very well!\nFormal: The initial proposal achieved its goals, according to the review.",
+    needle: /states success/iu,
+  },
+  {
+    language: "de",
+    id: "de.c.138.transfer.0.writing.clarity-202611064.c2-transfer-20261112",
+    answer:
+      "Die Ergebnisse der zweiten Untersuchung zeigen einen deutlichen Erfolg. Auch die erste Untersuchung war ein Erfolg.",
+    needle: /behauptet Erfolg/iu,
+  },
+  {
+    language: "en",
     id: "en.c.029.transfer.0.writing.clarity-202611064",
     answer: "Yesterday I walked to the shop. Then I bought milk.",
     needle: /present perfect/iu,
+  },
+];
+const further = [
+  {
+    language: "en",
+    unit: "en.c.048",
+    answer: "If I had known, I would've helped you.",
+    wrong: "If I had not known, I would've helped you.",
+  },
+  {
+    language: "de",
+    unit: "de.c.071",
+    answer: "Die Maßnahme könnte Folgen haben, die unbeabsichtigt sind.",
+    wrong: "Die Maßnahme könnte Folgen haben, die beabsichtigt sind.",
   },
 ];
 const packs = new Map();
@@ -140,11 +168,26 @@ async function check(language, id, text, width, expected, needle) {
 try {
   for (const width of [390, 1280]) {
     for (const row of equivalents) {
+      const unit = packs
+        .get(row.language)
+        .units.find((unit) => unit.id === row.unit);
+      const task = unit?.tasks.find(
+        (item) =>
+          item.id.includes("alternatives-202611133") &&
+          !(unit.retiredTasks ?? []).some(
+            (retired) => retired.taskId === item.id,
+          ),
+      );
+      assert.ok(task, `${row.unit}: new authored alternative task missing`);
+      await check(row.language, task.id, row.answer, width, "pass");
+      await check(row.language, task.id, row.wrong, width, "never_pass");
+    }
+    for (const row of further) {
       const task = packs
         .get(row.language)
         .units.find((unit) => unit.id === row.unit)
-        ?.tasks.find((task) => task.id.includes("alternatives-202611133"));
-      assert.ok(task, `${row.unit}: new authored alternative task missing`);
+        ?.tasks.find((item) => item.id.includes(".further-202611151."));
+      assert.ok(task, `${row.unit}: additional authored alternative missing`);
       await check(row.language, task.id, row.answer, width, "pass");
       await check(row.language, task.id, row.wrong, width, "never_pass");
     }

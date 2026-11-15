@@ -385,6 +385,47 @@ function signalFor(text: string, language: Language): Signal {
   return "detail";
 }
 
+/** نقل کوتاه، عینِ گفتهٔ کاربر است؛ نشانهٔ واژگانی ادعای صحت یا تحلیل عمومی نیست. */
+function responseCue(text: string, language: Language, signal: Signal): string {
+  if (signal === "question") return "";
+  const clean = text.replace(/[\p{C}\s]+/gu, " ").trim();
+  const characters = Array.from(clean);
+  const excerpt =
+    characters.slice(0, 110).join("") + (characters.length > 110 ? "…" : "");
+  if (!excerpt) return "";
+  const restriction =
+    language === "en"
+      ? /\b(?:ban(?:ned)?|forbidden|prohibited|restriction)\b/iu.test(clean)
+      : /\b(?:verboten|untersagt|einschränkung)\b/iu.test(clean);
+  const requirement =
+    language === "en"
+      ? /\b(?:mandatory|required|compulsory|obligatory|requirement)\b/iu.test(
+          clean,
+        )
+      : /\b(?:verpflichtend|vorgeschrieben|pflicht|erforderlich)\b/iu.test(
+          clean,
+        );
+  const consideration =
+    restriction && requirement
+      ? language === "en"
+        ? "A restriction and a requirement can affect choices differently."
+        : "Eine Einschränkung und eine Pflicht können die Auswahl unterschiedlich beeinflussen."
+      : restriction
+        ? language === "en"
+          ? "A restriction can change the choices available."
+          : "Eine Einschränkung kann die verfügbaren Möglichkeiten verändern."
+        : requirement
+          ? language === "en"
+            ? "A requirement can change what people are expected to do."
+            : "Eine Pflicht kann verändern, was von Beteiligten erwartet wird."
+          : language === "en"
+            ? "Keep that detail in view as we continue."
+            : "Behalte dieses Detail im weiteren Gespräch im Blick.";
+  return language === "en"
+    ? `You wrote: “${excerpt}” ${consideration}`
+    : `Du hast geschrieben: „${excerpt}“ ${consideration}`;
+}
+
 function questionReply(
   text: string,
   language: Language,
@@ -539,6 +580,7 @@ export function guidedConversation(
     : "";
   const question = questionAt(phase);
   const reviewIndex = Math.max(0, previous.length - 1);
+  const cue = responseCue(response, language, signal);
   return {
     kind:
       signal === "reason"
@@ -552,5 +594,6 @@ export function guidedConversation(
     review: previous.length ? steps[language][level][reviewIndex]! : "",
     reviewFa: previous.length ? goalsFa[level][reviewIndex]! : "",
     phase,
+    ...(cue ? { responseCue: cue } : {}),
   };
 }

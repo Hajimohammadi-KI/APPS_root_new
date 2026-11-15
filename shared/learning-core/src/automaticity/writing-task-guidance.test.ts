@@ -208,6 +208,36 @@ test("the bounded C2 contradictions abstain for quotation, negation, hypothetica
     expect(assess(de, text).feedback).not.toContain("behauptet Erfolg");
 });
 
+test("two bounded paraphrases of the C2 facts get a specific observation without a score", () => {
+  const en = task("en", cases[5][1]);
+  const de = task("de", cases[11][1]);
+  const english = assess(
+    en,
+    "Friendly: Great news: our first plan worked very well!\nFormal: The initial proposal achieved its goals, according to the review.",
+  );
+  expect(english.verdict).toBe("not_assessed");
+  expect(english.feedback).toContain("states success");
+  const german = assess(
+    de,
+    "Die Ergebnisse der zweiten Untersuchung zeigen einen deutlichen Erfolg. Auch die erste Untersuchung war ein Erfolg.",
+  );
+  expect(german.verdict).toBe("not_assessed");
+  expect(german.feedback).toContain("behauptet Erfolg");
+  for (const text of [
+    "Friendly: Our first plan did not work very well.\nFormal: The initial proposal did not achieve its goals.",
+    "If our first plan worked very well, the finding would be different.",
+    "Friendly: Our first plan worked very well!\nFormal: The later plan failed.",
+    'Friendly: "Our first plan worked very well" is false.\nFormal: The original plan failed.',
+  ])
+    expect(assess(en, text).feedback).not.toContain("states success");
+  for (const text of [
+    "Die Ergebnisse der zweiten Untersuchung zeigen keinen deutlichen Erfolg. Auch die erste Untersuchung war ein Erfolg.",
+    "Wenn die Ergebnisse der zweiten Untersuchung einen deutlichen Erfolg zeigten, wäre das anders.",
+    "Die Ergebnisse der zweiten Untersuchung zeigen einen deutlichen Erfolg. Über die erste Untersuchung ist nichts bekannt.",
+  ])
+    expect(assess(de, text).feedback).not.toContain("behauptet Erfolg");
+});
+
 test("plausible requested patterns and facts remain unscored without an absence notice", () => {
   for (const [index, text, forbidden] of [
     [

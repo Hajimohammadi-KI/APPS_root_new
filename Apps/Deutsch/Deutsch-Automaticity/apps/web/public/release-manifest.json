@@ -1,11 +1,12 @@
 {
-  "publishedAt": "2026-11-13T21:18:50.859Z",
-  "version": "20.9.14",
-  "webRelease": "2026.11.13.4",
+  "publishedAt": "2026-11-15T12:46:14.627Z",
+  "version": "20.9.15",
+  "webRelease": "2026.11.15.1",
   "changes": [
-    "Human recordings with two recordings per level and listening checks",
-    "Temporary pronunciation recording and first/new take comparison",
-    "Separate free-writing revision workspace with task-bound evidence",
-    "Preserved original answers, explicit choices and existing review history"
+    "Context-aware guided conversation with additional rounds and preserved drafts",
+    "Replay quiet recording sections locally without a pronunciation grade",
+    "Additional human listening samples and independent beginner listening texts",
+    "Expanded contextual vocabulary and graduated review intervals",
+    "Bounded writing feedback and versioned equivalent grammar answers"
   ]
 }

@@ -104,6 +104,110 @@ export function readFollowupDraft(
   );
 }
 
+interface RoundJournal {
+  readonly version: 1;
+  readonly language: Language;
+  readonly topicId: string;
+  readonly entries: {
+    readonly context: string;
+    readonly roundId: string;
+    readonly seed: string;
+  }[];
+}
+const roundKey = (language: Language, topicId: string) =>
+  `automaticity:v3:${language}:followup-rounds:${encodeURIComponent(topicId)}`;
+
+function parseRounds(
+  bytes: string | null,
+  language: Language,
+  topicId: string,
+): RoundJournal | null {
+  if (bytes === null) return { version: 1, language, topicId, entries: [] };
+  try {
+    const value: unknown = JSON.parse(bytes);
+    if (!value || typeof value !== "object") return null;
+    const row = value as Record<string, unknown>;
+    if (
+      row.version !== 1 ||
+      row.language !== language ||
+      row.topicId !== topicId ||
+      !Array.isArray(row.entries)
+    )
+      return null;
+    const contexts = new Set<string>();
+    for (const entry of row.entries as unknown[]) {
+      if (!entry || typeof entry !== "object") return null;
+      const item = entry as Record<string, unknown>;
+      if (
+        typeof item.context !== "string" ||
+        !item.context ||
+        typeof item.roundId !== "string" ||
+        !/^[a-z0-9-]{1,100}$/iu.test(item.roundId) ||
+        typeof item.seed !== "string" ||
+        item.seed.length > 5000 ||
+        contexts.has(item.context)
+      )
+        return null;
+      contexts.add(item.context);
+    }
+    return row as unknown as RoundJournal;
+  } catch {
+    return null;
+  }
+}
+
+/** تنها انتخاب صریح زبان‌آموز دور تازه را برای همان موضوع و متن فعال می‌کند. */
+export function readFollowupRound(
+  store: Store,
+  language: Language,
+  topicId: string,
+  context: string,
+): { roundId: string; seed: string } | null {
+  try {
+    const entry = parseRounds(
+      store.getItem(roundKey(language, topicId)),
+      language,
+      topicId,
+    )?.entries.find((item) => item.context === context);
+    return entry ? { roundId: entry.roundId, seed: entry.seed } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveFollowupRound(
+  store: Store,
+  language: Language,
+  topicId: string,
+  context: string,
+  roundId: string,
+  seed: string,
+): boolean {
+  if (
+    !topicId ||
+    !context ||
+    context.length > 30000 ||
+    !/^[a-z0-9-]{1,100}$/iu.test(roundId) ||
+    !seed.trim() ||
+    seed.length > 5000
+  )
+    return false;
+  try {
+    const storageKey = roundKey(language, topicId);
+    const journal = parseRounds(store.getItem(storageKey), language, topicId);
+    if (!journal) return false;
+    const entries = [
+      ...journal.entries.filter((entry) => entry.context !== context),
+      { context, roundId, seed },
+    ];
+    const bytes = JSON.stringify({ ...journal, entries });
+    store.setItem(storageKey, bytes);
+    return store.getItem(storageKey) === bytes;
+  } catch {
+    return false;
+  }
+}
+
 /** Only an explicit edit replaces an answer to the same question in the same context. */
 export function saveFollowupDraft(
   store: Store,

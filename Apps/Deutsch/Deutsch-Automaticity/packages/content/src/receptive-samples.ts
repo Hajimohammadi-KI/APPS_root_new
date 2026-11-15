@@ -4,6 +4,7 @@ import {
   extendedReceptiveSamples,
 } from "./extended-receptive-samples";
 import { deepenReceptiveSample } from "./receptive-depth";
+import { additionalReceptivePractice } from "./additional-receptive-practice";
 
 export interface ReceptiveCheck {
   readonly question: string;
@@ -39,6 +40,9 @@ export function getReceptiveSamples(
             (sample) => sample.level === level,
           ),
           ...extendedReceptiveSamples.filter(
+            (sample) => sample.level === level,
+          ),
+          ...additionalReceptivePractice.filter(
             (sample) => sample.level === level,
           ),
         ];

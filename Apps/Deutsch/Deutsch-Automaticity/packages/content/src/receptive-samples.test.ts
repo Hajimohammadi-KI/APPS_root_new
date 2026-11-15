@@ -61,11 +61,11 @@ describe("short reading and listening examples", () => {
     expect(getReceptiveSamples("A1")[0]?.correctId).toBe("ten");
     expect(getReceptiveSamples("A2")[0]?.correctId).toBe("bus");
   });
-  test("each level offers four distinct authored samples and C2 requires integrating sources", () => {
+  test("each level offers distinct authored samples and C2 requires integrating sources", () => {
     for (const level of ["A1", "A2", "B1", "B2", "C1", "C2"] as const) {
       const samples = getReceptiveSamples(level);
-      expect(samples).toHaveLength(4);
-      expect(new Set(samples.map((s) => s.passage)).size).toBe(4);
+      expect(samples.length).toBeGreaterThanOrEqual(4);
+      expect(new Set(samples.map((s) => s.passage)).size).toBe(samples.length);
       for (const sample of samples) {
         expect(
           sample.options.filter((o) => o.id === sample.correctId),
@@ -80,6 +80,41 @@ describe("short reading and listening examples", () => {
         }
       }
     }
+  });
+  test("additional A1 to B1 practice has independent listening texts and checks while retaining the first four samples", () => {
+    const correctPositions = new Set<number>();
+    for (const level of ["A1", "A2", "B1"] as const) {
+      const samples = getReceptiveSamples(level);
+      expect(samples.length).toBeGreaterThanOrEqual(5);
+      const added = samples[4]!;
+      expect(added.listeningPassage).toBeTruthy();
+      expect(added.listeningPassage).not.toBe(added.passage);
+      expect(added.additionalChecks).toHaveLength(1);
+      expect(added.listeningChecks).toHaveLength(2);
+      for (const question of [
+        added,
+        ...(added.additionalChecks ?? []),
+        ...(added.listeningChecks ?? []),
+      ]) {
+        correctPositions.add(
+          question.options.findIndex(
+            (option) => option.id === question.correctId,
+          ),
+        );
+        expect(question.options).toHaveLength(3);
+        expect(
+          question.options.filter((option) => option.id === question.correctId),
+        ).toHaveLength(1);
+        expect(checkReceptiveAnswer(question, question.correctId)).toBe(
+          "correct",
+        );
+        for (const wrong of question.options.filter(
+          (option) => option.id !== question.correctId,
+        ))
+          expect(checkReceptiveAnswer(question, wrong.id)).toBe("try_again");
+      }
+    }
+    expect(correctPositions.size).toBeGreaterThan(1);
   });
   test("a second authored example for every level checks exactly one supported answer", () => {
     expect(additionalReceptiveSamples.map((sample) => sample.level)).toEqual([

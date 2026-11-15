@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { reviseAcceptedAlternatives } from "./lib/accepted-alternative-revisions";
+import { reviseAdditionalAlternatives } from "./lib/accepted-alternative-expansion";
 import {
   activePracticeTasks,
   validateCurriculum,
@@ -47,6 +48,13 @@ const cases = [
     ],
   },
 ] as const;
+
+test("the earlier revision remains idempotent after a later authored version", () => {
+  for (const row of [cases[0], cases[2]]) {
+    const expanded = reviseAdditionalAlternatives(pack(row.app, row.language));
+    expect(reviseAcceptedAlternatives(expanded)).toEqual(expanded);
+  }
+});
 function pack(app: string, language: string) {
   return JSON.parse(
     readFileSync(
@@ -66,7 +74,7 @@ for (const row of cases) {
       .flatMap((unit) => unit.tasks)
       .find((task) => task.id === row.id)!;
     const replacement = output.units
-      .flatMap(activePracticeTasks)
+      .flatMap((unit) => unit.tasks)
       .find(
         (task) =>
           task.id ===
@@ -138,8 +146,12 @@ test("a changed source definition or an altered existing replacement is refused"
   }
   const output = reviseAcceptedAlternatives(source);
   const replacement = output.units
-    .flatMap(activePracticeTasks)
-    .find((task) => task.id.includes(".alternatives-202611133."))!;
+    .flatMap((unit) => unit.tasks)
+    .find(
+      (task) =>
+        task.id ===
+        cases[0].id.replace(/\.writing$/u, ".alternatives-202611133.writing"),
+    )!;
   replacement.acceptedAnswers.push("A different unsupported claim.");
   expect(() => reviseAcceptedAlternatives(output)).toThrow(
     "Changed accepted-alternative",

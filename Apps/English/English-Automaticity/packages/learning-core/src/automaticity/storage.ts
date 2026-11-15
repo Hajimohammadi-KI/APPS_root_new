@@ -71,6 +71,8 @@ export function ownsStorageKey(key: string, language: Language): boolean {
   if (key.startsWith(`automaticity:v2:${language}:`)) return true;
   if (key === `automaticity:v1:${language}:receptive-practice`) return true;
   if (key.startsWith(`automaticity:v3:${language}:followups:`)) return true;
+  if (key.startsWith(`automaticity:v3:${language}:followup-rounds:`))
+    return true;
   const exact =
     language === "en"
       ? ["grammar-automaticity:v27", "GrammarAutomaticityV11_en"]

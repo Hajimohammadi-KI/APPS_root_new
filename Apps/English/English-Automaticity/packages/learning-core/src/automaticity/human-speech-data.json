@@ -874,5 +874,893 @@
         "hintFa": "هیچ زمان یا تضمین مشخصی برای دیدار بعدی بیان نشده است."
       }
     ]
+  },
+  {
+    "id": "human-en-a1-fleurs-1805",
+    "language": "en",
+    "level": "A1",
+    "title": "A bus route",
+    "titleFa": "مسیر اتوبوس",
+    "transcript": "Scotturb Bus 403 travels regularly to Sintra, stopping at Cabo da Roca.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1805",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/en/a1-extra-1.wav",
+        "sourceFile": "1361225517388701679.wav",
+        "sha256": "bfdb4cc6b9918bd90c19cf80a6df2f057f70994b3767262d28a4ca708291d359",
+        "originalSha256": "4f6d6820d7dcc5bca216bc2c488e668525bddfc2e039fa7a7d01493827358743",
+        "bytes": 369964,
+        "durationSeconds": 11.56
+      },
+      {
+        "path": "/learning-core/human-speech/en/a1-extra-2.wav",
+        "sourceFile": "14396239747345303015.wav",
+        "sha256": "3cd7069fb07fa5493445d25f40eb861d6f19dbaf4aafdbe05353d74dba1e4696",
+        "originalSha256": "179cafc05ca8b3b1408ff0bf50cbc179fb198d8089c77348f71223401616a152",
+        "bytes": 180524,
+        "durationSeconds": 5.64
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Which bus number is mentioned?",
+        "promptFa": "شمارهٔ کدام اتوبوس گفته می‌شود؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "304"
+          },
+          {
+            "id": "c",
+            "label": "430"
+          },
+          {
+            "id": "a",
+            "label": "403"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "Bus 403",
+        "hintFa": "به شمارهٔ پس از نام اتوبوس گوش کن."
+      },
+      {
+        "prompt": "Which place is a stop on the route?",
+        "promptFa": "کدام مکان در مسیر، محل توقف است؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "Cambridge"
+          },
+          {
+            "id": "a",
+            "label": "Cabo da Roca"
+          },
+          {
+            "id": "b",
+            "label": "Berlin"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "stopping at Cabo da Roca",
+        "hintFa": "نام مکان پس از stopping at می‌آید."
+      }
+    ],
+    "questionRevision": "authored-20261115-1"
+  },
+  {
+    "id": "human-en-a2-fleurs-1746",
+    "language": "en",
+    "level": "A2",
+    "title": "Plants and shade",
+    "titleFa": "گیاه و سایه",
+    "transcript": "Plants make their food from the sun by photosynthesis. They also provide shade.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1746",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/en/a2-extra-1.wav",
+        "sourceFile": "14855926442890309286.wav",
+        "sha256": "afdd627f689d903d618c42a6a7f96b3804fc7dd4fbe7fd5d08679497745458eb",
+        "originalSha256": "6c009f6c83c81ce3cc4fde64827c22c2b89b9d2d5e11be72181a8fd94d3b6834",
+        "bytes": 254124,
+        "durationSeconds": 7.94
+      },
+      {
+        "path": "/learning-core/human-speech/en/a2-extra-2.wav",
+        "sourceFile": "16482413846901462656.wav",
+        "sha256": "0c1c1d7788d527af0e527ddfc2815e459e38289aa0c88d94d190c79ee728d304",
+        "originalSha256": "78d2be07c9a588b866e98d71f0f49d6af977373233bb0c661b248f4e1e52ebd3",
+        "bytes": 289964,
+        "durationSeconds": 9.06
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "What do plants use to make food?",
+        "promptFa": "گیاهان برای ساخت غذا از چه چیزی استفاده می‌کنند؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "Plastic"
+          },
+          {
+            "id": "a",
+            "label": "Sunlight"
+          },
+          {
+            "id": "b",
+            "label": "Snow"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "the sun",
+        "hintFa": "به عبارت پس از food گوش کن."
+      },
+      {
+        "prompt": "What else do plants provide?",
+        "promptFa": "گیاهان چه چیز دیگری فراهم می‌کنند؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Shade"
+          },
+          {
+            "id": "b",
+            "label": "Bus tickets"
+          },
+          {
+            "id": "c",
+            "label": "Sea water"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "provide shade",
+        "hintFa": "جملهٔ دوم را دوباره بشنو."
+      }
+    ],
+    "questionRevision": "authored-20261115-1"
+  },
+  {
+    "id": "human-en-b1-fleurs-1977",
+    "language": "en",
+    "level": "B1",
+    "title": "A group of lions",
+    "titleFa": "گروه شیرها",
+    "transcript": "Prides are made up of one to three related adult males, along with as many as thirty females and cubs.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1977",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/en/b1-extra-1.wav",
+        "sourceFile": "3502277023574363012.wav",
+        "sha256": "34a3910636e7b74514cde431893a5515c59f11dcdd21cbb00a9b2bd1d5169f8e",
+        "originalSha256": "8e0cc2fdf098038c19f2654c2ccaffef8ce37d3d3d60e03d8ff532bc453259a8",
+        "bytes": 211244,
+        "durationSeconds": 6.6
+      },
+      {
+        "path": "/learning-core/human-speech/en/b1-extra-2.wav",
+        "sourceFile": "15592925372393530543.wav",
+        "sha256": "211a058b042e9a62140b466a1c03ad6734ddfaec7c0cb40190509c7cc4de2fff",
+        "originalSha256": "103e81b863dfef6f9253e246f54f0abef0ca011d2e74b61720934505d6af3262",
+        "bytes": 217004,
+        "durationSeconds": 6.78
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "How many related adult males are mentioned?",
+        "promptFa": "چند شیر نر بالغِ خویشاوند نام برده می‌شود؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "One to three"
+          },
+          {
+            "id": "b",
+            "label": "Exactly thirty"
+          },
+          {
+            "id": "c",
+            "label": "None"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "one to three",
+        "hintFa": "بازهٔ عددی پیش از adult males را بشنو."
+      },
+      {
+        "prompt": "What does “as many as thirty” mean here?",
+        "promptFa": "عبارت عددی متن چه محدوده‌ای را نشان می‌دهد؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "Exactly thirty adult males"
+          },
+          {
+            "id": "c",
+            "label": "At least thirty unrelated groups"
+          },
+          {
+            "id": "a",
+            "label": "Up to thirty females and cubs"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "as many as thirty",
+        "hintFa": "حد بالایی را با تعداد دقیق اشتباه نگیر."
+      }
+    ],
+    "questionRevision": "authored-20261115-1"
+  },
+  {
+    "id": "human-en-b2-fleurs-1771",
+    "language": "en",
+    "level": "B2",
+    "title": "Music at a festival",
+    "titleFa": "موسیقی جشنواره",
+    "transcript": "Remember that even though music on the main stages may have finished, there may be sections of the festival that will keep playing music until late into the night.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1771",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/en/b2-extra-1.wav",
+        "sourceFile": "2589557553267364799.wav",
+        "sha256": "18d0843336143dfb0873e129b431cad4ccff69afdad756b028dcd58cc0f772e3",
+        "originalSha256": "5db6068216c1f013f1fda5068e1f3b4e326a533bb361682ef05795f35549aa4f",
+        "bytes": 286124,
+        "durationSeconds": 8.94
+      },
+      {
+        "path": "/learning-core/human-speech/en/b2-extra-2.wav",
+        "sourceFile": "17824557748066874904.wav",
+        "sha256": "a30dd35216e0f599a5a11addfe434f685b4030a5c94ffa0703ade211c817214f",
+        "originalSha256": "b0c1cb86ba5b11201c7664ff3a1f1a348fee4f3c38427b2606d2814f62fe17c9",
+        "bytes": 380844,
+        "durationSeconds": 11.9
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Where might music continue late?",
+        "promptFa": "موسیقی ممکن است کجا تا دیروقت ادامه یابد؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "On every main stage for certain"
+          },
+          {
+            "id": "c",
+            "label": "Only outside the festival"
+          },
+          {
+            "id": "a",
+            "label": "In some festival sections"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "may be sections of the festival",
+        "hintFa": "به may و sections دقت کن."
+      },
+      {
+        "prompt": "What is said about music on the main stages?",
+        "promptFa": "دربارهٔ موسیقی صحنه‌های اصلی چه گفته می‌شود؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "It never started"
+          },
+          {
+            "id": "a",
+            "label": "It may have finished"
+          },
+          {
+            "id": "b",
+            "label": "It must continue all night"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "main stages may have finished",
+        "hintFa": "امکان پایان را از ادامهٔ قطعی جدا کن."
+      }
+    ],
+    "questionRevision": "authored-20261115-1"
+  },
+  {
+    "id": "human-en-c1-fleurs-1968",
+    "language": "en",
+    "level": "C1",
+    "title": "A cruise brochure",
+    "titleFa": "بروشور سفر دریایی",
+    "transcript": "Some cruises feature Berlin, Germany in the brochures. As you can see from the map above Berlin is no where near the sea and a visit to the city is not included in the price of the cruise.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1968",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/en/c1-extra-1.wav",
+        "sourceFile": "2690730742102184605.wav",
+        "sha256": "4f30a6e512f02474a654470dce860a48d4fb7f404f0c114a7f6864a741d97b8d",
+        "originalSha256": "e263d5b7bc65a78e883bb93b0d149dbde8cbac2754bb2d020c235c41b19e031b",
+        "bytes": 345644,
+        "durationSeconds": 10.8
+      },
+      {
+        "path": "/learning-core/human-speech/en/c1-extra-2.wav",
+        "sourceFile": "9544888824256877274.wav",
+        "sha256": "0d6e20ebf7255291628c9a162b372886e3e42df82425a51f7bdfc695936edab7",
+        "originalSha256": "17f64100b4101fa328779ab7da587af45d7c742d988f0033e536a14338e5430e",
+        "bytes": 355244,
+        "durationSeconds": 11.1
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "What is not included in the cruise price?",
+        "promptFa": "چه چیزی در قیمت سفر دریایی نیست؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "Every meal in all cruises"
+          },
+          {
+            "id": "a",
+            "label": "A visit to Berlin"
+          },
+          {
+            "id": "b",
+            "label": "The entire brochure"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "visit to the city is not included",
+        "hintFa": "به عبارت پس از visit to the city گوش کن."
+      },
+      {
+        "prompt": "How broadly does the speaker describe the brochures?",
+        "promptFa": "گوینده دربارهٔ چه تعدادی از سفرها صحبت می‌کند؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Some cruises"
+          },
+          {
+            "id": "b",
+            "label": "Every cruise without exception"
+          },
+          {
+            "id": "c",
+            "label": "No cruises"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "Some cruises",
+        "hintFa": "واژهٔ نخست دامنهٔ ادعا را محدود می‌کند."
+      }
+    ],
+    "questionRevision": "authored-20261115-1"
+  },
+  {
+    "id": "human-en-c2-fleurs-1852",
+    "language": "en",
+    "level": "C2",
+    "title": "Learning through blogs",
+    "titleFa": "یادگیری با وبلاگ",
+    "transcript": "Appropriate use of blogs \"can empower students to become more analytical and critical; through actively responding to Internet materials, students can define their positions in the context of others' writings as well as outline their own perspectives on particular issues (Oravec, 2002).",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1852",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/en/c2-extra-1.wav",
+        "sourceFile": "517532078886085321.wav",
+        "sha256": "ac685902f794b10dc4232c90b115817efcb3a21deed8516c9efe7a451298c0d1",
+        "originalSha256": "479d2ad9f346b71c9d5e7a530745bc15aee2e8043e8705b74b95ee62b254ca7e",
+        "bytes": 522284,
+        "durationSeconds": 16.32
+      },
+      {
+        "path": "/learning-core/human-speech/en/c2-extra-2.wav",
+        "sourceFile": "17991438134494400884.wav",
+        "sha256": "2a868304412df2e75b630640c96b75af59b7d162f61910b20a6ff4b6f69d76a4",
+        "originalSha256": "34541569e0ec86181ce3b7200c8877aefe2cc8c3019ee9c6739f59b9777a8fd3",
+        "bytes": 821804,
+        "durationSeconds": 25.68
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "What does the speaker say appropriate blog use can encourage?",
+        "promptFa": "استفادهٔ مناسب از وبلاگ می‌تواند چه چیزی را تقویت کند؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Analytical and critical thinking"
+          },
+          {
+            "id": "b",
+            "label": "A guaranteed result for every student"
+          },
+          {
+            "id": "c",
+            "label": "Avoiding all other viewpoints"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "more analytical and critical",
+        "hintFa": "به can و دو صفت بعد از آن گوش کن."
+      },
+      {
+        "prompt": "What activity helps students develop their positions?",
+        "promptFa": "کدام فعالیت به شکل‌گیری دیدگاه دانش‌آموز کمک می‌کند؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "Ignoring other writing"
+          },
+          {
+            "id": "c",
+            "label": "Memorising a single fixed answer"
+          },
+          {
+            "id": "a",
+            "label": "Actively responding to online material"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "actively responding to Internet materials",
+        "hintFa": "عبارت actively responding را پیدا کن."
+      }
+    ],
+    "questionRevision": "authored-20261115-1"
+  },
+  {
+    "id": "human-de-a1-fleurs-1805",
+    "language": "de",
+    "level": "A1",
+    "title": "Eine Buslinie",
+    "titleFa": "مسیر اتوبوس",
+    "transcript": "Der Scotturb-Bus 403 fährt regelmäßig über Cabo da Roca nach Sintra.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1805",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/de/a1-extra-1.wav",
+        "sourceFile": "6384990327778553308.wav",
+        "sha256": "fe15b85e80b01977046facb601a75b16c218e802f2d3b2064ea910dd28ac6a7d",
+        "originalSha256": "910724544cf8eacb109caf908bcbb95304f50e67cacecd3586b716ee86b3438d",
+        "bytes": 307244,
+        "durationSeconds": 9.6
+      },
+      {
+        "path": "/learning-core/human-speech/de/a1-extra-2.wav",
+        "sourceFile": "10784712605777347760.wav",
+        "sha256": "39242640be0c4d3c5ce03a797aab0a0c3780ffdc7e87ee3a2bb1b09944b052c4",
+        "originalSha256": "803e64e7e1cf77961f240b44ef3f20b95e8bbd497416b805bd2b9e7e97e42660",
+        "bytes": 313004,
+        "durationSeconds": 9.78
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Welche Busnummer wird genannt?",
+        "promptFa": "شمارهٔ کدام اتوبوس گفته می‌شود؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "304"
+          },
+          {
+            "id": "c",
+            "label": "430"
+          },
+          {
+            "id": "a",
+            "label": "403"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "Bus 403",
+        "hintFa": "به شمارهٔ پس از نام اتوبوس گوش کن."
+      },
+      {
+        "prompt": "Welcher Ort liegt auf der Strecke?",
+        "promptFa": "کدام مکان در مسیر، محل توقف است؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "Cambridge"
+          },
+          {
+            "id": "a",
+            "label": "Cabo da Roca"
+          },
+          {
+            "id": "b",
+            "label": "Berlin"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "über Cabo da Roca",
+        "hintFa": "نام مکان پس از حرف اضافه را بشنو."
+      }
+    ],
+    "questionRevision": "authored-20261115-1"
+  },
+  {
+    "id": "human-de-a2-fleurs-1746",
+    "language": "de",
+    "level": "A2",
+    "title": "Pflanzen und Schatten",
+    "titleFa": "گیاه و سایه",
+    "transcript": "Pflanzen produzieren ihre Nahrung über die Sonne durch Photosynthese. Außerdem spenden sie Schatten.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1746",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/de/a2-extra-1.wav",
+        "sourceFile": "7107075392032458299.wav",
+        "sha256": "b1035c46c94317f379b1b6d54d4a4d3e2ae275648eeed8e2697ee847958875f7",
+        "originalSha256": "4e5f8bf080b9d2e57e145fb28b761f3b4583b0b4efd882d793591d5450c61d27",
+        "bytes": 203564,
+        "durationSeconds": 6.36
+      },
+      {
+        "path": "/learning-core/human-speech/de/a2-extra-2.wav",
+        "sourceFile": "16576061395454362424.wav",
+        "sha256": "4541af79d478410b62a12d2344771ded10b1397009c0da44a367a2ccd1e8d197",
+        "originalSha256": "975f976a20c2e49638de63bf536a14aef280bc73ec29f44620388ee0db3a9fc6",
+        "bytes": 201644,
+        "durationSeconds": 6.3
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Was nutzen Pflanzen zur Herstellung ihrer Nahrung?",
+        "promptFa": "گیاهان برای ساخت غذا از چه چیزی استفاده می‌کنند؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "Plastik"
+          },
+          {
+            "id": "a",
+            "label": "Sonnenlicht"
+          },
+          {
+            "id": "b",
+            "label": "Schnee"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "die Sonne",
+        "hintFa": "به منبع نور در جملهٔ نخست گوش کن."
+      },
+      {
+        "prompt": "Was spenden Pflanzen außerdem?",
+        "promptFa": "گیاهان چه چیز دیگری فراهم می‌کنند؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Schatten"
+          },
+          {
+            "id": "b",
+            "label": "Bustickets"
+          },
+          {
+            "id": "c",
+            "label": "Meerwasser"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "spenden sie Schatten",
+        "hintFa": "جملهٔ دوم را دوباره بشنو."
+      }
+    ],
+    "questionRevision": "authored-20261115-1"
+  },
+  {
+    "id": "human-de-b1-fleurs-1977",
+    "language": "de",
+    "level": "B1",
+    "title": "Eine Gruppe von Löwen",
+    "titleFa": "گروه شیرها",
+    "transcript": "Die Rudel bestehen aus ein bis drei verwandten erwachsenen Männchen sowie bis zu dreißig Weibchen und Jungen.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1977",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/de/b1-extra-1.wav",
+        "sourceFile": "112002364196740352.wav",
+        "sha256": "7bd48c9ea9de05c8aa78704f39354e1f8611c18aa36ab4b87f90182efa266aeb",
+        "originalSha256": "71c0ad63f106b60e5d62350e2ebadd0c948fa4166fdf04234c914767b0e8a4be",
+        "bytes": 364844,
+        "durationSeconds": 11.4
+      },
+      {
+        "path": "/learning-core/human-speech/de/b1-extra-2.wav",
+        "sourceFile": "6893182510381045059.wav",
+        "sha256": "1086d6f5cd48c0a1584c7f579e07ac28f7db92b3440627ac49def8e918569ef0",
+        "originalSha256": "9c6b27569906d141c41406e396895b0f225406dd9843966aa81a4026092560ff",
+        "bytes": 215084,
+        "durationSeconds": 6.72
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Wie viele verwandte erwachsene Männchen werden genannt?",
+        "promptFa": "چند شیر نر بالغِ خویشاوند نام برده می‌شود؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Eins bis drei"
+          },
+          {
+            "id": "b",
+            "label": "Genau dreißig"
+          },
+          {
+            "id": "c",
+            "label": "Keines"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "ein bis drei",
+        "hintFa": "بازهٔ عددی پیش از اسم را بشنو."
+      },
+      {
+        "prompt": "Was bedeutet die genannte Zahl dreißig?",
+        "promptFa": "عدد سی در متن چه محدوده‌ای را نشان می‌دهد؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "Genau dreißig erwachsene Männchen"
+          },
+          {
+            "id": "c",
+            "label": "Mindestens dreißig Gruppen"
+          },
+          {
+            "id": "a",
+            "label": "Bis zu dreißig Weibchen und Junge"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "bis zu dreißig",
+        "hintFa": "حد بالایی را با تعداد دقیق اشتباه نگیر."
+      }
+    ],
+    "questionRevision": "authored-20261115-1"
+  },
+  {
+    "id": "human-de-b2-fleurs-1771",
+    "language": "de",
+    "level": "B2",
+    "title": "Musik auf einem Festival",
+    "titleFa": "موسیقی جشنواره",
+    "transcript": "Denken Sie daran, dass auf Teilen des Festivals noch bis spät in die Nacht Musik gespielt wird, auch wenn die Musik auf den Hauptbühnen schon aufgehört hat.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1771",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/de/b2-extra-1.wav",
+        "sourceFile": "18198202383515868717.wav",
+        "sha256": "fb8bdb3dcf39d28a213952fbc02c8fd4fc3c9114b9009f2f661899230ad70557",
+        "originalSha256": "249789db3c400b7a15322603eaba011905050a7f5790101aca100e533305cb84",
+        "bytes": 447404,
+        "durationSeconds": 13.98
+      },
+      {
+        "path": "/learning-core/human-speech/de/b2-extra-2.wav",
+        "sourceFile": "946729557679366593.wav",
+        "sha256": "0ca552934277222a1cf4b8267ddfe7b22358703becf394b338e1f2385358c5e0",
+        "originalSha256": "4c7a8fb34366ace9b4714648ddd3d9f49da0c72b375e0380f7b9365db53bff4c",
+        "bytes": 712364,
+        "durationSeconds": 22.26
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Wo kann spät noch Musik gespielt werden?",
+        "promptFa": "موسیقی ممکن است کجا تا دیروقت ادامه یابد؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "Auf allen Hauptbühnen sicher"
+          },
+          {
+            "id": "c",
+            "label": "Nur außerhalb des Festivals"
+          },
+          {
+            "id": "a",
+            "label": "In Teilen des Festivals"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "auf Teilen des Festivals",
+        "hintFa": "به عبارت مربوط به بخشی از جشنواره گوش کن."
+      },
+      {
+        "prompt": "Wenn die Musik auf den Hauptbühnen aufgehört hat, ist dann überall die Musik vorbei?",
+        "promptFa": "اگر موسیقی صحنه‌های اصلی تمام شده باشد، آیا موسیقی در همه‌جا تمام شده است؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "Das Festival hat noch nicht begonnen"
+          },
+          {
+            "id": "a",
+            "label": "Nein, in Teilen des Festivals kann Musik weiterlaufen"
+          },
+          {
+            "id": "b",
+            "label": "Ja, überall ist die Musik vorbei"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "auf Teilen des Festivals noch bis spät in die Nacht Musik gespielt wird",
+        "hintFa": "پایان موسیقی صحنهٔ اصلی را با بقیهٔ جشنواره جدا کن."
+      }
+    ],
+    "questionRevision": "authored-20261115-1"
+  },
+  {
+    "id": "human-de-c1-fleurs-1968",
+    "language": "de",
+    "level": "C1",
+    "title": "Ein Kreuzfahrtprospekt",
+    "titleFa": "بروشور سفر دریایی",
+    "transcript": "Einige Kreuzfahrten bieten in ihren Broschüren Berlin in Deutschland als Ziel an. Wie Sie auf der Karte oben sehen können, liegt Berlin weit vom Meer entfernt, und ein Besuch der Stadt ist nicht im Preis der Kreuzfahrt inbegriffen.",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1968",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/de/c1-extra-1.wav",
+        "sourceFile": "16566125829281797910.wav",
+        "sha256": "76898a593f8168f5a6511b131037c766c2b03c303000b11badd56bb5ca1c020a",
+        "originalSha256": "ccf83b78a3e74b5da145574e2a2830b84657d5722be886a15fcde0d928363d45",
+        "bytes": 357164,
+        "durationSeconds": 11.16
+      },
+      {
+        "path": "/learning-core/human-speech/de/c1-extra-2.wav",
+        "sourceFile": "4832193826057063200.wav",
+        "sha256": "1c350c7d68a6a46310612cc3f0d65bd26ee61a184dda846d907cb6d2ff8cc064",
+        "originalSha256": "19a726bd295fad2505224a510e2f3abc871ece69d7a6a801cd7dcdbfb3867e88",
+        "bytes": 871724,
+        "durationSeconds": 27.24
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Was ist nicht im Preis der Kreuzfahrt enthalten?",
+        "promptFa": "چه چیزی در قیمت سفر دریایی نیست؟",
+        "options": [
+          {
+            "id": "c",
+            "label": "Jede Mahlzeit aller Kreuzfahrten"
+          },
+          {
+            "id": "a",
+            "label": "Ein Besuch in Berlin"
+          },
+          {
+            "id": "b",
+            "label": "Die ganze Broschüre"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "nicht im Preis der Kreuzfahrt inbegriffen",
+        "hintFa": "به بخش پایانی جمله گوش کن."
+      },
+      {
+        "prompt": "Für wie viele Kreuzfahrten gilt die Aussage über Prospekte?",
+        "promptFa": "گوینده دربارهٔ چه تعدادی از سفرها صحبت می‌کند؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Für einige"
+          },
+          {
+            "id": "b",
+            "label": "Für alle ohne Ausnahme"
+          },
+          {
+            "id": "c",
+            "label": "Für keine"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "Einige Kreuzfahrten",
+        "hintFa": "واژهٔ نخست دامنهٔ ادعا را محدود می‌کند."
+      }
+    ],
+    "questionRevision": "authored-20261115-1"
+  },
+  {
+    "id": "human-de-c2-fleurs-1852",
+    "language": "de",
+    "level": "C2",
+    "title": "Lernen durch Blogs",
+    "titleFa": "یادگیری با وبلاگ",
+    "transcript": "Die angemessene Nutzung von Blogs „kann Schülerinnen und Schüler befähigen, analytischer und kritischer zu werden; durch die aktive Reaktion auf Internetmaterialien können die Schülerinnen und Schüler ihre Positionen im Kontext der Texte anderer definieren und ihre eigenen Perspektiven zu bestimmten Themen darlegen“ (Oravec, 2002).",
+    "sourceRevision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "sourceId": "1852",
+    "license": "CC-BY-4.0",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/de/c2-extra-1.wav",
+        "sourceFile": "5830942540756837742.wav",
+        "sha256": "deaab7523a5bea5ce0dd4e9dbd0fea79c5cd8b8bcf325b693cb088822cb13e15",
+        "originalSha256": "2cd4010601a68051c2fdc659afa3e7d01c54f2847210033e996ffc0712aac268",
+        "bytes": 577964,
+        "durationSeconds": 18.06
+      },
+      {
+        "path": "/learning-core/human-speech/de/c2-extra-2.wav",
+        "sourceFile": "1110861974519460653.wav",
+        "sha256": "9268b57498e889a5aa20036e5e84b9b22ead36bc13320588a07023ff948bdfff",
+        "originalSha256": "d9fbad49b6ac3514cc6174d158f62f7a53c1792c66a21e8cd2554eefde3b01dc",
+        "bytes": 960044,
+        "durationSeconds": 30
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Was kann ein angemessener Blogeinsatz fördern?",
+        "promptFa": "استفادهٔ مناسب از وبلاگ می‌تواند چه چیزی را تقویت کند؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Analytisches und kritisches Denken"
+          },
+          {
+            "id": "b",
+            "label": "Ein garantiertes Ergebnis für alle"
+          },
+          {
+            "id": "c",
+            "label": "Das Ignorieren anderer Ansichten"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "analytischer und kritischer",
+        "hintFa": "به دو صفت بعد از فعل امکان توجه کن."
+      },
+      {
+        "prompt": "Welche Tätigkeit hilft beim Entwickeln eigener Positionen?",
+        "promptFa": "کدام فعالیت به شکل‌گیری دیدگاه دانش‌آموز کمک می‌کند؟",
+        "options": [
+          {
+            "id": "b",
+            "label": "Andere Texte ignorieren"
+          },
+          {
+            "id": "c",
+            "label": "Eine feste Antwort auswendig lernen"
+          },
+          {
+            "id": "a",
+            "label": "Aktiv auf Internetmaterial reagieren"
+          }
+        ],
+        "correctId": "a",
+        "evidence": "aktive Reaktion auf Internetmaterialien",
+        "hintFa": "عبارت مربوط به واکنش فعال را پیدا کن."
+      }
+    ],
+    "questionRevision": "authored-20261115-1"
   }
 ]

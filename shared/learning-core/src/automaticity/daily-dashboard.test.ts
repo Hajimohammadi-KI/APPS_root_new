@@ -43,6 +43,38 @@ test("home includes checked receptive reviews, keeps unchecked choices out, and 
   expect(dailyDashboard(saved, "en", atDay(1)).dueReviews).toBe(1);
 });
 
+test("due receptive review links use each app's actual progress route", () => {
+  const saved = store();
+  const at = Date.parse(now);
+  for (const language of ["en", "de"] as const) {
+    saveReceptiveChoice(
+      saved,
+      {
+        language,
+        id: "route-check",
+        revision: "one",
+        title: "Review",
+        destination: "/practice",
+        prompt: "Choose one.",
+        options: [
+          { id: "yes", label: "Yes" },
+          { id: "no", label: "No" },
+        ],
+        correctId: "yes",
+      },
+      "no",
+      at,
+      true,
+    );
+  }
+  expect(dailyDashboard(saved, "en", now).receptiveNext?.href).toBe(
+    "/progress#receptive-reviews",
+  );
+  expect(dailyDashboard(saved, "de", now).receptiveNext?.href).toBe(
+    "/fortschritt#receptive-reviews",
+  );
+});
+
 test("unreadable receptive storage is not presented as a reliable zero", () => {
   const saved = store();
   saved.setItem("automaticity:v1:en:receptive-practice", "broken");

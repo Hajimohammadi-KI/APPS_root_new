@@ -8,10 +8,11 @@ export interface HumanSpeechLesson {
   readonly title: string;
   readonly titleFa: string;
   readonly transcript: string;
+  readonly kind?: "dialogue";
   readonly sourceRevision: string;
   readonly questionRevision?: string;
   readonly sourceId: string;
-  readonly license: "CC-BY-4.0";
+  readonly license: "CC-BY-4.0" | "Public-Domain";
   readonly clips: readonly {
     readonly path: string;
     readonly sourceFile: string;
@@ -41,7 +42,7 @@ export function humanSpeechQuestions(
   return lesson.checks.map((check, index) => ({
     language: lesson.language,
     id: `${lesson.id}:check:${index + 1}`,
-    revision: `fleurs-${lesson.sourceRevision}:${lesson.questionRevision ?? "authored-20261113-1"}`,
+    revision: `${lesson.kind === "dialogue" ? "wikimedia" : "fleurs"}-${lesson.sourceRevision}:${lesson.questionRevision ?? "authored-20261113-1"}`,
     title: `${lesson.level} · ${lesson.title}`,
     destination: `${lesson.language === "en" ? "/integrated-skills" : "/fertigkeiten"}?level=${lesson.level}&human=${encodeURIComponent(lesson.id)}`,
     prompt: check.prompt,

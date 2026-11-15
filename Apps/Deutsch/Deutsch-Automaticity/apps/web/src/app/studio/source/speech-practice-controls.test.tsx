@@ -43,3 +43,19 @@ test("quiet recording sections offer replay without an acoustic error verdict", 
   expect(html).toContain("keine Aussprachediagnose");
   expect(html).toContain("leise Sprache");
 });
+
+test("each reviewed contrast can be heard separately and slowly", () => {
+  const html = renderToStaticMarkup(
+    <SpeechPracticePanel
+      transcript="schön"
+      evidence={null}
+      waveform={null}
+      language="de"
+      level="A1"
+      voiceLocale="de-DE"
+    />,
+  );
+  expect(html).toContain('aria-label="schön langsam anhören (Gerätestimme)"');
+  expect(html).toContain('aria-label="schon langsam anhören (Gerätestimme)"');
+  expect(html).toContain("kein Aussprachefehler festgestellt");
+});

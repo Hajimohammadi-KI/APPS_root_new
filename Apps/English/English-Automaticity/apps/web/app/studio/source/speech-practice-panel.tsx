@@ -470,6 +470,30 @@ export function SpeechPracticePanel({
                   >
                     {en ? "Listen (device voice)" : "Anhören (Gerätestimme)"}
                   </button>
+                  {pair.words.map((word) => (
+                    <button
+                      key={word}
+                      type="button"
+                      disabled={recordingBusy}
+                      aria-label={
+                        support === "fa"
+                          ? `شنیدن آرام ${word} با صدای دستگاه`
+                          : support === "en" || (support === null && en)
+                            ? `Hear ${word} slowly (device voice)`
+                            : `${word} langsam anhören (Gerätestimme)`
+                      }
+                      onClick={() => playReference(word, 0.75)}
+                    >
+                      <span lang={language} dir="ltr">
+                        {word}
+                      </span>{" "}
+                      {support === "fa"
+                        ? "آهسته"
+                        : support === "en" || (support === null && en)
+                          ? "slowly"
+                          : "langsam"}
+                    </button>
+                  ))}
                 </li>
               ))}
             </ul>

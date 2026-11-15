@@ -393,17 +393,18 @@ async function verifyVocabulary(page, base, language) {
   await noOverflow(page);
 
   await page.goto(base, { waitUntil: "networkidle" });
-  await expect(page.locator(".lh-primary")).toHaveAttribute(
-    "href",
-    "/progress#receptive-reviews",
-  );
+  const reviewHref =
+    language === "de"
+      ? "/fortschritt#receptive-reviews"
+      : "/progress#receptive-reviews";
+  await expect(page.locator(".lh-primary")).toHaveAttribute("href", reviewHref);
   const dueMetric = page.locator(".lh-metric").nth(1);
   await expect(dueMetric.locator("strong")).toHaveText("1");
-  await expect(dueMetric).toHaveAttribute(
-    "href",
-    "/progress#receptive-reviews",
-  );
+  await expect(dueMetric).toHaveAttribute("href", reviewHref);
   await noOverflow(page);
+  await page.locator(".lh-primary").click();
+  await expect(page).toHaveURL(`${base}${reviewHref}`);
+  await expect(page.locator("#receptive-reviews > summary")).toContainText("1");
 
   await page.goto(base + path, { waitUntil: "networkidle" });
   card = await open();
@@ -427,7 +428,7 @@ async function verifyVocabulary(page, base, language) {
   );
   await expect(page.locator(".lh-primary")).not.toHaveAttribute(
     "href",
-    "/progress#receptive-reviews",
+    reviewHref,
   );
   return {
     word,

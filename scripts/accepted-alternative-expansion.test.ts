@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { reviseAdditionalAlternatives } from "./lib/accepted-alternative-expansion";
 import {
-  activePracticeTasks,
   validateCurriculum,
   type CurriculumPack,
 } from "../shared/learning-core/src/automaticity/curriculum";
@@ -49,7 +48,7 @@ for (const row of cases) {
     const snapshot = JSON.stringify(original);
     const result = reviseAdditionalAlternatives(source);
     const replacement = result.units
-      .flatMap(activePracticeTasks)
+      .flatMap((unit) => unit.tasks)
       .find(
         (task) =>
           task.id ===

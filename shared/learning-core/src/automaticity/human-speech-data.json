@@ -1762,5 +1762,139 @@
       }
     ],
     "questionRevision": "authored-20261115-1"
+  },
+  {
+    "id": "human-en-dialogue-a1-wikimedia",
+    "language": "en",
+    "level": "A1",
+    "kind": "dialogue",
+    "title": "A short conversation about evening plans",
+    "titleFa": "گفت‌وگوی کوتاه دربارهٔ برنامهٔ امشب",
+    "transcript": "Frank: Hello, Alice! How are you?\nAlice: Hello, Frank! I'm good, how are you doing?\nFrank: I'm doing well, thanks. Would you like to go see a movie tonight?\nAlice: No, thank you. I'm going to watch a documentary on TV tonight.\nFrank: Oh, okay. Bye, Alice!\nAlice: Later, Frank!",
+    "sourceRevision": "55648cf8bbdaef59f47114113a9508e64f27385a",
+    "questionRevision": "authored-20261115-dialogue-1",
+    "sourceId": "En-us-Frank_and_Alice_dialogue.ogg",
+    "license": "Public-Domain",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/en/a1-dialogue.wav",
+        "sourceFile": "En-us-Frank_and_Alice_dialogue.ogg",
+        "originalSha256": "d0781ae291ea8841d9ebca493549d99da1b970ccb32b8c7ec84fe34091b6c64b",
+        "sha256": "7cc666a423cac0d4d86065a926e4dc882b38a7685745be7d436cc487f4b375e1",
+        "bytes": 630140,
+        "durationSeconds": 19.6905
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "What does Frank suggest?",
+        "promptFa": "فرانک چه پیشنهادی می‌دهد؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Watch a documentary at home."
+          },
+          {
+            "id": "b",
+            "label": "Go to see a movie tonight."
+          },
+          {
+            "id": "c",
+            "label": "Go shopping tomorrow."
+          }
+        ],
+        "correctId": "b",
+        "evidence": "Would you like to go see a movie tonight?",
+        "hintFa": "به پیشنهاد فرانک برای امشب گوش کن."
+      },
+      {
+        "prompt": "What does Alice plan to do tonight?",
+        "promptFa": "آلیس برای امشب چه برنامه‌ای دارد؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Meet Frank for lunch."
+          },
+          {
+            "id": "b",
+            "label": "Go to the cinema with Frank."
+          },
+          {
+            "id": "c",
+            "label": "Watch a documentary on TV."
+          }
+        ],
+        "correctId": "c",
+        "evidence": "I'm going to watch a documentary on TV tonight.",
+        "hintFa": "آلیس پس از رد پیشنهاد، برنامهٔ خودش را می‌گوید؛ documentary یعنی مستند."
+      }
+    ]
+  },
+  {
+    "id": "human-de-dialogue-a1-wikimedia",
+    "language": "de",
+    "level": "A1",
+    "kind": "dialogue",
+    "title": "Ein kurzes Kennenlerngespräch",
+    "titleFa": "گفت‌وگوی کوتاه آشنایی",
+    "transcript": "Franz: Hallo, ich bin Franz. Wie heißt du?\nGreta: Hallo, Franz. Ich heiße Greta. Wie geht's?\nFranz: Es geht mir gut. Kennst du den Lehrer?\nGreta: Ja, er heißt Herr Weiß.\nFranz: Oh, danke, Greta. Bis dann!\nGreta: Wiedersehen!",
+    "sourceRevision": "0ebf6e24351360c43c805d36523a9cb345ef2dbc",
+    "questionRevision": "authored-20261115-dialogue-1",
+    "sourceId": "Dialogue_franz_greta_1.ogg",
+    "license": "Public-Domain",
+    "clips": [
+      {
+        "path": "/learning-core/human-speech/de/a1-dialogue.wav",
+        "sourceFile": "Dialogue_franz_greta_1.ogg",
+        "originalSha256": "49ed7d922d86c8d3a037d4cbdc40dad7bcd781a04bc343ae5add177180a6778e",
+        "sha256": "f37fdd9ec42090a1c0616e9bf6ed68c1ca03817f0ee7d301d09fa7413a41c461",
+        "bytes": 626424,
+        "durationSeconds": 19.574375
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "Wen kennt Greta?",
+        "promptFa": "گرتا چه کسی را می‌شناسد؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Den Lehrer."
+          },
+          {
+            "id": "b",
+            "label": "Den Arzt."
+          },
+          {
+            "id": "c",
+            "label": "Den Fahrer."
+          }
+        ],
+        "correctId": "a",
+        "evidence": "Ja, er heißt Herr Weiß.",
+        "hintFa": "به پاسخ گرتا به پرسش دربارهٔ معلم گوش کن."
+      },
+      {
+        "prompt": "Wie heißt der Lehrer?",
+        "promptFa": "نام خانوادگی معلم چیست؟",
+        "options": [
+          {
+            "id": "a",
+            "label": "Herr Braun."
+          },
+          {
+            "id": "b",
+            "label": "Herr Klein."
+          },
+          {
+            "id": "c",
+            "label": "Herr Weiß."
+          }
+        ],
+        "correctId": "c",
+        "evidence": "er heißt Herr Weiß.",
+        "hintFa": "گرتا نام معلم را پس از پاسخ بله می‌گوید."
+      }
+    ]
   }
 ]

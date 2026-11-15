@@ -43,3 +43,19 @@ test("a quiet region can be replayed without claiming it is a pronunciation erro
   expect(html).toContain("may be quiet speech");
   expect(html).toContain("not a pronunciation diagnosis");
 });
+
+test("each reviewed contrast can be heard separately and slowly", () => {
+  const html = renderToStaticMarkup(
+    <SpeechPracticePanel
+      transcript="I think."
+      evidence={null}
+      waveform={null}
+      language="en"
+      level="A1"
+      voiceLocale="en-US"
+    />,
+  );
+  expect(html).toContain('aria-label="Hear think slowly (device voice)"');
+  expect(html).toContain('aria-label="Hear sink slowly (device voice)"');
+  expect(html).toContain("no pronunciation error has been diagnosed");
+});

@@ -66,6 +66,20 @@ const open = [
   },
   {
     language: "en",
+    id: "en.c.080.transfer.0.writing.clarity-202611064.c2-transfer-20261112",
+    answer:
+      "Friendly: The original plan was a triumph.\nFormal: The original proposal was remarkably effective.",
+    needle: /states success/iu,
+  },
+  {
+    language: "de",
+    id: "de.c.138.transfer.0.writing.clarity-202611064.c2-transfer-20261112",
+    answer:
+      "Die erste Studie war ebenfalls erfolgreich. Die zweite Studie ist fehlgeschlagen.",
+    needle: /Ergebnis der ersten Studie ist unbekannt/iu,
+  },
+  {
+    language: "en",
     id: "en.c.029.transfer.0.writing.clarity-202611064",
     answer: "Yesterday I walked to the shop. Then I bought milk.",
     needle: /present perfect/iu,
@@ -83,6 +97,21 @@ const further = [
     unit: "de.c.071",
     answer: "Die Maßnahme könnte Folgen haben, die unbeabsichtigt sind.",
     wrong: "Die Maßnahme könnte Folgen haben, die beabsichtigt sind.",
+  },
+];
+const reported = [
+  {
+    language: "en",
+    unit: "en.c.048",
+    answer: "If I'd known, I would've helped you.",
+    wrong: "If I'd known, I wouldn't have helped you.",
+  },
+  {
+    language: "de",
+    unit: "de.c.071",
+    answer: "Es könnte sein, dass die Maßnahme unbeabsichtigte Folgen hat.",
+    wrong:
+      "Es könnte sein, dass die Maßnahme keine unbeabsichtigten Folgen hat.",
   },
 ];
 const packs = new Map();
@@ -173,7 +202,8 @@ try {
         .units.find((unit) => unit.id === row.unit);
       const task = unit?.tasks.find(
         (item) =>
-          item.id.includes("alternatives-202611133") &&
+          (item.id.includes("alternatives-202611133") ||
+            item.id.includes(".reported-202611153.")) &&
           !(unit.retiredTasks ?? []).some(
             (retired) => retired.taskId === item.id,
           ),
@@ -183,11 +213,32 @@ try {
       await check(row.language, task.id, row.wrong, width, "never_pass");
     }
     for (const row of further) {
-      const task = packs
+      const unit = packs
         .get(row.language)
-        .units.find((unit) => unit.id === row.unit)
-        ?.tasks.find((item) => item.id.includes(".further-202611151."));
+        .units.find((unit) => unit.id === row.unit);
+      const task = unit?.tasks.find(
+        (item) =>
+          item.id.includes(".reported-202611153.") &&
+          !(unit.retiredTasks ?? []).some(
+            (retired) => retired.taskId === item.id,
+          ),
+      );
       assert.ok(task, `${row.unit}: additional authored alternative missing`);
+      await check(row.language, task.id, row.answer, width, "pass");
+      await check(row.language, task.id, row.wrong, width, "never_pass");
+    }
+    for (const row of reported) {
+      const unit = packs
+        .get(row.language)
+        .units.find((unit) => unit.id === row.unit);
+      const task = unit?.tasks.find(
+        (item) =>
+          item.id.includes(".reported-202611153.") &&
+          !(unit.retiredTasks ?? []).some(
+            (retired) => retired.taskId === item.id,
+          ),
+      );
+      assert.ok(task, `${row.unit}: reported authored alternative missing`);
       await check(row.language, task.id, row.answer, width, "pass");
       await check(row.language, task.id, row.wrong, width, "never_pass");
     }

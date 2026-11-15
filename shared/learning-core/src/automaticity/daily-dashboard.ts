@@ -78,7 +78,10 @@ export function dailyDashboard(
     receptiveNext: dueReceptive[0]
       ? {
           title: dueReceptive[0].question.title,
-          href: "/progress#receptive-reviews",
+          href:
+            language === "de"
+              ? "/fortschritt#receptive-reviews"
+              : "/progress#receptive-reviews",
         }
       : null,
     repairs: unresolvedRepairs(evidence.attempts).length,

@@ -101,6 +101,46 @@ try {
         assert.ok(first.includes(language === "en" ? "children" : "Kinder"));
         assert.ok(other.includes(language === "en" ? "adults" : "Erwachsene"));
 
+        const sourceClaims =
+          language === "en"
+            ? [
+                "Reliable knowledge comes from repeatable experiments.",
+                "Reliable knowledge comes from expert testimony.",
+              ]
+            : [
+                "Verlässliches Wissen stammt aus wiederholbaren Experimenten.",
+                "Verlässliches Wissen stammt aus den Aussagen von Fachleuten.",
+              ];
+        const sourceQuestions = [];
+        for (const claim of sourceClaims) {
+          await root.fill(claim);
+          await ask(0);
+          sourceQuestions.push(
+            await page.locator("[data-response-cue]").first().innerText(),
+          );
+        }
+        assert.match(
+          sourceQuestions[0],
+          language === "en"
+            ? /experiments can be repeated/iu
+            : /Experimente wiederholbar/iu,
+        );
+        assert.match(
+          sourceQuestions[1],
+          language === "en"
+            ? /expert's independence/iu
+            : /Unabhängigkeit.*Fachleute/iu,
+        );
+        await root.fill(
+          language === "en"
+            ? "Might an expert be mistaken?"
+            : "Könnte ein Experte irren?",
+        );
+        await ask(0);
+        await expect(page.locator("[data-response-cue]").first()).toContainText(
+          language === "en" ? "qualifications" : "Qualifikation",
+        );
+
         await root.fill(
           'The detail is <img src=x onerror="window.syntheticInjection=1">.',
         );

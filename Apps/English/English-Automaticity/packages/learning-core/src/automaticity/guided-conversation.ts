@@ -385,10 +385,88 @@ function signalFor(text: string, language: Language): Signal {
   return "detail";
 }
 
+function mentionedSources(text: string, language: Language) {
+  const experiment =
+    language === "en"
+      ? /\b(?:experiments?|experimental|trials?)\b/iu.test(text)
+      : /(?:^|[^\p{L}\p{N}])(?:experiment(?:e|en|s)?|versuch(?:e|en|s)?)(?=$|[^\p{L}\p{N}])/iu.test(
+          text,
+        );
+  const expert =
+    language === "en"
+      ? /\b(?:experts?|specialists?|testimony)\b/iu.test(text)
+      : /(?:^|[^\p{L}\p{N}])(?:expert(?:e|en|in|innen)?|fachleut(?:e|en)|fachperson(?:en)?)(?=$|[^\p{L}\p{N}])/iu.test(
+          text,
+        );
+  return { experiment, expert };
+}
+
+function sourceFollowup(text: string, language: Language, level: Level) {
+  const { experiment, expert } = mentionedSources(text, language);
+  if (!experiment && !expert) return null;
+  const beginner = level === "A1" || level === "A2";
+  if (experiment && expert)
+    return language === "en"
+      ? "How would you compare the experiments with the expert testimony?"
+      : "Wie würdest du die Experimente mit den Aussagen der Fachleute vergleichen?";
+  if (experiment)
+    return language === "en"
+      ? beginner
+        ? "What would you check about the experiments?"
+        : "How would you check whether the experiments can be repeated?"
+      : beginner
+        ? "Was möchtest du an den Experimenten prüfen?"
+        : "Wie würdest du prüfen, ob die Experimente wiederholbar sind?";
+  return language === "en"
+    ? beginner
+      ? "What would you check about the expert?"
+      : "How would you check the expert's independence and reasons?"
+    : beginner
+      ? "Was möchtest du bei den Fachleuten prüfen?"
+      : "Wie würdest du die Unabhängigkeit und Gründe der Fachleute prüfen?";
+}
+
+function sourceQuestionAnswer(text: string, language: Language): string | null {
+  const { experiment, expert } = mentionedSources(text, language);
+  if (experiment && expert)
+    return language === "en"
+      ? "In this role-play, I would compare the experiments and the experts' sources before drawing a conclusion."
+      : "In diesem Rollenspiel würde ich die Experimente und die Quellen der Fachleute vor einer Schlussfolgerung vergleichen.";
+  if (experiment)
+    return language === "en"
+      ? "In this role-play, I would check whether the experiments can be repeated and how they were conducted."
+      : "In diesem Rollenspiel würde ich prüfen, ob die Experimente wiederholbar sind und wie sie durchgeführt wurden.";
+  if (expert)
+    return language === "en"
+      ? "In this role-play, I would check an expert's qualifications and independence before relying on testimony."
+      : "In diesem Rollenspiel würde ich bei Fachleuten die Qualifikation und Unabhängigkeit prüfen.";
+  return null;
+}
+
 /** نقل کوتاه، عینِ گفتهٔ کاربر است؛ نشانهٔ واژگانی ادعای صحت یا تحلیل عمومی نیست. */
-function responseCue(text: string, language: Language, signal: Signal): string {
-  if (signal === "question") return "";
+function responseCue(
+  text: string,
+  language: Language,
+  signal: Signal,
+  level: Level,
+): string {
   const clean = text.replace(/[\p{C}\s]+/gu, " ").trim();
+  if (clean.includes("?")) {
+    const question =
+      clean.slice(0, clean.lastIndexOf("?")).split(/[.!?]/u).at(-1)?.trim() ??
+      "";
+    const answer = sourceQuestionAnswer(question, language);
+    if (answer) {
+      const characters = Array.from(question);
+      const excerpt =
+        characters.slice(0, 110).join("") +
+        (characters.length > 110 ? "…" : "");
+      return language === "en"
+        ? `Your question: “${excerpt}?” ${answer}`
+        : `Deine Frage: „${excerpt}?“ ${answer}`;
+    }
+  }
+  if (signal === "question") return "";
   const characters = Array.from(clean);
   const excerpt =
     characters.slice(0, 110).join("") + (characters.length > 110 ? "…" : "");
@@ -406,7 +484,8 @@ function responseCue(text: string, language: Language, signal: Signal): string {
           clean,
         );
   const consideration =
-    restriction && requirement
+    sourceFollowup(clean, language, level) ??
+    (restriction && requirement
       ? language === "en"
         ? "A restriction and a requirement can affect choices differently."
         : "Eine Einschränkung und eine Pflicht können die Auswahl unterschiedlich beeinflussen."
@@ -420,7 +499,7 @@ function responseCue(text: string, language: Language, signal: Signal): string {
             : "Eine Pflicht kann verändern, was von Beteiligten erwartet wird."
           : language === "en"
             ? "Keep that detail in view as we continue."
-            : "Behalte dieses Detail im weiteren Gespräch im Blick.";
+            : "Behalte dieses Detail im weiteren Gespräch im Blick.");
   return language === "en"
     ? `You wrote: “${excerpt}” ${consideration}`
     : `Du hast geschrieben: „${excerpt}“ ${consideration}`;
@@ -580,14 +659,13 @@ export function guidedConversation(
     : "";
   const question = questionAt(phase);
   const reviewIndex = Math.max(0, previous.length - 1);
-  const cue = responseCue(response, language, signal);
+  const cue = responseCue(response, language, signal, level);
   return {
-    kind:
-      signal === "reason"
+    kind: response.includes("?")
+      ? ("question" as const)
+      : signal === "reason"
         ? ("reason" as const)
-        : signal === "question"
-          ? ("question" as const)
-          : ("detail" as const),
+        : ("detail" as const),
     prompt: `${context}${reply} ${question}`,
     goal: question,
     goalFa: goalsFa[level][phase]!,

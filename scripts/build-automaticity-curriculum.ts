@@ -19,7 +19,7 @@ import { revisePromptClarity } from "./lib/prompt-clarity-revisions";
 import { reviseSingleGapTasks } from "./lib/single-gap-revisions";
 import { reviseC2Transfers } from "./lib/c2-transfer-revisions";
 import { reviseAcceptedAlternatives } from "./lib/accepted-alternative-revisions";
-import { reviseAdditionalAlternatives } from "./lib/accepted-alternative-expansion";
+import { reviseReportedAlternatives } from "./lib/accepted-alternative-expansion";
 
 const root = resolve(import.meta.dir, "..");
 const checkOnly = Bun.argv.includes("--check");
@@ -74,7 +74,7 @@ for (const [language, app] of [
     console.log(
       `${language}: decision #${row.issue} not applied: ${row.reason}`,
     );
-  const pack = reviseAdditionalAlternatives(
+  const pack = reviseReportedAlternatives(
     reviseAcceptedAlternatives(
       reviseC2Transfers(
         reviseSingleGapTasks(

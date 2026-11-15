@@ -9,6 +9,7 @@ import {
 import { normalizeText } from "../../shared/learning-core/src/text";
 import {
   additionalAlternativeId,
+  reportedAlternativeId,
   reviseAdditionalAlternatives,
 } from "./accepted-alternative-expansion";
 
@@ -66,16 +67,22 @@ export function reviseAcceptedAlternatives(
     const replacement = unit.tasks.find((row) => row.id === id);
     if (replacement) {
       const nextId = additionalAlternativeId(id);
+      const reportedId = nextId && reportedAlternativeId(nextId);
       const advanced =
         !!nextId &&
         !!unit.retiredTasks?.some(
-          (row) => row.taskId === id && row.replacementTaskId === nextId,
+          (row) =>
+            row.taskId === id &&
+            (row.replacementTaskId === nextId ||
+              row.replacementTaskId === reportedId),
         );
       if (JSON.stringify(replacement) !== JSON.stringify(expected))
         throw new Error(`Changed accepted-alternative replacement: ${id}`);
       // اگر نسخهٔ بعدی نصب است، خود آن هم قبل از پذیرش سابقه به‌طور کامل بررسی می‌شود.
       if (advanced) reviseAdditionalAlternatives(pack);
-      const activeId = advanced ? nextId : id;
+      const activeId = advanced
+        ? unit.retiredTasks!.find((row) => row.taskId === id)!.replacementTaskId
+        : id;
       if (
         !activePracticeTasks(unit).some((row) => row.id === activeId) ||
         !unit.retiredTasks?.some(

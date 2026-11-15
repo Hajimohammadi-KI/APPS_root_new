@@ -283,9 +283,9 @@ export function mountHumanSpeechPractice(
       element(
         "p",
         label(
-          "در هر سطح چند نمونهٔ کوتاه با دو اجرای انسانی و سؤال‌های تألیفی وجود دارد. هدف‌ها متناسب با سطح‌اند؛ این نمونه‌ها به‌تنهایی یک دوره یا آزمون تعیین سطح نیستند.",
-          "Each level has short samples with two human recordings and authored questions. Goals vary by level; these samples alone are not a full course or a placement test.",
-          "Jedes Niveau bietet kurze Texte mit jeweils zwei menschlichen Aufnahmen und erstellten Fragen. Die Ziele variieren; diese Beispiele allein sind kein vollständiger Kurs oder Einstufungstest.",
+          "در هر سطح نمونه‌های کوتاه انسانی و سؤال‌های تألیفی وجود دارد؛ بعضی نمونه‌ها دو اجرای یک متن و بعضی گفت‌وگوی نقش‌آفرینی‌شده‌اند. این نمونه‌ها به‌تنهایی یک دوره یا آزمون تعیین سطح نیستند.",
+          "Each level has short human recordings and authored questions; some are two readings of one text and others are scripted dialogues. These samples alone are not a full course or placement test.",
+          "Jedes Niveau bietet kurze menschliche Aufnahmen mit erstellten Fragen; manche enthalten zwei Lesungen eines Textes und andere gespielte Gespräche. Diese Beispiele allein sind kein vollständiger Kurs oder Einstufungstest.",
         ),
       ),
     );
@@ -361,11 +361,18 @@ export function mountHumanSpeechPractice(
     audioStatus.dataset.humanAudioStatus = "";
     for (const [index, clip] of lesson.clips.entries()) {
       const group = element("div");
-      const title = label(
-        `صدای انسانی ${new Intl.NumberFormat("fa-IR").format(index + 1)}`,
-        `Human voice ${index + 1}`,
-        `Menschliche Stimme ${index + 1}`,
-      );
+      const title =
+        lesson.kind === "dialogue"
+          ? label(
+              "گفت‌وگوی ضبط‌شده",
+              "Recorded dialogue",
+              "Aufgezeichnetes Gespräch",
+            )
+          : label(
+              `صدای انسانی ${new Intl.NumberFormat("fa-IR").format(index + 1)}`,
+              `Human voice ${index + 1}`,
+              `Menschliche Stimme ${index + 1}`,
+            );
       const audio = makeAudio();
       audio.setAttribute("aria-label", title);
       audio.addEventListener("error", () => {
@@ -475,11 +482,17 @@ export function mountHumanSpeechPractice(
     credit.append(
       element(
         "span",
-        label(
-          "ضبط انسانیِ خواندن متن از Google FLEURS؛ مجوز CC-BY 4.0. ",
-          "Human read-speech from Google FLEURS; CC-BY 4.0. ",
-          "Von Menschen gelesene Texte aus Google FLEURS; CC-BY 4.0. ",
-        ),
+        lesson.kind === "dialogue"
+          ? label(
+              "گفت‌وگوی نقش‌آفرینی‌شده از ویکی‌مدیا؛ ضبط در مالکیت عمومی است. ",
+              "Scripted dialogue from Wikimedia; the recording is public domain. ",
+              "Gespieltes Gespräch von Wikimedia; die Aufnahme ist gemeinfrei. ",
+            )
+          : label(
+              "ضبط انسانیِ خواندن متن از Google FLEURS؛ مجوز CC-BY 4.0. ",
+              "Human read-speech from Google FLEURS; CC-BY 4.0. ",
+              "Von Menschen gelesene Texte aus Google FLEURS; CC-BY 4.0. ",
+            ),
       ),
     );
     const notice = element(

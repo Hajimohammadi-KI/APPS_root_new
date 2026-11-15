@@ -234,6 +234,109 @@ test("guided replies respond to the learner's actual wording while keeping the s
   expect(bounded?.responseCue).not.toContain("\u202e");
 });
 
+test("guided dialogue asks different source-specific questions without changing saved prompt keys", () => {
+  for (const level of ["A1", "A2", "B1", "B2", "C1", "C2"]) {
+    const options = { level, topic: "Evidence", task: "Compare sources." };
+    const experiment = conversationFollowup(
+      "en",
+      "Reliable knowledge comes from repeatable experiments.",
+      options,
+    );
+    const expert = conversationFollowup(
+      "en",
+      "Reliable knowledge comes from expert testimony.",
+      options,
+    );
+    expect(experiment?.prompt).toBe(expert?.prompt);
+    expect(experiment?.responseCue).toMatch(/experiment.*\?/iu);
+    expect(expert?.responseCue).toMatch(/expert.*\?/iu);
+    expect(experiment?.responseCue).not.toBe(expert?.responseCue);
+    const both = conversationFollowup(
+      "en",
+      "Experiments and expert testimony both need checking.",
+      options,
+    );
+    expect(both?.responseCue).toMatch(/experiment.*expert.*\?/iu);
+    const negated = conversationFollowup(
+      "en",
+      "I do not trust expert testimony.",
+      options,
+    );
+    expect(negated?.responseCue).toContain("do not trust");
+    expect(negated?.responseCue).not.toMatch(/you trust|you agree/iu);
+  }
+  const options = { level: "C2", topic: "Wissen", task: "Quellen prüfen." };
+  const experiment = conversationFollowup(
+    "de",
+    "Verlässliches Wissen stammt aus wiederholbaren Experimenten.",
+    options,
+  );
+  const expert = conversationFollowup(
+    "de",
+    "Verlässliches Wissen stammt aus den Aussagen von Fachleuten.",
+    options,
+  );
+  expect(experiment?.prompt).toBe(expert?.prompt);
+  expect(experiment?.responseCue).toMatch(/Experiment.*\?/iu);
+  expect(expert?.responseCue).toMatch(/Fachleut.*\?/iu);
+});
+
+test("a relevant learner question receives a bounded role-play answer", () => {
+  const en = conversationFollowup(
+    "en",
+    "How can we evaluate expert testimony?",
+    {
+      level: "C2",
+      topic: "Evidence",
+    },
+  );
+  const de = conversationFollowup(
+    "de",
+    "Wie prüfen wir Aussagen von Fachleuten?",
+    {
+      level: "C2",
+      topic: "Wissen",
+    },
+  );
+  expect(en?.responseCue).toMatch(/expert.*(?:independen|qualif)/iu);
+  expect(de?.responseCue).toMatch(/Fachleut.*(?:unabhängig|Qualifikation)/iu);
+  expect(en?.prompt).toBe(
+    "Topic: Evidence. For my part in this role-play, I would check where a claim came from. Identify an implicit premise in your position. What evidence would warrant it?",
+  );
+  expect(de?.prompt).toBe(
+    "Thema: Wissen. Als Gegenrolle in diesem Rollenspiel: Ich würde zuerst die Herkunft der Aussage prüfen. Benenne eine implizite Prämisse deiner Position. Welche Belege würden sie rechtfertigen?",
+  );
+  // A direct introduction question must not be overridden by an earlier mention.
+  expect(
+    conversationFollowup("en", "I read about experts. What is your name?", {
+      level: "C2",
+      topic: "Evidence",
+    })?.prompt,
+  ).toMatch(/name is Alex/iu);
+});
+
+test("questions containing uncertainty are answered as questions", () => {
+  const en = conversationFollowup("en", "Might an expert be mistaken?", {
+    level: "C2",
+    topic: "Evidence",
+  });
+  const de = conversationFollowup("de", "Könnte ein Experte irren?", {
+    level: "C2",
+    topic: "Wissen",
+  });
+  expect(en?.kind).toBe("question");
+  expect(de?.kind).toBe("question");
+  expect(en?.responseCue).toMatch(/expert.*qualif/iu);
+  expect(de?.responseCue).toMatch(/Fachleut.*Qualifikation/iu);
+  // These original prompts remain the lookup keys for previously saved drafts.
+  expect(en?.prompt).toBe(
+    "Topic: Evidence. Let's keep that uncertainty visible. Two agreeing sources may depend on the same original source. Identify an implicit premise in your position. What evidence would warrant it?",
+  );
+  expect(de?.prompt).toBe(
+    "Thema: Wissen. Halten wir diese Unsicherheit fest. Zwei übereinstimmende Quellen können dieselbe Ursprungsquelle haben. Benenne eine implizite Prämisse deiner Position. Welche Belege würden sie rechtfertigen?",
+  );
+});
+
 test("guided conversation bounds inputs and never turns empty text into a response", () => {
   expect(conversationFollowup("en", "?", { level: "C2" })).toBeNull();
   expect(

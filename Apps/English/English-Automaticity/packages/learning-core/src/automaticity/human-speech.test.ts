@@ -5,6 +5,28 @@ import { HUMAN_SPEECH_LESSONS, humanSpeechQuestions } from "./human-speech";
 import { receptiveOutcome } from "./receptive-practice";
 
 describe("human recordings for listening and shadowing", () => {
+  test("each language offers an attributable recorded A1 dialogue with two questions", () => {
+    for (const language of ["en", "de"] as const) {
+      const dialogue = HUMAN_SPEECH_LESSONS.find(
+        (lesson) =>
+          lesson.language === language && lesson.id.includes("dialogue-a1"),
+      );
+      expect(dialogue).toBeDefined();
+      expect(dialogue?.level).toBe("A1");
+      expect(dialogue?.kind).toBe("dialogue");
+      expect(dialogue?.license).toBe("Public-Domain");
+      expect(dialogue?.clips).toHaveLength(1);
+      expect(dialogue?.clips[0]?.durationSeconds).toBeGreaterThan(15);
+      expect(dialogue?.checks).toHaveLength(2);
+      for (const question of humanSpeechQuestions(dialogue!)) {
+        expect(receptiveOutcome(question, question.correctId)).toBe("correct");
+        for (const option of question.options.filter(
+          (o) => o.id !== question.correctId,
+        ))
+          expect(receptiveOutcome(question, option.id)).toBe("try_again");
+      }
+    }
+  });
   test("each language and level has two human recordings and answerable checks", () => {
     for (const language of ["en", "de"] as const) {
       const lessons = HUMAN_SPEECH_LESSONS.filter(
@@ -42,24 +64,36 @@ describe("human recordings for listening and shadowing", () => {
         ).size,
       ).toBeGreaterThan(1);
       for (const lesson of lessons) {
-        expect(lesson.clips).toHaveLength(2);
-        expect(new Set(lesson.clips.map((c) => c.sourceFile)).size).toBe(2);
-        expect(new Set(lesson.clips.map((c) => c.sha256)).size).toBe(2);
-        expect(lesson.sourceRevision).toBe(
-          "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
-        );
-        expect(lesson.license).toBe("CC-BY-4.0");
+        if (lesson.kind === "dialogue") {
+          expect(lesson.clips).toHaveLength(1);
+          expect(lesson.sourceRevision).toMatch(/^[0-9a-f]{40}$/u);
+          expect(lesson.license).toBe("Public-Domain");
+          for (const check of lesson.checks)
+            expect(lesson.transcript.toLocaleLowerCase(language)).toContain(
+              check.evidence.toLocaleLowerCase(language),
+            );
+        } else {
+          expect(lesson.clips).toHaveLength(2);
+          expect(new Set(lesson.clips.map((c) => c.sourceFile)).size).toBe(2);
+          expect(new Set(lesson.clips.map((c) => c.sha256)).size).toBe(2);
+          expect(lesson.sourceRevision).toBe(
+            "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+          );
+          expect(lesson.license).toBe("CC-BY-4.0");
+        }
         const questions = humanSpeechQuestions(lesson);
         expect(questions).toHaveLength(2);
         expect(questions[0]?.revision).toContain(
-          lesson.id.includes("fleurs-1805") ||
-            lesson.id.includes("fleurs-1746") ||
-            lesson.id.includes("fleurs-1977") ||
-            lesson.id.includes("fleurs-1771") ||
-            lesson.id.includes("fleurs-1968") ||
-            lesson.id.includes("fleurs-1852")
-            ? "authored-20261115-1"
-            : "authored-20261113-1",
+          lesson.kind === "dialogue"
+            ? "authored-20261115-dialogue-1"
+            : lesson.id.includes("fleurs-1805") ||
+                lesson.id.includes("fleurs-1746") ||
+                lesson.id.includes("fleurs-1977") ||
+                lesson.id.includes("fleurs-1771") ||
+                lesson.id.includes("fleurs-1968") ||
+                lesson.id.includes("fleurs-1852")
+              ? "authored-20261115-1"
+              : "authored-20261113-1",
         );
         for (const question of questions) {
           expect(

@@ -404,25 +404,30 @@ export function compareSpeechSounds(
   target: string,
   language: "en" | "de",
 ) {
-  const lexicon = new Map<string, string>();
-  for (const pair of contrasts[language])
-    pair.words.forEach((word, i) => lexicon.set(word, pair.phonemes[i]!));
   return compareSpeechTarget(transcript, target).edits.flatMap((edit) => {
     if (edit.type !== "replace") return [];
-    const recognizedPhonemes = lexicon.get(edit.original),
-      targetPhonemes = lexicon.get(edit.expected);
-    return recognizedPhonemes && targetPhonemes
-      ? [
-          {
-            recognizedWord: edit.original,
-            targetWord: edit.expected,
-            recognizedPhonemes,
-            targetPhonemes,
-            source: "transcript-only" as const,
-            pronunciationScore: null,
-          },
-        ]
-      : [];
+    const pair = contrasts[language].find(
+      (candidate) =>
+        candidate.words.some((word) => word === edit.original) &&
+        candidate.words.some((word) => word === edit.expected),
+    );
+    if (!pair) return [];
+    return [
+      {
+        recognizedWord: edit.original,
+        targetWord: edit.expected,
+        recognizedPhonemes:
+          pair.phonemes[
+            pair.words.findIndex((word) => word === edit.original)
+          ]!,
+        targetPhonemes:
+          pair.phonemes[
+            pair.words.findIndex((word) => word === edit.expected)
+          ]!,
+        source: "transcript-only" as const,
+        pronunciationScore: null,
+      },
+    ];
   });
 }
 

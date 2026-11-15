@@ -196,6 +196,17 @@ test("additional vowel contrasts remain optional and never diagnose a recording"
   });
   expect(phoneticPractice("unlistedword", "en")).toEqual([]);
 });
+
+test("transcript sound comparisons use reviewed pairs, not unrelated known words", () => {
+  expect(compareSpeechSounds("thin", "sheep", "en")).toEqual([]);
+  expect(compareSpeechSounds("schön", "fühlen", "de")).toEqual([]);
+  expect(compareSpeechSounds("tin", "thin", "en")[0]).toMatchObject({
+    recognizedWord: "tin",
+    targetWord: "thin",
+    source: "transcript-only",
+    pronunciationScore: null,
+  });
+});
 test("W24 spoken target alignment ignores punctuation and cannot certify pronunciation", () => {
   expect(compareSpeechTarget("I think", "I think.")).toMatchObject({
     edits: [],

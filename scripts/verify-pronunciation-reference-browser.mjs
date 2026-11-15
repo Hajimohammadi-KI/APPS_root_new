@@ -62,6 +62,7 @@ await page.addInitScript(() => {
           text: utterance.text,
           lang: utterance.lang,
           voice: utterance.voice,
+          rate: utterance.rate,
         });
       },
     },
@@ -233,7 +234,27 @@ try {
       "late local reference",
     );
   }
-  const expectedCalls = testPartialVoices ? 4 : 3;
+  const previousCalls = testPartialVoices ? 4 : 3;
+  const contrastWords = language === "en" ? ["think", "sink"] : ["ich", "ach"];
+  await input.fill(contrastWords[0]);
+  for (const word of contrastWords)
+    await panel
+      .getByRole("button", {
+        name: new RegExp(
+          `^(?:شنیدن آرام ${word} با صدای دستگاه|Hear ${word} slowly|${word} langsam)`,
+          "u",
+        ),
+      })
+      .click();
+  const playedContrasts = await page.evaluate(
+    (start) => window.__referenceCalls.slice(start),
+    previousCalls,
+  );
+  assert.deepEqual(
+    playedContrasts.map(({ text, rate }) => ({ text, rate })),
+    contrastWords.map((word) => ({ text: word, rate: 0.75 })),
+  );
+  const expectedCalls = previousCalls + contrastWords.length;
 
   // Starting a microphone request must cancel pending playback, even if the
   // voice is announced while the learner is still granting permission.
@@ -275,6 +296,15 @@ try {
       language === "en" ? "Listen (device voice)" : "Anhören (Gerätestimme)",
   });
   await expect(hearContrast).toBeDisabled();
+  for (const word of contrastWords)
+    await expect(
+      panel.getByRole("button", {
+        name: new RegExp(
+          `^(?:شنیدن آرام ${word} با صدای دستگاه|Hear ${word} slowly|${word} langsam)`,
+          "u",
+        ),
+      }),
+    ).toBeDisabled();
   await page.evaluate(() => window.__grantReferenceMicrophone());
   await expect(card.locator(".ready")).toHaveText(
     language === "en" ? "Listening" : /Aufnahme läuft|ضبط در حال انجام است/,

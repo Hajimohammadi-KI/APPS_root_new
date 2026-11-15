@@ -19,7 +19,7 @@ test("a due receptive question is counted and has a direct next action on home",
         percentage: 0,
         receptiveNext: {
           title: "A1 · Library",
-          href: "/progress#receptive-reviews",
+          href: "/fortschritt#receptive-reviews",
         },
       }}
     >
@@ -27,11 +27,11 @@ test("a due receptive question is counted and has a direct next action on home",
     </LearningHome>,
   );
   expect(html.match(/<a[^>]+class="lh-primary"[^>]+>/u)?.[0]).toContain(
-    'href="/progress#receptive-reviews"',
+    'href="/fortschritt#receptive-reviews"',
   );
   expect(html).toContain("A1 · Library");
   expect(html.match(/<a class="lh-metric"[^>]+>/u)?.[0]).toContain(
-    'href="/progress#receptive-reviews"',
+    'href="/fortschritt#receptive-reviews"',
   );
 });
 
@@ -54,7 +54,7 @@ for (const priority of ["paused", "repair"])
           percentage: 0,
           receptiveNext: {
             title: "A1 · Library",
-            href: "/progress#receptive-reviews",
+            href: "/fortschritt#receptive-reviews",
           },
         }}
       >

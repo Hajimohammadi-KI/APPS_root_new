@@ -1,13 +1,12 @@
 {
-  "publishedAt": "2026-11-15T13:13:40.753Z",
-  "version": "27.4.18",
-  "webRelease": "2026.11.15.2",
+  "publishedAt": "2026-11-15T14:02:17.673Z",
+  "version": "27.4.19",
+  "webRelease": "2026.11.15.3",
   "changes": [
-    "Fix direct human-listening lesson links after the initial level loads",
-    "Context-aware guided conversation with additional rounds and preserved drafts",
-    "Replay quiet recording sections locally without a pronunciation grade",
-    "Additional human listening samples and independent beginner listening texts",
-    "Expanded contextual vocabulary and graduated review intervals",
-    "Bounded writing feedback and versioned equivalent grammar answers"
+    "Fix German due-review navigation",
+    "Respond to named evidence sources in guided role-play while preserving saved drafts",
+    "Replay each reviewed sound contrast slowly; avoid unrelated-pair hints",
+    "Add attributed A1 human-recorded scripted dialogues",
+    "Add bounded C2 feedback and versioned valid alternatives"
   ]
 }

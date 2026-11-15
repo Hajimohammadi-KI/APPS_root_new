@@ -213,6 +213,18 @@ try {
               .locator('select[id$="-sample"]')
               .selectOption(lesson.id);
             await expect(panel).toHaveAttribute("data-human-lesson", lesson.id);
+            await expect(panel.locator("[data-play-human-voice]")).toHaveCount(
+              lesson.clips.length,
+            );
+            if (lesson.kind === "dialogue") {
+              await expect(
+                panel.getByRole("button", {
+                  name: "گفت‌وگوی ضبط‌شده",
+                  exact: true,
+                }),
+              ).toBeVisible();
+              await expect(panel).toContainText("مالکیت عمومی");
+            }
             assert.ok(
               await panel.evaluate((element) => {
                 const question = element.querySelector("[data-human-check]");
@@ -298,7 +310,8 @@ try {
               language,
               width,
               level,
-              humanVoices: 2,
+              recordings: lesson.clips.length,
+              kind: lesson.kind ?? "read-speech",
               decoded: true,
               explicitChoiceRetained: true,
             });

@@ -104,7 +104,7 @@ export function c2SpecificFactObservation(
           .trim(),
       );
     const success =
-      /^(?:(?:our|the)(?:\s+policy)?\s+review\s+(?:showed|found|established)(?:\s+that)?\s+(?:the\s+)?original\s+plan\s+(?:had\s+been|was|has\s+been)\s+successful|the\s+policy\s+review\s+established\s+the\s+success\s+of\s+the\s+original\s+plan|(?:the\s+)?original\s+plan\s+(?:was|had\s+been)\s+successful|(?:great\s+news:\s*)?our\s+first\s+plan\s+worked\s+(?:very\s+)?well|the\s+initial\s+proposal\s+achieved\s+its\s+goals(?:,\s*according\s+to\s+the\s+review)?)[.!]?$/iu;
+      /^(?:(?:our|the)(?:\s+policy)?\s+review\s+(?:showed|found|established)(?:\s+that)?\s+(?:the\s+)?original\s+plan\s+(?:had\s+been|was|has\s+been)\s+successful|the\s+policy\s+review\s+established\s+the\s+success\s+of\s+the\s+original\s+plan|(?:the\s+)?original\s+plan\s+(?:was|had\s+been)\s+successful|(?:great\s+news:\s*)?our\s+first\s+plan\s+worked\s+(?:very\s+)?well|the\s+initial\s+proposal\s+achieved\s+its\s+goals(?:,\s*according\s+to\s+the\s+review)?|the\s+original\s+plan\s+was\s+a\s+triumph|the\s+original\s+proposal\s+was\s+remarkably\s+effective)[.!]?$/iu;
     const failure =
       /^(?:(?:our|the)(?:\s+policy)?\s+review\s+(?:showed|found|established)(?:\s+that)?\s+)?(?:the\s+)?original\s+plan\s+(?:had\s+)?failed[.!]?$/iu;
     if (
@@ -119,6 +119,18 @@ export function c2SpecificFactObservation(
         "در این عبارت، طرح اولیه موفق معرفی شده است؛ صورت سؤال می‌گوید طرح اولیه شکست خورده بود. شکست طرح را در هر دو لحن حفظ کن و سپس شواهد و لحن را بازبینی کن. این مشاهدهٔ محدود بقیهٔ نوشتار را ارزیابی نمی‌کند.",
       );
   }
+  if (
+    taskId === authored[11][0] &&
+    /^die\s+erste\s+studie\s+war\s+ebenfalls\s+erfolgreich\.\s+die\s+zweite\s+studie\s+ist\s+fehlgeschlagen[.!]?$/iu.test(
+      text,
+    )
+  )
+    return local(
+      language,
+      "This wording states that the first study succeeded, but the task gives no result for it. The second study's failure is stated; leave the first result open and explain your word choice. This observation does not assess the rest of the response.",
+      "Diese Formulierung behauptet einen Erfolg der ersten Studie. Das Ergebnis der ersten Studie ist unbekannt; das Scheitern der zweiten ist genannt. Lass das erste Ergebnis offen und erkläre deine Wortwahl. Der übrige Text wird nicht bewertet.",
+      "این عبارت موفقیت مطالعهٔ اول را بیان می‌کند، اما صورت سؤال دربارهٔ نتیجهٔ آن اطلاعی نمی‌دهد. شکست مطالعهٔ دوم گفته شده است؛ نتیجهٔ اولی را باز بگذار و انتخاب واژه را توضیح بده. این مشاهده بقیهٔ پاسخ را ارزیابی نمی‌کند.",
+    );
   if (
     taskId === authored[11][0] &&
     /^(?:beide\s+studien\s+waren\s+erfolgreich|die\s+erste\s+und\s+die\s+zweite\s+studie\s+waren\s+erfolgreich|die\s+zweite\s+studie\s+war\s+erfolgreich|die\s+ergebnisse\s+der\s+zweiten\s+(?:untersuchung|studie)\s+zeigen\s+einen\s+(?:deutlichen|klaren)\s+erfolg\.\s+auch\s+die\s+erste\s+(?:untersuchung|studie)\s+war\s+ein\s+erfolg)[.!]?$/iu.test(

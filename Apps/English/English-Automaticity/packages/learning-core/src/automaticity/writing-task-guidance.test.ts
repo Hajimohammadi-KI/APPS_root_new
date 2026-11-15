@@ -238,6 +238,40 @@ test("two bounded paraphrases of the C2 facts get a specific observation without
     expect(assess(de, text).feedback).not.toContain("behauptet Erfolg");
 });
 
+test("the reported C2 paraphrases get a bounded factual observation without a verdict", () => {
+  const en = task("en", cases[5][1]);
+  const de = task("de", cases[11][1]);
+  const english = assess(
+    en,
+    "Friendly: The original plan was a triumph.\nFormal: The original proposal was remarkably effective.",
+  );
+  expect(english.verdict).toBe("not_assessed");
+  expect(english.feedback).toContain("states success");
+  const german = assess(
+    de,
+    "Die erste Studie war ebenfalls erfolgreich. Die zweite Studie ist fehlgeschlagen.",
+  );
+  expect(german.verdict).toBe("not_assessed");
+  expect(german.feedback).toContain("ersten Studie");
+  expect(german.feedback).toContain("unbekannt");
+  for (const text of [
+    "Friendly: The original plan was not a triumph.\nFormal: The original proposal was not remarkably effective.",
+    "If the original plan was a triumph, the finding would be different.",
+    'Friendly: "The original plan was a triumph" is false.\nFormal: The original plan failed.',
+    "Friendly: The later plan was a triumph.\nFormal: The original plan failed.",
+  ])
+    expect(assess(en, text).feedback).not.toContain("states success");
+  for (const text of [
+    "Die erste Studie war nicht ebenfalls erfolgreich. Die zweite Studie ist fehlgeschlagen.",
+    "Wenn die erste Studie ebenfalls erfolgreich war, wäre die Lage anders.",
+    "„Die erste Studie war ebenfalls erfolgreich“ ist falsch. Die zweite Studie ist fehlgeschlagen.",
+    "Über die erste Studie liegen keine Informationen vor. Die zweite Studie ist fehlgeschlagen.",
+  ])
+    expect(assess(de, text).feedback).not.toContain(
+      "Ergebnis der ersten Studie ist unbekannt",
+    );
+});
+
 test("plausible requested patterns and facts remain unscored without an absence notice", () => {
   for (const [index, text, forbidden] of [
     [

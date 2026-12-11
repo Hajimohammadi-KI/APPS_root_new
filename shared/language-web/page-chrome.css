@@ -19,6 +19,33 @@ body.language-workspace {
 .language-workspace .brand p {
   display: none;
 }
+.language-workspace .calm-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  color: #007f83;
+  font-size: 1.125rem;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.language-workspace .calm-brand-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: #007f83;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 800;
+}
+.language-workspace .calm-brand strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 800;
+}
 .language-workspace .calm-primary-nav {
   display: grid;
   gap: 8px;
@@ -209,13 +236,7 @@ body.language-workspace {
   }
 
   .practice-workspace .calm-practice-brand {
-    display: flex;
-    align-items: center;
-    min-height: 48px;
     margin-bottom: 26px;
-    color: #08364a;
-    font-weight: 800;
-    text-decoration: none;
   }
 
   .practice-workspace .calm-practice-nav {

@@ -1,5 +1,6 @@
 import {
   type AttemptEvent,
+  type AssessmentEvent,
   type Language,
   type Modality,
   type Stage,
@@ -130,6 +131,10 @@ import {
   RECENT_GERMAN_NOTEBOOK_VERSION,
 } from "./notebook-practice";
 import { mountWritingRevisionWorkbench } from "./writing-revision-workbench";
+import {
+  buildCorrectionFeedback,
+  renderCorrectionFeedback,
+} from "../correction-feedback";
 
 const stages: Stage[] = [
   "notice",
@@ -185,7 +190,7 @@ function appendPromptParts(
  * answer with those words marked; several differences are listed on request.
  * A closed answer that did not pass also gets the unit's rule; every attempt
  * already records an example exposure, so showing it adds no help. */
-function showAssessmentFeedback(
+export function showAssessmentFeedback(
   target: HTMLElement,
   feedback: string,
   response: string,
@@ -193,8 +198,32 @@ function showAssessmentFeedback(
   language: "en" | "de",
   rule?: string,
   task?: PracticeTask,
+  assessment?: Pick<AssessmentEvent, "verdict" | "correction"> | null,
 ): void {
-  target.replaceChildren(element("p", feedback));
+  const structured =
+    task?.modality === "writing" && assessment && assessment.verdict !== "pass";
+  if (structured) {
+    const report = element("div");
+    report.innerHTML = renderCorrectionFeedback(
+      buildCorrectionFeedback({
+        language,
+        supportLanguage: readSupportLanguage(language),
+        response,
+        verdict:
+          assessment.verdict === "needs_repair"
+            ? "needs_repair"
+            : "not_assessed",
+        correction:
+          assessment.verdict === "needs_repair"
+            ? (assessment.correction ??
+              (task.answerPolicy === "closed" ? task.acceptedAnswers[0] : null))
+            : null,
+        ...(rule ? { rule } : {}),
+        feedback,
+      }),
+    );
+    target.replaceChildren(report);
+  } else target.replaceChildren(element("p", feedback));
   const persianReview =
     task && readSupportLanguage(language) === "fa"
       ? c2PersianSelfReview(task.id, response, task.modality)
@@ -245,7 +274,7 @@ function showAssessmentFeedback(
     }
     target.append(description, download);
   }
-  if (rule) {
+  if (rule && !structured) {
     const line = element("p", undefined, "answer-rule");
     line.lang = language;
     line.dir = "ltr";
@@ -2930,6 +2959,13 @@ export async function mountPractice(
         };
         const guarded = await applyFeedback(assessment);
         const shown = guarded ?? assessment;
+        if (
+          shown.verdict === "needs_repair" &&
+          task.modality === "writing" &&
+          (shown.correction ||
+            (task.answerPolicy === "closed" && task.acceptedAnswers.length))
+        )
+          expose("solution");
         showAssessmentFeedback(
           feedback,
           shown.feedback,
@@ -2938,6 +2974,7 @@ export async function mountPractice(
           language,
           ruleFor(shown),
           task,
+          shown,
         );
         if (
           !guarded &&
@@ -2950,6 +2987,13 @@ export async function mountPractice(
           if (modelAssessment) {
             const modelGuard = await applyFeedback(modelAssessment);
             const shown = modelGuard ?? modelAssessment;
+            if (
+              shown.verdict === "needs_repair" &&
+              task.modality === "writing" &&
+              (shown.correction ||
+                (task.answerPolicy === "closed" && task.acceptedAnswers.length))
+            )
+              expose("solution");
             showAssessmentFeedback(
               feedback,
               shown.feedback,
@@ -2958,6 +3002,7 @@ export async function mountPractice(
               language,
               ruleFor(shown),
               task,
+              shown,
             );
           }
         }
@@ -3053,6 +3098,7 @@ export async function mountPractice(
           ? unit.rule
           : undefined,
         task,
+        saved?.assessment,
       );
       if (
         saved &&

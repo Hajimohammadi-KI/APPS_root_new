@@ -7,6 +7,18 @@ import {
 } from "./learner-state";
 
 describe("legacy learner state", () => {
+  it("enables explicit online text feedback when no choice is stored", () => {
+    expect(normalizeLearnerState({}).learner.allowOnlineAI).toBe(true);
+    expect(normalizeLearnerState({ learner: {} }).learner.allowOnlineAI).toBe(
+      true,
+    );
+  });
+
+  it("preserves an explicit refusal of online text feedback", () => {
+    const state = normalizeLearnerState({ learner: { allowOnlineAI: false } });
+    expect(state.learner.allowOnlineAI).toBe(false);
+    expect(state.settings.saveAudio).toBe(false);
+  });
   it("preserves legacy values and fills missing collections", () => {
     const state = normalizeLearnerState({
       settings: { minWords: 22 },
@@ -50,7 +62,7 @@ describe("legacy learner state", () => {
     expect(state.learner.selfDeclaredLevel).toBe("B1");
     expect(state.learner.placementMode).toBe("manual");
     expect(state.learner.verifiedLevel).toBeNull();
-    expect(state.learner.allowOnlineAI).toBe(false);
+    expect(state.learner.allowOnlineAI).toBe(true);
   });
 
   it("enforces ordered daily completion", () => {

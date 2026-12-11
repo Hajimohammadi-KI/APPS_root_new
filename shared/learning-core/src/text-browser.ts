@@ -4,6 +4,10 @@ import {
   closedResponseKind,
 } from "./automaticity/closed-answer";
 import { markedAnswer } from "./automaticity/answer-alignment";
+import {
+  buildCorrectionFeedback,
+  renderCorrectionFeedback,
+} from "./correction-feedback";
 Object.defineProperty(globalThis, "AutomaticityText", {
   configurable: false,
   enumerable: false,
@@ -16,6 +20,8 @@ Object.defineProperty(globalThis, "AutomaticityText", {
     checkClosedAnswer,
     closedResponseKind,
     markedAnswer,
+    buildCorrectionFeedback,
+    renderCorrectionFeedback,
   }),
 });
 export {
@@ -25,4 +31,6 @@ export {
   checkClosedAnswer,
   closedResponseKind,
   markedAnswer,
+  buildCorrectionFeedback,
+  renderCorrectionFeedback,
 };

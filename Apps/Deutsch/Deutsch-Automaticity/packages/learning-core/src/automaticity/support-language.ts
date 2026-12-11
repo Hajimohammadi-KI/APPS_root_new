@@ -300,7 +300,7 @@ export function mountSupportLanguageGuide(
   const details = document.createElement("details");
   details.className = "support-language-guide";
   details.dataset.supportLanguageGuide = "";
-  details.open = language === "fa";
+  details.open = false;
   const summary = document.createElement("summary");
   const label = document.createElement("label");
   const select = document.createElement("select");

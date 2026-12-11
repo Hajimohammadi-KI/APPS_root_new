@@ -85,7 +85,7 @@ const MEASUREMENT_APP_VERSION = "27.3.13";
 const MEASUREMENT_FILE_NAME = "automaticity-measurement-en.json";
 
 export function SettingsScreen() {
-  const { state, mutate } = useAppStore();
+  const { state, mutate, setOnlineFeedback } = useAppStore();
   const { settings } = state;
   const [exportStatus, setExportStatus] = React.useState("");
   const [importStatus, setImportStatus] = React.useState("");
@@ -572,7 +572,8 @@ export function SettingsScreen() {
             Online grammar check
           </CardTitle>
           <CardDescription>
-            Optional online evaluation; practice remains available offline.
+            Online feedback is enabled for checks you start. You can turn it
+            off; local practice remains available offline.
           </CardDescription>
         </CardHeader>
         <CardContent className="settings-section">
@@ -581,19 +582,17 @@ export function SettingsScreen() {
             <label className="settings-toggle">
               <input
                 checked={settings.onlineFeedback}
-                onChange={(event) =>
-                  mutate((draft) => {
-                    draft.settings.onlineFeedback = event.target.checked;
-                  })
-                }
+                onChange={(event) => setOnlineFeedback(event.target.checked)}
                 type="checkbox"
               />
               <span>
-                <strong>Allow optional online grammar checks</strong>
+                <strong>Allow online feedback when I request a check</strong>
                 <small>
-                  Off by default; local practice still works. When on, your
-                  typed or transcribed text (never the recording) is sent to
-                  LanguageTool (languagetool.org) for checking.
+                  Only when you start an online check, the text you submit is
+                  sent to the configured AI service or LanguageTool
+                  (languagetool.org). This setting does not send recordings or
+                  start a check automatically. A saved choice to turn it off is
+                  kept.
                 </small>
               </span>
             </label>

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./ai-tutor-server": "./src/ai-tutor-route.ts",
     "./content-repairs": "./src/content-repairs.ts",
     "./content-revisions": "./src/content-revisions.ts",
     "./regional-variation": "./src/regional-variation.ts",

@@ -29,6 +29,8 @@ for (const app of [
     await Promise.all(pending);
     expect(cached).toContain("/learning-core/text.js");
     expect(cached).toContain("/learning-core/task-guide.js");
+    expect(cached).toContain("/learning-core/correction-feedback.css");
+    expect(cached).toContain("/device-access/grammar-tutor.js");
   });
   test(`${app}: the grammar library loads shared question guidance`, () => {
     const file = app.startsWith("English")
@@ -42,5 +44,7 @@ for (const app of [
       "utf8",
     );
     expect(html).toContain('src="/learning-core/task-guide.js"');
+    expect(html).toContain('src="/device-access/grammar-tutor.js"');
+    expect(html).toContain('href="/learning-core/correction-feedback.css"');
   });
 }

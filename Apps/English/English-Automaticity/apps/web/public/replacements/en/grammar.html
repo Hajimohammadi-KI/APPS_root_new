@@ -1618,6 +1618,18 @@
                     <svg class="icon"><use href="#i-volume" /></svg>
                   </button>
                 </div>
+                <div id="intentRow" hidden dir="rtl" lang="fa">
+                  <label for="intentInput">معنی موردنظرت به فارسی</label>
+                  <textarea
+                    id="intentInput"
+                    rows="2"
+                    placeholder="می‌خواهم بگویم…"
+                  ></textarea>
+                  <p>
+                    برای تمرین آزاد، ابتدا منظورت را به فارسی بنویس؛ سپس پاسخ
+                    انگلیسی خودت را بساز.
+                  </p>
+                </div>
                 <div class="answer-row">
                   <label class="sr-only" for="answerInput"
                     >Enter English answer</label
@@ -1644,6 +1656,9 @@
                     <svg class="icon"><use href="#i-bulb" /></svg>Hint
                   </button>
                   <button class="ghost-btn" id="modelBtn">Show a model</button>
+                  <button class="ghost-btn" id="ownWritingBtn">
+                    تمرین جملهٔ خودم
+                  </button>
                   <button class="ghost-btn" id="nextBtn">
                     Next task<svg class="icon"><use href="#i-arrow" /></svg>
                   </button>
@@ -1860,7 +1875,9 @@
       </div>
     </dialog>
 
+    <link rel="stylesheet" href="/learning-core/correction-feedback.css" />
     <script src="/learning-core/text.js"></script>
+    <script src="/device-access/grammar-tutor.js"></script>
     <script src="/learning-core/task-guide.js" data-language="en"></script>
     <script src="/replacements/en/grammar-curriculum.js"></script>
     <script>
@@ -2373,6 +2390,7 @@
           Math.min(tasksForTopic().length - 1, progress.taskIndex),
         );
         const answer = $("#answerInput");
+        const intent = $("#intentInput");
         const feedback = $("#feedback");
         const repairBox = $("#repairBox");
         const repairInput = $("#repairInput");
@@ -2381,9 +2399,11 @@
         const dailySessionKey = "english-automaticity:daily-session:v1";
         let lastMistake = "";
         let assistanceUsed = false;
+        let ownWriting = false;
         const drafts = window.createGrammarDrafts({
           language: "en",
           answer,
+          intent,
           onError: () => {
             feedback.className = "feedback show bad";
             feedback.textContent =
@@ -2470,12 +2490,15 @@
           updatePathStatus();
         };
         const resetTask = () => {
+          ownWriting = false;
+          $("#ownWritingBtn").textContent = "تمرین جملهٔ خودم";
           const task = currentTask();
           assistanceUsed = false;
           referencePanels().forEach((panel) => {
             panel.open = false;
           });
           $("#exercisePrompt").textContent = task.prompt;
+          $("#intentRow").hidden = !task.open || isRecitationTask(task);
           $("#exerciseEyebrow").textContent = isRecitationTask(task)
             ? "Free explanation — compare with the rule after"
             : "Controlled recall";
@@ -2488,6 +2511,23 @@
           assistanceUsed = drafts.assisted;
           updatePathStatus();
         };
+        $("#ownWritingBtn").addEventListener("click", () => {
+          ownWriting = !ownWriting;
+          $("#ownWritingBtn").textContent = ownWriting
+            ? "برگشت به تمرین اصلی"
+            : "تمرین جملهٔ خودم";
+          $("#intentRow").hidden = !ownWriting;
+          $("#exercisePrompt").textContent = ownWriting
+            ? `یک جملهٔ انگلیسی دربارهٔ موقعیتی تازه با ساختار «${progress.activeTopic}» بنویس.`
+            : currentTask().prompt;
+          feedback.className = "feedback";
+          repairBox.classList.remove("show");
+          drafts.load(
+            `${currentExerciseKey()}:${ownWriting ? "own-production" : currentTask().prompt}`,
+          );
+          assistanceUsed = drafts.assisted;
+          if (ownWriting) intent.focus();
+        });
         const preserveResponse = (text, mode) => {
           if (!text.trim()) return true;
           assistanceUsed ||=
@@ -2501,6 +2541,7 @@
               topic: progress.activeTopic,
               level: progress.activeLevel,
               inputText: text,
+              learnerIntentFa: intent.value,
               mode,
               assistanceUsed,
               occurredAt: new Date().toISOString(),
@@ -2559,28 +2600,89 @@
             )
               ? reviewed
               : hints[check.reason] || hints.rejected;
-          feedback.textContent = wrong
-            ? `${hint} Try a revised response below. You can request a model when you want to compare.`
-            : "Saved without a score. This wording may be correct; check the instruction or request a review. You can revise it below or request a model.";
+          feedback.innerHTML = window.languageGrammarTutor.render({
+            language: "en",
+            topic: progress.activeTopic,
+            rule: grammarUnit().rule,
+            response,
+            correction: task.answer,
+            intendedMeaningFa: intent.value,
+            verdict: wrong ? "needs_repair" : "not_assessed",
+            feedback: wrong
+              ? hint
+              : "Saved without a score. This wording may be correct; check the task or request a review.",
+          });
           repairBox.classList.add("show");
           repairInput.focus();
         };
-        $("#checkBtn").addEventListener("click", () => {
+        $("#checkBtn").addEventListener("click", async () => {
           if (!preserveResponse(answer.value, "writing")) return;
           const task = currentTask();
-          if (isRecitationTask(task) || task.open) {
+          if (isRecitationTask(task) || task.open || ownWriting) {
             if (!answer.value.trim()) {
               feedback.className = "feedback show bad";
               feedback.textContent =
                 "Write your own explanation first, then compare.";
               return;
             }
+            if (isRecitationTask(task) && !ownWriting) {
+              feedback.className = "feedback show";
+              feedback.textContent =
+                "Practice saved without a correctness score. Compare your explanation with the rule.";
+              completeCurrent();
+              finishDailyActivity();
+              return;
+            }
+            if (!/[\u0600-\u06ff]/u.test(intent.value)) {
+              feedback.className = "feedback show";
+              feedback.textContent =
+                "ابتدا معنی موردنظرت را به فارسی بنویس تا پاسخ انگلیسی با همان معنا بررسی شود.";
+              intent.focus();
+              return;
+            }
+            const context = {
+              language: "en",
+              topic: progress.activeTopic,
+              rule: grammarUnit().rule,
+              prompt: ownWriting
+                ? `Write one complete English sentence in a new situation using ${progress.activeTopic}.`
+                : task.prompt,
+              response: answer.value,
+              intendedMeaningFa: intent.value,
+            };
+            const taskKey = currentExerciseKey();
+            const wasOwnWriting = ownWriting;
+            const checkButton = $("#checkBtn");
+            checkButton.disabled = true;
+            checkButton.setAttribute("aria-busy", "true");
+            checkButton.textContent = "در حال بررسی…";
+            previousBtn.disabled = true;
+            nextBtn.disabled = true;
+            const result = await window.languageGrammarTutor.request(context);
+            checkButton.disabled = false;
+            checkButton.setAttribute("aria-busy", "false");
+            checkButton.textContent = "بررسی پاسخ";
+            previousBtn.disabled = false;
+            updatePathStatus();
+            if (
+              ownWriting !== wasOwnWriting ||
+              currentExerciseKey() !== taskKey ||
+              answer.value !== context.response ||
+              intent.value !== context.intendedMeaningFa
+            )
+              return;
+            assistanceUsed = true;
+            drafts.markAssisted();
             feedback.className = "feedback show";
-            feedback.textContent =
-              "Practice saved without a correctness score. A different answer can be correct. Request a model when you want to compare, or use independent practice to request review.";
+            feedback.innerHTML = window.languageGrammarTutor.render(
+              context,
+              result,
+            );
             repairBox.classList.remove("show");
-            completeCurrent();
-            finishDailyActivity();
+            if (!ownWriting) {
+              completeCurrent();
+              finishDailyActivity();
+            }
             return;
           }
           const value = normalize(answer.value);

@@ -366,7 +366,7 @@ const DEFAULT_SETTINGS: LearnerSettings = {
   spellingAffectsMastery: false,
 };
 
-/** پروفایل آغازین بدون تأیید سطح یا رضایت ساختگی است؛ مقدار معتبر پروفایل واردشده جدا بررسی می‌شود. */
+/** سطح آغازین تأیید نشده است؛ بازخورد آنلاین فقط با اقدام صریح اجرا می‌شود و انتخاب ذخیره‌شده مقدم است. */
 const DEFAULT_LEARNER_PROFILE: LearnerProfilePreferences = {
   displayName: "",
   avatarDataUrl: "",
@@ -375,7 +375,7 @@ const DEFAULT_LEARNER_PROFILE: LearnerProfilePreferences = {
   placementMode: "not_set",
   placementCheckedAt: null,
   shareAcrossApps: true,
-  allowOnlineAI: false,
+  allowOnlineAI: true,
   includeEvidenceInExport: true,
 };
 

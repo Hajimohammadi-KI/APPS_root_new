@@ -8,6 +8,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -48,6 +49,8 @@ import {
   emptyEvidenceSummary,
   mergeLearnerProfile,
   readLearnerProfile,
+  reconcileOnlineFeedbackChoice,
+  writeOnlineFeedbackChoice,
   type EvidenceSummary,
 } from "@/lib/learner-profile";
 import {
@@ -185,6 +188,9 @@ export function LearnerStateProvider({
   const [state, setState] = useState<LearnerState>(createInitialLearnerState);
   const [hydrated, setHydrated] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
+  const [profilePersistenceProblem, setProfilePersistenceProblem] =
+    useState(false);
+  const mutationVersion = useRef(0);
 
   useEffect(() => {
     let nextState: LearnerState;
@@ -264,9 +270,14 @@ export function LearnerStateProvider({
   useEffect(() => {
     if (!hydrated) return;
     let cancelled = false;
+    const versionAtRead = mutationVersion.current;
     void readLearnerProfile()
       .then((profile) => {
         if (cancelled) return;
+        if (mutationVersion.current !== versionAtRead) {
+          setProfileReady(true);
+          return;
+        }
         setState((current) => {
           const shared = profile.languages.german;
           return normalizeLearnerState({
@@ -291,14 +302,20 @@ export function LearnerStateProvider({
                 ? shared.placementCheckedAt
                 : current.learner.placementCheckedAt,
               shareAcrossApps: profile.privacy.shareAcrossApps,
-              allowOnlineAI: profile.privacy.allowOnlineAI,
+              allowOnlineAI: reconcileOnlineFeedbackChoice(
+                current.learner.allowOnlineAI,
+                profile.privacy.allowOnlineAI,
+              ),
               includeEvidenceInExport: profile.privacy.includeEvidenceInExport,
             },
           });
         });
         setProfileReady(true);
       })
-      .catch(() => setProfileReady(true));
+      .catch(() => {
+        setProfilePersistenceProblem(true);
+        setProfileReady(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -328,7 +345,7 @@ export function LearnerStateProvider({
               },
             }
           : {}),
-      }).catch(() => undefined);
+      }).catch(() => setProfilePersistenceProblem(true));
     }, 750);
     return () => window.clearTimeout(timer);
   }, [hydrated, profileReady, state]);
@@ -407,6 +424,7 @@ export function LearnerStateProvider({
   }, []);
 
   const updateSettings = useCallback((settings: Partial<LearnerSettings>) => {
+    mutationVersion.current += 1;
     setState((current) => ({
       ...current,
       settings: {
@@ -419,6 +437,12 @@ export function LearnerStateProvider({
 
   const updateLearnerProfile = useCallback(
     (learner: Partial<LearnerProfilePreferences>) => {
+      mutationVersion.current += 1;
+      if (typeof learner.allowOnlineAI === "boolean") {
+        setProfilePersistenceProblem(
+          !writeOnlineFeedbackChoice(learner.allowOnlineAI),
+        );
+      }
       setState((current) => ({
         ...current,
         learner: {
@@ -989,6 +1013,16 @@ export function LearnerStateProvider({
           className="border border-amber-700 bg-white p-4 text-amber-900"
         >
           {recoveryNotice}
+        </p>
+      ) : null}
+      {profilePersistenceProblem ? (
+        <p
+          role="alert"
+          className="border border-red-700 bg-white p-4 text-red-800"
+        >
+          Das gemeinsame Profil konnte nicht gespeichert werden. Lass diesen Tab
+          offen und exportiere deine Daten in den Einstellungen; ein unlesbares
+          gespeichertes Profil bleibt unverändert erhalten.
         </p>
       ) : null}
       {children}

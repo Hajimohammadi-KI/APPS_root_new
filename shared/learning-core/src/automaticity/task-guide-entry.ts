@@ -9,8 +9,9 @@ const script = document.currentScript;
 const language = script?.getAttribute("data-language");
 const prompt = document.getElementById("exercisePrompt");
 if ((language === "en" || language === "de") && prompt) {
-  const guide = document.createElement("section");
+  const guide = document.createElement("details");
   guide.id = "library-task-instructions";
+  guide.open = false;
   guide.lang = "fa";
   guide.dir = "rtl";
   guide.style.cssText =
@@ -41,11 +42,12 @@ if ((language === "en" || language === "de") && prompt) {
     guide.hidden = support !== "fa" || !text;
     guide.replaceChildren();
     if (guide.hidden) return;
-    const heading = document.createElement("h4");
-    heading.textContent = "از من چه پاسخی خواسته شده؟";
-    heading.style.margin = "0 0 8px";
+    const heading = document.createElement("summary");
+    heading.textContent = "راهنمای پاسخ";
+    heading.style.cssText =
+      "cursor:pointer;font-weight:700;min-height:44px;align-content:center";
     const list = document.createElement("ol");
-    list.style.cssText = "margin:0;padding-inline-start:24px";
+    list.style.cssText = "margin:8px 0 0;padding-inline-start:24px";
     for (const step of persianTaskSteps(
       language as Language,
       stage,

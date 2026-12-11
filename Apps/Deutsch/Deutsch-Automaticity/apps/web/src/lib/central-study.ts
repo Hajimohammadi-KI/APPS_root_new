@@ -22,6 +22,13 @@ export function centralStudyAppUrl() {
   return cleanEnv("CENTRAL_STUDY_APP_URL") || DEFAULT_CENTRAL_STUDY_APP_URL;
 }
 
+/** A serverless deployment cannot reach the local tracker on the learner's computer. */
+export function centralStudyConfiguredForRuntime(): boolean {
+  return (
+    process.env.VERCEL !== "1" || cleanEnv("CENTRAL_STUDY_APP_URL") !== null
+  );
+}
+
 export function centralHeaders(json = false) {
   const headers = new Headers(
     json ? { "Content-Type": "application/json" } : undefined,

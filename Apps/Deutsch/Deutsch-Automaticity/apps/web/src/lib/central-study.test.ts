@@ -8,6 +8,7 @@ import {
   CENTRAL_IDENTITY_HEADERS,
   centralHeaders,
   centralStudyAppUrl,
+  centralStudyConfiguredForRuntime,
 } from "./central-study";
 
 const FORGED = {
@@ -23,6 +24,7 @@ beforeEach(() => {
   delete process.env.CENTRAL_STUDY_USER_ID;
   delete process.env.CENTRAL_STUDY_USER_EMAIL;
   delete process.env.CENTRAL_STUDY_APP_URL;
+  delete process.env.VERCEL;
   globalThis.fetch = (async (
     input: string | URL | Request,
     init?: RequestInit,
@@ -88,4 +90,11 @@ test("Die URL des zentralen Dienstes fällt auf den lokalen Tracker zurück", ()
   process.env.CENTRAL_STUDY_APP_URL = " https://tracker.example.test ";
   expect(centralStudyAppUrl()).toBe("https://tracker.example.test");
   expectNoIdentity(centralHeaders());
+});
+
+test("Cloud-Bereitstellungen benötigen einen konfigurierten zentralen Dienst", () => {
+  process.env.VERCEL = "1";
+  expect(centralStudyConfiguredForRuntime()).toBe(false);
+  process.env.CENTRAL_STUDY_APP_URL = "https://study.example.test";
+  expect(centralStudyConfiguredForRuntime()).toBe(true);
 });

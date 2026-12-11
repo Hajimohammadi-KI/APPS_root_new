@@ -589,8 +589,10 @@ export function SettingsScreen() {
             </h2>
           </CardTitle>
           <CardDescription>
-            Online-KI bleibt optional. Bewahre eine private Kopie deines
-            Lernfortschritts auf und stelle sie bei Bedarf wieder her.
+            Online-Rückmeldungen sind für ausdrücklich gestartete Prüfungen
+            voreingestellt. Du kannst sie ausschalten; eine gespeicherte Wahl
+            bleibt erhalten. Bewahre eine private Kopie deines Lernfortschritts
+            auf und stelle sie bei Bedarf wieder her.
           </CardDescription>
         </CardHeader>
         <CardContent className="settings-controls">
@@ -601,6 +603,12 @@ export function SettingsScreen() {
               updateLearnerProfile({ allowOnlineAI })
             }
           />
+          <p className="text-sm text-muted-foreground">
+            Erst wenn du eine Online-Prüfung startest, wird der eingereichte
+            Text an den eingerichteten KI-Dienst oder LanguageTool gesendet.
+            Diese Einstellung sendet keine Aufnahme und startet keine Prüfung
+            automatisch.
+          </p>
           <div className="grid gap-3 md:grid-cols-3">
             <article className="grid min-w-0 gap-1 rounded-2xl border border-worksheet-line! bg-worksheet-cyan/60 p-3">
               <strong>1. Kopie exportieren</strong>

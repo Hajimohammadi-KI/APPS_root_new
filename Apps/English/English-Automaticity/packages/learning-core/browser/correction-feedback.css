@@ -1,0 +1,102 @@
+.correction-feedback {
+  --correction-border: #b7d0d2;
+  margin-block: 1.25rem;
+  color: inherit;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+.correction-feedback section {
+  margin-block: 1rem;
+}
+.correction-feedback h3 {
+  margin-block: 1rem 0.4rem;
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+.correction-feedback h3,
+.correction-feedback p,
+.correction-feedback ul {
+  max-inline-size: 100%;
+}
+.correction-feedback .correction-sentence {
+  font-weight: 750;
+  font-size: 1.1rem;
+}
+.correction-feedback .correction-source {
+  border-inline-start: 3px solid #087c84;
+  padding-inline-start: 0.75rem;
+}
+.correction-feedback .correction-table-wrap {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--correction-border);
+  border-radius: 0.65rem;
+}
+.correction-feedback .correction-table-wrap:focus-visible {
+  outline: 3px solid #087c84;
+  outline-offset: 3px;
+}
+.correction-feedback .correction-table-wrap table {
+  inline-size: 100%;
+  min-inline-size: 46rem;
+  table-layout: auto;
+  border-collapse: collapse;
+  text-align: start;
+  background: transparent;
+}
+.correction-feedback .correction-table-wrap th,
+.correction-feedback .correction-table-wrap td {
+  padding: 0.7rem 0.8rem;
+  border-block-end: 1px solid var(--correction-border);
+  text-align: start;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  min-inline-size: 8rem;
+  background: #fff;
+  color: #173a40;
+}
+.correction-feedback th {
+  font-weight: 700;
+}
+.correction-feedback .correction-table-wrap thead th {
+  background: #eaf5f6;
+  color: #093d47;
+}
+.correction-feedback tr:last-child > * {
+  border-block-end: 0;
+}
+.correction-feedback .correction-table-wrap th:last-child,
+.correction-feedback .correction-table-wrap td:last-child {
+  min-inline-size: 18rem;
+  width: 18rem;
+}
+.correction-feedback .correction-table-wrap th:first-child {
+  width: 8rem;
+}
+.correction-feedback .correction-table-wrap td:nth-child(2),
+.correction-feedback .correction-table-wrap td:nth-child(3) {
+  width: 12rem;
+}
+.correction-feedback span[dir="ltr"] {
+  unicode-bidi: isolate;
+}
+.correction-feedback [data-correction-section="rule"] p,
+.correction-feedback [data-correction-section="next"] p {
+  white-space: pre-line;
+}
+.correction-feedback small {
+  display: inline-block;
+  font-weight: 400;
+}
+.correction-feedback [data-correction-section="remember"] {
+  border-radius: 0.65rem;
+  padding: 0.15rem 0.9rem 0.6rem;
+  background: #fff7db;
+  color: #173a40;
+}
+.correction-feedback [data-correction-section="next"] {
+  padding-block-start: 0.5rem;
+  border-block-start: 1px solid var(--correction-border);
+}

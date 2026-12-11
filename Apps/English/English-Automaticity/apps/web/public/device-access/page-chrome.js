@@ -17,6 +17,24 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     return a;
   };
+  const buildBrand = (className = "") => {
+    const name = en ? "English Automaticity" : "DeutschFlow";
+    const brand = document.createElement("a");
+    brand.className = `calm-brand ${className}`.trim();
+    brand.href = "/";
+    brand.setAttribute(
+      "aria-label",
+      en ? `${name} — home` : `${name} – zur Übersicht`,
+    );
+    const icon = document.createElement("span");
+    icon.className = "calm-brand-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = en ? "EA" : "DF";
+    const title = document.createElement("strong");
+    title.textContent = name;
+    brand.append(icon, title);
+    return brand;
+  };
   const buildNativeLanguagePicker = () => {
     const target = en ? "en" : "de";
     const key = en
@@ -134,10 +152,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "aria-label",
       en ? "Learning navigation" : "Lernnavigation",
     );
-    const brand = document.createElement("a");
-    brand.className = "calm-practice-brand";
-    brand.href = "/";
-    brand.textContent = en ? "English Automaticity" : "DeutschFlow";
+    const brand = buildBrand("calm-practice-brand");
     sidebar.append(
       brand,
       buildPrimaryNav(),
@@ -201,6 +216,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const sidebar = document.querySelector(".sidebar");
   if (sidebar) {
     document.body.classList.add("language-workspace");
+    const oldBrand = sidebar.querySelector(".brand");
+    if (oldBrand) oldBrand.replaceWith(buildBrand());
+    else sidebar.prepend(buildBrand());
     const navigation = sidebar.querySelector("nav");
     if (navigation) {
       navigation.replaceChildren(

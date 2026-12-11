@@ -16,6 +16,10 @@ const draftRuntime = readFileSync(
   resolve(publicRoot, "device-access/grammar-drafts.js"),
   "utf8",
 );
+const tutorRuntime = readFileSync(
+  resolve(publicRoot, "device-access/grammar-tutor.js"),
+  "utf8",
+);
 
 class Element {
   value = "";
@@ -23,11 +27,19 @@ class Element {
   disabled = false;
   open = false;
   style = {};
-  innerHTML = "";
+  private html = "";
+  get innerHTML() {
+    return this.html;
+  }
+  set innerHTML(value: string) {
+    this.html = value;
+    this.text = value.replace(/<[^>]*>/g, "");
+    this.children = [];
+  }
   private text = "";
   private children: (Element | string)[] = [];
   private classes = new Set<string>();
-  private listeners = new Map<string, (() => void)[]>();
+  private listeners = new Map<string, (() => void | Promise<void>)[]>();
   classList = {
     add: (name: string) => this.classes.add(name),
     remove: (name: string) => this.classes.delete(name),
@@ -42,6 +54,7 @@ class Element {
     );
   }
   set textContent(value: string) {
+    this.html = "";
     this.text = value;
     this.children = [];
   }
@@ -52,13 +65,13 @@ class Element {
     this.text = "";
     this.children = children;
   }
-  addEventListener(name: string, listener: () => void) {
+  addEventListener(name: string, listener: () => void | Promise<void>) {
     const entries = this.listeners.get(name) ?? [];
     entries.push(listener);
     this.listeners.set(name, entries);
   }
-  click() {
-    for (const listener of this.listeners.get("click") ?? []) listener();
+  async click() {
+    for (const listener of this.listeners.get("click") ?? []) await listener();
   }
   focus() {}
   setAttribute() {}
@@ -132,6 +145,7 @@ function page(
   context.window = context;
   runInNewContext(textRuntime, context);
   runInNewContext(draftRuntime, context);
+  runInNewContext(tutorRuntime, context);
   const start = html.indexOf("// Recall task behavior.");
   const end = html.indexOf('nextBtn.addEventListener("click"', start);
   if (start < 0 || end < 0)
@@ -144,33 +158,35 @@ function page(
       JSON.parse(
         storage.get("english-automaticity:grammar-open-responses:v1") ?? "[]",
       ),
-    submit: (response: string) => {
+    submit: async (response: string) => {
       get("#answerInput").value = response;
-      get("#checkBtn").click();
+      await get("#checkBtn").click();
     },
-    repair: (response: string) => {
+    repair: async (response: string) => {
       get("#repairInput").value = response;
-      get("#repairBtn").click();
+      await get("#repairBtn").click();
     },
   };
 }
 
-test("a reviewed wrong answer gets a repair opportunity without automatically revealing the model", () => {
+test("a reviewed wrong answer gets the requested correction table and a repair opportunity", async () => {
   const view = page();
-  view.submit("I is ready.");
-  expect(view.get("#feedback").textContent).not.toContain("I am ready.");
-  expect(view.get("#feedback").textContent).not.toContain("Model:");
+  await view.submit("I is ready.");
+  expect(view.get("#feedback").textContent).toContain("I am ready.");
+  expect(view.get("#feedback").innerHTML).toContain(
+    'data-correction-section="errors"',
+  );
   expect(view.get("#answerInput").value).toBe("I is ready.");
   expect(view.get("#answerInput").disabled).toBe(false);
   expect(view.get("#repairBox").classList.contains("show")).toBe(true);
-  view.get("#modelBtn").click();
+  await view.get("#modelBtn").click();
   expect(view.get("#feedback").textContent).toContain("I am ready.");
 });
 
-test("a repair accepts the same reviewed alternative as the original check and keeps the original response", () => {
+test("a repair accepts the same reviewed alternative as the original check and keeps the original response", async () => {
   const view = page();
-  view.submit("I is ready.");
-  view.repair("I'm ready.");
+  await view.submit("I is ready.");
+  await view.repair("I'm ready.");
   expect(view.completed.size).toBe(1);
   expect(view.get("#feedback").className).toContain("good");
   expect(view.get("#feedback").textContent).toContain(
@@ -190,10 +206,10 @@ test("a repair accepts the same reviewed alternative as the original check and k
   ]);
 });
 
-test("an unknown repair remains unscored and does not become a grammar error or a completed answer", () => {
+test("an unknown repair remains unscored and does not become a grammar error or a completed answer", async () => {
   const view = page();
-  view.submit("I is ready.");
-  view.repair("I was ready.");
+  await view.submit("I is ready.");
+  await view.repair("I was ready.");
   expect(view.completed.size).toBe(0);
   expect(view.get("#feedback").className).not.toContain("bad");
   expect(view.get("#feedback").className).not.toContain("good");
@@ -201,31 +217,31 @@ test("an unknown repair remains unscored and does not become a grammar error or 
   expect(view.get("#feedback").textContent).not.toContain("I am ready.");
 });
 
-test("a known wrong repair never passes, while requesting the model records assisted practice", () => {
+test("a known wrong repair never passes, while requesting the model records assisted practice", async () => {
   const view = page();
-  view.get("#modelBtn").click();
-  view.submit("I is ready.");
-  view.repair("I is ready.");
+  await view.get("#modelBtn").click();
+  await view.submit("I is ready.");
+  await view.repair("I is ready.");
   expect(view.completed.size).toBe(0);
   expect(view.get("#feedback").className).toContain("bad");
   expect(view.history().every((row) => row.assistanceUsed)).toBe(true);
 });
 
-test("unscored closed and open responses do not automatically expose a model", () => {
+test("unscored closed and open responses do not automatically expose a model", async () => {
   for (const open of [false, true]) {
     const view = page(open);
-    view.submit("I was ready.");
+    await view.submit("I was ready.");
     expect(view.get("#feedback").textContent).not.toContain("I am ready.");
     expect(view.get("#feedback").className).not.toContain("bad");
-    view.get("#modelBtn").click();
+    await view.get("#modelBtn").click();
     expect(view.get("#feedback").textContent).toContain("I am ready.");
   }
 });
 
-test("a hint containing the complete model stays hidden until the learner requests a model", () => {
+test("a hint containing the complete model stays hidden until the learner requests a model", async () => {
   const view = page(false, "One model: I am ready.");
-  view.get("#hintBtn").click();
+  await view.get("#hintBtn").click();
   expect(view.get("#feedback").textContent).not.toContain("I am ready.");
-  view.get("#modelBtn").click();
+  await view.get("#modelBtn").click();
   expect(view.get("#feedback").textContent).toContain("I am ready.");
 });

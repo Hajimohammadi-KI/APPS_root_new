@@ -600,6 +600,14 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       };
     }
     if (/\bich sehe der mann\b/iu.test(answer)) {
+      const explanation = localizedMessage({
+        Deutsch:
+          "„Mann“ ist das direkte Objekt von „sehen“ und steht deshalb im Akkusativ.",
+        English:
+          "“Mann” is the direct object of “sehen”, so it takes the accusative.",
+        فارسی:
+          "«Mann» مفعول مستقیمِ «sehen» است و باید در حالت Akkusativ بیاید.",
+      });
       const highlighted =
         '<span class="feedback-error-token">der Mann</span> → <span class="feedback-correct-token">den Mann</span>';
       return {
@@ -607,6 +615,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         points: [
           {
             type: "case",
+            message: explanation,
             html: `${highlighted}. ${escapeHtml(
               localizedMessage({
                 Deutsch:
@@ -684,8 +693,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
           )
           .join("")}</p>`
       : "";
-  const learnerAllowsOnlineAI = () =>
-    readJson(learnerStateKey, {})?.learner?.allowOnlineAI === true;
+  const learnerAllowsOnlineAI = () => window.languageGrammarTutor.allowed("de");
 
   const saveOpenResponse = (
     unit,
@@ -711,113 +719,24 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     localStorage.setItem(productionKey, JSON.stringify(rows));
   };
 
-  const parseAiEvaluation = (text) => {
-    const match = String(text ?? "").match(/\{[\s\S]*\}/u);
-    if (!match) return null;
-    try {
-      const value = JSON.parse(match[0]);
-      if (
-        !value ||
-        !["correct", "needs_revision"].includes(value.verdict) ||
-        typeof value.targetUsed !== "boolean" ||
-        typeof value.complete !== "boolean" ||
-        typeof value.correctedGerman !== "string" ||
-        !Array.isArray(value.issueTypes)
-      ) {
-        return null;
-      }
-      const feedbackPoints = Array.isArray(value.feedbackPoints)
-        ? value.feedbackPoints
-            .filter(
-              (point) =>
-                point &&
-                typeof point.type === "string" &&
-                typeof point.message === "string" &&
-                point.message.trim(),
-            )
-            .map((point) => ({
-              type: point.type.slice(0, 50),
-              message: point.message.trim().slice(0, 1_000),
-            }))
-            .slice(0, 10)
-        : [];
-      if (!feedbackPoints.length && typeof value.feedback === "string") {
-        feedbackPoints.push({ type: "check", message: value.feedback.trim() });
-      }
-      if (!feedbackPoints.length) return null;
-      return {
-        verdict: value.verdict,
-        targetUsed: value.targetUsed,
-        complete: value.complete,
-        correctedGerman: value.correctedGerman.trim(),
-        feedbackPoints,
-        issueTypes: value.issueTypes.map(String).slice(0, 8),
-      };
-    } catch {
-      return null;
-    }
-  };
-
-  const requestOpenProductionEvaluation = async (
+  const tutorContext = (unit, exercise, learnerIntentFa, answer) => ({
+    language: "de",
+    topic: unit.title,
+    rule: unit.rule,
+    prompt: localizedExerciseText(exercise, "prompt", exercise[0]),
+    response: answer,
+    intendedMeaningFa: learnerIntentFa,
+    supportLanguage: explanationLanguage,
+  });
+  const requestOpenProductionEvaluation = (
     unit,
     exercise,
     learnerIntentFa,
     answer,
-  ) => {
-    if (!learnerAllowsOnlineAI()) return null;
-    const metadata = exerciseMetadata(exercise);
-    const request = {
-      topic: unit.title,
-      content: JSON.stringify({
-        target: unit.title,
-        rule: unit.rule,
-        contentType: metadata?.contentType || unit.contentType || "sentence",
-        feedbackDimensions: metadata?.feedbackDimensions || [],
-        task: localizedExerciseText(exercise, "prompt", exercise[0]),
-        inspirationOnly: exercise[1],
-      }),
-      learnerIntentFa,
-      learnerInput: answer,
-      language: explanationLanguage,
-      purpose: "grammar-evaluation",
-    };
-
-    try {
-      if (window.studyAI?.status && window.studyAI?.explain) {
-        const status = await window.studyAI.status();
-        if (!status?.connected) return null;
-        const result = await window.studyAI.explain(request);
-        const evaluation = parseAiEvaluation(result?.text);
-        return evaluation
-          ? {
-              evaluation,
-              source: `${result.providerLabel || "AI"} · ${result.model || "connected"}`,
-            }
-          : null;
-      }
-
-      const statusResponse = await fetch("/api/ai", { cache: "no-store" });
-      if (!statusResponse.ok) return null;
-      const status = await statusResponse.json();
-      if (!status?.connected) return null;
-      const response = await fetch("/api/ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
-      if (!response.ok) return null;
-      const result = await response.json();
-      const evaluation = parseAiEvaluation(result?.text);
-      return evaluation
-        ? {
-            evaluation,
-            source: `${result.providerLabel || "AI"} · ${result.model || "connected"}`,
-          }
-        : null;
-    } catch {
-      return null;
-    }
-  };
+  ) =>
+    window.languageGrammarTutor.request(
+      tutorContext(unit, exercise, learnerIntentFa, answer),
+    );
 
   const localEsGibtFeedback = (answer) => {
     const normalizedAnswer = normalize(answer);
@@ -1335,47 +1254,18 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       $("#previousBtn").disabled = exerciseIndex === 0;
       $("#nextBtn").disabled = exerciseIndex === unit.exercises.length - 1;
 
-      if (!result) {
-        drafts.markAssisted();
-        const completed = markExerciseComplete(unit);
-        feedback.className = "feedback show";
-        feedback.innerHTML = `<strong>${escapeHtml(copy.selfCheck)}</strong>${renderFeedbackPoints(
-          [
-            { type: "check", message: copy.aiUnavailable },
-            {
-              type: "meaning",
-              message: `${learnerIntentFa} ↔ ${answer}`,
-            },
-            {
-              type: "check",
-              message: `${copy.dimensions}: ${localizedDimensions(metadata)}`,
-            },
-            {
-              type: "model",
-              message: `${copy.inspiration} ${expected}`,
-            },
-          ],
-        )}`;
-        notify(`${completed}/${unit.exercises.length}`);
-        return;
-      }
-
-      // A single model verdict is advice only: completion rests on the local
-      // checks above, exactly as when no AI is connected.
-      const { evaluation, source } = result;
-      const noIssuesReported =
-        evaluation.verdict === "correct" &&
-        evaluation.targetUsed &&
-        evaluation.complete;
       drafts.markAssisted();
       const completed = markExerciseComplete(unit);
-      feedback.className = `feedback show${noIssuesReported ? "" : " bad"}`;
-      feedback.innerHTML = `<strong>${escapeHtml(noIssuesReported ? copy.aiNoIssues : copy.aiRevision)}</strong>${renderFeedbackPoints(evaluation.feedbackPoints)}${
-        evaluation.correctedGerman &&
-        normalizeAnswer(evaluation.correctedGerman) !== normalizeAnswer(answer)
-          ? `<p><strong>${escapeHtml(copy.corrected)}:</strong> ${escapeHtml(evaluation.correctedGerman)}</p>`
-          : ""
-      }<small>${escapeHtml(source)} · ${escapeHtml(copy.dimensions)}: ${escapeHtml(localizedDimensions(metadata))}</small>`;
+      feedback.className = "feedback show";
+      feedback.innerHTML = window.languageGrammarTutor.render(
+        tutorContext(unit, exercise, learnerIntentFa, answer),
+        result,
+      );
+      if (result.ok) {
+        const source = document.createElement("small");
+        source.textContent = result.source;
+        feedback.append(source);
+      }
       notify(`${completed}/${unit.exercises.length}`);
       return;
     }
@@ -1424,7 +1314,32 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       const repairFeedback = `<strong>${escapeHtml(copy.feedbackTitle)}</strong>${points.some((point) => point.html) ? renderFeedbackHtml(points) : renderFeedbackPoints(points)}${
         localIssue ? "" : markedAnswerHtml(answer, check.spans)
       }<p>${escapeHtml(copy.repairPrompt)}</p>`;
-      feedback.innerHTML = `${repairFeedback}<button id="showModelBtn" type="button">${escapeHtml(copy.showModel)}</button>`;
+      const reportMarkup =
+        window.languageGrammarTutor.render({
+          language: "de",
+          topic: unit.title,
+          rule: unit.rule,
+          response: answer,
+          intendedMeaningFa: learnerIntentFa,
+          correction: localIssue?.corrected || expected,
+          points: localIssue?.points
+            ?.filter((point) => point.message)
+            .map((point) => ({
+              category: localizedIssueLabel(point.type),
+              original: answer,
+              corrected: localIssue.corrected || expected,
+              explanation: point.message,
+            })),
+          verdict: wrong ? "needs_repair" : "not_assessed",
+          feedback:
+            localIssue?.points?.map((point) => point.message).join(" ") ||
+            rejectedExplanation ||
+            "",
+        });
+      feedback.innerHTML = reportMarkup +
+        '<button id="showModelBtn" type="button">' +
+        escapeHtml(copy.showModel) +
+        "</button>";
       // Keep the learner's editable response and immutable saved attempt. The
       // existing check button evaluates every repair with the same answer set.
       const repairUnit = unitKey(unit),
@@ -1436,7 +1351,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         )
           return;
         drafts.markAssisted();
-        feedback.innerHTML = `${repairFeedback}<p><strong>${escapeHtml(localizedIssueLabel("expected"))}:</strong> <span lang="de">${escapeHtml(expected)}</span></p><p>${escapeHtml(copy.assistedPractice)}</p>`;
+        feedback.innerHTML = `${reportMarkup}<p><strong>${escapeHtml(localizedIssueLabel("expected"))}:</strong> <span lang="de">${escapeHtml(expected)}</span></p><p>${escapeHtml(copy.assistedPractice)}</p>`;
       });
       if (wrong)
         recordGrammarError(

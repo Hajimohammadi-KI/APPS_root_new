@@ -1,0 +1,237 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import {
+  buildCorrectionFeedback,
+  renderCorrectionFeedback,
+} from "../shared/learning-core/src/correction-feedback.ts";
+
+const source = readFileSync(
+  new URL("../shared/language-web/grammar-tutor.js", import.meta.url),
+  "utf8",
+);
+function setup(entries = [], responses = []) {
+  const calls = [];
+  const window = {
+    AutomaticityText: { buildCorrectionFeedback, renderCorrectionFeedback },
+  };
+  vm.runInNewContext(source, {
+    window,
+    localStorage: { getItem: (key) => new Map(entries).get(key) ?? null },
+    fetch: async (url, options) => {
+      calls.push({ url, options });
+      const body = responses.shift();
+      if (body instanceof Error) throw body;
+      return { ok: true, json: async () => body };
+    },
+    AbortSignal,
+  });
+  return { tutor: window.languageGrammarTutor, calls };
+}
+const request = {
+  language: "de",
+  topic: "Perfekt",
+  rule: "haben + teilgenommen",
+  prompt: "Schreibe einen Satz",
+  response: "Ich bin teilgenommen.",
+  intendedMeaningFa: "من شرکت کرده‌ام.",
+};
+test("new learners allow requested online feedback, explicit disabled choices stay disabled", async () => {
+  expect(setup().tutor.allowed("de")).toBe(true);
+  expect(setup().tutor.allowed("en")).toBe(true);
+  for (const [language, key, value] of [
+    ["de", "GrammarAutomaticityV11_de", { learner: { allowOnlineAI: false } }],
+    [
+      "en",
+      "study-suite:learner-profile:v1",
+      { privacy: { allowOnlineAI: false } },
+    ],
+  ]) {
+    const { tutor, calls } = setup([[key, JSON.stringify(value)]]);
+    expect(tutor.allowed(language)).toBe(false);
+    expect((await tutor.request({ ...request, language })).reason).toBe(
+      "disabled",
+    );
+    expect(calls).toHaveLength(0);
+  }
+});
+test("unreadable preferences fail closed rather than transmitting a learner sentence", async () => {
+  const { tutor, calls } = setup([["GrammarAutomaticityV11_de", "{broken"]]);
+  expect((await tutor.request(request)).reason).toBe("preferences_unreadable");
+  expect(calls).toHaveLength(0);
+});
+test("an active stored refusal wins across current profile sources; retired data cannot undo a new current choice", () => {
+  expect(
+    setup([
+      [
+        "study-suite:learner-profile:v1",
+        JSON.stringify({ privacy: { allowOnlineAI: true } }),
+      ],
+      [
+        "grammar-automaticity:v27",
+        JSON.stringify({ settings: { onlineFeedback: false } }),
+      ],
+    ]).tutor.allowed("en"),
+  ).toBe(false);
+  expect(
+    setup([
+      [
+        "study-suite:learner-profile:v1",
+        JSON.stringify({ privacy: { allowOnlineAI: true } }),
+      ],
+      [
+        "GrammarAutomaticityV11_en",
+        JSON.stringify({ learner: { allowOnlineAI: false } }),
+      ],
+    ]).tutor.allowed("en"),
+  ).toBe(true);
+});
+test("connection failure is distinct from a learner disabling online feedback", async () => {
+  const { tutor, calls } = setup(
+    [],
+    [{ connected: false, reason: "provider_disconnected" }],
+  );
+  expect((await tutor.request(request)).reason).toBe("provider_disconnected");
+  expect(calls).toHaveLength(1);
+});
+test("turning online feedback off while status loads prevents sending the sentence", async () => {
+  let stored = null;
+  const calls = [];
+  const window = {};
+  vm.runInNewContext(source, {
+    window,
+    AbortSignal,
+    localStorage: {
+      getItem: (key) => (key === "GrammarAutomaticityV11_de" ? stored : null),
+    },
+    fetch: async (_url, options) => {
+      calls.push(options.method || "GET");
+      stored = JSON.stringify({ learner: { allowOnlineAI: false } });
+      return { ok: true, json: async () => ({ connected: true }) };
+    },
+  });
+  expect((await window.languageGrammarTutor.request(request)).reason).toBe(
+    "disabled",
+  );
+  expect(calls).toEqual(["GET"]);
+});
+test("both target languages send an explicit authorized request and retain rich tutor feedback", async () => {
+  for (const language of ["de", "en"]) {
+    const evaluation = {
+      verdict: "needs_revision",
+      targetUsed: true,
+      complete: true,
+      correctedSentence:
+        language === "de" ? "Ich habe teilgenommen." : "I have participated.",
+      feedbackPoints: [
+        { type: "grammar", message: "Use the correct auxiliary." },
+      ],
+      issueTypes: ["grammar"],
+      errors: [
+        {
+          category: "Auxiliary",
+          original: "bin",
+          correction: "habe",
+          explanation: "Perfekt with haben",
+        },
+      ],
+      translationFa: "من شرکت کرده‌ام.",
+    };
+    const { tutor, calls } = setup(
+      [],
+      [
+        { connected: true },
+        {
+          text: JSON.stringify(evaluation),
+          providerLabel: "OpenAI",
+          model: "test",
+        },
+      ],
+    );
+    const result = await tutor.request({ ...request, language });
+    expect(result.ok).toBe(true);
+    expect(result.evaluation.translationFa).toBe(evaluation.translationFa);
+    const sent = JSON.parse(calls[1].options.body);
+    expect(sent.consent).toBe(true);
+    expect(sent.targetLanguage).toBe(language);
+    expect(sent.learnerInput).toBe(request.response);
+  }
+});
+test("malformed and contradictory AI outputs never become a valid correction", async () => {
+  for (const text of [
+    "not JSON",
+    JSON.stringify({
+      verdict: "correct",
+      targetUsed: true,
+      complete: true,
+      feedbackPoints: [],
+      errors: [{ kind: "error" }],
+    }),
+  ]) {
+    const { tutor } = setup([], [{ connected: true }, { text }]);
+    expect((await tutor.request(request)).reason).toBe("invalid_response");
+  }
+});
+test("offline guidance explains the reported German sentence and leaves unknown models unverified", () => {
+  const { tutor } = setup();
+  const example = tutor.render(
+    {
+      language: "de",
+      response: "Ich bin bis B2 in Deutschkurs teilgenommen.",
+      verdict: "not_assessed",
+    },
+    { ok: false, message: "Offline" },
+  );
+  expect(example).toContain(
+    "Ich habe an einem Deutschkurs bis zum Niveau B2 teilgenommen.",
+  );
+  expect(example).toContain("یادگیری ماشین");
+  expect(example).toContain("فعل کمکی");
+  const unknown = tutor.render(
+    {
+      language: "de",
+      response: "unknown response",
+      correction: "unrelated model",
+      verdict: "not_assessed",
+    },
+    { ok: false },
+  );
+  expect(unknown).not.toContain("unrelated model");
+});
+test("malformed nested feedback cannot throw during rendering", async () => {
+  const broken = {
+    verdict: "needs_revision",
+    targetUsed: true,
+    complete: true,
+    feedbackPoints: [{ type: "grammar", message: "Check" }],
+    issueTypes: [],
+    errors: "invalid",
+    grammarRule: { examples: "invalid" },
+  };
+  const { tutor } = setup(
+    [],
+    [{ connected: true }, { text: JSON.stringify(broken) }],
+  );
+  expect((await tutor.request(request)).reason).toBe("invalid_response");
+});
+test("the legacy German-only desktop bridge never receives English production", async () => {
+  let sent = 0;
+  const window = {
+    studyAI: {
+      status: async () => ({ connected: true }),
+      explain: async () => {
+        sent++;
+      },
+    },
+  };
+  vm.runInNewContext(source, {
+    window,
+    AbortSignal,
+    localStorage: { getItem: () => null },
+  });
+  expect(
+    (await window.languageGrammarTutor.request({ ...request, language: "en" }))
+      .reason,
+  ).toBe("desktop_upgrade_required");
+  expect(sent).toBe(0);
+});

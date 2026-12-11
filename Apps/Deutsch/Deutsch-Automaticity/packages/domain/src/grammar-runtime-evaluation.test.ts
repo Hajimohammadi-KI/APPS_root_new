@@ -14,6 +14,13 @@ const textBrowserSource = readFileSync(
   new URL("../../../apps/web/public/learning-core/text.js", import.meta.url),
   "utf8",
 );
+const tutorBrowserSource = readFileSync(
+  new URL(
+    "../../../apps/web/public/device-access/grammar-tutor.js",
+    import.meta.url,
+  ),
+  "utf8",
+);
 
 interface TestElement {
   value: string;
@@ -25,6 +32,7 @@ interface TestElement {
   setAttribute: () => void;
   addEventListener: (event: string, handler: () => void) => void;
   classList: { add: () => void; remove: () => void };
+  append: (...children: TestElement[]) => void;
 }
 
 interface AiVerdict {
@@ -63,24 +71,59 @@ function grammarPage(
         addEventListener: (event, handler) =>
           listeners.set(`${selector}:${event}`, handler),
         classList: { add: () => {}, remove: () => {} },
+        append: (...children) => {
+          const target = elements.get(selector)!;
+          target.innerHTML += children
+            .map((child) => child.innerHTML || child.textContent)
+            .join("");
+        },
       });
     return elements.get(selector)!;
   };
   const aiReply = (body: unknown) =>
     Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
-  const fetch = (_url: string, init?: { method?: string }) =>
-    init?.method === "POST"
+  const postBodies: unknown[] = [];
+  const fetch = (_url: string, init?: { method?: string; body?: string }) => {
+    if (init?.method === "POST") postBodies.push(JSON.parse(init.body || "{}"));
+    return init?.method === "POST"
       ? aiReply({
           providerLabel: "Test AI",
           model: "test-model",
           text: JSON.stringify({
             ...options.ai,
-            correctedGerman: "",
-            issueTypes: [],
+            correctedSentence: "In meiner Stadt gibt es einen großen Park.",
+            correctedGerman: "In meiner Stadt gibt es einen großen Park.",
+            translationFa: "در شهر من یک پارک بزرگ وجود دارد.",
+            errors:
+              options.ai?.verdict === "needs_revision"
+                ? [
+                    {
+                      category: "word_order",
+                      original: "In meiner Stadt es gibt",
+                      correction: "In meiner Stadt gibt es",
+                      explanation: "Modellhinweis.",
+                      kind: "error",
+                    },
+                  ]
+                : [],
+            grammarRule: {
+              title: "Verbposition",
+              explanation: "Modellhinweis.",
+              examples: ["In meiner Stadt gibt es einen Park."],
+            },
+            reminders: ["Das konjugierte Verb steht an Position zwei."],
+            nextExercise: {
+              prompt: "Was gibt es in deinem Viertel?",
+              translationFa: "در محله‌ات چه چیزی هست؟",
+              meaningExampleFa: "در محلهٔ من یک کتابخانه وجود دارد.",
+            },
+            issueTypes:
+              options.ai?.verdict === "needs_revision" ? ["word_order"] : [],
             feedbackPoints: [{ type: "check", message: "Modellhinweis." }],
           }),
         })
       : aiReply({ connected: true });
+  };
   const fixture = {
     level: "A2",
     title: "Grammatik im Kontext",
@@ -111,6 +154,7 @@ function grammarPage(
       dispatchEvent: (_event: Event) => true,
     },
     Event,
+    AbortSignal,
     URLSearchParams,
     fetch,
     setTimeout: () => 0,
@@ -119,6 +163,7 @@ function grammarPage(
       querySelector: element,
       readyState: "loading",
       addEventListener: () => {},
+      createElement: (tag: string) => element(`#created:${tag}`),
     },
     localStorage: {
       getItem: (key: string) => storage.get(key) ?? null,
@@ -139,7 +184,7 @@ function grammarPage(
     "\n drafts = draftState; globalThis.harness = { checkAnswer, detectAnswerLanguage, saveTodayChoice: typeof saveTodayChoice === 'function' ? saveTodayChoice : undefined };\n})();",
   );
   runInNewContext(
-    `${textBrowserSource}\nwindow.AutomaticityText = globalThis.AutomaticityText;\n${instrumented}`,
+    `${textBrowserSource}\nwindow.AutomaticityText = globalThis.AutomaticityText;\n${tutorBrowserSource}\n${instrumented}`,
     context,
   );
   return {
@@ -149,6 +194,7 @@ function grammarPage(
     chooseToday: () => context.harness.saveTodayChoice?.(fixture),
     feedback: element("#feedback"),
     input: element("#answerInput"),
+    postBodies,
     showModel: () => listeners.get("#showModelBtn:click")?.(),
     async answer(text: string) {
       element("#answerInput").value = text;
@@ -159,44 +205,56 @@ function grammarPage(
 }
 
 describe("active Grammar-Labor answer handler", () => {
-  it.each([
-    ["Ich lese ein buch.", "feedback show bad"],
-    ["Ich lese jeden Morgen.", "feedback show"],
-  ])(
-    "keeps the full model hidden after a non-pass and reveals it only on request: %s",
-    async (answer, className) => {
-      const expected = "Ich lese ein Buch.";
-      const page = grammarPage(expected);
-      await page.answer(answer);
-      expect(page.feedback.className).toBe(className);
-      expect(page.feedback.innerHTML).not.toContain(expected);
-      expect(page.feedback.innerHTML).toContain('id="showModelBtn"');
-      expect(page.input.value).toBe(answer);
-      const originalHistory = page.storage.get(
-        "deutsch-automaticity:grammar-open-responses:v1",
-      );
-      page.showModel();
-      expect(page.feedback.innerHTML).toContain(expected);
-      expect(page.input.value).toBe(answer);
-      expect(page.draftState.assisted).toBe(true);
-      expect(page.storage.has("deutsch-automaticity:grammar-progress:v3")).toBe(
-        false,
-      );
-      expect(
-        page.storage.get("deutsch-automaticity:grammar-open-responses:v1"),
-      ).toBe(originalHistory);
-    },
-  );
+  it("keeps an unmatched answer unscored and its model hidden until requested", async () => {
+    const answer = "Ich lese jeden Morgen.";
+    const expected = "Ich lese ein Buch.";
+    const page = grammarPage(expected);
+    await page.answer(answer);
+    expect(page.feedback.className).toBe("feedback show");
+    expect(page.feedback.innerHTML).toContain(
+      'data-correction-verdict="not_assessed"',
+    );
+    expect(page.feedback.innerHTML).not.toContain(expected);
+    expect(page.feedback.innerHTML).toContain('id="showModelBtn"');
+    expect(page.input.value).toBe(answer);
+    const originalHistory = page.storage.get(
+      "deutsch-automaticity:grammar-open-responses:v1",
+    );
+    page.showModel();
+    expect(page.feedback.innerHTML).toContain(expected);
+    expect(page.input.value).toBe(answer);
+    expect(page.draftState.assisted).toBe(true);
+    expect(page.storage.has("deutsch-automaticity:grammar-progress:v3")).toBe(
+      false,
+    );
+    expect(
+      page.storage.get("deutsch-automaticity:grammar-open-responses:v1"),
+    ).toBe(originalHistory);
+  });
 
-  it("keeps a locally detected grammar error's full correction behind the model action", async () => {
+  it("shows a known grammar error's correction and five-part explanation immediately without completing it", async () => {
     const expected = "Ich sehe den Mann.";
     const page = grammarPage(expected);
     await page.answer("Ich sehe der Mann.");
     expect(page.feedback.className).toBe("feedback show bad");
     expect(page.feedback.innerHTML).toContain("Akkusativ");
-    expect(page.feedback.innerHTML).not.toContain(expected);
-    page.showModel();
     expect(page.feedback.innerHTML).toContain(expected);
+    for (const section of [
+      "correction",
+      "errors",
+      "rule",
+      "remember",
+      "next",
+    ]) {
+      expect(page.feedback.innerHTML).toContain(
+        `data-correction-section="${section}"`,
+      );
+    }
+    expect(page.feedback.innerHTML).toContain("<table>");
+    expect(page.input.value).toBe("Ich sehe der Mann.");
+    expect(page.storage.has("deutsch-automaticity:grammar-progress:v3")).toBe(
+      false,
+    );
   });
 
   it("checks a repair against accepted alternatives and keeps the original attempt immutable", async () => {
@@ -228,7 +286,12 @@ describe("active Grammar-Labor answer handler", () => {
     expect(page.feedback.className).toBe("feedback show bad");
     await page.answer("Ich lese jeden Morgen.");
     expect(page.feedback.className).toBe("feedback show");
-    expect(page.feedback.innerHTML).toContain("Ohne Bewertung gespeichert");
+    expect(page.feedback.innerHTML).toContain(
+      'data-correction-verdict="not_assessed"',
+    );
+    expect(page.feedback.innerHTML).not.toContain(
+      'class="correction-sentence"',
+    );
     expect(page.storage.has("deutsch-automaticity:grammar-progress:v3")).toBe(
       false,
     );
@@ -322,6 +385,10 @@ describe("active Grammar-Labor answer handler", () => {
       const page = grammarPage(expected);
       await page.answer(answer);
       expect(page.feedback.className).toContain("bad");
+      expect(page.feedback.innerHTML).toContain(
+        'data-correction-verdict="needs_repair"',
+      );
+      expect(page.feedback.innerHTML).toContain('class="correction-sentence"');
       expect(page.draftState.assisted).toBe(true);
       expect(page.storage.has("deutsch-automaticity:grammar-progress:v3")).toBe(
         false,
@@ -394,7 +461,7 @@ describe("active Grammar-Labor answer handler", () => {
     [{ verdict: "correct", targetUsed: true, complete: true }, "feedback show"],
     [
       { verdict: "needs_revision", targetUsed: true, complete: true },
-      "feedback show bad",
+      "feedback show",
     ],
   ] as const)(
     "treats a single model verdict as feedback, not acceptance: %o",
@@ -403,10 +470,23 @@ describe("active Grammar-Labor answer handler", () => {
         open: true,
         ai,
       });
-      await page.answer("In meiner Stadt gibt es einen großen Park.");
+      await page.answer(
+        ai.verdict === "correct"
+          ? "In meiner Stadt gibt es einen großen Park."
+          : "In meiner Stadt es gibt einen großen Park.",
+      );
       expect(page.feedback.className).toBe(className);
-      expect(page.feedback.innerHTML).toContain("bestätigte Bewertung");
+      expect(page.feedback.innerHTML).toContain("نمرهٔ تأییدشدهٔ تسلط نیست");
+      expect(page.feedback.innerHTML).toContain(
+        'data-correction-verdict="not_assessed"',
+      );
       expect(page.feedback.innerHTML).toContain("Modellhinweis.");
+      expect(page.postBodies).toHaveLength(1);
+      expect(page.postBodies[0]).toMatchObject({
+        consent: true,
+        targetLanguage: "de",
+        purpose: "grammar-evaluation",
+      });
       expect(page.draftState.assisted).toBe(true);
       expect(page.storage.has("deutsch-automaticity:grammar-progress:v3")).toBe(
         true,

@@ -1,12 +1,11 @@
 {
-  "publishedAt": "2026-11-15T14:02:17.683Z",
+  "publishedAt": "2026-12-11T20:12:03.573Z",
   "version": "20.9.17",
-  "webRelease": "2026.11.15.3",
+  "webRelease": "2026.12.11.1",
   "changes": [
-    "Fix German due-review navigation",
-    "Respond to named evidence sources in guided role-play while preserving saved drafts",
-    "Replay each reviewed sound contrast slowly; avoid unrelated-pair hints",
-    "Add attributed A1 human-recorded scripted dialogues",
-    "Add bounded C2 feedback and versioned valid alternatives"
+    "Shared five-part correction feedback with Persian explanations and one contextual follow-up exercise",
+    "Preserve original answers and explicit stored online preferences; online text feedback defaults on for new learners",
+    "Consistent workspace branding and compact studio entry",
+    "Validated German and English AI tutor contracts with precise connection status"
   ]
 }

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { createHmac } from "node:crypto";
 import {
   createStaffSession,
   readStaffSession,
@@ -69,6 +70,213 @@ async function fixture() {
   const config: StaffConfig = { sessionSecret: secret, store: memory.store };
   return { owner, teacher, memory, config };
 }
+test("existing role passwords keep sign-in and protected roadmap available until account setup", async () => {
+  const memory = memoryStore();
+  const config: StaffConfig & {
+    teacherPassword: string;
+    developerPassword: string;
+  } = {
+    sessionSecret: secret,
+    store: memory.store,
+    teacherPassword: "legacy-teacher-password-1234",
+    developerPassword: "legacy-developer-password-1234",
+  };
+  const at = now + 60_000_000;
+  const status = await staffSessionResponse(
+    request("/api/staff-session"),
+    config,
+    at,
+  );
+  expect(await status.json()).toMatchObject({
+    configured: true,
+    legacyRoles: ["teacher", "developer"],
+    setupAvailable: false,
+  });
+  const login = await staffSessionResponse(
+    request("/api/staff-session", {
+      role: "developer",
+      password: config.developerPassword,
+      returnTo: "/roadmap.html",
+    }),
+    config,
+    at,
+  );
+  expect(login.status).toBe(200);
+  expect(await login.json()).toMatchObject({
+    role: "developer",
+    isOwner: false,
+    redirectTo: "/roadmap.html",
+  });
+  const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
+  expect(cookie).not.toContain(config.developerPassword);
+  expect(login.headers.get("set-cookie")).toContain("HttpOnly");
+  expect(
+    await protectStaffRequest(
+      request("/roadmap.html", undefined, cookie),
+      config,
+      at,
+    ),
+  ).toBeNull();
+  expect(
+    (
+      await staffAccountsResponse(
+        request("/api/staff-accounts", undefined, cookie),
+        config,
+        at,
+      )
+    ).status,
+  ).toBe(403);
+  const teacher = await staffSessionResponse(
+    request("/api/staff-session", {
+      role: "teacher",
+      password: config.teacherPassword,
+    }),
+    config,
+    at,
+  );
+  const teacherCookie = teacher.headers.get("set-cookie")!.split(";")[0]!;
+  expect(
+    (
+      await protectStaffRequest(
+        request("/roadmap.html", undefined, teacherCookie),
+        config,
+        at,
+      )
+    )?.status,
+  ).toBe(307);
+  const token = cookie.slice(cookie.indexOf("=") + 1);
+  expect(await readStaffSession(token + "x", config, at)).toBeNull();
+  expect(
+    await readStaffSession(
+      token,
+      { ...config, developerPassword: "rotated-private-password-1234" },
+      at,
+    ),
+  ).toBeNull();
+  const oldPayload = Buffer.from(
+    JSON.stringify({
+      role: "developer",
+      expires: at + 3600_000,
+      nonce: "old-deployed-format",
+    }),
+  ).toString("base64url");
+  const oldSignature = createHmac("sha256", secret)
+    .update(`developer\0${config.developerPassword}\0${oldPayload}`)
+    .digest("base64url");
+  expect(
+    (await readStaffSession(`${oldPayload}.${oldSignature}`, config, at))?.role,
+  ).toBe("developer");
+  expect(
+    await readStaffSession(
+      `${oldPayload}.${oldSignature}`,
+      config,
+      at + 3600_000,
+    ),
+  ).toBeNull();
+});
+
+test("an account document always disables legacy passwords and legacy sessions", async () => {
+  const memory = memoryStore();
+  const config: StaffConfig & { developerPassword: string } = {
+    sessionSecret: secret,
+    store: memory.store,
+    developerPassword: "legacy-developer-password-1234",
+  };
+  const at = now + 70_000_000;
+  const legacy = await staffSessionResponse(
+    request("/api/staff-session", {
+      role: "developer",
+      password: config.developerPassword,
+    }),
+    config,
+    at,
+  );
+  expect(legacy.status).toBe(200);
+  const cookie = legacy.headers.get("set-cookie")!.split(";")[0]!;
+  const owner = await createStaffAccount(
+    { email: "owner@example.test", password, role: "developer", isOwner: true },
+    at,
+  );
+  await memory.store.write({ schemaVersion: 1, accounts: [owner] }, null);
+  expect(
+    (
+      await staffSessionResponse(
+        request("/api/staff-session", {
+          role: "developer",
+          password: config.developerPassword,
+        }),
+        config,
+        at,
+      )
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await protectStaffRequest(
+        request("/roadmap.html", undefined, cookie),
+        config,
+        at,
+      )
+    )?.status,
+  ).toBe(307);
+  const status = await staffSessionResponse(
+    request("/api/staff-session"),
+    config,
+    at,
+  );
+  expect((await status.json()).legacyRoles).toBeUndefined();
+  const login = await staffSessionResponse(
+    request("/api/staff-session", { email: owner.email, password }),
+    config,
+    at,
+  );
+  expect(login.status).toBe(200);
+});
+
+test("legacy credentials never bypass an account-store outage", async () => {
+  const config: StaffConfig & { developerPassword: string } = {
+    sessionSecret: secret,
+    developerPassword: "legacy-developer-password-1234",
+    store: {
+      read: async () => {
+        throw new Error("offline");
+      },
+      write: async () => {
+        throw new Error("offline");
+      },
+    },
+  };
+  expect(
+    (
+      await staffSessionResponse(
+        request("/api/staff-session"),
+        config,
+        now + 80_000_000,
+      )
+    ).status,
+  ).toBe(503);
+  expect(
+    (
+      await staffSessionResponse(
+        request("/api/staff-session", {
+          role: "developer",
+          password: config.developerPassword,
+        }),
+        config,
+        now + 80_000_000,
+      )
+    ).status,
+  ).toBe(503);
+  expect(
+    (
+      await staffSessionResponse(
+        request("/api/staff-session"),
+        { sessionSecret: secret, developerPassword: config.developerPassword },
+        now + 80_000_000,
+      )
+    ).status,
+  ).toBe(503);
+});
 test("signed account sessions reject tampering, expiry, rotation and disabled accounts", async () => {
   const { owner, teacher, config, memory } = await fixture();
   const token = createStaffSession(teacher, config, now);

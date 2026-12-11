@@ -23,6 +23,8 @@ export interface StaffConfig {
   sessionSecret?: string;
   setupSecret?: string;
   store?: StaffAccountStore;
+  teacherPassword?: string;
+  developerPassword?: string;
 }
 export interface StaffSession {
   id: string;
@@ -55,10 +57,16 @@ function publicOrigin(request: Request): string {
     ? new URL(`${protocol}//${host}`).origin
     : url.origin;
 }
-/** فقط متغیرهای خصوصی سرور خوانده می‌شوند؛ رمزهای قدیمیِ مشترک هیچ مسیر ورود جایگزینی ندارند. */
+/** Existing private role credentials remain usable only before an account document exists. */
 export function staffConfigFromEnvironment(): StaffConfig {
   const token = process.env.BLOB_READ_WRITE_TOKEN;
   return {
+    ...(process.env.LANGUAGE_TEACHER_PASSWORD
+      ? { teacherPassword: process.env.LANGUAGE_TEACHER_PASSWORD }
+      : {}),
+    ...(process.env.LANGUAGE_DEVELOPER_PASSWORD
+      ? { developerPassword: process.env.LANGUAGE_DEVELOPER_PASSWORD }
+      : {}),
     ...(process.env.LANGUAGE_STAFF_SESSION_SECRET
       ? { sessionSecret: process.env.LANGUAGE_STAFF_SESSION_SECRET }
       : {}),
@@ -88,21 +96,53 @@ function signature(payload: string, config: StaffConfig): string | null {
         .digest("base64url")
     : null;
 }
+function legacyPassword(role: StaffRole, config: StaffConfig): string | null {
+  const password =
+    role === "teacher" ? config.teacherPassword : config.developerPassword;
+  return password &&
+    password.length >= 12 &&
+    config.sessionSecret &&
+    config.sessionSecret.length >= 32
+    ? password
+    : null;
+}
+function legacyRoles(config: StaffConfig): StaffRole[] {
+  return (["teacher", "developer"] as const).filter(
+    (role) => legacyPassword(role, config) !== null,
+  );
+}
+// Matches the deployed role-cookie format. Rotating either credential revokes it.
+function legacySignature(
+  payload: string,
+  role: StaffRole,
+  config: StaffConfig,
+): string | null {
+  const password = legacyPassword(role, config);
+  return password && config.sessionSecret
+    ? createHmac("sha256", config.sessionSecret)
+        .update(`${role}\0${password}\0${payload}`)
+        .digest("base64url")
+    : null;
+}
 /** حساب و نسخهٔ امنیتی وارد کوکی امضاشده می‌شوند؛ ایمیل، رمز و هش رمز داخل کوکی نیستند. */
 export function createStaffSession(
-  account: StaffAccount,
+  account: StaffAccount | StaffRole,
   config: StaffConfig,
   now = Date.now(),
 ): string {
   const payload = Buffer.from(
     JSON.stringify({
-      id: account.id,
-      version: account.version,
+      ...(typeof account === "string"
+        ? { role: account }
+        : { id: account.id, version: account.version }),
       expires: now + lifetime * 1000,
       nonce: randomBytes(16).toString("base64url"),
     }),
   ).toString("base64url");
-  const signed = signature(payload, config);
+  const signed =
+    typeof account === "string"
+      ? legacySignature(payload, account, config)
+      : signature(payload, config);
   if (!signed) throw new Error("staff_not_configured");
   return `${payload}.${signed}`;
 }
@@ -122,14 +162,32 @@ function sessionFromState(
   if (!value || value.length > 1024) return null;
   const [payload, signed, extra] = value.split(".");
   if (!payload || !signed || extra) return null;
-  const expected = signature(payload, config);
-  if (!expected || !equal(signed, expected)) return null;
   try {
     const data: unknown = JSON.parse(
       Buffer.from(payload, "base64url").toString("utf8"),
     );
     if (!data || typeof data !== "object") return null;
     const fields = data as Record<string, unknown>;
+    if (!state && (fields.role === "teacher" || fields.role === "developer")) {
+      const expected = legacySignature(payload, fields.role, config);
+      return expected &&
+        equal(signed, expected) &&
+        typeof fields.expires === "number" &&
+        Number.isFinite(fields.expires) &&
+        fields.expires > now &&
+        fields.expires <= now + lifetime * 1000
+        ? {
+            id: `legacy:${fields.role}`,
+            email: "",
+            role: fields.role,
+            isOwner: false,
+            version: 0,
+            expiresAt: fields.expires,
+          }
+        : null;
+    }
+    const expected = signature(payload, config);
+    if (!expected || !equal(signed, expected)) return null;
     if (
       typeof fields.id !== "string" ||
       !Number.isSafeInteger(fields.version) ||
@@ -379,6 +437,7 @@ export async function staffSessionResponse(
     return json({ error: "try_later" }, 429);
   try {
     const state = await loadState(config);
+    const availableLegacyRoles = state ? [] : legacyRoles(config);
     if (request.method === "GET") {
       const session = sessionFromState(
         sessionCookie(request),
@@ -391,12 +450,52 @@ export async function staffSessionResponse(
         email: session?.email ?? null,
         isOwner: session?.isOwner ?? false,
         expiresAt: session?.expiresAt ?? null,
-        configured: !!state,
+        configured: !!state || availableLegacyRoles.length > 0,
+        ...(availableLegacyRoles.length
+          ? { legacyRoles: availableLegacyRoles }
+          : {}),
         setupAvailable:
-          !state && !!config.setupSecret && config.setupSecret.length >= 32,
+          !state &&
+          !availableLegacyRoles.length &&
+          !!config.setupSecret &&
+          config.setupSecret.length >= 32,
       });
     }
     const data = await readBody(request);
+    if (!state && availableLegacyRoles.length) {
+      if (
+        (data.role !== "teacher" && data.role !== "developer") ||
+        typeof data.password !== "string" ||
+        data.password.length > 512
+      )
+        return json({ error: "invalid_request" }, 400);
+      const password = legacyPassword(data.role, config);
+      if (!password || !equal(data.password, password))
+        return json({ error: "invalid_credentials" }, 401);
+      let redirectTo = "/staff";
+      if (
+        typeof data.returnTo === "string" &&
+        data.returnTo.startsWith("/") &&
+        !data.returnTo.startsWith("//")
+      ) {
+        const target = new URL(data.returnTo, publicOrigin(request));
+        const roles = requiredStaffRoles(target.pathname);
+        if (
+          target.origin === publicOrigin(request) &&
+          roles?.includes(data.role) &&
+          !canonicalPath(target.pathname)?.startsWith(
+            "/staff/developer/accounts",
+          ) &&
+          canonicalPath(target.pathname) !== "/api/staff-accounts"
+        )
+          redirectTo = target.pathname + target.search;
+      }
+      return json(
+        { role: data.role, email: null, isOwner: false, redirectTo },
+        200,
+        `${cookieName}=${createStaffSession(data.role, config, now)}; Max-Age=${lifetime}; ${cookieAttributes(request)}`,
+      );
+    }
     if (
       typeof data.email !== "string" ||
       typeof data.password !== "string" ||

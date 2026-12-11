@@ -35,7 +35,9 @@ async function local(language) {
         ? "replacements/en/grammar.html"
         : path === "/grammatik"
           ? "replacements/de/grammatik.html"
-          : path.slice(1);
+          : path === "/practice"
+            ? `learning-core/practice-${language}.html`
+            : path.slice(1);
     const absolute = resolve(directory, file);
     if (
       !absolute.startsWith(directory + "/") &&
@@ -235,6 +237,54 @@ try {
         "در تنظیمات خاموش کرده‌ای",
       );
       assert.equal(requests.length, before);
+      const pack = JSON.parse(
+        await readFile(
+          resolve(
+            root,
+            app(language),
+            `learning-core/curriculum-${language}.json`,
+          ),
+          "utf8",
+        ),
+      );
+      const unit = pack.units.find((unit) =>
+        unit.tasks.some(
+          (task) =>
+            task.partition === "practice" &&
+            task.modality === "writing" &&
+            task.answerPolicy === "closed" &&
+            !task.constructionAssessment &&
+            task.rejectedAnswers?.length,
+        ),
+      );
+      const task = unit.tasks.find(
+        (task) =>
+          task.partition === "practice" &&
+          task.modality === "writing" &&
+          task.answerPolicy === "closed" &&
+          !task.constructionAssessment &&
+          task.rejectedAnswers?.length,
+      );
+      await page.goto(
+        `${base}/practice?${new URLSearchParams({ task: task.id, level: unit.level, topic: unit.title })}`,
+        { waitUntil: "domcontentloaded" },
+      );
+      await page
+        .locator("#practice-response")
+        .fill(task.rejectedAnswers[0].answer);
+      await page
+        .getByRole("button", { name: "ثبت و بررسی", exact: true })
+        .click();
+      await expect(
+        page.locator(".correction-feedback [data-correction-section]"),
+      ).toHaveCount(5);
+      await expect(page.locator(".correction-feedback")).toHaveAttribute(
+        "data-correction-verdict",
+        "needs_repair",
+      );
+      await expect(page.locator("#practice-response")).toHaveValue(
+        task.rejectedAnswers[0].answer,
+      );
       assert.deepEqual(errors, []);
       report.cases.push({
         language,
@@ -242,6 +292,8 @@ try {
         status: "passed",
         postCount: requests.length,
         preservedText: true,
+        independentPractice:
+          "known wrong response stays wrong with five-part feedback",
         pageErrors: errors,
       });
       await context.close();

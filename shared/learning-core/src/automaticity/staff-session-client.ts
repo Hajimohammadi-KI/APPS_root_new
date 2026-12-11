@@ -46,6 +46,7 @@ export function watchStaffSession(
     email: string | null;
     isOwner: boolean;
     setupAvailable: boolean;
+    legacyRoles?: readonly StaffRole[];
   }) => void,
   invalid: (reason: "logout" | "expired" | "unavailable") => void,
 ): () => void {
@@ -95,6 +96,12 @@ export function watchStaffSession(
           : {};
       const role =
         data.role === "teacher" || data.role === "developer" ? data.role : null;
+      const offeredLegacyRoles: unknown[] = Array.isArray(data.legacyRoles)
+        ? data.legacyRoles
+        : [];
+      const legacyRoles = (["teacher", "developer"] as const).filter(
+        (candidate) => offeredLegacyRoles.includes(candidate),
+      );
       if (controller.signal.aborted) return;
       if (role && !staffRoleAllowed(path, role)) {
         revoke("expired");
@@ -107,6 +114,7 @@ export function watchStaffSession(
         isOwner: role === "developer" && data.isOwner === true,
         setupAvailable:
           !role && data.configured !== true && data.setupAvailable === true,
+        ...(legacyRoles.length ? { legacyRoles } : {}),
       });
       clearTimeout(timer);
       if (role && typeof data.expiresAt === "number")

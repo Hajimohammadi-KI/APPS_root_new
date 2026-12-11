@@ -101,23 +101,33 @@ try {
             `${base}/staff${destination ? "?returnTo=" + encodeURIComponent(destination) : ""}`,
             { waitUntil: "domcontentloaded" },
           );
-          await page.getByLabel("نقش ورود", { exact: true }).selectOption(role);
+          await page.locator('select[name="role"]').selectOption(role);
           await page
-            .getByLabel("رمز ورود", { exact: true })
+            .getByLabel(language === "en" ? "Password" : "Passwort", {
+              exact: true,
+            })
             .fill(
               role === "teacher"
                 ? credentials.teacherPassword
                 : credentials.developerPassword,
             );
           await page
-            .getByRole("button", { name: "ورود به محیط حرفه‌ای", exact: true })
+            .getByRole("button", {
+              name: language === "en" ? "Sign in" : "Anmelden",
+              exact: true,
+            })
             .click();
           if (destination) {
             await expect(page).toHaveURL(`${base}${destination}`);
             await page.goto(`${base}/staff`, { waitUntil: "domcontentloaded" });
           }
           await expect(
-            page.getByRole("navigation", { name: "منوی محیط حرفه‌ای" }),
+            page.getByRole("navigation", {
+              name:
+                language === "en"
+                  ? "Staff workspace menu"
+                  : "Menü des geschützten Bereichs",
+            }),
           ).toBeVisible();
         }
         await login(
@@ -125,10 +135,16 @@ try {
           `/learning-core/content-review.html?unit=${language}.c.001&focus=cycle`,
         );
         await expect(
-          page.getByRole("heading", { name: "منوی معلم ناظر", exact: true }),
+          page.getByRole("heading", {
+            name: language === "en" ? "Teacher menu" : "Menü für Lehrkräfte",
+            exact: true,
+          }),
         ).toBeVisible();
         await expect(
-          page.getByRole("heading", { name: "منوی توسعه‌دهنده", exact: true }),
+          page.getByRole("heading", {
+            name: language === "en" ? "Developer menu" : "Entwicklungsmenü",
+            exact: true,
+          }),
         ).toHaveCount(0);
         const teacherResponse = await context.request.get(
           `${base}${teacherPath}`,
@@ -148,13 +164,18 @@ try {
           waitUntil: "domcontentloaded",
         });
         await expect(
-          page.getByText("روش ارزیابی و منشأ تمرین‌ها", { exact: true }),
+          page.getByText(
+            language === "en"
+              ? "Assessment method and exercise sources"
+              : "Bewertungsmethode und Herkunft der Übungen",
+            { exact: true },
+          ),
         ).toBeVisible();
         await expect(
           page.getByText(
             language === "en"
-              ? /Counts use the latest response/u
-              : /Die Zählung folgt/u,
+              ? /Progress counts use the latest response/u
+              : /Der Fortschrittsstand beruht/u,
           ),
         ).toBeVisible();
         const mirror = await context.newPage();
@@ -162,7 +183,12 @@ try {
           waitUntil: "domcontentloaded",
         });
         await expect(
-          mirror.getByRole("navigation", { name: "منوی محیط حرفه‌ای" }),
+          mirror.getByRole("navigation", {
+            name:
+              language === "en"
+                ? "Staff workspace menu"
+                : "Menü des geschützten Bereichs",
+          }),
         ).toBeVisible();
         const staticMirror = await context.newPage();
         await staticMirror.goto(`${base}/assessment-readiness.html`, {
@@ -170,7 +196,10 @@ try {
         });
         await page
           .getByRole("button", {
-            name: "خروج و پنهان‌کردن بخش حرفه‌ای",
+            name:
+              language === "en"
+                ? "Sign out and hide staff tools"
+                : "Abmelden und geschützten Bereich schließen",
             exact: true,
           })
           .click();
@@ -190,7 +219,10 @@ try {
 
         await login("developer");
         await expect(
-          page.getByRole("heading", { name: "منوی توسعه‌دهنده", exact: true }),
+          page.getByRole("heading", {
+            name: language === "en" ? "Developer menu" : "Entwicklungsmenü",
+            exact: true,
+          }),
         ).toBeVisible();
         const cookies = await context.cookies();
         const session = cookies.find(
@@ -202,7 +234,12 @@ try {
           waitUntil: "domcontentloaded",
         });
         await expect(
-          page.getByText("روش ارزیابی و منشأ تمرین‌ها", { exact: true }),
+          page.getByText(
+            language === "en"
+              ? "Assessment method and exercise sources"
+              : "Bewertungsmethode und Herkunft der Übungen",
+            { exact: true },
+          ),
         ).toBeVisible();
         assert.equal(
           (
@@ -214,7 +251,10 @@ try {
         );
         await page
           .getByRole("button", {
-            name: "خروج و پنهان‌کردن بخش حرفه‌ای",
+            name:
+              language === "en"
+                ? "Sign out and hide staff tools"
+                : "Abmelden und geschützten Bereich schließen",
             exact: true,
           })
           .click();

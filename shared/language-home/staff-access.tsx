@@ -25,6 +25,7 @@ type Access = {
   email: string | null;
   isOwner: boolean;
   setupAvailable: boolean;
+  legacyRoles: readonly StaffRole[];
 };
 type StaffContext = Access & { language: Language };
 const emptyAccess: Access = {
@@ -35,6 +36,7 @@ const emptyAccess: Access = {
   email: null,
   isOwner: false,
   setupAvailable: false,
+  legacyRoles: [],
 };
 const Context = createContext<StaffContext>({ ...emptyAccess, language: "en" });
 
@@ -85,6 +87,7 @@ export function StaffAccessProvider({
           email: data.email,
           isOwner: data.isOwner,
           setupAvailable: data.setupAvailable,
+          legacyRoles: data.legacyRoles ?? [],
         });
       },
       (reason) => {
@@ -172,13 +175,18 @@ export function LearnerOnly({ children }: { children: ReactNode }) {
 
 /**
  * ورودی زبان اپ است؛ خروجی ورود ایمیل/رمز، راه‌اندازی نخستین مالک یا منوی نقش تأییدشده است.
- * فرم نقش را انتخاب نمی‌کند؛ سرور نقش و مالکیت حسابِ ایمیل را تعیین می‌کند.
+ * حساب ایمیلی از سند سرور تعیین می‌شود؛ پیش از راه‌اندازی حساب‌ها، ورود قبلی نقش/رمز حفظ می‌شود.
  * رمز فقط در state موقت و بدنهٔ درخواست هم‌مبدأ استفاده می‌شود؛ در URL یا ذخیرهٔ مرورگر نوشته نمی‌شود.
  */
 export function StaffPortal({ language }: { language: Language }) {
   const access = useStaffAccess();
   const t = (en: string, de: string) => (language === "en" ? en : de);
   const [email, setEmail] = useState("");
+  const [legacyRole, setLegacyRole] = useState<StaffRole>("teacher");
+  const legacy = access.legacyRoles.length > 0;
+  const selectedRole = access.legacyRoles.includes(legacyRole)
+    ? legacyRole
+    : (access.legacyRoles[0] ?? "teacher");
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -193,7 +201,7 @@ export function StaffPortal({ language }: { language: Language }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email,
+          ...(legacy ? { role: selectedRole } : { email }),
           password,
           returnTo: new URLSearchParams(location.search).get("returnTo"),
         }),
@@ -210,10 +218,15 @@ export function StaffPortal({ language }: { language: Language }) {
                   "Sign-in is not available yet. Contact the site owner.",
                   "Die Anmeldung ist noch nicht verfügbar. Wende dich an den Betreiber.",
                 )
-              : t(
-                  "The email address or password is incorrect.",
-                  "E-Mail-Adresse oder Passwort ist nicht korrekt.",
-                ),
+              : legacy
+                ? t(
+                    "The role or password is incorrect.",
+                    "Rolle oder Passwort ist nicht korrekt.",
+                  )
+                : t(
+                    "The email address or password is incorrect.",
+                    "E-Mail-Adresse oder Passwort ist nicht korrekt.",
+                  ),
         );
         return;
       }
@@ -270,27 +283,53 @@ export function StaffPortal({ language }: { language: Language }) {
       ) : !access.active ? (
         <>
           <p>
-            {t(
-              "The site owner creates accounts and provides the email address and initial password. There is no public registration.",
-              "Der Betreiber legt Konten an und vergibt E-Mail-Adresse und erstes Passwort. Eine öffentliche Registrierung gibt es nicht.",
-            )}
+            {legacy
+              ? t(
+                  "Use your existing teacher or developer password.",
+                  "Verwende dein bisheriges Passwort für Lehrkräfte oder Entwicklung.",
+                )
+              : t(
+                  "The site owner creates accounts and provides the email address and initial password. There is no public registration.",
+                  "Der Betreiber legt Konten an und vergibt E-Mail-Adresse und erstes Passwort. Eine öffentliche Registrierung gibt es nicht.",
+                )}
           </p>
           <form
             onSubmit={(event) => void login(event)}
             style={{ display: "grid", gap: 16, maxWidth: 440 }}
           >
-            <label>
-              {t("Email address", "E-Mail-Adresse")}
-              <input
-                type="email"
-                name="email"
-                autoComplete="username"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-                maxLength={254}
-              />
-            </label>
+            {legacy ? (
+              <label>
+                {t("Role", "Rolle")}
+                <select
+                  name="role"
+                  value={selectedRole}
+                  onChange={(event) =>
+                    setLegacyRole(event.target.value as StaffRole)
+                  }
+                >
+                  {access.legacyRoles.map((role) => (
+                    <option key={role} value={role}>
+                      {role === "teacher"
+                        ? t("Teacher", "Lehrkraft")
+                        : t("Developer", "Entwicklung")}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <label>
+                {t("Email address", "E-Mail-Adresse")}
+                <input
+                  type="email"
+                  name="email"
+                  autoComplete="username"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                  maxLength={254}
+                />
+              </label>
+            )}
             <label>
               {t("Password", "Passwort")}
               <input
@@ -322,7 +361,11 @@ export function StaffPortal({ language }: { language: Language }) {
       ) : (
         <>
           <p>
-            {t("Signed in as", "Angemeldet als")} {access.email}
+            {t("Signed in as", "Angemeldet als")}{" "}
+            {access.email ||
+              (access.role === "developer"
+                ? t("Developer", "Entwicklung")
+                : t("Teacher", "Lehrkraft"))}
           </p>
           <section>
             <h2>{t("Teacher menu", "Menü für Lehrkräfte")}</h2>

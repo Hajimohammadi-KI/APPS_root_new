@@ -129,3 +129,30 @@ test("verified server metadata determines account ownership and first setup avai
     setupAvailable: true,
   });
 });
+
+test("the server's legacy roles reach the login form without granting ownership", async () => {
+  setup({ role: null });
+  put("fetch", async () =>
+    Response.json({
+      role: null,
+      configured: true,
+      setupAvailable: true,
+      legacyRoles: ["developer", "teacher", "owner"],
+      isOwner: true,
+    }),
+  );
+  const values: unknown[] = [];
+  stop = watchStaffSession(
+    "/staff",
+    (data) => values.push(data),
+    () => {},
+  );
+  await settle();
+  expect(values[0]).toMatchObject({
+    role: null,
+    configured: true,
+    setupAvailable: false,
+    legacyRoles: ["teacher", "developer"],
+    isOwner: false,
+  });
+});

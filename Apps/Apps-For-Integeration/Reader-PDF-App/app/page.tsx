@@ -10,6 +10,7 @@ import PdfDocument, {
 import ReadingRuler from "./components/ReadingRuler";
 import { sanitizePdfReaderStateStore, type PdfReaderState } from "../lib/pdf-reader-state";
 import { flashcardsToCsv, pdfToExcel, pdfToImages, pdfToWord } from "../lib/document-converters";
+import { trustedReaderOrigins } from "../lib/reader-embedding";
 
 type Tab = "ai" | "translate" | "notes";
 type Tone = PdfMarkVisual["tone"];
@@ -58,6 +59,15 @@ const MAX_PDF_BYTES = 200 * 1024 * 1024;
 const MARK_STORE = "research-pdf-studio:marks:v2";
 const READER_STATE_STORE = "research-pdf-studio:reader-state:v1";
 const READING_RULER_STORE = "research-pdf-studio:reading-ruler:v1";
+
+function readerHostOrigins() {
+  return trustedReaderOrigins(window.location.origin, process.env.NEXT_PUBLIC_READER_EMBED_ORIGINS);
+}
+
+function postToReaderHost(message: unknown) {
+  if (window.parent === window) return;
+  for (const origin of readerHostOrigins()) window.parent.postMessage(message, origin);
+}
 
 function safeReturnUrl(value: string | null) {
   if (!value) return "";
@@ -174,6 +184,8 @@ export default function Home() {
   const [question, setQuestion] = useState("Erkläre diesen Abschnitt einfach und wissenschaftlich.");
   const [answer, setAnswer] = useState("");
   const [translation, setTranslation] = useState("");
+  const [answerError, setAnswerError] = useState("");
+  const [translationError, setTranslationError] = useState("");
   const [note, setNote] = useState("");
   const [editingMarkId, setEditingMarkId] = useState<string | null>(null);
   const [editingComment, setEditingComment] = useState("");
@@ -198,6 +210,7 @@ export default function Home() {
   const [driveToken, setDriveToken] = useState("");
   const [driveFiles, setDriveFiles] = useState<DriveFile[]>([]);
   const [targetLanguage, setTargetLanguage] = useState("DE");
+  const [sourceLanguage, setSourceLanguage] = useState("AUTO");
   const [toast, setToast] = useState("");
   const [pdfError, setPdfError] = useState("");
   const [connections, setConnections] = useState({ drive: false, calendar: false, openai: false, deepl: false });
@@ -273,6 +286,7 @@ export default function Home() {
 
   useEffect(() => {
     const receive = (event: MessageEvent) => {
+      if (window.parent === window || event.source !== window.parent || !readerHostOrigins().includes(event.origin)) return;
       if (!event.data || typeof event.data !== "object") return;
       if (event.data.type === "research-pdf-studio:set-selection" && typeof event.data.payload === "string") {
         setSelectedText(event.data.payload);
@@ -302,7 +316,7 @@ export default function Home() {
     const store = readMarkStore();
     store[documentId] = marks;
     localStorage.setItem(MARK_STORE, JSON.stringify(store));
-    window.parent?.postMessage({ type: "research-pdf-studio:marks", payload: marks }, "*");
+    postToReaderHost({ type: "research-pdf-studio:marks", payload: marks });
   }, [documentId, marks, storageReady]);
 
   useEffect(() => {
@@ -563,7 +577,11 @@ export default function Home() {
   const askAi = async (mode: "explain" | "translate" | "test" = "explain", customQuestion?: string) => {
     if (mode !== "test" && !selectedText.trim()) return showToast("Kein Text ausgewählt.");
     setBusy(true);
-    if (mode !== "translate") setAnswer("");
+    if (mode === "translate") {
+      setTranslationError("");
+    } else if (mode !== "test") {
+      setAnswerError("");
+    }
     try {
       const response = await fetch("/api/ai", {
         method: "POST",
@@ -576,6 +594,8 @@ export default function Home() {
       });
       const data = (await response.json()) as { answer?: string; message?: string };
       if (!response.ok) throw new Error(data.message);
+      if (typeof data.answer !== "string" || !data.answer.trim()) throw new Error("Die KI hat keine Textantwort zurückgegeben.");
+      if (mode === "test" && data.answer.trim().toUpperCase() !== "OK") throw new Error("Die KI-Verbindung lieferte keine gültige Testantwort.");
       setConnections((value) => ({ ...value, openai: true }));
       if (mode === "translate") setTranslation(data.answer || "");
       else if (mode !== "test") setAnswer(data.answer || "");
@@ -583,8 +603,8 @@ export default function Home() {
     } catch (error) {
       setConnections((value) => ({ ...value, openai: false }));
       const message = error instanceof Error ? error.message : "Die KI-Antwort konnte nicht geladen werden.";
-      if (mode === "translate") setTranslation(message);
-      else if (mode !== "test") setAnswer(message);
+      if (mode === "translate") setTranslationError(message);
+      else if (mode !== "test") setAnswerError(message);
       else showToast(message);
     } finally {
       setBusy(false);
@@ -594,22 +614,25 @@ export default function Home() {
   const translateText = async (test = false) => {
     if (!test && !selectedText.trim()) return showToast("Kein Text ausgewählt.");
     setBusy(true);
-    if (!test) setTranslation("");
+    if (!test) {
+      setTranslationError("");
+    }
     try {
       const response = await fetch("/api/translate", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: test ? undefined : selectedText, target: targetLanguage, mode: test ? "test" : "translate" }),
+        body: JSON.stringify({ text: test ? undefined : selectedText, source: sourceLanguage === "AUTO" ? undefined : sourceLanguage, target: targetLanguage, mode: test ? "test" : "translate" }),
       });
       const data = (await response.json()) as { translation?: string; message?: string };
       if (!response.ok) throw new Error(data.message);
+      if (!test && (typeof data.translation !== "string" || !data.translation.trim())) throw new Error("Es wurde keine Übersetzung zurückgegeben.");
       setConnections((value) => ({ ...value, deepl: true }));
       if (test) showToast("DeepL-Verbindung erfolgreich getestet");
       else setTranslation(data.translation || "");
     } catch (error) {
       setConnections((value) => ({ ...value, deepl: false }));
       const message = error instanceof Error ? error.message : "Übersetzung nicht verfügbar.";
-      if (test) showToast(message); else setTranslation(message);
+      if (test) showToast(message); else setTranslationError(message);
     } finally {
       setBusy(false);
     }
@@ -950,7 +973,7 @@ export default function Home() {
     } else {
       closeSelectionMenu();
     }
-    window.parent?.postMessage({ type: "research-pdf-studio:selection", payload: selection }, "*");
+    postToReaderHost({ type: "research-pdf-studio:selection", payload: selection });
   };
 
   const markFromSelectionMenu = (selectedTone: Tone) => {
@@ -1104,13 +1127,13 @@ export default function Home() {
 
         <section className="reader-area">
           <div className="reader-toolbar">
-            <button onClick={() => goToPage(currentPage - 1)} disabled={!pdfBytes || currentPage <= 1}>‹</button>
+            <button aria-label="Vorherige Seite" onClick={() => goToPage(currentPage - 1)} disabled={!pdfBytes || currentPage <= 1}>‹</button>
             <span className="page-chip">Seite <b>{currentPage}</b> von {pageCount}</span>
-            <button onClick={() => goToPage(currentPage + 1)} disabled={!pdfBytes || currentPage >= pageCount}>›</button>
+            <button aria-label="Nächste Seite" onClick={() => goToPage(currentPage + 1)} disabled={!pdfBytes || currentPage >= pageCount}>›</button>
             <span className="separator" />
-            <button onClick={() => setZoom((value) => Math.max(0.65, value - 0.1))}>−</button>
+            <button aria-label="Verkleinern" onClick={() => setZoom((value) => Math.max(0.65, value - 0.1))}>−</button>
             <span className="page-chip">{Math.round(zoom * 100)}%</span>
-            <button onClick={() => setZoom((value) => Math.min(1.8, value + 0.1))}>＋</button>
+            <button aria-label="Vergrößern" onClick={() => setZoom((value) => Math.min(1.8, value + 0.1))}>＋</button>
             <span className="toolbar-spacer" />
             <label className="upload-button">Datei öffnen<input ref={recoveryFileInputRef} type="file" accept="application/pdf,.pdf" onChange={(event) => void importLocalPdf(event.target.files?.[0])} /></label>
             <button onClick={() => setSettingsOpen(true)}>Drive</button>
@@ -1202,6 +1225,7 @@ export default function Home() {
                   <span>Öffne eine lokale PDF oder importiere eine Datei aus Google Drive. Danach kannst du echten PDF-Text auswählen, markieren, übersetzen und exportieren.</span>
                   <label className="primary upload-button">PDF auswählen<input type="file" accept="application/pdf,.pdf" onChange={(event) => void importLocalPdf(event.target.files?.[0])} /></label>
                 </div>
+                <p className="journal">Beispielansicht · Noch keine PDF geöffnet</p>
                 <p className="journal">MIS Quarterly · Research Essay</p>
                 <h1>Design Science in Information Systems Research</h1>
                 <div className="authors"><span>Alan R. Hevner</span><span>Salvatore T. March</span><span>Jinsoo Park</span><span>Sudha Ram</span></div>
@@ -1231,22 +1255,24 @@ export default function Home() {
             </div>
 
             {tab === "ai" && <div className="panel-content">
-              <label>Ausgewählter Text</label>
-              <textarea className="selected-input" value={selectedText} onChange={(event) => { setSelectedText(event.target.value); setSelectedAnchor(undefined); setSelectedMarkId(null); }} placeholder="Markiere Text im PDF …" />
+              <label htmlFor="ai-selected-text">Ausgewählter Text</label>
+              <textarea id="ai-selected-text" className="selected-input" value={selectedText} onChange={(event) => { setSelectedText(event.target.value); setSelectedAnchor(undefined); setSelectedMarkId(null); }} placeholder="Markiere Text im PDF …" />
               <div className="selection-actions"><button onClick={() => { setSelectedText(""); setSelectedAnchor(undefined); setSelectedMarkId(null); }}>Auswahl löschen</button><button onClick={() => navigator.clipboard.writeText(selectedText)}>Kopieren</button></div>
-              <label>Meine Frage</label>
-              <textarea value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Was möchtest du wissen?" />
+              <label htmlFor="ai-question">Meine Frage</label>
+              <textarea id="ai-question" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Was möchtest du wissen?" />
               <div className="prompt-chips">{["Einfach", "Wissenschaftlich", "Zusammenfassen", "Beispiel", "Forschungsbezug"].map((label) => <button key={label} onClick={() => setQuestion(`${label}: ${question}`)}>{label}</button>)}</div>
               <button className="primary" disabled={busy} onClick={() => void askAi()}>{busy ? "Wird verarbeitet …" : "✦ Erklären"}</button>
-              {answer && <div className="result-card"><strong>KI-Antwort</strong><p>{answer}</p><div><button onClick={() => navigator.clipboard.writeText(answer)}>Kopieren</button><button onClick={() => setMarks((items) => [{ id: crypto.randomUUID(), text: selectedText, page: selectedPage, tone, type: markType, anchor: selectedAnchor, note: answer, createdAt: new Date().toISOString() }, ...items])}>Speichern</button></div></div>}
+              {answerError && <p className="provider-error" role="alert">{answerError}</p>}
+              {answer && <div className="result-card"><strong>{busy || answerError ? "Vorherige KI-Antwort" : "KI-Antwort"}</strong><p>{answer}</p><div><button onClick={() => navigator.clipboard.writeText(answer)}>Kopieren</button><button disabled={busy || Boolean(answerError)} onClick={() => setMarks((items) => [{ id: crypto.randomUUID(), text: selectedText, page: selectedPage, tone, type: markType, anchor: selectedAnchor, note: answer, createdAt: new Date().toISOString() }, ...items])}>Speichern</button></div></div>}
             </div>}
 
             {tab === "translate" && <div className="panel-content">
-              <div className="language-row"><select aria-label="Ausgangssprache"><option>Automatisch erkennen</option><option>Englisch</option><option>Deutsch</option><option>Persisch</option></select><span>→</span><select value={targetLanguage} onChange={(event) => setTargetLanguage(event.target.value)} aria-label="Zielsprache">{Object.entries(targetLanguages).map(([code, label]) => <option value={code} key={code}>{label}</option>)}</select></div>
-              <label>Originaltext</label><textarea value={selectedText} onChange={(event) => { setSelectedText(event.target.value); setSelectedAnchor(undefined); }} />
+              <div className="language-row"><select aria-label="Ausgangssprache" value={sourceLanguage} onChange={(event) => setSourceLanguage(event.target.value)}><option value="AUTO">Automatisch erkennen</option><option value="EN">Englisch</option><option value="DE">Deutsch</option><option value="FA">Persisch</option></select><span>→</span><select value={targetLanguage} onChange={(event) => setTargetLanguage(event.target.value)} aria-label="Zielsprache">{Object.entries(targetLanguages).map(([code, label]) => <option value={code} key={code}>{label}</option>)}</select></div>
+              <label htmlFor="translation-source">Originaltext</label><textarea id="translation-source" value={selectedText} onChange={(event) => { setSelectedText(event.target.value); setSelectedAnchor(undefined); }} />
               <button className="primary" disabled={busy} onClick={() => void translateText()}>{busy ? "Wird übersetzt …" : "Mit DeepL übersetzen"}</button>
-              <button className="secondary" disabled={busy} onClick={() => void askAi("translate", `Übersetze den Text in ${targetLanguages[targetLanguage] || targetLanguage}.`)}>Mit KI übersetzen</button>
-              {translation && <div className="result-card"><strong>Übersetzung</strong><p>{translation}</p><div><button onClick={() => navigator.clipboard.writeText(translation)}>Kopieren</button><button onClick={() => setMarks((items) => [{ id: crypto.randomUUID(), text: selectedText, page: selectedPage, tone, type: markType, anchor: selectedAnchor, translation, createdAt: new Date().toISOString() }, ...items])}>Mit Markierung speichern</button></div></div>}
+              <button className="secondary" disabled={busy} onClick={() => void askAi("translate", `Übersetze den Text${sourceLanguage === "AUTO" ? "" : ` aus ${targetLanguages[sourceLanguage] || sourceLanguage}`} in ${targetLanguages[targetLanguage] || targetLanguage}.`)}>Mit KI übersetzen</button>
+              {translationError && <p className="provider-error" role="alert">{translationError}</p>}
+              {translation && <div className="result-card"><strong>{busy || translationError ? "Vorherige Übersetzung" : "Übersetzung"}</strong><p>{translation}</p><div><button onClick={() => navigator.clipboard.writeText(translation)}>Kopieren</button><button disabled={busy || Boolean(translationError)} onClick={() => setMarks((items) => [{ id: crypto.randomUUID(), text: selectedText, page: selectedPage, tone, type: markType, anchor: selectedAnchor, translation, createdAt: new Date().toISOString() }, ...items])}>Mit Markierung speichern</button></div></div>}
               <p className="helper">Wenn DeepL eine Sprache oder dein Kontingent nicht akzeptiert, kannst du dieselbe Auswahl mit KI übersetzen.</p>
             </div>}
 
@@ -1317,7 +1343,7 @@ export default function Home() {
             <p className="full-row conversion-note">Word und Excel enthalten den auswählbaren PDF-Text. Bilder werden mit hoher Auflösung pro Seite exportiert. Flashcards werden aus Markierungen oder dem aktuell ausgewählten Text erzeugt.</p>
           </div>
 
-          <div className="embed-box"><strong>In andere Apps integrieren</strong><p>Der Code ist vollständig editierbar. Auswahl und Markierungen werden zusätzlich über <code>window.postMessage</code> bereitgestellt.</p><textarea className="code-editor" value={embedCode} onChange={(event) => setEmbedCode(event.target.value)} spellCheck={false} aria-label="Editierbarer Embed-Code" /><div className="embed-actions"><button onClick={() => navigator.clipboard.writeText(embedCode)}>Code kopieren</button></div></div>
+          <div className="embed-box"><strong>In andere Apps integrieren</strong><p>Auswahl und Markierungen werden nur mit freigegebenen Websites ausgetauscht.</p><textarea className="code-editor" value={embedCode} onChange={(event) => setEmbedCode(event.target.value)} spellCheck={false} aria-label="Editierbarer Embed-Code" /><div className="embed-actions"><button onClick={() => navigator.clipboard.writeText(embedCode)}>Code kopieren</button></div></div>
         </section>
       </div>}
 

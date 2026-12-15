@@ -12,16 +12,36 @@ async function safeJson(response: Response) {
   try { return await response.json() as Record<string, unknown>; } catch { return {}; }
 }
 
+function outputText(data: Record<string, unknown>) {
+  if (typeof data.output_text === "string") return data.output_text;
+  if (!Array.isArray(data.output)) return "";
+  return data.output.flatMap((item: unknown) => {
+    if (!item || typeof item !== "object") return [];
+    const message = item as Record<string, unknown>;
+    if (message.type !== "message" || !Array.isArray(message.content)) return [];
+    return message.content.flatMap((part: unknown) => {
+      if (!part || typeof part !== "object") return [];
+      const content = part as Record<string, unknown>;
+      return content.type === "output_text" && typeof content.text === "string" ? [content.text] : [];
+    });
+  }).join("");
+}
+
 export async function testOpenAI(config: OpenAIConfig): Promise<TestResult> {
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: config.model, input: "Reply with OK.", max_output_tokens: 16, store: false }),
+      body: JSON.stringify({ model: config.model, input: "Reply with OK.", max_output_tokens: 256, store: false }),
       signal: AbortSignal.timeout(15000),
     });
     const data = await safeJson(response);
-    if (response.ok) return { ok: true, state: "connected", message: "OpenAI hat erfolgreich geantwortet.", metadata: { model: String(data.model || config.model) } };
+    if (response.ok) {
+      if (data.status !== "completed" || !/^OK[.!]?$/i.test(outputText(data).trim())) {
+        return { ok: false, state: "error", message: "Der OpenAI-Test wurde nicht vollständig beantwortet. Bitte erneut versuchen." };
+      }
+      return { ok: true, state: "connected", message: "OpenAI hat erfolgreich geantwortet.", metadata: { model: String(data.model || config.model) } };
+    }
     if (response.status === 401) return { ok: false, state: "error", message: "Der OpenAI API-Schlüssel ist ungültig oder wurde widerrufen." };
     if (response.status === 429) return { ok: false, state: "quota_exhausted", message: "OpenAI meldet ein Limit- oder Guthabenproblem. Bitte API-Konto und Abrechnung prüfen." };
     if (response.status === 404 || response.status === 400) return { ok: false, state: "error", message: `Das Modell „${config.model}“ ist für diesen API-Schlüssel nicht verfügbar oder falsch geschrieben.` };

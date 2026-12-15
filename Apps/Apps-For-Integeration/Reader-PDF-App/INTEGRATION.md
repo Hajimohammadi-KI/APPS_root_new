@@ -5,7 +5,7 @@
 ```html
 <iframe
   id="research-pdf-studio"
-  src="https://research-pdf-studio.education-hajimohamm.chatgpt.site?embed=1"
+  src="https://research-pdf-studio.vercel.app/?embed=1"
   width="100%"
   height="900"
   allow="clipboard-write"
@@ -21,19 +21,19 @@ const frame = document.querySelector("#research-pdf-studio");
 frame.contentWindow.postMessage({
   type: "research-pdf-studio:set-selection",
   payload: "The selected article excerpt"
-}, "https://research-pdf-studio.education-hajimohamm.chatgpt.site");
+}, "https://research-pdf-studio.vercel.app");
 
 frame.contentWindow.postMessage({
   type: "research-pdf-studio:open-drive-file",
   payload: "https://drive.google.com/file/d/FILE_ID/view"
-}, "https://research-pdf-studio.education-hajimohamm.chatgpt.site");
+}, "https://research-pdf-studio.vercel.app");
 ```
 
 ## Receive selection and annotation events
 
 ```js
 window.addEventListener("message", (event) => {
-  if (event.origin !== "https://research-pdf-studio.education-hajimohamm.chatgpt.site") return;
+  if (event.origin !== "https://research-pdf-studio.vercel.app") return;
 
   if (event.data?.type === "research-pdf-studio:selection") {
     console.log("Selected PDF text", event.data.payload);
@@ -46,6 +46,15 @@ window.addEventListener("message", (event) => {
 ```
 
 Never use `"*"` as the target origin in a production host. API keys are not included in annotation JSON exports.
+
+The reader exchanges messages only with its direct parent when that parent's
+origin is trusted. The reader's own origin and the canonical English and German
+language-app origins are trusted by default. To allow another host, set
+`NEXT_PUBLIC_READER_EMBED_ORIGINS` at build time to a comma-separated list of
+exact origins, such as `https://learning.example,http://localhost:3202`, then
+rebuild the reader. Paths, credentials, query strings, and wildcards are not
+accepted. Without this configuration an external iframe can still display the
+reader, but it cannot send selections or receive annotations.
 
 ## Google Drive
 

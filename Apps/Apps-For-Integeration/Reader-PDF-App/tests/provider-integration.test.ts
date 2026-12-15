@@ -1,5 +1,8 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { POST as askAI } from "../app/api/ai/route";
+import { POST as translate } from "../app/api/translate/route";
+import { trustedReaderOrigins } from "../lib/reader-embedding";
 
 function source(path: string) {
   return readFileSync(new URL(path, import.meta.url), "utf8");
@@ -26,5 +29,217 @@ describe("shared provider integration", () => {
     expect(aiRoute).toContain("/api/ai");
     expect(translateRoute).toContain("/api/translate");
     expect(statusRoute).toContain("/api/status");
+  });
+});
+
+describe("provider request boundaries", () => {
+  test("accepts only exact explicitly trusted iframe-host origins", () => {
+    const origins = trustedReaderOrigins("http://127.0.0.1:4332", "https://trusted.example,https://notallowed.example/path,https://user:pass@bad.example,*,javascript:alert(1),http://localhost:3202");
+    expect(origins).toContain("http://127.0.0.1:4332");
+    expect(origins).toContain("https://trusted.example");
+    expect(origins).toContain("http://localhost:3202");
+    expect(origins).not.toContain("https://bad.example");
+    expect(origins).not.toContain("https://notallowed.example");
+    expect(origins).not.toContain("*");
+    expect(origins).not.toContain("https://trusted.example.evil.test");
+  });
+
+  test("forwards a manually selected source language to DeepL", async () => {
+    const previousKey = process.env.DEEPL_API_KEY;
+    const previousFetch = globalThis.fetch;
+    let sent: Record<string, unknown> | undefined;
+    process.env.DEEPL_API_KEY = "local-test:fx";
+    globalThis.fetch = mock(async (_input, init) => {
+      sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return Response.json({ translations: [{ text: "Guten Morgen" }] });
+    }) as unknown as typeof fetch;
+    try {
+      const response = await translate(new Request("http://localhost/api/translate", {
+        method: "POST",
+        body: JSON.stringify({ text: "Good morning", source: "EN", target: "DE" }),
+      }));
+      expect(response.status).toBe(200);
+      expect(sent?.source_lang).toBe("EN");
+      expect(sent?.target_lang).toBe("DE");
+    } finally {
+      if (previousKey === undefined) delete process.env.DEEPL_API_KEY;
+      else process.env.DEEPL_API_KEY = previousKey;
+      globalThis.fetch = previousFetch;
+    }
+  });
+
+  test("rejects an invalid source language before contacting a provider", async () => {
+    const previousKey = process.env.DEEPL_API_KEY;
+    const previousFetch = globalThis.fetch;
+    const fetchMock = mock(async () => Response.json({}));
+    process.env.DEEPL_API_KEY = "local-test:fx";
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    try {
+      const response = await translate(new Request("http://localhost/api/translate", {
+        method: "POST",
+        body: JSON.stringify({ text: "Text", source: "EN?bad", target: "DE" }),
+      }));
+      expect(response.status).toBe(400);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      if (previousKey === undefined) delete process.env.DEEPL_API_KEY;
+      else process.env.DEEPL_API_KEY = previousKey;
+      globalThis.fetch = previousFetch;
+    }
+  });
+
+  test("forwards the selected source to the central translator when no direct key is configured", async () => {
+    const previousKey = process.env.DEEPL_API_KEY;
+    const previousFetch = globalThis.fetch;
+    let sent: Record<string, unknown> | undefined;
+    delete process.env.DEEPL_API_KEY;
+    globalThis.fetch = mock(async (_input, init) => {
+      sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return Response.json({ translation: "Guten Morgen" });
+    }) as unknown as typeof fetch;
+    try {
+      const response = await translate(new Request("http://localhost/api/translate", {
+        method: "POST",
+        body: JSON.stringify({ text: "Good morning", source: "en", target: "DE" }),
+      }));
+      expect(response.status).toBe(200);
+      expect(sent?.source).toBe("EN");
+    } finally {
+      if (previousKey === undefined) delete process.env.DEEPL_API_KEY;
+      else process.env.DEEPL_API_KEY = previousKey;
+      globalThis.fetch = previousFetch;
+    }
+  });
+
+  test("does not present an empty DeepL response as a translation", async () => {
+    const previousKey = process.env.DEEPL_API_KEY;
+    const previousFetch = globalThis.fetch;
+    process.env.DEEPL_API_KEY = "local-test:fx";
+    globalThis.fetch = mock(async () => Response.json({ translations: [] })) as unknown as typeof fetch;
+    try {
+      const response = await translate(new Request("http://localhost/api/translate", {
+        method: "POST",
+        body: JSON.stringify({ text: "Good morning", target: "DE" }),
+      }));
+      expect(response.status).toBe(502);
+      expect(await response.json()).not.toHaveProperty("translation");
+    } finally {
+      if (previousKey === undefined) delete process.env.DEEPL_API_KEY;
+      else process.env.DEEPL_API_KEY = previousKey;
+      globalThis.fetch = previousFetch;
+    }
+  });
+
+  test("does not return an incomplete OpenAI response as a successful answer", async () => {
+    const previousKey = process.env.OPENAI_API_KEY;
+    const previousFetch = globalThis.fetch;
+    process.env.OPENAI_API_KEY = "local-test-key";
+    globalThis.fetch = mock(async () => Response.json({
+      status: "incomplete",
+      incomplete_details: { reason: "max_output_tokens" },
+      output: [{ type: "message", content: [{ type: "output_text", text: "Partielle Übersetzung" }] }],
+    })) as unknown as typeof fetch;
+    try {
+      const response = await askAI(new Request("http://localhost/api/ai", {
+        method: "POST",
+        body: JSON.stringify({ selectedText: "Good morning", question: "Translate into German", mode: "translate" }),
+      }));
+      expect(response.status).toBe(502);
+      expect(await response.json()).not.toHaveProperty("answer");
+    } finally {
+      if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = previousKey;
+      globalThis.fetch = previousFetch;
+    }
+  });
+
+  test("rejects an empty success response from the central AI service", async () => {
+    const previousKey = process.env.OPENAI_API_KEY;
+    const previousFetch = globalThis.fetch;
+    delete process.env.OPENAI_API_KEY;
+    globalThis.fetch = mock(async () => Response.json({})) as unknown as typeof fetch;
+    try {
+      const response = await askAI(new Request("http://localhost/api/ai", {
+        method: "POST",
+        body: JSON.stringify({ selectedText: "Example", question: "Explain", mode: "explain" }),
+      }));
+      expect(response.status).toBe(502);
+      expect(await response.json()).not.toHaveProperty("answer");
+    } finally {
+      if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = previousKey;
+      globalThis.fetch = previousFetch;
+    }
+  });
+
+  test("combines all completed text segments in the OpenAI response", async () => {
+    const previousKey = process.env.OPENAI_API_KEY;
+    const previousFetch = globalThis.fetch;
+    process.env.OPENAI_API_KEY = "local-test-key";
+    globalThis.fetch = mock(async () => Response.json({
+      status: "completed",
+      output: [
+        { type: "reasoning" },
+        { type: "message", content: [{ type: "output_text", text: "Erster Absatz. " }, { type: "output_text", text: "Zweiter Absatz." }] },
+      ],
+    })) as unknown as typeof fetch;
+    try {
+      const response = await askAI(new Request("http://localhost/api/ai", {
+        method: "POST",
+        body: JSON.stringify({ selectedText: "First paragraph. Second paragraph.", question: "Translate into German", mode: "translate" }),
+      }));
+      expect(response.status).toBe(200);
+      expect((await response.json() as { answer: string }).answer).toBe("Erster Absatz. Zweiter Absatz.");
+    } finally {
+      if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = previousKey;
+      globalThis.fetch = previousFetch;
+    }
+  });
+
+  test("uses a larger bounded output limit for a long translation", async () => {
+    const previousKey = process.env.OPENAI_API_KEY;
+    const previousFetch = globalThis.fetch;
+    let sent: Record<string, unknown> | undefined;
+    process.env.OPENAI_API_KEY = "local-test-key";
+    globalThis.fetch = mock(async (_input, init) => {
+      sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return Response.json({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: "Übersetzung" }] }] });
+    }) as unknown as typeof fetch;
+    try {
+      const response = await askAI(new Request("http://localhost/api/ai", {
+        method: "POST",
+        body: JSON.stringify({ selectedText: "Example. ".repeat(500), question: "Translate into German", mode: "translate" }),
+      }));
+      expect(response.status).toBe(200);
+      expect(Number(sent?.max_output_tokens)).toBeGreaterThan(900);
+      expect(Number(sent?.max_output_tokens)).toBeLessThanOrEqual(20_000);
+    } finally {
+      if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = previousKey;
+      globalThis.fetch = previousFetch;
+    }
+  });
+
+  test("treats a provider refusal as an error instead of an answer", async () => {
+    const previousKey = process.env.OPENAI_API_KEY;
+    const previousFetch = globalThis.fetch;
+    process.env.OPENAI_API_KEY = "local-test-key";
+    globalThis.fetch = mock(async () => Response.json({
+      status: "completed",
+      output: [{ type: "message", content: [{ type: "refusal", refusal: "Cannot comply." }] }],
+    })) as unknown as typeof fetch;
+    try {
+      const response = await askAI(new Request("http://localhost/api/ai", {
+        method: "POST",
+        body: JSON.stringify({ selectedText: "Example excerpt", question: "Explain", mode: "explain" }),
+      }));
+      expect(response.status).toBe(502);
+      expect(await response.json()).not.toHaveProperty("answer");
+    } finally {
+      if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = previousKey;
+      globalThis.fetch = previousFetch;
+    }
   });
 });

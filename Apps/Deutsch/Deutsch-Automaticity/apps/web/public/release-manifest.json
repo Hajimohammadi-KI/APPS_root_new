@@ -1,9 +1,10 @@
 {
-  "publishedAt": "2026-12-15T22:21:29.841Z",
-  "version": "20.9.17",
-  "webRelease": "2026.12.15.3",
+  "publishedAt": "2026-12-15T22:51:04.085Z",
+  "version": "20.9.18",
+  "webRelease": "2026.12.15.4",
   "changes": [
-    "Responsive learning dashboard with the current lesson and daily activity",
-    "Consistent lesson navigation, reading tools, language help and accessible controls on phones and desktops"
+    "Alte Links öffnen die aktuelle Lernansicht",
+    "Vom Audioarchiv direkt ins Gesprächsstudio",
+    "Neues Windows-Design und lokaler Neustart der Ansicht"
   ]
 }

@@ -460,11 +460,6 @@ export function AppShell({ screen = "home" }: { screen?: ScreenId }) {
               />
             </section>
           ) : null}
-          {screen === "errors" && (
-            <Disclosure summary="Saved responses & learning evidence">
-              <AutomaticityEvidenceSummary />
-            </Disclosure>
-          )}
 
           {screen === "home" && <DashboardV2Screen />}
           {screen === "progress" && <ProgressScreen />}

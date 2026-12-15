@@ -50,6 +50,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { usePwa } from "@/features/pwa/pwa-provider";
 import { InstallAppButton } from "@/features/pwa/install-app-button";
 import { ContentReviewLinkCard } from "@/features/settings/content-review-link-card";
 import { DeleteAllDataCard } from "@/features/settings/delete-all-data-card";
@@ -75,6 +76,18 @@ const MEASUREMENT_APP_VERSION = "20.8.23";
 const MEASUREMENT_FILE_NAME = "automaticity-messdaten-de.json";
 
 export function SettingsScreen() {
+  const { installed } = usePwa();
+  useEffect(() => {
+    const guide = document.getElementById("installationsschritte");
+    if (
+      !installed &&
+      window.location.hash === "#installationsschritte" &&
+      guide instanceof HTMLDetailsElement
+    ) {
+      guide.open = true;
+      guide.scrollIntoView({ block: "start" });
+    }
+  }, [installed]);
   const { state, hydrated, updateLearnerProfile, updateSettings } =
     useLearnerState();
   const [exportStatus, setExportStatus] = useState("");
@@ -545,40 +558,47 @@ export function SettingsScreen() {
         ) : null}
       </LearnerOnly>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2 className="flex items-center gap-2">
-              <MonitorDown className="size-5 text-worksheet-teal" />
-              Auf deinem Gerät installieren
-            </h2>
-          </CardTitle>
-          <CardDescription>
-            Die Web-App läuft ohne Installation. Optional kannst du sie wie eine
-            App auf dem Startbildschirm ablegen.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="settings-installation">
-          <InstallAppButton surface="settings" />
-          <div className="settings-device-grid">
-            <article>
-              <MonitorDown aria-hidden="true" />
-              <h3>Windows</h3>
-              <p>Im Browser „App installieren“ wählen.</p>
-            </article>
-            <article>
-              <Smartphone aria-hidden="true" />
-              <h3>Android</h3>
-              <p>Im Browsermenü „Zum Startbildschirm hinzufügen“ wählen.</p>
-            </article>
-            <article>
-              <Smartphone aria-hidden="true" />
-              <h3>iPhone &amp; iPad</h3>
-              <p>Safari öffnen, Teilen und „Zum Home-Bildschirm“ wählen.</p>
-            </article>
-          </div>
-        </CardContent>
-      </Card>
+      {!installed && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2 className="flex items-center gap-2">
+                <MonitorDown className="size-5 text-worksheet-teal" />
+                Auf deinem Gerät installieren
+              </h2>
+            </CardTitle>
+            <CardDescription>
+              Die Web-App läuft ohne Installation. Optional kannst du sie wie
+              eine App auf dem Startbildschirm ablegen.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="settings-installation">
+            <InstallAppButton surface="settings" />
+            <details id="installationsschritte" className="w-full scroll-mt-24">
+              <summary className="cursor-pointer py-3 font-semibold">
+                Installationsschritte für alle Geräte
+              </summary>
+              <div className="settings-device-grid">
+                <article>
+                  <MonitorDown aria-hidden="true" />
+                  <h3>Windows</h3>
+                  <p>Im Browser „App installieren“ wählen.</p>
+                </article>
+                <article>
+                  <Smartphone aria-hidden="true" />
+                  <h3>Android</h3>
+                  <p>Im Browsermenü „Zum Startbildschirm hinzufügen“ wählen.</p>
+                </article>
+                <article>
+                  <Smartphone aria-hidden="true" />
+                  <h3>iPhone &amp; iPad</h3>
+                  <p>Safari öffnen, Teilen und „Zum Home-Bildschirm“ wählen.</p>
+                </article>
+              </div>
+            </details>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

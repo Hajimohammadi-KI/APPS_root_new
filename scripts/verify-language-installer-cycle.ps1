@@ -166,7 +166,7 @@ $profiles = @{
   }
   German = @{
     Prefix = 'DEUTSCHFLOW'
-    Configuration = 'Apps\Deutsch-Automaticity\distribution\windows-modern\setup.config.json'
+    Configuration = 'Apps\Deutsch\Deutsch-Automaticity\distribution\windows-modern\setup.config.json'
     MainExecutable = 'DeutschFlow.exe'
     WebUrl = 'http://127.0.0.1:3210/'
     ApiUrl = 'http://127.0.0.1:4210/api/v1/health'
@@ -199,6 +199,8 @@ function Get-CurriculumTextHash {
   finally { $algorithm.Dispose() }
 }
 $configurationDirectory = Split-Path -Parent (Join-Path $workspaceRoot $profile.Configuration)
+$releasePath = Join-Path $configurationDirectory '..\..\apps\web\public\web-release.json'
+$webRelease = (Get-Content -LiteralPath $releasePath -Raw -Encoding UTF8 | ConvertFrom-Json).release
 $sourceCurriculumPath = [IO.Path]::GetFullPath((Join-Path $configurationDirectory ("..\..\apps\web\public\learning-core\curriculum-" + $profile.CurriculumLanguage + '.json')))
 $sourceCurriculumText = Get-Content -Raw -Encoding UTF8 -LiteralPath $sourceCurriculumPath
 $sourceCurriculum = $sourceCurriculumText | ConvertFrom-Json
@@ -342,6 +344,9 @@ try {
       -Contracts @(
         @{ Name = 'web'; Url = [string]$profile.WebUrl; Validator = $profile.WebValidator },
         @{ Name = 'api'; Url = [string]$profile.ApiUrl; Validator = $profile.ApiValidator },
+        @{ Name = 'web-release'; Url = ([string]$profile.WebUrl + 'web-release.json'); Validator = { param($response) $marker = $response.Content | ConvertFrom-Json; $marker.release -eq $webRelease -and $marker.language -eq $profile.CurriculumLanguage } },
+        @{ Name = 'learner-design'; Url = ([string]$profile.WebUrl + 'device-access/learner.css'); Validator = { param($response) $response.Content.Length -gt 1000 } },
+        @{ Name = 'home-art'; Url = ([string]$profile.WebUrl + 'icons/learning-city.svg'); Validator = { param($response) $response.Content.Length -gt 500 } },
         @{ Name = 'practice'; Url = ([string]$profile.WebUrl + 'practice'); Validator = { param($response) $response.Content -match 'id="practice-root"' -and $response.Content -match '/learning-core/practice.js' } },
         @{ Name = 'practice-runtime'; Url = ([string]$profile.WebUrl + 'learning-core/practice.js'); Validator = { param($response) $response.Content.Length -gt 20000 -and $response.Content -match 'automaticity:v2:' } },
         @{ Name = 'curriculum'; Url = ([string]$profile.WebUrl + 'learning-core/curriculum-' + $profile.CurriculumLanguage + '.json'); Validator = { param($response) $catalog = $response.Content | ConvertFrom-Json; $catalog.language -eq $profile.CurriculumLanguage -and $catalog.units.Count -eq $sourceCurriculum.units.Count -and (Get-CurriculumTextHash $response.Content) -eq $curriculumSha256 } }

@@ -17,7 +17,7 @@ const WEB_PORT = 3210;
 const API_PORT = 4210;
 const APP_URL = `http://127.0.0.1:${WEB_PORT}/`;
 const APP_ORIGIN = new URL(APP_URL).origin;
-const DESKTOP_VERSION = "20.8.35";
+const DESKTOP_VERSION = app.getVersion();
 const DESKTOP_USER_AGENT_TOKEN = `DeutschFlowDesktop/${DESKTOP_VERSION}`;
 const ALLOWED_PERMISSIONS = new Set(["media", "notifications"]);
 const USER_DATA_DIRECTORY = "DeutschFlow";
@@ -216,14 +216,14 @@ function createMainWindow() {
     minHeight: 640,
     show: false,
     title: "DeutschFlow",
-    backgroundColor: "#f5fbff",
+    backgroundColor: "#F5F8F9",
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.bundle.cjs"),
       additionalArguments: [
         "--desktop-locale=de",
-        "--desktop-dark=#071B46",
-        "--desktop-highlight=#36D790",
+        "--desktop-dark=#123F45",
+        "--desktop-highlight=#FFD07A",
       ],
       contextIsolation: true,
       devTools: false,
@@ -240,6 +240,11 @@ function createMainWindow() {
 
   mainWindow.once("ready-to-show", () => {
     mainWindow.show();
+  });
+
+  let showingOfflinePage = false;
+  mainWindow.webContents.on("did-finish-load", () => {
+    if (isAppUrl(mainWindow.webContents.getURL())) showingOfflinePage = false;
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -265,7 +270,6 @@ function createMainWindow() {
     event.preventDefault();
   });
 
-  let showingOfflinePage = false;
   mainWindow.webContents.on(
     "did-fail-load",
     (_event, errorCode, _description, _url, isMainFrame) => {
@@ -344,9 +348,14 @@ function expandArchive(archivePath, destinationPath) {
       "powershell.exe",
     );
     const quotePowerShell = (value) => `'${value.replaceAll("'", "''")}'`;
-    const command = `Expand-Archive -LiteralPath ${quotePowerShell(
-      archivePath,
-    )} -DestinationPath ${quotePowerShell(destinationPath)} -Force`;
+    // The staging directory is empty. Use the two-argument .NET overload
+    // directly so a PowerShell 7 module on PATH cannot mask a failed unzip.
+    const command = [
+      "$ErrorActionPreference = 'Stop'",
+      "$ProgressPreference = 'SilentlyContinue'",
+      "Add-Type -AssemblyName System.IO.Compression.FileSystem",
+      `[System.IO.Compression.ZipFile]::ExtractToDirectory(${quotePowerShell(archivePath)}, ${quotePowerShell(destinationPath)})`,
+    ].join("; ");
     const encodedCommand = Buffer.from(command, "utf16le").toString("base64");
     const child = spawn(
       powershell,

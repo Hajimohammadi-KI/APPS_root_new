@@ -26,7 +26,9 @@ async function expectDailyCardsToContainLongLabels(page: Page) {
       const title = card.querySelector(".act-head b");
       const status = card.querySelector(".tag");
       const action = card.querySelector(".open");
-      if (title) title.textContent = "Review, correct and save your complete learning evidence";
+      if (title)
+        title.textContent =
+          "Review, correct and save your complete learning evidence";
       if (status) status.textContent = "Not started — feedback required";
       if (action) action.textContent = "Open complete practice activity";
     });
@@ -34,10 +36,15 @@ async function expectDailyCardsToContainLongLabels(page: Page) {
   const overflow = await page.locator(".activity").evaluateAll((cards) =>
     cards.flatMap((card, index) => {
       const cardBox = card.getBoundingClientRect();
-      return Array.from(card.querySelectorAll(".act-head b, .tag, .minutes, .open")).flatMap((element) => {
+      return Array.from(
+        card.querySelectorAll(".act-head b, .tag, .minutes, .open"),
+      ).flatMap((element) => {
         const box = element.getBoundingClientRect();
         const node = element as HTMLElement;
-        return box.left < cardBox.left - 1 || box.right > cardBox.right + 1 || node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1
+        return box.left < cardBox.left - 1 ||
+          box.right > cardBox.right + 1 ||
+          node.scrollWidth > node.clientWidth + 1 ||
+          node.scrollHeight > node.clientHeight + 1
           ? [`card ${index + 1}: ${element.className || element.tagName}`]
           : [];
       });
@@ -90,8 +97,12 @@ test("loads the focused dashboard and complete product navigation", async ({
   await expect(
     page.getByRole("navigation", { name: "Product navigation" }),
   ).toBeVisible();
-  await expect(page.getByText("Automated practice signals", { exact: true })).toBeVisible();
-  await expect(page.getByText("Teacher-verified mastery", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Automated practice signals", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Teacher-verified mastery", { exact: true }),
+  ).toBeVisible();
   const productNavigation = page.getByRole("navigation", {
     name: "Product navigation",
   });
@@ -102,7 +113,10 @@ test("loads the focused dashboard and complete product navigation", async ({
     }),
   ).toHaveCount(1);
   await expect(
-    productNavigation.getByRole("link", { name: "Daily Training", exact: true }),
+    productNavigation.getByRole("link", {
+      name: "Daily Training",
+      exact: true,
+    }),
   ).toHaveCount(0);
   await expect(
     productNavigation.getByRole("link", {
@@ -126,9 +140,13 @@ test("loads the focused dashboard and complete product navigation", async ({
   });
 });
 
-test("progress views separate app signals from teacher verification", async ({ page }) => {
+test("progress views separate app signals from teacher verification", async ({
+  page,
+}) => {
   await page.goto("/?screen=progress");
-  await expect(page.getByRole("note").filter({ hasText: "Teacher-verified mastery:" })).toContainText("not recorded");
+  await expect(
+    page.getByRole("note").filter({ hasText: "Teacher-verified mastery:" }),
+  ).toContainText("not recorded");
   await expect(page.getByText(/externally app-checked evidence/)).toBeVisible();
 });
 
@@ -157,7 +175,9 @@ test("shows one explained next action and continues the learner's plan", async (
   ).toBeVisible();
 });
 
-test("daily cards contain long labels at all roadmap widths", async ({ page }) => {
+test("daily cards contain long labels at all roadmap widths", async ({
+  page,
+}) => {
   for (const width of [320, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/daily");
@@ -190,90 +210,138 @@ test("opens every current product surface", async ({ page }) => {
   }
 });
 
-test("teacher review queue turns saved evidence into a next action", async ({ page }) => {
+test("teacher review queue turns saved evidence into a next action", async ({
+  page,
+}) => {
   await page.evaluate(() => {
     const state = JSON.parse(
       localStorage.getItem("grammar-automaticity:v27") || "{}",
     );
     state.learner = { ...(state.learner || {}), displayName: "Elahe" };
-    state.errors = [{
-      id: "error-teacher-test",
-      grammarTitle: "Present perfect",
-      topic: "Life experience",
-      errorClass: "auxiliary",
-      originalText: "I have went.",
-      correctedText: "I have gone.",
-      explanation: "Use the past participle.",
-      occurrenceCount: 2,
-      repairStatus: "new",
-      nextRepairAt: 0,
-      lastSeenAt: new Date().toISOString(),
-    }];
+    state.errors = [
+      {
+        id: "error-teacher-test",
+        grammarTitle: "Present perfect",
+        topic: "Life experience",
+        errorClass: "auxiliary",
+        originalText: "I have went.",
+        correctedText: "I have gone.",
+        explanation: "Use the past participle.",
+        occurrenceCount: 2,
+        repairStatus: "new",
+        nextRepairAt: 0,
+        lastSeenAt: new Date().toISOString(),
+      },
+    ];
     state.reviews = [];
     localStorage.setItem("grammar-automaticity:v27", JSON.stringify(state));
   });
   await page.goto("/teacher");
 
-  await expect(page.getByRole("heading", { name: "Act on learner evidence" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Act on learner evidence" }),
+  ).toBeVisible();
   await expect(page.getByText("1 to review", { exact: true })).toBeVisible();
   const queueItem = page.getByRole("listitem");
   await expect(queueItem.getByText("Elahe", { exact: true })).toBeVisible();
-  await expect(queueItem.getByText("Correction record", { exact: true })).toBeVisible();
+  await expect(
+    queueItem.getByText("Correction record", { exact: true }),
+  ).toBeVisible();
   await expect(queueItem.getByText(/automated signal/i)).toBeVisible();
-  await expect(queueItem.getByText("I have went. → I have gone.", { exact: true })).toBeVisible();
-  await expect(queueItem.getByRole("link", { name: "Open evidence and act" })).toHaveAttribute("href", "/?screen=errors");
+  await expect(
+    queueItem.getByText("I have went. → I have gone.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    queueItem.getByRole("link", { name: "Open evidence and act" }),
+  ).toHaveAttribute("href", "/?screen=errors");
 });
 
-test("teacher composes a reviewed local assignment with plain instructions", async ({ page }) => {
+test("teacher composes a reviewed local assignment with plain instructions", async ({
+  page,
+}) => {
   await page.goto("/teacher");
   await page.getByLabel("CEFR level").first().selectOption("B1");
   await page.getByLabel("Skill").selectOption("speaking");
-  await page.getByLabel("Topic").selectOption({ label: "Clarify a work deadline" });
-  await expect(page.getByText("Could we check the original message?", { exact: false })).toBeVisible();
-  await page.getByLabel("Plain-language learner instructions").fill(
-    "Record four sentences. State the deadline, ask for confirmation, and check your verb forms before saving.",
-  );
-  const saveAssignment = page.getByRole("button", { name: "Save assignment for review" });
+  await page
+    .getByLabel("Topic")
+    .selectOption({ label: "Clarify a work deadline" });
+  await expect(
+    page.getByText("Could we check the original message?", { exact: false }),
+  ).toBeVisible();
+  await page
+    .getByLabel("Plain-language learner instructions")
+    .fill(
+      "Record four sentences. State the deadline, ask for confirmation, and check your verb forms before saving.",
+    );
+  const saveAssignment = page.getByRole("button", {
+    name: "Save assignment for review",
+  });
   await expect(saveAssignment).toBeDisabled();
-  await page.getByLabel("I reviewed this original app content and the learner instructions.").check();
+  await page
+    .getByLabel(
+      "I reviewed this original app content and the learner instructions.",
+    )
+    .check();
   await saveAssignment.click();
 
-  await expect(page.getByText("Assignment saved locally as Ready for review.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Assignment · Clarify a work deadline" })).toBeVisible();
+  await expect(
+    page.getByText("Assignment saved locally as Ready for review."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Assignment · Clarify a work deadline" }),
+  ).toBeVisible();
 });
 
-test("teacher reviews evidence and prepares one focused repair assignment within ten minutes", async ({ page }) => {
+test("teacher reviews evidence and prepares one focused repair assignment within ten minutes", async ({
+  page,
+}) => {
   const startedAt = Date.now();
   await page.evaluate(() => {
     const state = JSON.parse(
       localStorage.getItem("grammar-automaticity:v27") || "{}",
     );
-    state.errors = [{
-      id: "error-focused-workflow",
-      grammarTitle: "Present perfect",
-      topic: "Life experience",
-      errorClass: "auxiliary",
-      originalText: "I have went.",
-      correctedText: "I have gone.",
-      explanation: "Use the past participle.",
-      occurrenceCount: 2,
-      repairStatus: "new",
-      nextRepairAt: 0,
-      lastSeenAt: new Date().toISOString(),
-    }];
+    state.errors = [
+      {
+        id: "error-focused-workflow",
+        grammarTitle: "Present perfect",
+        topic: "Life experience",
+        errorClass: "auxiliary",
+        originalText: "I have went.",
+        correctedText: "I have gone.",
+        explanation: "Use the past participle.",
+        occurrenceCount: 2,
+        repairStatus: "new",
+        nextRepairAt: 0,
+        lastSeenAt: new Date().toISOString(),
+      },
+    ];
     localStorage.setItem("grammar-automaticity:v27", JSON.stringify(state));
   });
   await page.goto("/teacher");
-  await expect(page.getByText("I have went. → I have gone.", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("I have went. → I have gone.", { exact: true }),
+  ).toBeVisible();
   await page.getByLabel("CEFR level").first().selectOption("B1");
   await page.getByLabel("Skill").selectOption("speaking");
-  await page.getByLabel("Topic").selectOption({ label: "Clarify a work deadline" });
-  await page.getByLabel("Plain-language learner instructions").fill(
-    "Repair the verb, then record four sentences about one completed experience.",
-  );
-  await page.getByLabel("I reviewed this original app content and the learner instructions.").check();
-  await page.getByRole("button", { name: "Save assignment for review" }).click();
-  await expect(page.getByText("Assignment saved locally as Ready for review.")).toBeVisible();
+  await page
+    .getByLabel("Topic")
+    .selectOption({ label: "Clarify a work deadline" });
+  await page
+    .getByLabel("Plain-language learner instructions")
+    .fill(
+      "Repair the verb, then record four sentences about one completed experience.",
+    );
+  await page
+    .getByLabel(
+      "I reviewed this original app content and the learner instructions.",
+    )
+    .check();
+  await page
+    .getByRole("button", { name: "Save assignment for review" })
+    .click();
+  await expect(
+    page.getByText("Assignment saved locally as Ready for review."),
+  ).toBeVisible();
 
   // The automated journey enforces the product's ten-minute ceiling; a real
   // teacher observation remains a separate roadmap evidence requirement.
@@ -319,14 +387,10 @@ test("preserves catalog counts and supports grammar practice", async ({
   const answer = page.getByPlaceholder("Enter English answer");
   await answer.fill("I agree.");
   await page.getByRole("button", { name: "Check answer" }).click();
-  await expect(
-    page.getByText("Correct — well recalled."),
-  ).toBeVisible();
+  await expect(page.getByText("Correct — well recalled.")).toBeVisible();
 
   await page.goto("/?screen=resources");
-  await expect(
-    page.getByText("43 direct resources", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("17 resources", { exact: true })).toBeVisible();
 
   // The old "thesis" screen was retired — its nav link must be gone, not
   // just hidden or broken.
@@ -580,13 +644,21 @@ test("explains local backups and restores a validated file with keyboard access"
   page,
 }) => {
   await page.goto("/settings");
-  await expect(page.getByText("1. Export a copy", { exact: true })).toBeVisible();
-  await expect(page.getByText(/does not upload it to a cloud service/i)).toBeVisible();
-  await expect(page.getByText("3. Import to restore", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("1. Export a copy", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/does not upload it to a cloud service/i),
+  ).toBeVisible();
+  await expect(
+    page.getByText("3. Import to restore", { exact: true }),
+  ).toBeVisible();
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
     ).toBe(true);
   }
 
@@ -600,7 +672,10 @@ test("explains local backups and restores a validated file with keyboard access"
     language: "en",
     learnerState: {
       ...currentState,
-      learner: { ...(currentState.learner || {}), displayName: "Restored learner" },
+      learner: {
+        ...(currentState.learner || {}),
+        displayName: "Restored learner",
+      },
     },
     learningEvidence: {
       schemaVersion: "1.0.0",
@@ -624,15 +699,19 @@ test("explains local backups and restores a validated file with keyboard access"
     buffer: Buffer.from(JSON.stringify(backup)),
   });
 
-  await expect(page.getByRole("status")).toContainText("restored on this device");
-  await expect.poll(() =>
-    page.evaluate(() => {
-      const state = JSON.parse(
-        localStorage.getItem("grammar-automaticity:v27") || "{}",
-      );
-      return state.learner?.displayName;
-    }),
-  ).toBe("Restored learner");
+  await expect(page.getByRole("status")).toContainText(
+    "restored on this device",
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const state = JSON.parse(
+          localStorage.getItem("grammar-automaticity:v27") || "{}",
+        );
+        return state.learner?.displayName;
+      }),
+    )
+    .toBe("Restored learner");
 });
 
 // Confirms the browser's own Back/Forward buttons work correctly across
@@ -843,9 +922,11 @@ test("records a speaking answer and creates a playable local recording", async (
   await expect(chunkBank).toContainText("Let me think.");
   await expect(chunkBank.getByText("0/4 used", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", {
-      name: "Home",
-    }),
+    page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("button", {
+        name: "Home",
+      }),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Record", exact: true }).click();

@@ -27,7 +27,7 @@ const READER_ORIGIN = new URL(READER_URL).origin;
 const ONLINE_READER_URL = "https://research-pdf-studio.vercel.app/";
 const ONLINE_READER_ORIGIN = new URL(ONLINE_READER_URL).origin;
 let localReaderAvailable = false;
-const DESKTOP_VERSION = "27.3.30";
+const DESKTOP_VERSION = app.getVersion();
 const DESKTOP_USER_AGENT_TOKEN = `EnglishGrammarAutomaticityDesktop/${DESKTOP_VERSION}`;
 const ALLOWED_PERMISSIONS = new Set(["media", "notifications"]);
 const USER_DATA_DIRECTORY = "English Grammar Automaticity";
@@ -142,25 +142,29 @@ function waitForEndpoint(url, attempts = 100) {
 
 function readJsonEndpoint(url) {
   return new Promise((resolve) => {
-    const request = http.get(url, { headers: { Accept: "application/json" } }, (response) => {
-      const chunks = [];
-      let size = 0;
-      response.on("data", (chunk) => {
-        size += chunk.length;
-        if (size <= 128 * 1024) chunks.push(chunk);
-      });
-      response.on("end", () => {
-        if (response.statusCode !== 200 || size > 128 * 1024) {
-          resolve(null);
-          return;
-        }
-        try {
-          resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-        } catch {
-          resolve(null);
-        }
-      });
-    });
+    const request = http.get(
+      url,
+      { headers: { Accept: "application/json" } },
+      (response) => {
+        const chunks = [];
+        let size = 0;
+        response.on("data", (chunk) => {
+          size += chunk.length;
+          if (size <= 128 * 1024) chunks.push(chunk);
+        });
+        response.on("end", () => {
+          if (response.statusCode !== 200 || size > 128 * 1024) {
+            resolve(null);
+            return;
+          }
+          try {
+            resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+          } catch {
+            resolve(null);
+          }
+        });
+      },
+    );
     request.setTimeout(1_000, () => request.destroy());
     request.on("error", () => resolve(null));
   });
@@ -178,7 +182,8 @@ function matchesReaderHealth(payload) {
 
 async function waitForReaderHealth(attempts = 100) {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    if (matchesReaderHealth(await readJsonEndpoint(`${READER_URL}api/health`))) return;
+    if (matchesReaderHealth(await readJsonEndpoint(`${READER_URL}api/health`)))
+      return;
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
   throw new Error(
@@ -217,9 +222,14 @@ function expandArchive(archivePath, destinationPath) {
       "powershell.exe",
     );
     const quotePowerShell = (value) => `'${value.replaceAll("'", "''")}'`;
-    const command = `Expand-Archive -LiteralPath ${quotePowerShell(
-      archivePath,
-    )} -DestinationPath ${quotePowerShell(destinationPath)} -Force`;
+    // The staging directory is empty. Use the two-argument .NET overload
+    // directly so a PowerShell 7 module on PATH cannot mask a failed unzip.
+    const command = [
+      "$ErrorActionPreference = 'Stop'",
+      "$ProgressPreference = 'SilentlyContinue'",
+      "Add-Type -AssemblyName System.IO.Compression.FileSystem",
+      `[System.IO.Compression.ZipFile]::ExtractToDirectory(${quotePowerShell(archivePath)}, ${quotePowerShell(destinationPath)})`,
+    ].join("; ");
     const encodedCommand = Buffer.from(command, "utf16le").toString("base64");
     const child = spawn(
       powershell,
@@ -313,14 +323,19 @@ async function startLocalApplication() {
   const apiEntry = path.join(apiRoot, "main.js");
   const readerRoot = path.join(localRoot, "reader");
   const readerEntry = path.join(readerRoot, "scripts", "start-local.mjs");
-  const readerImportsRoot = path.join(app.getPath("userData"), "PDF Reader Imports");
+  const readerImportsRoot = path.join(
+    app.getPath("userData"),
+    "PDF Reader Imports",
+  );
   for (const requiredFile of [
     path.join(localRoot, "runtime", "bun.exe"),
     apiEntry,
     webEntry,
   ]) {
     if (!fs.existsSync(requiredFile)) {
-      throw new Error(`The offline installation is incomplete: ${requiredFile}`);
+      throw new Error(
+        `The offline installation is incomplete: ${requiredFile}`,
+      );
     }
   }
   const readerFiles = [
@@ -347,7 +362,9 @@ async function startLocalApplication() {
   });
   if (localReaderAvailable) {
     fs.mkdirSync(readerImportsRoot, { recursive: true });
-    if (!matchesReaderHealth(await readJsonEndpoint(`${READER_URL}api/health`))) {
+    if (
+      !matchesReaderHealth(await readJsonEndpoint(`${READER_URL}api/health`))
+    ) {
       readerProcess = spawnLocalService(readerEntry, readerRoot, {
         HOSTNAME: "127.0.0.1",
         PDF_READER_IMPORT_ROOT: readerImportsRoot,
@@ -412,7 +429,7 @@ function createReaderWindow(url = readerBaseUrl()) {
     minHeight: 620,
     show: false,
     title: "Research PDF Studio",
-    backgroundColor: "#F7F5FC",
+    backgroundColor: "#F5F8F9",
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
@@ -436,7 +453,9 @@ function createReaderWindow(url = readerBaseUrl()) {
     event.preventDefault();
     if (isSafeExternalUrl(target)) void shell.openExternal(target);
   });
-  readerWindow.webContents.on("will-attach-webview", (event) => event.preventDefault());
+  readerWindow.webContents.on("will-attach-webview", (event) =>
+    event.preventDefault(),
+  );
   void readerWindow.loadURL(url);
   return readerWindow;
 }
@@ -486,7 +505,10 @@ async function chooseAndOpenPdf(ownerWindow) {
           "This installation has no embedded PDF reader. The online Research PDF Studio opened; add the file there.",
       };
     }
-    const readerImportsRoot = path.join(app.getPath("userData"), "PDF Reader Imports");
+    const readerImportsRoot = path.join(
+      app.getPath("userData"),
+      "PDF Reader Imports",
+    );
     fs.mkdirSync(readerImportsRoot, { recursive: true });
     const id = await fileSha256(pdfPath);
     const importedPath = path.join(readerImportsRoot, `${id}.pdf`);
@@ -516,14 +538,14 @@ function createMainWindow() {
     minHeight: 640,
     show: false,
     title: "English Grammar Automaticity",
-    backgroundColor: "#F8F5FC",
+    backgroundColor: "#F5F8F9",
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.bundle.cjs"),
       additionalArguments: [
         "--desktop-locale=en",
-        "--desktop-dark=#493465",
-        "--desktop-highlight=#7A5AA0",
+        "--desktop-dark=#123F45",
+        "--desktop-highlight=#FFD07A",
       ],
       contextIsolation: true,
       devTools: false,
@@ -542,10 +564,12 @@ function createMainWindow() {
     mainWindow.show();
   });
 
+  let showingOfflinePage = false;
   mainWindow.webContents.on("did-finish-load", () => {
     if (!isAppUrl(mainWindow.webContents.getURL())) {
       return;
     }
+    showingOfflinePage = false;
     void mainWindow.webContents.insertCSS(
       ".install-app-controls { display: none !important; }",
     );
@@ -578,7 +602,6 @@ function createMainWindow() {
     event.preventDefault();
   });
 
-  let showingOfflinePage = false;
   mainWindow.webContents.on(
     "did-fail-load",
     (_event, errorCode, _description, _url, isMainFrame) => {

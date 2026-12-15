@@ -66,9 +66,6 @@ export function AppShell({
     ) ?? primaryNavigation[0];
   const extraTitle: Record<string, string> = {
     "/automatik": "Automatik",
-    "/themen": "Themen",
-    "/klassik": "Klassische Übungen",
-    "/deutsch-mit-marija": "Deutsch mit Marija",
     "/offline": "Offline",
   };
   const currentLabel =
@@ -76,11 +73,9 @@ export function AppShell({
       (item) => item.href === pathname,
     )?.label ??
     extraTitle[pathname] ??
-    (pathname.startsWith("/deutsch-mit-marija/uebung/")
-      ? "Übung mit Marija"
-      : pathname === navigationConfig.de.settings
-        ? "Einstellungen"
-        : current.label);
+    (pathname === navigationConfig.de.settings
+      ? "Einstellungen"
+      : current.label);
   if (
     pathname === "/staff" ||
     pathname.startsWith("/staff/") ||

@@ -14,11 +14,18 @@ $setup = Join-Path $output 'synthetic-setup.txt'; $payload = Join-Path $output '
 [IO.File]::WriteAllText($setup, 'Synthetic fixture, not an executable')
 [IO.File]::WriteAllText($payload, 'Synthetic fixture, not an archive')
 $spec = @{ Name='Fixture'; Version='1' }
-$receipt = @{ product='Fixture'; version='1'; setupSha256=(Get-FileHash $setup).Hash; payloadSha256=(Get-FileHash $payload).Hash; install='verified'; upgrade='verified'; startup='verified'; update='verified'; repair='verified'; uninstall='verified'; learnerDataPreserved=$true }
+$receipt = @{ product='Fixture'; version='1'; setupSha256=(Get-FileHash $setup).Hash; payloadSha256=(Get-FileHash $payload).Hash; install='verified'; upgrade='verified'; startup='verified'; update='verified'; repair='verified'; uninstall='verified'; learnerDataPreserved=$true; transformerOrigin='verified' }
 $checks = @()
+$selector = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-LanguageSetupPath' }, $true)
+if (-not $selector) { throw 'Missing private setup path resolver' }
+. ([scriptblock]::Create($selector.Extent.Text))
+$sample = @{ Name='English'; Setup='EnglishGrammar-Setup'; Version='1.2.3'; Source='Demo' }
+if ((Get-LanguageSetupPath $sample $output $output) -ne (Join-Path $output 'English\EnglishGrammar-Setup.exe')) { throw 'Extracted archive not selected' }
+if ((Get-LanguageSetupPath $sample $output '') -ne (Join-Path $output 'Demo\apps\web\public\downloads\EnglishGrammar-Setup-v1.2.3.exe')) { throw 'Versioned setup path changed' }
+$checks += 'Private archive and versioned package paths resolved separately'
 Assert-VerifiedInstaller $spec $setup $payload @(@{}, $receipt)
 $checks += 'Exact artifacts and complete lifecycle accepted; incomplete receipt ignored'
-foreach ($change in @(@{startup='blocked'}, @{repair='not-run'}, @{upgrade='not-run'}, @{learnerDataPreserved=$false}, @{version='other'}, @{setupSha256=('0'*64)}, @{payloadSha256=('0'*64)})) {
+foreach ($change in @(@{startup='blocked'}, @{transformerOrigin='not-run'}, @{repair='not-run'}, @{upgrade='not-run'}, @{learnerDataPreserved=$false}, @{version='other'}, @{setupSha256=('0'*64)}, @{payloadSha256=('0'*64)})) {
   $altered = $receipt.Clone(); foreach ($key in $change.Keys) { $altered[$key]=$change[$key] }
   $rejected=$false
   try { Assert-VerifiedInstaller $spec $setup $payload @($altered) } catch { if ($_.Exception.Message -notlike 'No complete verified*') { throw }; $rejected=$true }

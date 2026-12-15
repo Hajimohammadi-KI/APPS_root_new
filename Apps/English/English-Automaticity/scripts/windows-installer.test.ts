@@ -42,10 +42,31 @@ const desktopPackage = JSON.parse(
     "utf8",
   ),
 ) as {
+  version: string;
   build: { extraResources: Array<{ from: string }>; win: { icon: string } };
 };
 
 describe("Windows installation roadmap", () => {
+  test("uses one release version and returns to the local app on retry", () => {
+    const readVersion = (file: string) =>
+      JSON.parse(readFileSync(resolve(projectRoot, file), "utf8")).version;
+    expect(desktopPackage.version).toBe(
+      readVersion("apps/web/public/release-manifest.json"),
+    );
+    expect(setupConfig.version).toBe(desktopPackage.version);
+    expect(
+      readVersion("distribution/windows-modern/language-release-config.json"),
+    ).toBe(desktopPackage.version);
+    expect(desktopMain).toContain("const DESKTOP_VERSION = app.getVersion()");
+    expect(desktopMain).toContain("--desktop-dark=" + setupConfig.darkColor);
+    const offline = readFileSync(
+      resolve(projectRoot, "distribution/windows-desktop/offline.html"),
+      "utf8",
+    );
+    expect(offline).toContain('href="http://127.0.0.1:3202/"');
+    expect(offline).not.toMatch(/vercel\.app|location\.reload/);
+  });
+
   function desktopHarness(
     environment: Record<string, string>,
     fileSystem: Record<string, unknown> = {},
@@ -56,6 +77,7 @@ describe("Windows installation roadmap", () => {
     const configuredPaths: Array<{ name: string; value: string }> = [];
     const startupOrder: string[] = [];
     const app = {
+      getVersion: () => desktopPackage.version,
       getPath: (name: string) => {
         expect(name).toBe("appData");
         return "C:\\Users\\Fixture\\AppData\\Roaming";
@@ -204,8 +226,13 @@ describe("Windows installation roadmap", () => {
       expect(written).toEqual([win32.join(expectedStaging, ".payload-sha256")]);
       expect(renamed).toEqual([[expectedStaging, expectedRuntime]]);
       expect(extractionCommands).toHaveLength(1);
+      // Windows PowerShell can inherit an incompatible Expand-Archive module.
+      expect(extractionCommands[0]).not.toContain("Expand-Archive");
       expect(extractionCommands[0]).toContain(
-        `-DestinationPath '${expectedStaging}' -Force`,
+        "$ErrorActionPreference = 'Stop'",
+      );
+      expect(extractionCommands[0]).toContain(
+        `[System.IO.Compression.ZipFile]::ExtractToDirectory('C:\\Fixture\\resources\\local-app\\web.zip', '${expectedStaging}')`,
       );
     }
   });
@@ -244,9 +271,9 @@ describe("Windows installation roadmap", () => {
     expect(setupSource).toContain(
       "<Setter Property='Foreground' Value='White'/>",
     );
-    expect(setupConfig.darkColor).toBe("#493465");
-    expect(setupConfig.accentColor).toBe("#6F5296");
-    expect(setupConfig.accentSoftColor).toBe("#F1EAFA");
+    expect(setupConfig.darkColor).toBe("#123F45");
+    expect(setupConfig.accentColor).toBe("#00675E");
+    expect(setupConfig.accentSoftColor).toBe("#E7F6EF");
   });
 
   test("launches the app and closes setup after a successful operation", () => {
@@ -267,7 +294,6 @@ describe("Windows installation roadmap", () => {
   });
 
   test("packages and health-gates Research PDF Studio", () => {
-    expect(setupConfig.version).toBe("27.3.41");
     expect(setupConfig.readerProject).toContain("Reader-PDF-App");
     expect(buildScript).toContain(
       "Building the deterministic local PDF Reader",

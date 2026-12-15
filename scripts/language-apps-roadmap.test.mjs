@@ -345,3 +345,11 @@ test("Vercel upload includes only the two roadmap source files from root docs an
     );
   }
 });
+
+test("each review priority is readable and escaped in the roadmap summary", () => {
+  const data = fixture();
+  data.summary = "Finding & context\n\nPriority <one>\n\nPriority two";
+  expect(renderRoadmap(data)).toContain(
+    "<p>Finding &amp; context</p><p>Priority &lt;one&gt;</p><p>Priority two</p>",
+  );
+});

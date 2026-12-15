@@ -1,13 +1,7 @@
 "use client";
 
 import * as React from "react";
-import {
-  Check,
-  FileMusic,
-  RefreshCcw,
-  Trash2,
-  Volume2,
-} from "lucide-react";
+import { Check, FileMusic, RefreshCcw, Trash2, Volume2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -35,7 +29,10 @@ function AudioRecordCard({
   record: AudioRecord;
   refresh: () => Promise<void>;
 }) {
-  const source = React.useMemo(() => URL.createObjectURL(record.blob), [record.blob]);
+  const source = React.useMemo(
+    () => URL.createObjectURL(record.blob),
+    [record.blob],
+  );
 
   React.useEffect(
     () => () => {
@@ -117,8 +114,7 @@ function AudioRecordCard({
           }}
           variant="outline"
         >
-          <Check aria-hidden className="size-4" />
-          I repeated it accurately
+          <Check aria-hidden className="size-4" />I repeated it accurately
         </Button>
       </div>
     </article>
@@ -133,7 +129,9 @@ export function AudioScreen() {
     setLoading(true);
     try {
       const rows = await listAudio();
-      setRecords(rows.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)));
+      setRecords(
+        rows.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      );
     } finally {
       setLoading(false);
     }
@@ -152,7 +150,7 @@ export function AudioScreen() {
             Refresh
           </Button>
         }
-        description="Local legacy recordings combine original voice, transcript, corrected model, listening comparison, and clear review status."
+        description="Listen to saved answers and compare them with your transcript and corrections."
         title="Audio Library"
       />
       {loading ? (
@@ -164,7 +162,11 @@ export function AudioScreen() {
       ) : records.length > 0 ? (
         <div className="grid gap-3">
           {records.map((record) => (
-            <AudioRecordCard key={record.id} record={record} refresh={refresh} />
+            <AudioRecordCard
+              key={record.id}
+              record={record}
+              refresh={refresh}
+            />
           ))}
         </div>
       ) : (
@@ -177,10 +179,13 @@ export function AudioScreen() {
                 </EmptyMedia>
                 <EmptyTitle>No recording saved yet</EmptyTitle>
                 <EmptyDescription>
-                  Record an answer in the conversation studio and complete a
-                  successful evaluation.
+                  Open Speaking Studio and enable local audio saving before
+                  recording your answer.
                 </EmptyDescription>
               </EmptyHeader>
+              <Button asChild>
+                <a href="/studio">Open Speaking Studio</a>
+              </Button>
             </Empty>
           </CardContent>
         </Card>

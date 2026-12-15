@@ -73,12 +73,10 @@ export function ErrorsScreen() {
   return (
     <div className="page-stack">
       <Button asChild className="w-fit">
-        <a href="/practice?review=1">
-          Review and repair responses from independent practice
-        </a>
+        <a href="/practice?review=1">Review my practice answers</a>
       </Button>
       <Button asChild className="w-fit" variant="outline">
-        <a href="/practice?notebook=1">Practise the error-notebook exercises</a>
+        <a href="/practice?notebook=1">Open error notebook exercises</a>
       </Button>
       <PageHeading
         actions={
@@ -86,7 +84,15 @@ export function ErrorsScreen() {
             {errors.length} {filter === "all" ? "saved" : "active"}
           </Badge>
         }
-        description="Personal language errors are organized, merged, and re-practiced as correction, explanation, review, and transfer."
+        description={
+          <>
+            Practise recurring mistakes here.{" "}
+            <a className="underline" href="/progress">
+              View saved responses and learning evidence
+            </a>{" "}
+            in Progress.
+          </>
+        }
         title="Error Workshop"
       />
 

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 const source = readFileSync(
@@ -191,3 +191,120 @@ for (const language of ["de", "en"]) {
     });
   }
 }
+
+const germanWeb = new URL(
+  "../Apps/Deutsch/Deutsch-Automaticity/apps/web/",
+  import.meta.url,
+);
+
+test("retired German pages resolve to current destinations without a second UI", async () => {
+  const config = (await import(new URL("next.config.ts", germanWeb).href))
+    .default;
+  const routes = await config.redirects();
+  for (const [source, destination] of [
+    ["/legacy", "/"],
+    ["/legacy/index.html", "/"],
+    ["/legacy/offline.html", "/offline"],
+    ["/klassik", "/"],
+    ["/themen", "/studio"],
+    ["/deutsch-mit-marija", "/ressourcen"],
+    ["/deutsch-mit-marija/uebung/:materialId", "/grammatik"],
+  ]) {
+    expect(routes).toContainEqual(
+      expect.objectContaining({ source, destination }),
+    );
+  }
+  for (const name of [
+    "public/legacy/index.html",
+    "public/legacy/offline.html",
+    "src/app/themen/page.tsx",
+    "src/app/klassik/page.tsx",
+    "src/app/deutsch-mit-marija/page.tsx",
+    "src/app/deutsch-mit-marija/uebung/[materialId]/page.tsx",
+  ]) {
+    expect(existsSync(new URL(name, germanWeb))).toBe(false);
+  }
+});
+
+test("each empty recording library offers a direct path to the studio", () => {
+  for (const path of [
+    "English/English-Automaticity/apps/web/features/screens/audio-screen.tsx",
+    "Deutsch/Deutsch-Automaticity/apps/web/src/features/audio/audio-library.tsx",
+  ]) {
+    const ui = readFileSync(
+      new URL("../Apps/" + path, import.meta.url),
+      "utf8",
+    );
+    expect(
+      ui.slice(ui.indexOf("<EmptyTitle>"), ui.indexOf("</Empty>")),
+    ).toContain('href="/studio"');
+  }
+});
+
+const englishWeb = new URL(
+  "../Apps/English/English-Automaticity/apps/web/",
+  import.meta.url,
+);
+
+test("installation guidance has a real destination and never reports a missing package as downloaded", () => {
+  const deInstall = readFileSync(
+    new URL("src/features/pwa/use-install-app.ts", germanWeb),
+    "utf8",
+  );
+  expect(deInstall).not.toContain("/downloads/");
+  expect(deInstall).toContain("promptInstall()");
+  expect(
+    readFileSync(
+      new URL("src/features/settings/settings-screen.tsx", germanWeb),
+      "utf8",
+    ),
+  ).toContain('id="installationsschritte"');
+  expect(
+    readFileSync(
+      new URL("features/components/install-app-control.tsx", englishWeb),
+      "utf8",
+    ),
+  ).not.toContain("Slack,");
+});
+
+test("old statistics and topic views are retired while current progress and review stay reachable", () => {
+  const shell = readFileSync(
+    new URL("features/app-shell.tsx", englishWeb),
+    "utf8",
+  );
+  expect(shell.match(/<AutomaticityEvidenceSummary \/>/g)).toHaveLength(1);
+  expect(
+    readFileSync(
+      new URL("features/screens/errors-screen.tsx", englishWeb),
+      "utf8",
+    ),
+  ).toContain("/practice?review=1");
+  for (const [base, files] of [
+    [
+      englishWeb,
+      [
+        "components/progress-insights",
+        "components/effectiveness-panel",
+        "components/mastery-panel",
+      ],
+    ],
+    [
+      germanWeb,
+      [
+        "dashboard/progress-insights",
+        "dashboard/effectiveness-panel",
+        "topics/topic-catalog",
+      ],
+    ],
+  ]) {
+    for (const file of files)
+      expect(
+        existsSync(
+          new URL(
+            (base === germanWeb ? "src/" : "") + "features/" + file + ".tsx",
+            base,
+          ),
+        ),
+      ).toBe(false);
+  }
+});

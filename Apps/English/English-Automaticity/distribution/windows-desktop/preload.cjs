@@ -1,7 +1,5 @@
 const { contextBridge, ipcRenderer } = require("electron");
-const {
-  registerCalendarPreload,
-} = require("./google-calendar-preload.cjs");
+const { registerCalendarPreload } = require("./google-calendar-preload.cjs");
 
 contextBridge.exposeInMainWorld(
   "studyCalendar",
@@ -63,8 +61,8 @@ function readArgument(name, fallback) {
 }
 
 const locale = readArgument("desktop-locale", "en");
-const darkColor = readArgument("desktop-dark", "#493465");
-const highlightColor = readArgument("desktop-highlight", "#7A5AA0");
+const darkColor = readArgument("desktop-dark", "#123F45");
+const highlightColor = readArgument("desktop-highlight", "#FFD07A");
 
 const copy =
   locale === "de"
@@ -118,7 +116,7 @@ function mountPdfLauncher() {
       border-radius: 11px;
       background: rgba(255, 255, 255, 0.97);
       box-shadow: 0 12px 34px rgba(7, 27, 70, 0.16);
-      color: #5C526B;
+      color: #435B60;
       font-size: 12px;
       line-height: 1.35;
       opacity: 0;
@@ -161,7 +159,7 @@ function mountPdfLauncher() {
     }
 
     .pdf-button:focus-visible {
-      outline: 3px solid ${highlightColor};
+      outline: 3px solid #00675e;
       outline-offset: 3px;
     }
 
@@ -216,7 +214,7 @@ function mountPdfLauncher() {
   function showStatus(message, isError = false) {
     clearTimeout(statusTimer);
     status.textContent = message;
-    status.style.color = isError ? "#B42318" : "#5C526B";
+    status.style.color = isError ? "#B42318" : "#435B60";
     status.classList.add("visible");
     statusTimer = setTimeout(() => status.classList.remove("visible"), 4500);
   }

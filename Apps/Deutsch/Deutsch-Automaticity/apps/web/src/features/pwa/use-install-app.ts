@@ -5,24 +5,7 @@ import { useCallback, useMemo } from "react";
 import { usePwa } from "@/features/pwa/pwa-provider";
 
 export type InstallActionResult =
-  | "accepted"
-  | "android-downloaded"
-  | "dismissed"
-  | "guidance"
-  | "installed"
-  | "windows-downloaded";
-
-const WINDOWS_INSTALLER_URL = "/downloads/DeutschFlow-Setup.exe";
-const ANDROID_INSTALLER_URL = "/downloads/DeutschFlow-Android.apk";
-
-function downloadInstaller(url: string, filename: string): void {
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-}
+  "accepted" | "dismissed" | "guidance" | "installed";
 
 export function useInstallApp() {
   const { platform, installed, canPrompt, promptInstall } = usePwa();
@@ -44,21 +27,20 @@ export function useInstallApp() {
     if (installed) {
       return "installed";
     }
-    if (platform === "windows") {
-      downloadInstaller(WINDOWS_INSTALLER_URL, "DeutschFlow-Setup.exe");
-      return "windows-downloaded";
-    }
-    if (platform === "android") {
-      downloadInstaller(ANDROID_INSTALLER_URL, "DeutschFlow-Android.apk");
-      return "android-downloaded";
-    }
     if (canPrompt) {
       const result = await promptInstall();
-      return result === "unavailable" ? "guidance" : result;
+      if (result !== "unavailable") return result;
     }
-    window.location.assign("/einstellungen#installationsschritte");
+    const guide = document.getElementById("installationsschritte");
+    if (guide instanceof HTMLDetailsElement) {
+      guide.open = true;
+      guide.scrollIntoView({ block: "nearest" });
+      guide.querySelector("summary")?.focus({ preventScroll: true });
+    } else {
+      window.location.assign("/einstellungen#installationsschritte");
+    }
     return "guidance";
-  }, [canPrompt, installed, platform, promptInstall]);
+  }, [canPrompt, installed, promptInstall]);
 
   return {
     install,

@@ -32,6 +32,26 @@ const nextConfig: NextConfig = {
   // here instead of a 404. The German paths stay canonical.
   async redirects() {
     return [
+      // Keep old bookmarks working without serving a second German app.
+      { source: "/legacy", destination: "/", permanent: true },
+      { source: "/legacy/index.html", destination: "/", permanent: true },
+      {
+        source: "/legacy/offline.html",
+        destination: "/offline",
+        permanent: true,
+      },
+      { source: "/klassik", destination: "/", permanent: true },
+      { source: "/themen", destination: "/studio", permanent: true },
+      {
+        source: "/deutsch-mit-marija",
+        destination: "/ressourcen",
+        permanent: true,
+      },
+      {
+        source: "/deutsch-mit-marija/uebung/:materialId",
+        destination: "/grammatik",
+        permanent: true,
+      },
       { source: "/grammar", destination: "/grammatik", permanent: true },
       { source: "/daily", destination: "/heute", permanent: true },
       { source: "/settings", destination: "/einstellungen", permanent: true },

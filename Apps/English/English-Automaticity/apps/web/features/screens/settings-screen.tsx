@@ -14,7 +14,6 @@ import {
   MonitorDown,
   PenLine,
   ShieldCheck,
-  Smartphone,
   Trash2,
   Upload,
   Wand2,
@@ -69,7 +68,10 @@ import { DeleteAllDataCard } from "@/features/settings/delete-all-data-card";
 import { ImplementationIntentionsCard } from "@/features/settings/implementation-intentions-card";
 import { MeasurementPrivacyControls } from "@/features/settings/measurement-privacy-controls";
 import { LearnerOnly, StaffOnly } from "@/components/staff-access";
-import { InstallAppControl } from "@/features/components/install-app-control";
+import {
+  InstallAppControl,
+  isStandalone,
+} from "@/features/components/install-app-control";
 
 const TEXT_SCALE_OPTIONS: Array<{
   value: Settings["textScale"];
@@ -87,6 +89,7 @@ const MEASUREMENT_FILE_NAME = "automaticity-measurement-en.json";
 export function SettingsScreen() {
   const { state, mutate, setOnlineFeedback } = useAppStore();
   const { settings } = state;
+  const [installed, setInstalled] = React.useState(false);
   const [exportStatus, setExportStatus] = React.useState("");
   const [importStatus, setImportStatus] = React.useState("");
   const [exporting, setExporting] = React.useState(false);
@@ -105,6 +108,7 @@ export function SettingsScreen() {
   > | null>(null);
 
   React.useEffect(() => {
+    setInstalled(isStandalone());
     // This browser-only capability must be detected after hydration.
     setFolderPickerSupported(supportsBackupDirectoryPicker());
     enforceMeasurementRetention(window.localStorage, new Date().toISOString());
@@ -652,38 +656,23 @@ export function SettingsScreen() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <MonitorDown aria-hidden className="mr-2 inline size-5" />
-            Install on your device
-          </CardTitle>
-          <CardDescription>
-            The web app works without installation. You can also add it to your
-            home screen or desktop like an app.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="settings-installation">
-          <InstallAppControl />
-          <div className="settings-device-grid">
-            <article>
-              <MonitorDown aria-hidden="true" />
-              <h3>Windows</h3>
-              <p>Choose “Install app” in the browser.</p>
-            </article>
-            <article>
-              <Smartphone aria-hidden="true" />
-              <h3>Android</h3>
-              <p>Choose “Add to Home screen” in the browser menu.</p>
-            </article>
-            <article>
-              <Smartphone aria-hidden="true" />
-              <h3>iPhone &amp; iPad</h3>
-              <p>Open Safari, tap Share, then “Add to Home Screen”.</p>
-            </article>
-          </div>
-        </CardContent>
-      </Card>
+      {!installed && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <MonitorDown aria-hidden className="mr-2 inline size-5" />
+              Install on your device
+            </CardTitle>
+            <CardDescription>
+              Open the guide for Windows, Android or iOS to add the app to your
+              desktop or home screen.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="settings-installation">
+            <InstallAppControl />
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>

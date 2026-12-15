@@ -10,7 +10,6 @@ import {
   HardDrive,
   Monitor,
   Share2,
-  ShieldCheck,
   Smartphone,
   X,
 } from "lucide-react";
@@ -45,7 +44,7 @@ function detectPlatform(): InstallPlatform {
   return "other";
 }
 
-function isStandalone() {
+export function isStandalone() {
   return (
     navigator.userAgent.includes("EnglishGrammarAutomaticityDesktop/") ||
     window.matchMedia("(display-mode: standalone)").matches ||
@@ -72,7 +71,7 @@ export function InstallAppControl() {
     React.useState(false);
   const [choosingFolder, setChoosingFolder] = React.useState(false);
   const [status, setStatus] = React.useState(
-    "Choose a backup folder, then install the app.",
+    "Choose a backup folder if you want to keep exported copies.",
   );
 
   React.useEffect(() => {
@@ -108,9 +107,7 @@ export function InstallAppControl() {
     if (installed) {
       setStatus("English Automaticity is already installed on this device.");
     } else if (installPrompt) {
-      setStatus(
-        "The app is ready. Choose a backup folder, then click Install.",
-      );
+      setStatus("Select Install on this device when you’re ready.");
     } else {
       setStatus("Follow the steps for your device.");
     }
@@ -122,9 +119,7 @@ export function InstallAppControl() {
     try {
       const handle = await chooseBackupDirectory();
       setBackupFolder(handle.name);
-      setStatus(
-        `"${handle.name}" will be used for exported progress backups.`,
-      );
+      setStatus(`"${handle.name}" will be used for exported progress backups.`);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
         setStatus(
@@ -155,9 +150,7 @@ export function InstallAppControl() {
         "Installation confirmed. The app now appears with your other apps.",
       );
     } else {
-      setStatus(
-        "Installation canceled. You can reopen the guide anytime.",
-      );
+      setStatus("Installation canceled. You can reopen the guide anytime.");
     }
     setInstallPrompt(null);
   };
@@ -207,8 +200,8 @@ export function InstallAppControl() {
               <Badge variant="success">Offline-capable PWA</Badge>
               <h2 id="install-dialog-title">Install English Automaticity</h2>
               <p>
-                No programming knowledge needed. Set your backup folder and
-                start installation like any other app.
+                Follow the steps for your browser. You can also choose a backup
+                folder for exported progress.
               </p>
             </div>
             <form method="dialog">
@@ -223,25 +216,6 @@ export function InstallAppControl() {
           </header>
 
           <section
-            aria-label="Complete installation package"
-            className="install-setup-card"
-          >
-            <div className="install-setup-heading">
-              <span className="install-platform-icon">
-                <ShieldCheck aria-hidden className="size-5" />
-              </span>
-              <div>
-                <h3>Everything required is included</h3>
-                <p>
-                  The Windows setup includes runtime dependencies. Slack,
-                  Vercel, paid software, and extra developer tools are not
-                  required. Calendar and online AI remain optional.
-                </p>
-              </div>
-            </div>
-          </section>
-
-          <section
             aria-labelledby="install-setup-title"
             className="install-setup-card"
           >
@@ -251,7 +225,7 @@ export function InstallAppControl() {
               </span>
               <div>
                 <h3 id="install-setup-title">
-                  1. Choose backup folder
+                  1. Choose a backup folder (optional)
                 </h3>
                 <p>
                   Lessons and progress stay in private app storage. The chosen
@@ -317,7 +291,9 @@ export function InstallAppControl() {
               <div>
                 <div className="install-platform-title">
                   <h3>Windows</h3>
-                  {platform === "windows" ? <Badge>Current device</Badge> : null}
+                  {platform === "windows" ? (
+                    <Badge>Current device</Badge>
+                  ) : null}
                 </div>
                 <ol>
                   <li>
@@ -341,7 +317,9 @@ export function InstallAppControl() {
               <div>
                 <div className="install-platform-title">
                   <h3>Android</h3>
-                  {platform === "android" ? <Badge>Current device</Badge> : null}
+                  {platform === "android" ? (
+                    <Badge>Current device</Badge>
+                  ) : null}
                 </div>
                 <ol>
                   <li>Open the HTTPS address in Chrome.</li>

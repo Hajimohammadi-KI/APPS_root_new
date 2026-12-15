@@ -172,6 +172,45 @@ describe("provider request boundaries", () => {
     }
   });
 
+  test("tests GPT-6.2 with supported low reasoning and room for a complete response", async () => {
+    const previousKey = process.env.OPENAI_API_KEY;
+    const previousModel = process.env.OPENAI_MODEL;
+    const previousFetch = globalThis.fetch;
+    let sent: Record<string, unknown> | undefined;
+    process.env.OPENAI_API_KEY = "local-test-key";
+    process.env.OPENAI_MODEL = "gpt-6.2-sol";
+    globalThis.fetch = mock(async (_input, init) => {
+      sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return Response.json({ status: "completed", output_text: "OK" });
+    }) as unknown as typeof fetch;
+    try {
+      expect(
+        (
+          await askAI(
+            new Request("http://localhost/api/ai", {
+              method: "POST",
+              body: JSON.stringify({
+                selectedText: "Connection test",
+                question: "Reply with OK",
+                mode: "test",
+              }),
+            }),
+          )
+        ).status,
+      ).toBe(200);
+      expect(sent?.model).toBe("gpt-6.2-sol");
+      expect(sent?.reasoning).toEqual({ effort: "low" });
+      expect(Number(sent?.max_output_tokens)).toBeGreaterThanOrEqual(512);
+      expect(sent).not.toHaveProperty("prompt_cache_options");
+    } finally {
+      if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = previousKey;
+      if (previousModel === undefined) delete process.env.OPENAI_MODEL;
+      else process.env.OPENAI_MODEL = previousModel;
+      globalThis.fetch = previousFetch;
+    }
+  });
+
   test("preserves an explicit older model without unsupported cache parameters", async () => {
     const previousKey = process.env.OPENAI_API_KEY;
     const previousModel = process.env.OPENAI_MODEL;

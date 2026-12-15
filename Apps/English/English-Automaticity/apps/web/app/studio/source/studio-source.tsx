@@ -418,6 +418,7 @@ export default function Home() {
 
             <SpeechPracticePanel
               key={`speech:${selected.id}`}
+              practiceMode={practiceMode}
               transcript={recorder.transcript}
               evidence={recorder.recognitionEvidence}
               waveform={recorder.waveform}

@@ -262,6 +262,7 @@ try {
         "A fourth draft stays separate.",
       );
       const phrase = language === "en" ? "cat" : "bieten";
+      await page.locator(".speech-practice-disclosure > summary").click();
       await page.getByLabel("واژه یا عبارت کوتاه برای مقایسه").fill(phrase);
       await expect(page.getByText(/تمرین اختیاری تفاوت آواها/)).toBeVisible();
       await expect(

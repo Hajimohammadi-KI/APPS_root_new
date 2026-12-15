@@ -189,6 +189,7 @@ async function verifyStudio(page, base, language, level) {
   await expect(goals).toHaveCount(8);
   for (const goal of await goals.allTextContents())
     assert.ok(goal.trim().length > 20);
+  await page.locator(".speech-practice-disclosure > summary").click();
   await expect(page.locator(".pronunciation-coach h4")).toContainText(level);
   const focus = page
     .locator(".speech-practice:has(.pronunciation-coach) input")

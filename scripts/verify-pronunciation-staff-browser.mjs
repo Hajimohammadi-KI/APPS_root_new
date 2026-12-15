@@ -113,6 +113,7 @@ try {
       await expect(
         panel.getByRole("link", { name: "Download original recording" }),
       ).toBeVisible();
+      await page.locator(".speech-practice-disclosure > summary").click();
       await expect(
         page.getByRole("region", { name: "Read aloud practice" }),
       ).toContainText("Waveform description");

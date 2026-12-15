@@ -152,6 +152,7 @@ try {
         await expect(stop).toBeEnabled();
         await page.waitForTimeout(500);
         await stop.click();
+        await page.locator(".speech-practice-disclosure > summary").click();
         const human = page.locator(".human-speech-review");
         await human.locator("summary").click();
         await human.locator("textarea").fill("Please review word stress.");

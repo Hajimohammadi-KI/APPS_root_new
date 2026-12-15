@@ -2,6 +2,23 @@ import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SpeechPracticePanel } from "./speech-practice-panel";
 
+test("optional read-aloud tools start collapsed without removing their controls", () => {
+  const html = renderToStaticMarkup(
+    <SpeechPracticePanel
+      transcript="My own words"
+      evidence={null}
+      waveform={null}
+      language="en"
+      level="B1"
+      voiceLocale="en-US"
+    />,
+  );
+  expect(html).toStartWith('<details class="speech-practice-disclosure"');
+  expect(html).not.toMatch(/^<details[^>]*\sopen(?:[=\s>])/);
+  expect(html).toContain("Read aloud practice");
+  expect(html).toContain("Target sentence (optional)");
+});
+
 test("pronunciation practice offers focused slow reference and original playback controls", () => {
   const html = renderToStaticMarkup(
     <SpeechPracticePanel

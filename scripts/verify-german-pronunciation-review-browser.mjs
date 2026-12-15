@@ -87,6 +87,7 @@ try {
       "developer",
     );
   await context.setOffline(true);
+  await page.locator(".speech-practice-disclosure > summary").click();
   const card = page.locator("#studio-recording");
   if (mode === "staff-waveform") {
     const practice = page.getByRole("region", { name: "Laut lesen" });

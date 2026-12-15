@@ -1,6 +1,7 @@
 "use client";
 import { HumanSpeechReview } from "./human-speech-review";
 import { PronunciationCoachCard } from "./pronunciation-coach-card";
+import type { PracticeMode } from "./studio-helpers";
 import { discourseFeedback } from "@automaticity/learning-core/discourse";
 import {
   readSupportLanguage,
@@ -27,6 +28,7 @@ export function SpeechPracticePanel({
   audioUrl = null,
   audioBlob = null,
   recordingBusy = false,
+  practiceMode = "guided",
 }: {
   readonly transcript: string;
   readonly evidence: RecognitionEvidence | null;
@@ -37,6 +39,7 @@ export function SpeechPracticePanel({
   readonly audioUrl?: string | null;
   readonly audioBlob?: Blob | null;
   readonly recordingBusy?: boolean;
+  readonly practiceMode?: PracticeMode;
 }) {
   const [target, setTarget] = useState("");
   const [focus, setFocus] = useState("");
@@ -47,6 +50,7 @@ export function SpeechPracticePanel({
     originalAudio.current = node;
   }, []);
   const panel = useRef<HTMLElement | null>(null);
+  const disclosure = useRef<HTMLDetailsElement | null>(null);
   const [support, setSupport] = useState<SupportLanguage | null>(null);
   const [referenceMessage, setReferenceMessage] = useState<string | null>(null);
   const [segmentMessage, setSegmentMessage] = useState<string | null>(null);
@@ -54,6 +58,10 @@ export function SpeechPracticePanel({
   const referenceRun = useRef(0);
   const referenceAbort = useRef<AbortController | null>(null);
   const en = language === "en";
+  useEffect(() => {
+    if (practiceMode === "pronunciation" && disclosure.current)
+      disclosure.current.open = true;
+  }, [practiceMode]);
   useEffect(() => {
     const refresh = () => setSupport(readSupportLanguage(language));
     refresh();
@@ -157,7 +165,7 @@ export function SpeechPracticePanel({
         span.endSeconds <= (waveform?.durationSeconds ?? 0),
     )
     .slice(0, 5);
-  return (
+  const panelContents = (
     <section
       ref={panel}
       className="record-card speech-practice"
@@ -520,5 +528,33 @@ export function SpeechPracticePanel({
         />
       </div>
     </section>
+  );
+  return (
+    <details
+      className="speech-practice-disclosure"
+      ref={disclosure}
+      onToggle={(event) => {
+        if (event.currentTarget.open) return;
+        referenceRun.current++;
+        referenceAbort.current?.abort();
+        referenceAbort.current = null;
+        segmentRun.current++;
+        panel.current
+          ?.querySelectorAll("audio")
+          .forEach((audio) => audio.pause());
+      }}
+    >
+      <summary
+        lang={support === "fa" ? "fa" : language}
+        dir={support === "fa" ? "rtl" : "ltr"}
+      >
+        {support === "fa"
+          ? "تمرین اختیاری بلندخوانی و بازشنوی"
+          : en
+            ? "Optional read-aloud practice"
+            : "Freiwilliges Lautlesetraining"}
+      </summary>
+      {panelContents}
+    </details>
   );
 }

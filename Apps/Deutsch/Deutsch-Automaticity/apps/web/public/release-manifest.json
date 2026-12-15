@@ -1,12 +1,9 @@
 {
-  "publishedAt": "2026-12-11T20:32:23.135Z",
+  "publishedAt": "2026-12-15T19:30:46.574Z",
   "version": "20.9.17",
-  "webRelease": "2026.12.11.2",
+  "webRelease": "2026.12.15.1",
   "changes": [
-    "Shared five-part correction feedback with Persian explanations and one contextual follow-up exercise",
-    "Preserve original answers and explicit stored online preferences; online text feedback defaults on for new learners",
-    "Consistent workspace branding and compact studio entry",
-    "Validated German and English AI tutor contracts with precise connection status",
-    "Preserve existing role/password login and signed sessions until email accounts are explicitly set up"
+    "Optional read-aloud tools collapse without discarding learner text or recordings",
+    "Pronunciation practice opens the tools; no automatic pronunciation score or alert"
   ]
 }

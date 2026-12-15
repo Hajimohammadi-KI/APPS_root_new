@@ -76,6 +76,56 @@ function request(overrides: Record<string, unknown> = {}) {
 }
 
 describe("AI tutor connection and five-part correction", () => {
+  it("keeps unrelated German examples out of other lessons", async () => {
+    for (const language of ["en", "de"] as const) {
+      let question = "";
+      await handleTutorFeedback(
+        request({
+          topic: language === "en" ? "Present perfect" : "Modalverben",
+          content:
+            language === "en"
+              ? "Target: present perfect"
+              : "Target: Modalverben",
+          learnerInput:
+            language === "en" ? "I have finished." : "Ich kann lesen.",
+        }),
+        options({
+          language,
+          fetcher: (async (_input, init) => {
+            question = (JSON.parse(String(init?.body)) as { question: string })
+              .question;
+            return Response.json({ answer: JSON.stringify(report) });
+          }) as typeof fetch,
+        }),
+      );
+      expect(question).not.toContain("For teilnehmen");
+      expect(question).not.toContain("bis B2");
+      if (language === "en")
+        expect(question).not.toContain("destination versus fixed location");
+    }
+  });
+
+  it("does not mistake an incidental teilnehmen in a modal-verb task for the target", async () => {
+    let question = "";
+    await handleTutorFeedback(
+      request({
+        topic: "Modalverben",
+        content: JSON.stringify({
+          target: "Modalverben",
+          task: "Kannst du an einer Konferenz teilnehmen?",
+        }),
+        learnerInput: "Ich kann an einer Konferenz teilnehmen.",
+      }),
+      options({
+        fetcher: (async (_input, init) => {
+          question = (JSON.parse(String(init?.body)) as { question: string })
+            .question;
+          return Response.json({ answer: JSON.stringify(report) });
+        }) as typeof fetch,
+      }),
+    );
+    expect(question).not.toContain("For teilnehmen, ask");
+  });
   it("reports missing cloud configuration without contacting localhost", async () => {
     let calls = 0;
     const response = await readTutorStatus(
@@ -197,8 +247,11 @@ describe("AI tutor connection and five-part correction", () => {
       ])
         expect(question).toContain(field);
       expect(question).toContain("stylistic");
-      expect(question).toContain("forget to do");
-      expect(question).toContain("destination versus fixed location");
+      expect(question).toContain("the learner's intended meaning");
+      if (language === "de") {
+        expect(question).toContain("destination versus fixed location");
+        expect(question).toContain("For teilnehmen");
+      }
       expect(question).toContain(
         "Do not produce a score or claim verified mastery",
       );

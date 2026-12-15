@@ -137,6 +137,7 @@
         value.verdict === "correct" &&
         (!value.complete ||
           !value.targetUsed ||
+          value.issueTypes.length > 0 ||
           (value.errors || []).some((e) => e.kind !== "style"))
       )
         return null;

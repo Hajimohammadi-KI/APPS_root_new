@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-15T19:30:46.574Z",
+  "publishedAt": "2026-12-15T21:51:44.213Z",
   "version": "20.9.17",
-  "webRelease": "2026.12.15.1",
+  "webRelease": "2026.12.15.2",
   "changes": [
-    "Optional read-aloud tools collapse without discarding learner text or recordings",
-    "Pronunciation practice opens the tools; no automatic pronunciation score or alert"
+    "OpenAI feedback rejects contradictory correctness reports and preserves learner choices",
+    "Lesson-specific tutor guidance and GPT-6.2-compatible desktop requests"
   ]
 }

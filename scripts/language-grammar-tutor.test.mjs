@@ -172,6 +172,29 @@ test("malformed and contradictory AI outputs never become a valid correction", a
     expect((await tutor.request(request)).reason).toBe("invalid_response");
   }
 });
+test("desktop feedback rejects a correct verdict that also reports real issues", async () => {
+  const window = {};
+  window.studyAI = {
+    status: async () => ({ connected: true }),
+    explain: async () => ({
+      text: JSON.stringify({
+        verdict: "correct",
+        targetUsed: true,
+        complete: true,
+        feedbackPoints: [{ type: "grammar", message: "Wrong auxiliary." }],
+        issueTypes: ["target_grammar"],
+      }),
+    }),
+  };
+  vm.runInNewContext(source, {
+    window,
+    localStorage: { getItem: () => null },
+    AbortSignal,
+  });
+  expect((await window.languageGrammarTutor.request(request)).reason).toBe(
+    "invalid_response",
+  );
+});
 test("offline guidance explains the reported German sentence and leaves unknown models unverified", () => {
   const { tutor } = setup();
   const example = tutor.render(

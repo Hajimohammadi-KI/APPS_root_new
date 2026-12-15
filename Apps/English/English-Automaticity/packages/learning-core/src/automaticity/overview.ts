@@ -242,14 +242,26 @@ export function mountEvidenceOverview(
       ),
     );
     if (!staff) {
-      const summary = node(
-        "p",
-        t(
-          `Practice results: ${view.summary.matched} matched a checked form · ${view.summary.needsRepair} need repair · ${view.summary.unscored} unscored.`,
-          `Übungsergebnisse: ${view.summary.matched} geprüfte Formen passend · ${view.summary.needsRepair} offen zur Korrektur · ${view.summary.unscored} ohne Bewertung.`,
-        ),
-      );
+      const summary = node("ul");
       summary.dataset.practiceSummary = "true";
+      summary.setAttribute(
+        "aria-label",
+        t("Practice results", "Übungsergebnisse"),
+      );
+      const results = [
+        ["matched", t("matched a checked form", "geprüfte Formen passend")],
+        ["needsRepair", t("need repair", "offen zur Korrektur")],
+        ["unscored", t("unscored", "ohne Bewertung")],
+      ] as const;
+      for (const [status, label] of results) {
+        const item = node("li");
+        item.dataset.result = status;
+        item.append(
+          node("strong", String(view.summary[status])),
+          node("span", " " + label),
+        );
+        summary.append(item);
+      }
       root.append(
         summary,
         node(

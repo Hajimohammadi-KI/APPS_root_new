@@ -110,59 +110,62 @@ export function AppShell({
               </div>
               <strong className="topbar-title text-sm">{currentLabel}</strong>
             </div>
-            <details className="app-tools">
-              <summary>Hilfe & Werkzeuge</summary>
-              <div className="app-tools-panel">
-                <p>Lesen, Installation und Verbindung</p>
-                <label className="flex w-full flex-col gap-2 rounded-xl border border-slate-200 p-3">
-                  <span className="font-semibold">
-                    زبان مادری برای راهنما · Muttersprache
-                  </span>
-                  <select
-                    className="min-h-11 rounded-lg border border-slate-300 bg-white px-3"
-                    data-native-language-select=""
-                    value={supportLanguage ?? "fa"}
-                    onChange={(event) => {
-                      const selected = event.currentTarget.value;
-                      if (
-                        selected !== "fa" &&
-                        selected !== "en" &&
-                        selected !== "de"
-                      )
-                        return;
-                      if (!saveSupportLanguage("de", selected)) {
-                        setLanguageSaveFailed(true);
-                        return;
-                      }
-                      setLanguageSaveFailed(false);
-                      setSupportLanguage(selected);
-                      window.dispatchEvent(
-                        new CustomEvent("automaticity:support-language", {
-                          detail: { target: "de", language: selected },
-                        }),
-                      );
-                    }}
-                  >
-                    <option value="fa">فارسی</option>
-                    <option value="en">English</option>
-                    <option value="de">Deutsch</option>
-                  </select>
-                </label>
-                {languageSaveFailed ? (
-                  <p role="status">زبان راهنما در این مرورگر ذخیره نشد.</p>
-                ) : null}
-                <ApiConnectionStatus />
-                <NeuroReader
-                  onOpenSettings={() => router.push("/einstellungen")}
-                  onToggleReadingRuler={(readingRuler) =>
-                    updateSettings({ readingRuler })
-                  }
-                  settings={state.settings}
-                />
-                <UserGuideButton />
-                <InstallAppButton surface="header" />
-              </div>
-            </details>
+            <div className="learner-actions">
+              {persianGuide ? <PersianRouteHelp guide={persianGuide} /> : null}
+              <details className="app-tools" name="learner-actions">
+                <summary>Hilfe & Werkzeuge</summary>
+                <div className="app-tools-panel">
+                  <p>Lesen, Installation und Verbindung</p>
+                  <label className="flex w-full flex-col gap-2 rounded-xl border border-slate-200 p-3">
+                    <span className="font-semibold">
+                      زبان مادری برای راهنما · Muttersprache
+                    </span>
+                    <select
+                      className="min-h-11 rounded-lg border border-slate-300 bg-white px-3"
+                      data-native-language-select=""
+                      value={supportLanguage ?? "fa"}
+                      onChange={(event) => {
+                        const selected = event.currentTarget.value;
+                        if (
+                          selected !== "fa" &&
+                          selected !== "en" &&
+                          selected !== "de"
+                        )
+                          return;
+                        if (!saveSupportLanguage("de", selected)) {
+                          setLanguageSaveFailed(true);
+                          return;
+                        }
+                        setLanguageSaveFailed(false);
+                        setSupportLanguage(selected);
+                        window.dispatchEvent(
+                          new CustomEvent("automaticity:support-language", {
+                            detail: { target: "de", language: selected },
+                          }),
+                        );
+                      }}
+                    >
+                      <option value="fa">فارسی</option>
+                      <option value="en">English</option>
+                      <option value="de">Deutsch</option>
+                    </select>
+                  </label>
+                  {languageSaveFailed ? (
+                    <p role="status">زبان راهنما در این مرورگر ذخیره نشد.</p>
+                  ) : null}
+                  <ApiConnectionStatus />
+                  <NeuroReader
+                    onOpenSettings={() => router.push("/einstellungen")}
+                    onToggleReadingRuler={(readingRuler) =>
+                      updateSettings({ readingRuler })
+                    }
+                    settings={state.settings}
+                  />
+                  <UserGuideButton />
+                  <InstallAppButton surface="header" />
+                </div>
+              </details>
+            </div>
           </div>
         </header>
         <main
@@ -184,7 +187,6 @@ export function AppShell({
               />
             </section>
           ) : null}
-          {persianGuide ? <PersianRouteHelp guide={persianGuide} /> : null}
           {children}
           {["/studio", "/fehler", "/wiederholungen", "/lehrkraft"].includes(
             pathname,

@@ -12,11 +12,13 @@ export function PersianRouteHelp({
       dir="rtl"
       aria-label="راهنمای فارسی این صفحه"
       data-persian-route-guide=""
+      name="learner-actions"
     >
       <summary className="min-h-11 cursor-pointer px-4 py-2 font-semibold">
-        {guide.title} · راهنمای فارسی
+        <span className="guide-topic">{guide.title} · </span>راهنمای فارسی
       </summary>
       <div className="px-4 pb-4">
+        <strong className="guide-panel-title">{guide.title}</strong>
         <ol className="list-decimal space-y-1 ps-6">
           {guide.steps.map((step) => (
             <li key={step}>{step}</li>

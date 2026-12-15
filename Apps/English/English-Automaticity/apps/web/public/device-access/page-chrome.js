@@ -105,11 +105,15 @@ document.addEventListener("DOMContentLoaded", () => {
       "aria-label",
       en ? "Learning navigation" : "Lernnavigation",
     );
+    const heading = document.createElement("p");
+    heading.className = "ln-label";
+    heading.textContent = en ? "Your learning" : "Dein Lernen";
+    nav.append(heading);
     for (const item of config.main) {
       const anchor = link(item, "");
       const icon = document.createElement("span");
       icon.setAttribute("aria-hidden", "true");
-      icon.textContent = item.icon;
+      icon.className = "nav-symbol";
       anchor.prepend(icon);
       nav.append(anchor);
     }
@@ -247,6 +251,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const side = document.querySelector("nav.side");
   if (!side) return;
   document.body.classList.add("language-workspace", "daily-workspace");
+  side.querySelector(".brand")?.replaceWith(buildBrand());
   const body = side.querySelector(".side-body");
   if (body)
     body.replaceChildren(

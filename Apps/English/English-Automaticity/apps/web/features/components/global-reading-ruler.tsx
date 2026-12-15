@@ -48,19 +48,24 @@ export function GlobalReadingRuler() {
           style={{ height: rulerHeight, top: rulerTop }}
         />
       ) : null}
-      <label className="neuro-ruler-toggle standalone-neuro-ruler-toggle">
-        <input
-          aria-label="Reading ruler on this page"
-          checked={enabled}
-          onChange={(event) =>
-            mutate((draft) => {
-              draft.settings.readingRuler = event.target.checked;
-            })
-          }
-          type="checkbox"
-        />
-        <span>Reading ruler</span>
-      </label>
+      {/* Other standalone screens use the switch in the learning header. */}
+      {pathname === "/staff" ||
+      pathname.startsWith("/staff/") ||
+      pathname === "/teacher" ? (
+        <label className="neuro-ruler-toggle standalone-neuro-ruler-toggle">
+          <input
+            aria-label="Reading ruler on this page"
+            checked={enabled}
+            onChange={(event) =>
+              mutate((draft) => {
+                draft.settings.readingRuler = event.target.checked;
+              })
+            }
+            type="checkbox"
+          />
+          <span>Reading ruler</span>
+        </label>
+      ) : null}
     </>
   );
 }

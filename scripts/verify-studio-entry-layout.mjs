@@ -22,6 +22,7 @@ try {
       ...["globals.css", "redesign.css", "calm.css"].map((file) =>
         readFile(resolve(root, directory, file), "utf8"),
       ),
+      readFile(resolve(root, "shared/language-web/learner.css"), "utf8"),
       readFile(resolve(root, "shared/language-web/worksheet.css"), "utf8"),
     ]);
     for (const width of [390, 1280]) {

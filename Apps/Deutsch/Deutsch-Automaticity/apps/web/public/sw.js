@@ -1,5 +1,5 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
-const CACHE = "deutschflow-web-2026.12.15.2";
+const CACHE = "deutschflow-web-2026.12.15.3";
 const CORE = [
   "/learning-core/text.js",
   "/learning-core/correction-feedback.css",
@@ -24,6 +24,8 @@ const CORE = [
   "/learning-core/support-language.js",
   "/device-access/explanation-language.css",
   "/device-access/worksheet.css",
+  "/device-access/learner.css",
+  "/icons/learning-city.svg",
   "/device-access/calm-theme.css",
   "/device-access/page-chrome.css",
   "/device-access/navigation-config.js",

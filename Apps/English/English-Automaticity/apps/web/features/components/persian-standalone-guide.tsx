@@ -30,6 +30,13 @@ export function PersianStandaloneGuide() {
 
   useEffect(() => {
     if (isAppShellPath(pathname)) return;
+    const toolbar = document.querySelector<HTMLElement>(
+      "[data-standalone-guide]",
+    );
+    if (toolbar) {
+      setHost(toolbar);
+      return () => setHost(null);
+    }
     const main = document.querySelector<HTMLElement>(
       "main#main-content, main.studio-main, main",
     );

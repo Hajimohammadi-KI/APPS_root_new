@@ -1,3 +1,5 @@
+@import "./learner.css";
+
 /* Worksheet components shared by both language apps (R80).
    Canonical copy: shared/language-web/worksheet.css. Mirrored by
    scripts/sync-language-web.mjs into public/device-access (static pages)
@@ -677,53 +679,11 @@ body.daily-workspace .current {
 [data-slot="card"] {
   border-radius: var(--ws-radius) !important;
 }
-.learning-card:not(.group\/card),
-[data-slot="card"]:not(.group\/card) {
-  position: relative;
-  padding-top: 50px !important;
-}
-.learning-card:not(.group\/card) > div:first-child > h3,
-[data-slot="card"]:not(.group\/card)
-  > [data-slot="card-header"]
-  [data-slot="card-title"] {
-  position: absolute;
-  top: -1px;
-  inset-inline-end: -1px;
-  z-index: 1;
-  max-width: calc(100% - 40px);
-  margin: 0;
-  padding: 9px 20px;
-  border-start-start-radius: 18px;
-  border-start-end-radius: var(--ws-radius);
-  border-end-end-radius: 0;
-  border-end-start-radius: 18px;
-  font-weight: 800;
-}
 .learning-card > div:first-child {
   min-height: 0;
 }
 .learning-card > div:first-child > p:only-of-type:empty {
   display: none;
-}
-.learning-home .lh-section-heading h2 {
-  border-radius: 14px 14px 14px 5px;
-  font-weight: 800;
-}
-.learning-home .lh-hero,
-.learning-home .lh-metric,
-.learning-home .lh-days,
-.learning-home .lh-empty,
-.learning-home .lh-course-list > a,
-.learning-home .lh-evidence {
-  border-radius: var(--ws-radius);
-}
-.learning-home .lh-method li > span {
-  width: 28px;
-  height: 28px;
-  font-weight: 800;
-}
-.learning-home .lh-empty {
-  border: 1.5px dashed #d9c98f;
 }
 .app-content table,
 .conversation-page table {
@@ -909,7 +869,6 @@ body.daily-workspace .hero-copy h1,
 .learning-page-intro h1,
 .learning-progress-page > header h1,
 .settings-page > header h1,
-.learning-home .lh-heading h1,
 html .conversation-page .studio-main > header h1,
 .german-app-main .section-title,
 .app-content .section-title {
@@ -923,7 +882,6 @@ html .conversation-page .studio-main > header h1,
 }
 .learning-progress-page h2,
 .automaticity-overview h2,
-.learning-home .lh-hero-copy h2,
 body.daily-workspace .support-disclosure h2 {
   font-size: clamp(1.2rem, 1.7vw, 1.7rem) !important;
   line-height: 1.3;
@@ -937,14 +895,12 @@ body.daily-workspace .support-disclosure h2 {
   .learning-page-intro h1,
   .learning-progress-page > header h1,
   .settings-page > header h1,
-  .learning-home .lh-heading h1,
   html .conversation-page .studio-main > header h1,
   .german-app-main .section-title,
   .app-content .section-title,
   .task-panel .worksheet-lesson-title,
   .learning-progress-page h2,
   .automaticity-overview h2,
-  .learning-home .lh-hero-copy h2,
   body.daily-workspace .support-disclosure h2 {
     display: block;
     max-width: 100%;
@@ -960,46 +916,4 @@ body.daily-workspace .support-disclosure h2 {
 body.daily-workspace .control-accordion:has(#language-choices),
 .language-workspace .learning-control:has(#languageChoices) {
   display: none;
-}
-
-/* ── German settings cards: the card title is an h2 inside the card-title slot ── */
-.learning-card:has([data-slot="card-title"] > h2) {
-  position: relative;
-  padding-top: 50px !important;
-}
-.learning-card [data-slot="card-title"]:has(> h2) {
-  position: absolute;
-  top: -1px;
-  inset-inline-end: -1px;
-  z-index: 1;
-  max-width: calc(100% - 40px);
-  margin: 0;
-  padding: 9px 20px;
-  background: var(--ws-teal);
-  color: #fff;
-  border-start-start-radius: 18px;
-  border-start-end-radius: var(--ws-radius);
-  border-end-end-radius: 0;
-  border-end-start-radius: 18px;
-}
-.learning-card [data-slot="card-title"] > h2 {
-  margin: 0;
-  font-size: 1.0625rem !important;
-  font-weight: 800;
-  line-height: 1.4;
-  color: #fff;
-  white-space: nowrap;
-}
-.learning-card [data-slot="card-title"] > h2 svg {
-  color: inherit !important;
-}
-@media (max-width: 640px) {
-  .learning-card [data-slot="card-title"]:has(> h2) {
-    padding: 8px 14px;
-    max-width: calc(100% - 70px);
-  }
-  .learning-card [data-slot="card-title"] > h2 {
-    font-size: 0.95rem !important;
-    white-space: normal;
-  }
 }

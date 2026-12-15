@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-15T21:51:44.213Z",
+  "publishedAt": "2026-12-15T22:21:29.841Z",
   "version": "20.9.17",
-  "webRelease": "2026.12.15.2",
+  "webRelease": "2026.12.15.3",
   "changes": [
-    "OpenAI feedback rejects contradictory correctness reports and preserves learner choices",
-    "Lesson-specific tutor guidance and GPT-6.2-compatible desktop requests"
+    "Responsive learning dashboard with the current lesson and daily activity",
+    "Consistent lesson navigation, reading tools, language help and accessible controls on phones and desktops"
   ]
 }

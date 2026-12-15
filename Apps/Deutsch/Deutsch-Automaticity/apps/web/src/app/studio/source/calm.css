@@ -17,6 +17,9 @@
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr);
 }
+html[lang="en"] .conversation-page.conversation-standalone {
+  display: block;
+}
 .conversation-page .sidebar {
   padding: 28px 18px;
   background: #fff;
@@ -682,7 +685,9 @@ html .conversation-page .speech-practice button {
 .conversation-page #studio-recording {
   scroll-margin-top: 5rem;
 }
-.conversation-page .studio-persian-task-guide > summary {
+.conversation-page
+  :is(.studio-persian-task-guide, .spoken-chunk-bank)
+  > summary {
   cursor: pointer;
   font-weight: 700;
   min-height: 44px;

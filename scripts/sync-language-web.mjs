@@ -17,6 +17,7 @@ const assets = [
   "calm-theme.css",
   "explanation-language.css",
   "worksheet.css",
+  "learner.css",
 ];
 
 // shared/navigation-config.json is the one list of learner routes; the static
@@ -46,6 +47,10 @@ for (const styles of [
   "Apps/English/English-Automaticity/apps/web/app/styles",
   "Apps/Deutsch/Deutsch-Automaticity/apps/web/src/app/styles",
 ]) {
+  await copyFile(
+    resolve(root, "shared/language-web/learner.css"),
+    resolve(root, styles, "learner.css"),
+  );
   await copyFile(
     resolve(root, "shared/language-web/worksheet.css"),
     resolve(root, styles, "103-worksheet.css"),

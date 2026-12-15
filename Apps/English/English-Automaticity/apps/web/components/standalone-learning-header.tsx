@@ -57,7 +57,11 @@ export function StandaloneLearningHeader() {
   ].find((item) => item.href === currentPath);
   const title =
     current?.label ??
-    (pathname === "/offline" ? "Offline" : "English Automaticity");
+    (pathname === "/offline"
+      ? "Offline"
+      : pathname === navigationConfig.en.settings
+        ? "Settings"
+        : "English Automaticity");
 
   return (
     <>
@@ -89,65 +93,70 @@ export function StandaloneLearningHeader() {
           </details>
           <strong className="topbar-title">{title}</strong>
         </div>
-        <details className="app-tools">
-          <summary>Tools &amp; help</summary>
-          <div className="app-tools-panel">
-            <label className="flex w-full flex-col gap-2 rounded-xl border border-slate-200 p-3">
-              <span className="font-semibold">
-                Native language for explanations · زبان مادری
-              </span>
-              <select
-                className="min-h-11 rounded-lg border border-slate-300 bg-white px-3"
-                data-native-language-select=""
-                value={supportLanguage ?? "fa"}
-                onChange={(event) => {
-                  const selected = event.currentTarget.value;
-                  if (
-                    selected !== "fa" &&
-                    selected !== "en" &&
-                    selected !== "de"
-                  )
-                    return;
-                  if (!saveSupportLanguage("en", selected)) {
-                    setLanguageSaveFailed(true);
-                    return;
-                  }
-                  setLanguageSaveFailed(false);
-                  setSupportLanguage(selected);
-                  window.dispatchEvent(
-                    new CustomEvent("automaticity:support-language", {
-                      detail: { target: "en", language: selected },
-                    }),
-                  );
+        <div className="learner-actions">
+          <div data-standalone-guide="" className="contents" />
+          <details className="app-tools" name="learner-actions">
+            <summary>Tools &amp; help</summary>
+            <div className="app-tools-panel">
+              <label className="flex w-full flex-col gap-2 rounded-xl border border-slate-200 p-3">
+                <span className="font-semibold">
+                  Native language for explanations · زبان مادری
+                </span>
+                <select
+                  className="min-h-11 rounded-lg border border-slate-300 bg-white px-3"
+                  data-native-language-select=""
+                  value={supportLanguage ?? "fa"}
+                  onChange={(event) => {
+                    const selected = event.currentTarget.value;
+                    if (
+                      selected !== "fa" &&
+                      selected !== "en" &&
+                      selected !== "de"
+                    )
+                      return;
+                    if (!saveSupportLanguage("en", selected)) {
+                      setLanguageSaveFailed(true);
+                      return;
+                    }
+                    setLanguageSaveFailed(false);
+                    setSupportLanguage(selected);
+                    window.dispatchEvent(
+                      new CustomEvent("automaticity:support-language", {
+                        detail: { target: "en", language: selected },
+                      }),
+                    );
+                  }}
+                >
+                  <option value="fa">فارسی</option>
+                  <option value="en">English</option>
+                  <option value="de">Deutsch</option>
+                </select>
+              </label>
+              {languageSaveFailed ? (
+                <p role="status">
+                  The explanation language could not be saved.
+                </p>
+              ) : null}
+              <ApiConnectionStatus baseUrl={state.settings.apiBaseUrl} />
+              <NeuroReader
+                onOpenSettings={() => router.push("/settings")}
+                onToggleReadingRuler={(enabled) =>
+                  mutate((draft) => {
+                    draft.settings.readingRuler = enabled;
+                  })
+                }
+                settings={state.settings}
+              />
+              <UserGuideButton
+                navigate={(screen) => {
+                  const target = canonicalScreenId(screen);
+                  if (target) router.push(screenPaths[target]);
                 }}
-              >
-                <option value="fa">فارسی</option>
-                <option value="en">English</option>
-                <option value="de">Deutsch</option>
-              </select>
-            </label>
-            {languageSaveFailed ? (
-              <p role="status">The explanation language could not be saved.</p>
-            ) : null}
-            <ApiConnectionStatus baseUrl={state.settings.apiBaseUrl} />
-            <NeuroReader
-              onOpenSettings={() => router.push("/settings")}
-              onToggleReadingRuler={(enabled) =>
-                mutate((draft) => {
-                  draft.settings.readingRuler = enabled;
-                })
-              }
-              settings={state.settings}
-            />
-            <UserGuideButton
-              navigate={(screen) => {
-                const target = canonicalScreenId(screen);
-                if (target) router.push(screenPaths[target]);
-              }}
-            />
-            <InstallAppControl />
-          </div>
-        </details>
+              />
+              <InstallAppControl />
+            </div>
+          </details>
+        </div>
       </header>
     </>
   );

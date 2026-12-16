@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-16T16:09:30.984Z",
-  "version": "20.9.26",
-  "webRelease": "2026.12.16.8",
+  "publishedAt": "2026-12-16T18:23:55.414Z",
+  "version": "20.9.27",
+  "webRelease": "2026.12.16.9",
   "changes": [
-    "Offline starten und freie Texte zunächst auf dem Gerät prüfen.",
-    "Jede kostenpflichtige Prüfung mit eigenem OpenAI-Schlüssel einzeln bestätigen. In den Einstellungen trennen oder wechseln."
+    "Ein kleines Offline-Modell schlägt Korrekturen für Rechtschreibung und Grammatik ohne API-Schlüssel vor.",
+    "Der eigene Satz bleibt erhalten. Bedeutung und Sprachbeherrschung werden nicht automatisch bewertet."
   ]
 }

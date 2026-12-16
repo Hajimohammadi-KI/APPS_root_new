@@ -261,7 +261,7 @@ const german: Rule[] = [
     }),
   ],
   [
-    /^(?:Ich (?:habe|sehe|kaufe|brauche|suche|kenne)|Wir (?:haben|sehen|kaufen|brauchen|suchen|kennen)|(?:Er|Sie) (?:hat|sieht|kauft|braucht|sucht|kennt)) (ein|kein|mein|dein|sein|ihr) (?=(?:Hund|Mann|Freund|Bruder|Apfel|Stift|Tisch|Stuhl|Termin|Kurs|Arzt|Lehrer|Computer|Film|Kaffee|Zug|Pass|Garten|Job|Sohn|Schlüssel|Rucksack|Bleistift|Fehler)$)/u,
+    /^(?:Ich (?:möchte|habe|sehe|kaufe|brauche|suche|kenne)|Wir (?:möchten|haben|sehen|kaufen|brauchen|suchen|kennen)|(?:Er|Sie) (?:möchte|hat|sieht|kauft|braucht|sucht|kennt)) (ein|kein|mein|dein|sein|ihr) (?=(?:Hund|Mann|Freund|Bruder|Apfel|Stift|Tisch|Stuhl|Termin|Kurs|Arzt|Lehrer|Computer|Film|Kaffee|Zug|Pass|Garten|Job|Sohn|Schlüssel|Rucksack|Bleistift|Fehler)$)/u,
     "DE_OBJECT_ACC",
     "Das direkte Objekt steht hier im Akkusativ. Das maskuline Artikelwort endet im Singular auf -en.",
     (word) => word + "en",

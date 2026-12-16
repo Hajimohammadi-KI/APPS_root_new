@@ -46,6 +46,7 @@ export interface CorrectionFeedback {
   readonly reminders: readonly string[];
   readonly nextExercise: string;
   readonly example?: string;
+  readonly offlineModel?: boolean;
   readonly source: "ai" | "human" | "bounded" | "reference" | "unavailable";
 }
 
@@ -193,10 +194,13 @@ export function buildCorrectionFeedback(
     !input.source &&
     !supplied &&
     !authored &&
-    !spelling &&
     !input.comparison &&
     !input.points
-      ? freeWritingHints(input.response, input.language, supportLanguage)
+      ? freeWritingHints(
+          spelling?.correction ?? input.response,
+          input.language,
+          supportLanguage,
+        )
       : null;
   const correction = local
     ? local.correction
@@ -211,8 +215,7 @@ export function buildCorrectionFeedback(
             : null;
   const points: CorrectionPoint[] = [];
   if (input.verdict !== "pass" && correction) {
-    if (local) points.push(...local.points);
-    else if (spelling) {
+    if (spelling) {
       points.push({
         category:
           supportLanguage === "fa"
@@ -229,6 +232,9 @@ export function buildCorrectionFeedback(
         ),
         kind: "error",
       });
+      if (local) points.push(...local.points);
+    } else if (local) {
+      points.push(...local.points);
     } else if (teilnehmen && supportLanguage === "fa") {
       points.push(
         {
@@ -369,6 +375,7 @@ export function buildCorrectionFeedback(
       : null,
     intendedMeaningFa: text(input.intendedMeaningFa) || null,
     feedback: text(input.feedback, 4000),
+    ...(local?.model ? { offlineModel: true } : {}),
     points,
     ...(local?.example && local.example !== correction
       ? { example: local.example }
@@ -502,8 +509,17 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
               )
             : labels.noCorrection,
         ));
-  const sourceNotice =
-    report.source === "ai" || report.source === "bounded"
+  const sourceNotice = report.offlineModel
+    ? block(
+        "p",
+        tr(
+          "پیشنهاد مدل آفلاین • معنی جمله را خودت بررسی کن. نمره تغییر نکرد.",
+          "Offline model suggestion. Check the meaning. Your score is unchanged.",
+          "Vorschlag des Offline-Modells. Prüfe die Bedeutung. Deine Bewertung bleibt unverändert.",
+        ),
+        "correction-source",
+      )
+    : report.source === "ai" || report.source === "bounded"
       ? block("p", labels[report.source], "correction-source")
       : "";
   const analysis = compare

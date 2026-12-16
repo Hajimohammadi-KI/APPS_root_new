@@ -872,6 +872,14 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
       // Known predicates only; Ersatzinfinitiv clusters intentionally abstain.
       // A bare infinitive tail needs a modal: "weil wir arbeiten gehen" is final already.
       if (
+        !(
+          /^(?:bin|bist|ist|sind|seid|war|warst|waren|wart)$/u.test(
+            lower[i + 2]!,
+          ) &&
+          /^(?:(?:noch|schon|heute) )?(?:nicht )?(?:neu hier|fertig|bereit|gesund|zufrieden|allein|pünktlich|zu spät)$/u.test(
+            tail,
+          )
+        ) &&
         !/^(?:(?:sehr|so|wirklich|noch|oft|immer|heute) )?(?:müde|krank|hier|zu hause|in berlin|in london|in der schule|keine zeit|zeit|hunger|durst|ein buch|nach hause)$/u.test(
           tail,
         ) &&

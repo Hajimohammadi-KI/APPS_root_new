@@ -1,4 +1,5 @@
 import { writingIssues } from "./writing-rules";
+import { predictLocalEdits } from "./local-writing";
 import type { CorrectionPoint } from "./correction-feedback";
 
 const persian: Readonly<Record<string, string>> = {
@@ -108,6 +109,31 @@ export function freeWritingHints(
     )
   )
     return null;
+  const predicted = predictLocalEdits(response, language, support);
+  const draft = predicted?.correction ?? response;
+  const rules = ruleHints(draft, language, support);
+  if (!predicted) return rules;
+  // Don't mix conflicting or cascading changes into a proposed sentence.
+  if (!rules && writingIssues(draft, language).length) return null;
+  const correction = rules?.correction ?? draft;
+  if (
+    correction === response ||
+    predictLocalEdits(correction, language, support)
+  )
+    return null;
+  return {
+    correction,
+    points: [...predicted.points, ...(rules?.points ?? [])],
+    example: rules?.example,
+    model: true,
+  };
+}
+
+function ruleHints(
+  response: string,
+  language: "en" | "de",
+  support: "fa" | "en" | "de",
+) {
   const issues = writingIssues(response, language);
   if (!issues.length || issues.length > 6) return null;
   let cursor = 0;
@@ -142,5 +168,10 @@ export function freeWritingHints(
   // inconsistent replacement. This second check never certifies a sentence.
   if (correction === response || writingIssues(correction, language).length)
     return null;
-  return { correction, points, example: examples[issues[0]!.ruleId] };
+  return {
+    correction,
+    points,
+    example: examples[issues[0]!.ruleId],
+    model: false,
+  };
 }

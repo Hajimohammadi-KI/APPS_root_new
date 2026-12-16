@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-16T16:09:30.984Z",
-  "version": "27.4.28",
-  "webRelease": "2026.12.16.8",
+  "publishedAt": "2026-12-16T18:23:55.404Z",
+  "version": "27.4.29",
+  "webRelease": "2026.12.16.9",
   "changes": [
-    "Start offline. Check free writing locally before choosing a personal OpenAI review.",
-    "Confirm each paid request separately. Disconnect or change the key in Settings."
+    "Get spelling and grammar suggestions from a small offline model, even without an API key.",
+    "Keep the original sentence and check the suggested changes. Meaning and mastery remain ungraded."
   ]
 }

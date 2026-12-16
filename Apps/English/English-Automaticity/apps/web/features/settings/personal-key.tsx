@@ -120,8 +120,9 @@ export function PersonalKey({
           : "بررسی عادی • بدون هزینهٔ API"}
       </p>
       <p>
-        تمرین‌ها ابتدا روی دستگاه بررسی می‌شوند. اگر درستیِ معنی روشن نباشد،
-        پاسخ برای بازبینی می‌ماند.
+        مدل آفلاین و قواعد زبان روی همین دستگاه برای املا و دستور جملهٔ آزاد
+        پیشنهاد می‌دهند. کلید لازم نیست. متن اصلی و نمره‌ات تغییر نمی‌کند. اگر
+        پیشنهادی ندیدی، معنی جمله هنوز تأیید نشده است.
       </p>
       <div className={styles.choices}>
         <button type="button" disabled={pending} onClick={offline}>
@@ -190,6 +191,27 @@ export function PersonalKey({
       {session && allowOnline ? (
         <a href="/grammar">رفتن به تمرین دستور زبان</a>
       ) : null}
+      <small>
+        دادهٔ آموزش مدل آفلاین از مشارکت‌کنندگان{" "}
+        <a
+          href="https://tatoeba.org/en/downloads"
+          target="_blank"
+          rel="noreferrer"
+          dir="ltr"
+        >
+          Tatoeba
+        </a>{" "}
+        با مجوز{" "}
+        <a
+          href="https://creativecommons.org/licenses/by/2.0/fr/"
+          target="_blank"
+          rel="noreferrer"
+          dir="ltr"
+        >
+          CC BY 2.0 FR
+        </a>
+        است. برنامه از آمار واژه‌ها و وزن‌های آموزش‌دیده استفاده می‌کند.
+      </small>
     </section>
   );
 }

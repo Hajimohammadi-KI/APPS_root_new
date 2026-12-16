@@ -135,3 +135,19 @@ describe("practice session continuity", () => {
     ).toThrow();
   });
 });
+
+test("a separate Persian meaning survives a pause without becoming the target-language answer", () => {
+  const note = { ...saved, draft: "", meaningFa: "جلسهٔ ما فرداست." };
+  expect(shouldResumeSavedPractice(note, "general")).toBe(true);
+  const restored = preparePracticeSession(
+    task,
+    parseSavedPracticeSession(JSON.stringify(note)),
+    at,
+  );
+  expect(restored.resumed).toBe(true);
+  expect(restored.session.draft).toBe("");
+  expect(restored.session.meaningFa).toBe(note.meaningFa);
+  expect(() =>
+    parseSavedPracticeSession(JSON.stringify({ ...note, meaningFa: 12 })),
+  ).toThrow("invalid_session");
+});

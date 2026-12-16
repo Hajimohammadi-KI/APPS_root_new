@@ -89,6 +89,7 @@ import {
   saveLearningPathChoice,
   type LearningPathRequest,
 } from "./learning-path";
+import { lessonInstructions } from "./lesson-instructions";
 import { promptTextParts } from "./prompt-text";
 import { disablePracticeControls } from "./practice-controls";
 import { practiceActionCopy } from "./practice-action-copy";
@@ -1232,7 +1233,9 @@ export async function mountPractice(
       );
     if (next.task.id === task.id && session && hasUnfinishedPractice(session)) {
       taskPanel.scrollIntoView({ block: "start" });
-      taskPanel.querySelector<HTMLTextAreaElement>("textarea")?.focus();
+      taskPanel
+        .querySelector<HTMLTextAreaElement>("#practice-response")
+        ?.focus();
       return;
     }
     await fresh(next.task, next.previousAttemptId);
@@ -1359,7 +1362,9 @@ export async function mountPractice(
           () => {
             if (resumeDraft) {
               taskPanel.scrollIntoView({ block: "start" });
-              taskPanel.querySelector<HTMLTextAreaElement>("textarea")?.focus();
+              taskPanel
+                .querySelector<HTMLTextAreaElement>("#practice-response")
+                ?.focus();
             } else return continueRecommended();
           },
           "primary",
@@ -2383,7 +2388,8 @@ export async function mountPractice(
       taskPanel.append(briefGuide);
     }
     const prompt = element("p", undefined, "task-prompt");
-    appendPromptParts(prompt, task.prompt, language);
+    const directions = lessonInstructions(language, task);
+    appendPromptParts(prompt, directions.text, language);
     prompt.id = "practice-prompt";
     const promptIcon = document.createElementNS(
       "http://www.w3.org/2000/svg",
@@ -2471,6 +2477,35 @@ export async function mountPractice(
       readSupportLanguage(language) === "fa" ? "fa" : language;
     promptHeading.dir = readSupportLanguage(language) === "fa" ? "rtl" : "ltr";
     taskPanel.append(promptHeading, prompt);
+    const fullText = directions.expanded;
+    const toggleText = fullText
+      ? button(
+          "",
+          () => {
+            const expand = toggleText!.getAttribute("aria-expanded") !== "true";
+            prompt.replaceChildren(promptIcon);
+            appendPromptParts(
+              prompt,
+              expand ? fullText : directions.text,
+              language,
+            );
+            showInstructions(expand);
+            showStep(promptHeading);
+          },
+          "practice-instructions-toggle",
+        )
+      : null;
+    function showInstructions(open: boolean) {
+      if (!toggleText) return;
+      toggleText.lang = promptHeading.lang;
+      toggleText.dir = promptHeading.dir;
+      toggleText.setAttribute("aria-controls", prompt.id);
+      toggleText.setAttribute("aria-expanded", String(open));
+      toggleText.textContent = open
+        ? f("دستور کوتاه", "Short instructions", "Kurze Anleitung")
+        : f("دستور کامل", "Full instructions", "Vollständige Anleitung");
+    }
+    showInstructions(false);
     const shownTask = task.id;
     void pausedTaskIds(language).then((paused) => {
       if (paused.has(shownTask) && prompt.isConnected && task.id === shownTask)
@@ -2574,6 +2609,8 @@ export async function mountPractice(
       else answer.focus();
     };
     if (
+      !directions.hasExample &&
+      !directions.meaning &&
       needsPatternIntroduction({
         hasAttempt: ledger().attempts.some(
           (row) => row.attempt.task.constructionId === unit.id,
@@ -2601,18 +2638,22 @@ export async function mountPractice(
           () => choosePreparation(false),
         ),
       );
+    const meaning = directions.meaning ? element("textarea") : null;
     const resumeNote = button(
       f("رفتن به پاسخ نیمه‌کاره‌ام", "Go to my draft", "Zu meinem Entwurf"),
       () => {
-        answer.focus();
-        answer.setSelectionRange(answer.value.length, answer.value.length);
+        const field = meaning && !answer.value.trim() ? meaning : answer;
+        field.focus();
+        field.setSelectionRange(field.value.length, field.value.length);
       },
       "practice-resume",
     );
     resumeNote.lang = readSupportLanguage(language) === "fa" ? "fa" : language;
     resumeNote.dir = resumeNote.lang === "fa" ? "rtl" : "ltr";
     resumeNote.hidden =
-      !editing || !!session.submittedId || !session.draft.trim();
+      !editing ||
+      !!session.submittedId ||
+      !(session.draft.trim() || session.meaningFa?.trim());
     const showHint = () => {
       reference.replaceChildren(
         referenceLabel(),
@@ -2645,7 +2686,10 @@ export async function mountPractice(
         revealHelp();
       }),
     );
-    if (task.solution)
+    if (
+      task.solution &&
+      (!meaning || session.submittedId || session.solutionRevealed)
+    )
       help.append(
         button(actionCopy.solution, () => {
           expose("solution");
@@ -2669,9 +2713,9 @@ export async function mountPractice(
             "Deine Antwort auf Deutsch",
           )
         : f(
-            "متنِ همان چیزی که ضبط کردی",
-            "Transcript of your recording",
-            "Transkript deiner Aufnahme",
+            "متنِ پاسخی که گفتی",
+            "What you said",
+            "Deine gesprochene Antwort als Text",
           ),
     );
     label.htmlFor = "practice-response";
@@ -2718,7 +2762,7 @@ export async function mountPractice(
         }
       };
       const recordButton = button(
-        t("Start recording", "Aufnahme starten"),
+        f("شروع ضبط", "Start recording", "Aufnahme starten"),
         async () => {
           assertEditable();
           if (session.submittedId || busy || recordingPending) return;
@@ -2798,7 +2842,11 @@ export async function mountPractice(
               recordingPending = true;
               sourceStream.getTracks().forEach((track) => track.stop());
               stream = null;
-              recordButton.textContent = t("Record again", "Erneut aufnehmen");
+              recordButton.textContent = f(
+                "دوباره ضبط کن",
+                "Record again",
+                "Erneut aufnehmen",
+              );
               recordButton.disabled = true;
               void (async () => {
                 const captured = capture.finish(sourceRecorder.mimeType);
@@ -2833,7 +2881,8 @@ export async function mountPractice(
                 }
                 recording = savedRecording;
                 drawAudio();
-                feedback.textContent = t(
+                feedback.textContent = f(
+                  "ضبط ذخیره شد. به آن گوش بده و همان چیزی را که گفتی، با اشتباه‌ها، بنویس. تلفظ جداگانه بررسی می‌شود.",
                   "Recording saved. Listen and make sure the transcript matches this recording, including any mistakes. Speech quality needs a separate review.",
                   "Aufnahme gespeichert. Höre sie an und gleiche das Transkript mit dieser Aufnahme ab, einschließlich aller Fehler. Die Sprachqualität benötigt eine eigene Prüfung.",
                 );
@@ -2847,7 +2896,11 @@ export async function mountPractice(
                 });
             };
             sourceRecorder.start();
-            recordButton.textContent = t("Stop recording", "Aufnahme beenden");
+            recordButton.textContent = f(
+              "پایان ضبط",
+              "Stop recording",
+              "Aufnahme beenden",
+            );
           } catch (error) {
             stream?.getTracks().forEach((track) => track.stop());
             stream = null;
@@ -2863,24 +2916,58 @@ export async function mountPractice(
         },
       );
       const cancelRequest = button(
-        t("Cancel microphone request", "Mikrofonanfrage abbrechen"),
+        f(
+          "لغو درخواست میکروفون",
+          "Cancel microphone request",
+          "Mikrofonanfrage abbrechen",
+        ),
         () => microphoneRequest?.abort(),
       );
       cancelRequest.hidden = true;
       recordButton.disabled = !!session.submittedId || !editing;
+      media.lang = promptHeading.lang;
+      media.dir = promptHeading.dir;
       media.append(recordButton, cancelRequest);
       drawAudio();
-      form.append(
-        media,
-        element(
-          "p",
-          t(
-            "Your voice stays on this device. A typed transcript does not verify pronunciation or fluent speech.",
-            "Deine Stimme bleibt auf diesem Gerät. Ein getipptes Transkript bestätigt weder Aussprache noch flüssiges Sprechen.",
-          ),
-          "muted",
+      const voiceNote = element(
+        "p",
+        f(
+          "صدا روی دستگاه می‌ماند. بدون میکروفون هم می‌توانی متن را تمرین کنی. متن نمرهٔ تلفظ ندارد.",
+          "Audio stays on this device. You can practise with text alone. Text cannot verify pronunciation or fluency.",
+          "Audio bleibt auf diesem Gerät. Du kannst auch nur mit Text üben. Text belegt weder Aussprache noch Sprechfluss.",
         ),
+        "practice-voice-note",
       );
+      voiceNote.lang = promptHeading.lang;
+      voiceNote.dir = promptHeading.dir;
+      form.append(media, voiceNote);
+    }
+    if (meaning) {
+      const planLabel = element(
+        "label",
+        f("منظورم به فارسی", "My idea in Persian", "Meine Idee auf Persisch"),
+      );
+      planLabel.lang = promptHeading.lang;
+      planLabel.dir = promptHeading.dir;
+      meaning.id = "practice-meaning";
+      planLabel.htmlFor = meaning.id;
+      meaning.rows = 2;
+      meaning.maxLength = 2000;
+      meaning.lang = "fa";
+      meaning.dir = "rtl";
+      meaning.autocomplete = "off";
+      meaning.value = session.meaningFa ?? "";
+      meaning.disabled = answer.disabled;
+      meaning.addEventListener("input", () => {
+        try {
+          session.meaningFa = meaning.value;
+          resumeNote.hidden = true;
+          saveSession();
+        } catch (error) {
+          writeError(error);
+        }
+      });
+      form.append(planLabel, meaning);
     }
     form.append(label, answer);
     const assistance = element("label", undefined, "check-label"),
@@ -2925,7 +3012,10 @@ export async function mountPractice(
           answer.setAttribute("aria-invalid", "true");
           answer.focus();
           throw new Error(
-            t(
+            f(
+              task.modality === "speaking"
+                ? "متن پاسخی را که گفتی در کادر بنویس."
+                : "اول پاسخ خودت را بنویس.",
               "Write your own response first.",
               "Schreibe zuerst deine eigene Antwort.",
             ),
@@ -3153,7 +3243,11 @@ export async function mountPractice(
             "Vergleiche den Inhalt mit der Aufgabe.",
           ),
           unscored: f(
-            "پاسخت بدون نمره ذخیره شد.",
+            task.modality === "speaking"
+              ? saved?.attempt.audio?.persisted
+                ? "صدا و متن بدون نمره ذخیره شدند."
+                : "فقط متن بدون نمره ذخیره شد."
+              : "پاسخت بدون نمره ذخیره شد.",
             "Saved without a score.",
             "Ohne Bewertung gespeichert.",
           ),
@@ -3651,6 +3745,7 @@ export async function mountPractice(
       promptHeading,
       prompt,
       ...(briefGuide ? [briefGuide] : []),
+      ...(toggleText ? [toggleText] : []),
       ...(repairContext && !session.submittedId ? [repairContext] : []),
       reference,
       closeReference,

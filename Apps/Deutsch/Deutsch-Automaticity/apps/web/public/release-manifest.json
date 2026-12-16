@@ -1,10 +1,10 @@
 {
-  "publishedAt": "2026-12-16T10:50:20.662Z",
-  "version": "20.9.21",
-  "webRelease": "2026.12.16.3",
+  "publishedAt": "2026-12-16T11:49:08.497Z",
+  "version": "20.9.22",
+  "webRelease": "2026.12.16.4",
   "changes": [
-    "Beispiele bleiben bei der Aufgabe und lassen sich vor der Antwort schließen.",
-    "Die gespeicherte Antwort direkt bei der Rückmeldung überarbeiten.",
-    "Schritt für Schritt schreiben und die Übung ohne vorzeitige Wiederholung beenden."
+    "Von A1 bis C2 zwischen kurzen und vollständigen Anleitungen wechseln.",
+    "Sprechübungen im gleichen Modus fortsetzen. Reine Textübungen sind gekennzeichnet.",
+    "Persische Notizen getrennt von der deutschen Antwort speichern und nach einer Pause fortsetzen."
   ]
 }

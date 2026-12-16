@@ -20,3 +20,23 @@ test.each([
     expect(html).toMatch(/data-library-progress-note[\s\S]*?href="\/practice"/);
   },
 );
+
+test.each([
+  [
+    "en",
+    "../Apps/English/English-Automaticity/apps/web/public/replacements/en/grammar.html",
+  ],
+  [
+    "de",
+    "../Apps/Deutsch/Deutsch-Automaticity/apps/web/public/replacements/de/grammatik.html",
+  ],
+])(
+  "%s keeps selection and counter notices out of the learner's answer area",
+  (_language, path) => {
+    const html = readFileSync(new URL(path, import.meta.url), "utf8");
+    expect(html.includes("Continue through its three exercises")).toBe(false);
+    expect(html.indexOf("data-library-progress-note")).toBeGreaterThan(
+      html.indexOf('id="checkBtn"'),
+    );
+  },
+);

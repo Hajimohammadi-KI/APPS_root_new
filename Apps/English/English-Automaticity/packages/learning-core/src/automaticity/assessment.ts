@@ -91,9 +91,13 @@ export function assessControlledTask(
     return base;
   }
   if (task.modality === "speaking") {
-    base.feedback = english
-      ? "Saved for review of the original recording. Typed text cannot establish spoken accuracy."
-      : "Zur Prüfung der Originalaufnahme gespeichert. Getippter Text belegt keine mündliche Richtigkeit.";
+    base.feedback = attempt.audio?.persisted
+      ? english
+        ? "Saved for review of the original recording. Typed text cannot establish spoken accuracy."
+        : "Zur Prüfung der Originalaufnahme gespeichert. Getippter Text belegt keine mündliche Richtigkeit."
+      : english
+        ? "Text only. No recording was saved. Pronunciation and fluency have not been assessed."
+        : "Nur Text. Es wurde keine Aufnahme gespeichert. Aussprache und Sprechfluss wurden nicht bewertet.";
     const c2 =
       task.answerPolicy === "open" ? c2TransferGuidance(task.id) : null;
     if (c2) base.feedback += ` ${c2.target}`;

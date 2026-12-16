@@ -1,4 +1,4 @@
-import { persianTaskSteps } from "./persian-task-guide";
+import { persianTaskSteps, persianTaskSummary } from "./persian-task-guide";
 import { readSupportLanguage } from "./support-language";
 import type { Language } from "./contracts";
 import { promptTextParts } from "./prompt-text";
@@ -15,7 +15,7 @@ if ((language === "en" || language === "de") && prompt) {
   guide.lang = "fa";
   guide.dir = "rtl";
   guide.style.cssText =
-    "margin:16px 0;padding:16px;border:1px solid #cfe2e3;border-radius:12px;background:#fff5d7;color:#08364a;text-align:right;font:14px/1.9 Tahoma,Arial,sans-serif;overflow-wrap:anywhere";
+    "margin:10px 0;padding:6px 12px;border:1px solid #cfe2e3;border-radius:12px;background:#fff5d7;color:#08364a;text-align:right;font:16px/1.85 Tahoma,Arial,sans-serif;overflow-wrap:anywhere";
   const anchor = prompt.closest(".exercise-title") ?? prompt;
   anchor.after(guide);
   let previous = "";
@@ -43,7 +43,14 @@ if ((language === "en" || language === "de") && prompt) {
     guide.replaceChildren();
     if (guide.hidden) return;
     const heading = document.createElement("summary");
-    heading.textContent = "راهنمای پاسخ";
+    const cue = persianTaskSummary(
+      language as Language,
+      stage,
+      "writing",
+      source,
+    );
+    const brief = !/[\u0600-\u06ff]/u.test(text) && cue.length <= 72;
+    heading.textContent = brief ? cue : "راهنمای پاسخ";
     heading.style.cssText =
       "cursor:pointer;font-weight:700;min-height:44px;align-content:center";
     const list = document.createElement("ol");
@@ -54,6 +61,7 @@ if ((language === "en" || language === "de") && prompt) {
       "writing",
       source,
     )) {
+      if (brief && step === cue) continue;
       const item = document.createElement("li");
       item.textContent = step;
       list.append(item);

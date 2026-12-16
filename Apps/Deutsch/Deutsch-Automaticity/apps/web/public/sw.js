@@ -1,12 +1,12 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
-const CACHE = "deutschflow-web-2026.12.16.3";
+const CACHE = "deutschflow-web-2026.12.16.4-guides";
 const CORE = [
   "/learning-core/text.js",
   "/learning-core/correction-feedback.css",
   "/device-access/grammar-tutor.js",
   "/learning-core/task-guide.js",
   "/local-transcription/worker.js",
-  "/replacements/de/grammar-runtime.js?v=2026.12.11.2",
+  "/replacements/de/grammar-runtime.js?v=2026.12.16.4",
   "/replacements/de/grammar-catalog.js?v=20261102-content-2",
   "/device-access/learning-path.js",
   "/device-access/grammar-drafts.js",

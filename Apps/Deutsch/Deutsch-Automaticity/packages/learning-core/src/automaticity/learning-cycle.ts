@@ -34,15 +34,20 @@ export function learningCycleTask(
   );
 }
 
-/** Optional same-day practice. The review scheduler and assessment stay independent. */
+/** Optional same-day writing or speaking practice. The review scheduler and assessment stay independent. */
 export function nextLessonTask(
   unit: ConstructionUnit,
   task: PracticeTask,
   verdict: Verdict | undefined,
 ): PracticeTask | undefined {
   if (
-    task.modality !== "writing" ||
-    task.partition !== "practice" ||
+    (task.partition !== "practice" &&
+      !(task.partition === "teaching" && task.stage === "notice")) ||
+    (task.modality === "speaking" &&
+      (task.answerPolicy === "closed" ||
+        !unit.tasks.some(
+          (row) => row.id === task.id && row.modality === "speaking",
+        ))) ||
     !(
       verdict === "pass" ||
       (verdict === "not_assessed" && task.answerPolicy !== "closed")
@@ -51,12 +56,13 @@ export function nextLessonTask(
     task.stage === "retain"
   )
     return;
-  const path: readonly Stage[] = unit.learningCycle
-    ? unit.learningCycle.steps.map((step) => step.stage)
-    : ["notice", "retrieve", "vary", "produce", "repair", "transfer"];
+  const path: readonly Stage[] =
+    task.modality === "writing" && unit.learningCycle
+      ? unit.learningCycle.steps.map((step) => step.stage)
+      : ["notice", "retrieve", "vary", "produce", "repair", "transfer"];
   const position = path.indexOf(task.stage);
   if (position < 0) return;
   const stage = path[position + 1];
   if (!stage || stage === "retain") return;
-  return learningCycleTask(unit, stage, "writing");
+  return learningCycleTask(unit, stage, task.modality);
 }

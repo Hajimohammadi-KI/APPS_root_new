@@ -45,13 +45,42 @@ export function persianTaskSteps(
     modality === "speaking"
       ? `پاسخ را به ${target} بلند بگو و ضبط کن. سپس متن ثبت‌شده را بررسی کن.`
       : `پاسخ را به ${target} بنویس. سپس آن را ثبت کن و بازخورد را بخوان.`;
+  if (
+    stage === "retain" &&
+    /(?:give a new example of .+ and explain its meaning|gib ohne erneute erklärung ein neues beispiel für .+ und erkläre seine bedeutung)\./u.test(
+      allWords,
+    )
+  )
+    return [
+      "از حافظه یک مثال تازه با ساختار درس بساز. بعد معنی آن را توضیح بده.",
+      "با واژه‌های خودت بگو در مثالت چه اتفاقی می‌افتد یا چه وضعیتی را توصیف می‌کنی.",
+      submit,
+    ];
+  if (
+    stage === "retrieve" &&
+    /(?:write|say) one or two connected english sentences using /u.test(
+      allWords,
+    )
+  )
+    return [
+      modality === "speaking"
+        ? "با الگوی سؤال یک یا دو جملهٔ مرتبط بگو."
+        : "با الگوی سؤال یک یا دو جملهٔ مرتبط بنویس.",
+      "جزئیات را خودت انتخاب کن و خود جمله را بساز. توضیح دستور زبان لازم نیست.",
+      submit,
+    ];
   const authored = cyclePromptGuide(language, stage, prompt);
   if (authored) return [...authored, submit];
   const c2 =
     stage === "transfer" && taskId?.startsWith(`${language}.`)
       ? c2TransferGuidance(taskId)
       : null;
-  if (c2) return [c2.fa, submit];
+  if (c2) {
+    // The same C2 content cue is shared between the two modalities.
+    const action =
+      modality === "speaking" ? c2.fa.replaceAll("بنویس", "بگو") : c2.fa;
+    return [action, submit];
+  }
   if (
     /^you are sending a short message to a new classmate\.|^du schickst einem neuen kursmitglied eine kurze nachricht\./u.test(
       allWords,
@@ -60,7 +89,9 @@ export function persianTaskSteps(
     return [
       "برای یک هم‌کلاسی تازه در دو جملهٔ مرتبط از یک اتفاق یا برنامهٔ روزمره‌ات بگو.",
       "دو جملهٔ مرتبط با ساختارِ نام‌برده‌شده در سؤال بساز؛ جزئیات کافی بده تا مخاطب منظورت را بفهمد.",
-      "خودِ پیام را بنویس یا بگو؛ جمله‌ای مثل «من می‌توانم این گرامر را استفاده کنم» پاسخ این تمرین نیست.",
+      modality === "speaking"
+        ? "خودِ پیام را بگو. لازم نیست توضیح بدهی که این ساختار را بلدی."
+        : "خودِ پیام را بنویس. لازم نیست توضیح بدهی که این ساختار را بلدی.",
       submit,
     ];
   if (
@@ -75,23 +106,14 @@ export function persianTaskSteps(
       "ساختار دستوریِ تمرین را حفظ کن و واژه‌هایی را که باید با هم هماهنگ باشند تغییر بده.",
       submit,
     ];
-  if (
-    stage === "retain" &&
-    /^gib ohne erneute erklärung ein neues beispiel für .+ und erkläre seine bedeutung\./u.test(
-      allWords,
-    )
-  )
-    return [
-      "از حافظه یک مثال تازه با ساختار درس بساز. بعد معنی آن را توضیح بده.",
-      "برای توضیح، با واژه‌های خودت بگو در مثالت چه اتفاقی می‌افتد یا چه وضعیتی را توصیف می‌کنی.",
-      submit,
-    ];
   let action = stageActions[stage];
   if (/(?<!\p{L})(?:übersetze|translate)(?!\p{L})/u.test(words))
     action = `جملهٔ داده‌شده را به ${target} ترجمه کن؛ معنی آن را حفظ کن.`;
   else if (/write the noun phrase/iu.test(prompt))
     action =
-      "واژه‌های داده‌شده را به ترتیب درست در یک عبارت اسمی بنویس؛ جملهٔ کامل لازم نیست.";
+      modality === "speaking"
+        ? "با این واژه‌ها یک عبارت اسمی بساز و بلند بگو. جملهٔ کامل لازم نیست."
+        : "واژه‌های داده‌شده را به ترتیب درست در یک عبارت اسمی بنویس. جملهٔ کامل لازم نیست.";
   else if (
     /\b(?:write|give|type) only (?:the )?(?:missing )?word|\bwrite only (?:the ).*form|schreibe nur (?:das|ein) (?:fehlende )?wort/u.test(
       words,
@@ -141,6 +163,10 @@ export function persianTaskSteps(
     /_{2,}/u.test(prompt)
   )
     action = "جای خالی را با شکل درست پر کن و جملهٔ کامل را بساز.";
+  else if (
+    /^correct both verb forms and write the full sentence\b/u.test(words)
+  )
+    action = "هر دو فعل را اصلاح کن و جمله را کامل بنویس.";
   else if (/\b(?:ordne|reorder|put .* in order)\b/u.test(words))
     action = "بخش‌های داده‌شده را به ترتیب درست بچین و جملهٔ کامل را بساز.";
   else if (
@@ -239,6 +265,18 @@ export function persianTaskSummary(
   prompt: string,
   taskId?: string,
 ): string {
+  if (
+    language === "de" &&
+    modality === "writing" &&
+    prompt.includes("Bedeutung auf Persisch")
+  ) {
+    const count = prompt.includes("Schreibe 3 ")
+      ? "سه جملهٔ مرتبط"
+      : prompt.includes("Schreibe 2 ")
+        ? "دو جملهٔ مرتبط"
+        : "یک جملهٔ کامل";
+    return `اول منظورت را به فارسی یادداشت کن. بعد ${count} به آلمانی بنویس.`;
+  }
   const steps = persianTaskSteps(language, stage, modality, prompt, taskId);
   return steps[0]?.startsWith("متن ")
     ? (steps[1] ?? steps[0])

@@ -449,3 +449,39 @@ test("W33 a key that ends in a placeholder ellipsis is withheld as content needi
   expect(result.verdict).toBe("not_assessed");
   expect(result.feedback).toContain("needs content repair");
 });
+
+test("a typed transcript without audio never promises a recording for review", () => {
+  for (const lang of ["en", "de"] as const) {
+    const target = {
+      ...task,
+      constructionId: lang + ".c.001",
+      modality: "speaking" as const,
+      answerPolicy: "open" as const,
+      acceptedAnswers: [],
+    };
+    const typed = { ...attempt(), task: target, language: lang, audio: null };
+    const saved = assessControlledTask(typed, target, at, "text");
+    expect(saved.verdict).toBe("not_assessed");
+    expect(saved.feedback).toContain(lang === "en" ? "Text only" : "Nur Text");
+    const recorded = assessControlledTask(
+      {
+        ...typed,
+        audio: {
+          id: "local",
+          sha256: "f".repeat(64),
+          bytes: 2500,
+          durationMs: 1200,
+          mime: "audio/webm",
+          persisted: true,
+        },
+      },
+      target,
+      at,
+      "recorded",
+    );
+    expect(recorded.verdict).toBe("not_assessed");
+    expect(recorded.feedback).toContain(
+      lang === "en" ? "original recording" : "Originalaufnahme",
+    );
+  }
+});

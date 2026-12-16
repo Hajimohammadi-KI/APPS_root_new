@@ -1,10 +1,10 @@
 {
-  "publishedAt": "2026-12-16T10:50:20.657Z",
-  "version": "27.4.23",
-  "webRelease": "2026.12.16.3",
+  "publishedAt": "2026-12-16T11:49:08.492Z",
+  "version": "27.4.24",
+  "webRelease": "2026.12.16.4",
   "changes": [
-    "Examples stay with the question and can be closed before answering.",
-    "Revise a saved response directly from its feedback.",
-    "Move one writing step at a time and finish without starting a delayed review."
+    "Choose concise or full instructions and practise at your own pace from A1 to C2.",
+    "Continue spoken exercises in the same mode after saving. Text-only practice is clearly labelled.",
+    "Teaching examples lead into practice without starting a delayed review."
   ]
 }

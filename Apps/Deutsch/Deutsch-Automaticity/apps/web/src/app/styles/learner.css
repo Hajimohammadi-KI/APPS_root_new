@@ -1834,3 +1834,87 @@ html body.language-workspace #practice-root .practice-independent-next button {
   margin-inline-end: 0.4rem;
   font-size: 1rem;
 }
+
+/* Compact directions and the separate, ungraded planning field. */
+html
+  body.language-workspace
+  #practice-root
+  .task-panel
+  button.practice-instructions-toggle {
+  display: block;
+  min-height: 44px;
+  background: transparent !important;
+  color: var(--learner-teal) !important;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.55;
+  padding: 0.3rem 0.6rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  border: 0;
+  box-shadow: none;
+  margin: -0.25rem 0 0.45rem;
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel
+  .practice-instructions-toggle[dir="rtl"] {
+  margin-left: auto;
+}
+html body.language-workspace #practice-root .task-panel #practice-meaning {
+  direction: rtl;
+  text-align: start;
+  width: 100%;
+  display: block;
+  font: inherit;
+  font-size: max(17px, 1rem);
+  line-height: 1.7;
+  min-height: 5rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #718a81;
+  border-radius: 12px;
+  background: var(--learner-canvas);
+  color: var(--learner-ink);
+  margin-block: 0.35rem 1rem;
+  resize: vertical;
+  scroll-margin-top: 5.5rem;
+}
+html body.language-workspace #practice-root .task-panel .recording {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+html body.language-workspace #practice-root .recording audio {
+  max-width: 100%;
+}
+html body.language-workspace #practice-root .recording button {
+  min-height: 48px;
+  font-size: 1.1rem;
+  padding: 0.55rem 1.15rem;
+}
+html
+  body.language-workspace
+  #practice-root
+  .recording
+  button:first-child:enabled {
+  background: var(--learner-teal) !important;
+  border-color: var(--learner-teal);
+  color: #fff !important;
+}
+html body.language-workspace #practice-root .practice-voice-note {
+  font-size: max(16px, 1rem);
+  line-height: 1.65;
+  color: var(--learner-muted);
+  margin-block: 0.6rem 1rem;
+  text-align: start;
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel
+  :is(#practice-meaning, .practice-instructions-toggle):focus-visible {
+  outline: 3px solid var(--learner-focus);
+  outline-offset: 3px;
+}

@@ -143,7 +143,9 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         "ابتدا معنیِ جمله‌ای را که می‌خواهی به آلمانی بنویسی، به فارسی بنویس",
       intentHelp:
         "Nur bei freien Aufgaben: Lege zuerst auf Persisch fest, was dein eigener deutscher Satz bedeuten soll.",
-      answerLabel: "Schritt 2 · Eigene deutsche Antwort",
+      answerLabel: "2 · Auf Deutsch schreiben (mindestens 4 Wörter)",
+      tooShort:
+        "Schreibe insgesamt mindestens 4 Wörter. Ergänze zum Beispiel einen Ort oder eine Zeit.",
       closedAnswerLabel: "Deine vollständige deutsche Antwort",
       check: "Antwort prüfen",
       evaluate: "Eigenen Text auswerten",
@@ -204,7 +206,8 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         "ابتدا معنیِ جمله‌ای را که می‌خواهی به آلمانی بنویسی، به فارسی بنویس",
       intentHelp:
         "Open tasks only: first state in Persian what your own German sentence should mean.",
-      answerLabel: "Step 2 · Your own German answer",
+      answerLabel: "2 · Write in German (at least 4 words)",
+      tooShort: "Use at least 4 words in total. Try adding a place or time.",
       closedAnswerLabel: "Your complete German answer",
       check: "Check answer",
       evaluate: "Evaluate my own text",
@@ -264,7 +267,9 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         "ابتدا معنیِ جمله‌ای را که می‌خواهی به آلمانی بنویسی، به فارسی بنویس",
       intentHelp:
         "فقط در تمرین باز: ابتدا به فارسی مشخص کن که جملهٔ آلمانیِ خودت باید چه معنایی داشته باشد.",
-      answerLabel: "مرحلهٔ ۲ · پاسخ آلمانیِ خودت",
+      answerLabel: "۲ · پاسخ آلمانی (حداقل ۴ کلمه)",
+      tooShort:
+        "برای این تمرین حداقل ۴ کلمه بنویس. مثلاً زمان یا مکان را به جمله اضافه کن.",
       closedAnswerLabel: "پاسخ کامل آلمانی",
       check: "بررسی پاسخ",
       evaluate: "ارزیابی متن خودم",
@@ -1198,9 +1203,12 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
 
     if (open) {
       const minimumSentences = Math.max(1, metadata?.minimumSentences || 1);
-      if (countSentences(answer) < minimumSentences || countWords(answer) < 4) {
+      const missingSentences = countSentences(answer) < minimumSentences;
+      if (missingSentences || countWords(answer) < 4) {
         feedback.className = "feedback show bad";
-        feedback.textContent = copy.incomplete(minimumSentences);
+        feedback.textContent = missingSentences
+          ? copy.incomplete(minimumSentences)
+          : copy.tooShort;
         return;
       }
 
@@ -1314,29 +1322,29 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       const repairFeedback = `<strong>${escapeHtml(copy.feedbackTitle)}</strong>${points.some((point) => point.html) ? renderFeedbackHtml(points) : renderFeedbackPoints(points)}${
         localIssue ? "" : markedAnswerHtml(answer, check.spans)
       }<p>${escapeHtml(copy.repairPrompt)}</p>`;
-      const reportMarkup =
-        window.languageGrammarTutor.render({
-          language: "de",
-          topic: unit.title,
-          rule: unit.rule,
-          response: answer,
-          intendedMeaningFa: learnerIntentFa,
-          correction: localIssue?.corrected || expected,
-          points: localIssue?.points
-            ?.filter((point) => point.message)
-            .map((point) => ({
-              category: localizedIssueLabel(point.type),
-              original: answer,
-              corrected: localIssue.corrected || expected,
-              explanation: point.message,
-            })),
-          verdict: wrong ? "needs_repair" : "not_assessed",
-          feedback:
-            localIssue?.points?.map((point) => point.message).join(" ") ||
-            rejectedExplanation ||
-            "",
-        });
-      feedback.innerHTML = reportMarkup +
+      const reportMarkup = window.languageGrammarTutor.render({
+        language: "de",
+        topic: unit.title,
+        rule: unit.rule,
+        response: answer,
+        intendedMeaningFa: learnerIntentFa,
+        correction: localIssue?.corrected || expected,
+        points: localIssue?.points
+          ?.filter((point) => point.message)
+          .map((point) => ({
+            category: localizedIssueLabel(point.type),
+            original: answer,
+            corrected: localIssue.corrected || expected,
+            explanation: point.message,
+          })),
+        verdict: wrong ? "needs_repair" : "not_assessed",
+        feedback:
+          localIssue?.points?.map((point) => point.message).join(" ") ||
+          rejectedExplanation ||
+          "",
+      });
+      feedback.innerHTML =
+        reportMarkup +
         '<button id="showModelBtn" type="button">' +
         escapeHtml(copy.showModel) +
         "</button>";

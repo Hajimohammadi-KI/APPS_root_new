@@ -5,6 +5,8 @@ export interface PracticeSession {
   taskId: string;
   taskVersion: string;
   draft: string;
+  /** Optional planning note, kept outside the submitted answer and assessment. */
+  meaningFa?: string;
   startedAt: string;
   hintCount: number;
   solutionRevealed: boolean;
@@ -19,6 +21,7 @@ type SessionState = Pick<PracticeSession, "draft" | "submittedId" | "audioId"> &
   Partial<
     Pick<
       PracticeSession,
+      | "meaningFa"
       | "hintCount"
       | "solutionRevealed"
       | "exampleSeen"
@@ -32,6 +35,7 @@ export function hasUnfinishedPractice(session: SessionState): boolean {
     !session.submittedId &&
     !!(
       session.draft.trim() ||
+      session.meaningFa?.trim() ||
       session.audioId ||
       (session.hintCount ?? 0) > 0 ||
       session.solutionRevealed ||
@@ -107,6 +111,7 @@ export function parseSavedPracticeSession(
     typeof parsed.taskVersion !== "string" ||
     !parsed.taskVersion ||
     typeof parsed.draft !== "string" ||
+    ("meaningFa" in parsed && typeof parsed.meaningFa !== "string") ||
     typeof parsed.startedAt !== "string" ||
     !Number.isFinite(Date.parse(parsed.startedAt)) ||
     !Number.isSafeInteger(parsed.hintCount) ||

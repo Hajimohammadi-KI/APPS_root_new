@@ -234,6 +234,15 @@ export function assessControlledTask(
               opportunities: 1,
             };
   }
+  if (check.reason === "spelling") {
+    // The local check found a spelling issue, not a demonstrated grammar failure.
+    base.dimensions = {
+      grammar: "unknown",
+      target: "unknown",
+      relevance: "unknown",
+      opportunities: null,
+    };
+  }
   if (check.feedback) base.feedback = check.feedback;
   base.spans = check.spans;
   return parseAutomaticityEvent(base, attempt.language) as AssessmentEvent;

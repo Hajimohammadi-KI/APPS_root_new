@@ -1,10 +1,10 @@
 {
-  "publishedAt": "2026-12-16T12:54:09.401Z",
-  "version": "27.4.25",
-  "webRelease": "2026.12.16.5",
+  "publishedAt": "2026-12-16T13:22:36.988Z",
+  "version": "27.4.26",
+  "webRelease": "2026.12.16.6",
   "changes": [
-    "Choose any combination of 15 learning tools from Home or Settings.",
-    "Read, listen in small parts or practise by typing. Keep drafts when you take a break.",
-    "Set optional break reminders and change just one tool at a time."
+    "Read English examples and rules from left to right with Persian notes alongside.",
+    "Compare your own wording with an accepted form and see spelling hints separately from scores.",
+    "Combine 15 learning tools from Home or Settings."
   ]
 }

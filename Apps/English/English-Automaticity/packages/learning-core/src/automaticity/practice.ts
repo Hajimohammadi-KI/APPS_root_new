@@ -34,7 +34,7 @@ import {
   makeC2TeacherReview,
 } from "./c2-transfer-guidance";
 import { learningCycleTask, nextLessonTask } from "./learning-cycle";
-import { markedAnswer } from "./answer-alignment";
+import { markedAnswer, nearestReference } from "./answer-alignment";
 import { PERSIAN_PRACTICE_GUIDE } from "./app-usage-guide";
 import {
   collectAssessmentFeedback,
@@ -206,31 +206,40 @@ export function showAssessmentFeedback(
     task?.modality === "writing" && assessment && assessment.verdict !== "pass";
   if (structured) {
     const report = element("div");
-    report.innerHTML = renderCorrectionFeedback(
-      buildCorrectionFeedback({
-        language,
-        supportLanguage: readSupportLanguage(language),
-        response,
-        verdict:
-          assessment.verdict === "needs_repair"
-            ? "needs_repair"
-            : "not_assessed",
-        correction:
-          assessment.verdict === "needs_repair"
-            ? (assessment.correction ??
-              (task.answerPolicy === "closed" ? task.acceptedAnswers[0] : null))
-            : null,
-        ...(rule ? { rule } : {}),
-        feedback,
-      }),
-    );
+    const nearest =
+      task.answerPolicy === "closed" && !assessment.correction
+        ? nearestReference(response, task.acceptedAnswers)
+        : undefined;
+    // Show an unscored comparison only when this assessment actually
+    // recorded these differences. A paused or unreviewed task has no spans.
+    const compare =
+      assessment.verdict === "not_assessed" &&
+      nearest &&
+      spans.length === nearest.edits.length &&
+      nearest.edits.every(
+        (edit, i) =>
+          spans[i]?.start === edit.start && spans[i]?.end === edit.end,
+      );
+    const lesson = buildCorrectionFeedback({
+      ...(compare && nearest ? { comparison: nearest.edits } : {}),
+      language,
+      supportLanguage: readSupportLanguage(language),
+      response,
+      verdict:
+        assessment.verdict === "needs_repair" ? "needs_repair" : "not_assessed",
+      correction:
+        assessment.verdict === "needs_repair"
+          ? (assessment.correction ??
+            (task.answerPolicy === "closed"
+              ? (nearest?.answer ?? task.acceptedAnswers[0])
+              : null))
+          : null,
+      ...(rule ? { rule } : {}),
+      feedback,
+    });
+    report.innerHTML = renderCorrectionFeedback(lesson);
     const card = report.firstElementChild;
     if (card) {
-      const summary = card.querySelector<HTMLElement>(".correction-summary");
-      if (summary) {
-        summary.dir = "auto";
-        summary.lang = language;
-      }
       const extra = element("details", undefined, "lesson-feedback-details");
       const more =
         readSupportLanguage(language) === "fa"
@@ -238,13 +247,16 @@ export function showAssessmentFeedback(
           : language === "de"
             ? "Erläuterung und weitere Übung"
             : "Explanation and more practice";
-      extra.append(element("summary", more));
+      const caption = element("summary", more);
+      caption.lang = readSupportLanguage(language) === "fa" ? "fa" : language;
+      caption.dir = caption.lang === "fa" ? "rtl" : "ltr";
+      extra.append(caption);
       for (const section of Array.from(
         card.querySelectorAll<HTMLElement>("[data-correction-section]"),
       )) {
         if (
           section.dataset.correctionSection !== "correction" ||
-          assessment.verdict !== "needs_repair"
+          !lesson.correction
         )
           extra.append(section);
       }

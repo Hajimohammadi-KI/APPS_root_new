@@ -280,3 +280,53 @@ test("the same words with a different mark are certainly wrong; a possibly optio
     checkClosedAnswer(english, "After lunch, we went home?", "en").reason,
   ).toBe("punctuation");
 });
+
+test("a confirmed typo in fixed cloze text prompts a repair only when the rest matches", () => {
+  for (const [language, prompt, answer, typo, word] of [
+    [
+      "de",
+      "Ergänze: Ich ___ jeden Morgen um sieben Uhr auf.",
+      "Ich stehe jeden Morgen um sieben Uhr auf.",
+      "Mogen",
+      "Morgen",
+    ],
+    [
+      "en",
+      "My friend ___ coffee every morning. (drink)",
+      "My friend drinks coffee every morning.",
+      "mornig",
+      "morning",
+    ],
+  ] as const) {
+    const task = labTask(prompt, answer);
+    const response = answer.replace(word, typo);
+    const check = checkClosedAnswer(task, response, language);
+    expect(check).toMatchObject({
+      verdict: "needs_repair",
+      reason: "spelling",
+    });
+    expect(check.spans).toHaveLength(1);
+    expect(response.slice(check.spans[0]!.start, check.spans[0]!.end)).toBe(
+      typo,
+    );
+    expect(check.feedback).toContain(word);
+    expect(checkClosedAnswer(task, answer, language).verdict).toBe("pass");
+    expect(
+      checkClosedAnswer(task, response + " Again.", language).verdict,
+    ).toBe("not_assessed");
+    expect(
+      checkClosedAnswer({ ...task, modality: "speaking" }, response, language)
+        .verdict,
+    ).toBe("not_assessed");
+    expect(
+      checkClosedAnswer({ ...task, prompt: "___" }, response, language).verdict,
+    ).toBe("not_assessed");
+  }
+  expect(
+    checkClosedAnswer(
+      labTask("I ___ every morning.", "I walk every morning."),
+      "I talk every morning.",
+      "en",
+    ).verdict,
+  ).toBe("not_assessed");
+});

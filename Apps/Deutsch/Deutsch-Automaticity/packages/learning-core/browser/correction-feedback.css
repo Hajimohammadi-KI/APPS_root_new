@@ -100,3 +100,99 @@
   padding-block-start: 0.5rem;
   border-block-start: 1px solid var(--correction-border);
 }
+
+/* A Persian container may contain several full target-language paragraphs.
+   Their start edge must follow the paragraph, not the surrounding page. */
+.correction-feedback {
+  container: correction-card / inline-size;
+  min-inline-size: 0;
+}
+html body .correction-feedback :is(h3, p, td, th, li, span, bdi)[dir="ltr"] {
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: isolate;
+}
+html body .correction-feedback :is(h3, p, td, th, li, span, bdi)[dir="rtl"] {
+  direction: rtl;
+  text-align: right;
+  unicode-bidi: isolate;
+}
+.correction-feedback .correction-original > span,
+.correction-feedback .correction-sentence > span {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.correction-feedback .correction-cell-label {
+  display: none;
+}
+.correction-feedback .correction-sentence {
+  border-inline-start: 4px solid #166857;
+  background: #f6faf8;
+  color: #153e37;
+  border-radius: 0.45rem;
+  padding: 0.55rem 0.8rem;
+}
+.correction-feedback [data-correction-section="remember"] ul {
+  padding-inline: 1.45rem;
+}
+@container correction-card (max-width: 49rem) {
+  .correction-feedback .correction-table-wrap table,
+  .correction-feedback .correction-table-wrap tbody {
+    display: block;
+    min-inline-size: 0;
+    inline-size: 100%;
+  }
+  .correction-feedback .correction-table-wrap thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .correction-feedback .correction-table-wrap tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    background: white;
+  }
+  .correction-feedback .correction-table-wrap tbody tr + tr {
+    border-block-start: 2px solid var(--correction-border);
+  }
+  .correction-feedback
+    .correction-table-wrap
+    tbody
+    tr
+    > :is(th, td):nth-child(n) {
+    display: block;
+    padding: 0.5rem 0.8rem;
+    min-inline-size: 0;
+    width: auto;
+    overflow-wrap: anywhere;
+    border: none;
+  }
+  .correction-feedback .correction-table-wrap tbody tr > :first-child,
+  .correction-feedback .correction-table-wrap tbody tr > :last-child {
+    grid-column: 1/-1;
+  }
+  .correction-feedback .correction-table-wrap tbody tr > th:first-child {
+    background: #eaf5f6;
+  }
+  .correction-feedback :is(td, th) .correction-cell-label {
+    display: block;
+    font-size: 0.9rem;
+    color: #345854;
+    font-weight: 600;
+  }
+  .correction-feedback th .correction-cell-label {
+    display: none;
+  }
+  .correction-feedback td:nth-child(3) > span:last-child {
+    font-weight: 750;
+  }
+}
+@container correction-card (max-width: 23rem) {
+  .correction-feedback .correction-table-wrap tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,11 +1,15 @@
-import { alignAnswers } from "./automaticity/answer-alignment";
+import {
+  spellingExplanation,
+  spellingHint,
+} from "./automaticity/spelling-feedback";
+import { alignAnswers, type AnswerEdit } from "./automaticity/answer-alignment";
 
 export interface CorrectionPoint {
   readonly category: string;
   readonly original: string;
   readonly corrected: string;
   readonly explanation: string;
-  readonly kind?: "error" | "style";
+  readonly kind?: "error" | "style" | "comparison";
 }
 export interface CorrectionFeedbackInput {
   readonly language: "en" | "de";
@@ -20,6 +24,7 @@ export interface CorrectionFeedbackInput {
   readonly topic?: string;
   readonly feedback?: string;
   readonly points?: readonly CorrectionPoint[];
+  readonly comparison?: readonly AnswerEdit[];
   readonly reminders?: readonly string[];
   readonly nextExercise?: string;
   /** An AI suggestion remains a suggestion and never changes the verdict. */
@@ -63,8 +68,8 @@ const copy = {
     missing: "حذف شده",
     remove: "حذف شود",
     noCorrection:
-      "هنوز اصلاح قابل اتکایی برای این پاسخ در دسترس نیست؛ جمله‌ات ممکن است درست باشد و به بازبینی نیاز دارد.",
-    noErrors: "در این بررسی، خطای مشخص و قابل توضیحی ثبت نشده است.",
+      "هنوز نمی‌توان درستی این جمله را تأیید کرد. برای بررسی دقیق‌تر به بازبینی نیاز است.",
+    noErrors: "خطای مشخصی تأیید نشد. این به معنی درست بودن تمام جمله نیست.",
     noTranslation: "ترجمهٔ فارسیِ اصلاح هنوز در دسترس نیست.",
     intent: "معنی موردنظر تو",
     response: "پاسخ اولیهٔ تو",
@@ -167,16 +172,47 @@ export function buildCorrectionFeedback(
   const agree = agreeExample(input);
   const authored = teilnehmen || agree;
   const supplied = text(input.correction);
-  const correction = teilnehmen
-    ? "Ich habe an einem Deutschkurs bis zum Niveau B2 teilgenommen."
-    : agree
-      ? "I agree."
-      : supplied && (input.verdict !== "not_assessed" || input.source)
-        ? supplied
-        : null;
+  const candidate =
+    !input.source && input.verdict !== "pass"
+      ? spellingHint(text(input.response), input.language)
+      : null;
+  // Do not override a supplied assessment or manufacture an open-task model.
+  const spelling =
+    candidate &&
+    (input.verdict === "not_assessed" ||
+      !supplied ||
+      supplied === candidate.correction)
+      ? candidate
+      : null;
+  const correction = spelling
+    ? spelling.correction
+    : teilnehmen
+      ? "Ich habe an einem Deutschkurs bis zum Niveau B2 teilgenommen."
+      : agree
+        ? "I agree."
+        : supplied && (input.verdict !== "not_assessed" || input.source)
+          ? supplied
+          : null;
   const points: CorrectionPoint[] = [];
   if (input.verdict !== "pass" && correction) {
-    if (teilnehmen && supportLanguage === "fa") {
+    if (spelling) {
+      points.push({
+        category:
+          supportLanguage === "fa"
+            ? "املا"
+            : supportLanguage === "de"
+              ? "Rechtschreibung"
+              : "Spelling",
+        original: spelling.original,
+        corrected: spelling.corrected,
+        explanation: spellingExplanation(
+          spelling.original,
+          spelling.corrected,
+          supportLanguage,
+        ),
+        kind: "error",
+      });
+    } else if (teilnehmen && supportLanguage === "fa") {
       points.push(
         {
           category: "فعل کمکی",
@@ -255,6 +291,26 @@ export function buildCorrectionFeedback(
       }
     }
   }
+  if (
+    input.verdict === "not_assessed" &&
+    !correction &&
+    !input.source &&
+    input.comparison
+  ) {
+    for (const edit of input.comparison.slice(0, 12))
+      points.push({
+        kind: "comparison",
+        category:
+          supportLanguage === "fa"
+            ? "تفاوت"
+            : supportLanguage === "de"
+              ? "Unterschied"
+              : "Difference",
+        original: text(edit.original),
+        corrected: text(edit.expected),
+        explanation: edit.type === "order" ? labels.order : labels.reference,
+      });
+  }
   const sampleRule = agree
     ? supportLanguage === "fa"
       ? "agree در حال ساده فعل اصلی است: I agree. برای گفتن اینکه با چه کسی یا چه پیشنهادی موافقی از agree with استفاده کن. I am agree درست نیست؛ شکل استمراری، در بافت مناسب، به agreeing نیاز دارد."
@@ -280,6 +336,14 @@ export function buildCorrectionFeedback(
     correction,
     meaningFa: correction
       ? text(input.translationFa) ||
+        (input.language === "de" &&
+        correction === "Ich stehe jeden Morgen um sieben Uhr auf."
+          ? "من هر روز صبح ساعت هفت از خواب بلند می‌شوم."
+          : null) ||
+        (input.language === "en" &&
+        correction === "My friend drinks coffee every morning."
+          ? "دوستم هر روز صبح قهوه می‌نوشد."
+          : null) ||
         (teilnehmen
           ? "من در یک دورهٔ زبان آلمانی تا سطح B2 شرکت کرده‌ام."
           : agree
@@ -324,35 +388,131 @@ export function buildCorrectionFeedback(
           : labels.next),
     source:
       input.source ??
-      (authored ? "bounded" : correction ? "reference" : "unavailable"),
+      (authored || (spelling && input.verdict === "not_assessed")
+        ? "bounded"
+        : correction
+          ? "reference"
+          : "unavailable"),
   };
+}
+
+/** Preserve logical order and escape each piece exactly once. A Persian note
+ * can start with an English verb or contain a formula such as an + Dativ. */
+function correctionText(target: "de" | "en") {
+  const language = (value: string) =>
+    /\p{Script=Arabic}/u.test(value) ? "fa" : target;
+  const attrs = (lang: string) =>
+    `lang="${lang}" dir="${lang === "fa" ? "rtl" : "ltr"}"`;
+  const inline = (value: string) => {
+    if (language(value) !== "fa") return escape(value);
+    return value
+      .split(
+        /([\p{Script=Latin}][\p{Script=Latin}\p{N}\p{M}'’.,?!:+/·–…()→ -]*)/gu,
+      )
+      .map((part, i) => {
+        if (i % 2 === 0) return escape(part);
+        const word = part.trimEnd();
+        return `<bdi ${attrs(target)}>${escape(word)}</bdi>${escape(part.slice(word.length))}`;
+      })
+      .join("");
+  };
+  const block = (tag: "p" | "li", value: string, cls = "") =>
+    `<${tag}${cls ? ` class="${cls}"` : ""} ${attrs(language(value))}>${value
+      .split("\n")
+      .map((line) =>
+        language(line) === language(value)
+          ? inline(line)
+          : `<bdi ${attrs(language(line))}>${inline(line)}</bdi>`,
+      )
+      .join("<br>")}</${tag}>`;
+  return { attrs, inline, block, language };
 }
 
 /** All response/model text is escaped; headings and table order are shared by both apps. */
 export function renderCorrectionFeedback(report: CorrectionFeedback): string {
-  const labels = copy[report.supportLanguage];
-  const german = report.language === "de";
-  const title = german ? "Korrektur" : "Correction";
-  const rule = german ? "Grammatikregel" : "Grammar rule";
-  const remember = german ? "Merke" : "Remember";
-  const next = german ? "Nächste Übung" : "Next exercise";
-  const section = (name: string, heading: string, content: string) =>
-    `<section data-correction-section="${name}"><h3>${escape(heading)}</h3>${content}</section>`;
+  const support = report.supportLanguage,
+    labels = copy[support],
+    german = report.language === "de";
+  const { attrs, inline, block, language } = correctionText(report.language);
+  const tr = (fa: string, en: string, de: string) =>
+    support === "fa" ? fa : support === "en" ? en : de;
+  const compare = report.points.some((point) => point.kind === "comparison");
+  const title = compare
+    ? german
+      ? "Vergleich"
+      : "Comparison"
+    : german
+      ? "Korrektur"
+      : "Correction";
+  const rule = german ? "Grammatikregel" : "Grammar rule",
+    remember = german ? "Merke" : "Remember",
+    next = german ? "Nächste Übung" : "Next exercise";
+  const section = (
+    name: string,
+    heading: string,
+    content: string,
+    lang: "en" | "de" | "fa" = report.language,
+  ) =>
+    `<section data-correction-section="${name}"><h3 ${attrs(lang)}>${escape(heading)}</h3>${content}</section>`;
   const sentence = (value: string) =>
-    `<span lang="${report.language}" dir="ltr">${escape(value)}</span>`;
+    `<span ${attrs(language(value))}>${inline(value)}</span>`;
   const correction =
     (report.response
-      ? `<p class="correction-original"><strong>${escape(labels.response)}:</strong> ${sentence(report.response)}</p>`
+      ? `<p class="correction-original"><strong>${escape(labels.response)}</strong>${sentence(report.response)}</p>`
       : "") +
     (report.correction
-      ? `<p class="correction-sentence">${sentence(report.correction)}</p><p class="correction-translation" lang="fa" dir="rtl">${escape(report.meaningFa ?? labels.noTranslation)}</p>`
-      : `<p>${escape(labels.noCorrection)}</p>`);
+      ? `<p class="correction-sentence" ${attrs(language(report.correction))}>${sentence(report.correction)}</p>` +
+        (report.meaningFa
+          ? block("p", report.meaningFa, "correction-translation")
+          : "")
+      : block(
+          "p",
+          compare
+            ? tr(
+                "این تفاوت با یک پاسخ پذیرفته‌شدهٔ تمرین است. پاسخ تو هنوز نمره نگرفته است.",
+                "This compares your wording with one accepted answer. Your response is unscored.",
+                "Vergleich mit einer zulässigen Lösung. Deine Antwort bleibt unbewertet.",
+              )
+            : labels.noCorrection,
+        ));
   const sourceNotice =
     report.source === "ai" || report.source === "bounded"
-      ? `<p class="correction-source">${escape(labels[report.source])}</p>`
+      ? block("p", labels[report.source], "correction-source")
       : "";
+  const analysis = compare
+    ? tr(
+        "تفاوت با نمونه",
+        "Comparison with the reference",
+        "Vergleich mit der Vorlage",
+      )
+    : labels.errors;
+  const headers = compare
+    ? [
+        labels.category,
+        tr("متن تو", "Your wording", "Dein Text"),
+        tr("متن نمونه", "Reference", "Vorlage"),
+        labels.why,
+      ]
+    : [labels.category, labels.original, labels.corrected, labels.why];
+  function cell(pos: number, content: string, lang: string = support) {
+    const tag = pos ? "td" : "th";
+    return `<${tag}${pos ? "" : ' scope="row"'} ${attrs(lang)}><span class="correction-cell-label" ${attrs(support)} aria-hidden="true">${escape(headers[pos]!)}</span>${content}</${tag}>`;
+  }
   const table = report.points.length
-    ? `<div class="correction-table-wrap" tabindex="0" role="region" aria-label="${escape(labels.errors)}"><table><thead><tr>${[labels.category, labels.original, labels.corrected, labels.why].map((heading) => `<th scope="col">${escape(heading)}</th>`).join("")}</tr></thead><tbody>${report.points.map((point) => `<tr data-correction-kind="${point.kind === "style" ? "style" : "error"}"><th scope="row">${escape(point.category)}${point.kind === "style" ? `<br><small>${escape(labels.style)}</small>` : ""}</th><td>${sentence(point.original || labels.missing)}</td><td>${sentence(point.corrected || labels.remove)}</td><td>${escape(point.explanation)}</td></tr>`).join("")}</tbody></table></div>`
-    : `<p>${escape(labels.noErrors)}</p>`;
-  return `<div class="correction-feedback" lang="${report.supportLanguage}" dir="${report.supportLanguage === "fa" ? "rtl" : "ltr"}" data-correction-verdict="${report.verdict}">${report.feedback ? `<p class="correction-summary">${escape(report.feedback)}</p>` : ""}${sourceNotice}${section("correction", title, correction + (report.intendedMeaningFa ? `<p lang="fa" dir="rtl"><strong>${escape(labels.intent)}:</strong> ${escape(report.intendedMeaningFa)}</p>` : ""))}${section("errors", labels.errors, table)}${section("rule", rule, `<p>${escape(report.rule)}</p>`)}${section("remember", remember, `<ul>${report.reminders.map((line) => `<li>${escape(line)}</li>`).join("")}</ul>`)}${section("next", next, `<p>${escape(report.nextExercise)}</p>`)}</div>`;
+    ? `<div class="correction-table-wrap" tabindex="0" role="region" aria-label="${escape(analysis)}"><table><thead><tr>${headers.map((h) => `<th scope="col">${escape(h)}</th>`).join("")}</tr></thead><tbody>${report.points
+        .map((point) => {
+          const kind =
+            point.kind === "style"
+              ? "style"
+              : point.kind === "comparison"
+                ? "comparison"
+                : "error";
+          return `<tr data-correction-kind="${kind}">${cell(0, inline(point.category) + (kind === "style" ? `<br><small>${escape(labels.style)}</small>` : ""), language(point.category))}${cell(1, sentence(point.original || labels.missing), language(point.original || labels.missing))}${cell(2, sentence(point.corrected || labels.remove), language(point.corrected || labels.remove))}${cell(3, inline(point.explanation), language(point.explanation))}</tr>`;
+        })
+        .join("")}</tbody></table></div>`
+    : block("p", labels.noErrors);
+  const intent = report.intendedMeaningFa
+    ? `<p ${attrs("fa")}><strong ${attrs(support)}>${escape(labels.intent)}</strong> ${inline(report.intendedMeaningFa)}</p>`
+    : "";
+  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${section("correction", title, correction + intent)}${section("errors", analysis, table, support)}${section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
 }

@@ -1,10 +1,10 @@
 {
-  "publishedAt": "2026-12-16T12:54:09.412Z",
-  "version": "20.9.23",
-  "webRelease": "2026.12.16.5",
+  "publishedAt": "2026-12-16T13:22:36.995Z",
+  "version": "20.9.24",
+  "webRelease": "2026.12.16.6",
   "changes": [
-    "15 Lernhilfen auf der Startseite oder in den Einstellungen frei kombinieren.",
-    "Mitlesen, in Teilen nachsprechen oder tippen und später am Entwurf weiterüben.",
-    "Pausenhinweise einstellen und einzelne Hilfen jederzeit ändern."
+    "Deutsche Beispiele und Regeln von links nach rechts lesen, auch mit persischen Hinweisen.",
+    "Die eigene Antwort mit einer zulässigen Form vergleichen und Rechtschreibhinweise von der Bewertung unterscheiden.",
+    "15 Lernhilfen auf der Startseite oder in den Einstellungen kombinieren."
   ]
 }

@@ -236,3 +236,74 @@ test("empty feedback remains an explicit unassessed review and never invents tex
   expect(report.points).toHaveLength(0);
   expect(renderCorrectionFeedback(report)).toContain("هنوز");
 });
+
+test("contextual spelling is explained without upgrading unassessed writing or altering the learner's response", () => {
+  for (const [language, response, before, after] of [
+    ["de", "Ich stehe jeden Mogen um sieben Uhr auf.", "Mogen", "Morgen"],
+    ["de", "Wir fahren jeden Morgn mit dem Bus.", "Morgn", "Morgen"],
+    ["en", "My friend drinks coffee every mornig.", "mornig", "morning"],
+    ["en", "I study every moring.", "moring", "morning"],
+  ] as const) {
+    const r = buildCorrectionFeedback({
+      language,
+      verdict: "not_assessed",
+      response,
+    });
+    expect(r.response).toBe(response);
+    expect(r.correction).toBe(response.replace(before, after));
+    expect(r.points[0]).toMatchObject({
+      original: before,
+      corrected: after,
+      category: "املا",
+    });
+    expect(r.source).toBe("bounded");
+    expect(r.verdict).toBe("not_assessed");
+    expect(renderCorrectionFeedback(r)).not.toContain("در این بررسی، خطای");
+  }
+  for (const response of [
+    "Frau Mogen wohnt hier.",
+    "Ich stehe jeden Morgen auf.",
+    "Jeden Abend lese ich.",
+    "Wir mögen Kaffee.",
+    "Ich schrieb „jeden Mogen“.",
+    "Every mourning is different.",
+  ]) {
+    const r = buildCorrectionFeedback({
+      language: response.startsWith("Every") ? "en" : "de",
+      response,
+      verdict: "not_assessed",
+    });
+    expect(r.correction).toBeNull();
+  }
+});
+test("target text and headings have their own reading direction even with Persian support", () => {
+  for (const language of ["en", "de"] as const) {
+    const response = language === "de" ? "Ich bin müde." : "I am tired.";
+    const rule =
+      language === "de" ? "Setze das Verb ans Satzende." : "Use a verb.";
+    const html = renderCorrectionFeedback(
+      buildCorrectionFeedback({
+        language,
+        response,
+        verdict: "not_assessed",
+        rule,
+        reminders: ["جمله را با I agree شروع کن.", response],
+        nextExercise: response,
+        feedback: "معنی را بررسی کن.",
+      }),
+    );
+    expect(html).toContain('<h3 lang="' + language + '" dir="ltr">');
+    expect(html).toContain(
+      '<p lang="' + language + '" dir="ltr">' + rule + "</p>",
+    );
+    expect(html).toContain(
+      '<li lang="' + language + '" dir="ltr">' + response + "</li>",
+    );
+    expect(html).toContain(
+      '<bdi lang="' + language + '" dir="ltr">I agree</bdi>',
+    );
+    expect(html).toContain(
+      '<p class="correction-summary" lang="fa" dir="rtl">',
+    );
+  }
+});

@@ -1,6 +1,7 @@
+import { spellingHint, spellingExplanation } from "./spelling-feedback";
 import { normalizeText } from "../text";
 import {
-  alignAnswers,
+  nearestReference,
   answerDifference,
   unscoredFeedback,
 } from "./answer-alignment";
@@ -15,6 +16,7 @@ export type ClosedAnswerReason =
   | "unchanged"
   | "option"
   | "case"
+  | "spelling"
   | "punctuation"
   | "unmatched";
 export interface ClosedAnswerCheck {
@@ -96,8 +98,8 @@ function punctuationOnly(
 /** The verdict on one closed answer, shared by the learning path and both
  * Grammar Labs. Only an accepted form passes. An answer is wrong only when it
  * is certainly wrong: a form the owner rejected after review, the unchanged
- * sentence to correct, another option the prompt offers, or a stored form in
- * the wrong case or with a different mark. Anything else is saved without a
+ * sentence to correct, another option the prompt offers, a confirmed misspelling in
+ * fixed cloze text, or a stored form in the wrong case or with a different mark. Anything else is saved without a
  * score, because a correct alternative may be missing from the stored forms. */
 export function checkClosedAnswer(
   task: ClosedAnswerTask,
@@ -258,12 +260,38 @@ export function checkClosedAnswer(
               : ["not_assessed", "unmatched", ""];
   if (!task.acceptedAnswers.length)
     return { verdict, reason, feedback, spans: [] };
+  // A narrowly identified typo in the supplied, fixed text of a gap task
+  // is a repair only when this one edit restores an accepted answer exactly.
+  // Never run the modified text back through the pass path.
+  if (
+    verdict === "not_assessed" &&
+    task.modality === "writing" &&
+    task.responseKind === "cloze"
+  ) {
+    const hint = spellingHint(response, language);
+    if (
+      hint &&
+      task.prompt.includes(hint.phrase) &&
+      task.acceptedAnswers.some(
+        (answer) => plain(answer) === plain(hint.correction),
+      )
+    ) {
+      const explanation = spellingExplanation(
+        hint.original,
+        hint.corrected,
+        language,
+      );
+      return {
+        verdict: "needs_repair",
+        reason: "spelling",
+        feedback: explanation,
+        spans: [{ start: hint.start, end: hint.end, explanation }],
+      };
+    }
+  }
   // The token edits to the nearest stored form: an unscored answer gets one
   // sentence; a verdict keeps its own and names a single difference.
-  const edits =
-    task.acceptedAnswers
-      .map((answer) => alignAnswers(response, answer))
-      .sort((a, b) => a.length - b.length)[0] ?? [];
+  const edits = nearestReference(response, task.acceptedAnswers)?.edits ?? [];
   const notes = edits.map((edit) => answerDifference(edit, language));
   return {
     verdict,

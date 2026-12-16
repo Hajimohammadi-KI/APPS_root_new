@@ -96,3 +96,48 @@ test("the saved unassessed practice answer does not reveal the task's model as i
     });
   }
 });
+
+test("the nearest permitted wording, not the first key, is used and unscored alternatives stay comparisons", () => {
+  const old = globalThis.document;
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { createElement: () => new NodeStub() },
+  });
+  try {
+    const task = {
+      id: "en.test.alternatives",
+      modality: "writing",
+      answerPolicy: "closed",
+      acceptedAnswers: ["A totally different answer.", "I work in a library."],
+    } as PracticeTask;
+    for (const verdict of ["needs_repair", "not_assessed"] as const) {
+      const target = new NodeStub();
+      showAssessmentFeedback(
+        target as unknown as HTMLElement,
+        "Please review.",
+        "I work in a school.",
+        [{ start: 12, end: 18, explanation: "Compare wording." }],
+        "en",
+        "Write a sentence.",
+        task,
+        { verdict, correction: null },
+      );
+      const html = (target.children[0] as NodeStub).innerHTML;
+      expect(html).not.toContain("totally different");
+      if (verdict === "needs_repair")
+        expect(html).toContain("I work in a library.");
+      else {
+        expect(html).toContain('data-correction-kind="comparison"');
+        expect(html).toContain('data-correction-verdict="not_assessed"');
+        expect(html).not.toContain('class="correction-sentence"');
+        expect(html).toContain("library");
+        expect(html).not.toContain("اشتباه شما");
+      }
+    }
+  } finally {
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: old,
+    });
+  }
+});

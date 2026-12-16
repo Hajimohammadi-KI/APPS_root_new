@@ -1,3 +1,4 @@
+import { sentencePatterns } from "./writing-patterns";
 import { tokenizeText } from "./text";
 import { ENGLISH_FINITE_TO_BASE } from "./english-lexicon";
 import { GERMAN_NOUN_CORPUS, GERMAN_NOUNS } from "./german-nouns";
@@ -82,7 +83,9 @@ export function writingIssues(
       });
     start = end + 1;
   }
-  return issues;
+  return [...issues, ...sentencePatterns(text, language)].sort(
+    (a, b) => a.start - b.start || a.end - b.end,
+  );
 }
 
 function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {

@@ -29,9 +29,22 @@ describe("practice and mastery assessment", () => {
     expect(result.pass).toBe(false);
     expect(result.masteryEligible).toBe(false);
   });
-  test("offline grammar issues without replacements block an otherwise eligible response", async () => {
+  test("an exact participle suggestion does not rewrite, pass or promote a learner response", async () => {
     const result = await evaluateResponse(
       "I have went to work.",
+      { grammar: presentPerfectGrammar, patterns: ["have"], minWords: 3 },
+      { ...normalizeAppState(null).settings, onlineFeedback: false },
+    );
+    expect(result.online).toBe(false);
+    expect(result.changed).toBe(false);
+    expect(result.grammarIssues[0]?.replacements).toEqual([{ value: "gone" }]);
+    expect(result.pass).toBe(false);
+    expect(result.masteryEligible).toBe(false);
+    expect(result.checkReasons.grammar).toContain("past participle");
+  });
+  test("offline grammar issues without replacements block an otherwise eligible response", async () => {
+    const result = await evaluateResponse(
+      "I have walk to work.",
       { grammar: presentPerfectGrammar, patterns: ["have"], minWords: 3 },
       { ...normalizeAppState(null).settings, onlineFeedback: false },
     );

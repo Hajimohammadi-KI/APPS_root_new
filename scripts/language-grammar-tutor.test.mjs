@@ -258,3 +258,62 @@ test("the legacy German-only desktop bridge never receives English production", 
   ).toBe("desktop_upgrade_required");
   expect(sent).toBe(0);
 });
+
+test("the offline open-writing tutor shows bounded edits and preserves meaning and explicit closed assessments", () => {
+  const { tutor, calls } = setup();
+  for (const [language, response, expected] of [
+    ["en", "She go to school.", "She goes to school."],
+    ["de", "Ich gehen zur Schule.", "Ich gehe zur Schule."],
+  ]) {
+    const context = { ...request, language, response };
+    const html = tutor.render(context, { ok: false, message: "Offline" });
+    expect(html).toContain(expected);
+    expect(html).toContain(response);
+    expect(html).toContain("not_assessed");
+    expect(html).toContain(request.intendedMeaningFa);
+    expect(
+      tutor.render({
+        ...context,
+        verdict: "not_assessed",
+        correction: "a reference",
+      }),
+    ).not.toContain(expected);
+    expect(calls).toHaveLength(0);
+  }
+});
+test("reject fabricated quotes and a purportedly correct response silently rewritten by a model", async () => {
+  const sample = {
+    complete: true,
+    targetUsed: true,
+    verdict: "correct",
+    feedbackPoints: [{ type: "grammar", message: "ok" }],
+    issueTypes: [],
+    correctedSentence: "Ich habe teilgenommen.",
+  };
+  for (const evaluation of [
+    sample,
+    {
+      ...sample,
+      verdict: "needs_revision",
+      errors: [
+        {
+          category: "grammar",
+          original: "unrelated phrase",
+          correction: "habe",
+          explanation: "not the response",
+        },
+      ],
+    },
+    { ...sample, correctedSentence: "She go to school." },
+  ]) {
+    const { tutor } = setup(
+      [],
+      [{ connected: true }, { text: JSON.stringify(evaluation) }],
+    );
+    const context =
+      evaluation.correctedSentence === "She go to school."
+        ? { ...request, language: "en", response: evaluation.correctedSentence }
+        : request;
+    expect((await tutor.request(context)).reason).toBe("invalid_response");
+  }
+});

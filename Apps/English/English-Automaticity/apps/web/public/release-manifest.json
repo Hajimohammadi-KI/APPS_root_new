@@ -1,10 +1,9 @@
 {
-  "publishedAt": "2026-12-16T13:22:36.988Z",
-  "version": "27.4.26",
-  "webRelease": "2026.12.16.6",
+  "publishedAt": "2026-12-16T15:02:59.868Z",
+  "version": "27.4.27",
+  "webRelease": "2026.12.16.7",
   "changes": [
-    "Read English examples and rules from left to right with Persian notes alongside.",
-    "Compare your own wording with an accepted form and see spelling hints separately from scores.",
-    "Combine 15 learning tools from Home or Settings."
+    "Get specific suggestions for common grammar patterns in free writing without changing your original answer.",
+    "Check recording quality, replay pauses and explore experimental sound estimates on this device."
   ]
 }

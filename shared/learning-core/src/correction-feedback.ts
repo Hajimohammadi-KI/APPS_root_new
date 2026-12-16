@@ -2,6 +2,7 @@ import {
   spellingExplanation,
   spellingHint,
 } from "./automaticity/spelling-feedback";
+import { freeWritingHints } from "./free-writing";
 import { alignAnswers, type AnswerEdit } from "./automaticity/answer-alignment";
 
 export interface CorrectionPoint {
@@ -24,6 +25,7 @@ export interface CorrectionFeedbackInput {
   readonly topic?: string;
   readonly feedback?: string;
   readonly points?: readonly CorrectionPoint[];
+  readonly openWriting?: boolean;
   readonly comparison?: readonly AnswerEdit[];
   readonly reminders?: readonly string[];
   readonly nextExercise?: string;
@@ -43,6 +45,7 @@ export interface CorrectionFeedback {
   readonly rule: string;
   readonly reminders: readonly string[];
   readonly nextExercise: string;
+  readonly example?: string;
   readonly source: "ai" | "human" | "bounded" | "reference" | "unavailable";
 }
 
@@ -184,18 +187,32 @@ export function buildCorrectionFeedback(
       supplied === candidate.correction)
       ? candidate
       : null;
-  const correction = spelling
-    ? spelling.correction
-    : teilnehmen
-      ? "Ich habe an einem Deutschkurs bis zum Niveau B2 teilgenommen."
-      : agree
-        ? "I agree."
-        : supplied && (input.verdict !== "not_assessed" || input.source)
-          ? supplied
-          : null;
+  const local =
+    input.openWriting &&
+    input.verdict === "not_assessed" &&
+    !input.source &&
+    !supplied &&
+    !authored &&
+    !spelling &&
+    !input.comparison &&
+    !input.points
+      ? freeWritingHints(input.response, input.language, supportLanguage)
+      : null;
+  const correction = local
+    ? local.correction
+    : spelling
+      ? spelling.correction
+      : teilnehmen
+        ? "Ich habe an einem Deutschkurs bis zum Niveau B2 teilgenommen."
+        : agree
+          ? "I agree."
+          : supplied && (input.verdict !== "not_assessed" || input.source)
+            ? supplied
+            : null;
   const points: CorrectionPoint[] = [];
   if (input.verdict !== "pass" && correction) {
-    if (spelling) {
+    if (local) points.push(...local.points);
+    else if (spelling) {
       points.push({
         category:
           supportLanguage === "fa"
@@ -353,7 +370,14 @@ export function buildCorrectionFeedback(
     intendedMeaningFa: text(input.intendedMeaningFa) || null,
     feedback: text(input.feedback, 4000),
     points,
-    rule: authored ? sampleRule : text(input.rule, 4000) || labels.noRule,
+    ...(local?.example && local.example !== correction
+      ? { example: local.example }
+      : {}),
+    rule: authored
+      ? sampleRule
+      : text(input.rule, 4000) ||
+        local?.points[0]?.explanation ||
+        labels.noRule,
     reminders: reminders.length
       ? reminders
       : agree
@@ -388,7 +412,7 @@ export function buildCorrectionFeedback(
           : labels.next),
     source:
       input.source ??
-      (authored || (spelling && input.verdict === "not_assessed")
+      (authored || local || (spelling && input.verdict === "not_assessed")
         ? "bounded"
         : correction
           ? "reference"
@@ -437,13 +461,16 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
   const tr = (fa: string, en: string, de: string) =>
     support === "fa" ? fa : support === "en" ? en : de;
   const compare = report.points.some((point) => point.kind === "comparison");
-  const title = compare
-    ? german
-      ? "Vergleich"
-      : "Comparison"
-    : german
-      ? "Korrektur"
-      : "Correction";
+  const title =
+    report.source === "bounded"
+      ? tr("پیشنهاد بازنویسی", "Suggested revision", "Änderungsvorschlag")
+      : compare
+        ? german
+          ? "Vergleich"
+          : "Comparison"
+        : german
+          ? "Korrektur"
+          : "Correction";
   const rule = german ? "Grammatikregel" : "Grammar rule",
     remember = german ? "Merke" : "Remember",
     next = german ? "Nächste Übung" : "Next exercise";
@@ -514,5 +541,5 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
   const intent = report.intendedMeaningFa
     ? `<p ${attrs("fa")}><strong ${attrs(support)}>${escape(labels.intent)}</strong> ${inline(report.intendedMeaningFa)}</p>`
     : "";
-  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${section("correction", title, correction + intent)}${section("errors", analysis, table, support)}${section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
+  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${section("correction", title, correction + intent, report.source === "bounded" ? support : report.language)}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), block("p", report.example), support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
 }

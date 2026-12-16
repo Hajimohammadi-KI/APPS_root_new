@@ -42,6 +42,7 @@ import {
   persistFeedbackAssessment,
 } from "./assessment-feedback";
 import { createTransformerClient } from "./transformer-client";
+import { mountRecordingReview } from "./recording-review";
 import { RecordingCapture } from "./recording-capture";
 import { requestMicrophone } from "./microphone-request";
 import { responseExposure } from "./response-exposure";
@@ -221,6 +222,10 @@ export function showAssessmentFeedback(
           spans[i]?.start === edit.start && spans[i]?.end === edit.end,
       );
     const lesson = buildCorrectionFeedback({
+      openWriting:
+        task.answerPolicy === "open" &&
+        assessment.verdict === "not_assessed" &&
+        !assessment.correction,
       ...(compare && nearest ? { comparison: nearest.edits } : {}),
       language,
       supportLanguage: readSupportLanguage(language),
@@ -524,6 +529,7 @@ export async function mountPractice(
   let lockRelease: (() => void) | null = null;
   let editing = true;
   let stageOptionsExpanded = false;
+  let disposeRecordingReview: (() => void) | null = null;
   let disposeWritingRevision: (() => void) | null = null;
   const feedback = element("div", "", "feedback");
   feedback.setAttribute("role", "status");
@@ -1998,6 +2004,8 @@ export async function mountPractice(
   }
   function renderTask(): void {
     learnerTools.clear();
+    disposeRecordingReview?.();
+    disposeRecordingReview = null;
     disposeWritingRevision?.();
     disposeWritingRevision = null;
     const activeTasks = activePracticeTasks(unit).filter(
@@ -2780,6 +2788,14 @@ export async function mountPractice(
           audioUrl = URL.createObjectURL(recording.blob);
           audio.src = audioUrl;
           media.append(audio);
+          disposeRecordingReview?.();
+          disposeRecordingReview = mountRecordingReview(media, {
+            blob: recording.blob,
+            audio,
+            language,
+            level: unit.level,
+            support: readSupportLanguage(language),
+          });
         }
       };
       const recordButton = button(
@@ -2917,6 +2933,7 @@ export async function mountPractice(
                   recorder = null;
                 });
             };
+            audio.pause();
             sourceRecorder.start();
             recordButton.textContent = f(
               "پایان ضبط",
@@ -3862,6 +3879,8 @@ export async function mountPractice(
     renderTask();
   });
   window.addEventListener("pagehide", () => {
+    disposeRecordingReview?.();
+    disposeRecordingReview = null;
     disposeWritingRevision?.();
     disposeWritingRevision = null;
     microphoneRequest?.abort();

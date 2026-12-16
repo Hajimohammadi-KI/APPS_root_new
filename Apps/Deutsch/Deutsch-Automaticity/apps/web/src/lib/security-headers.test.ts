@@ -37,3 +37,18 @@ test("Jede Antwort trägt die Schutz-Header", () => {
   );
   expect(permissions?.value).toContain("microphone=(self)");
 });
+
+test("only the two dedicated local worker routes opt in to same-origin WASM", async () => {
+  const config = (await import("../../next.config")).default;
+  const headers = await config.headers!();
+  for (const source of [
+    "/learning-core/local-pronunciation-worker.js",
+    "/local-transcription/worker.js",
+  ]) {
+    const route = headers.find((entry) => entry.source === source);
+    expect(
+      route?.headers.find((item) => item.key === "Content-Security-Policy")
+        ?.value,
+    ).toBe(localWorkerContentSecurityPolicy());
+  }
+});

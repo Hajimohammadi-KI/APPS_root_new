@@ -1,3 +1,5 @@
+import { recordingQuality, type RecordingIssue } from "./recording-quality";
+export { recordingAdvice } from "./recording-quality";
 import { normalizeText, tokenizeText } from "./text";
 import { alignAnswers } from "./automaticity/answer-alignment";
 import { pronunciationContrasts as contrasts } from "./pronunciation-coach";
@@ -40,6 +42,7 @@ export function splitSpokenSentences(
   return result;
 }
 export interface WaveformDescription {
+  readonly recordingIssue?: RecordingIssue | null;
   readonly durationSeconds: number;
   readonly activeSeconds: number;
   readonly quietIntervals: number;
@@ -130,17 +133,18 @@ export function selectMirroredMicrophoneChannel(
     ? first
     : null;
 }
-/** Decode and describe on this device; no raw audio leaves this function. */
-export async function describeRecording(
-  blob: Blob,
-): Promise<WaveformDescription | null> {
+/** Decoded samples are transient and stay on this device. Request 16 kHz
+ * from the browser decoder for local speech inference, never drop frames. */
+export async function decodeRecordingSignal(blob: Blob, at16k = false) {
   if (
     typeof AudioContext === "undefined" ||
     !blob.size ||
     blob.size > 20_000_000
   )
     return null;
-  const context = new AudioContext();
+  const context = at16k
+    ? new OfflineAudioContext(1, 1, 16000)
+    : new AudioContext();
   try {
     const audio = await context.decodeAudioData(await blob.arrayBuffer());
     // کانال‌ها فقط اگر نسخهٔ تقریباً یکسان باشند پذیرفته می‌شوند؛ میانگین‌گیری
@@ -166,12 +170,35 @@ export async function describeRecording(
       peak > 1
         ? Float32Array.from(samples, (sample) => sample / peak)
         : samples;
-    return describeWaveform(bounded, audio.sampleRate);
+    return { samples: bounded, rate: audio.sampleRate };
   } catch {
     return null;
   } finally {
-    await context.close();
+    if ("close" in context) await context.close();
   }
+}
+export async function describeRecording(
+  blob: Blob,
+): Promise<WaveformDescription | null> {
+  const signal = await decodeRecordingSignal(blob);
+  if (!signal) return null;
+  const { samples, rate } = signal;
+  const quality = recordingQuality(samples, rate);
+  if (!quality) return describeWaveform(samples, rate);
+  return {
+    recordingIssue: quality.issue,
+    durationSeconds: quality.durationSeconds,
+    activeSeconds: quality.activeSeconds,
+    quietIntervals: quality.issue ? 0 : quality.gapCount,
+    quietSpans: quality.issue
+      ? []
+      : quality.gaps.map(({ start, end }) => ({
+          startSeconds: start,
+          endSeconds: end,
+        })),
+    clipped: quality.issue === "clipped",
+    fluencyScore: null,
+  };
 }
 export interface WarningCalibration {
   readonly threshold: number;

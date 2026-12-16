@@ -33,3 +33,5 @@ export * from "./prospective";
 export * from "./overview";
 export * from "./transformer";
 export * from "./scheduler-pilot";
+
+export { mountRecordingReview } from "./recording-review";

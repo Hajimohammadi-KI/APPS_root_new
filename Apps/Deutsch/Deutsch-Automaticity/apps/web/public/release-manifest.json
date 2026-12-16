@@ -1,10 +1,9 @@
 {
-  "publishedAt": "2026-12-16T13:22:36.995Z",
-  "version": "20.9.24",
-  "webRelease": "2026.12.16.6",
+  "publishedAt": "2026-12-16T15:02:59.884Z",
+  "version": "20.9.25",
+  "webRelease": "2026.12.16.7",
   "changes": [
-    "Deutsche Beispiele und Regeln von links nach rechts lesen, auch mit persischen Hinweisen.",
-    "Die eigene Antwort mit einer zulässigen Form vergleichen und Rechtschreibhinweise von der Bewertung unterscheiden.",
-    "15 Lernhilfen auf der Startseite oder in den Einstellungen kombinieren."
+    "Konkrete Hinweise zu typischen Grammatikmustern beim freien Schreiben erhalten. Der ursprüngliche Text bleibt unverändert.",
+    "Aufnahmequalität prüfen, leise Stellen erneut hören und experimentelle Lautschätzungen auf diesem Gerät erkunden."
   ]
 }

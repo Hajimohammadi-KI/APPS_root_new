@@ -63,7 +63,15 @@
     reason: reason in messages ? reason : "unavailable",
     message: messages[reason] || messages.unavailable,
   });
-  function parseEvaluation(text) {
+  function localSuggestion(context) {
+    return window.AutomaticityText?.buildCorrectionFeedback({
+      language: context.language,
+      response: context.response,
+      openWriting: true,
+      verdict: "not_assessed",
+    })?.correction;
+  }
+  function parseEvaluation(text, context) {
     try {
       const clean = String(text || "")
         .trim()
@@ -141,6 +149,33 @@
           (value.errors || []).some((e) => e.kind !== "style"))
       )
         return null;
+      // Only display quoted edits anchored in this exact response. Empty
+      // originals can represent insertions. Do not silently rewrite a pass.
+      const normalize = (text) =>
+        text.normalize("NFC").trim().replace(/\s+/gu, " ");
+      const submitted = normalize(context.response);
+      if (
+        (value.errors || []).some(
+          (row) =>
+            row.original.trim() && !submitted.includes(normalize(row.original)),
+        )
+      )
+        return null;
+      const revised = value.correctedSentence || value.correctedGerman;
+      if (
+        context.language === "en" &&
+        value.correctedGerman &&
+        !value.correctedSentence
+      )
+        return null;
+      if (
+        value.verdict === "correct" &&
+        ((revised &&
+          normalize(revised) !== submitted &&
+          !value.errors?.some((row) => row.kind === "style")) ||
+          localSuggestion(context))
+      )
+        return null;
       return value;
     } catch {
       return null;
@@ -200,7 +235,7 @@
               (response.status === 504 ? "timeout" : "unavailable"),
           );
       }
-      const evaluation = parseEvaluation(payload?.text);
+      const evaluation = parseEvaluation(payload?.text, context);
       return evaluation
         ? {
             ok: true,
@@ -223,6 +258,11 @@
     const next = evaluation?.nextExercise;
     const feedback = core.buildCorrectionFeedback({
       language: context.language,
+      openWriting:
+        !evaluation &&
+        !context.verdict &&
+        !!context.prompt &&
+        !context.correction,
       supportLanguage: "fa",
       response: context.response,
       intendedMeaningFa: context.intendedMeaningFa,

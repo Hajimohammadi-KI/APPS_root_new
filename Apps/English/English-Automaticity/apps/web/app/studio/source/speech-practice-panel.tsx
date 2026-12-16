@@ -5,12 +5,14 @@ import { PronunciationCoachCard } from "./pronunciation-coach-card";
 import type { PracticeMode } from "./studio-helpers";
 import { discourseFeedback } from "@automaticity/learning-core/discourse";
 import {
+  mountRecordingReview,
   readSupportLanguage,
   type SupportLanguage,
 } from "@automaticity/learning-core/automaticity";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { StaffOnly } from "@/components/staff-access";
 import {
+  recordingAdvice,
   compareSpeechTarget,
   compareSpeechSounds,
   describeAnswerEdits,
@@ -55,6 +57,19 @@ export function SpeechPracticePanel({
   const panel = useRef<HTMLElement | null>(null);
   const disclosure = useRef<HTMLDetailsElement | null>(null);
   const [support, setSupport] = useState<SupportLanguage | null>(null);
+  const recordingReview = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const host = recordingReview.current,
+      audio = originalAudio.current;
+    if (host && audio && audioBlob && audioUrl && !recordingBusy && support)
+      return mountRecordingReview(host, {
+        blob: audioBlob,
+        audio,
+        level,
+        language,
+        support,
+      });
+  }, [audioBlob, audioUrl, recordingBusy, language, level, support]);
   const [referenceMessage, setReferenceMessage] = useState<string | null>(null);
   const [segmentMessage, setSegmentMessage] = useState<string | null>(null);
   const segmentRun = useRef(0);
@@ -301,6 +316,15 @@ export function SpeechPracticePanel({
               : "Fokus langsam anhören"}
         </button>
         {referenceMessage && <p role="status">{referenceMessage}</p>}
+        {audioUrl && !recordingBusy && waveform?.recordingIssue && (
+          <p
+            role="status"
+            lang={support ?? language}
+            dir={support === "fa" ? "rtl" : "ltr"}
+          >
+            {recordingAdvice(waveform.recordingIssue, support ?? language)}
+          </p>
+        )}
         {audioUrl && !recordingBusy && (
           <div>
             <p>
@@ -322,6 +346,7 @@ export function SpeechPracticePanel({
                     : "Eigene Aufnahme abspielen"
               }
             />
+            <div ref={recordingReview} />
             <label>
               {support === "fa"
                 ? "سرعت ضبط اصلی"

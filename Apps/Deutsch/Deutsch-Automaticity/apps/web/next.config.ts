@@ -89,15 +89,18 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders() },
-      {
-        source: "/local-transcription/worker.js",
+      ...[
+        "/local-transcription/worker.js",
+        "/learning-core/local-pronunciation-worker.js",
+      ].map((source) => ({
+        source,
         headers: [
           {
             key: "Content-Security-Policy",
             value: localWorkerContentSecurityPolicy(),
           },
         ],
-      },
+      })),
       {
         source: "/sw.js",
         headers: [

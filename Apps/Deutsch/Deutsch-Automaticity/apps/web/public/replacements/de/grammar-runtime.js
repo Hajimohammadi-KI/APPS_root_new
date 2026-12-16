@@ -530,6 +530,17 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     const language = knownForm ? "de" : detectAnswerLanguage(answer);
     if (language === "de") return null;
     const uncertain = language === "other";
+    // Short open requests can lack every pronoun in the language detector.
+    // Allow feedback for this specific German construction only. It never
+    // counts as a closed answer or as proof of correctness.
+    if (
+      uncertain &&
+      candidates.length === 0 &&
+      /^\p{Lu}\p{Ll}+ (?:bat|bittet) \p{Lu}\p{Ll}+, (?:heute |morgen |früher |später )?zu (?:kommen|gehen|bleiben|warten|helfen|antworten|bezahlen|lernen)[.!]?$/u.test(
+        answer.trim(),
+      )
+    )
+      return null;
     return {
       status: uncertain ? "language_uncertain" : "wrong_language",
       points: [

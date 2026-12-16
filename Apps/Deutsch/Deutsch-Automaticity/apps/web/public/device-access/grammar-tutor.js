@@ -234,21 +234,6 @@
     const intent = context.intendedMeaningFa || "";
     const response = context.response || "";
     if (!intent || !response) return "";
-    const numbers = (s) =>
-      s
-        .replace(/[۰-۹٠-٩]/gu, (d) => String(d.charCodeAt(0) & 15))
-        .match(/\d+/gu) || [];
-    const a = numbers(intent),
-      b = numbers(response);
-    if (a.length === 1 && b.length === 1 && a[0] !== b[0])
-      return "عددِ دو متن متفاوت است. مقدار، ساعت یا تاریخ را با منظورت مقایسه کن.";
-    if (
-      /شاید|ممکن است|احتمال/u.test(intent) &&
-      /\b(definitely|certainly|for sure|bestimmt|sicherlich|auf jeden fall|ganz sicher)\b/iu.test(
-        response,
-      )
-    )
-      return "در فارسی احتمال مطرح شده است. آیا در جملهٔ خودت هم احتمال را می‌رسانی یا قول قطعی می‌دهی؟";
     if (/اگر|مگر|به شرط/u.test(intent)) {
       if (
         /\b(?:not|never|no|nicht|nie|kein(?:e|en|em|er|es)?)\b|n['’]t\b/iu.test(
@@ -289,7 +274,7 @@
       feedback: result?.ok
         ? "بازخورد هوش مصنوعی برای تمرین است و نمره یا گواه تسلط نیست."
         : result?.reason === "offline"
-          ? [result.message, meaningCue(context)].filter(Boolean).join(" ")
+          ? result.message
           : result?.message || context.feedback,
       rule:
         typeof rule === "string"
@@ -331,7 +316,18 @@
             .join("\n")
         : undefined,
     });
-    return core.renderCorrectionFeedback(feedback);
+    const cue =
+      result?.reason === "offline" && !feedback.meaningIssues?.length
+        ? meaningCue(context)
+        : "";
+    return core.renderCorrectionFeedback(
+      cue
+        ? {
+            ...feedback,
+            feedback: [feedback.feedback, cue].filter(Boolean).join(" "),
+          }
+        : feedback,
+    );
   }
   function offer(container, context) {
     if (

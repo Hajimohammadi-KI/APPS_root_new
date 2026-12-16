@@ -3,6 +3,7 @@ import {
   spellingHint,
 } from "./automaticity/spelling-feedback";
 import { freeWritingHints } from "./free-writing";
+import { reviewIntent, type MeaningIssue } from "./intent-review";
 import { alignAnswers, type AnswerEdit } from "./automaticity/answer-alignment";
 
 export interface CorrectionPoint {
@@ -47,6 +48,7 @@ export interface CorrectionFeedback {
   readonly nextExercise: string;
   readonly example?: string;
   readonly offlineModel?: boolean;
+  readonly meaningIssues?: readonly MeaningIssue[];
   readonly source: "ai" | "human" | "bounded" | "reference" | "unavailable";
 }
 
@@ -214,6 +216,15 @@ export function buildCorrectionFeedback(
             ? supplied
             : null;
   const points: CorrectionPoint[] = [];
+  const meaningIssues =
+    input.openWriting &&
+    input.verdict === "not_assessed" &&
+    !input.source &&
+    !supplied &&
+    !input.comparison &&
+    input.intendedMeaningFa
+      ? reviewIntent(input.intendedMeaningFa, input.response, input.language)
+      : [];
   if (input.verdict !== "pass" && correction) {
     if (spelling) {
       points.push({
@@ -376,6 +387,7 @@ export function buildCorrectionFeedback(
     intendedMeaningFa: text(input.intendedMeaningFa) || null,
     feedback: text(input.feedback, 4000),
     ...(local?.model ? { offlineModel: true } : {}),
+    ...(meaningIssues.length ? { meaningIssues } : {}),
     points,
     ...(local?.example && local.example !== correction
       ? { example: local.example }
@@ -507,7 +519,9 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
                 "This compares your wording with one accepted answer. Your response is unscored.",
                 "Vergleich mit einer zulässigen Lösung. Deine Antwort bleibt unbewertet.",
               )
-            : labels.noCorrection,
+            : report.meaningIssues?.length
+              ? "معنی را با منظورت مقایسه کن. این پیشنهاد نمره نیست."
+              : labels.noCorrection,
         ));
   const sourceNotice = report.offlineModel
     ? block(
@@ -557,5 +571,31 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
   const intent = report.intendedMeaningFa
     ? `<p ${attrs("fa")}><strong ${attrs(support)}>${escape(labels.intent)}</strong> ${inline(report.intendedMeaningFa)}</p>`
     : "";
-  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${section("correction", title, correction + intent, report.source === "bounded" ? support : report.language)}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), block("p", report.example), support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
+  const meaning = report.meaningIssues?.length
+    ? '<aside class="meaning-review" lang="fa" dir="rtl"><strong>بازبینی معنی روی دستگاه</strong>' +
+      report.meaningIssues
+        .map(
+          (issue) =>
+            '<div data-meaning-kind="' +
+            escape(issue.kind) +
+            '">' +
+            block("p", issue.note) +
+            '<p class="meaning-evidence" ' +
+            attrs(report.language) +
+            ">" +
+            escape(issue.evidence) +
+            "</p>" +
+            (issue.alternative
+              ? '<p lang="fa" dir="rtl">گزینه‌ای برای مقایسه</p><p class="meaning-option" ' +
+                attrs(report.language) +
+                ">" +
+                escape(issue.alternative) +
+                "</p>"
+              : "") +
+            "</div>",
+        )
+        .join("") +
+      "</aside>"
+    : "";
+  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${section("correction", title, correction + intent + meaning, report.source === "bounded" ? support : report.language)}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), block("p", report.example), support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
 }

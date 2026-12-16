@@ -74,6 +74,13 @@ try {
         const input = page.locator("#practice-response");
         await expect(input).toBeEnabled();
         await ctx.setOffline(true);
+        const plan = page.locator("#practice-meaning");
+        if (index === 1) {
+          await expect(plan).toHaveAttribute("dir", "rtl");
+          await plan.fill(
+            j ? "ما دیروز با هم درس نخواندیم." : "ما دیروز نرسیدیم.",
+          );
+        }
         await input.fill(before);
         const tick = await page.evaluate(() => performance.now());
         await page.locator(".task-panel form button[type=submit]").click();
@@ -97,6 +104,15 @@ try {
           (start) => Math.round(performance.now() - start),
           tick,
         );
+        if (index === 1) {
+          await expect(
+            card.locator('[data-meaning-kind="polarity"]'),
+          ).toBeVisible();
+          await expect(card.locator(".meaning-evidence")).toHaveCSS(
+            "direction",
+            "ltr",
+          );
+        } else await expect(card.locator(".meaning-review")).toHaveCount(0);
         await card.locator("summary").first().click();
         await expect(card.locator("tbody tr").first()).toBeVisible();
         assert.ok(
@@ -188,6 +204,53 @@ try {
         "not_assessed",
       );
       await expect(page.locator("#answerInput")).toHaveValue(answer);
+      for (const [plan, wrong, valid, kind] of [
+        [
+          "مینا از علی خواست فردا بیاید.",
+          j
+            ? "Ali bat Mina, morgen zu kommen."
+            : "Ali asked Mina to come tomorrow.",
+          j
+            ? "Mina bat Ali, morgen zu kommen."
+            : "Ali was asked by Mina to come tomorrow.",
+          "roles",
+        ],
+        [
+          "اگر باران نبارد، می‌رویم.",
+          j ? "Wenn es regnet, gehen wir." : "We'll go if it rains.",
+          j ? "Wir gehen, wenn es nicht regnet." : "We'll go unless it rains.",
+          "polarity",
+        ],
+        [
+          "اگر پرونده را ذخیره کرده بودم، کارم را از دست نمی‌دادم.",
+          j
+            ? "Hätte ich die Datei gespeichert, hätte ich meine Arbeit verloren."
+            : "If I had saved the file, I would have lost my work.",
+          j
+            ? "Hätte ich die Datei gespeichert, hätte ich meine Arbeit nicht verloren."
+            : "Had I saved the file, I would not have lost my work.",
+          "polarity",
+        ],
+      ]) {
+        await page.locator("#intentInput").fill(plan);
+        for (const candidate of [wrong, valid]) {
+          await page.locator("#answerInput").fill(candidate);
+          await page.locator("#checkBtn").click();
+          await expect(result).toHaveAttribute(
+            "data-correction-verdict",
+            "not_assessed",
+          );
+          await expect(result.locator(".correction-original")).toContainText(
+            candidate,
+          );
+          if (candidate === wrong)
+            await expect(
+              result.locator('[data-meaning-kind="' + kind + '"]'),
+            ).toBeVisible();
+          else await expect(result.locator(".meaning-review")).toHaveCount(0);
+          await expect(page.locator("#answerInput")).toHaveValue(candidate);
+        }
+      }
       assert.deepEqual(errors, []);
       assert.deepEqual(calls, []);
       console.log(

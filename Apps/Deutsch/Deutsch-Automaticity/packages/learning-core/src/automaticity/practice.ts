@@ -202,6 +202,7 @@ export function showAssessmentFeedback(
   rule?: string,
   task?: PracticeTask,
   assessment?: Pick<AssessmentEvent, "verdict" | "correction"> | null,
+  intendedMeaningFa?: string,
 ): void {
   const structured =
     task?.modality === "writing" && assessment && assessment.verdict !== "pass";
@@ -222,6 +223,9 @@ export function showAssessmentFeedback(
           spans[i]?.start === edit.start && spans[i]?.end === edit.end,
       );
     const lesson = buildCorrectionFeedback({
+      ...(task.answerPolicy === "open" && intendedMeaningFa?.trim()
+        ? { intendedMeaningFa }
+        : {}),
       openWriting:
         task.answerPolicy === "open" &&
         assessment.verdict === "not_assessed" &&
@@ -261,7 +265,7 @@ export function showAssessmentFeedback(
       )) {
         if (
           section.dataset.correctionSection !== "correction" ||
-          !lesson.correction
+          (!lesson.correction && !lesson.meaningIssues?.length)
         )
           extra.append(section);
       }
@@ -2666,7 +2670,13 @@ export async function mountPractice(
           () => choosePreparation(false),
         ),
       );
-    const meaning = directions.meaning ? element("textarea") : null;
+    const meaning =
+      directions.meaning ||
+      (task.modality === "writing" &&
+        task.answerPolicy === "open" &&
+        readSupportLanguage(language) === "fa")
+        ? element("textarea")
+        : null;
     const resumeNote = button(
       f("رفتن به پاسخ نیمه‌کاره‌ام", "Go to my draft", "Zu meinem Entwurf"),
       () => {
@@ -3003,7 +3013,13 @@ export async function mountPractice(
     if (meaning) {
       const planLabel = element(
         "label",
-        f("منظورم به فارسی", "My idea in Persian", "Meine Idee auf Persisch"),
+        f(
+          directions.meaning
+            ? "منظورم به فارسی"
+            : "منظورم به فارسی (اختیاری، برای مقایسهٔ معنی)",
+          "My idea in Persian",
+          "Meine Idee auf Persisch",
+        ),
       );
       planLabel.lang = promptHeading.lang;
       planLabel.dir = promptHeading.dir;
@@ -3205,6 +3221,7 @@ export async function mountPractice(
           ruleFor(shown),
           task,
           shown,
+          meaning?.value,
         );
         if (
           !guarded &&
@@ -3233,6 +3250,7 @@ export async function mountPractice(
               ruleFor(shown),
               task,
               shown,
+              meaning?.value,
             );
           }
         }
@@ -3424,6 +3442,7 @@ export async function mountPractice(
           : undefined,
         task,
         saved?.assessment,
+        meaning?.value,
       );
       if (
         saved &&

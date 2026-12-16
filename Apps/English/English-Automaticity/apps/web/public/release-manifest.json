@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-16T18:23:55.404Z",
-  "version": "27.4.29",
-  "webRelease": "2026.12.16.9",
+  "publishedAt": "2026-12-16T19:48:14.166Z",
+  "version": "27.4.30",
+  "webRelease": "2026.12.16.10",
   "changes": [
-    "Get spelling and grammar suggestions from a small offline model, even without an API key.",
-    "Keep the original sentence and check the suggested changes. Meaning and mastery remain ungraded."
+    "Write your idea in Persian to compare conditions, roles, dates and quantities with your English draft offline.",
+    "Get more suggestions for word order and grammar. Your original answer and grade stay unchanged."
   ]
 }

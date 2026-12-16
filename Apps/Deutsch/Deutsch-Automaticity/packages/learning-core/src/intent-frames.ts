@@ -1,0 +1,329 @@
+// Small, inspectable cross-language frames for a Persian plan and a learner
+// sentence. A shared noun alone is not evidence that the two actions match.
+export type Language = "en" | "de";
+export type Frame = {
+  text: string;
+  event: string | null;
+  negative: boolean | null;
+};
+type EventRow = readonly [string, RegExp, RegExp, RegExp];
+const events: EventRow[] = [
+  [
+    "find",
+    /(?<!(?:کاهش|افزایش|ادامه|پایان|تغییر|بهبود|توسعه|رشد) )پیدا (?:کرد|کن|نکرد|می|نمی|نکن)|(?:^| )را ن?یافت/u,
+    /\b(?:find|found|finds|finding)\b/iu,
+    /\b(?:find\w*|fand\w*|gefunden)\b/iu,
+  ],
+  [
+    "rain",
+    /باران|بارون|ببار|نبار/,
+    /\brain(?:s|ed|ing|y)?\b/iu,
+    /\breg(?:nen|net|nete|en|nerisch)\b|geregnet/iu,
+  ],
+  [
+    "cancel",
+    /لغو|کنسل/,
+    /\bcancel\w*|\bcall(?:s|ed|ing)?\b.{0,28}\boff\b/iu,
+    /\babsag|\babgesagt|\bsag\w*\b.{0,60}\bab\b|\bstornier/iu,
+  ],
+  ["save", /ذخیره/, /\bsav(?:e|es|ed|ing)\b/iu, /speicher/iu],
+  [
+    "lose",
+    /از دست|گم کرد|باخت/,
+    /\b(?:los(?:e|es|ing)|lost|miss(?:es|ed|ing)? (?:(?:the|his|her|my|our|your|their|a|an) )?(?:ceremony|flight|bus|train|appointment|deadline|meeting|class|opportunity|chance|event|concert|performance|show|exam|wedding|connection|party))\b/iu,
+    /\b(?:verl(?:ier|or)|verpass)/iu,
+  ],
+  [
+    "go",
+    /(?:^| )(?:ن?می )?(?:روم|روی|رود|رویم|روید|روند|ن?رفت\S*|برو\S*|نرو\S*)(?:$|[ .،])/,
+    /\b(?:go|went|gone|goes|going(?! to \w+))\b/iu,
+    /\b(?:geh(?:e|t|en|st)?|ging\w*|gegangen|fahr\w*|fähr\w*|fuhr\w*|gefahren)\b/iu,
+  ],
+  [
+    "come",
+    /(?:^| )(?:آمد|نیامد|ن?می آی|بیای|بیام|بیاد|نیای)/,
+    /\b(?:come|comes|came|coming)\b/iu,
+    /\b(?:komm|kam|gekommen)/iu,
+  ],
+  [
+    "send",
+    /فرست|ارسال/,
+    /\b(?:send|sends|sending|sent|mail(?:ed)?)\b/iu,
+    /(?:schick|send|sandt)/iu,
+  ],
+  ["receive", /دریافت/, /\breceiv/iu, /erhalt|erhielt|bekomm|bekam/iu],
+  [
+    "stay",
+    /ماند|می مان|بمان/,
+    /\bstay(?:ed|s|ing)?\b|\bremain\w*\b/iu,
+    /\b(?:bleib|blieb|geblieb)/iu,
+  ],
+  [
+    "work",
+    /کار (?:ن?می |ن?کرد|کن|بکن)|مشغول به کار/,
+    /(?<!\b(?:my|his|her|your|our|the|their|its|at) )\bwork(?:s|ed|ing)?\b/iu,
+    /\b(?:arbeit(?:e|est|et|en)|gearbeitet)\b/iu,
+  ],
+  [
+    "study",
+    /(?:^| )(?:درس(?: |$)|مطالعه|یاد (?:گرف|می|نمی))/u,
+    /\b(?:stud(?:y|ies|ied|ying)|learn\w*)\b/iu,
+    /lern|studier/iu,
+  ],
+  [
+    "call",
+    /تماس|زنگ (?:بزن|نزن|ن?زد|می|نمی)/,
+    /\b(?:phon|call(?![^,]{0,40}\boff\b)|rang|ring)/iu,
+    /\b(?:(?:an|ange|zurück|zurückge)?ruf|(?:an|zurück)?rief|telefonier)/iu,
+  ],
+  ["pay", /پرداخ|پرداز/, /\b(?:pay|pays|paid|paying)\b/iu, /zahl/iu],
+  [
+    "meet",
+    /ملاقات|دیدار|همدیگر را/,
+    /\b(?:met|meet|meets)\b/iu,
+    /\b(?:triff|treff|traf|getroff)/iu,
+  ],
+  ["help", /کمک/, /\bhelp\w*\b/iu, /\b(?:helf|hilf|half|geholf)/iu],
+  [
+    "know",
+    /دانست|می دان|نمی دان|خبر داش/,
+    /\b(?:know|knows|knew|known)\b/iu,
+    /\b(?:weiß|wiss|wusst|wüsst|gewusst)/iu,
+  ],
+  [
+    "arrive",
+    /رسید|رسیم|رسم|برس|نرس/,
+    /\b(?:arriv|reach)/iu,
+    /\b(?:ankomm|ankam|angekomm|erreich)|\b(?:komm|kam)\w* .{0,32}\ban\b/iu,
+  ],
+  ["open", /باز (?:شد|کرد|می|نمی|کن)/, /\bopen(?:s|ing|ed)?\b/iu, /öffn/iu],
+  [
+    "close",
+    /(?:^| )(?:بست(?:م|ی|یم|ید|ند)?|(?:ن?می )?(?:بند|بست)\S+)(?= |$)/,
+    /\bclos(?:e|es|ing|ed)\b/iu,
+    /schließ|schloss/iu,
+  ],
+  [
+    "approve",
+    /پذیرف|می پذیر|قبول|تأیید|تایید|تصویب|موافق/,
+    /\b(?:approv|accept|agree|adopt|confirm)/iu,
+    /akzeptier|genehmig|zugestimmt|stimm\w* .{0,50}\bzu\b|bestätig|angenommen/iu,
+  ],
+  [
+    "reject",
+    /(?:^| )رد (?:کرد|کن|شد|ن?می)/,
+    /\b(?:reject|refus|declin(?:e|ed|es|ing) (?:to |the (?:offer|proposal|invitation)))/iu,
+    /ablehn|abgelehnt|lehn\w* .{0,50}\bab\b/iu,
+  ],
+  [
+    "increase",
+    /افزایش|زیاد شد|بالا رفت/,
+    /\b(?:increas|ris(?:e|ing)|rose|risen|grew|grow)/iu,
+    /\b(?:steig|stieg|gestieg|erhöh|wuchs|zugenommen)/iu,
+  ],
+  [
+    "decrease",
+    /کاهش|کم شد|پایین آمد/,
+    /\b(?:decreas|reduc|declin(?!\w* (?:to |the (?:offer|proposal|invitation)))|fell|fall|drop)/iu,
+    /\b(?:sink|sank|gesunk|senk|gesenkt|verringert|abgenommen)/iu,
+  ],
+  [
+    "buy",
+    /خرید|می خر|بخر/,
+    /\b(?:buy|bought|purchas)/iu,
+    /\b(?:kauf|gekauft)/iu,
+  ],
+  ["sell", /فروخت|می فروش|بفروش/, /\b(?:sell|sold)\b/iu, /verkauf/iu],
+  [
+    "win",
+    /برنده|پیروز/,
+    /\b(?:win|wins|won(?![\u2019\u0027]t))\b/iu,
+    /\b(?:gewinn|gewann|gewonnen)/iu,
+  ],
+  [
+    "postpone",
+    /عقب انداخت|موکول|تعویق/,
+    /\b(?:postpon|reschedul|put off)/iu,
+    /verschieb|verschob|verleg/iu,
+  ],
+  [
+    "finish",
+    /تمام (?:شد|کرد|کن|می|نمی)|پایان (?:یافت|می|داد|ده|بد|رسید)|تکمیل/,
+    /\b(?:finish|end(?:s|ed)?\b(?! of\b)|complet)/iu,
+    /beend|abgeschlossen|fertig/iu,
+  ],
+  [
+    "drink",
+    /(?:^| )(?:ن?می نوش|ن?نوشید|بنوش)/u,
+    /(?<!\b(?:the|a|his|her|my|your|our|their) )\b(?:drink(?:s|ing)?|drank|drunk)\b/iu,
+    /\b(?:trink|trank|getrunk)/iu,
+  ],
+  [
+    "review",
+    /بررسی|بازبینی|ارزیابی/u,
+    /\b(?:review|examin|inspect|evaluat|check)\w*\b/iu,
+    /\b(?:geprüft|überprüft|prüf(?:t|e|st|en)|überprüf(?:t|e|st|en)|untersuch|kontrollier)/iu,
+  ],
+  [
+    "start",
+    /شروع|آغاز/,
+    /\b(?:start|beg(?:in|an|un))/iu,
+    /beginn|begann|begonnen|angefangen|anfang/iu,
+  ],
+];
+const opposites = [
+  ["increase", "decrease"],
+  ["approve", "reject"],
+  ["open", "close"],
+  ["lose", "win"],
+  ["postpone", "cancel"],
+  ["start", "finish"],
+];
+export function opposite(a: Frame, b: Frame) {
+  return (
+    !!a.event &&
+    !!b.event &&
+    a.event !== b.event &&
+    opposites.some((pair) => pair.includes(a.event!) && pair.includes(b.event!))
+  );
+}
+export function normalizePlan(value: string) {
+  return value
+    .normalize("NFC")
+    .replace(/[يى]/gu, "ی")
+    .replace(/ك/gu, "ک")
+    .replace(/[\u064B-\u065F\u0670\u0640]/gu, "")
+    .replace(/[\u200c\u200d]/gu, " ")
+    .replace(/[۰-۹٠-٩]/gu, (d) => String(d.charCodeAt(0) & 15))
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+function polarity(s: string, script: Language | "fa") {
+  if (script === "fa") {
+    if (
+      /نه تنها|نه فقط|هیچ|هرگز|به جز|مگر اینکه|بعید نیست|نشدنی نیست|نمی توان گفت|نیازی نیست|لازم نیست|نباید|شاید|ممکن است/.test(
+        s,
+      )
+    )
+      return null;
+    const n = s.match(
+      /(?:^|[\s،])(?:نمی|نخواه|نیست|ندار|نداشت|نکرد|نشد|نکن|نبار|نرفت|نرو|نیا|نبود|نباش|نمان|نفرست|نرس|نتوان|نپردا|نپذیر|نخرید|نبست|نخور|نخوان|نداد|نگرف|نگفت|نریخت|نشو|نزن|نزد|نیامد|نخواند)/gu,
+    );
+    return n && n.length > 1 ? null : !!n;
+  }
+  if (
+    /\b(?:not (?:only|just|until|necessarily|unlikely|impossible|without|fail)|no more than|no less than|no later|no sooner|not all|anything but|hardly|barely|seldom|rarely|neither|without|kein problem|nicht (?:nur|erst|alle|unbedingt|ohne)|weder|kaum|selten|ohne)\b/iu.test(
+      s,
+    )
+  )
+    return null;
+  const n = s.match(
+    /\b(?:no|never|not|cannot|unable to|fail(?:ed|s)? to|nicht|nie|niemals|kein(?:e|em|er|en|es)?)\b|n['’]t\b/giu,
+  );
+  return n && n.length > 1 ? null : !!n;
+}
+export function frame(text: string, lang: Language | "fa"): Frame {
+  let matches = events.filter((row) =>
+    row[lang === "fa" ? 1 : lang === "en" ? 2 : 3].test(text),
+  );
+  if (lang === "de" && matches.some(([name]) => name === "arrive"))
+    matches = matches.filter(([name]) => name !== "come");
+  if (
+    lang === "en" &&
+    /\b(?:start(?:ed|s)?|began|begin|finish(?:es|ed)?) work\b/iu.test(text)
+  )
+    matches = matches.filter(([name]) => name !== "work");
+  // A coordinated clause can contain a negation referring to the other verb.
+  const compound =
+    lang === "fa"
+      ? / و | اما | ولی | که /u.test(text)
+      : /\b(?:and|but|or|that|und|aber|oder|dass|sondern)\b/iu.test(text);
+  return {
+    text,
+    event: matches.length === 1 ? matches[0]![0] : null,
+    negative: compound ? null : polarity(text, lang),
+  };
+}
+export type Relation = "if" | "cause" | "contrast" | "before" | "after";
+type Paired = {
+  relation: Relation;
+  dependent: Frame;
+  main: Frame;
+  only: boolean;
+  inverted: boolean;
+};
+export function splitFrame(text: string, lang: Language | "fa"): Paired | null {
+  const fa = lang === "fa";
+  const marker = fa
+    ? /(?:^| )((?:فقط |تنها )?اگر|در صورتی که|(?:قبل|پیش|پس|بعد) از این ?که|با این که|با اینکه|هرچند|اگرچه|با وجود اینکه|از آنجا که|زیرا|چون|به دلیل اینکه)(?= )/u
+    : /\b(before|after|bevor|nachdem|only if|if|unless|although|even though|because|nur wenn|wenn|falls|obwohl|weil)\b/iu;
+  const inverted =
+    !fa &&
+    !marker.test(text) &&
+    /^(?:(?:had|were) (?:I|you|he|she|it|we|they)|(?:hätte|wäre|hätten|wären|wärst|hättest) (?:ich|du|er|sie|es|wir|ihr))\b/iu.test(
+      text,
+    );
+  const match = marker.exec(text);
+  if (!match && !inverted) return null;
+  const cue = match?.[1]?.toLowerCase() ?? "";
+  let head = match
+    ? text.slice(0, match.index).trim().replace(/[,،]$/u, "")
+    : "";
+  const rest = match ? text.slice(match.index + match[0].length).trim() : text;
+  const nested = marker.exec(rest);
+  // Time adjuncts in a condition do not change which clause is the outcome.
+  // Other nested relationships need a fuller parse, so leave those unassessed.
+  if (
+    nested &&
+    !(
+      /^(?:if|unless|only if|wenn|falls|اگر|فقط اگر)$/iu.test(cue) &&
+      /^(?:before|after|bevor|nachdem|قبل |پیش |پس |بعد )/iu.test(nested[1]!) &&
+      !marker.test(rest.slice(nested.index + nested[0].length))
+    )
+  )
+    return null;
+  const only =
+    /^(?:فقط|تنها|only|nur) /u.test(cue) ||
+    (cue === "wenn" &&
+      /\bnur(?: (?:an|zu|ab|auf|mit|ein|aus|vor|statt|teil|zurück|weiter))?$/iu.test(
+        head,
+      ));
+  if (only && cue === "wenn") head = head.replace(/\s*nur$/iu, "").trim();
+  let parts = rest.split(/[,،]/u).map((s) => s.trim());
+  // Omitted comma in a draft. Require an overt clause boundary rather than
+  // splitting on any verb or pronoun in a multi-verb construction.
+  if (!head && parts.length === 1 && !inverted) {
+    const pivot = fa
+      ? /^(.{0,85}?(?:ببارد|بارید|نبارد|بیای(?:د|م|ی|یم|ند|ید)|نیای(?:د|م|ی|یم|ند|ید)|نیامد|برس(?:د|یم|ند|ی|م|ید)|نرس(?:د|یم|ند|ی|م|ید)|کن(?:م|د|یم|ند|ی|ید)|کرد(?:م|ی|یم|ید|ند)?|بود(?:م|ی|یم|ید|ند)?|باش(?:م|ی|د|یم|ید|ند))) (.{3,})$/u
+      : lang === "en"
+        ? /^(.{3,85}\S) ((?:i|you|he|she|it|we|they) (?:will|won't|would|can|should|could|must|can't|wouldn't|do|don't|does|doesn't|might|may) .+)$/iu
+        : null;
+    const found = pivot?.exec(rest);
+    if (found && frame(found[1]!, lang).event) parts = [found[1]!, found[2]!];
+  }
+  if ((head && parts.length !== 1) || (!head && parts.length !== 2))
+    return null;
+  const dep = parts[0],
+    main = head || parts[1];
+  if (!dep || !main) return null;
+  const dependent = frame(dep, lang);
+  if (cue === "unless" && dependent.negative !== null)
+    dependent.negative = !dependent.negative;
+  return {
+    relation: /^(?:قبل|پیش|before|bevor)/u.test(cue)
+      ? "before"
+      : /^(?:بعد|پس|after|nachdem)/u.test(cue)
+        ? "after"
+        : /^(?:چون|زیرا|از آنجا که|به دلیل اینکه|weil|because)$/u.test(cue)
+          ? "cause"
+          : /^(?:هرچند|اگرچه|با این که|با اینکه|با وجود اینکه|although|even though|obwohl)$/u.test(
+                cue,
+              )
+            ? "contrast"
+            : "if",
+    dependent,
+    main: frame(main, lang),
+    only,
+    inverted,
+  };
+}

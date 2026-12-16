@@ -1,0 +1,719 @@
+import { test, expect } from "bun:test";
+import {
+  buildCorrectionFeedback as make,
+  renderCorrectionFeedback as html,
+} from "./correction-feedback";
+function result(
+  language: "en" | "de",
+  response: string,
+  intendedMeaningFa = "",
+) {
+  return make({
+    language,
+    response,
+    openWriting: true,
+    intendedMeaningFa,
+    verdict: "not_assessed",
+  });
+}
+test("W29 ordinary offline review repairs missed constructions with different subjects and objects", () => {
+  for (const [language, input, expected] of [
+    ["en", "Her father have a bicycle.", "Her father has a bicycle."],
+    ["en", "They arrived in Tuesday.", "They arrived on Tuesday."],
+    ["en", "He might visits the library.", "He might visit the library."],
+    ["en", "She is eleven year old.", "She is eleven years old."],
+    ["en", "She has lived in Rome since 2019.", ""],
+    ["en", "Rarely they see the sea.", "Rarely do they see the sea."],
+    ["de", "Ich sein aus Bern.", "Ich bin aus Bern."],
+    [
+      "de",
+      "Wir wohnen seit drei Jahr hier.",
+      "Wir wohnen seit drei Jahren hier.",
+    ],
+    [
+      "de",
+      "Die Frau, der dort arbeitet, kennt mich.",
+      "Die Frau, die dort arbeitet, kennt mich.",
+    ],
+    [
+      "de",
+      "Er hofft, dass wir können gehen.",
+      "Er hofft, dass wir gehen können.",
+    ],
+    [
+      "de",
+      "Obwohl sie wartete, wir fuhren weiter.",
+      "Obwohl sie wartete, fuhren wir weiter.",
+    ],
+    [
+      "de",
+      "Wäre sie früher angekommen, sie hätte mehr Zeit gehabt.",
+      "Wäre sie früher angekommen, hätte sie mehr Zeit gehabt.",
+    ],
+  ] as const) {
+    const r = result(language, input);
+    expect(r.correction, input).toBe(expected || null);
+    expect(r.verdict).toBe("not_assessed");
+    if (expected)
+      expect(result(language, expected).correction, expected).toBeNull();
+  }
+});
+test("no speculative repairs in questions, quotation, comparison or noun phrases", () => {
+  for (const [language, input] of [
+    ["en", "I insist that my brother have a choice."],
+    ["en", "Did my mother have a red car?"],
+    ["en", "My mother and father have a car."],
+    ["en", "She is one year old."],
+    ["en", "When we arrived in Friday Harbor, it was sunny."],
+    ["en", "We had a two-year-old dog."],
+    ["en", "I wish I would stop worrying."],
+    ["de", "Wir sind seit einem Jahr hier."],
+    ["de", "Ich weiß, dass wir kommen können."],
+    ["de", "Wäre er hier, hätten wir Zeit."],
+    ["de", "Ich freue mich für meine Schwester."],
+    ["de", "Er sagte: „Ich sein aus Bern.“"],
+    ["de", "Ich möchte ich sein."],
+  ] as const)
+    expect(result(language, input).correction, input).toBeNull();
+});
+test("W29 local meaning contrasts distinguish roles, scopes and changed conditions from paraphrases", () => {
+  for (const [lang, fa, bad, good, kind] of [
+    [
+      "en",
+      "مدیر از سارا خواست گزارش را پیش از جلسه بفرستد.",
+      "Sara asked the manager to send the report before the meeting.",
+      "Sara was asked by the manager to send the report before the meeting.",
+      "roles",
+    ],
+    [
+      "de",
+      "مدیر از سارا خواست گزارش را بفرستد.",
+      "Sara bat die Managerin, den Bericht zu senden.",
+      "Die Managerin bat Sara, den Bericht zu schicken.",
+      "roles",
+    ],
+    [
+      "en",
+      "اگر باران ببارد، سفر را لغو می‌کنیم.",
+      "We won't cancel our trip if it rains.",
+      "We will call off the trip if it rains.",
+      "polarity",
+    ],
+    [
+      "de",
+      "اگر باران نبارد، سفر را لغو می‌کنیم.",
+      "Wenn es regnet, sagen wir die Reise ab.",
+      "Wir sagen die Reise ab, wenn es nicht regnet.",
+      "polarity",
+    ],
+    [
+      "de",
+      "اگر فایل را ذخیره کرده بودم، کارم را از دست نمی‌دادم.",
+      "Hätte ich die Datei gespeichert, hätte ich meine Arbeit verloren.",
+      "Wenn ich die Datei gespeichert hätte, hätte ich meine Arbeit nicht verloren.",
+      "polarity",
+    ],
+    [
+      "en",
+      "اگر فایل را ذخیره کرده بودم، کارم را از دست نمی‌دادم.",
+      "If I had saved the file, I would have lost my work.",
+      "I wouldn't have lost my work if I had saved the file.",
+      "polarity",
+    ],
+    [
+      "de",
+      "با اینکه خسته‌ام، شاید بیایم.",
+      "Obwohl ich müde bin, komme ich bestimmt.",
+      "Obwohl ich müde bin, komme ich vielleicht.",
+      "certainty",
+    ],
+    [
+      "en",
+      "پیش از جلسه با علی تماس گرفتم.",
+      "I called Ali after the meeting.",
+      "I called Ali before the meeting.",
+      "time",
+    ],
+    [
+      "de",
+      "من ۱۵ بلیت خریدم.",
+      "Ich habe 50 Karten gekauft.",
+      "Ich habe fünfzehn Karten gekauft.",
+      "quantity",
+    ],
+    [
+      "en",
+      "لازم نیست فردا کار کنی.",
+      "You must not work tomorrow.",
+      "You don't have to work tomorrow.",
+      "obligation",
+    ],
+    [
+      "en",
+      "فقط بعضی از دانشجویان قبول شدند.",
+      "None of the students passed.",
+      "Not all the students passed.",
+      "quantifier",
+    ],
+    [
+      "de",
+      "قیمت افزایش یافت.",
+      "Der Preis ist gesunken.",
+      "Der Preis ist gestiegen.",
+      "action",
+    ],
+  ] as const) {
+    const report = result(lang, bad, fa);
+    expect(report.verdict).toBe("not_assessed");
+    expect(html(report), bad).toContain('data-meaning-kind="' + kind + '"');
+    expect(html(result(lang, good, fa)), good).not.toContain(
+      "data-meaning-kind",
+    );
+  }
+});
+test("never assign semantic evidence to closed, imported, conflicting or missing intent", () => {
+  const input = {
+    language: "en",
+    response: "We must not go.",
+    intendedMeaningFa: "لازم نیست برویم.",
+    verdict: "not_assessed",
+  } as const;
+  for (const x of [
+    input,
+    { ...input, openWriting: true, source: "human" as const },
+    { ...input, openWriting: true, verdict: "pass" as const },
+    { ...input, openWriting: true, intendedMeaningFa: "" },
+    { ...input, openWriting: true, response: "I wrote “you must not go”." },
+  ])
+    expect(html(make(x))).not.toContain("data-meaning-kind");
+});
+
+test("preserve scope across reordered clauses, past hypotheticals, and double negatives", () => {
+  for (const [lang, fa, bad, good, kind] of [
+    [
+      "en",
+      "اگر فایل را ذخیره کرده بودم، کارم را از دست نمی‌دادم.",
+      "If I save the file, I will not lose my work.",
+      "Had I saved the file, I would not have lost my work.",
+      "hypothesis",
+    ],
+    [
+      "de",
+      "اگر بیشتر درس خوانده بودم، در امتحان قبول می‌شدم.",
+      "Wenn ich mehr lerne, werde ich die Prüfung bestehen.",
+      "Hätte ich mehr gelernt, hätte ich die Prüfung bestanden.",
+      "hypothesis",
+    ],
+    [
+      "en",
+      "اگر باران نبارد، می‌رویم.",
+      "We will go if it rains.",
+      "We will go unless it rains.",
+      "polarity",
+    ],
+    [
+      "de",
+      "چون باران بارید، در خانه ماندیم.",
+      "Obwohl es geregnet hat, sind wir zu Hause geblieben.",
+      "Wir sind zu Hause geblieben, weil es geregnet hat.",
+      "relation",
+    ],
+    [
+      "en",
+      "پیش از اینکه گزارش را بفرستم، به علی زنگ زدم.",
+      "I called Ali after I sent the report.",
+      "I sent the report after I called Ali.",
+      "time",
+    ],
+    [
+      "de",
+      "بعد از اینکه کار را تمام کردم، به سارا زنگ زدم.",
+      "Bevor ich die Arbeit beendet hatte, rief ich Sara an.",
+      "Ich beendete die Arbeit, bevor ich Sara anrief.",
+      "time",
+    ],
+    [
+      "en",
+      "اگر دیر برسیم، جلسه را لغو می‌کنیم.",
+      "If we cancel the meeting, we will arrive late.",
+      "We will cancel the meeting if we arrive late.",
+      "relation",
+    ],
+    [
+      "de",
+      "اگر به موقع برسیم، می‌رویم.",
+      "Wenn wir gehen, kommen wir rechtzeitig an.",
+      "Wir gehen, wenn wir rechtzeitig ankommen.",
+      "relation",
+    ],
+    [
+      "en",
+      "او فردا نمی‌آید.",
+      "She isn't coming yesterday.",
+      "She isn't coming tomorrow.",
+      "date",
+    ],
+    [
+      "de",
+      "سارا نمی‌تواند امروز بیاید.",
+      "Sara kann heute kommen.",
+      "Sara kann heute nicht kommen.",
+      "polarity",
+    ],
+    [
+      "en",
+      "او نمی‌تواند امروز بیاید.",
+      "He can come today.",
+      "He cannot come today.",
+      "polarity",
+    ],
+    [
+      "en",
+      "هیچ‌کس گزارش را نخواند.",
+      "Everyone read the report.",
+      "Nobody read the report.",
+      "quantifier",
+    ],
+    [
+      "de",
+      "فقط اگر کار را تمام کنم، می‌آیم.",
+      "Wenn ich die Arbeit beende, komme ich.",
+      "Ich komme nur, wenn ich die Arbeit beende.",
+      "condition",
+    ],
+  ] as const) {
+    const r = result(lang, bad, fa);
+    expect(r.meaningIssues?.map((x) => x.kind) ?? [], bad).toContain(kind);
+    for (const note of r.meaningIssues ?? [])
+      expect(note.evidence).toBeTruthy();
+    expect(result(lang, good, fa).meaningIssues, good).toBeUndefined();
+  }
+  const both = result(
+    "en",
+    "If it rains, we won't cancel our trip.",
+    "اگر باران نبارد، سفر را لغو می‌کنیم.",
+  );
+  expect(both.meaningIssues?.map((i) => i.kind)).toEqual([
+    "polarity",
+    "polarity",
+  ]);
+});
+test("no interpretation of an ambiguous scope or an alternative expression with the same meaning", () => {
+  for (const [lang, fa, s] of [
+    ["en", "ما دو هفته کار کردیم.", "We worked for fourteen days."],
+    ["en", "اگر باران نبارد، می‌رویم.", "We will go if it doesn't rain."],
+    [
+      "en",
+      "او نه فقط کار می‌کند، بلکه درس هم می‌خواند.",
+      "She not only works but also studies.",
+    ],
+    ["de", "او کار می‌کند.", "Er arbeitet nicht nur hier."],
+    ["en", "اگر او بیاید، می‌روم.", "I will go provided that he comes."],
+    ["en", "من دیروز تماس نگرفتم.", "I didn't call yesterday."],
+    [
+      "en",
+      "مدیر از سارا خواست گزارش را ارسال کند.",
+      "Sara was asked to send the report by the manager.",
+    ],
+    [
+      "de",
+      "مدیر از سارا خواست فردا بیاید.",
+      "Sara wurde von der Managerin gebeten, morgen zu kommen.",
+    ],
+    ["en", "علی به سارا نامه فرستاد.", "Sara received a letter from Ali."],
+    [
+      "en",
+      "سفر را بدون پرداخت هزینه لغو کردم.",
+      "I cancelled the trip without paying a fee.",
+    ],
+    ["en", "باران نبارید.", "It never rained."],
+    ["en", "اگر باران ببارد، می‌رویم.", "We won't stay if it rains."],
+    ["de", "همه باید بروند.", "Alle müssen gehen."],
+    ["en", "همهٔ افراد نیامدند.", "Not everyone came."],
+  ] as const)
+    expect(result(lang, s, fa).meaningIssues, s).toBeUndefined();
+});
+
+test("condition clauses without a comma and swapped numbers remain distinct", () => {
+  for (const [lang, fa, bad, good, kind] of [
+    [
+      "de",
+      "اگر باران ببارد سفر را لغو نمی‌کنیم",
+      "Wenn es regnet, sagen wir die Reise ab.",
+      "Wir sagen die Reise nicht ab, wenn es regnet.",
+      "polarity",
+    ],
+    [
+      "en",
+      "اگر او بیاید من نمی‌روم",
+      "If she comes I will go.",
+      "If she comes I will not go.",
+      "polarity",
+    ],
+    [
+      "de",
+      "اگر نیامد، به من زنگ بزن.",
+      "Wenn er kommt, ruf mich an.",
+      "Wenn er nicht kommt, ruf mich an.",
+      "polarity",
+    ],
+    [
+      "en",
+      "اگر ۵ روز بمانیم، باید ۳ بلیت بخریم.",
+      "If we stay for three days, we must buy five tickets.",
+      "We must buy three tickets if we stay for five days.",
+      "quantity",
+    ],
+    [
+      "en",
+      "با اینکه باران می‌بارید، علی رفت.",
+      "Ali left because it was raining.",
+      "Ali left although it was raining.",
+      "relation",
+    ],
+    [
+      "de",
+      "اگر آنا کمک نکند، کار را تمام نمی‌کنم.",
+      "Wenn Anna hilft, beende ich die Arbeit nicht.",
+      "Wenn Anna nicht hilft, beende ich die Arbeit nicht.",
+      "polarity",
+    ],
+    [
+      "en",
+      "اگر او جواب بدهد، حتماً می‌آیم.",
+      "If he answers, I may come.",
+      "If he answers, I will definitely come.",
+      "certainty",
+    ],
+    [
+      "en",
+      "اگر قبول کنیم، قیمت‌ها کاهش می‌یابند.",
+      "If we agree, prices will rise.",
+      "If we agree, prices will decline.",
+      "action",
+    ],
+  ] as const) {
+    expect(
+      result(lang, bad, fa).meaningIssues?.map((x) => x.kind) ?? [],
+      bad,
+    ).toContain(kind);
+    expect(result(lang, good, fa).meaningIssues, good).toBeUndefined();
+  }
+  expect(
+    result("en", "If she comes, I won't go.", "اگر او بیاید، من می‌روم.")
+      .meaningIssues?.[0]?.alternative,
+  ).toBe("I will go");
+});
+test("avoid meaning alerts for passage of time, negated bounds and explicit exceptions", () => {
+  for (const [lang, fa, s] of [
+    ["de", "امروز صبح می‌رویم.", "Heute Morgen gehen wir."],
+    ["en", "حداکثر ۴ روز می‌مانیم.", "We will stay no more than four days."],
+    ["en", "او کار را تمام نکرد.", "He did not finish the work."],
+    ["en", "فردا به او زنگ می‌زنم.", "I'll phone her tomorrow."],
+    ["de", "امروز صبح می‌روم.", "Ich gehe heute am frühen Morgen."],
+    [
+      "en",
+      "اگر فراموش نکنم، حتماً می‌آیم.",
+      "If I remember, I will definitely come.",
+    ],
+    ["en", "امروز هیچ‌کس نمی‌آید.", "Nobody is coming today."],
+    ["en", "او گزارش را نخریده بود.", "She had not bought the report."],
+    ["de", "ما کاری نکردیم.", "Wir haben nichts gemacht."],
+  ] as const)
+    expect(result(lang, s, fa).meaningIssues, s).toBeUndefined();
+});
+
+test("sentence-initial discourse markers can be fixed without guessing proper names", () => {
+  for (const [draft, expected] of [
+    [
+      "It was late. Neverhteless, we continued.",
+      "It was late. Nevertheless, we continued.",
+    ],
+    [
+      "It was late. Furthremore, we were exhausted.",
+      "It was late. Furthermore, we were exhausted.",
+    ],
+    ["I met Furthremore in the park.", ""],
+  ])
+    expect(result("en", draft!).correction, draft).toBe(expected || null);
+});
+test("separable predicates, amounts and hypotheticals with multiword results", () => {
+  for (const [lang, fa, bad, good, kind] of [
+    [
+      "de",
+      "فقط اگر آزمون را قبول شوم، به او زنگ می‌زنم.",
+      "Ich rufe ihn an, wenn ich die Prüfung bestehe.",
+      "Ich rufe ihn nur an, wenn ich die Prüfung bestehe.",
+      "condition",
+    ],
+    [
+      "en",
+      "حداکثر ۶ روز کار می‌کنیم.",
+      "We will work at least six days.",
+      "We will work no more than six days.",
+      "bound",
+    ],
+    [
+      "en",
+      "من کیفم را پیدا نکردم.",
+      "I found my bag.",
+      "I couldn't find my bag.",
+      "polarity",
+    ],
+    [
+      "de",
+      "علی شماره را پیدا نکرد.",
+      "Ali hat die Nummer gefunden.",
+      "Ali konnte die Nummer nicht finden.",
+      "polarity",
+    ],
+    [
+      "en",
+      "اگر فایل را ذخیره کرده بودم، مجبور نمی‌شدم دوباره شروع کنم.",
+      "If I save the file, I will not need to start again.",
+      "If I had saved the file, I wouldn't have needed to start again.",
+      "hypothesis",
+    ],
+    [
+      "en",
+      "بعد از اینکه کار را شروع کردیم، به او زنگ زدیم.",
+      "Before we started work, we called him.",
+      "We called him after we started work.",
+      "time",
+    ],
+  ] as const) {
+    expect(
+      result(lang, bad, fa).meaningIssues?.map((x) => x.kind) ?? [],
+      bad,
+    ).toContain(kind);
+    expect(result(lang, good, fa).meaningIssues, good).toBeUndefined();
+  }
+});
+test("local repairs should abstain from ambiguous complements", () => {
+  for (const [lang, bad, expected] of [
+    ["de", "Ich möchte ein Saft.", "Ich möchte einen Saft."],
+    [
+      "de",
+      "Ich hoffe, dass sie hat genug Zeit.",
+      "Ich hoffe, dass sie genug Zeit hat.",
+    ],
+    [
+      "de",
+      "Die Ergebnisse, auf denen sich der Bericht stützt, fehlen.",
+      "Die Ergebnisse, auf die sich der Bericht stützt, fehlen.",
+    ],
+    [
+      "en",
+      "No sooner had she left when it started to rain.",
+      "No sooner had she left than it started to rain.",
+    ],
+    ["en", "He insisted that she works there.", ""],
+    ["de", "Ich möchte ein Teehaus besuchen.", ""],
+    ["de", "Die Grundlagen, auf denen das Modell beruht, sind bekannt.", ""],
+  ] as const) {
+    expect(result(lang, bad).correction, bad).toBe(expected || null);
+    if (expected)
+      expect(result(lang, expected).correction, expected).toBeNull();
+  }
+});
+test("a time adjunct inside a conditional does not hide the opposite outcome", () => {
+  const p =
+    "اگر قبل از خرابی رایانه فایل را ذخیره کرده بودم، کارم را از دست نمی‌دادم.";
+  const wrong =
+    "If I had saved the file before my computer crashed, I would have lost my work.";
+  expect(result("en", wrong, p).meaningIssues?.[0]?.kind).toBe("polarity");
+  expect(
+    result("en", wrong.replace("would", "would not"), p).meaningIssues,
+  ).toBeUndefined();
+});
+test("Persian complex predicates distinguish finding from a change of state", () => {
+  for (const [lang, bad, good] of [
+    ["de", "Die Kosten sind gestiegen.", "Die Kosten sind gesunken."],
+    ["en", "Expenses increased.", "Expenses decreased."],
+  ] as const) {
+    const p = "هزینه‌ها کاهش پیدا کرد.";
+    expect(result(lang, bad, p).meaningIssues?.[0]?.kind).toBe("action");
+    expect(result(lang, good, p).meaningIssues).toBeUndefined();
+  }
+});
+test("strict inequalities differ from inclusive bounds and missed events from missing a person", () => {
+  for (const [lang, p, bad, good, kind] of [
+    [
+      "de",
+      "کمتر از ۴ ساعت وقت داشتیم.",
+      "Wir hatten mehr als vier Stunden Zeit.",
+      "Wir hatten weniger als vier Stunden Zeit.",
+      "bound",
+    ],
+    [
+      "en",
+      "بیش از سه مقاله نوشتیم.",
+      "We wrote fewer than three articles.",
+      "We wrote more than three articles.",
+      "bound",
+    ],
+    [
+      "de",
+      "قطار را از دست ندادم.",
+      "Ich habe den Zug verpasst.",
+      "Ich habe den Zug nicht verpasst.",
+      "polarity",
+    ],
+    [
+      "en",
+      "پرواز را از دست ندادم.",
+      "I missed the flight.",
+      "I did not miss the flight.",
+      "polarity",
+    ],
+  ] as const) {
+    expect(result(lang, bad, p).meaningIssues?.[0]?.kind, bad).toBe(kind);
+    expect(result(lang, good, p).meaningIssues, good).toBeUndefined();
+  }
+  expect(
+    result("en", "I miss my sister.", "خواهرم را از دست ندادم.").meaningIssues,
+  ).toBeUndefined();
+  expect(
+    result(
+      "en",
+      "No more than four delegates may attend.",
+      "حداکثر چهار نماینده می‌توانند شرکت کنند.",
+    ).meaningIssues,
+  ).toBeUndefined();
+});
+test("use local complements and determiners without changing plurals or adding facts", () => {
+  for (const [lang, bad, expected] of [
+    ["en", "They told that we were early.", "They said that we were early."],
+    ["en", "The furniture are new.", "The furniture is new."],
+    ["de", "Sie kauft eine Buch.", "Sie kauft ein Buch."],
+    [
+      "de",
+      "Es ist wichtig, die Briefe beantworten.",
+      "Es ist wichtig, die Briefe zu beantworten.",
+    ],
+    ["en", "He told that story twice.", ""],
+    ["en", "The equipment and the software are ready.", ""],
+    ["de", "Sie kauft eine Buchhandlung.", ""],
+  ] as const)
+    expect(result(lang, bad).correction, bad).toBe(expected || null);
+});
+test("avoid inner-word cues in Persian, cover every and German negative determiners", () => {
+  for (const [lang, p, bad, good, kind] of [
+    [
+      "de",
+      "علی به مدرسه نمی‌رود.",
+      "Ali geht zur Schule.",
+      "Ali geht nicht zur Schule.",
+      "polarity",
+    ],
+    [
+      "en",
+      "فردا به مدرسه می‌رویم.",
+      "We won't go to school tomorrow.",
+      "We'll go to school tomorrow.",
+      "polarity",
+    ],
+    [
+      "de",
+      "نباید از کسی پول بگیری.",
+      "Du musst kein Geld annehmen.",
+      "Du darfst kein Geld annehmen.",
+      "obligation",
+    ],
+    [
+      "en",
+      "فقط بعضی از اعضا ثبت نام کردند.",
+      "Every member registered.",
+      "Only some members registered.",
+      "quantifier",
+    ],
+  ] as const) {
+    expect(result(lang, bad, p).meaningIssues?.[0]?.kind, bad).toBe(kind);
+    expect(result(lang, good, p).meaningIssues, good).toBeUndefined();
+  }
+  expect(result("de", "Morgen wir reisen nach Leipzig.").correction).toBe(
+    "Morgen reisen wir nach Leipzig.",
+  );
+  expect(result("en", "Their views differ to one another.").correction).toBe(
+    "Their views differ from one another.",
+  );
+  expect(result("de", "Morgen reisen wir nach Leipzig.").correction).toBeNull();
+  expect(
+    result("en", "The two solutions differ to a large extent.").correction,
+  ).toBeNull();
+});
+test("ignore embedded tokens, distinguish time complements and review an outcome separately", () => {
+  for (const [lang, p, bad, good, kind] of [
+    [
+      "de",
+      "احتمالا امروز می‌آید.",
+      "Sie kommt heute bestimmt.",
+      "Heute kommt sie vermutlich.",
+      "certainty",
+    ],
+    [
+      "en",
+      "او احتمالاً پیشنهاد را می‌پذیرد.",
+      "He will undoubtedly accept the offer.",
+      "He may accept the offer.",
+      "certainty",
+    ],
+    [
+      "de",
+      "من نامه را ارسال نکردم.",
+      "Ich schickte den Brief.",
+      "Ich habe den Brief nicht geschickt.",
+      "polarity",
+    ],
+    [
+      "en",
+      "اگر پیش از پایان روز به او کمک کرده بودم، خوشحال می‌شد.",
+      "If I help her before the end of the day, she will be happy.",
+      "Had I helped her before the end of the day, she would have been happy.",
+      "hypothesis",
+    ],
+    [
+      "de",
+      "با اینکه وقت داشتیم، مدارک را بررسی نکردیم.",
+      "Obwohl wir Zeit hatten, haben wir die Unterlagen geprüft.",
+      "Obwohl wir Zeit hatten, haben wir die Unterlagen nicht geprüft.",
+      "polarity",
+    ],
+    [
+      "en",
+      "من قهوه نمی‌نوشم.",
+      "I drink coffee.",
+      "I don't drink coffee.",
+      "polarity",
+    ],
+  ] as const) {
+    expect(result(lang, bad, p).meaningIssues?.[0]?.kind, bad).toBe(kind);
+    expect(result(lang, good, p).meaningIssues, good).toBeUndefined();
+  }
+  expect(result("de", "Seit drei Monate arbeite ich hier.").correction).toBe(
+    "Seit drei Monaten arbeite ich hier.",
+  );
+  expect(result("en", "They explained us the procedure.").correction).toBe(
+    "They explained the procedure to us.",
+  );
+  expect(
+    result("en", "They explained us to the new team.").correction,
+  ).toBeNull();
+  expect(
+    result("de", "Ich rief ihn an.", "من زنگ نزدم.").meaningIssues?.[0]?.kind,
+  ).toBe("polarity");
+});
+test("negative ability, failure and negative concord must not trigger positive-event warnings", () => {
+  const p = "با اینکه مدارک آماده بود، نتوانستیم همه را بررسی کنیم.";
+  for (const s of [
+    "Although the files were ready, we were unable to review them all.",
+    "We couldn't examine them all although the documents were ready.",
+    "Although the documents were ready, we failed to inspect them all.",
+  ]) {
+    expect(result("en", s, p).meaningIssues, s).toBeUndefined();
+  }
+  expect(
+    result("en", "Although the files were ready, we examined them all.", p)
+      .meaningIssues?.[0]?.kind,
+  ).toBe("polarity");
+});

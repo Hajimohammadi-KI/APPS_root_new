@@ -507,7 +507,7 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
       if (
         tokens[i]!.text !== "," ||
         !["der", "die", "das"].includes(lower[i + 1]!) ||
-        lower[i + 2] !== "hier"
+        !["hier", "dort"].includes(lower[i + 2]!)
       )
         continue;
       // The antecedent must be a determiner + noun phrase of its own, not

@@ -106,8 +106,8 @@ export function perturb(text) {
     text.slice(middle + 2)
   );
 }
-// A second set written after freezing the model. Includes errors outside
-// the covered patterns. Don't tune on these and still call the set unseen.
+// First used after the .9 model was frozen. Both sets are now regression
+// fixtures for .10 and later releases, no longer unseen evaluation data.
 const additional = {
   en: [
     [

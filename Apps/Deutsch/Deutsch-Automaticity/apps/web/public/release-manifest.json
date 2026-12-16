@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-16T18:23:55.414Z",
-  "version": "20.9.27",
-  "webRelease": "2026.12.16.9",
+  "publishedAt": "2026-12-16T19:48:14.193Z",
+  "version": "20.9.28",
+  "webRelease": "2026.12.16.10",
   "changes": [
-    "Ein kleines Offline-Modell schlägt Korrekturen für Rechtschreibung und Grammatik ohne API-Schlüssel vor.",
-    "Der eigene Satz bleibt erhalten. Bedeutung und Sprachbeherrschung werden nicht automatisch bewertet."
+    "Vergleiche deine persische Schreibidee offline mit deinem deutschen Entwurf, etwa bei Bedingungen, Rollen, Zeitangaben und Mengen.",
+    "Mehr Hinweise zu Wortstellung und Grammatik. Deine ursprüngliche Antwort und deine Bewertung bleiben unverändert."
   ]
 }

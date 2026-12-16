@@ -1,0 +1,308 @@
+// Advisory patterns for an open draft only. These suggestions never enter
+// grading, a closed answer key, or the learner's saved response.
+import type { WritingIssue } from "./writing-rules";
+type Rule = readonly [
+  RegExp,
+  string,
+  string,
+  (s: string, match: RegExpExecArray) => string,
+];
+const en: Rule[] = [
+  [
+    /^(?:He|She|They|We|I|You) (?:explained|explain|explains) ((?:me|us|them|him|her|you) the (?:problem|procedure|plan|rule|situation|reason|process|task|result|method|idea|system|difference|decision)s?)$/du,
+    "explain",
+    "Use explain something to someone.",
+    (s) => s.slice(s.indexOf(" ") + 1) + " to " + s.split(" ")[0],
+  ],
+  [
+    /\b(?:differ|differs|differed) (to)(?= (?:each other|one another)(?: |$))/du,
+    "differ",
+    "Use differ from to compare two things.",
+    () => "from",
+  ],
+  [
+    /^(?:He|She|They|We|I|You) (told)(?= that (?:he|she|they|we|you|I|it) (?:was|were|is|are|has|had|have|would|could|will|can|did|does|do|felt|knew|wanted|needed|thought|saw|went)(?: |$))/du,
+    "speech",
+    "If the listener is not specified here, use said that.",
+    () => "said",
+  ],
+  [
+    /^(?:The|Our|This|That|Your|My|Their|His|Her) (?:equipment|information|advice|furniture|luggage|evidence|software|news|research|homework) (are|were)(?= (?:[a-z]|\d))/du,
+    "mass",
+    "This uncountable noun takes a singular verb.",
+    (s) => (s === "are" ? "is" : "was"),
+  ],
+  [
+    /^No sooner had (?:he|she|they|we|you|I|it) (?:left|arrived|finished|started|begun|returned|spoken|opened|closed|entered|landed|ended|gone|come)(?: [^,;:]{1,36}?)? (when)(?= (?:the |a |he |she |they |we |you |I |it ))/du,
+    "sooner",
+    "Use than after the introductory phrase no sooner.",
+    () => "than",
+  ],
+  [
+    /\b(?:link|difference|relationship|contrast|distinction|connection|comparison|correlation) (among)(?= (?:the |these |those )?two (?:groups|values|approaches|methods|options|indicators|variables|countries|ideas|samples|results|models|concepts)(?: |$))/du,
+    "between",
+    "Here two distinct terms are compared with between.",
+    () => "between",
+  ],
+  [
+    /^(?:My|Your|Our|His|Her|Their|The) (?:father|mother|brother|sister|friend|teacher|manager|student|daughter|son|husband|wife|child|colleague|doctor|neighbour|neighbor) (have)(?= (?:a |an |the |no |two |three |some |many |my |his |her |to |been |just |already |never ))/du,
+    "EN_SUBJECT_AGREEMENT",
+    "A singular subject takes has here.",
+    () => "has",
+  ],
+  [
+    /^(?:I am|He is|She is|It is|We are|They are|You are|I was|He was|She was|We were|They were) (?:[2-9]|[1-9]\d|1\d\d|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety) (year)(?= old(?: |$))/du,
+    "age",
+    "After a number greater than one, use years before old.",
+    () => "years",
+  ],
+  [
+    /\b(?:arrived|arrive|arrives|arriving|met|left|returned|started|starts|finished|ended|begins|opened|closed|came|will come|will meet|will leave) (in|at)(?= (?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?: morning| afternoon| evening| night)?(?: at \d+)?$)/du,
+    "day",
+    "Use on before a day of the week.",
+    () => "on",
+  ],
+  [
+    /^(?:I|We|They|You) (live|work|study)(?= (?:here|there|abroad|in [A-Z][a-z]+) since (?:19\d\d|20\d\d|last (?:year|summer|month|week))$)/du,
+    "since",
+    "Use a perfect tense for an ongoing situation that started in the past.",
+    (s) =>
+      s === "study"
+        ? "have studied"
+        : "have " + s + (s === "live" ? "d" : "ed"),
+  ],
+  [
+    /^(?:I|He|She|We|They|You|It) (?:may|might|should|could|can|would|must|will) (?:not )?(visits|opens|returns|stays|buys|helps|sends|finds|looks|waits|reads|starts|believes|calls|sells|arrives|leaves|asks|moves|travels|seems|brings|keeps|gives|runs|pays|shows|uses|plans|prefers|explains|enjoys|agrees|decides|tries|replies|carries|flies|watches|teaches|finishes|passes)(?= |$)/du,
+    "EN_MODAL_BASE",
+    "The modal takes the base form.",
+    (s) =>
+      /ies$/u.test(s)
+        ? s.slice(0, -3) + "y"
+        : /(?:ch|sh|ss)es$/u.test(s)
+          ? s.slice(0, -2)
+          : s.slice(0, -1),
+  ],
+  [
+    /^(?:I|We|They|You) wish (?:I|we|you|they|he|she) (would know)(?= (?:the |how |what |when |where |why |more |about ))/du,
+    "wish",
+    "A wish about the present state of knowing takes the past form.",
+    () => "knew",
+  ],
+  [
+    /\b(?:suggested|suggests|suggest) ((?:me|him|her|them|us|you) to) (?=(?:wait|leave|take|go|stay|call|visit|see|try|check|read|meet|send|apply|ask|consider|study|change|start|stop|speak|work)(?: |$))/du,
+    "suggest",
+    "With suggest, use that followed by the subject and base form.",
+    (s) =>
+      "that " +
+      (
+        {
+          me: "I",
+          him: "he",
+          her: "she",
+          them: "they",
+          us: "we",
+          you: "you",
+        } as Record<string, string>
+      )[s.split(" ")[0]!],
+  ],
+  [
+    /^(?:Rarely|Seldom|Never) (we|they|you|I) (?=(?:encounter|see|find|have to|experience|meet|face|observe|discuss|visit|receive|hear|expect|consider|notice)(?: |$))/du,
+    "inversion",
+    "After a fronted negative adverb, put the auxiliary before the subject.",
+    (s) => "do " + s,
+  ],
+  [
+    /^Not until (?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|then|yesterday|last (?:week|year|month)|\d{4}) ((?:he|she|we|they|I|you) (?:acknowledged|realized|realised|noticed|admitted|arrived|responded|replied|left|understood|saw|found|knew|came))(?= |$)/du,
+    "inversion",
+    "Use did before the subject and put the past verb in its base form.",
+    (s) => {
+      const [who, word] = s.split(" ") as [string, string];
+      const base =
+        (
+          {
+            replied: "reply",
+            left: "leave",
+            understood: "understand",
+            saw: "see",
+            found: "find",
+            knew: "know",
+            came: "come",
+            admitted: "admit",
+            responded: "respond",
+          } as Record<string, string>
+        )[word] ?? word.slice(0, -1);
+      return "did " + who + " " + base;
+    },
+  ],
+  [
+    /\b(?:take|takes|taking|taken|took) (into account for)(?= (?:the |these |both |those |a |an |any |our |all ))/du,
+    "account",
+    "Take into account is followed directly by its object.",
+    () => "into account",
+  ],
+];
+const de: Rule[] = [
+  [
+    /^(?:Morgen|Heute|Übermorgen|Danach|Später|Nächste Woche|Am Montag|Am Wochenende) (wir (?:reisen|bleiben|kommen|fliegen|besuchen|starten|treffen|schreiben|arbeiten|lernen|spielen))(?= |$)/du,
+    "fronted",
+    "Nach der Zeitangabe steht das finite Verb vor dem Subjekt.",
+    (s) => s.slice(4) + " wir",
+  ],
+  [
+    /^(?:Ich kaufe|Er kauft|Sie kauft|Wir kaufen|Ich nehme|Ich möchte|Ich brauche|Er braucht|Sie braucht) (eine)(?= (?:Buch|Brot|Brötchen|Handy|Fahrrad|Ticket|Heft|Auto|Glas|Geschenk|Hemd|Kleid|Bild|Wörterbuch|Haus|Zimmer)$)/du,
+    "neuter",
+    "Bei einem sächlichen Nomen im Akkusativ steht hier ein.",
+    () => "ein",
+  ],
+  [
+    /^(?:Ich möchte|Er möchte|Sie möchte|Ich bestelle|Ich nehme) (ein)(?= (?:Tee|Saft|Kaffee|Salat|Kuchen|Espresso|Apfel|Burger|Wein)(?: bitte)?$)/du,
+    "order",
+    "Hier steht ein männliches Nomen im Akkusativ.",
+    () => "einen",
+  ],
+  [
+    /\bdass (?:er|sie|es) (hat (?:viel|wenig|genug|keine|mehr|weniger) (?:Zeit|Geld|Geduld|Erfahrung|Arbeit|Glück|Angst|Interesse|Mut))$/du,
+    "hat",
+    "Im dass-Satz steht das finite Verb am Ende.",
+    (s) => s.slice(4) + " hat",
+  ],
+  [
+    /^Die [A-ZÄÖÜ][a-zäöüß]+, auf (denen)(?= sich (?:der|die|das) [A-ZÄÖÜ][a-zäöüß]+ (?:stützt|bezieht|verlässt), (?:sind|waren|bleiben|fehlen|haben|wurden|werden)\b)/du,
+    "relative",
+    "Bei sich stützen, sich beziehen und sich verlassen steht auf mit Akkusativ.",
+    () => "die",
+  ],
+  [
+    /^Ich (sein)(?= (?:aus |in |zu Hause|müde|krank|hier|dort|glücklich|heute |jetzt |noch |nicht |ein |eine |schon |sehr |bereit|allein|pünktlich))/du,
+    "DE_ICH_FORM",
+    "Im Hauptsatz heißt es ich bin.",
+    () => "bin",
+  ],
+  [
+    /\b[Ss]eit (?:[2-9]|\d{2,3}|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|vielen|einigen) (Jahre?|Monate?|Tage?|Woche|Stunde|Minute)(?= |$)/du,
+    "duration",
+    "Seit regiert hier den Dativ Plural.",
+    (s) => s + (/e$/u.test(s) ? "n" : "en"),
+  ],
+  [
+    /^(?:(?:Obwohl|Weil|Wenn|Nachdem|Bevor|Sobald|Falls|Während|Als) [^,;:]{3,110}|(?:Wäre|Hätte|Wären|Hätten) [^,;:]{3,110}), ((?:wir|sie|ich|er|es|du|ihr) (?:gingen|fuhren|blieben|kamen|waren|hatten|haben|sind|müssen|werden|können|wollen|hätten|wären|würden|lernen|gehen|fahren|bleiben|kommen|arbeiten|machen|ging|kam|blieb|war|bin|ist|gehe|muss|werde|hat|habe|wird|hätte|wäre|würde|kann|kommt|geht|lernt|fährt|bleibt))(?= |$)/du,
+    "fronted",
+    "Der Nebensatz besetzt das Vorfeld. Danach folgt das finite Verb.",
+    (s) => {
+      const [who, verb] = s.split(" ");
+      if (!who || !verb) return s;
+      if (
+        who === "du" ||
+        who === "ihr" ||
+        (who !== "sie" && (who === "wir") !== /(?:en|ern|ind)$/u.test(verb))
+      )
+        return s;
+      if (
+        who === "ich" &&
+        /^(?:ist|hat|kommt|geht|lernt|fährt|bleibt|wird)$/.test(verb)
+      )
+        return s;
+      if (who !== "ich" && /^(?:bin|werde|gehe|habe)$/.test(verb)) return s;
+      return verb + " " + who;
+    },
+  ],
+  [
+    /^(?:Ich|Wir|Er|Sie) (?:habe|haben|hat) (vergessen)(?= (?:das|die|den|meine|meinen|seine|ihre|ein|eine|einen) [A-ZÄÖÜ][a-zäöüß]+ zu (?:schließen|öffnen|kaufen|bezahlen|lesen|rufen|senden|prüfen|schreiben|holen|wechseln|buchen)$)/du,
+    "infinitive",
+    "Vor der erweiterten Infinitivgruppe steht hier ein Komma.",
+    (s) => s + ",",
+  ],
+  [
+    /^Es ist (?:wichtig|notwendig|ratsam|sinnvoll|schwierig|unmöglich), (?:die|den|das|alle|beide|diese) [A-ZÄÖÜ][a-zäöüß]+ (berücksichtigen|beachten|verstehen|prüfen|vergleichen|erklären|vermeiden|erkennen|lösen|klären|verbessern|untersuchen|bewerten|lesen|besprechen|beantworten|zeigen|hören|schreiben|erfassen|erreichen|berechnen)$/du,
+    "zu",
+    "Die Infinitivgruppe braucht hier zu.",
+    (s) => "zu " + s,
+  ],
+  [
+    /^(?:Ich freue mich|Wir freuen uns|Er freut sich|Sie freut sich) (für)(?= (?:das|den|die) (?:kommende[n]?|nächste[n]?) (?:Wochenende|Urlaub|Reise|Monat|Besuch|Woche|Treffen)$)/du,
+    "anticipate",
+    "Sich auf etwas freuen drückt Vorfreude aus.",
+    () => "auf",
+  ],
+  [
+    /^Trotz (?:des|der) ([A-ZÄÖÜ][a-zäöüß]+,)(?= (?:blieben|gingen|fuhren|kamen|waren|haben|sind|ging|kam|bleibt|blieb) (?:wir|sie|ich|er|es)\b)/du,
+    "comma",
+    "Nach dieser einleitenden Präpositionalgruppe steht kein Komma.",
+    (s) => s.slice(0, -1),
+  ],
+  [
+    /^Je [^,]{4,90}, (?:umso|desto) ((?:wir|sie) (?:entdeckten|fanden|lernten|verstanden|wussten|erkannten|hatten|konnten|lernen|verstehen|entdecken) (?:mehr|weniger|besser|schneller))(?= |$)/du,
+    "degree",
+    "Nach umso oder desto kommt der Komparativ, dann das finite Verb.",
+    (s) => s.split(" ").reverse().join(" "),
+  ],
+];
+const fa: Record<string, string> = {
+  explain:
+    "بعد از explain ابتدا موضوع را بیاور و برای گفتن اینکه توضیح را به چه کسی دادی از to استفاده کن.",
+  differ:
+    "برای گفتن اینکه دو چیز با یکدیگر فرق دارند از differ from استفاده کن.",
+  speech:
+    "اگر به شنونده اشاره نمی‌کنی، برای نقل گفته از said that استفاده کن. بعد از told معمولاً باید بگویی به چه کسی گفته شد.",
+  mass: "این اسم در این کاربرد غیرقابل‌شمارش است و با فعل مفرد می‌آید.",
+  neuter: "این اسم خنثی و مفعول مستقیم است. برای یک مورد از ein استفاده کن.",
+  sooner:
+    "برای بیان رخ دادن فوری اتفاق دوم بعد از no sooner از than استفاده کن.",
+  order: "اینجا اسم مذکر مفعول مستقیم است. برای یک مورد از einen استفاده کن.",
+  hat: "در این بند وابسته، شکل صرف‌شدهٔ فعل به انتهای بند می‌رود.",
+  relative:
+    "در این ساختار، حرف اضافهٔ auf با آکوزاتیو می‌آید. ضمیر موصولی جمع در این حالت die است.",
+  between:
+    "اینجا دو طرف مشخص را مقایسه می‌کنی. برای بیان رابطهٔ میان آن دو از between استفاده کن.",
+  age: "وقتی سن بیشتر از یک سال است، واژهٔ سال پیش از old به شکل جمع می‌آید.",
+  day: "برای روز مشخص هفته از on استفاده کن.",
+  since:
+    "وضعیتی که از زمان مشخصی شروع شده و هنوز ادامه دارد به زمان کامل نیاز دارد.",
+  wish: "برای آرزوی دانستن چیزی در زمان حال، بعد از wish شکل گذشتهٔ know را بیاور.",
+  suggest:
+    "بعد از suggest می‌توانی یک بند با that و فاعل و شکل پایهٔ فعل بسازی.",
+  inversion:
+    "وقتی عبارت منفی یا محدودکننده را اول جمله می‌آوری، فعل کمکی را قبل از فاعل بگذار.",
+  account: "در این ساختار مفعول را مستقیم بعد از take into account بیاور.",
+  duration:
+    "برای مدت چند روز، ماه یا سال، بعد از seit از جمع داتیو استفاده کن.",
+  fronted:
+    "بعد از عبارت زمانی یا بند وابستهٔ آغاز جمله، فعل صرف‌شده را پیش از فاعل بگذار.",
+  infinitive: "این گروه مصدری را با ویرگول از بند اصلی جدا کن.",
+  zu: "در این ساختار گروه مصدری با zu کامل می‌شود.",
+  anticipate:
+    "برای ابراز اشتیاق نسبت به رویداد آینده از sich freuen auf استفاده کن.",
+  comma: "بعد از این گروه حرف اضافه و قبل از فعل ویرگول لازم نیست.",
+  degree:
+    "بعد از umso یا desto ابتدا صفت یا قید تفضیلی، بعد فعل صرف‌شده می‌آید.",
+};
+export function revisionIssues(
+  text: string,
+  language: "en" | "de",
+  support: "en" | "de" | "fa",
+): WritingIssue[] {
+  const result: WritingIssue[] = [];
+  for (const m of text.matchAll(/(?:^|[.!?]\s+)([^.!?\n\r]+)/gu)) {
+    const clause = m[1]!.trim(),
+      offset = m.index! + m[0].indexOf(clause);
+    for (const [pattern, ruleId, message, edit] of language === "en"
+      ? en
+      : de) {
+      const match = pattern.exec(clause);
+      if (!match) continue;
+      const original = match[1]!,
+        replacement = edit(original, match);
+      if (!replacement || replacement === original) continue;
+      const start = offset + match.indices![1]![0];
+      result.push({
+        start,
+        end: start + original.length,
+        original,
+        replacement,
+        ruleId,
+        message: support === "fa" ? (fa[ruleId] ?? message) : message,
+      });
+    }
+  }
+  return result;
+}

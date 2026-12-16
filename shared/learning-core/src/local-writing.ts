@@ -197,6 +197,11 @@ function spell(
 ): Choice | null {
   const w = token.toLowerCase(),
     capital = w !== token;
+  const discourse =
+    lang === "en" &&
+    capital &&
+    (!left || /^[.!?]$/u.test(left)) &&
+    right === ",";
   if (
     w.length < 5 ||
     w.length > 21 ||
@@ -207,10 +212,40 @@ function spell(
         /^(herr|frau|dr|liebe|lieber|hallo|heißt|mr|mrs|ms|miss|dear|hello)$/u.test(
           left,
         ))) ||
-    /^(?:no|not|never|nicht|kein)/u.test(w)
+    (!discourse && /^(?:no|never|nicht|kein)/u.test(w))
   )
     return null;
   const choices = new Map<string, number>();
+
+  // Two adjacent letter swaps can move a single letter two positions.
+  // Restrict this wider search to a named language in a language-learning phrase.
+  if (
+    capital &&
+    lang === "de" &&
+    /^(?:lerne|lernst|lernt|lernen|spreche|spricht|sprechen|übe|üben)$/u.test(
+      left,
+    )
+  ) {
+    const names = [
+      "Deutsch",
+      "Englisch",
+      "Französisch",
+      "Spanisch",
+      "Italienisch",
+      "Persisch",
+    ];
+    for (let i = 1; i < w.length - 2; i++) {
+      const a = w.slice(0, i),
+        b = w.slice(i + 3),
+        s = w.slice(i, i + 3);
+      const name = names.find(
+        (n) =>
+          n.toLowerCase() === a + s[2] + s.slice(0, 2) + b ||
+          n.toLowerCase() === a + s.slice(1) + s[0] + b,
+      );
+      if (name) return { replacement: name, kind: "spelling" };
+    }
+  }
   const tryWord = (y: string, t: EditType) => {
     if (
       lang === "de" &&
@@ -226,10 +261,11 @@ function spell(
     if (
       capital &&
       lang === "en" &&
-      (!/^(?:english|german|french|spanish|italian|germany|england|austria|britain|berlin|london|france)$/.test(
-        y,
-      ) ||
-        t !== "transpose")
+      (t !== "transpose" ||
+        (!/^(?:english|german|french|spanish|italian|germany|england|austria|britain|berlin|london|france)$/.test(
+          y,
+        ) &&
+          (!!left || !/^(?:although|unless|because|despite)$/u.test(y))))
     )
       return;
     if (capital && !left && t === "transpose" && w.length >= 6 && correct === y)
@@ -262,7 +298,14 @@ function spell(
             : t === "insert" && w.length >= 8
               ? 0.34
               : 0;
-    const rank = value + prior + 0.028 * (a + b);
+    const suffix =
+      lang === "de" &&
+      capital &&
+      t === "insert" &&
+      /^(?:die|eine|der|einer|[a-zäöüß]{4,}e)$/u.test(left) &&
+      y.endsWith("ung") &&
+      w.length >= 8;
+    const rank = value + prior + 0.028 * (a + b) + (suffix ? 0.28 : 0);
     if (rank > (choices.get(correct) ?? 0)) choices.set(correct, rank);
   };
   const letters =
@@ -273,7 +316,21 @@ function spell(
     const a = w.slice(0, i),
       b = w.slice(i + 1),
       c = w[i]!;
-    if (b && b[0] !== c) tryWord(a + b[0] + c + b.slice(1), "transpose");
+    if (b && b[0] !== c) {
+      const swapped = a + b[0] + c + b.slice(1);
+      if (
+        discourse &&
+        /^(?:however|nevertheless|furthermore|additionally|moreover|otherwise|therefore|despite|meanwhile|consequently|finally|unfortunately)$/u.test(
+          swapped,
+        )
+      )
+        return {
+          replacement: swapped[0]!.toUpperCase() + swapped.slice(1),
+          kind: "spelling",
+        };
+      tryWord(swapped, "transpose");
+    }
+    if (discourse) continue;
     if (b || w[i - 1] === c)
       tryWord(a + b, w[i - 1] === c ? "double" : "remove");
     for (const v of letters) {

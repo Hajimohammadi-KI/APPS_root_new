@@ -1,5 +1,6 @@
 import { writingIssues } from "./writing-rules";
 import { predictLocalEdits } from "./local-writing";
+import { revisionIssues } from "./revision-patterns";
 import type { CorrectionPoint } from "./correction-feedback";
 
 const persian: Readonly<Record<string, string>> = {
@@ -114,7 +115,12 @@ export function freeWritingHints(
   const rules = ruleHints(draft, language, support);
   if (!predicted) return rules;
   // Don't mix conflicting or cascading changes into a proposed sentence.
-  if (!rules && writingIssues(draft, language).length) return null;
+  if (
+    !rules &&
+    (writingIssues(draft, language).length ||
+      revisionIssues(draft, language, support).length)
+  )
+    return null;
   const correction = rules?.correction ?? draft;
   if (
     correction === response ||
@@ -134,13 +140,31 @@ function ruleHints(
   language: "en" | "de",
   support: "fa" | "en" | "de",
 ) {
-  const issues = writingIssues(response, language);
+  const issues = [
+    ...writingIssues(response, language),
+    ...revisionIssues(response, language, support),
+  ].sort((a, b) => a.start - b.start || b.end - a.end);
   if (!issues.length || issues.length > 6) return null;
   let cursor = 0;
   let correction = "";
   const points: CorrectionPoint[] = [];
+  let previous: (typeof issues)[number] | undefined;
   for (const issue of issues) {
     const { start, end, replacement, original, ruleId, message } = issue;
+    // Two detectors may annotate a whole subordinate clause and its shorter
+    // verb group. Coalesce only if they produce byte-identical edits.
+    if (
+      previous &&
+      start < cursor &&
+      start >= previous.start &&
+      end <= cursor &&
+      previous.replacement ===
+        response.slice(previous.start, start) +
+          replacement +
+          response.slice(end, cursor)
+    )
+      continue;
+    previous = issue;
     if (
       start < cursor ||
       end <= start ||
@@ -166,7 +190,11 @@ function ruleHints(
   correction += response.slice(cursor);
   // If one edit exposes another conflict, abstain instead of showing an
   // inconsistent replacement. This second check never certifies a sentence.
-  if (correction === response || writingIssues(correction, language).length)
+  if (
+    correction === response ||
+    writingIssues(correction, language).length ||
+    revisionIssues(correction, language, support).length
+  )
     return null;
   return {
     correction,

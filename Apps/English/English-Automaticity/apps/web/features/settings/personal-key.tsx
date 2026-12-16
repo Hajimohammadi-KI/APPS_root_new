@@ -11,6 +11,7 @@ export function PersonalKey({
   allowOnline: boolean;
   onConsent: (enabled: boolean) => void;
 }) {
+  const [secure, setSecure] = useState(false);
   const [session, setSession] = useState<View>(null);
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
@@ -18,6 +19,9 @@ export function PersonalKey({
   const panel = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     let live = true;
+    queueMicrotask(() => {
+      if (live) setSecure(window.isSecureContext);
+    });
     const check = () => {
       void personalAI
         .refresh()
@@ -35,7 +39,7 @@ export function PersonalKey({
       live = false;
       window.removeEventListener("pageshow", check);
     };
-  }, []);
+  }, [allowOnline]);
   useEffect(() => {
     if (!session) return;
     const timer = setTimeout(
@@ -123,57 +127,64 @@ export function PersonalKey({
         <button type="button" disabled={pending} onClick={offline}>
           {session ? "قطع اتصال و تمرین آفلاین" : "انتخاب حالت آفلاین"}
         </button>
-        <details
-          ref={panel}
-          onToggle={(event) => {
-            if (!event.currentTarget.open && input.current)
-              input.current.value = "";
-          }}
-        >
-          <summary>
-            {session
-              ? "تغییر کلید یا شروع نوبت تازه"
-              : "استفاده از کلید شخصی OpenAI"}
-          </summary>
-          <p>
-            این گزینه فقط برای جملهٔ آزاد در بخش دستور زبان است. با انتخاب آن،
-            اجازهٔ بررسی آنلاین متن را برای درخواست‌هایی که خودت شروع می‌کنی
-            فعال می‌کنی. هر بررسی OpenAI بعد از تأیید جداگانه هزینه دارد و از
-            حساب API خودت کم می‌شود.
-          </p>
-          <p>
-            کلید از طریق سرور همین برنامه استفاده می‌شود. در ویندوز، این سرور
-            روی دستگاه خودت است. کلید به صورت رمز‌شده برای همین نوبت نگه داشته
-            می‌شود. هر نوبت تا یک ساعت و حداکثر سه درخواست دارد. روی دستگاه
-            مشترک، قبل از خروج اتصال را قطع کن.
-          </p>
-          <label htmlFor="personal-key">کلید شخصی OpenAI</label>
-          <input
-            dir="ltr"
-            id="personal-key"
-            type="password"
-            autoComplete="new-password"
-            spellCheck={false}
-            autoCapitalize="off"
-            maxLength={305}
-            placeholder="sk-…"
-            ref={input}
-            disabled={pending}
-            aria-describedby="key-info"
-          />
-          <p id="key-info">
-            مدل <bdi dir="ltr">GPT-6.2 Sol</bdi> • رمز ورود ChatGPT را اینجا
-            ننویس.
-          </p>
-          <button
-            type="button"
-            disabled={pending}
-            className={styles.primary}
-            onClick={connect}
+        {secure ? (
+          <details
+            ref={panel}
+            onToggle={(event) => {
+              if (!event.currentTarget.open && input.current)
+                input.current.value = "";
+            }}
           >
-            فعال‌سازی برای همین نوبت
-          </button>
-        </details>
+            <summary>
+              {session
+                ? "تغییر کلید یا شروع نوبت تازه"
+                : "استفاده از کلید شخصی OpenAI"}
+            </summary>
+            <p>
+              این گزینه فقط برای جملهٔ آزاد در بخش دستور زبان است. با انتخاب آن،
+              اجازهٔ بررسی آنلاین متن را برای درخواست‌هایی که خودت شروع می‌کنی
+              فعال می‌کنی. هر بررسی OpenAI بعد از تأیید جداگانه هزینه دارد و از
+              حساب API خودت کم می‌شود.
+            </p>
+            <p>
+              کلید از طریق سرور همین برنامه استفاده می‌شود. در ویندوز، این سرور
+              روی دستگاه خودت است. کلید به صورت رمز‌شده برای همین نوبت نگه داشته
+              می‌شود. هر نوبت تا یک ساعت و حداکثر سه درخواست دارد. روی دستگاه
+              مشترک، قبل از خروج اتصال را قطع کن.
+            </p>
+            <label htmlFor="personal-key">کلید شخصی OpenAI</label>
+            <input
+              dir="ltr"
+              id="personal-key"
+              type="password"
+              autoComplete="new-password"
+              spellCheck={false}
+              autoCapitalize="off"
+              maxLength={305}
+              placeholder="sk-…"
+              ref={input}
+              disabled={pending}
+              aria-describedby="key-info"
+            />
+            <p id="key-info">
+              مدل <bdi dir="ltr">GPT-6.2 Sol</bdi> • رمز ورود ChatGPT را اینجا
+              ننویس.
+            </p>
+            <button
+              type="button"
+              disabled={pending}
+              className={styles.primary}
+              onClick={connect}
+            >
+              فعال‌سازی برای همین نوبت
+            </button>
+          </details>
+        ) : (
+          <p>
+            برای وارد کردن کلید، برنامهٔ نصب‌شده یا نشانی امن HTTPS را باز کن.
+            اینجا می‌توانی آفلاین تمرین کنی.
+          </p>
+        )}
       </div>
       <p role="status">{message}</p>
       {session && allowOnline ? (

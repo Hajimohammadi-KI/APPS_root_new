@@ -7,6 +7,7 @@ export interface PersonalSession {
   remaining: number;
 }
 function active(): PersonalSession | null {
+  if (!globalThis.isSecureContext) return null;
   try {
     const value = JSON.parse(
       sessionStorage.getItem(slot) ?? "null",
@@ -51,6 +52,7 @@ async function disconnect() {
     }).catch(() => undefined);
 }
 async function connect(apiKey: string) {
+  if (!globalThis.isSecureContext) throw Error("secure");
   if (!/^sk-[A-Za-z0-9_-]{20,300}$/u.test(apiKey)) throw Error("format");
   forget();
   const res = await fetch("/api/ai", {

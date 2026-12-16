@@ -96,6 +96,10 @@ try {
       await context.addInitScript(
         ({ taskKey, eventKey, sessionBytes, eventBytes }) => {
           if (!localStorage.getItem("single-gap-test-seeded")) {
+            localStorage.setItem(
+              "deutsch-automaticity:explanation-language",
+              "Deutsch",
+            );
             localStorage.setItem("automaticity:v2:de:session", sessionBytes);
             localStorage.setItem(taskKey, sessionBytes);
             localStorage.setItem(eventKey, eventBytes);

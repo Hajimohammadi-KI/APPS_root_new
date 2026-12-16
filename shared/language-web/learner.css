@@ -1688,3 +1688,149 @@ html[data-low-stimulation="true"] body.language-workspace * {
     scroll-behavior: auto !important;
   }
 }
+
+/* Keep the question, example and editable answer together. The sticky header
+   needs room when the learner changes steps with a keyboard or touch. */
+html
+  body.language-workspace
+  #practice-root
+  :is(.practice-prompt-heading, .lesson-result, #practice-response) {
+  scroll-margin-block-start: 5.5rem;
+}
+html
+  body.language-workspace
+  #practice-root
+  :is(.practice-prompt-heading, .lesson-result):focus-visible {
+  outline: 3px solid var(--learner-focus);
+  outline-offset: 3px;
+}
+html body.language-workspace #practice-root .practice-close-reference[hidden] {
+  display: none !important;
+}
+html body.language-workspace #practice-root .practice-close-reference {
+  margin-block: 0 0.65rem;
+  min-height: 48px;
+  color: var(--learner-teal);
+}
+html body.language-workspace #practice-root .lesson-result {
+  background: var(--learner-tint);
+  color: var(--learner-ink);
+  padding: clamp(0.85rem, 2vw, 1.3rem);
+  margin: 1.1rem 0 0.75rem;
+  border-radius: 16px;
+  border: 1px solid var(--learner-line);
+  display: flex;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-result:is(
+    [data-result="grammar"],
+    [data-result="target"],
+    [data-result="context"]
+  ) {
+  background: var(--learner-warm);
+}
+html body.language-workspace #practice-root .lesson-result :is(h3, p) {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--learner-ink);
+  line-height: 1.7;
+  text-align: start;
+  font-size: 1.1rem;
+}
+html body.language-workspace #practice-root .lesson-result h3 {
+  font-size: 1.22rem;
+}
+html body.language-workspace #practice-root .lesson-result .repair-guidance {
+  background: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+html body.language-workspace #practice-root .lesson-result :is(button, a),
+html body.language-workspace #practice-root .lesson-feedback-details summary {
+  font-size: 1.05rem;
+  line-height: 1.65;
+  min-height: 48px;
+  padding: 0.55rem 0.85rem;
+  white-space: normal;
+}
+html body.language-workspace #practice-root .lesson-result button.primary {
+  color: white !important;
+  background: var(--learner-teal) !important;
+  border-color: var(--learner-teal);
+}
+html
+  body.language-workspace
+  #practice-root
+  :is(.lesson-result a, .lesson-feedback-details summary) {
+  color: var(--learner-teal);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+html body.language-workspace #practice-root .lesson-feedback-details summary {
+  cursor: pointer;
+}
+html body.language-workspace #practice-root .feedback .correction-summary {
+  text-align: start;
+  line-height: 1.7;
+  margin-block: 0 0.65rem;
+}
+html
+  body.language-workspace
+  #practice-root
+  .practice-independent-next
+  button.primary {
+  background: var(--learner-canvas) !important;
+  color: var(--learner-teal) !important;
+  border: 1px solid var(--learner-teal) !important;
+}
+@media (max-width: 600px) {
+  html
+    body.language-workspace
+    #practice-root
+    .lesson-result
+    :is(.repair-guidance, button, a) {
+    width: 100%;
+    text-align: center;
+  }
+  html body.language-workspace #practice-root .lesson-result {
+    gap: 0.4rem;
+  }
+}
+html
+  body.language-workspace
+  #practice-root
+  #practice-prompt
+  .prompt-segment
+  + br
+  + .prompt-segment
+  + br
+  + .prompt-segment {
+  font-size: inherit;
+  font-weight: normal;
+  border-top: 0;
+  padding-top: 0;
+  color: var(--learner-ink);
+}
+html
+  body.language-workspace
+  #practice-root
+  .feedback
+  :is(.correction-original, .correction-sentence)
+  > span[dir="ltr"] {
+  display: block;
+  text-align: left;
+  line-height: 1.65;
+}
+html body.language-workspace #practice-root .practice-independent-next button {
+  min-height: 48px;
+  margin-block: 0.3rem;
+  margin-inline-end: 0.4rem;
+  font-size: 1rem;
+}

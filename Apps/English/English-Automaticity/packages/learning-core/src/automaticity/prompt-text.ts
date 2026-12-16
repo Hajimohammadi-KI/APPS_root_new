@@ -4,8 +4,12 @@ import type { Language } from "./contracts";
 export function promptTextParts(text: string, language: Language) {
   const hasPersian = (value: string) => /[\p{Script=Arabic}]/u.test(value);
   const separator = text.indexOf(": ");
-  const sections =
-    separator >= 0 && separator + 2 < text.length
+  // Multi-line tasks use the middle line for the model sentence.
+  const sections = text.includes(":\n")
+    ? text
+        .split(/(?<=\n)/u)
+        .map((value, index) => ({ value, breakBefore: index > 0 }))
+    : separator >= 0 && separator + 2 < text.length
       ? [
           { value: text.slice(0, separator + 2), breakBefore: false },
           { value: text.slice(separator + 2), breakBefore: true },

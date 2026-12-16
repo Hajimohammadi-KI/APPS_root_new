@@ -149,12 +149,10 @@ try {
               "data-low-stimulation",
               String(expected.lowStimulation),
             );
-            assert.equal(
-              await root.evaluate((el) =>
-                parseFloat(getComputedStyle(el).fontSize),
-              ),
-              scale * 0.16,
-              `${lang} ${route} at ${scale}`,
+            // Reading preferences can precede the workspace class and stylesheet.
+            await expect(root, `${lang} ${route} at ${scale}`).toHaveCSS(
+              "font-size",
+              `${scale * 0.16}px`,
             );
             const prefs = await page.evaluate(
               (key) => JSON.parse(localStorage.getItem(key)).settings,

@@ -1,4 +1,4 @@
-import type { Modality, Stage } from "./contracts";
+import type { Modality, Stage, Verdict } from "./contracts";
 import {
   activePracticeTasks,
   type ConstructionUnit,
@@ -32,4 +32,31 @@ export function learningCycleTask(
       ? active.find((task) => task.stage === stage)
       : undefined)
   );
+}
+
+/** Optional same-day practice. The review scheduler and assessment stay independent. */
+export function nextLessonTask(
+  unit: ConstructionUnit,
+  task: PracticeTask,
+  verdict: Verdict | undefined,
+): PracticeTask | undefined {
+  if (
+    task.modality !== "writing" ||
+    task.partition !== "practice" ||
+    !(
+      verdict === "pass" ||
+      (verdict === "not_assessed" && task.answerPolicy !== "closed")
+    ) ||
+    task.stage === "transfer" ||
+    task.stage === "retain"
+  )
+    return;
+  const path: readonly Stage[] = unit.learningCycle
+    ? unit.learningCycle.steps.map((step) => step.stage)
+    : ["notice", "retrieve", "vary", "produce", "repair", "transfer"];
+  const position = path.indexOf(task.stage);
+  if (position < 0) return;
+  const stage = path[position + 1];
+  if (!stage || stage === "retain") return;
+  return learningCycleTask(unit, stage, "writing");
 }

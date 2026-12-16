@@ -1,10 +1,10 @@
 {
-  "publishedAt": "2026-12-16T09:42:56.147Z",
-  "version": "20.9.20",
-  "webRelease": "2026.12.16.2",
+  "publishedAt": "2026-12-16T10:50:20.662Z",
+  "version": "20.9.21",
+  "webRelease": "2026.12.16.3",
   "changes": [
-    "Mit einem Satz beginnen und am Entwurf weiterarbeiten",
-    "Ruhigere Lernseiten in deiner gewählten Schriftgröße",
-    "Aussprache und Hinweise für C1 und C2 offline mit einer Lehrkraft prüfen"
+    "Beispiele bleiben bei der Aufgabe und lassen sich vor der Antwort schließen.",
+    "Die gespeicherte Antwort direkt bei der Rückmeldung überarbeiten.",
+    "Schritt für Schritt schreiben und die Übung ohne vorzeitige Wiederholung beenden."
   ]
 }

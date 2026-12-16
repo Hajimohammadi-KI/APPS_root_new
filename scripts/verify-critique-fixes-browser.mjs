@@ -52,6 +52,17 @@ try {
         viewport: { width, height: 844 },
         serviceWorkers: "block",
       });
+      // These assertions exercise target-language repair labels. The complete
+      // lesson check covers the default Persian labels in a separate context.
+      await testContext.addInitScript((target) => {
+        const key =
+          target === "en"
+            ? "english-explanation-language"
+            : "deutsch-automaticity:explanation-language";
+        if (location.pathname === "/practice")
+          localStorage.setItem(key, target);
+        else localStorage.removeItem(key);
+      }, language);
       const testPage = await testContext.newPage();
       testPage.on("pageerror", (error) => errors.push(error.message));
       testPage.setDefaultTimeout(20000);

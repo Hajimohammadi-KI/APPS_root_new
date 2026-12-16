@@ -1,10 +1,10 @@
 {
-  "publishedAt": "2026-12-15T23:51:09.360Z",
-  "version": "20.9.19",
-  "webRelease": "2026.12.16.1",
+  "publishedAt": "2026-12-16T09:42:56.147Z",
+  "version": "20.9.20",
+  "webRelease": "2026.12.16.2",
   "changes": [
-    "Sicherung direkt in den Einstellungen aufrufen",
-    "Wiederholungen und Fehlerwerkstatt getrennt öffnen",
-    "Materialfilter pro Bereich behalten und optionale Tipps für C1 und C2 nutzen"
+    "Mit einem Satz beginnen und am Entwurf weiterarbeiten",
+    "Ruhigere Lernseiten in deiner gewählten Schriftgröße",
+    "Aussprache und Hinweise für C1 und C2 offline mit einer Lehrkraft prüfen"
   ]
 }

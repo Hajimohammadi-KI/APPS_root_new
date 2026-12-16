@@ -171,3 +171,53 @@ test("W26 ambiguous identifiers cannot split speakers or duplicate samples", () 
     evaluatePronunciationCalibration(valid, config).readyForProduction,
   ).toBe(false);
 });
+
+test("W26 a small cohort can pass numerical checks but still falls short of R99 coverage in each language", () => {
+  for (const language of ["en", "de"] as const) {
+    const data = rows()
+      .filter((_, index) => index % 160 < 120)
+      .map((r) => ({ ...r, language }));
+    const report = evaluatePronunciationCalibration(data, {
+      ...config,
+      language,
+    });
+    expect(report.recordingCoverage).toEqual({
+      scored: 240,
+      minimum: 200,
+      missing: 0,
+    });
+    const minimal = data.filter(
+      (r) => r.label === "correct" || Number(r.speakerId.split("-")[1]) < 20,
+    );
+    const sparse = evaluatePronunciationCalibration(minimal, {
+      ...config,
+      language,
+    });
+    expect(sparse.recordingCoverage).toEqual({
+      scored: 160,
+      minimum: 200,
+      missing: 40,
+    });
+    expect(sparse.meetsStatisticalGate).toBe(false);
+    expect(sparse.readyForProduction).toBe(false);
+  }
+});
+
+test("W26 unrelated speakers and unscored observations cannot fill the requested group's gap", () => {
+  const data = rows().map((r, index) => ({
+    ...r,
+    score: index < 125 ? null : r.score,
+  }));
+  const other = rows("other").map((r) => ({
+    ...r,
+    speakerId: "other-" + r.speakerId,
+    sampleId: "other-" + r.sampleId,
+  }));
+  const result = evaluatePronunciationCalibration([...data, ...other], config);
+  expect(result.recordingCoverage).toEqual({
+    scored: 195,
+    minimum: 200,
+    missing: 5,
+  });
+  expect(result.meetsStatisticalGate).toBe(false);
+});

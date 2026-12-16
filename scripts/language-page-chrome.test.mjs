@@ -99,7 +99,7 @@ class Element {
   }
 }
 
-function render(language, page) {
+function render(language, page, stored = null) {
   const body = new Element("body");
   const controls = new Element("div");
   controls.className = "header-actions";
@@ -122,7 +122,7 @@ function render(language, page) {
   let ready;
   const document = {
     body,
-    documentElement: { lang: language },
+    documentElement: { lang: language, dataset: {} },
     createElement: (tag) => new Element(tag),
     addEventListener: (name, callback) => {
       if (name === "DOMContentLoaded") ready = callback;
@@ -147,11 +147,48 @@ function render(language, page) {
             : "/grammar",
     },
     window: { languageNavigation: navigation, addEventListener() {} },
-    localStorage: { getItem: () => null },
+    localStorage: {
+      getItem: (key) =>
+        key ===
+        (language === "en"
+          ? "grammar-automaticity:v27"
+          : "GrammarAutomaticityV11_de")
+          ? stored
+          : null,
+    },
   });
   ready();
-  return { body, existingAction, action, sidebar, originalBrand };
+  return {
+    body,
+    existingAction,
+    action,
+    sidebar,
+    originalBrand,
+    preferences: document.documentElement.dataset,
+  };
 }
+test("W04 static pages apply valid reading preferences without writes", () => {
+  for (const lang of ["en", "de"])
+    for (const route of ["grammar", "practice"]) {
+      for (const settings of [
+        { textScale: 100, readingProfile: "standard", lowStimulation: false },
+        { textScale: 125, readingProfile: "dyslexia", lowStimulation: true },
+      ]) {
+        expect(
+          render(lang, route, JSON.stringify({ settings })).preferences,
+        ).toMatchObject({
+          readingProfile: settings.readingProfile,
+          textScale: String(settings.textScale),
+          lowStimulation: String(settings.lowStimulation),
+        });
+      }
+      expect(render(lang, route, "{").preferences).toMatchObject({
+        readingProfile: "dyslexia",
+        textScale: "112",
+        lowStimulation: String(lang === "en"),
+      });
+    }
+});
 
 for (const language of ["de", "en"]) {
   for (const page of ["grammar", "practice"]) {

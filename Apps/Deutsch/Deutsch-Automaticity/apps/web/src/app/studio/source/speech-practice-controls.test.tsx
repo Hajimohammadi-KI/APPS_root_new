@@ -83,9 +83,11 @@ test("W32 optional feedback uses the learner's own guided text only", () => {
     level: string,
     mode: "guided" | "challenge" | "pronunciation" = "guided",
     busy = false,
+    textReady = true,
   ) {
     return renderToStaticMarkup(
       <SpeechPracticePanel
+        textReady={textReady}
         transcript={transcript}
         language="de"
         level={level}
@@ -97,6 +99,10 @@ test("W32 optional feedback uses the learner's own guided text only", () => {
       />,
     );
   }
+  expect(render("Test", "C1")).toContain("data-discourse-review");
+  expect(render("Test", "C1", "guided", false, false)).not.toContain(
+    "data-discourse-tip",
+  );
   expect(
     render("Test", "C1").match(/class="speech-practice-disclosure"/g),
   ).toHaveLength(1);
@@ -113,4 +119,18 @@ test("W32 optional feedback uses the learner's own guided text only", () => {
   expect(render("Dennoch hilft es.", "C2", "guided", true)).not.toContain(
     "data-discourse-tip",
   );
+});
+test("W26 printable review remains available and a local return form is a separate choice", () => {
+  const html = renderToStaticMarkup(
+    <SpeechPracticePanel
+      transcript=""
+      language="de"
+      level="A1"
+      evidence={null}
+      waveform={null}
+      voiceLocale="de-DE"
+    />,
+  );
+  expect(html).toContain("data-review-format");
+  expect(html).toContain("JSON");
 });

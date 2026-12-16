@@ -18,8 +18,23 @@ const advancedCues = {
       "If the second idea contrasts with the first, try “The trial was short. Nevertheless, the change lasted.”",
     cautious:
       "If the evidence is limited, try “The results support this view to some extent.”",
-    reflect:
-      "Read the two ideas again. Does the link express your meaning? Does the strength of the claim match the evidence?",
+    reflect: "Does the link fit the meaning and the strength of the evidence?",
+    result: [
+      "Does the first idea really lead to the second?",
+      "What other explanation could account for the apparent result?",
+    ],
+    addition: [
+      "Does the new detail add a different point?",
+      "Would a parallel structure make the additional point clearer?",
+    ],
+    opposition: [
+      "Which two ideas are in contrast?",
+      "Is this a contrast between facts or an exception to an expectation?",
+    ],
+    repeat:
+      "Is the repeated link deliberate? Try reading the second sentence without it.",
+    reason: "Does the reason support the whole claim or only one case?",
+    scope: "What evidence would justify this strong wording?",
   },
   de: {
     connectors: [
@@ -40,7 +55,24 @@ const advancedCues = {
     cautious:
       "Bei unsicherer Datenlage kannst du sagen „Die Änderung hat möglicherweise geholfen.“",
     reflect:
-      "Lies die beiden Gedanken noch einmal. Passt die Verbindung zur Aussage? Wie sicher ist deine Schlussfolgerung?",
+      "Passen die Verknüpfung und die Sicherheit deiner Aussage zur Beweislage?",
+    result: [
+      "Folgt der zweite Gedanke wirklich aus dem ersten?",
+      "Welche andere Erklärung käme für die vermeintliche Folge infrage?",
+    ],
+    addition: [
+      "Ergänzt der neue Gedanke einen anderen Aspekt?",
+      "Würde ein paralleler Satzbau die Ergänzung deutlicher machen?",
+    ],
+    opposition: [
+      "Welche zwei Gedanken stehen im Gegensatz?",
+      "Ist es ein Gegensatz zwischen Fakten oder ein Bruch mit einer Erwartung?",
+    ],
+    repeat:
+      "Ist die Wiederholung beabsichtigt? Lies den zweiten Satz einmal ohne die Verknüpfung.",
+    reason:
+      "Stützt die Begründung die ganze Aussage oder nur einen Einzelfall?",
+    scope: "Welche Belege rechtfertigen diese starke Formulierung?",
   },
 };
 interface DiscourseSpan {
@@ -78,19 +110,54 @@ export function discourseFeedback(
     language === "en"
       ? ["because", "for this reason"]
       : ["weil", "denn", "aus diesem Grund"],
+  ).filter(
+    (cue) =>
+      cue.text.toLowerCase() !== "denn" ||
+      /[,;:]\s*$/u.test(text.slice(0, cue.start)),
   );
   const cues = advancedCues[language];
   function advancedFeedback() {
-    const connectors = find(cues.connectors);
+    const connectors = find(cues.connectors).filter(
+      (cue) =>
+        cue.text.toLowerCase() !== "however" ||
+        /^\s*(?:[,;.!?]|$)/u.test(text.slice(cue.end)),
+    );
     const hedges = find(cues.hedges);
-    const examples = [];
-    if (!connectors.length) examples.push(cues.contrast);
-    if (!hedges.length) examples.push(cues.cautious);
-    return {
-      connectors,
-      hedges,
-      suggestion: examples.length ? examples.join(" ") : cues.reflect,
-    };
+    const links = connectors.map((cue) =>
+      cue.text.toLowerCase().replace(/\s+/gu, " "),
+    );
+    const last = links.at(-1);
+    const absolute = find(
+      language === "en" ? ["always", "never"] : ["immer", "nie"],
+    )[0];
+    const parts: string[] = [];
+    const depth = level === "C2" ? 1 : 0;
+    if (new Set(links).size < links.length) parts.push(cues.repeat);
+    else if (last) {
+      const relation = ["consequently", "folglich"].includes(last)
+        ? "result"
+        : ["furthermore", "darüber hinaus"].includes(last)
+          ? "addition"
+          : "opposition";
+      parts.push(cues[relation][depth]!);
+    } else if (reasonCues.length) parts.push(cues.reason);
+    else if (claimCues.length)
+      parts.push(
+        language === "en"
+          ? "What specific example would support your claim?"
+          : "Welches konkrete Beispiel würde deine Aussage stützen?",
+      );
+    else if (!absolute) parts.push(cues.contrast);
+    if (absolute)
+      parts.push(
+        (language === "en" ? "“" : "„") +
+          absolute.text +
+          (language === "en" ? "”" : "“") +
+          " — " +
+          cues.scope,
+      );
+    else if (!hedges.length) parts.push(cues.cautious);
+    return { connectors, hedges, suggestion: parts.join(" ") || cues.reflect };
   }
   const advanced =
     ["C1", "C2"].includes(level) && /\p{L}/u.test(text.slice(0, 20000))

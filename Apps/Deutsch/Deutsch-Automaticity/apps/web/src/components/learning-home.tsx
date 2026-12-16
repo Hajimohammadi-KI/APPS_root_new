@@ -1,4 +1,9 @@
-import type { ReactNode } from "react";
+"use client";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  readSupportLanguage,
+  type SupportLanguage,
+} from "@automaticity/learning-core/automaticity";
 import type { DailyDashboard } from "@automaticity/learning-core/automaticity";
 import {
   ArrowRight,
@@ -33,8 +38,6 @@ const copy = {
     reviewDescription:
       "Recall earlier learning before moving on to something new.",
     pausedDescription: "Open your plan and resume whenever you are ready.",
-    cta: "Continue my plan",
-    resume: "Open paused plan",
     backup: "My saved responses",
     local: "Your progress stays on this device.",
     today: "Today, at a glance",
@@ -96,8 +99,6 @@ const copy = {
       "Erinnere dich an Gelerntes, bevor du mit etwas Neuem weitermachst.",
     pausedDescription:
       "Öffne deinen Plan und setze ihn fort, sobald du bereit bist.",
-    cta: "Plan fortsetzen",
-    resume: "Plan öffnen",
     backup: "Meine gespeicherten Antworten",
     local: "Dein Fortschritt bleibt auf diesem Gerät.",
     today: "Heute auf einen Blick",
@@ -141,7 +142,85 @@ const copy = {
   },
 } as const;
 
-type Recommendation = { level: string; unit: { title: string }; href: string };
+const guidance = {
+  fa: {
+    start: "شروع اولین تمرین",
+    continue: "ادامهٔ تمرین",
+    draft: "ادامهٔ تمرین نیمه‌کاره",
+    resumeNote: "تمرین قبلی‌ات اینجاست. اول صورت سؤال را دوباره بخوان.",
+    links: "برای بعد",
+    repair: "بازبینی پاسخ",
+    review: "شروع مرور",
+    paused: "دیدن برنامهٔ متوقف‌شده",
+    intro: "امروز یک جمله هم کافی است. اگر مطمئن نیستی، اول مثال را ببین.",
+    again: "یک جمله از حافظه بنویس. بعد از بررسی، هر وقت خواستی استراحت کن.",
+    repairNote:
+      "پاسخت را دوباره بخوان. یک بخش را اصلاح کن و بعد بدون کمک امتحان کن.",
+    recall: "اول از حافظه امتحان کن. اگر لازم بود از راهنما کمک بگیر.",
+    pause: "هر وقت آماده بودی، می‌توانی برنامه را دوباره فعال کنی.",
+    how: "چطور تمرین کنم؟",
+    steps: [
+      "یک مثال بخوان.",
+      "خودت یک جمله بساز.",
+      "پاسخت را بررسی کن و دوباره از حافظه بگو.",
+    ],
+  },
+  en: {
+    start: "Start one exercise",
+    continue: "Continue my plan",
+    draft: "Resume this exercise",
+    resumeNote:
+      "Your exercise is here. Read the question again and pick up where you left off.",
+    links: "For later",
+    repair: "Review my answer",
+    review: "Start a review",
+    paused: "Open paused plan",
+    intro:
+      "One sentence is enough today. If you feel unsure, look at an example first.",
+    again:
+      "Try one sentence from memory. Check it, then take a break whenever you want.",
+    repairNote: copy.en.repairDescription,
+    recall: copy.en.reviewDescription,
+    pause: copy.en.pausedDescription,
+    how: "How do I practise?",
+    steps: [
+      "Read one example.",
+      "Make your own sentence.",
+      "Check it, then say it again from memory.",
+    ],
+  },
+  de: {
+    start: "Eine Übung starten",
+    continue: "Plan fortsetzen",
+    draft: "Übung fortsetzen",
+    resumeNote:
+      "Deine Übung ist noch da. Lies die Aufgabe noch einmal und mach in Ruhe weiter.",
+    links: "Für später",
+    repair: "Antwort überarbeiten",
+    review: "Wiederholung starten",
+    paused: "Plan öffnen",
+    intro:
+      "Ein Satz reicht für heute. Wenn du unsicher bist, schau dir zuerst ein Beispiel an.",
+    again:
+      "Versuche einen Satz aus dem Gedächtnis. Prüfe ihn und mach Pause, wann du möchtest.",
+    repairNote: copy.de.repairDescription,
+    recall: copy.de.reviewDescription,
+    pause: copy.de.pausedDescription,
+    how: "Wie übe ich?",
+    steps: [
+      "Lies ein Beispiel.",
+      "Bilde selbst einen Satz.",
+      "Prüfe ihn und sag ihn noch einmal aus dem Gedächtnis.",
+    ],
+  },
+} as const;
+
+type Recommendation = {
+  level: string;
+  unit: { title: string };
+  href: string;
+  source?: string;
+};
 
 export function LearningHome({
   language,
@@ -163,6 +242,18 @@ export function LearningHome({
   children: ReactNode;
 }) {
   const t = copy[language];
+  const [support, setSupport] = useState<SupportLanguage>(language);
+  useEffect(() => {
+    const sync = () => setSupport(readSupportLanguage(language));
+    sync();
+    const events = ["pageshow", "storage", "automaticity:support-language"];
+    for (const name of events) window.addEventListener(name, sync);
+    return () => {
+      for (const name of events) window.removeEventListener(name, sync);
+    };
+  }, [language]);
+  const guide = guidance[support];
+  const direction = support === "fa" ? "rtl" : "ltr";
   const usable = daily !== null && daily.percentage !== null;
   // مرور موعدرسیده به صف همان نسخه می‌رود؛ انتخاب گرامر در پیوند مستقل محفوظ است.
   const receptive =
@@ -188,14 +279,21 @@ export function LearningHome({
       : usable && (daily.dueReviews > 0 || receptive)
         ? "review"
         : "start";
-  const reason =
-    priority === "paused"
-      ? t.pausedDescription
-      : priority === "repair"
-        ? t.repairDescription
-        : priority === "review"
-          ? t.reviewDescription
-          : t.description;
+  const resuming = priority === "start" && nextStep?.source === "draft";
+  const starting = firstVisit && priority === "start" && !resuming;
+  const reason = {
+    paused: guide.pause,
+    repair: guide.repairNote,
+    review: guide.recall,
+    start: resuming ? guide.resumeNote : starting ? guide.intro : guide.again,
+  }[priority];
+  const action = resuming
+    ? guide.draft
+    : priority === "start"
+      ? starting
+        ? guide.start
+        : guide.continue
+      : guide[priority];
   const maximum = Math.max(
     1,
     ...((usable && daily?.week.map((day) => day.count)) || []),
@@ -221,7 +319,12 @@ export function LearningHome({
     },
   ];
   return (
-    <div className="learning-home" lang={language} dir="ltr">
+    <div
+      className="learning-home"
+      data-first-visit={firstVisit ? "true" : undefined}
+      lang={language}
+      dir="ltr"
+    >
       <header className="lh-heading">
         <div>
           <p className="lh-eyebrow">
@@ -268,9 +371,17 @@ export function LearningHome({
               <strong>{receptive?.title ?? nextStep?.unit.title}</strong>
             </p>
           ) : null}
-          <p className="lh-description">{reason}</p>
-          <a className="lh-primary" data-learning-path-primary href={mainHref}>
-            {daily?.paused ? t.resume : t.cta}
+          <p className="lh-description" lang={support} dir={direction}>
+            {reason}
+          </p>
+          <a
+            className="lh-primary"
+            data-learning-path-primary
+            href={mainHref}
+            lang={support}
+            dir={direction}
+          >
+            {action}
             <ArrowRight aria-hidden="true" />
           </a>
           {receptive && nextStep ? (
@@ -285,21 +396,52 @@ export function LearningHome({
         </div>
       </section>
 
+      {starting ? (
+        <section
+          className="lh-first-steps"
+          lang={support}
+          dir={direction}
+          aria-labelledby="lh-first-title"
+        >
+          <h2 id="lh-first-title">{guide.how}</h2>
+          <ol>
+            {guide.steps.map((step, i) => (
+              <li key={step}>
+                <span aria-hidden="true">
+                  {support === "fa" ? "۱۲۳"[i] : i + 1}
+                </span>
+                {step}
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
       <section className="lh-today" aria-labelledby="lh-today-title">
         <div className="lh-section-heading">
-          <h2 id="lh-today-title">{t.today}</h2>
-          <p id="lh-activity-note">{t.activityNote}</p>
+          {firstVisit ? (
+            <h2 id="lh-today-title" lang={support} dir={direction}>
+              {guide.links}
+            </h2>
+          ) : (
+            <>
+              <h2 id="lh-today-title">{t.today}</h2>
+              <p id="lh-activity-note">{t.activityNote}</p>
+            </>
+          )}
         </div>
         {!usable ? (
           <p className="lh-data-notice" role="status">
             {ready ? t.unavailableNote : t.loading}
           </p>
         ) : null}
-        <div className="lh-metrics" aria-describedby="lh-activity-note">
+        <div
+          className="lh-metrics"
+          aria-describedby={firstVisit ? undefined : "lh-activity-note"}
+        >
           <a className="lh-metric lh-goal" href={practiceHref}>
             <span className="lh-metric-label">
               <span className="lh-goal-icon" aria-hidden="true" />
-              {t.daily}
+              {firstVisit ? t.eyebrow : t.daily}
             </span>
             <strong>
               {usable ? (
@@ -335,7 +477,7 @@ export function LearningHome({
           >
             <span className="lh-metric-label">
               <CalendarDays aria-hidden="true" />
-              {t.due}
+              {firstVisit ? t.backup : t.due}
             </span>
             <strong>{usable ? daily.dueReviews : "—"}</strong>
             <span className="lh-metric-description">
@@ -359,7 +501,11 @@ export function LearningHome({
           >
             <span className="lh-metric-label">
               <Wrench aria-hidden="true" />
-              {t.repairs}
+              {firstVisit
+                ? language === "en"
+                  ? "Error workshop"
+                  : "Fehlerwerkstatt"
+                : t.repairs}
             </span>
             <strong>{usable ? daily.repairs : "—"}</strong>
             <span className="lh-metric-description">
@@ -376,43 +522,48 @@ export function LearningHome({
 
       <div className="lh-bottom-grid">
         <section className="lh-week" aria-labelledby="lh-week-title">
-          <div className="lh-section-heading">
-            <h2 id="lh-week-title">{t.week}</h2>
-            <p>{t.weekNote}</p>
-          </div>
-          {usable ? (
-            <>
-              <ol className="lh-days">
-                {daily.week.map((day) => (
-                  <li key={day.date}>
-                    <span className="lh-day-count">{day.count}</span>
-                    <span className="lh-bar" aria-hidden="true">
-                      <span
-                        style={{ height: `${(day.count / maximum) * 100}%` }}
-                      />
-                    </span>
-                    <time dateTime={day.date}>
-                      <span>{t.days[day.weekday]}</span>
-                      <span className="lh-date">
-                        {day.date.slice(8)}.{day.date.slice(5, 7)}
+          <details key={firstVisit ? "empty" : "history"} open={!firstVisit}>
+            <summary>
+              <h2 id="lh-week-title">{t.week}</h2>
+            </summary>
+            <p className="lh-week-caption">{t.weekNote}</p>
+            {firstVisit ? (
+              <p className="lh-week-caption">{t.activityNote}</p>
+            ) : null}
+            {usable ? (
+              <>
+                <ol className="lh-days">
+                  {daily.week.map((day) => (
+                    <li key={day.date}>
+                      <span className="lh-day-count">{day.count}</span>
+                      <span className="lh-bar" aria-hidden="true">
+                        <span
+                          style={{ height: `${(day.count / maximum) * 100}%` }}
+                        />
                       </span>
-                    </time>
-                  </li>
-                ))}
-              </ol>
-              {daily.week.every((day) => day.count === 0) ? (
-                <p className="lh-week-empty-note">
-                  {t.empty} {t.emptyNote}
-                </p>
-              ) : null}
-            </>
-          ) : (
-            <div className="lh-empty">
-              <CalendarDays aria-hidden="true" />
-              <strong>{ready ? t.unavailable : t.loading}</strong>
-              <p>{ready ? t.unavailableNote : t.local}</p>
-            </div>
-          )}
+                      <time dateTime={day.date}>
+                        <span>{t.days[day.weekday]}</span>
+                        <span className="lh-date">
+                          {day.date.slice(8)}.{day.date.slice(5, 7)}
+                        </span>
+                      </time>
+                    </li>
+                  ))}
+                </ol>
+                {daily.week.every((day) => day.count === 0) ? (
+                  <p className="lh-week-empty-note">
+                    {t.empty} {t.emptyNote}
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <div className="lh-empty">
+                <CalendarDays aria-hidden="true" />
+                <strong>{ready ? t.unavailable : t.loading}</strong>
+                <p>{ready ? t.unavailableNote : t.local}</p>
+              </div>
+            )}
+          </details>
         </section>
         <section className="lh-explore" aria-labelledby="lh-explore-title">
           <div className="lh-section-heading">

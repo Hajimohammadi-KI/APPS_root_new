@@ -5,6 +5,7 @@ const targets = [
   "Apps/Deutsch/Deutsch-Automaticity/apps/web/src",
 ];
 const files = {
+  "discourse-review.tsx": "app/studio/source/discourse-review.tsx",
   "learning-home.css": "app/styles/pages/learning-home.css",
   "learning-home.tsx": "components/learning-home.tsx",
   "learning-navigation.tsx": "components/learning-navigation.tsx",

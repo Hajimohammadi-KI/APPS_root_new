@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { makeSpeechReviewDocument } from "@automaticity/learning-core/speech";
+import {
+  makeSpeechReviewDocument,
+  makePronunciationSheet,
+} from "@automaticity/learning-core/speech";
 
 export function HumanSpeechReview({
   audioBlob,
@@ -15,21 +18,32 @@ export function HumanSpeechReview({
   supportLanguage: string;
   disabled: boolean;
 }>) {
+  const [structured, setStructured] = useState(false);
   const [focus, setFocus] = useState("");
   const [message, setMessage] = useState("");
   const [exporting, setExporting] = useState(false);
   const run = useRef(0);
   const readerRef = useRef<FileReader | null>(null);
   const fa = supportLanguage === "fa";
+  const de = supportLanguage === "de";
+  const t = (persian: string, english: string, german: string) =>
+    fa ? persian : de ? german : english;
   useEffect(() => {
     setExporting(false);
+    setMessage("");
     return () => {
       run.current++;
       readerRef.current?.abort();
     };
-  }, [audioBlob, disabled]);
+  }, [audioBlob, disabled, intendedWords, focus, structured]);
   async function download() {
-    if (!audioBlob || disabled) return;
+    if (
+      !audioBlob ||
+      disabled ||
+      exporting ||
+      (structured && !intendedWords.trim())
+    )
+      return;
     const current = ++run.current;
     setExporting(true);
     setMessage("");
@@ -47,20 +61,24 @@ export function HumanSpeechReview({
         reader.readAsDataURL(blob);
       });
       if (current !== run.current) return;
-      const html = makeSpeechReviewDocument({
+      const sample = {
         language,
         intendedWords,
         focus,
         audioMime: blob.type,
         audioBase64: encoded,
-      });
+      };
+      const html = structured
+        ? await makePronunciationSheet(sample)
+        : makeSpeechReviewDocument(sample);
+      if (current !== run.current) return;
       if (!html) throw Error("This audio format or note cannot be included.");
       const file = URL.createObjectURL(
         new Blob([html], { type: "text/html;charset=utf-8" }),
       );
       const link = document.createElement("a");
       link.href = file;
-      link.download = `${language}-pronunciation-human-review.html`;
+      link.download = `${language}-pronunciation-${structured ? "review-form" : "human-review"}.html`;
       if (current !== run.current) {
         URL.revokeObjectURL(file);
         return;
@@ -70,16 +88,20 @@ export function HumanSpeechReview({
       setMessage(
         fa
           ? "فایل شامل صدای اصلی و یادداشت همین بازبینی دریافت شد. ارسال آن به معلم با انتخاب خودت است."
-          : "Downloaded the original audio and this review note. Sharing it with a teacher is your choice.",
+          : de
+            ? "Die Datei enthält die Originalaufnahme. Du entscheidest, wem du sie gibst."
+            : "Downloaded the original audio and this review note. Sharing it with a teacher is your choice.",
       );
     } catch (error) {
       if (current === run.current)
         setMessage(
           fa
             ? "دریافت فایل انجام نشد؛ ضبط را دوباره بررسی کن یا کلیپ کوتاه‌تری بساز."
-            : error instanceof Error
-              ? error.message
-              : "Could not prepare the review.",
+            : de
+              ? "Prüfe die Aufnahme oder verwende einen kürzeren Ausschnitt."
+              : error instanceof Error
+                ? error.message
+                : "Could not prepare the review.",
         );
     } finally {
       if (current === run.current) setExporting(false);
@@ -90,31 +112,72 @@ export function HumanSpeechReview({
       <summary>
         {fa
           ? "بازخورد مشخص از معلم برای همین ضبط"
-          : "Get specific human feedback on this recording"}
+          : de
+            ? "Diese Aufnahme beurteilen lassen"
+            : "Get specific human feedback on this recording"}
       </summary>
       <p>
         {fa
           ? "واژه‌های هدف را در بخش بالا بنویس. این بسته صدای اصلی، عبارت هدف و پرسش‌های بازبینیِ صدا، تکیه و آهنگ را دارد؛ نمره یا تشخیص خودکار تولید نمی‌کند و صدا را ارسال نمی‌کند."
-          : "Enter the intended words above. The packet contains the original audio, your target and prompts about sounds, stress and intonation. It creates no automatic diagnosis or grade and uploads no audio."}
+          : de
+            ? "Trage oben den Zieltext ein. Die Datei enthält die Originalaufnahme und deine Angaben. Sie wird nur lokal gespeichert. Teile sie nur mit Einwilligung der aufgenommenen Person."
+            : "Enter the intended words above. The packet contains the original audio, your target and prompts about sounds, stress and intonation. It creates no automatic diagnosis or grade and uploads no audio."}
       </p>
       <label>
         {fa
           ? "کدام واژه، صدا یا تکیه را بررسی کنند؟"
-          : "Which word, sound or stress should be reviewed?"}
+          : de
+            ? "Welches Wort, welcher Laut oder welche Betonung soll geprüft werden?"
+            : "Which word, sound or stress should be reviewed?"}
         <textarea
           maxLength={2000}
           value={focus}
           onChange={(e) => setFocus(e.target.value)}
         />
       </label>
+      <label>
+        {t("نوع بستهٔ بازبینی", "Review format", "Art der Begutachtung")}
+        <select
+          data-review-format=""
+          value={structured ? "form" : "print"}
+          onChange={(event) => setStructured(event.target.value === "form")}
+        >
+          <option value="print">
+            {t("فرم چاپی", "Printable sheet", "Druckvorlage")}
+          </option>
+          <option value="form">
+            {t(
+              "فرم آفلاین با پاسخ JSON",
+              "Offline form with JSON answers",
+              "Offline-Formular mit JSON-Antworten",
+            )}
+          </option>
+        </select>
+      </label>
+      {structured && (
+        <p role="status">
+          {t(
+            "عبارت هدف را بالا وارد و صدای خودت را ضبط کن. فایل HTML حاوی صدای اصلی را فقط با رضایت گوینده، جداگانه به هر داور بده. داور فقط فایل JSON پاسخ را برگرداند.",
+            "Record and enter your target above. Share the same HTML file privately with each reviewer only with the speaker’s consent. Each reviewer returns only their JSON answers.",
+            "Nimm deine Stimme auf und trage oben den Zieltext ein. Gib dieselbe HTML-Datei nur mit Einwilligung der sprechenden Person einzeln weiter. Jede Prüfperson gibt nur ihre JSON-Antworten zurück.",
+          )}
+        </p>
+      )}
       <button
         type="button"
-        disabled={disabled || !audioBlob || exporting}
+        disabled={
+          disabled ||
+          !audioBlob ||
+          exporting ||
+          (structured && !intendedWords.trim())
+        }
         onClick={() => void download()}
       >
         {fa
           ? "دریافت بستهٔ صوت برای بازبینی معلم"
-          : "Download audio review packet"}
+          : de
+            ? "Paket für die Lehrkraft herunterladen"
+            : "Download audio review packet"}
       </button>
       {message && <p role="status">{message}</p>}
     </details>

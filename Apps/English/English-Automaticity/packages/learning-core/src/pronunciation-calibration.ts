@@ -150,8 +150,18 @@ export function evaluatePronunciationCalibration(
       speaker[row.label] = Math.max(speaker[row.label] ?? -1, row.score);
     speakers.set(row.speakerId, speaker);
   }
+  const required = new Set(config.requiredGroups);
+  const minimum = 200;
+  const scored = observations.filter(
+    (r) => required.has(r.group) && r.score !== null,
+  ).length;
+  const recordingCoverage = {
+    scored,
+    minimum,
+    missing: Math.max(0, minimum - scored),
+  };
   const training = [...speakers.values()].filter(
-    (s) => s.split === "calibration",
+    (s) => s.split === "calibration" && required.has(s.group),
   );
   const events = new Map<number, { negative: number; positive: number }>();
   for (const person of training)
@@ -226,6 +236,7 @@ export function evaluatePronunciationCalibration(
     };
   });
   const meetsStatisticalGate =
+    recordingCoverage.missing === 0 &&
     threshold <= 1 &&
     config.requiredGroups.every((group) => {
       const s = slices.find((slice) => slice.group === group)!;
@@ -246,6 +257,7 @@ export function evaluatePronunciationCalibration(
   return {
     threshold,
     slices,
+    recordingCoverage,
     meetsStatisticalGate,
     readyForProduction: false as const,
     modelSha256: config.modelSha256,

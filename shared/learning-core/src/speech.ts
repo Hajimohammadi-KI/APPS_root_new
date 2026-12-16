@@ -7,6 +7,7 @@ export {
   canCompareSpeechTakes,
   type SpeechPracticeTake,
 } from "./pronunciation-coach";
+export { makePronunciationSheet, makeDiscourseSheet } from "./review-sheet";
 export { makeSpeechReviewDocument } from "./speech-review-document";
 export { describeAnswerEdits } from "./automaticity/answer-alignment";
 /** Legacy numeric accuracy is a placeholder on unverified evidence, never a grade. */

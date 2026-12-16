@@ -62,6 +62,8 @@ try {
           path: resolve(output, `${language}-practice-${width}.png`),
         });
 
+        let draftUrl;
+        let draft;
         if (exercise) {
           const pack = await (
             await page.request.get(
@@ -85,7 +87,8 @@ try {
           await expect
             .poll(() => new URL(page.url()).searchParams.get("task"))
             .not.toBe(taskId);
-          const draft =
+          draftUrl = page.url();
+          draft =
             language === "en"
               ? "Keep my personal draft exactly."
               : "Mein eigener Entwurf bleibt erhalten.";
@@ -153,16 +156,34 @@ try {
         await expect(guide).toHaveCount(1);
         assert.equal(await guide.getAttribute("open"), null);
         const action = page.getByRole("link", {
-          name: language === "en" ? "Continue my plan" : "Plan fortsetzen",
-          exact: true,
+          // The independent task may be supplementary. Only a selected main-path
+          // draft should be advertised as the next unfinished exercise.
+          name: exercise
+            ? /^ادامهٔ تمرین(?: نیمه‌کاره)?$/u
+            : /^شروع اولین تمرین$/u,
         });
         await expect(action).toBeInViewport();
         await guide.locator("summary").focus();
         await page.keyboard.press("Enter");
         await expect(guide).toHaveAttribute("open", "");
         await expect(guide).toContainText(
+          exercise ? "ادامهٔ تمرین نیمه‌کاره" : "شروع اولین تمرین",
+        );
+        await expect(guide).toContainText(
           language === "en" ? "Continue my plan" : "Plan fortsetzen",
         );
+        if (exercise) {
+          const href = await action.getAttribute("href");
+          assert.ok(href?.includes("task="));
+          if ((await action.innerText()).includes("نیمه‌کاره")) {
+            assert.equal(
+              new URL(href, base).searchParams.get("task"),
+              new URL(draftUrl).searchParams.get("task"),
+            );
+          }
+          await page.goto(draftUrl, { waitUntil: "networkidle" });
+          await expect(response).toHaveValue(draft);
+        }
         assert.deepEqual(errors, [], `${language}/${width}: runtime errors`);
         reports.push({
           language,

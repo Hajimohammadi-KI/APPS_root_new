@@ -1,4 +1,5 @@
 "use client";
+import { DiscourseReview } from "./discourse-review";
 import { HumanSpeechReview } from "./human-speech-review";
 import { PronunciationCoachCard } from "./pronunciation-coach-card";
 import type { PracticeMode } from "./studio-helpers";
@@ -27,6 +28,7 @@ export function SpeechPracticePanel({
   voiceLocale,
   audioUrl = null,
   audioBlob = null,
+  textReady = true,
   recordingBusy = false,
   practiceMode = "guided",
 }: {
@@ -38,6 +40,7 @@ export function SpeechPracticePanel({
   readonly voiceLocale: "en-US" | "en-GB" | "de-DE";
   readonly audioUrl?: string | null;
   readonly audioBlob?: Blob | null;
+  readonly textReady?: boolean;
   readonly recordingBusy?: boolean;
   readonly practiceMode?: PracticeMode;
 }) {
@@ -531,6 +534,7 @@ export function SpeechPracticePanel({
   return (
     <>
       {discourse.advanced &&
+        textReady &&
         practiceMode === "guided" &&
         !recordingBusy &&
         evidence?.reliable !== false && (
@@ -546,6 +550,11 @@ export function SpeechPracticePanel({
                 : "Gedanken verbinden und Aussagen abwägen (freiwillig)"}
             </summary>
             <p>{discourse.advanced.suggestion}</p>
+            <DiscourseReview
+              language={language}
+              level={level}
+              transcript={transcript}
+            />
           </details>
         )}
       <details

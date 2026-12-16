@@ -83,6 +83,7 @@ test("W26 research CLI preserves all unusable ASR results through extraction and
     expect(result.stderr.toString()).toBe("");
     expect(result.exitCode).toBe(0);
     const report = JSON.parse(result.stdout.toString());
+    expect(report.scoringVersion).toBe("same-word-consensus-v3");
     expect(report.observations).toBe(0);
     expect(report.unusableScores).toBe(2);
     expect(report.population.readyForProduction).toBe(false);

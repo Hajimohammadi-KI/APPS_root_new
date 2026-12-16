@@ -378,6 +378,7 @@ export default function Home() {
             />
 
             <SpeechPracticePanel
+              textReady={!recorder.localTranscriptPending}
               key={`speech:${selected.id}`}
               practiceMode={practiceMode}
               transcript={recorder.transcript}

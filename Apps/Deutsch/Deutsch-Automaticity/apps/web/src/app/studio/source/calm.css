@@ -853,3 +853,25 @@ html .conversation-page .studio-main .record-card .wave i {
     display: none;
   }
 }
+
+.conversation-page .studio-main [data-discourse-review] {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-block: 12px;
+}
+.conversation-page .studio-main [data-discourse-review] button {
+  min-height: 48px;
+  white-space: normal;
+  line-height: 1.5;
+}
+.conversation-page .studio-main [data-discourse-review] small {
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+.conversation-page .studio-main .human-speech-review select {
+  font-size: 1rem;
+  min-height: 48px;
+  width: 100%;
+  max-width: 100%;
+}

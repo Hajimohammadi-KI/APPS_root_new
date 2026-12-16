@@ -3,6 +3,32 @@
    their handlers and stored state survive. */
 document.addEventListener("DOMContentLoaded", () => {
   const en = document.documentElement.lang !== "de";
+  // Static practice, grammar and day plans share the same reading choices as the app.
+  const key = en ? "grammar-automaticity:v27" : "GrammarAutomaticityV11_de";
+  function applyReadingPreferences() {
+    let settings;
+    try {
+      settings = JSON.parse(localStorage.getItem(key) ?? "null")?.settings;
+    } catch {
+      /* Missing or unreadable preferences use the app defaults without writing. */
+    }
+    const root = document.documentElement.dataset;
+    root.textScale = String(
+      [100, 112, 125].includes(settings?.textScale) ? settings.textScale : 112,
+    );
+    root.readingProfile =
+      settings?.readingProfile === "standard" ? "standard" : "dyslexia";
+    root.lowStimulation = String(
+      typeof settings?.lowStimulation === "boolean"
+        ? settings.lowStimulation
+        : en,
+    );
+  }
+  applyReadingPreferences();
+  window.addEventListener("storage", (event) => {
+    if (event.key === key || event.key === null) applyReadingPreferences();
+  });
+  window.addEventListener("pageshow", applyReadingPreferences);
   const config = window.languageNavigation?.[en ? "en" : "de"];
   if (!config) return;
   const current = location.pathname.replace(/\/$/, "") || "/";

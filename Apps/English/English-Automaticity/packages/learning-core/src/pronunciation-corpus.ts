@@ -1,6 +1,6 @@
 /** OpenSLR 101: parentheses and square brackets mark errors; braces indicate
  * correct but accented phones. At least three independent raters must flag an
- * error; disagreement is not silently converted to a correct label. */
+ * error on the same word; disagreement is not silently converted to a correct label. */
 export function speechOceanConsensus(
   value: unknown,
 ): "correct" | "error" | null {
@@ -12,7 +12,8 @@ export function speechOceanConsensus(
     !value.words.length
   )
     return null;
-  const flagged = [false, false, false, false, false];
+  let disputed = false,
+    agreedError = false;
   for (const word of value.words) {
     if (
       !word ||
@@ -22,10 +23,20 @@ export function speechOceanConsensus(
       word.phones.some((p: unknown) => typeof p !== "string" || !p.trim())
     )
       return null;
-    for (let i = 0; i < 5; i++) flagged[i] ||= /[\(\[]/u.test(word.phones[i]);
+    let votes = 0;
+    for (const annotation of word.phones as string[]) {
+      // Missing delimiters are not usable votes, even if a majority was found earlier.
+      const unmatched = annotation.replace(
+        /\([^()[\]{}]+\)|\[[^()[\]{}]+\]|\{[^()[\]{}]+\}/gu,
+        "",
+      );
+      if (/[()[\]{}]/u.test(unmatched)) return null;
+      if (/[(\[]/u.test(annotation)) votes++;
+    }
+    if (votes >= 3) agreedError = true;
+    else if (votes > 0) disputed = true;
   }
-  const votes = flagged.filter(Boolean).length;
-  return votes === 0 ? "correct" : votes >= 3 ? "error" : null;
+  return agreedError ? "error" : disputed ? null : "correct";
 }
 /** Choose from corpus order using speaker and utterance IDs alone, before labels. */
 export function selectSpeakerCandidates<

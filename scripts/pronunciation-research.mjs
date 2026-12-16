@@ -58,7 +58,7 @@ const modelSha256 = modelHash.digest("hex"),
   labelsSha256 = hash(labelsBytes);
 const sourceUrl = "https://www.openslr.org/101/";
 // v1 could score empty ASR output as maximum disagreement. Re-extract it.
-const scoringVersion = "phone-disagreement-v2";
+const scoringVersion = "same-word-consensus-v3";
 const labels = JSON.parse(labelsBytes.toString("utf8"));
 const candidates = [],
   expectedRows = new Map();
@@ -259,7 +259,7 @@ if (mode === "extract") {
         datasetLicense: "CC BY 4.0",
         scoringVersion,
         limitations:
-          "First three corpus-order recordings per speaker, with ambiguous labels excluded: not a representative random sample. Mandarin L1, not Persian. Detection and false-alert statistics are conditional on usable model output; coverage includes unusable results by split, label and group, and incomplete required groups cannot pass the statistical gate. The false-alert bound counts speakers with at least one alert on selected correct utterances, not daily per-utterance alerts. Utterance-level disagreement is not a phoneme diagnosis; model-training overlap is unknown. Scores and unusable statuses are not authenticated: independent re-extraction is needed. Hashes detect corruption, not adversarial changes. Per-group confidence intervals are not a simultaneous fairness guarantee.",
+          "At least three flags on the same word for an error. First three corpus-order recordings per speaker, with ambiguous labels excluded: not a representative random sample. Mandarin L1, not Persian. Detection and false-alert statistics are conditional on usable model output; coverage includes unusable results by split, label and group, and incomplete required groups cannot pass the statistical gate. The false-alert bound counts speakers with at least one alert on selected correct utterances, not daily per-utterance alerts. Utterance-level disagreement is not a phoneme diagnosis; model-training overlap is unknown. Scores and unusable statuses are not authenticated: independent re-extraction is needed. Hashes detect corruption, not adversarial changes. Per-group confidence intervals are not a simultaneous fairness guarantee.",
         audioSha256: input.audioSha256,
         candidates: candidates.length,
         excludedAmbiguousOrMissing: candidates.length - eligible.length,

@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { resolve, join } from "node:path";
+import { pathToFileURL } from "node:url";
+const require = createRequire(
+  new URL("../Apps/English/English-Automaticity/package.json", import.meta.url),
+);
+const { chromium, expect } = require("@playwright/test");
+const browser = await chromium.launch({
+  channel: process.env.BROWSER_CHANNEL || "msedge",
+  headless: true,
+  args: [
+    "--use-fake-ui-for-media-stream",
+    "--use-fake-device-for-media-stream",
+  ],
+});
+const [dir, ...bases] = process.argv.slice(2);
+const temp = await mkdtemp(join(tmpdir(), "review-check-"));
+const errors = [];
+async function checkForm(file, kind, language, total, width) {
+  const context = await browser.newContext({
+    viewport: { width, height: 830 },
+    serviceWorkers: "block",
+  });
+  try {
+    const page = await context.newPage();
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await context.route("**/*", (route) => {
+      if (route.request().url().startsWith("file:")) return route.continue();
+      errors.push("unexpected network access in review form");
+      return route.abort();
+    });
+    await page.goto(pathToFileURL(resolve(file)).href);
+    const cases = page.locator("article");
+    await expect(cases).toHaveCount(total);
+    await expect(page.locator("article input:checked")).toHaveCount(0);
+    await expect(page.locator("article details[open]")).toHaveCount(0);
+    await expect(page.locator("audio")).toHaveCount(kind === "speech" ? 1 : 0);
+    if (kind === "speech")
+      await expect
+        .poll(() => page.locator("audio").evaluate((a) => a.readyState))
+        .toBeGreaterThan(0);
+    await page.locator("#reviewer").fill(width === 360 ? "S01" : "S02");
+    await page
+      .locator("#qualification")
+      .fill("Synthetic browser verification only");
+    for (const article of await cases.all()) {
+      await article.locator("summary").click();
+      await article.locator("input[value=uncertain]").check();
+      await article.locator("[data-observation]").fill("Synthetic observation");
+      await article.locator("[data-next]").fill("Synthetic follow-up");
+    }
+    await page.locator("#independent").check();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    );
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 5000 }),
+      page.locator("button[type=submit]").click(),
+    ]);
+    const result = JSON.parse(await readFile(await download.path(), "utf8"));
+    assert.equal(result.language, language);
+    assert.equal(result.kind, kind);
+    assert.equal(result.rows.length, total);
+    assert.equal(result.independent, true);
+    for (const row of result.rows) {
+      assert.match(row.id, /^[a-f0-9]{64}$/);
+      assert.equal(row.verdict, "uncertain");
+      assert.deepEqual(Object.keys(row).sort(), [
+        "id",
+        "next",
+        "observation",
+        "verdict",
+      ]);
+    }
+    assert.doesNotMatch(
+      JSON.stringify(result),
+      /data:audio|synthetic private|Consequently|Folglich/i,
+    );
+    assert.deepEqual(errors, []);
+    console.log(
+      language,
+      width,
+      kind,
+      total,
+      "offline answers, no external traffic",
+    );
+  } finally {
+    await context.close();
+  }
+}
+async function checkStudio(language, base, width) {
+  const en = language === "en";
+  const context = await browser.newContext({
+    viewport: { width, height: 880 },
+    permissions: ["microphone"],
+    serviceWorkers: "block",
+  });
+  try {
+    await context.route("**/*", (route) =>
+      new URL(route.request().url()).origin === new URL(base).origin &&
+      ["GET", "HEAD"].includes(route.request().method())
+        ? route.continue()
+        : route.abort(),
+    );
+    await context.addInitScript(() => {
+      window.Worker = class {
+        constructor() {
+          throw Error("Offline test");
+        }
+      };
+    });
+    const page = await context.newPage();
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(new URL("/studio", base).href, {
+      waitUntil: "networkidle",
+    });
+    const recorder = page.locator("#studio-recording"),
+      options = page.locator(".studio-options");
+    await options.locator(":scope > summary").click();
+    const level = width === 360 ? "C1" : "C2";
+    await options.locator("select").first().selectOption(level);
+    await expect(options.locator(":scope > summary")).toContainText(level);
+    const text = recorder.locator("textarea").first();
+    await text.fill("Synthetic private <b>safe</b>.");
+    const tip = page.locator("[data-discourse-tip]");
+    await tip.locator("summary").click();
+    async function capture(button, kind) {
+      const [download] = await Promise.all([
+        page.waitForEvent("download", { timeout: 7000 }),
+        button.click(),
+      ]);
+      const file = join(temp, [language, width, kind].join("-") + ".html");
+      await download.saveAs(file);
+      await checkForm(file, kind, language, 1, width);
+      return readFile(file, "utf8");
+    }
+    const html = await capture(tip.locator("button"), "discourse");
+    assert.ok(html.includes("&lt;b&gt;safe&lt;/b&gt;") && html.includes(level));
+    await expect(text).toHaveValue("Synthetic private <b>safe</b>.");
+    await text.fill("");
+    if (!(await options.evaluate((el) => el.open)))
+      await options.locator(":scope > summary").click();
+    await page.locator(".mode-cards button").nth(2).click();
+    const panel = page.locator(".speech-practice-disclosure .speech-practice");
+    await expect(panel).toBeVisible();
+    await recorder
+      .getByRole("button", { name: en ? /^Record$/ : /شروع ضبط/ })
+      .click();
+    await page.waitForTimeout(1000);
+    await recorder
+      .getByRole("button", { name: en ? /Stop$/ : /توقف ضبط/ })
+      .click();
+    await expect(panel.locator("audio").first()).toBeVisible();
+    const target = panel.getByLabel(
+      en ? "Target sentence (optional)" : "Zielsatz (optional)",
+    );
+    await target.fill("");
+    const human = panel.locator(".human-speech-review");
+    await human.locator("summary").click();
+    const format = human.locator("[data-review-format]");
+    await expect(format).toHaveValue("print");
+    await format.selectOption("form");
+    await expect(human.locator("button")).toBeDisabled();
+    await target.fill("Synthetic private target");
+    const speech = await capture(human.locator("button"), "speech");
+    assert.ok(
+      speech.includes("Synthetic private target") &&
+        speech.includes("data:audio/"),
+    );
+    await expect(target).toHaveValue("Synthetic private target");
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+}
+try {
+  for (const [i, lang] of ["en", "de"].entries()) {
+    for (const width of [360, 1280]) {
+      if (dir !== "-")
+        await checkForm(
+          join(dir, (i === 0 ? "English" : "German") + "-C1-C2.html"),
+          "discourse",
+          lang,
+          6,
+          width,
+        );
+      if (bases[i]) await checkStudio(lang, bases[i], width);
+    }
+  }
+} finally {
+  await browser.close();
+  await rm(temp, { recursive: true, force: true });
+}

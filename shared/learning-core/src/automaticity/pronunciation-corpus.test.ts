@@ -59,3 +59,25 @@ test("W26 selects utterances before inspecting any pronunciation labels", () => 
     ).map((r) => r.sampleId),
   ).toEqual(["a", "b", "c", "e"]);
 });
+
+test("W26 a majority must flag the same word, not different parts of a sentence", () => {
+  const words = [
+    { phones: ["(A)", "A", "A", "A", "A"] },
+    { phones: ["B", "[B]", "B", "B", "B"] },
+    { phones: ["C", "C", "(C)", "C", "C"] },
+  ];
+  expect(speechOceanConsensus({ words })).toBeNull();
+  expect(
+    speechOceanConsensus({
+      words: [...words, { phones: ["(D)", "[D]", "D", "D", "(D)"] }],
+    }),
+  ).toBe("error");
+  expect(
+    speechOceanConsensus({
+      words: [{ phones: ["(A)", "(A)", "(A)", "A", "A"] }, { phones: [] }],
+    }),
+  ).toBeNull();
+  expect(
+    speechOceanConsensus({ words: [{ phones: ["(A", "(A", "(A", "A", "A"] }] }),
+  ).toBeNull();
+});

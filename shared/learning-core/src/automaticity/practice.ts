@@ -2487,6 +2487,9 @@ export async function mountPractice(
       undefined,
       "practice-preparation toolbar",
     );
+    introduction.lang =
+      readSupportLanguage(language) === "fa" ? "fa" : language;
+    introduction.dir = introduction.lang === "fa" ? "rtl" : "ltr";
     introduction.setAttribute(
       "aria-label",
       f(
@@ -2522,7 +2525,7 @@ export async function mountPractice(
       introduction.append(
         button(
           f(
-            "اول الگو و مثال را ببینم",
+            "دیدن مثال",
             "Show the pattern first",
             "Zuerst Muster und Beispiel ansehen",
           ),
@@ -2530,13 +2533,25 @@ export async function mountPractice(
         ),
         button(
           f(
-            "الگو را بلدم؛ پاسخ می‌دهم",
+            "خودم امتحان می‌کنم",
             "I know the pattern — try now",
             "Ich kenne das Muster – selbst versuchen",
           ),
           () => choosePreparation(false),
         ),
       );
+    const resumeNote = button(
+      f("رفتن به پاسخ نیمه‌کاره‌ام", "Go to my draft", "Zu meinem Entwurf"),
+      () => {
+        answer.focus();
+        answer.setSelectionRange(answer.value.length, answer.value.length);
+      },
+      "practice-resume",
+    );
+    resumeNote.lang = readSupportLanguage(language) === "fa" ? "fa" : language;
+    resumeNote.dir = resumeNote.lang === "fa" ? "rtl" : "ltr";
+    resumeNote.hidden =
+      !editing || !!session.submittedId || !session.draft.trim();
     const showHint = () => {
       reference.replaceChildren(
         referenceLabel(),
@@ -2618,6 +2633,7 @@ export async function mountPractice(
           errorBox.textContent = "";
         }
         timer?.input();
+        resumeNote.hidden = true;
         session.draft = answer.value;
         saveSession();
       } catch (error) {
@@ -2932,6 +2948,7 @@ export async function mountPractice(
           previousAttemptId: session.previousAttemptId,
         };
         appendAutomaticityEvent(localStorage, attempt);
+        resumeNote.hidden = true;
         session.submittedId = attempt.id;
         saveSession();
         const paused = (await pausedTaskIds(language)).has(task.id);
@@ -3510,6 +3527,7 @@ export async function mountPractice(
     prioritizePracticeResponse(taskPanel, [
       lessonTitle,
       introduction,
+      resumeNote,
       promptHeading,
       prompt,
       ...(briefGuide ? [briefGuide] : []),

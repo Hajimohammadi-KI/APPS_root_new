@@ -237,7 +237,6 @@ export function SpeechPracticePanel({
                 : "Konnektoren / vorsichtige Haltung"}
               : {discourse.advanced.connectors.length} /{" "}
               {discourse.advanced.hedges.length}.{" "}
-              {discourse.advanced.suggestion}
             </p>
           )}
         </StaffOnly>
@@ -530,31 +529,51 @@ export function SpeechPracticePanel({
     </section>
   );
   return (
-    <details
-      className="speech-practice-disclosure"
-      ref={disclosure}
-      onToggle={(event) => {
-        if (event.currentTarget.open) return;
-        referenceRun.current++;
-        referenceAbort.current?.abort();
-        referenceAbort.current = null;
-        segmentRun.current++;
-        panel.current
-          ?.querySelectorAll("audio")
-          .forEach((audio) => audio.pause());
-      }}
-    >
-      <summary
-        lang={support === "fa" ? "fa" : language}
-        dir={support === "fa" ? "rtl" : "ltr"}
+    <>
+      {discourse.advanced &&
+        practiceMode === "guided" &&
+        !recordingBusy &&
+        evidence?.reliable !== false && (
+          <details
+            className="discourse-feedback"
+            data-discourse-tip=""
+            lang={language}
+            dir="ltr"
+          >
+            <summary>
+              {en
+                ? "Link ideas and qualify claims (optional)"
+                : "Gedanken verbinden und Aussagen abwägen (freiwillig)"}
+            </summary>
+            <p>{discourse.advanced.suggestion}</p>
+          </details>
+        )}
+      <details
+        className="speech-practice-disclosure"
+        ref={disclosure}
+        onToggle={(event) => {
+          if (event.currentTarget.open) return;
+          referenceRun.current++;
+          referenceAbort.current?.abort();
+          referenceAbort.current = null;
+          segmentRun.current++;
+          panel.current
+            ?.querySelectorAll("audio")
+            .forEach((audio) => audio.pause());
+        }}
       >
-        {support === "fa"
-          ? "تمرین اختیاری بلندخوانی و بازشنوی"
-          : en
-            ? "Optional read-aloud practice"
-            : "Freiwilliges Lautlesetraining"}
-      </summary>
-      {panelContents}
-    </details>
+        <summary
+          lang={support === "fa" ? "fa" : language}
+          dir={support === "fa" ? "rtl" : "ltr"}
+        >
+          {support === "fa"
+            ? "تمرین اختیاری بلندخوانی و بازشنوی"
+            : en
+              ? "Optional read-aloud practice"
+              : "Freiwilliges Lautlesetraining"}
+        </summary>
+        {panelContents}
+      </details>
+    </>
   );
 }

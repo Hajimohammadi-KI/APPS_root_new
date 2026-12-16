@@ -347,6 +347,13 @@ export function SettingsScreen() {
         title="Settings"
       />
 
+      <a href="#backup" className="learner-backup-link">
+        <Download aria-hidden="true" />
+        <span>
+          <strong>Back up your progress</strong>
+          <small>Go to export and restore options</small>
+        </span>
+      </a>
       <Card>
         <CardHeader>
           <CardTitle>
@@ -677,7 +684,7 @@ export function SettingsScreen() {
         <CardHeader>
           <CardTitle>
             <Download aria-hidden className="mr-2 inline size-5" />
-            Backup your progress
+            Back up your progress
           </CardTitle>
           <CardDescription>
             Keep a private copy of your progress and move it back to this app
@@ -709,7 +716,11 @@ export function SettingsScreen() {
             </article>
           </div>
           <div className="settings-export-actions">
-            <Button disabled={exporting} onClick={() => void exportData()}>
+            <Button
+              id="backup"
+              disabled={exporting}
+              onClick={() => void exportData()}
+            >
               <Download aria-hidden className="size-4" />
               {exporting ? "Exporting..." : "Export data"}
             </Button>

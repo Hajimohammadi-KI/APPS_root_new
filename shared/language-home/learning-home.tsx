@@ -324,7 +324,14 @@ export function LearningHome({
           </a>
           <a
             className="lh-metric"
-            href={daily?.receptiveNext?.href ?? nextStep?.href ?? "/practice"}
+            href={
+              daily?.receptiveNext?.href ??
+              (daily?.dueReviews
+                ? (nextStep?.href ?? "/practice")
+                : language === "en"
+                  ? "/practice?review=1"
+                  : "/wiederholungen")
+            }
           >
             <span className="lh-metric-label">
               <CalendarDays aria-hidden="true" />
@@ -332,18 +339,35 @@ export function LearningHome({
             </span>
             <strong>{usable ? daily.dueReviews : "—"}</strong>
             <span className="lh-metric-description">
-              {t.dueNote}
+              {daily?.dueReviews
+                ? t.dueNote
+                : language === "en"
+                  ? "Review saved answers"
+                  : "Wiederholungsplan öffnen"}
               <ChevronRight aria-hidden="true" />
             </span>
           </a>
-          <a className="lh-metric" href={practiceHref}>
+          <a
+            className="lh-metric"
+            href={
+              daily?.repairs
+                ? practiceHref
+                : language === "en"
+                  ? "/errors"
+                  : "/fehler"
+            }
+          >
             <span className="lh-metric-label">
               <Wrench aria-hidden="true" />
               {t.repairs}
             </span>
             <strong>{usable ? daily.repairs : "—"}</strong>
             <span className="lh-metric-description">
-              {t.repairsNote}
+              {daily?.repairs
+                ? t.repairsNote
+                : language === "en"
+                  ? "Open the error workshop"
+                  : "Fehlerwerkstatt öffnen"}
               <ChevronRight aria-hidden="true" />
             </span>
           </a>

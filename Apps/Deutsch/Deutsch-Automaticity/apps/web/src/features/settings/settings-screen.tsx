@@ -333,7 +333,13 @@ export function SettingsScreen() {
           direkt in der Web-App – ohne separates Einstellungsmodul.
         </p>
       </header>
-
+      <a href="#backup" className="learner-backup-link">
+        <Download aria-hidden="true" />
+        <span>
+          <strong>Lernfortschritt sichern</strong>
+          <small>Zum Export und zur Wiederherstellung</small>
+        </span>
+      </a>
       <div className="grid gap-5 xl:grid-cols-2">
         <Card>
           <CardHeader>
@@ -653,7 +659,7 @@ export function SettingsScreen() {
             </article>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={() => void exportData()}>
+            <Button id="backup" onClick={() => void exportData()}>
               <Download />
               Lerndaten exportieren
             </Button>

@@ -21,10 +21,33 @@ import { pdfReaderHrefForResource } from "@/lib/pdf-reader-link";
 
 export function ResourcesScreen() {
   const [skill, setSkill] = React.useState("All");
-  const [level, setLevel] = React.useState("All");
+  const [levelsBySkill, setLevelsBySkill] = React.useState<
+    Record<string, string>
+  >({});
   const [search, setSearch] = React.useState("");
   const skills = ["All", ...new Set(onlineResources.map((item) => item.skill))];
-  const levels = ["All", ...new Set(onlineResources.map((item) => item.level))];
+  const levels = [
+    "All",
+    ...new Set(
+      onlineResources
+        .filter((item) => skill === "All" || item.skill === skill)
+        .map((item) => item.level),
+    ),
+  ];
+  const level = levelsBySkill[skill] ?? "All";
+
+  function changeSkill(next: string) {
+    if (
+      !levelsBySkill[next] &&
+      onlineResources.some(
+        (item) =>
+          (next === "All" || item.skill === next) && item.level === level,
+      )
+    ) {
+      setLevelsBySkill((previous) => ({ ...previous, [next]: level }));
+    }
+    setSkill(next);
+  }
   const rows = resourceDirectory(onlineResources, skill, level, search);
 
   return (
@@ -58,7 +81,7 @@ export function ResourcesScreen() {
               <Select
                 id="resource-skill"
                 name="resource-skill"
-                onChange={(event) => setSkill(event.target.value)}
+                onChange={(event) => changeSkill(event.target.value)}
                 value={skill}
               >
                 {skills.map((item) => (
@@ -71,7 +94,12 @@ export function ResourcesScreen() {
               <Select
                 id="resource-level"
                 name="resource-level"
-                onChange={(event) => setLevel(event.target.value)}
+                onChange={(event) =>
+                  setLevelsBySkill({
+                    ...levelsBySkill,
+                    [skill]: event.target.value,
+                  })
+                }
                 value={level}
               >
                 {levels.map((item) => (
@@ -156,7 +184,19 @@ export function ResourcesScreen() {
       {rows.length === 0 ? (
         <Card>
           <CardContent className="pt-5 text-sm text-muted-foreground">
-            No resources match the current filters.
+            <p role="status">No resources match the current filters.</p>
+            <Button
+              className="mt-3"
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setSearch("");
+                setSkill("All");
+                setLevelsBySkill({});
+              }}
+            >
+              Clear filters
+            </Button>
           </CardContent>
         </Card>
       ) : null}

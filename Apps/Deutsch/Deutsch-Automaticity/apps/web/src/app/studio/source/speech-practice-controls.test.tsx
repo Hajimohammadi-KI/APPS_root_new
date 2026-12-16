@@ -76,3 +76,41 @@ test("each reviewed contrast can be heard separately and slowly", () => {
   expect(html).toContain('aria-label="schon langsam anhören (Gerätestimme)"');
   expect(html).toContain("kein Aussprachefehler festgestellt");
 });
+
+test("W32 optional feedback uses the learner's own guided text only", () => {
+  function render(
+    transcript: string,
+    level: string,
+    mode: "guided" | "challenge" | "pronunciation" = "guided",
+    busy = false,
+  ) {
+    return renderToStaticMarkup(
+      <SpeechPracticePanel
+        transcript={transcript}
+        language="de"
+        level={level}
+        evidence={null}
+        waveform={null}
+        voiceLocale="de-DE"
+        practiceMode={mode}
+        recordingBusy={busy}
+      />,
+    );
+  }
+  expect(
+    render("Test", "C1").match(/class="speech-practice-disclosure"/g),
+  ).toHaveLength(1);
+  expect(render("Dennoch hilft es.", "C1")).toContain("data-discourse-tip");
+  expect(render("Dennoch hilft es.", "C2")).toContain("möglicherweise");
+  expect(render("Dennoch hilft es.", "B2")).not.toContain("data-discourse-tip");
+  expect(render(" ", "C2")).not.toContain("data-discourse-tip");
+  expect(render("Dennoch hilft es.", "C2", "challenge")).not.toContain(
+    "data-discourse-tip",
+  );
+  expect(render("Dennoch hilft es.", "C2", "pronunciation")).not.toContain(
+    "data-discourse-tip",
+  );
+  expect(render("Dennoch hilft es.", "C2", "guided", true)).not.toContain(
+    "data-discourse-tip",
+  );
+});

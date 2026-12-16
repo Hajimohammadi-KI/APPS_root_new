@@ -82,6 +82,18 @@ export function falseAlertUpper95(events: number, trials: number): number {
   return high;
 }
 
+// Reject ambiguous external IDs instead of silently merging two records.
+function validId(id: unknown): id is string {
+  return (
+    typeof id === "string" &&
+    id.length > 0 &&
+    id.length <= 128 &&
+    id === id.trim() &&
+    id === id.normalize("NFC") &&
+    !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(id)
+  );
+}
+
 /** Threshold is selected only on calibration speakers, then audited on held-out
  * speakers. All numerical results are research evidence, never model approval. */
 export function evaluatePronunciationCalibration(
@@ -111,11 +123,10 @@ export function evaluatePronunciationCalibration(
       (!Number.isFinite(row.score) || row.score < 0 || row.score > 1)
     )
       throw Error("Invalid score");
-    if (!row.sampleId || row.sampleId.length > 128 || samples.has(row.sampleId))
+    if (!validId(row.sampleId) || samples.has(row.sampleId))
       throw Error("Invalid or duplicate sample");
     if (
-      !row.speakerId ||
-      row.speakerId.length > 128 ||
+      !validId(row.speakerId) ||
       !/^[A-Za-z0-9_-]{1,64}$/u.test(row.group) ||
       row.language !== config.language ||
       !["calibration", "evaluation"].includes(row.split) ||

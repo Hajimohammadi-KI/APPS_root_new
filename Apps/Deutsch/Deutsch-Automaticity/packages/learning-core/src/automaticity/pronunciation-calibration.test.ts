@@ -144,3 +144,30 @@ test("W26 an entirely unusable cohort returns coverage without inventing scores 
     },
   });
 });
+
+test("W26 ambiguous identifiers cannot split speakers or duplicate samples", () => {
+  for (const field of ["speakerId", "sampleId"] as const) {
+    for (const invalid of [
+      "  ",
+      "\u200b",
+      "p\u0000q",
+      42,
+      "a\u0308",
+      "evaluation-0 ",
+      " evaluation-0-c",
+      "al\u200bice",
+      "p\nq",
+    ]) {
+      const cohort = rows();
+      cohort[0] = { ...cohort[0]!, [field]: invalid };
+      expect(() => evaluatePronunciationCalibration(cohort, config)).toThrow(
+        /speaker|sample/u,
+      );
+    }
+  }
+  const valid = rows();
+  valid[0] = { ...valid[0]!, speakerId: "گوینده ۱۲", sampleId: "Probe-ä" };
+  expect(
+    evaluatePronunciationCalibration(valid, config).readyForProduction,
+  ).toBe(false);
+});

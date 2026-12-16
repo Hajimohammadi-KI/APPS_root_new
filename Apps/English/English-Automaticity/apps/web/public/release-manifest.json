@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-16T19:48:14.166Z",
-  "version": "27.4.30",
-  "webRelease": "2026.12.16.10",
+  "publishedAt": "2026-12-16T20:30:33.031Z",
+  "version": "27.4.31",
+  "webRelease": "2026.12.16.11",
   "changes": [
-    "Write your idea in Persian to compare conditions, roles, dates and quantities with your English draft offline.",
-    "Get more suggestions for word order and grammar. Your original answer and grade stay unchanged."
+    "Review sequences of events, negated actions and the difference between unlikely and certain offline.",
+    "Ask who a pronoun refers to or how many people are meant when a sentence has more than one reading. Your wording and score are preserved."
   ]
 }

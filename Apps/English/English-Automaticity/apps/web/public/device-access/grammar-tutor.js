@@ -317,7 +317,9 @@
         : undefined,
     });
     const cue =
-      result?.reason === "offline" && !feedback.meaningIssues?.length
+      result?.reason === "offline" &&
+      !feedback.meaningIssues?.length &&
+      !feedback.meaningQuestion
         ? meaningCue(context)
         : "";
     return core.renderCorrectionFeedback(

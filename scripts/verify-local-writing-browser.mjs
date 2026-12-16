@@ -206,6 +206,36 @@ try {
       await expect(page.locator("#answerInput")).toHaveValue(answer);
       for (const [plan, wrong, valid, kind] of [
         [
+          "من پیش از صبحانه کار کردم.",
+          j
+            ? "Ich habe nach dem Frühstück gearbeitet."
+            : "I worked after breakfast.",
+          j
+            ? "Vor dem Frühstück habe ich gearbeitet."
+            : "Before breakfast I worked.",
+          "time",
+        ],
+        [
+          "ما دیشب تلویزیون تماشا نکردیم.",
+          j
+            ? "Wir haben gestern Abend ferngesehen."
+            : "We watched TV last night.",
+          j
+            ? "Gestern Abend haben wir nicht ferngesehen."
+            : "We didn't watch TV last night.",
+          "polarity",
+        ],
+        [
+          "بعید است که اجرای طرح به تنهایی مشکل را حل کند.",
+          j
+            ? "Die Umsetzung des Plans allein wird das Problem mit Sicherheit lösen."
+            : "Implementing the plan alone is certain to resolve the problem.",
+          j
+            ? "Es ist unwahrscheinlich, dass die Umsetzung des Plans allein das Problem löst."
+            : "The plan alone is unlikely to resolve the problem.",
+          "certainty",
+        ],
+        [
           "مینا از علی خواست فردا بیاید.",
           j
             ? "Ali bat Mina, morgen zu kommen."
@@ -250,6 +280,39 @@ try {
           else await expect(result.locator(".meaning-review")).toHaveCount(0);
           await expect(page.locator("#answerInput")).toHaveValue(candidate);
         }
+      }
+      await page
+        .locator("#intentInput")
+        .fill("علی به رضا گفت که او دیر می‌رسد.");
+      const ambiguous = j
+        ? "Ali sagte Reza, dass er spät ankommt."
+        : "Ali told Reza that he would arrive late.";
+      await page.locator("#answerInput").fill(ambiguous);
+      await page.locator("#checkBtn").click();
+      await expect(
+        result.locator("[data-meaning-clarification]"),
+      ).toContainText("رضا");
+      await expect(result.locator("[data-meaning-kind]")).toHaveCount(0);
+      await expect(result).toHaveAttribute(
+        "data-correction-verdict",
+        "not_assessed",
+      );
+      await expect(page.locator("#answerInput")).toHaveValue(ambiguous);
+      if (j) {
+        const draft = "Ich habe vergessen das Licht zu löschen.";
+        await page
+          .locator("#intentInput")
+          .fill("فراموش کردم چراغ را خاموش کنم.");
+        await page.locator("#answerInput").fill(draft);
+        await page.locator("#checkBtn").click();
+        await expect(result.locator(".correction-sentence")).toHaveText(
+          "Ich habe vergessen, das Licht zu löschen.",
+        );
+        await expect(page.locator("#answerInput")).toHaveValue(draft);
+        await expect(result).toHaveAttribute(
+          "data-correction-verdict",
+          "not_assessed",
+        );
       }
       assert.deepEqual(errors, []);
       assert.deepEqual(calls, []);

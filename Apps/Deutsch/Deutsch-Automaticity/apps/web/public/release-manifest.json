@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-16T19:48:14.193Z",
-  "version": "20.9.28",
-  "webRelease": "2026.12.16.10",
+  "publishedAt": "2026-12-16T20:30:33.043Z",
+  "version": "20.9.29",
+  "webRelease": "2026.12.16.11",
   "changes": [
-    "Vergleiche deine persische Schreibidee offline mit deinem deutschen Entwurf, etwa bei Bedingungen, Rollen, Zeitangaben und Mengen.",
-    "Mehr Hinweise zu Wortstellung und Grammatik. Deine ursprüngliche Antwort und deine Bewertung bleiben unverändert."
+    "Zeitfolge, verneinte Handlungen und Wahrscheinlichkeiten offline mit der persischen Schreibidee abgleichen.",
+    "Hinweise zu mehrdeutigen Pronomen und Kommas bei erweiterten Infinitivgruppen erhalten. Antwort und Bewertung bleiben erhalten."
   ]
 }

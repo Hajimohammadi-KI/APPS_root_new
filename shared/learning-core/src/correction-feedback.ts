@@ -3,7 +3,7 @@ import {
   spellingHint,
 } from "./automaticity/spelling-feedback";
 import { freeWritingHints } from "./free-writing";
-import { reviewIntent, type MeaningIssue } from "./intent-review";
+import { reviewIntentFeedback, type MeaningIssue } from "./intent-review";
 import { alignAnswers, type AnswerEdit } from "./automaticity/answer-alignment";
 
 export interface CorrectionPoint {
@@ -49,6 +49,7 @@ export interface CorrectionFeedback {
   readonly example?: string;
   readonly offlineModel?: boolean;
   readonly meaningIssues?: readonly MeaningIssue[];
+  readonly meaningQuestion?: string;
   readonly source: "ai" | "human" | "bounded" | "reference" | "unavailable";
 }
 
@@ -216,15 +217,19 @@ export function buildCorrectionFeedback(
             ? supplied
             : null;
   const points: CorrectionPoint[] = [];
-  const meaningIssues =
+  const meaning =
     input.openWriting &&
     input.verdict === "not_assessed" &&
     !input.source &&
     !supplied &&
     !input.comparison &&
     input.intendedMeaningFa
-      ? reviewIntent(input.intendedMeaningFa, input.response, input.language)
-      : [];
+      ? reviewIntentFeedback(
+          input.intendedMeaningFa,
+          input.response,
+          input.language,
+        )
+      : {};
   if (input.verdict !== "pass" && correction) {
     if (spelling) {
       points.push({
@@ -387,7 +392,7 @@ export function buildCorrectionFeedback(
     intendedMeaningFa: text(input.intendedMeaningFa) || null,
     feedback: text(input.feedback, 4000),
     ...(local?.model ? { offlineModel: true } : {}),
-    ...(meaningIssues.length ? { meaningIssues } : {}),
+    ...meaning,
     points,
     ...(local?.example && local.example !== correction
       ? { example: local.example }
@@ -519,7 +524,7 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
                 "This compares your wording with one accepted answer. Your response is unscored.",
                 "Vergleich mit einer zulässigen Lösung. Deine Antwort bleibt unbewertet.",
               )
-            : report.meaningIssues?.length
+            : report.meaningIssues?.length || report.meaningQuestion
               ? "معنی را با منظورت مقایسه کن. این پیشنهاد نمره نیست."
               : labels.noCorrection,
         ));
@@ -596,6 +601,10 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
         )
         .join("") +
       "</aside>"
-    : "";
+    : report.meaningQuestion
+      ? '<aside class="meaning-review" data-meaning-clarification lang="fa" dir="rtl"><strong>یک سؤال برای روشن شدن معنی</strong>' +
+        block("p", report.meaningQuestion) +
+        "</aside>"
+      : "";
   return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${section("correction", title, correction + intent + meaning, report.source === "bounded" ? support : report.language)}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), block("p", report.example), support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
 }

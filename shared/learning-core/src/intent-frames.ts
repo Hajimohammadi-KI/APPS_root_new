@@ -7,7 +7,41 @@ export type Frame = {
   negative: boolean | null;
 };
 type EventRow = readonly [string, RegExp, RegExp, RegExp];
+// Require a device in the same clause. "Turn off the road" and "einen Gang
+// einschalten" are unrelated to the learner switching a device on or off.
+function deviceEvent(on: boolean): EventRow {
+  const fa = on ? "روشن" : "خاموش";
+  const en = on ? "on" : "off";
+  const de = on ? "ein" : "aus";
+  const device = String.raw`\b(?:tv|television|computer|laptop|light(?:s)?|radio|phone|monitor|screen|lamp)\b`;
+  const object = String.raw`(?:(?:the|a|my|your|our|his|her|their|this|that) )?${device}`;
+  return [
+    on ? "switchOn" : "switchOff",
+    new RegExp(
+      `(?:^| )(?:تلویزیون|چراغ|رایانه|کامپیوتر|لامپ|رادیو|گوشی|لپ تاپ)(?: [^ ،]{1,14}){0,4} ${fa} (?:ن?کرد|ن?کن|ن?می کن|بکن)`,
+      "u",
+    ),
+    new RegExp(
+      String.raw`\b(?:turn|switch)(?:ed|es|s|ing)? (?:${object} ${en}\b|${en} ${object})`,
+      "iu",
+    ),
+    new RegExp(
+      String.raw`^(?=[^,;]*\b(?:fernseher|computer|laptop|licht|radio|bildschirm|lampe|handy|monitor)\b)[^,;]*\b(?:${de}(?:geschaltet|schalt\w*)|schalt\w*\b[^,;]{0,80}\b${de})\b`,
+      "iu",
+    ),
+  ];
+}
 const events: EventRow[] = [
+  deviceEvent(true),
+  deviceEvent(false),
+  // Match a viewing predicate, not a television set, a wristwatch or a film
+  // mentioned as the object of an unrelated action.
+  [
+    "watch",
+    /(?:^| )(?:تلویزیون|فیلم|سریال|برنامه|مسابقه|اخبار)(?: [^ ،]{1,14}){0,4} (?:تماشا (?:ن?کرد|ن?کن|ن?می کن)|نگاه (?:ن?کرد|ن?کن|ن?می کن)|ن?دید|ن?می بین|نبین|ببین)/u,
+    /\b(?:watch(?:ed|es|ing)?|saw|see|seen|seeing) (?:a |an |the |some |our |that |this )?(?:tv|television|movie|film|series|match|show|news|game|programme?)\b/iu,
+    /\b(?:ferngesehen|fernseh(?:en|e|t)|fernsiehst|fernsieht)\b|\b(?:seh(?:e|en|t)|siehst|sieht|sah(?:en|st|t)?|schau(?:e|en|t|te|ten|st))\b[^,;]{0,62}\bfern\b|\b(?:film|serie|fernsehen|sendung|nachrichten|spiel)\b[^,;]{0,55}\b(?:gesehen|geschaut|angesehen|angeschaut)\b|\b(?:schau(?:e|en|t|te|ten|st)|seh(?:e|en|t)|siehst|sieht|sah(?:en|st|t)?) (?:kein\w* |nicht )?(?:einen |den |eine |die |das )?(?:film|serie|fernsehen|sendung|nachrichten|spiel)\b/iu,
+  ],
   [
     "find",
     /(?<!(?:کاهش|افزایش|ادامه|پایان|تغییر|بهبود|توسعه|رشد) )پیدا (?:کرد|کن|نکرد|می|نمی|نکن)|(?:^| )را ن?یافت/u,
@@ -49,7 +83,7 @@ const events: EventRow[] = [
     "send",
     /فرست|ارسال/,
     /\b(?:send|sends|sending|sent|mail(?:ed)?)\b/iu,
-    /(?:schick|send|sandt)/iu,
+    /\b(?:(?:ab|ver|zu|weg|ein|weiter)?(?:ge)?(?:schick(?:e|en|t|st|te|test|ten|tet)?|send(?:e|en|et|est|ete|etest|eten|etet)|sandt(?:e|en|est|et)?))\b/iu,
   ],
   ["receive", /دریافت/, /\breceiv/iu, /erhalt|erhielt|bekomm|bekam/iu],
   [
@@ -178,6 +212,7 @@ const opposites = [
   ["lose", "win"],
   ["postpone", "cancel"],
   ["start", "finish"],
+  ["switchOn", "switchOff"],
 ];
 export function opposite(a: Frame, b: Frame) {
   return (
@@ -201,13 +236,13 @@ export function normalizePlan(value: string) {
 function polarity(s: string, script: Language | "fa") {
   if (script === "fa") {
     if (
-      /نه تنها|نه فقط|هیچ|هرگز|به جز|مگر اینکه|بعید نیست|نشدنی نیست|نمی توان گفت|نیازی نیست|لازم نیست|نباید|شاید|ممکن است/.test(
+      /نه تنها|نه فقط|هیچ|هرگز|به جز|مگر اینکه|بعید|احتمال کم|نشدنی نیست|نمی توان گفت|نیازی نیست|لازم نیست|نباید|شاید|ممکن است/.test(
         s,
       )
     )
       return null;
     const n = s.match(
-      /(?:^|[\s،])(?:نمی|نخواه|نیست|ندار|نداشت|نکرد|نشد|نکن|نبار|نرفت|نرو|نیا|نبود|نباش|نمان|نفرست|نرس|نتوان|نپردا|نپذیر|نخرید|نبست|نخور|نخوان|نداد|نگرف|نگفت|نریخت|نشو|نزن|نزد|نیامد|نخواند)/gu,
+      /(?:^|[\s،])(?:نمی|نخواه|نیست|ندار|نداشت|نکرد|نشد|نکن|نبار|نرفت|نرو|نیا|نبود|نباش|نمان|نفرست|نرس|نتوان|نپردا|نپذیر|نخرید|نبست|نخور|نخوان|نداد|نگرف|نگفت|نریخت|نشو|نزن|نزد|ندید|نبین)/gu,
     );
     return n && n.length > 1 ? null : !!n;
   }
@@ -289,7 +324,11 @@ export function splitFrame(text: string, lang: Language | "fa"): Paired | null {
         head,
       ));
   if (only && cue === "wenn") head = head.replace(/\s*nur$/iu, "").trim();
-  let parts = rest.split(/[,،]/u).map((s) => s.trim());
+  // The comma before a German complement belongs to the same claim,
+  // e.g. "Wenn …, steht fest, dass …". It does not open a third condition.
+  let parts = rest
+    .split(lang === "de" ? /[,،](?!\s*dass\b)/iu : /[,،]/u)
+    .map((s) => s.trim());
   // Omitted comma in a draft. Require an overt clause boundary rather than
   // splitting on any verb or pronoun in a multi-verb construction.
   if (!head && parts.length === 1 && !inverted) {

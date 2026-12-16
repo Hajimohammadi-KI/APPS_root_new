@@ -717,3 +717,545 @@ test("negative ability, failure and negative concord must not trigger positive-e
       .meaningIssues?.[0]?.kind,
   ).toBe("polarity");
 });
+// Failed held-out cases from .10. Verify the kind, not just a generic cue.
+for (const [lang, p, bad, good, kind, fragment] of [
+  [
+    "en",
+    "من پیش از صبحانه کار کردم.",
+    "I worked after breakfast.",
+    "Before breakfast I worked.",
+    "time",
+    "before breakfast",
+  ],
+  [
+    "de",
+    "من پیش از صبحانه کار کردم.",
+    "Ich habe nach dem Frühstück gearbeitet.",
+    "Vor dem Frühstück habe ich gearbeitet.",
+    "time",
+    "vor dem Frühstück",
+  ],
+  [
+    "en",
+    "ما دیشب تلویزیون تماشا نکردیم.",
+    "We watched TV last night.",
+    "We didn't watch TV last night.",
+    "polarity",
+    "We did not watch TV last night",
+  ],
+  [
+    "de",
+    "ما دیشب تلویزیون تماشا نکردیم.",
+    "Wir haben gestern Abend ferngesehen.",
+    "Gestern Abend haben wir nicht ferngesehen.",
+    "polarity",
+    "Wir haben gestern Abend nicht ferngesehen",
+  ],
+  [
+    "en",
+    "بعید است که اجرای طرح به تنهایی مشکل را حل کند.",
+    "Implementing the plan alone is certain to resolve the problem.",
+    "The plan alone is unlikely to resolve the problem.",
+    "certainty",
+    "is unlikely to",
+  ],
+  [
+    "de",
+    "بعید است که اجرای طرح به تنهایی مشکل را حل کند.",
+    "Die Umsetzung des Plans allein wird das Problem mit Sicherheit lösen.",
+    "Es ist unwahrscheinlich, dass die Umsetzung des Plans allein das Problem löst.",
+    "certainty",
+    "wahrscheinlich nicht",
+  ],
+] as const)
+  test("W29 .10 regression " + lang + " " + kind, () => {
+    const r = result(lang, bad, p);
+    expect(r.meaningIssues?.map((i) => i.kind)).toEqual([kind]);
+    expect(r.meaningIssues?.[0]?.alternative).toBe(fragment);
+    expect(r.response).toBe(bad);
+    expect(r.verdict).toBe("not_assessed");
+    expect(result(lang, good, p).meaningIssues).toBeUndefined();
+  });
+test("W29 restore the comma on an expanded infinitive without changing the learner's words", () => {
+  for (const [draft, expected] of [
+    [
+      "Ich habe vergessen das Licht zu löschen.",
+      "Ich habe vergessen, das Licht zu löschen.",
+    ],
+    [
+      "Du hast vergessen den neuen Schlüssel abzuholen.",
+      "Du hast vergessen, den neuen Schlüssel abzuholen.",
+    ],
+    [
+      "Wir hatten vergessen die Dokumente zu unterschreiben.",
+      "Wir hatten vergessen, die Dokumente zu unterschreiben.",
+    ],
+    [
+      "Sie hat vergessen das Licht auszuschalten.",
+      "Sie hat vergessen, das Licht auszuschalten.",
+    ],
+    [
+      "Er hat vergessen das Fenster zu schließen.",
+      "Er hat vergessen, das Fenster zu schließen.",
+    ],
+  ] as const) {
+    const r = result("de", draft);
+    expect(r.correction, draft).toBe(expected);
+    expect(r.verdict).toBe("not_assessed");
+    expect(result("de", expected).correction).toBeNull();
+  }
+  for (const s of [
+    "Ich habe das Licht zu Hause vergessen.",
+    "Ich habe vergessen, das Licht zu löschen.",
+    "Ich habe vergessen zu bezahlen.",
+    "Sie hat vergessen, was sie sagen wollte.",
+    "Er zitierte: „Ich habe vergessen das Licht zu löschen.“",
+    "Sie hat vergessen den Weg zu Fuß.",
+  ])
+    expect(result("de", s).correction, s).toBeNull();
+});
+test("certainty stays inside the clause that supplies the claim", () => {
+  for (const [lang, p, bad, good] of [
+    [
+      "en",
+      "با اینکه باران می‌بارد، بعید است که مسابقه لغو شود.",
+      "Even though it is raining, the match will definitely be cancelled.",
+      "Even though it is raining, the match is unlikely to be cancelled.",
+    ],
+    [
+      "de",
+      "بعید است که او فردا بیاید، چون بیمار است.",
+      "Sie wird mit Sicherheit morgen kommen, weil sie krank ist.",
+      "Sie kommt vermutlich nicht, weil sie krank ist.",
+    ],
+    [
+      "en",
+      "اگر قیمت‌ها افزایش یابد، احتمال کمی دارد که فروش بیشتر شود.",
+      "If prices increase, sales are bound to rise.",
+      "If prices increase, sales are unlikely to rise.",
+    ],
+    [
+      "de",
+      "بعید است که قطار قبل از جلسه برسد.",
+      "Der Zug wird vor der Sitzung ganz sicher ankommen.",
+      "Der Zug kommt vor der Sitzung wohl kaum an.",
+    ],
+    [
+      "en",
+      "او حتماً در آزمون موفق می‌شود.",
+      "She is unlikely to pass the test.",
+      "She will certainly pass the test.",
+    ],
+    [
+      "de",
+      "این کار قطعاً موفق می‌شود.",
+      "Der Erfolg ist unwahrscheinlich.",
+      "Das wird mit Sicherheit gelingen.",
+    ],
+  ] as const) {
+    expect(result(lang, bad, p).meaningIssues?.[0]?.kind, bad).toBe(
+      "certainty",
+    );
+    expect(result(lang, good, p).meaningIssues, good).toBeUndefined();
+  }
+});
+test("abstain on uncertain polarity, non-equivalent anchors, and double negation", () => {
+  for (const [lang, p, good] of [
+    ["en", "بعید نیست فردا بیاید.", "He is certain to come tomorrow."],
+    [
+      "en",
+      "بعید است قطار به موقع برسد.",
+      "The train is not certain to arrive on time.",
+    ],
+    [
+      "en",
+      "بعید است قطار به موقع برسد.",
+      "The train almost certainly won't be on time.",
+    ],
+    ["en", "بعید است طرح شکست نخورد.", "The plan is certain to fail."],
+    [
+      "de",
+      "بعید است که سفر لغو شود.",
+      "Die Reise wird mit Sicherheit nicht abgesagt.",
+    ],
+    ["de", "بعید است که او قبول کند.", "Es ist nicht sicher, ob er zustimmt."],
+    [
+      "en",
+      "من قبلاً تلویزیون تماشا می‌کردم.",
+      "I used to watch TV but no longer do.",
+    ],
+    [
+      "de",
+      "من دیشب تلویزیون تماشا نکردم.",
+      "Ich habe gestern Abend den Fernseher nicht eingeschaltet.",
+    ],
+    [
+      "en",
+      "پیش از صبحانه و پس از کلاس کار کردم.",
+      "After class and before breakfast I worked.",
+    ],
+    ["en", "بعد از صبحانه کار کردم.", "I worked before lunch."],
+    ["de", "قبل از جلسه تماس گرفتم.", "Ich rief nach dem Unterricht an."],
+    ["en", "من قبل از شام کار کردم.", "I did not work after dinner."],
+    [
+      "de",
+      "بعد از شام تلویزیون دیدیم.",
+      "Wir sahen erst nach dem Abendessen fern.",
+    ],
+    [
+      "en",
+      "بعید است که او بیاید.",
+      "I am certain that it is unlikely that he will come.",
+    ],
+    ["en", "شاید او دیر برسد.", "She is certainly not guaranteed to be late."],
+    [
+      "en",
+      "ما نه تنها تلویزیون تماشا کردیم، بلکه درس خواندیم.",
+      "We not only watched TV but also studied.",
+    ],
+  ] as const)
+    expect(result(lang, good, p).meaningIssues, good).toBeUndefined();
+});
+test("recognize TV, film, and the separated German verb without negating another clause", () => {
+  for (const [lang, p, bad, good] of [
+    [
+      "de",
+      "امشب تلویزیون نمی‌بینم.",
+      "Ich sehe heute Abend fern.",
+      "Ich sehe heute Abend nicht fern.",
+    ],
+    [
+      "en",
+      "ما دیشب فیلم ندیدیم.",
+      "We watched a movie last night.",
+      "We didn't see a movie last night.",
+    ],
+    [
+      "de",
+      "اگر باران ببارد، تلویزیون تماشا نمی‌کنیم.",
+      "Wenn es regnet, sehen wir fern.",
+      "Wir sehen nicht fern, wenn es regnet.",
+    ],
+    [
+      "en",
+      "وقتی خانه هستم تلویزیون نمی‌بینم.",
+      "I watch television at home.",
+      "I don't watch television at home.",
+    ],
+    [
+      "en",
+      "با اینکه خسته بودیم، فیلم را تماشا کردیم.",
+      "Although we were tired, we didn't watch the film.",
+      "We watched the film although we were tired.",
+    ],
+  ] as const) {
+    expect(result(lang, bad, p).meaningIssues?.[0]?.kind, bad).toBe("polarity");
+    expect(result(lang, good, p).meaningIssues, good).toBeUndefined();
+  }
+});
+test("ambiguous pronouns, group negation and double negation ask a short question without an error", () => {
+  for (const [lang, p, s, hint] of [
+    [
+      "en",
+      "علی به رضا گفت که او دیر می‌رسد.",
+      "Ali told Reza that he would arrive late.",
+      "رضا",
+    ],
+    [
+      "de",
+      "سارا به مریم گفت که او برنده شده است.",
+      "Sara sagte Maryam, dass sie gewonnen hat.",
+      "مریم",
+    ],
+    ["en", "همهٔ کارمندان نیامدند.", "Not all the employees came.", "هیچ‌کس"],
+    [
+      "de",
+      "همه در جلسه شرکت نکردند.",
+      "Nicht alle waren bei der Sitzung dabei.",
+      "هیچ‌کس",
+    ],
+    [
+      "en",
+      "بعید نیست که فردا باران ببارد.",
+      "It is not unlikely that it will rain tomorrow.",
+      "بعید نیست",
+    ],
+    [
+      "de",
+      "بعید نیست که او فردا بیاید.",
+      "Es ist nicht unwahrscheinlich, dass er morgen kommt.",
+      "بعید نیست",
+    ],
+  ] as const) {
+    const r = result(lang, s, p);
+    expect(r.meaningIssues, s).toBeUndefined();
+    expect(r.verdict).toBe("not_assessed");
+    expect(html(r), s).toContain("data-meaning-clarification");
+    expect(html(r)).toContain(hint);
+    expect(html(r)).not.toContain("data-meaning-kind");
+  }
+  const p = "علی به رضا گفت که او دیر می‌رسد.";
+  for (const s of [
+    "Ali told Reza that Ali would be late.",
+    "Ali told Reza to come early.",
+    "Ali told Reza that <script>he</script> would be late.",
+  ]) {
+    expect(html(result("en", s, p)), s).not.toContain(
+      "data-meaning-clarification",
+    );
+  }
+  const base = {
+    language: "en",
+    response: "Ali told Reza that he would be late.",
+    intendedMeaningFa: p,
+    verdict: "not_assessed",
+  } as const;
+  for (const x of [
+    base,
+    { ...base, openWriting: true, source: "human" as const },
+    { ...base, openWriting: true, verdict: "pass" as const },
+    { ...base, openWriting: true, intendedMeaningFa: "" },
+  ])
+    expect(html(make(x))).not.toContain("data-meaning-clarification");
+});
+test("preserve embedded dass complements, scoped negatives and tight verb frames", () => {
+  for (const [lang, p, bad, good, kind] of [
+    [
+      "de",
+      "اگر باران ببارد، بعید است که بازی ادامه پیدا کند.",
+      "Wenn es regnet, ist es sicher, dass das Spiel weitergeht.",
+      "Wenn es regnet, ist es unwahrscheinlich, dass das Spiel weitergeht.",
+      "certainty",
+    ],
+    [
+      "de",
+      "با اینکه جلسه طولانی بود، بعید است که او خسته شده باشد.",
+      "Obwohl die Sitzung lang war, steht fest, dass er müde ist.",
+      "Obwohl die Sitzung lang war, ist es unwahrscheinlich, dass er müde ist.",
+      "certainty",
+    ],
+    [
+      "de",
+      "اگر نتیجه مثبت باشد، لازم نیست در دوره شرکت کنید.",
+      "Wenn das Ergebnis positiv ist, dürfen Sie an dem Kurs nicht teilnehmen.",
+      "Wenn das Ergebnis positiv ist, müssen Sie an dem Kurs nicht teilnehmen.",
+      "obligation",
+    ],
+    [
+      "en",
+      "اگر خرید کنم، فقط بعضی از کتاب‌ها را می‌خوانم.",
+      "If I buy them, I'll read all of the books.",
+      "If I buy them, I will read only some of the books.",
+      "quantifier",
+    ],
+    [
+      "en",
+      "بعید است که او در جلسه بماند.",
+      "There is no doubt that she will stay for the meeting.",
+      "It is doubtful that she will stay for the meeting.",
+      "certainty",
+    ],
+    [
+      "en",
+      "اگر باران نبارد، بعید است که برنامه لغو شود.",
+      "If it doesn't rain, the event is certain to be cancelled.",
+      "If it doesn't rain, it is unlikely that the event will be cancelled.",
+      "certainty",
+    ],
+    [
+      "de",
+      "فقط بعضی از نمایندگان آمدند.",
+      "Es kamen alle Abgeordneten.",
+      "Es kamen nur einige Abgeordnete.",
+      "quantifier",
+    ],
+  ] as const) {
+    expect(
+      result(lang, bad, p).meaningIssues?.map((x) => x.kind) ?? [],
+      bad,
+    ).toContain(kind);
+    expect(result(lang, good, p).meaningIssues, good).toBeUndefined();
+  }
+  for (const [lang, p, s] of [
+    [
+      "en",
+      "فقط بعضی از دانشجویان به همهٔ سوال‌ها پاسخ دادند.",
+      "Only some students answered all the questions.",
+    ],
+    [
+      "en",
+      "فقط بعضی از همکاران به همه کمک کردند.",
+      "Some of the colleagues helped all of them.",
+    ],
+    [
+      "de",
+      "برای این کار مجبور نیستی در خانه بمانی.",
+      "Du musst dafür nicht zu Hause bleiben.",
+    ],
+    [
+      "en",
+      "اگر تلاش کنیم، بعید است که شکست بخوریم.",
+      "If we try, there is no doubt that we will not fail.",
+    ],
+    [
+      "de",
+      "اگر هوا خوب باشد، بعید است که سفر لغو شود.",
+      "Wenn das Wetter gut ist, ist es nicht sicher, dass die Reise abgesagt wird.",
+    ],
+    [
+      "de",
+      "اگر باران ببارد، بعید است که سیل بیاید.",
+      "Wenn es regnet, kann man nicht mit Sicherheit sagen, dass es eine Überschwemmung geben wird.",
+    ],
+    [
+      "en",
+      "بعید است که قیمت‌ها تغییر کند.",
+      "There is no certainty that prices will change.",
+    ],
+  ] as const)
+    expect(result(lang, s, p).meaningIssues, s).toBeUndefined();
+});
+test("certainty of an inference differs from a necessary conclusion, including negation scope", () => {
+  for (const [lang, p, bad, good] of [
+    [
+      "en",
+      "این شواهد لزوماً ثابت نمی‌کند که او مقصر است.",
+      "This evidence conclusively proves that he is at fault.",
+      "The evidence does not necessarily prove that he is at fault.",
+    ],
+    [
+      "de",
+      "این مشاهدات لزوماً نشان نمی‌دهد که روش اشتباه است.",
+      "Diese Beobachtungen zeigen zweifelsfrei, dass das Verfahren falsch ist.",
+      "Diese Beobachtungen zeigen nicht zwangsläufig, dass das Verfahren falsch ist.",
+    ],
+    [
+      "en",
+      "نتایج لزوماً نشان نمی‌دهد که پروژه شکست خورده است.",
+      "The results definitely show that the project failed.",
+      "The results don't necessarily show that the project failed.",
+    ],
+    [
+      "de",
+      "این نتیجه لزوماً به این معنی نیست که روش مؤثر بوده است.",
+      "Dieses Ergebnis bedeutet eindeutig, dass die Methode wirksam war.",
+      "Dieses Ergebnis bedeutet nicht unbedingt, dass die Methode wirksam war.",
+    ],
+    [
+      "en",
+      "این به این معنا نیست که گزارش درست است.",
+      "This necessarily means that the report is accurate.",
+      "This does not mean that the report is accurate.",
+    ],
+  ] as const) {
+    expect(result(lang, bad, p).meaningIssues?.[0]?.kind, bad).toBe(
+      "certainty",
+    );
+    expect(result(lang, good, p).meaningIssues, good).toBeUndefined();
+  }
+  for (const [lang, p, s] of [
+    [
+      "en",
+      "این لزوماً ثابت نمی‌کند که تحلیل غلط است.",
+      "This does not conclusively prove that the analysis is wrong.",
+    ],
+    [
+      "en",
+      "این لزوماً نشان نمی‌دهد که او بی‌گناه است.",
+      "This doesn't prove that he is definitely innocent.",
+    ],
+    [
+      "de",
+      "این لزوماً نشان نمی‌دهد که نتیجه غلط است.",
+      "Das zeigt nicht, dass die Schlussfolgerung zweifelsfrei falsch ist.",
+    ],
+  ] as const)
+    expect(result(lang, s, p).meaningIssues, s).toBeUndefined();
+});
+test("distinguish a direct object of discuss from approximate quantities, and the dative after widersprechen", () => {
+  for (const [lang, s, correct] of [
+    ["en", "We discussed about the budget.", "We discussed the budget."],
+    [
+      "en",
+      "She often discusses about her work.",
+      "She often discusses her work.",
+    ],
+    ["en", "They discussed about ten examples.", ""],
+    ["en", "The book we discussed about the Alps is fascinating.", ""],
+    [
+      "de",
+      "Die Autorin widersprach die Aussage.",
+      "Die Autorin widersprach der Aussage.",
+    ],
+    [
+      "de",
+      "Er widerspricht die Vorschrift.",
+      "Er widerspricht der Vorschrift.",
+    ],
+    ["de", "Der Ansicht widersprach die Lehrerin.", ""],
+    ["de", "Die Zeugin widersprach den Aussagen.", ""],
+  ] as const) {
+    expect(result(lang, s).correction, s).toBe(correct || null);
+    if (correct) expect(result(lang, correct).correction).toBeNull();
+  }
+});
+test("align a separable on/off event with a second event even if both clauses are reversed", () => {
+  for (const [lang, p, bad, good, kind] of [
+    [
+      "en",
+      "قبل از اینکه نمایش شروع شود، تلویزیون را خاموش کردم.",
+      "I turned the TV off after the show began.",
+      "I switched off the TV before the show started.",
+      "time",
+    ],
+    [
+      "de",
+      "قبل از اینکه نمایش شروع شود، تلویزیون را خاموش کردم.",
+      "Ich habe den Fernseher ausgeschaltet, nachdem die Sendung angefangen hatte.",
+      "Bevor die Sendung begann, schaltete ich den Fernseher aus.",
+      "time",
+    ],
+    [
+      "en",
+      "بعد از اینکه کار را تمام کردم، رایانه را خاموش کردم.",
+      "I switched off the computer before I finished work.",
+      "I finished work before I switched the computer off.",
+      "time",
+    ],
+    [
+      "de",
+      "پیش از اینکه فیلم شروع شود، چراغ را روشن کردم.",
+      "Nachdem der Film begonnen hatte, schaltete ich das Licht ein.",
+      "Der Film begann, nachdem ich das Licht eingeschaltet hatte.",
+      "time",
+    ],
+    [
+      "de",
+      "تلویزیون را روشن کردم.",
+      "Ich schaltete den Fernseher aus.",
+      "Ich habe den Fernseher eingeschaltet.",
+      "action",
+    ],
+    [
+      "en",
+      "قبل از اینکه فیلم شروع شود، چراغ را خاموش کردم.",
+      "Before the film started, I turned on the light.",
+      "I turned the light off before the film began.",
+      "action",
+    ],
+  ] as const) {
+    expect(result(lang, bad, p).meaningIssues?.[0]?.kind, bad).toBe(kind);
+    expect(result(lang, good, p).meaningIssues, good).toBeUndefined();
+  }
+  for (const [lang, p, s] of [
+    [
+      "de",
+      "دیشب تلویزیون نگاه نکردم.",
+      "Ich habe den Fernseher ausgeschaltet.",
+    ],
+    ["en", "تلویزیون را خاموش کردم.", "I didn't watch TV."],
+    ["en", "چراغ را روشن کردم.", "I turned off the main road."],
+    ["de", "چراغ را خاموش کردم.", "Ich schaltete den ersten Gang ein."],
+  ] as const)
+    expect(result(lang, s, p).meaningIssues, s).toBeUndefined();
+});

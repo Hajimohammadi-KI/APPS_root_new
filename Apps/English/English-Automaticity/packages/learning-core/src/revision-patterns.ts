@@ -9,6 +9,12 @@ type Rule = readonly [
 ];
 const en: Rule[] = [
   [
+    /^(?:He|She|They|We|I|You) (?:often |sometimes |already |have |has |had |will |can )?((?:discuss|discussed|discusses) about)(?= (?:the|my|your|his|her|our|their|this|that|these|those) \p{L})/du,
+    "discuss",
+    "Discuss takes a direct object in this sentence.",
+    (s) => s.slice(0, -6),
+  ],
+  [
     /^(?:He|She|They|We|I|You) (?:explained|explain|explains) ((?:me|us|them|him|her|you) the (?:problem|procedure|plan|rule|situation|reason|process|task|result|method|idea|system|difference|decision)s?)$/du,
     "explain",
     "Use explain something to someone.",
@@ -143,6 +149,12 @@ const en: Rule[] = [
 ];
 const de: Rule[] = [
   [
+    /^(?:(?:Die|Der) [A-ZÄÖÜ][a-zäöüß]+|Er|Sie|Wir|Ich) (?:widerspreche|widersprechen|widersprach|widersprachen|widerspricht) (die)(?= (?:Aussage|Ansicht|Meinung|Schlussfolgerung|Annahme|Behauptung|These|Darstellung|Empfehlung|Auffassung|Vorschrift|Entscheidung|Interpretation|Theorie)$)/du,
+    "widersprechen",
+    "Widersprechen verlangt hier den Dativ.",
+    () => "der",
+  ],
+  [
     /^(?:Morgen|Heute|Übermorgen|Danach|Später|Nächste Woche|Am Montag|Am Wochenende) (wir (?:reisen|bleiben|kommen|fliegen|besuchen|starten|treffen|schreiben|arbeiten|lernen|spielen))(?= |$)/du,
     "fronted",
     "Nach der Zeitangabe steht das finite Verb vor dem Subjekt.",
@@ -207,7 +219,7 @@ const de: Rule[] = [
     },
   ],
   [
-    /^(?:Ich|Wir|Er|Sie) (?:habe|haben|hat) (vergessen)(?= (?:das|die|den|meine|meinen|seine|ihre|ein|eine|einen) [A-ZÄÖÜ][a-zäöüß]+ zu (?:schließen|öffnen|kaufen|bezahlen|lesen|rufen|senden|prüfen|schreiben|holen|wechseln|buchen)$)/du,
+    /^(?:Ich (?:habe|hatte)|Du (?:hast|hattest)|(?:Er|Sie|Man) (?:hat|hatte)|(?:Wir|Sie) (?:haben|hatten)|Ihr (?:habt|hattet)) (vergessen)(?= (?:das|die|den|mein(?:e|en)?|dein(?:e|en)?|sein(?:e|en)?|ihr(?:e|en)?|unser(?:e|en)?|ein(?:e|en)?) (?:[a-zäöüß]+(?:e|en|es) )?[A-ZÄÖÜ][a-zäöüß]+ (?:zu [a-zäöüß]{2,}(?:en|ern|eln)|(?:ab|an|auf|aus|ein|mit|nach|vor|weg|zu|zurück)zu[a-zäöüß]{2,}(?:en|ern|eln))$)/du,
     "infinitive",
     "Vor der erweiterten Infinitivgruppe steht hier ein Komma.",
     (s) => s + ",",
@@ -238,6 +250,10 @@ const de: Rule[] = [
   ],
 ];
 const fa: Record<string, string> = {
+  discuss:
+    "موضوع گفت‌وگو را مستقیم بعد از فعل discuss بیاور. اینجا به about نیاز نیست.",
+  widersprechen:
+    "بعد از widersprechen مفعول در حالت داتیو می‌آید. این اسم مؤنث مفرد است و حرف تعریف آن در داتیو der است.",
   explain:
     "بعد از explain ابتدا موضوع را بیاور و برای گفتن اینکه توضیح را به چه کسی دادی از to استفاده کن.",
   differ:

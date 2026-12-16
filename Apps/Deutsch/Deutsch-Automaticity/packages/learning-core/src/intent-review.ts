@@ -156,18 +156,19 @@ const times: readonly (readonly [RegExp, RegExp])[] = [
   [/جلسه|نشست/, /\b(?:meeting|session|sitzung|besprechung|treffen)\b/iu],
   [/امتحان|آزمون/, /\b(?:exam|test|prüfung|klausur)\b/iu],
   [/کلاس|درس/, /\b(?:class|lesson|unterricht|kurs)\b/iu],
-  [
-    /ناهار|صبحانه|شام/,
-    /\b(?:breakfast|lunch|dinner|frühstück|mittagessen|abendessen)\b/iu,
-  ],
+  [/^صبحانه$/u, /\b(?:breakfast|frühstück)\b/iu],
+  [/^(?:ناهار|نهار)$/u, /\b(?:lunch|mittagessen)\b/iu],
+  [/^شام$/u, /\b(?:dinner|supper|abendessen)\b/iu],
   [/سفر|پرواز/, /\b(?:trip|journey|flight|reise|flug)\b/iu],
   [/کار/, /\b(?:work|arbeit)\b/iu],
   [/مهلت/, /\b(?:deadline|frist)\b/iu],
 ];
 function temporal(fa: string, s: string, lang: Language, add: Alert) {
-  const p = /(قبل از|پیش از|بعد از|پس از)\s+(\S+)/u.exec(fa),
+  // Comparing the first two mentions is unsafe when two time anchors
+  // appear in a different order. A word ending in نه is not a negation.
+  const p = /(?:^|[\s،])(قبل از|پیش از|بعد از|پس از)\s+(\p{L}+)/u.exec(fa),
     t =
-      /\b(before|after|vor|nach)\s+((?:(?:the|a|an|our|my|der|dem|einem|einer|unserer|meiner|meinem) )?\p{L}+)\b/iu.exec(
+      /\b(before|after|vor|nach)\s+((?:(?:the|a|an|our|my|his|her|their|your|der|dem|einem|einer|unserer|unserem|meiner|meinem) )?\p{L}+)\b/iu.exec(
         s,
       );
   if (!p || !t || !times.some(([a, b]) => a.test(p[2]!) && b.test(t[2]!)))
@@ -175,8 +176,12 @@ function temporal(fa: string, s: string, lang: Language, add: Alert) {
   const before = /قبل|پیش/u.test(p[1]!);
   if (before === /^(?:before|vor)$/iu.test(t[1]!)) return;
   if (
-    /\b(?:never|not|no|nicht|erst|any time)\s*$/iu.test(s.slice(0, t.index)) ||
-    /نه |نمی|نکرد/.test(fa)
+    /(?:قبل|پیش|بعد|پس) از /u.test(fa.slice(p.index + p[0].length)) ||
+    /\b(?:before|after|vor|nach)\b/iu.test(s.slice(t.index + t[0].length)) ||
+    /\b(?:never|not|no|nicht|nie|erst|until|without|any time)\b|n['’]t\b/iu.test(
+      s,
+    ) ||
+    /(?:^|[\s،])(?:نه(?= |$)|نمی|نکرد|نبود|نشده|هرگز)/u.test(fa)
   )
     return;
   const alt =
@@ -187,7 +192,11 @@ function temporal(fa: string, s: string, lang: Language, add: Alert) {
       (before ? "پیش از" : "بعد از") +
       " این رویداد انجام می‌شود.",
     t[0],
-    alt + " " + t[2],
+    (t.index === 0 && /^\p{Lu}/u.test(t[0])
+      ? alt[0]!.toUpperCase() + alt.slice(1)
+      : alt) +
+      " " +
+      t[2],
   );
 }
 
@@ -340,6 +349,118 @@ function quantity(fa: string, s: string, lang: Language, add: Alert) {
         : "höchstens",
   );
 }
+// Compare the degree of belief for a single aligned claim. "Unlikely to
+// happen" and "certain not to happen" can express the same expectation.
+// Avoid proposing an edit if the scope of a negation is ambiguous.
+function compareCertainty(fa: string, s: string, lang: Language, add: Alert) {
+  // The strength of the inference belongs to the matrix clause. A word
+  // after "that" or "dass" may instead modify the embedded proposition.
+  if (
+    /(?:^| )(?:لزوما (?:ثابت نمی کن|نشان نمی ده|دلالت نمی کن)|(?:لزوما )?به این (?:معنا|معنی) نیست)/u.test(
+      fa,
+    )
+  ) {
+    const head = s.split(lang === "en" ? /\bthat\b/iu : /,\s*dass\b/iu)[0]!;
+    if (
+      /\b(?:never|not|no|cannot|might|may|could|unlikely|nicht|kein\w*|kaum|vielleicht|könnte\w*)\b|n['’]t\b/iu.test(
+        head,
+      )
+    )
+      return;
+    const evidence =
+      lang === "en"
+        ? /\b(?:conclusively|definitely|necessarily|certainly|unambiguously|clearly|unequivocally) (?:prove[sd]?|show[sn]?|mean[st]?|demonstrate[sd]?|impl(?:ies|y)|establish(?:es|ed)?)\b/iu.exec(
+            head,
+          )
+        : /\b(?:beweist|beweisen|zeigt|zeigen|bedeutet|bedeuten|belegt|belegen) (?:zweifelsfrei|zweifellos|unzweifelhaft|eindeutig|zwingend|mit Sicherheit)\b/iu.exec(
+            head,
+          );
+    if (evidence)
+      add(
+        "certainty",
+        "در فارسی از این شواهد نتیجهٔ قطعی نگرفته‌ای، اما این عبارت نتیجه را حتمی نشان می‌دهد. ببین نفی به اثبات مربوط است یا به خود نتیجه.",
+        evidence[0],
+      );
+    return;
+  }
+  const unlikely =
+    /(?:^| )(?:بعید (?:است|بود|می دانم|می دانیم)|احتمال (?:کمی|اندکی|ناچیزی) (?:دارد|هست)|احتمال .{1,40} (?:کم|اندک|ناچیز) است)(?=$|[ ،])/u.test(
+      fa,
+    );
+  const possible =
+    /(?:^| )(?:شاید|ممکن است|احتمالا|احتمال دارد|امکان دارد)(?=$|[ ،])/u.test(
+      fa,
+    );
+  const sure =
+    /(?:^| )(?:حتما|قطعا|بی شک|بدون شک|مسلما|با اطمینان کامل)(?=$|[ ،])/u.test(
+      fa,
+    );
+  if ([unlikely, possible, sure].filter(Boolean).length !== 1) return;
+  if (
+    /(?:^|[\s،])(?:نمی|نیست|نخواهد|نه |نشد|نکند|نباش|نرس|نرود|نیاید|نخورد|هیچ|هرگز|اما |ولی )/u.test(
+      fa,
+    ) ||
+    /\b(?:not|nothing|cannot|never|hardly|barely|no longer|nicht|nie|kaum|kein(?:e|en|er|em|es)?|niemand|but|aber|sondern|unless)\b|n['’]t\b/iu.test(
+      s,
+    )
+  )
+    return;
+  const en = lang === "en";
+  const low = en
+    ? /\b(?:unlikely|improbable|little chance|little likelihood|doubtful)\b/iu.exec(
+        s,
+      )
+    : /\b(?:unwahrscheinlich|wenig wahrscheinlich|unplausibel)\b/iu.exec(s);
+  const doubt = en
+    ? /\b(?:may|might|maybe|perhaps|possibly|probably)\b/iu.exec(s)
+    : /\b(?:vielleicht|möglicherweise|eventuell|könnte(?:n)?|wahrscheinlich|vermutlich)\b/iu.exec(
+        s,
+      );
+  const firm = en
+    ? /\b(?:definitely|certainly|for sure|undoubtedly|without (?:a )?doubt|no doubt that|(?:is|are|was|were) (?:certain|sure|bound|guaranteed) to|(?:is|are|was|were) certain that)\b/iu.exec(
+        s,
+      )
+    : /\b(?:bestimmt|sicherlich|auf jeden fall|ganz sicher|zweifellos|mit Sicherheit|garantiert|(?:steht fest|sicher)(?=,\s*dass\b))\b/iu.exec(
+        s,
+      );
+  if (firm && !doubt && !low && (unlikely || possible)) {
+    let fragment: string | undefined;
+    if (en && /^(?:is|are|was|were) \w+ to$/iu.test(firm[0])) {
+      if (unlikely) fragment = firm[0].replace(/ \w+ to$/iu, " unlikely to");
+    } else if (!/\b(?:that|will|steht fest|sicher)\b/iu.test(firm[0])) {
+      fragment = unlikely
+        ? en
+          ? "probably not"
+          : "wahrscheinlich nicht"
+        : en
+          ? "perhaps"
+          : "vielleicht";
+    }
+    add(
+      "certainty",
+      unlikely
+        ? "در فارسی وقوع این رویداد را بعید دانسته‌ای. این عبارت آن را قطعی نشان می‌دهد."
+        : "در فارسی از احتمال گفته‌ای، اما این عبارت قطعیت می‌رساند.",
+      firm[0],
+      fragment,
+    );
+  }
+  if (sure && (low || doubt) && !firm) {
+    const evidence = (low ?? doubt)![0];
+    add(
+      "certainty",
+      low
+        ? "در فارسی نتیجه قطعی است. این عبارت احتمال وقوع آن را کم نشان می‌دهد."
+        : "در فارسی قطعیت بیان شده است. این عبارت احتمال را می‌رساند.",
+      evidence,
+      low || /^(?:may|might|könnte\w*)$/iu.test(evidence)
+        ? undefined
+        : en
+          ? "definitely"
+          : "auf jeden Fall",
+    );
+  }
+}
 function modality(fa: string, s: string, lang: Language, add: Alert) {
   const days = [
     [/دیروز/u, /\b(?:yesterday|gestern)\b/iu],
@@ -365,51 +486,16 @@ function modality(fa: string, s: string, lang: Language, add: Alert) {
         : ["gestern", "heute", "morgen"][days.indexOf(p[0]!)],
     );
   const en = lang === "en";
-  const possible =
-      /(?:^| )(?:شاید|ممکن است|احتمالا|احتمال دارد|امکان دارد)(?=$|[ ،])/u.test(
-        fa,
-      ),
-    sure = /(?:^| )(?:حتما|قطعا|بی شک|بدون شک)(?=$|[ ،])/u.test(fa);
-  const doubt =
-    /\b(?:may|might|maybe|perhaps|possibly|vielleicht|möglicherweise|eventuell|könnte(?:n)?)\b/iu.exec(
-      s,
-    );
-  const certain =
-    /\b(?:definitely|certainly|for sure|undoubtedly|without (?:a )?doubt|bestimmt|sicherlich|auf jeden fall|ganz sicher|zweifellos)\b/iu.exec(
-      s,
-    );
-  if (
-    possible !== sure &&
-    !/\b(?:not|nicht)\s+(?:certainly|definitely|bestimmt|sicher)/iu.test(s)
-  ) {
-    if (possible && certain && !doubt)
-      add(
-        "certainty",
-        "در فارسی از احتمال گفته‌ای، اما این عبارت قطعیت می‌رساند.",
-        certain[0],
-        en ? "perhaps" : "vielleicht",
-      );
-    if (sure && doubt && !certain)
-      add(
-        "certainty",
-        "در فارسی قطعیت بیان شده است. این عبارت احتمال را می‌رساند.",
-        doubt[0],
-        /^(?:may|might|könnte\w*)$/iu.test(doubt[0])
-          ? undefined
-          : en
-            ? "definitely"
-            : "auf jeden Fall",
-      );
-  }
+  compareCertainty(fa, s, lang, add);
   const optional =
       /لازم نیست|ضرورتی ندارد|نیازی نیست|مجبور نیست|ضروری نیست/.test(fa),
     forbid = /نباید|ممنوع است|اجازه ندار/.test(fa);
   const noNeed =
-    /\b(?:(?:do|does)(?: not|n['’]t) (?:have|need) to|need(?: not|n['’]t)|(?:muss|musst|müssen|müsst) (?:\p{L}+ ){0,3}(?:nicht|kein(?:e|em|er|en|es)?))\b/iu.exec(
+    /\b(?:(?:do|does)(?: not|n['’]t) (?:have|need) to|need(?: not|n['’]t)|(?:muss|musst|müssen|müsst) (?:\p{L}+ ){0,5}(?:nicht(?! nur\b)|kein(?:e|em|er|en|es)?))\b/iu.exec(
       s,
     );
   const mustNot =
-    /\b(?:must(?: not|n['’]t)|(?:darf|darfst|dürfen|dürft) (?:\p{L}+ ){0,3}(?:nicht|kein(?:e|em|er|en|es)?))\b/iu.exec(
+    /\b(?:must(?: not|n['’]t)|(?:darf|darfst|dürfen|dürft) (?:\p{L}+ ){0,5}(?:nicht(?! nur\b)|kein(?:e|em|er|en|es)?))\b/iu.exec(
       s,
     );
   if (optional && mustNot && !noNeed)
@@ -444,8 +530,9 @@ function modality(fa: string, s: string, lang: Language, add: Alert) {
   const empty =
     /\b(?:none|nobody|no one|niemand|keiner|keine der|keiner der)\b/iu.exec(s);
   const full =
-    /^(?:all|every|everybody|everyone|alle|jede[rsm]?)\b/iu.exec(s) &&
-    !/\b(?:not|nicht|never|nie)\b/iu.test(s);
+    /^(?:all|every|everybody|everyone|alle|jede[rsm]?|es \p{L}+ alle|(?:i|we|you|he|she|they)(?:['’]ll| will| have| has)? \p{L}+ all of)\b/iu.exec(
+      s,
+    ) && !/\b(?:not|nicht|never|nie)\b/iu.test(s);
   if (some && (empty || full) && !partial)
     add(
       "quantifier",
@@ -478,6 +565,12 @@ function polarityPhrase(
 ) {
   if (lang === "en") {
     if (negate) {
+      if (
+        /^(?:I|we|you|he|she|they|[A-Z]\p{Ll}+) watched (?:TV|television|a film|a movie|the film|the news)(?: (?:last (?:night|week)|yesterday|together))?$/iu.test(
+          s,
+        )
+      )
+        return s.replace(/ watched /iu, " did not watch ");
       const part =
         /\b(?:will|would|could|can|did|should|have|has|had|is|was|were|are|am)\b/iu.exec(
           s,
@@ -517,7 +610,7 @@ function polarityPhrase(
     return s.replace(/\s+nicht\b/iu, "");
   if (negate) {
     const final =
-      /\s(?:verloren|gespeichert|abgesagt|gegangen|gekommen|gekauft|geschickt|bezahlt|ab|an|kommen|gehen|absagen|fahren|bleiben)(?: (?:hätte|hätten|hat|haben|bin|ist|sind))?$/iu.exec(
+      /\s(?:verloren|gespeichert|abgesagt|gegangen|gekommen|gekauft|geschickt|bezahlt|ab|an|kommen|gehen|absagen|fahren|bleiben|fern|ferngesehen|fernsehen)(?: (?:hätte|hätten|hat|haben|bin|ist|sind))?$/iu.exec(
         s,
       );
     if (final) return s.slice(0, final.index) + " nicht" + final[0];
@@ -541,6 +634,8 @@ const labels: Record<string, string> = {
   cancel: "لغو",
   start: "شروع",
   finish: "پایان",
+  switchOn: "روشن کردن",
+  switchOff: "خاموش کردن",
 };
 function compare(
   a: Frame,
@@ -593,8 +688,13 @@ function checkOne(fa: string, s: string, lang: Language, add: Alert) {
       const { dependent: x, main: y } = a,
         { dependent: u, main: v } = b;
       if (!x.event || !y.event || x.event === y.event) return;
-      const flipped = x.event === v.event && y.event === u.event;
-      if (!flipped && (x.event !== u.event || y.event !== v.event)) return;
+      // Anchor at least one exact event. If both orders fit, don't guess.
+      const aligned = (first: Frame, second: Frame) =>
+        (x.event === first.event &&
+          (y.event === second.event || opposite(y, second))) ||
+        (y.event === second.event && opposite(x, first));
+      const flipped = aligned(v, u);
+      if (flipped === aligned(u, v)) return;
       if ((a.relation !== b.relation) !== flipped)
         add(
           "time",
@@ -728,11 +828,53 @@ function checkOne(fa: string, s: string, lang: Language, add: Alert) {
       compare(frame(fa, "fa"), frame(s, lang), "این بخش", lang, add);
   }
 }
-export function reviewIntent(
+function clarification(
+  fa: string,
+  s: string,
+  lang: Language,
+): string | undefined {
+  if (/(?:^| )بعید نیست(?: |$)/u.test(fa))
+    return "«بعید نیست» یعنی این اتفاق ممکن است رخ بدهد. منظورت امکان وقوع است یا اطمینان از وقوع؟";
+  if (
+    /^(?:همه|تمام) .{0,55}ن(?:یامدند|رفتند|کردند|داشتند|شدند|بودند|دیدند|پذیرفتند|گفتند|می \S+ند)$/u.test(
+      fa,
+    ) &&
+    /\b(?:everyone|all|everybody|nobody|none|no one|alle|niemand|keiner)\b/iu.test(
+      s,
+    )
+  ) {
+    return "منظورت این است که هیچ‌کس این کار را نکرد یا این‌که فقط بعضی‌ها انجامش دادند؟ در متن فارسی تعداد افراد را روشن کن.";
+  }
+  const pair = /^(\p{L}+) به (\p{L}+) گفت (?:که )?او /u.exec(fa);
+  if (!pair || pair[1] === pair[2]) return;
+  const reported =
+    lang === "en"
+      ? /\b(?:told|tells) .{1,32}? (?:that )?(?:he|she) /iu.exec(s)
+      : /\b(?:sagte|sagt) .{1,32}?,?\s+dass (?:er|sie) /iu.exec(s);
+  if (!reported) return;
+  const first = people.find(([name]) => name === pair[1]),
+    second = people.find(([name]) => name === pair[2]);
+  if (
+    !first ||
+    !second ||
+    !first[1].test(s.slice(0, reported.index)) ||
+    !second[1].test(reported[0])
+  )
+    return;
+  return (
+    "منظور از «او» " +
+    first[0] +
+    " است یا " +
+    second[0] +
+    "؟ برای روشن شدن معنی، یک بار نام شخص را به جای ضمیر بنویس."
+  );
+}
+
+export function reviewIntentFeedback(
   plan: string,
   response: string,
   language: Language,
-): MeaningIssue[] {
+): { meaningIssues?: MeaningIssue[]; meaningQuestion?: string } {
   const issues: MeaningIssue[] = [];
   if (
     !plan ||
@@ -745,7 +887,7 @@ export function reviewIntent(
       plan + " " + response,
     )
   )
-    return issues;
+    return {};
   const sentences = (s: string) =>
     s
       .split(/[.!?؟؛;]+(?:\s+|$)/u)
@@ -754,7 +896,7 @@ export function reviewIntent(
   const plans = sentences(normalizePlan(plan)),
     answers = sentences(response.normalize("NFC"));
   if (!plans.length || plans.length !== answers.length || plans.length > 6)
-    return issues;
+    return {};
   const add: Alert = (kind, note, evidence, alternative) => {
     if (
       issues.length >= 2 ||
@@ -769,5 +911,19 @@ export function reviewIntent(
     });
   };
   for (const [i, p] of plans.entries()) checkOne(p, answers[i]!, language, add);
-  return issues;
+  if (issues.length) return { meaningIssues: issues };
+  for (const [i, p] of plans.entries()) {
+    const question = clarification(p, answers[i]!, language);
+    if (question) return { meaningQuestion: question };
+  }
+  return {};
+}
+
+// Keep issue-only consumers independent of neutral clarification prompts.
+export function reviewIntent(
+  plan: string,
+  response: string,
+  language: Language,
+): MeaningIssue[] {
+  return reviewIntentFeedback(plan, response, language).meaningIssues ?? [];
 }

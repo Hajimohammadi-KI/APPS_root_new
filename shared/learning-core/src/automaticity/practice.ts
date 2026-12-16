@@ -265,7 +265,9 @@ export function showAssessmentFeedback(
       )) {
         if (
           section.dataset.correctionSection !== "correction" ||
-          (!lesson.correction && !lesson.meaningIssues?.length)
+          (!lesson.correction &&
+            !lesson.meaningIssues?.length &&
+            !lesson.meaningQuestion)
         )
           extra.append(section);
       }

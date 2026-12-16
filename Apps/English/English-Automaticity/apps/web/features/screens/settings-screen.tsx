@@ -1,4 +1,6 @@
 "use client";
+import { PersonalKey } from "@/features/settings/personal-key";
+import { personalAI } from "@automaticity/learning-core/personal-ai";
 import { LearningSupport } from "@/components/learning-support";
 
 import * as React from "react";
@@ -348,6 +350,10 @@ export function SettingsScreen() {
         title="Settings"
       />
 
+      <PersonalKey
+        allowOnline={settings.onlineFeedback}
+        onConsent={setOnlineFeedback}
+      />
       <LearningSupport language="en" />
       <a href="#backup" className="learner-backup-link">
         <Download aria-hidden="true" />
@@ -585,8 +591,8 @@ export function SettingsScreen() {
             Online grammar check
           </CardTitle>
           <CardDescription>
-            Online feedback is enabled for checks you start. You can turn it
-            off; local practice remains available offline.
+            Local checks work offline. OpenAI also requires your personal key
+            and a separate confirmation per request.
           </CardDescription>
         </CardHeader>
         <CardContent className="settings-section">
@@ -595,14 +601,17 @@ export function SettingsScreen() {
             <label className="settings-toggle">
               <input
                 checked={settings.onlineFeedback}
-                onChange={(event) => setOnlineFeedback(event.target.checked)}
+                onChange={(event) => {
+                  if (!event.target.checked) void personalAI.disconnect();
+                  setOnlineFeedback(event.target.checked);
+                }}
                 type="checkbox"
               />
               <span>
                 <strong>Allow online feedback when I request a check</strong>
                 <small>
                   Only when you start an online check, the text you submit is
-                  sent to the configured AI service or LanguageTool
+                  sent to OpenAI with your own key or to LanguageTool
                   (languagetool.org). This setting does not send recordings or
                   start a check automatically. A saved choice to turn it off is
                   kept.

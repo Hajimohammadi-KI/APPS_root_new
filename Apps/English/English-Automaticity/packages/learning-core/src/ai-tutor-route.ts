@@ -1,4 +1,16 @@
-/** Server-only bridge to the configured Study Tracker. Never import into a browser entry. */
+/** Use the public Host because Next may rewrite loopback to localhost internally. */
+export function tutorOrigin(request: Request): URL | null {
+  const url = new URL(request.url);
+  const host = request.headers.get("host") ?? url.host;
+  if (!/^[a-zA-Z0-9.[\]:-]+$/u.test(host)) return null;
+  const https =
+    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
+  try {
+    return new URL((https ? "https:" : url.protocol) + "//" + host);
+  } catch {
+    return null;
+  }
+}
 export interface TutorRouteOptions {
   readonly language: "en" | "de";
   readonly centralUrl: string;
@@ -7,6 +19,10 @@ export interface TutorRouteOptions {
   readonly fetcher?: typeof fetch;
 }
 
+interface PersonalDelivery {
+  readonly language: "en" | "de";
+  readonly deliver: (question: string, lesson: string) => Promise<Response>;
+}
 type FailureReason =
   | "missing_configuration"
   | "provider_disconnected"
@@ -77,7 +93,7 @@ function strings(
 }
 
 function failure(
-  options: TutorRouteOptions,
+  options: TutorRouteOptions | PersonalDelivery,
   reason: FailureReason,
   status: number,
 ): Response {
@@ -257,7 +273,7 @@ export function parseTutorCorrection(
 
 function evaluationPrompt(
   body: Record<string, unknown>,
-  options: TutorRouteOptions,
+  options: TutorRouteOptions | PersonalDelivery,
 ): string {
   const target = options.language === "en" ? "English" : "German";
   const lesson = `${String(body.topic || "")} ${String(body.content || "")}`;
@@ -282,6 +298,7 @@ function evaluationPrompt(
     `Return feedback explanations in ${String(body.language || "فارسی")}, but correctedSentence and example sentences must stay in ${target}.`,
     "Compare the production with the learner-authored Persian intended meaning. Preserve that meaning; the model example is inspiration, never the only valid answer.",
     "Preserve distinctions in the learner's intended meaning, including an action versus a stated fact. Do not add or remove a claim.",
+    "Check who did what to whom, polarity, time, quantity, probability versus certainty, and conditional direction against the Persian intent. Flag changed meaning even for fluent sentences. If ambiguous, ask for clarification instead of asserting an error or correctness.",
     "Analyze meaning, governing verb and valency, grammatical roles, required case/prepositions, inflection, tense and auxiliary, then word order and punctuation. Report only demonstrated issues, one per row.",
     "Separate real errors (kind=error) from optional stylistic improvements (kind=style). Never call a valid variant incorrect merely because it differs from the example.",
     levelExpression
@@ -310,7 +327,7 @@ function evaluationPrompt(
 
 export async function handleTutorFeedback(
   request: Request,
-  options: TutorRouteOptions,
+  options: TutorRouteOptions | PersonalDelivery,
 ): Promise<Response> {
   let body: unknown;
   try {
@@ -359,7 +376,7 @@ export async function handleTutorFeedback(
       { status: 413, headers: HEADERS },
     );
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin)
+  if (origin && origin !== tutorOrigin(request)?.origin)
     return Response.json(
       { message: "Start feedback in this app." },
       { status: 403, headers: HEADERS },
@@ -387,7 +404,15 @@ export async function handleTutorFeedback(
         { status: 400, headers: HEADERS },
       );
   }
-  if (!options.configured)
+  if (
+    "deliver" in options &&
+    (purpose !== "grammar-evaluation" ||
+      body.personalRequest !== true ||
+      (body.targetLanguage !== undefined &&
+        body.targetLanguage !== options.language))
+  )
+    return failure(options, "access_denied", 403);
+  if (!("deliver" in options) && !options.configured)
     return failure(options, "missing_configuration", 503);
   const question =
     purpose === "grammar-evaluation"
@@ -402,16 +427,19 @@ export async function handleTutorFeedback(
           `Learner input JSON: ${JSON.stringify(body.learnerInput || "")}`,
         ].join("\n");
   try {
-    const response = await (options.fetcher ?? fetch)(
-      `${options.centralUrl.replace(/\/$/u, "")}/api/ai`,
-      {
-        method: "POST",
-        headers: options.centralHeaders(true),
-        body: JSON.stringify({ selectedText: body.content, question }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(38_000),
-      },
-    );
+    const response =
+      "deliver" in options
+        ? await options.deliver(question, body.content)
+        : await (options.fetcher ?? fetch)(
+            `${options.centralUrl.replace(/\/$/u, "")}/api/ai`,
+            {
+              method: "POST",
+              headers: options.centralHeaders(true),
+              body: JSON.stringify({ selectedText: body.content, question }),
+              cache: "no-store",
+              signal: AbortSignal.timeout(38_000),
+            },
+          );
     if (!response.ok)
       return failure(
         options,
@@ -436,7 +464,7 @@ export async function handleTutorFeedback(
         text: correction ? JSON.stringify(correction) : data.answer,
         provider: "openai",
         providerLabel: "OpenAI",
-        model: "central",
+        model: "deliver" in options ? "gpt-6.2-sol" : "central",
       },
       { headers: HEADERS },
     );

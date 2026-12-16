@@ -3,9 +3,17 @@ import { describe, expect, test } from "bun:test";
 import { DEFAULT_STATE, normalizeAppState, profilePrivacy } from "./app-store";
 
 describe("audio storage consent", () => {
-  test("new and legacy profiles without an online choice enable explicit text feedback", () => {
-    expect(normalizeAppState({}).settings.onlineFeedback).toBe(true);
-    expect(normalizeAppState({ learner: {} }).learner.allowOnlineAI).toBe(true);
+  test("preserves explicit opt-in", () => {
+    expect(
+      normalizeAppState({ settings: { onlineFeedback: true } }).settings
+        .onlineFeedback,
+    ).toBe(true);
+  });
+  test("new and legacy profiles without an online choice start offline", () => {
+    expect(normalizeAppState({}).settings.onlineFeedback).toBe(false);
+    expect(normalizeAppState({ learner: {} }).learner.allowOnlineAI).toBe(
+      false,
+    );
   });
 
   test("stored refusals survive normalization while other defaults are filled", () => {
@@ -35,8 +43,8 @@ describe("audio storage consent", () => {
     expect(normalizeAppState({}).settings.saveAudio).toBe(false);
   });
 
-  test("requested online checks are enabled and American spelling is the default variant", () => {
-    expect(DEFAULT_STATE.settings.onlineFeedback).toBe(true);
+  test("online checks require opt-in and American spelling is the default variant", () => {
+    expect(DEFAULT_STATE.settings.onlineFeedback).toBe(false);
     expect(DEFAULT_STATE.settings.englishVariant).toBe("en-US");
     const british = normalizeAppState({
       ...DEFAULT_STATE,
@@ -56,7 +64,7 @@ describe("audio storage consent", () => {
       settings: { ...DEFAULT_STATE.settings, onlineFeedback: true },
     });
     expect(profilePrivacy(state).allowOnlineAI).toBe(true);
-    expect(profilePrivacy(DEFAULT_STATE).allowOnlineAI).toBe(true);
+    expect(profilePrivacy(DEFAULT_STATE).allowOnlineAI).toBe(false);
   });
 
   test("an explicit stored choice is preserved", () => {

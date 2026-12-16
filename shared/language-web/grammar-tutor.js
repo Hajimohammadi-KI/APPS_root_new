@@ -37,10 +37,16 @@
     }
   };
   const messages = {
+    offline:
+      "بررسی روی دستگاه انجام شد. معنی کامل جمله تأیید نشده است. این بررسی هزینهٔ API ندارد و نمرهٔ تأییدشدهٔ تسلط نیست.",
+    personal_required:
+      "اتصال شخصی فعال نیست یا نوبت قبلی تمام شده است. دوباره از تنظیمات وصل شو.",
+    session_limit:
+      "سقف سه درخواست این نوبت تمام شده است. تمرین آفلاین ادامه دارد.",
     desktop_upgrade_required:
       "نسخهٔ نصب‌شده هنوز بازخورد انگلیسیِ این بخش را پشتیبانی نمی‌کند. از نسخهٔ وبِ به‌روز استفاده کن؛ جمله‌ات به ارزیاب آلمانی فرستاده نشد.",
     rate_limited:
-      "تعداد درخواست‌ها زیاد شده است. متن خودت محفوظ است؛ کمی بعد دوباره بررسی کن.",
+      "درخواست به سقف مصرف یا اعتبار حساب رسید. قبل از تکرار، وضعیت حسابت را بررسی کن.",
     disabled:
       "استفاده از هوش مصنوعی آنلاین را در تنظیمات خاموش کرده‌ای. پاسخ ذخیره شد؛ برای بازخورد آنلاین می‌توانی آن را روشن کنی.",
     preferences_unreadable:
@@ -52,7 +58,7 @@
     timeout:
       "سرویس هوش مصنوعی به‌موقع پاسخ نداد. متن خودت محفوظ است؛ دوباره بررسی کن.",
     access_denied:
-      "سرور اجازهٔ دسترسی به سرویس هوش مصنوعی را ندارد. مدیر اپ باید دسترسی اتصال را بررسی کند.",
+      "کلید یا دسترسی حساب به مدل پذیرفته نشد. کلید و دسترسی مدل را بررسی کن.",
     invalid_response:
       "پاسخ قابل‌استفاده‌ای از هوش مصنوعی دریافت نشد. جمله‌ات درست یا غلط اعلام نشد؛ دوباره بررسی کن.",
     unavailable:
@@ -181,7 +187,8 @@
       return null;
     }
   }
-  async function request(context) {
+  async function request(context, personal = false, current = () => true) {
+    if (!personal) return failed("offline");
     const choice = preference(context.language);
     if (!choice.allowed) return failed(choice.reason || "disabled");
     const body = {
@@ -199,42 +206,13 @@
       consent: true,
     };
     try {
-      const desktop = window.studyAI?.status && window.studyAI?.explain;
-      const status = desktop
-        ? await window.studyAI.status()
-        : await (
-            await fetch("/api/ai", {
-              cache: "no-store",
-              signal: AbortSignal.timeout(8000),
-            })
-          ).json();
-      if (!status?.connected)
-        return failed(status?.reason || "provider_disconnected");
-      if (
-        desktop &&
-        context.language === "en" &&
-        !status.grammarFeedbackLanguages?.includes("en")
-      )
-        return failed("desktop_upgrade_required");
-      const currentChoice = preference(context.language);
-      if (!currentChoice.allowed)
-        return failed(currentChoice.reason || "disabled");
-      let payload;
-      if (desktop) payload = await window.studyAI.explain(body);
-      else {
-        const response = await fetch("/api/ai", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(45000),
-        });
-        payload = await response.json();
-        if (!response.ok)
-          return failed(
-            payload?.reason ||
-              (response.status === 504 ? "timeout" : "unavailable"),
-          );
-      }
+      const client = window.AutomaticityText?.personalAI;
+      if (!client) return failed("personal_required");
+      const payload = await client.review(
+        body,
+        () => current() && preference(context.language).allowed,
+      );
+      if (payload?.reason) return failed(payload.reason);
       const evaluation = parseEvaluation(payload?.text, context);
       return evaluation
         ? {
@@ -250,6 +228,40 @@
           : "unavailable",
       );
     }
+  }
+  // Prompts for self-review only. Different surface forms do not prove a semantic error.
+  function meaningCue(context) {
+    const intent = context.intendedMeaningFa || "";
+    const response = context.response || "";
+    if (!intent || !response) return "";
+    const numbers = (s) =>
+      s
+        .replace(/[۰-۹٠-٩]/gu, (d) => String(d.charCodeAt(0) & 15))
+        .match(/\d+/gu) || [];
+    const a = numbers(intent),
+      b = numbers(response);
+    if (a.length === 1 && b.length === 1 && a[0] !== b[0])
+      return "عددِ دو متن متفاوت است. مقدار، ساعت یا تاریخ را با منظورت مقایسه کن.";
+    if (
+      /شاید|ممکن است|احتمال/u.test(intent) &&
+      /\b(definitely|certainly|for sure|bestimmt|sicherlich|auf jeden fall|ganz sicher)\b/iu.test(
+        response,
+      )
+    )
+      return "در فارسی احتمال مطرح شده است. آیا در جملهٔ خودت هم احتمال را می‌رسانی یا قول قطعی می‌دهی؟";
+    if (/اگر|مگر|به شرط/u.test(intent)) {
+      if (
+        /\b(?:not|never|no|nicht|nie|kein(?:e|en|em|er|es)?)\b|n['’]t\b/iu.test(
+          response,
+        ) ||
+        /نمی|نیست|ندار|نخواه/u.test(intent)
+      )
+        return "نفی را در شرط و نتیجه جداگانه بررسی کن. اگر شرط برقرار شود، طبق هر دو متن چه اتفاقی می‌افتد؟";
+      return "شرط و نتیجه را جدا بخوان. زمان و نتیجهٔ هر دو بخش باید منظورت را برساند.";
+    }
+    if (/از .{1,40} خواست|درخواست کرد|به .{1,40} گفت/u.test(intent))
+      return "در هر دو متن، چه کسی درخواست می‌کند و چه کسی باید کار را انجام دهد؟";
+    return "";
   }
   function render(context, result) {
     const core = window.AutomaticityText;
@@ -276,7 +288,9 @@
       topic: context.topic,
       feedback: result?.ok
         ? "بازخورد هوش مصنوعی برای تمرین است و نمره یا گواه تسلط نیست."
-        : result?.message || context.feedback,
+        : result?.reason === "offline"
+          ? [result.message, meaningCue(context)].filter(Boolean).join(" ")
+          : result?.message || context.feedback,
       rule:
         typeof rule === "string"
           ? rule
@@ -319,7 +333,94 @@
     });
     return core.renderCorrectionFeedback(feedback);
   }
+  function offer(container, context) {
+    if (
+      !container?.append ||
+      typeof document === "undefined" ||
+      !document.createElement ||
+      !container.isConnected
+    )
+      return;
+    const client = window.AutomaticityText?.personalAI;
+    const settings =
+      context.language === "de"
+        ? "/einstellungen#personal-ai"
+        : "/settings#personal-ai";
+    const area = document.createElement("section");
+    area.dir = "rtl";
+    area.lang = "fa";
+    area.style.cssText =
+      "margin:1rem 0;padding:1rem;background:#fff;border:1px solid #9abbb5;border-radius:14px;text-align:start;overflow-wrap:anywhere";
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    area.append(status);
+    const link = document.createElement("a");
+    link.href = settings;
+    link.textContent = "تنظیمات آفلاین و کلید شخصی";
+    link.style.cssText =
+      "display:block;color:#075b54;text-decoration:underline;padding:.6rem 0";
+    const session = client?.info();
+    const available = session && preference(context.language).allowed;
+    if (available && session.remaining > 0) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "primary-btn";
+      button.dataset.personalCheck = "";
+      button.textContent = "بررسی با کلید من (پولی)";
+      button.style.cssText =
+        "background:#075e56;color:white;min-height:48px;max-width:100%;height:auto;white-space:normal";
+      const current = () =>
+        area.isConnected &&
+        document.querySelector("#answerInput")?.value.trim() ===
+          context.response.trim() &&
+        document.querySelector("#intentInput")?.value.trim() ===
+          context.intendedMeaningFa?.trim();
+      status.textContent =
+        "اختیاری • تا " +
+        session.remaining.toLocaleString("fa-IR") +
+        " درخواست در این نوبت. متن پاسخ، منظور فارسی و موضوع درس برای OpenAI ارسال می‌شود.";
+      button.addEventListener("click", async () => {
+        if (button.disabled) return;
+        if (!current()) {
+          status.textContent = "متن عوض شده است. دوباره بررسی عادی را بزن.";
+          return;
+        }
+        if (
+          !window.confirm(
+            "یک بررسی با GPT-6.2 Sol انجام شود؟ متن، منظور فارسی و موضوع درس فرستاده می‌شود و هزینه از حساب API خودت کم می‌شود.",
+          )
+        )
+          return;
+        button.disabled = true;
+        status.textContent = "در حال دریافت پیشنهاد برای همین جمله…";
+        const result = await request(context, true, current);
+        if (!current()) {
+          if (area.isConnected)
+            status.textContent =
+              "متن عوض شد. نتیجهٔ قبلی روی متن تازه اعمال نشد.";
+          return;
+        }
+        if (!result.ok) {
+          status.textContent = `${result.message} بررسی عادی همچنان در بالا در دسترس است.`;
+          button.remove();
+          return;
+        }
+        status.textContent = `نظر پیشنهادی ${result.source} • نمرهٔ تمرین تغییری نکرد.`;
+        const report = document.createElement("div");
+        report.innerHTML = render(context, result);
+        button.replaceWith(report);
+      });
+      area.append(button);
+    } else {
+      status.textContent = available
+        ? "سقف این نوبت تمام شد. می‌توانی رایگان ادامه بدهی."
+        : "برای بررسی شخصیِ اختیاری، کلید خودت را در تنظیمات همین برگه وارد کن.";
+    }
+    area.append(link);
+    container.append(area);
+  }
   window.languageGrammarTutor = Object.freeze({
+    offer,
     allowed: (language) => preference(language).allowed,
     request,
     render,

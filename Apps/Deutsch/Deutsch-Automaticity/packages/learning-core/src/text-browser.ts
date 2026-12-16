@@ -1,3 +1,4 @@
+import { personalAI } from "./personal-ai";
 import { normalizeText, tokenizeText, detectTextLanguage } from "./text";
 import {
   checkClosedAnswer,
@@ -13,6 +14,7 @@ Object.defineProperty(globalThis, "AutomaticityText", {
   enumerable: false,
   writable: false,
   value: Object.freeze({
+    personalAI,
     normalizeText,
     tokenizeText,
     detectTextLanguage,

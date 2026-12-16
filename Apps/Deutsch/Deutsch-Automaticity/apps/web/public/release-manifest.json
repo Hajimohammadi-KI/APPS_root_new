@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-16T15:02:59.884Z",
-  "version": "20.9.25",
-  "webRelease": "2026.12.16.7",
+  "publishedAt": "2026-12-16T16:09:30.984Z",
+  "version": "20.9.26",
+  "webRelease": "2026.12.16.8",
   "changes": [
-    "Konkrete Hinweise zu typischen Grammatikmustern beim freien Schreiben erhalten. Der ursprüngliche Text bleibt unverändert.",
-    "Aufnahmequalität prüfen, leise Stellen erneut hören und experimentelle Lautschätzungen auf diesem Gerät erkunden."
+    "Offline starten und freie Texte zunächst auf dem Gerät prüfen.",
+    "Jede kostenpflichtige Prüfung mit eigenem OpenAI-Schlüssel einzeln bestätigen. In den Einstellungen trennen oder wechseln."
   ]
 }

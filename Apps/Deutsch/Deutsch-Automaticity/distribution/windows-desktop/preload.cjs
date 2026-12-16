@@ -24,17 +24,6 @@ contextBridge.exposeInMainWorld(
 );
 
 contextBridge.exposeInMainWorld(
-  "studyAI",
-  Object.freeze({
-    status: () => ipcRenderer.invoke("desktop:ai:status"),
-    configure: (configuration) =>
-      ipcRenderer.invoke("desktop:ai:configure", configuration),
-    disconnect: () => ipcRenderer.invoke("desktop:ai:disconnect"),
-    explain: (request) => ipcRenderer.invoke("desktop:ai:explain", request),
-  }),
-);
-
-contextBridge.exposeInMainWorld(
   "studyDeepL",
   Object.freeze({
     status: () => ipcRenderer.invoke("desktop:deepl:status"),

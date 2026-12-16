@@ -375,7 +375,7 @@ const DEFAULT_LEARNER_PROFILE: LearnerProfilePreferences = {
   placementMode: "not_set",
   placementCheckedAt: null,
   shareAcrossApps: true,
-  allowOnlineAI: true,
+  allowOnlineAI: false,
   includeEvidenceInExport: true,
 };
 

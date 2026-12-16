@@ -220,7 +220,7 @@ export const DEFAULT_STATE: AppState = {
     dailyStudyMinutes: 15,
     honovrLanguage: "en",
     saveAudio: false,
-    onlineFeedback: true,
+    onlineFeedback: false,
     englishVariant: "en-US",
     readingProfile: "dyslexia",
     textScale: 112,
@@ -240,7 +240,7 @@ export const DEFAULT_STATE: AppState = {
     placementMode: "not_set",
     placementCheckedAt: null,
     shareAcrossApps: true,
-    allowOnlineAI: true,
+    allowOnlineAI: false,
     includeEvidenceInExport: true,
   },
   outcomes: {

@@ -464,7 +464,7 @@ describe("active Grammar-Labor answer handler", () => {
       "feedback show",
     ],
   ] as const)(
-    "treats a single model verdict as feedback, not acceptance: %o",
+    "ordinary checks stay local even with a provider and never certify open answers: %o",
     async (ai, className) => {
       const page = grammarPage("In meiner Stadt gibt es viele Parks.", {
         open: true,
@@ -480,13 +480,8 @@ describe("active Grammar-Labor answer handler", () => {
       expect(page.feedback.innerHTML).toContain(
         'data-correction-verdict="not_assessed"',
       );
-      expect(page.feedback.innerHTML).toContain("Modellhinweis.");
-      expect(page.postBodies).toHaveLength(1);
-      expect(page.postBodies[0]).toMatchObject({
-        consent: true,
-        targetLanguage: "de",
-        purpose: "grammar-evaluation",
-      });
+      expect(page.feedback.innerHTML).not.toContain("Modellhinweis.");
+      expect(page.postBodies).toHaveLength(0);
       expect(page.draftState.assisted).toBe(true);
       expect(page.storage.has("deutsch-automaticity:grammar-progress:v3")).toBe(
         true,

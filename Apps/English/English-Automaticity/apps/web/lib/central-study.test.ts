@@ -48,7 +48,10 @@ function expectNoIdentity(headers: Headers) {
 
 test("identity headers sent by the browser never reach the central service", async () => {
   const json = { "Content-Type": "application/json", ...FORGED };
-  await aiStatus();
+  const status = await aiStatus(
+    new Request("http://127.0.0.1/api/ai", { headers: FORGED }),
+  );
+  expect((await status.json()).connected).toBe(false);
   await aiExplain(
     new Request("http://127.0.0.1:3201/api/ai", {
       method: "POST",
@@ -56,6 +59,7 @@ test("identity headers sent by the browser never reach the central service", asy
       body: JSON.stringify({ content: "lesson", topic: "t" }),
     }),
   );
+  expect(forwarded).toHaveLength(0);
   await deeplStatus();
   await deeplTranslate(
     new Request("http://127.0.0.1:3201/api/deepl", {
@@ -64,7 +68,7 @@ test("identity headers sent by the browser never reach the central service", asy
       body: JSON.stringify({ text: "hi", target: "DE" }),
     }),
   );
-  expect(forwarded).toHaveLength(4);
+  expect(forwarded).toHaveLength(2);
   for (const headers of forwarded) expectNoIdentity(headers);
 });
 

@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-16T15:02:59.868Z",
-  "version": "27.4.27",
-  "webRelease": "2026.12.16.7",
+  "publishedAt": "2026-12-16T16:09:30.984Z",
+  "version": "27.4.28",
+  "webRelease": "2026.12.16.8",
   "changes": [
-    "Get specific suggestions for common grammar patterns in free writing without changing your original answer.",
-    "Check recording quality, replay pauses and explore experimental sound estimates on this device."
+    "Start offline. Check free writing locally before choosing a personal OpenAI review.",
+    "Confirm each paid request separately. Disconnect or change the key in Settings."
   ]
 }

@@ -1269,6 +1269,10 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         tutorContext(unit, exercise, learnerIntentFa, answer),
         result,
       );
+      window.languageGrammarTutor.offer(
+        feedback,
+        tutorContext(unit, exercise, learnerIntentFa, answer),
+      );
       if (result.ok) {
         const source = document.createElement("small");
         source.textContent = result.source;

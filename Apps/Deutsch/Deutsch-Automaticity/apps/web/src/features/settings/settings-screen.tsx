@@ -1,4 +1,6 @@
 "use client";
+import { PersonalKey } from "@/features/settings/personal-key";
+import { personalAI } from "@automaticity/learning-core/personal-ai";
 import { LearningSupport } from "@/components/learning-support";
 
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
@@ -334,6 +336,10 @@ export function SettingsScreen() {
           direkt in der Web-App – ohne separates Einstellungsmodul.
         </p>
       </header>
+      <PersonalKey
+        allowOnline={state.learner.allowOnlineAI}
+        onConsent={(allowOnlineAI) => updateLearnerProfile({ allowOnlineAI })}
+      />
       <LearningSupport language="de" />
       <a href="#backup" className="learner-backup-link">
         <Download aria-hidden="true" />
@@ -617,25 +623,26 @@ export function SettingsScreen() {
             </h2>
           </CardTitle>
           <CardDescription>
-            Online-Rückmeldungen sind für ausdrücklich gestartete Prüfungen
-            voreingestellt. Du kannst sie ausschalten; eine gespeicherte Wahl
-            bleibt erhalten. Bewahre eine private Kopie deines Lernfortschritts
-            auf und stelle sie bei Bedarf wieder her.
+            Lokale Übungen funktionieren offline. OpenAI erfordert zusätzlich
+            deinen eigenen Schlüssel und eine Bestätigung je Anfrage. Bewahre
+            eine private Kopie deines Lernfortschritts auf und stelle sie bei
+            Bedarf wieder her.
           </CardDescription>
         </CardHeader>
         <CardContent className="settings-controls">
           <Toggle
             checked={state.learner.allowOnlineAI}
             label="Online-KI für ausdrücklich gestartete Rückmeldungen erlauben"
-            onChange={(allowOnlineAI) =>
-              updateLearnerProfile({ allowOnlineAI })
-            }
+            onChange={(allowOnlineAI) => {
+              if (!allowOnlineAI) void personalAI.disconnect();
+              updateLearnerProfile({ allowOnlineAI });
+            }}
           />
           <p className="text-sm text-muted-foreground">
             Erst wenn du eine Online-Prüfung startest, wird der eingereichte
-            Text an den eingerichteten KI-Dienst oder LanguageTool gesendet.
-            Diese Einstellung sendet keine Aufnahme und startet keine Prüfung
-            automatisch.
+            Text mit deinem eigenen Schlüssel an OpenAI oder an LanguageTool
+            gesendet. Diese Einstellung sendet keine Aufnahme und startet keine
+            Prüfung automatisch.
           </p>
           <div className="grid gap-3 md:grid-cols-3">
             <article className="grid min-w-0 gap-1 rounded-2xl border border-worksheet-line! bg-worksheet-cyan/60 p-3">

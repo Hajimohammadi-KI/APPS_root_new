@@ -1918,3 +1918,608 @@ html
   outline: 3px solid var(--learner-focus);
   outline-offset: 3px;
 }
+
+/* Learning tools are opt-in. The app's saved reading settings remain intact. */
+.ls-host {
+  --ls-ink: #103744;
+  --ls-accent: #075e55;
+  --ls-line: #bed4cc;
+  --ls-page: #fffefa;
+  --ls-soft: #e4f3ec;
+  color: var(--ls-ink);
+  text-align: start;
+  width: 100%;
+  margin: 16px 0;
+  scroll-margin-block-start: 92px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font:
+    500 max(16px, 1rem)/1.58 "Segoe UI",
+    Tahoma,
+    Arial,
+    sans-serif;
+}
+.ls-host *,
+.ls-practice * {
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+.ls-host:lang(fa),
+.ls-practice:lang(fa) {
+  font-family: Tahoma, Arial, sans-serif;
+}
+html body .ls-host button,
+html body #practice-root .ls-tools :is(a, button),
+html body #practice-root .ls-rest button {
+  border: 1px solid var(--ls-line, #a6c7bd);
+  color: var(--ls-accent, #075e55);
+  background: #fff;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 46px;
+  max-width: 100%;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.55;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html body .ls-host .ls-open {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  text-align: start;
+  background: #fffefa;
+  padding: 14px 18px;
+  border-radius: 18px;
+  box-shadow: 0 2px 6px #153d3308;
+  color: var(--ls-ink);
+}
+html body .ls-host :is(.ls-open, .ls-choice):hover {
+  background: #f2faf6;
+  border-color: var(--ls-accent);
+}
+html body .ls-host svg {
+  width: 22px;
+  height: 22px;
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+  color: currentColor;
+}
+.ls-host .ls-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  color: var(--ls-accent);
+  background: var(--ls-soft);
+}
+.ls-host strong {
+  font-weight: 700;
+  display: block;
+}
+.ls-host small {
+  font-size: max(15px, 0.93rem);
+  color: #445e64;
+  display: block;
+  font-weight: 500;
+  line-height: 1.65;
+}
+.ls-host .ls-sr {
+  position: absolute;
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.ls-host .ls-modal:not([open]) {
+  display: none;
+}
+.ls-host .ls-modal[open] {
+  width: min(760px, calc(100vw - 28px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  background: var(--ls-page);
+  color: var(--ls-ink);
+  border: 1px solid var(--ls-line);
+  border-radius: 24px;
+  box-shadow: 0 24px 80px #04222242;
+  font: inherit;
+  overflow: hidden;
+}
+.ls-host .ls-modal::backdrop {
+  background: rgba(12, 39, 43, 0.55);
+}
+html:has(dialog.ls-modal[open]) {
+  overflow: hidden;
+}
+.ls-inner {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 40px);
+}
+html body .ls-host .ls-head,
+html body .ls-host .ls-foot {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex-shrink: 0;
+  min-height: auto;
+  padding: 14px 24px;
+  background: white;
+  border: 0;
+  border-bottom: 1px solid var(--ls-line);
+}
+html body .ls-host .ls-head h2 {
+  flex: 1;
+  margin: 0;
+  font-family: inherit;
+  color: var(--ls-ink);
+  font-weight: 700;
+  font-size: clamp(1.05rem, 3vw, 1.35rem);
+  line-height: 1.52;
+  letter-spacing: normal;
+}
+html body .ls-host button.ls-icon {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+}
+.ls-host .ls-body {
+  padding: 16px 24px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 10px;
+}
+html body .ls-host .ls-body p {
+  margin: 0 0 12px;
+  color: #36575a;
+  font-size: inherit;
+  line-height: 1.7;
+}
+.ls-host fieldset {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+.ls-host legend {
+  font: inherit;
+  font-weight: 700;
+  color: var(--ls-accent);
+  padding: 10px 0 8px;
+  max-width: 100%;
+}
+.ls-host legend svg {
+  margin-inline-end: 8px;
+}
+.ls-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+html body .ls-host .ls-choice,
+html body .ls-host .ls-time label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid var(--ls-line);
+  cursor: pointer;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 0;
+  background: #fff;
+  color: var(--ls-ink);
+  text-align: start;
+}
+html body .ls-host label:has(input:checked) {
+  background: var(--ls-soft);
+  border-color: #136556;
+  box-shadow: inset 0 0 0 1px #136556;
+}
+html body .ls-host input:is([type="checkbox"], [type="radio"]) {
+  appearance: auto;
+  position: static;
+  accent-color: var(--ls-accent);
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  margin: 2px 0 0;
+  flex: none;
+  cursor: pointer;
+}
+html
+  body
+  :is(.ls-host, .ls-practice)
+  :is(button, input, a, summary):focus-visible,
+.ls-host label:has(input:focus-visible) {
+  outline: 3px solid #185ca0;
+  outline-offset: 3px;
+}
+.ls-host .ls-time {
+  margin: 8px 0 0;
+}
+.ls-time > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+  gap: 8px;
+}
+html body .ls-host .ls-time label {
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 8px;
+}
+html body .ls-host .ls-foot {
+  border-bottom: none;
+  border-top: 1px solid var(--ls-line);
+  font-weight: 600;
+}
+.ls-foot p {
+  flex-basis: 100%;
+  margin: 0;
+  color: #7a2c20;
+}
+html body .ls-host .ls-foot button.ls-apply {
+  background: var(--ls-accent);
+  color: #fff;
+  border-color: var(--ls-accent);
+  min-width: min(100%, 152px);
+}
+html body .ls-host .ls-foot button.ls-apply:hover {
+  background: #054940;
+}
+@media (max-width: 680px) {
+  .ls-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html body .ls-host .ls-head,
+  html body .ls-host .ls-foot {
+    padding: 10px 14px;
+    gap: 6px;
+  }
+  .ls-host .ls-body {
+    padding: 10px 14px;
+  }
+  .ls-host .ls-modal[open] {
+    width: calc(100vw - 14px);
+    border-radius: 18px;
+  }
+  .ls-inner {
+    max-height: calc(100dvh - 16px);
+  }
+  html body .ls-host .ls-open {
+    padding: 12px;
+    gap: 8px;
+  }
+  html body .ls-host .ls-choice {
+    gap: 10px;
+    padding: 11px;
+  }
+  html body .ls-host .ls-foot button.ls-apply {
+    min-width: auto;
+  }
+  .ls-host .ls-mark {
+    width: 38px;
+    height: 38px;
+  }
+}
+@media (max-height: 460px) {
+  .ls-inner {
+    overflow-y: auto;
+  }
+  .ls-host .ls-body {
+    overflow: visible;
+    flex-shrink: 0;
+  }
+}
+
+html body #practice-root .ls-practice {
+  margin: 8px 0;
+  max-inline-size: 100%;
+  text-align: start;
+  font-size: max(16px, 1rem);
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+}
+html body #practice-root .ls-practice details {
+  padding: 0;
+  border: 1px solid #b1cfc7;
+  background: #f4faf7;
+  border-radius: 14px;
+  color: #0b4d48;
+}
+html body #practice-root .ls-practice summary {
+  display: list-item;
+  padding: 9px 14px;
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 46px;
+  color: #075e55;
+}
+.ls-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 12px 12px;
+}
+.ls-tools :is(ol, p) {
+  flex-basis: 100%;
+  margin: 2px 0;
+  line-height: 1.75;
+}
+.ls-tools ol {
+  padding-inline-start: 24px;
+}
+.ls-tools [data-phrase] {
+  background: white;
+  padding: 10px 12px;
+  border-inline-start: 4px solid #086356;
+  text-align: start;
+  font-weight: 600;
+  white-space: pre-line;
+}
+.ls-rest:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fff2cc;
+  color: #523d14;
+}
+html body #practice-root .ls-practice :is([hidden], p:empty),
+html body #practice-root .ls-practice[hidden],
+html:not([data-learning-aids~="confidence"])
+  body
+  #practice-root
+  [data-encouragement] {
+  display: none;
+}
+html[data-learning-aids~="confidence"]
+  body
+  #practice-root
+  [data-encouragement] {
+  display: block;
+  color: #193e42;
+  font-size: 1rem;
+  line-height: 1.7;
+  background: #fffdf6;
+  padding: 10px;
+  border-radius: 10px;
+}
+html[data-learning-aids~="focus"] .learning-home .lh-city {
+  display: none;
+}
+html[data-learning-aids~="focus"] body .learning-home .lh-hero {
+  grid-template-columns: 1fr;
+  min-height: unset;
+  padding-block-end: 20px;
+}
+html[data-learning-aids~="focus"] body .learning-home .lh-hero-copy {
+  max-width: 52ch;
+}
+html[data-learning-aids~="focus"]:not([data-study-expanded="true"])
+  body
+  #practice-root:not(:has(.practice-options[open], .practice-history[open]))
+  .practice-grid:has(#practice-response) {
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-learning-aids~="focus"]:not([data-study-expanded="true"])
+  body
+  #practice-root
+  .practice-grid:has(#practice-response)
+  > aside:not(:has(details[open], :focus-within)),
+html[data-learning-aids~="focus"]:not([data-study-expanded="true"])
+  body
+  #practice-root
+  .task-panel:has(#practice-response)
+  > :is(.practice-persian-path, .eyebrow) {
+  display: none;
+}
+html[data-learning-aids~="reading"]
+  body
+  :is(
+    .learning-home,
+    .ls-host,
+    #practice-root,
+    .exercise-card,
+    .lesson-stack,
+    .daily-workspace,
+    .studio-main,
+    .settings-page
+  )
+  :is(
+    p,
+    label,
+    textarea,
+    li,
+    #exercisePrompt,
+    #practice-prompt,
+    .prompt-segment,
+    .lh-description
+  ) {
+  font-family: Verdana, Tahoma, Arial, sans-serif !important;
+  line-height: 1.9 !important;
+  word-spacing: 0.09em;
+  text-align: start;
+}
+html[data-learning-aids~="reading"]
+  body
+  :is(#practice-prompt, .exercise-card h3, .lesson-stack p, .lh-description) {
+  max-inline-size: 48ch !important;
+}
+html[data-learning-aids~="reading"]
+  body
+  :is(
+    #practice-prompt .prompt-segment,
+    .exercise-card h3 span,
+    .lesson-stack p
+  ):hover {
+  background: #ffefb8;
+  color: #142f38;
+}
+html[data-learning-aids~="large"]
+  body
+  :is(
+    .learning-home,
+    #practice-root,
+    .exercise-card,
+    .lesson-stack,
+    .daily-workspace,
+    .studio-main,
+    .settings-page,
+    .ls-host
+  )
+  :is(
+    p,
+    textarea,
+    li,
+    label,
+    summary,
+    .lh-description,
+    #practice-prompt,
+    #exercisePrompt,
+    .ls-choice strong
+  ) {
+  font-size: max(21px, 1.15rem) !important;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+html[data-learning-aids~="large"]
+  body
+  :is(.learning-home, #practice-root, .exercise-card, .ls-host)
+  :is(button, .lh-primary, .ls-choice small) {
+  font-size: max(17px, 1rem) !important;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-learning-aids~="contrast"]
+  body
+  :is(
+    #practice-prompt,
+    #practice-task-brief,
+    #practice-response,
+    #exercisePrompt,
+    #answerInput,
+    .ls-choice,
+    .ls-open,
+    .ls-tools,
+    .lh-hero-copy,
+    .lesson-stack,
+    .lesson-result,
+    .feedback
+  ) {
+  --learner-muted: #10232b;
+  --learner-ink: #081c28;
+  --learner-line: #19343f;
+  border-color: #19343f !important;
+  color: #081c28 !important;
+}
+html[data-learning-aids~="contrast"]
+  body
+  :is(
+    #practice-prompt,
+    #practice-response,
+    #exercisePrompt,
+    #answerInput,
+    .ls-choice:not(:has(:checked)),
+    .ls-open,
+    .ls-tools
+  ) {
+  background: #fff !important;
+}
+html[data-learning-aids~="contrast"]
+  body
+  :is(.ls-host, .learning-home, #practice-root, .exercise-card, .lesson-stack)
+  :is(button, textarea, summary, .lh-primary, .lh-metric, select) {
+  border: 2px solid #142b37 !important;
+}
+html[data-learning-aids~="contrast"]
+  body
+  #practice-root
+  .lesson-result
+  h3::before {
+  content: "◆ ";
+  font-weight: bold;
+}
+html[data-learning-aids~="contrast"]
+  body
+  #practice-root
+  [data-result="accepted"]
+  h3::before {
+  content: "✓ ";
+}
+html[data-learning-aids~="contrast"]
+  body
+  #practice-root
+  [data-result="unscored"]
+  h3::before {
+  content: "○ ";
+}
+html[data-learning-aids~="motor"]
+  body
+  :is(
+    #practice-root,
+    .learning-home,
+    .ls-host,
+    .settings-page,
+    .exercise-card,
+    .lesson-stack,
+    .studio-main
+  )
+  :is(button, a, select, summary, .ls-choice, .ls-time label):not([hidden]) {
+  min-height: 54px !important;
+  min-width: min(54px, 100%);
+  touch-action: manipulation;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-learning-aids~="motor"] body :focus-visible {
+  outline: 4px solid #164c98 !important;
+  outline-offset: 3px !important;
+  scroll-margin-block: 94px;
+}
+html[data-learning-aids~="motor"]
+  body
+  :is(#practice-root, .learning-home, .ls-host, .settings-page)
+  input:is([type="checkbox"], [type="radio"]) {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+html:is([data-learning-aids~="focus"], [data-learning-aids~="calm"])
+  body
+  :is(main, .learning-home, .ls-host, .exercise-card)
+  * {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html[data-learning-aids~="text"]
+  body
+  #practice-root
+  .task-panel
+  .practice-voice-note {
+  font-size: max(17px, 1rem);
+  border-inline-start: 3px solid #0c625a;
+  padding-inline-start: 10px;
+}

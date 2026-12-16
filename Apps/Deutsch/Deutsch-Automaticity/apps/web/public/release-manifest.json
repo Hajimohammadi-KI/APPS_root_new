@@ -1,10 +1,10 @@
 {
-  "publishedAt": "2026-12-16T11:49:08.497Z",
-  "version": "20.9.22",
-  "webRelease": "2026.12.16.4",
+  "publishedAt": "2026-12-16T12:54:09.412Z",
+  "version": "20.9.23",
+  "webRelease": "2026.12.16.5",
   "changes": [
-    "Von A1 bis C2 zwischen kurzen und vollständigen Anleitungen wechseln.",
-    "Sprechübungen im gleichen Modus fortsetzen. Reine Textübungen sind gekennzeichnet.",
-    "Persische Notizen getrennt von der deutschen Antwort speichern und nach einer Pause fortsetzen."
+    "15 Lernhilfen auf der Startseite oder in den Einstellungen frei kombinieren.",
+    "Mitlesen, in Teilen nachsprechen oder tippen und später am Entwurf weiterüben.",
+    "Pausenhinweise einstellen und einzelne Hilfen jederzeit ändern."
   ]
 }

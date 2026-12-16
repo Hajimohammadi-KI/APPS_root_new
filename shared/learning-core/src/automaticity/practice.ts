@@ -1,3 +1,4 @@
+import { practiceSupport } from "./practice-support";
 import {
   type AttemptEvent,
   type AssessmentEvent,
@@ -497,6 +498,9 @@ export async function mountPractice(
     !requestedTask && !requestedUnit && !notebookStart && !initialChoice?.task;
   let session: Session;
   let timer: ResponseTimer | null = null;
+  const learnerTools = practiceSupport(language, f, () => {
+    timer = null;
+  });
   let recording: StoredRecording | null = null;
   let recorder: MediaRecorder | null = null,
     stream: MediaStream | null = null,
@@ -719,7 +723,10 @@ export async function mountPractice(
       clearAudio();
       recording = restoredRecording;
       session = prepared.session;
-      timer = timingEnabled && !prepared.resumed ? new ResponseTimer() : null;
+      timer =
+        timingEnabled && !learnerTools.calm() && !prepared.resumed
+          ? new ResponseTimer()
+          : null;
       timer?.visibility(!document.hidden);
       saveSession();
       const url = new URL(location.href);
@@ -1978,6 +1985,7 @@ export async function mountPractice(
     return section;
   }
   function renderTask(): void {
+    learnerTools.clear();
     disposeWritingRevision?.();
     disposeWritingRevision = null;
     const activeTasks = activePracticeTasks(unit).filter(
@@ -2749,6 +2757,7 @@ export async function mountPractice(
         writeError(error);
       }
     });
+    let preferText: ((preferred: boolean) => void) | undefined;
     if (task.modality === "speaking") {
       const media = element("div", undefined, "recording");
       const audio = element("audio");
@@ -2785,6 +2794,7 @@ export async function mountPractice(
           recordingPending = true;
           recordButton.disabled = true;
           cancelRequest.hidden = false;
+          learnerTools.stopAudio();
           const request = new AbortController();
           microphoneRequest = request;
           try {
@@ -2941,6 +2951,25 @@ export async function mountPractice(
       voiceNote.lang = promptHeading.lang;
       voiceNote.dir = promptHeading.dir;
       form.append(media, voiceNote);
+      const speechLabel = label.textContent;
+      let textFirst = false;
+      // Preserve the draft, event listeners and recording when another tab edits preferences.
+      preferText = (preferred) => {
+        if (preferred === textFirst) return;
+        textFirst = preferred;
+        label.textContent = preferred
+          ? f(
+              "پاسخ متنی، بدون میکروفون هم می‌شود",
+              "Your answer (microphone optional)",
+              "Deine Antwort (Mikrofon freiwillig)",
+            )
+          : speechLabel;
+        if (preferred) {
+          answer.after(media, voiceNote);
+        } else {
+          form.prepend(media, voiceNote);
+        }
+      };
     }
     if (meaning) {
       const planLabel = element(
@@ -3255,6 +3284,21 @@ export async function mountPractice(
       );
       title.id = "lesson-result-title";
       outcome.append(title);
+      if (saved) {
+        const count = ledger().attempts.filter(
+          (row) => row.attempt.task.constructionId === unit.id,
+        ).length;
+        const progress = element(
+          "p",
+          f(
+            `در این مبحث ${count.toLocaleString("fa")} پاسخ ثبت کرده‌ای. هر وقت خواستی استراحت کن.`,
+            `Responses saved for this topic: ${count}. Take a break whenever you like.`,
+            `Gespeicherte Antworten zum Thema: ${count}. Mach jederzeit eine Pause.`,
+          ),
+        );
+        progress.dataset.encouragement = "";
+        outcome.append(progress);
+      }
       const followUp = nextLessonTask(unit, task, saved?.assessment?.verdict);
       const atEnd = task.stage === "transfer" || task.stage === "retain";
       if (followUp) {
@@ -3738,6 +3782,28 @@ export async function mountPractice(
         button(t("Next task", "Nächste Aufgabe"), () => fresh(next)),
       );
     // اول سؤال و پاسخ؛ راهنما، دفتر مسیر و گزینه‌ها پس از اقدام اصلی می‌آیند.
+    const situation = nextIndependentTask(unit, task.id, task.modality);
+    const aids = learnerTools.tools({
+      question: () => prompt.innerText.trim(),
+      spoken: task.modality === "speaking",
+      canSwitch: !!situation && !session.submittedId && editing,
+      situation: () => {
+        if (situation) void fresh(situation).catch(writeError);
+      },
+      canLeave: () => {
+        if (busy || recordingPending || recorder?.state === "recording")
+          return false;
+        try {
+          if (editing) saveSession();
+          return true;
+        } catch (error) {
+          writeError(error);
+          return false;
+        }
+      },
+      preferText,
+      focusAnswer: () => answer.focus(),
+    });
     prioritizePracticeResponse(taskPanel, [
       lessonTitle,
       introduction,
@@ -3746,6 +3812,7 @@ export async function mountPractice(
       prompt,
       ...(briefGuide ? [briefGuide] : []),
       ...(toggleText ? [toggleText] : []),
+      aids,
       ...(repairContext && !session.submittedId ? [repairContext] : []),
       reference,
       closeReference,

@@ -1,3 +1,4 @@
+import { watchLearnerOptions } from "./learner-options";
 import type { Language } from "./contracts";
 import { persianRouteGuide } from "./persian-route-guide";
 import {
@@ -11,6 +12,7 @@ function setup() {
   // Practice embeds its own task-aware guide in the bundled renderer.
   if (document.querySelector("[data-support-language-guide]")) return;
   const target: Language = document.documentElement.lang === "de" ? "de" : "en";
+  watchLearnerOptions(target);
   const declaredHost = document.getElementById("native-language-guide-host");
   const host = declaredHost ?? document.createElement("div");
   host.classList.add("native-language-guide-host");

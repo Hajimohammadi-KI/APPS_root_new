@@ -1,4 +1,5 @@
 "use client";
+import { LearningSupport } from "./learning-support";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   readSupportLanguage,
@@ -396,6 +397,7 @@ export function LearningHome({
         </div>
       </section>
 
+      <LearningSupport language={language} />
       {starting ? (
         <section
           className="lh-first-steps"

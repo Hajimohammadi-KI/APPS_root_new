@@ -1,10 +1,10 @@
 {
-  "publishedAt": "2026-12-16T11:49:08.492Z",
-  "version": "27.4.24",
-  "webRelease": "2026.12.16.4",
+  "publishedAt": "2026-12-16T12:54:09.401Z",
+  "version": "27.4.25",
+  "webRelease": "2026.12.16.5",
   "changes": [
-    "Choose concise or full instructions and practise at your own pace from A1 to C2.",
-    "Continue spoken exercises in the same mode after saving. Text-only practice is clearly labelled.",
-    "Teaching examples lead into practice without starting a delayed review."
+    "Choose any combination of 15 learning tools from Home or Settings.",
+    "Read, listen in small parts or practise by typing. Keep drafts when you take a break.",
+    "Set optional break reminders and change just one tool at a time."
   ]
 }

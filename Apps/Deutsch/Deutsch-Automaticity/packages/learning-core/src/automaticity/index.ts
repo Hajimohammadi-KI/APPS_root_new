@@ -16,6 +16,7 @@ export * from "./receptive-practice";
 export * from "./context-vocabulary";
 export * from "./persian-route-guide";
 export * from "./support-language";
+export * from "./learner-options";
 export * from "./app-usage-guide";
 export { notebookCopy } from "./notebook-practice";
 export {

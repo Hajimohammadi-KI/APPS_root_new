@@ -1,4 +1,5 @@
 "use client";
+import { LearningSupport } from "@/components/learning-support";
 
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import {
@@ -333,6 +334,7 @@ export function SettingsScreen() {
           direkt in der Web-App – ohne separates Einstellungsmodul.
         </p>
       </header>
+      <LearningSupport language="de" />
       <a href="#backup" className="learner-backup-link">
         <Download aria-hidden="true" />
         <span>

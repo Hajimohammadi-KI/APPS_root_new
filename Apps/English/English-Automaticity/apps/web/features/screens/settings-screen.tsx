@@ -1,4 +1,5 @@
 "use client";
+import { LearningSupport } from "@/components/learning-support";
 
 import * as React from "react";
 import {
@@ -347,6 +348,7 @@ export function SettingsScreen() {
         title="Settings"
       />
 
+      <LearningSupport language="en" />
       <a href="#backup" className="learner-backup-link">
         <Download aria-hidden="true" />
         <span>

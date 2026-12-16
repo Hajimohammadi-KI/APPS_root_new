@@ -7,6 +7,7 @@ const targets = [
 const files = {
   "discourse-review.tsx": "app/studio/source/discourse-review.tsx",
   "learning-home.css": "app/styles/pages/learning-home.css",
+  "learning-support.tsx": "components/learning-support.tsx",
   "learning-home.tsx": "components/learning-home.tsx",
   "learning-navigation.tsx": "components/learning-navigation.tsx",
   "navigation-config.ts": "components/navigation-config.ts",

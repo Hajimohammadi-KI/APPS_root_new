@@ -1,3 +1,4 @@
+import { SupportDisplay } from "@/components/learning-support";
 import { LearningRecoveryBoundary } from "@/features/components/learning-recovery-boundary";
 import type { Metadata, Viewport } from "next";
 import { AppStoreProvider } from "@/features/store/app-store";
@@ -64,6 +65,7 @@ export default function RootLayout({
         <LearningRecoveryBoundary>
           <AppStoreProvider>
             <StaffAccessProvider language="en">
+              <SupportDisplay language="en" />
               <StaffWorkspaceBar />
               <StandaloneLearningHeader />
               {children}

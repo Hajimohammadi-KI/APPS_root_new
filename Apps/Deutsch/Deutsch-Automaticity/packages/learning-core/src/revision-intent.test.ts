@@ -1330,3 +1330,357 @@ test("no sooner with a noun phrase as the subject of an event", () => {
     if (output) expect(result("en", output).correction, output).toBeNull();
   }
 });
+
+test("offer a formal request after insist, keeping an assertion and the draft intact", () => {
+  const draft = "She insisted that he goes there in person.";
+  for (const [s, p, correct] of [
+    [draft, "", "She insisted that he go there in person."],
+    [
+      draft,
+      "او اصرار کرد که او شخصاً به آنجا برود.",
+      "She insisted that he go there in person.",
+    ],
+    [
+      "The director insists that she signs the contract by noon.",
+      "",
+      "The director insists that she sign the contract by noon.",
+    ],
+    [
+      "We insisted that he attends the hearing.",
+      "ما اصرار کردیم که او در جلسه حاضر شود.",
+      "We insisted that he attend the hearing.",
+    ],
+    [
+      "They insist that she comes immediately.",
+      "",
+      "They insist that she come immediately.",
+    ],
+  ] as const) {
+    const r = result("en", s, p);
+    expect(r.correction, s).toBe(correct);
+    expect(r.response).toBe(s);
+    expect(r.verdict).toBe("not_assessed");
+    expect(r.points[0]?.kind).toBe("style");
+    expect(html(r)).toContain("اگر منظور درخواست است");
+    expect(html(r)).not.toContain("اشتباه شما");
+    expect(html(r)).not.toContain("تحلیل خطاها");
+    expect(r.points[0]?.explanation).toContain("واقعیت");
+    expect(result("en", correct, p).correction).toBeNull();
+  }
+  for (const [text, plan] of [
+    [draft, "او تأکید کرد که او شخصاً به آنجا می‌رود."],
+    [draft, "او ادعا داشت که او هر بار شخصاً به آنجا می‌رود."],
+    ["He insists that she goes there in person every Tuesday.", ""],
+    ["She insisted that he should go there in person.", ""],
+    ["He insisted that she works there.", ""],
+    ["We insist that he goes there regularly.", ""],
+    ["I insist that he goes on holiday there every year.", ""],
+    ["They insisted that he does not go there in person.", ""],
+    ["She insisted that he goes there in person and checks the address.", ""],
+    ['"She insisted that he goes there in person."', ""],
+  ] as const)
+    expect(result("en", text, plan).correction, text).toBeNull();
+  for (const supplied of [
+    { openWriting: false },
+    { openWriting: true, source: "human" as const },
+    { openWriting: true, source: "ai" as const },
+  ]) {
+    expect(
+      make({
+        language: "en",
+        response: draft,
+        verdict: "not_assessed",
+        ...supplied,
+      }).correction,
+    ).toBeNull();
+  }
+  for (const supportLanguage of ["en", "de"] as const) {
+    const report = make({
+      language: "en",
+      response: draft,
+      supportLanguage,
+      verdict: "not_assessed",
+      openWriting: true,
+    });
+    expect(report.correction).toBe("She insisted that he go there in person.");
+    expect(html(report)).not.toContain('data-correction-kind="error"');
+  }
+});
+test("repair an accidental space inside a sentence-initial linking adverb only in context", () => {
+  for (const [s, fragment, joined] of [
+    [
+      "The argument is coherent. Nevertheles s, the claim remains unproven.",
+      "Nevertheles s",
+      "Nevertheless",
+    ],
+    [
+      "We checked twice. Never theless, the two totals differed.",
+      "Never theless",
+      "Nevertheless",
+    ],
+    [
+      "Further more, the schedule is unrealistic.",
+      "Further more",
+      "Furthermore",
+    ],
+    [
+      "The samples differed. Conseque  ntly, we repeated the trial.",
+      "Conseque  ntly",
+      "Consequently",
+    ],
+    [
+      "The road was busy. Neverthe less, we arrived on time.",
+      "Neverthe less",
+      "Nevertheless",
+    ],
+  ] as const) {
+    const r = result("en", s),
+      good = s.replace(fragment, joined);
+    expect(r.correction, s).toBe(good);
+    expect(r.response).toBe(s);
+    expect(r.verdict).toBe("not_assessed");
+    expect(r.points[0]?.original).toBe(fragment);
+    expect(r.points[0]?.corrected).toBe(joined);
+    expect(r.points[0]?.explanation).toContain("فاصله");
+    expect(result("en", good).correction).toBeNull();
+  }
+  for (const text of [
+    "You need to look further. More evidence is required.",
+    "Move further, please.",
+    "We met Never Theless, a painter.",
+    "The label says Nevertheles s, in blue.",
+    "Nevertheles s is the label.",
+    "Mean while, as a verb, is rare.",
+    'He wrote "Nevertheles s, we tried."',
+    "More over, please.",
+    "There fore, we waited.",
+    "Nevertheles\ns, we left.",
+  ])
+    expect(result("en", text).correction, text).toBeNull();
+});
+
+test("language-specific clause markers keep the English verb falls distinct from German falls", () => {
+  for (const [language, fa, bad, good, kind] of [
+    [
+      "en",
+      "فقط اگر هزینه کاهش پیدا کند، پیشنهاد را می‌پذیریم.",
+      "We'll accept the proposal if the cost falls.",
+      "We'll accept the proposal only if the cost falls.",
+      "condition",
+    ],
+    [
+      "en",
+      "فقط اگر قیمت کاهش یابد، سفارش می‌دهم.",
+      "If the price falls, I will place an order.",
+      "I will place an order only if the price falls.",
+      "condition",
+    ],
+    [
+      "de",
+      "اگر باران ببارد، سفر را لغو نمی‌کنیم.",
+      "Falls es regnet, sagen wir die Reise ab.",
+      "Falls es regnet, sagen wir die Reise nicht ab.",
+      "polarity",
+    ],
+    [
+      "en",
+      "پیش از اینکه فیلم شروع شود، تلفن را خاموش کردم.",
+      "I turned off my phone after the film began.",
+      "I turned my phone off before the film started.",
+      "time",
+    ],
+    [
+      "de",
+      "پیش از اینکه فیلم شروع شود، تلفن را خاموش کردم.",
+      "Nachdem der Film begonnen hatte, schaltete ich mein Handy aus.",
+      "Der Film begann, nachdem ich mein Handy ausgeschaltet hatte.",
+      "time",
+    ],
+  ] as const) {
+    expect(result(language, bad, fa).meaningIssues?.[0]?.kind, bad).toBe(kind);
+    expect(result(language, good, fa).meaningIssues, good).toBeUndefined();
+  }
+});
+test("German article agreement accepts modifiers but does not rewrite a location or another noun", () => {
+  for (const [s, good] of [
+    [
+      "Ich brauche eine Buch für die Schule.",
+      "Ich brauche ein Buch für die Schule.",
+    ],
+    [
+      "Ich brauche eine Fahrrad für den Weg zur Schule.",
+      "Ich brauche ein Fahrrad für den Weg zur Schule.",
+    ],
+    [
+      "Ich kaufe eine Geschenk für meine Mutter.",
+      "Ich kaufe ein Geschenk für meine Mutter.",
+    ],
+    ["Ich möchte eine Fahrradkarte für die Fahrt.", ""],
+    ["Sie braucht eine Schule für die Kinder.", ""],
+    ["Ich brauche ein Buch für den Urlaub.", ""],
+  ] as const) {
+    expect(result("de", s).correction, s).toBe(good || null);
+    if (good) expect(result("de", good).correction, good).toBeNull();
+  }
+});
+test("German temporal adjuncts retain their position relative to the verb and object", () => {
+  for (const [s, good] of [
+    [
+      "Am Montag wir fahren nach Dresden.",
+      "Am Montag fahren wir nach Dresden.",
+    ],
+    ["Morgen wir fahren ans Meer.", "Morgen fahren wir ans Meer."],
+    [
+      "Ich hoffe, dass er hat morgen Zeit.",
+      "Ich hoffe, dass er morgen Zeit hat.",
+    ],
+    [
+      "Sie glaubt, dass er hat heute genug Zeit.",
+      "Sie glaubt, dass er heute genug Zeit hat.",
+    ],
+    ["Ich hoffe, dass er morgen Zeit hat.", ""],
+    ["Ich hoffe, dass sie morgen Zeit haben.", ""],
+    ["Am Montag fahren wir nach Köln.", ""],
+  ] as const) {
+    expect(result("de", s).correction, s).toBe(good || null);
+    if (good) expect(result("de", good).correction, good).toBeNull();
+  }
+});
+test("German auf with a masculine singular relative pronoun and a governed accusative", () => {
+  for (const [s, good] of [
+    [
+      "Der Bericht, auf dem sich die Studie bezieht, wurde zurückgezogen.",
+      "Der Bericht, auf den sich die Studie bezieht, wurde zurückgezogen.",
+    ],
+    [
+      "Der Entwurf, auf dem sich die Analyse stützt, ist umstritten.",
+      "Der Entwurf, auf den sich die Analyse stützt, ist umstritten.",
+    ],
+    ["Der Stuhl, auf dem sich die Katze ausruht, ist blau.", ""],
+    ["Der Bericht, auf dem die Studie beruht, ist noch geheim.", ""],
+    ["Der Bericht, auf den sich die Studie bezieht, fehlt.", ""],
+  ] as const) {
+    expect(result("de", s).correction, s).toBe(good || null);
+    if (good) expect(result("de", good).correction, good).toBeNull();
+  }
+});
+
+test("formal requests use the full base form and separate Persian reporting verbs from assertions", () => {
+  for (const [draft, plan, expected] of [
+    [
+      "The coach insists that she finishes the race in person.",
+      "",
+      "The coach insists that she finish the race in person.",
+    ],
+    [
+      "He insists that she comes to the office.",
+      "او اصرار می‌کند که او به اداره بیاید.",
+      "He insists that she come to the office.",
+    ],
+    [
+      "He insists that she comes in person.",
+      "او اصرار می‌کند که او همیشه حضوری می‌آید.",
+      "",
+    ],
+    [
+      "She insists that he goes there in person.",
+      "او اصرار داشت که او شخصاً می رود.",
+      "",
+    ],
+    [
+      "She insists that he goes there in person.",
+      "او می‌گوید که او برای خرید حضوری به آنجا می‌رود.",
+      "",
+    ],
+    [
+      "They insisted that he submits the report in person.",
+      "آنها اصرار داشتند که او گزارش را تحویل ندهد.",
+      "",
+    ],
+  ] as const)
+    expect(result("en", draft, plan).correction, draft).toBe(expected || null);
+});
+
+test("distinguish travelling to a destination from going to plus an infinitive", () => {
+  const p = "من امروز به موزه نمی‌روم.";
+  expect(
+    result("en", "I am going to the museum today.", p).meaningIssues?.[0]?.kind,
+  ).toBe("polarity");
+  expect(
+    result("en", "I'm not going to the museum today.", p).meaningIssues,
+  ).toBeUndefined();
+  expect(
+    result(
+      "en",
+      "I'm going to my office today.",
+      "من امروز به اداره‌ام نمی‌روم.",
+    ).meaningIssues?.[0]?.kind,
+  ).toBe("polarity");
+  for (const s of [
+    "I am going to park the car.",
+    "I am going to bank the cheque.",
+    "I am going to paint today.",
+    "I am going to visit the museum today.",
+    "I'm going to call a taxi.",
+  ])
+    expect(result("en", s, p).meaningIssues, s).toBeUndefined();
+});
+test("read a document as the condition for a hypothetical outcome", () => {
+  for (const [language, p, bad, good] of [
+    [
+      "en",
+      "اگر گزارش را پیش از جلسه خوانده بودم، اشتباه را پیدا می‌کردم.",
+      "If I read the report before the meeting, I will find the mistake.",
+      "Had I read the report before the meeting, I would have found the mistake.",
+    ],
+    [
+      "de",
+      "اگر گزارش را پیش از جلسه خوانده بودم، اشتباه را پیدا می‌کردم.",
+      "Wenn ich den Bericht vor der Sitzung lese, werde ich den Fehler finden.",
+      "Hätte ich den Bericht vor der Sitzung gelesen, hätte ich den Fehler gefunden.",
+    ],
+    [
+      "en",
+      "اگر نامه را خوانده بودی، زودتر می‌آمدی.",
+      "If you read the letter, you will come earlier.",
+      "If you had read the letter, you would have come sooner.",
+    ],
+    [
+      "de",
+      "اگر نامه را خوانده بودی، زودتر می‌آمدی.",
+      "Wenn du den Brief liest, wirst du früher kommen.",
+      "Wenn du den Brief gelesen hättest, wärst du früher gekommen.",
+    ],
+  ] as const) {
+    expect(result(language, bad, p).meaningIssues?.[0]?.kind, bad).toBe(
+      "hypothesis",
+    );
+    expect(result(language, good, p).meaningIssues, good).toBeUndefined();
+  }
+  expect(
+    result("en", "I attended the reading.", "من گزارش را نخواندم.")
+      .meaningIssues,
+  ).toBeUndefined();
+  expect(
+    result("de", "Ich habe den Brief gelesen.", "من آواز نخواندم.")
+      .meaningIssues,
+  ).toBeUndefined();
+});
+test("omit the comma after an initial trotz adjunct, keep the one before a relative clause", () => {
+  for (const [s, good] of [
+    [
+      "Trotz des Zeitdrucks, arbeiteten wir sorgfältig.",
+      "Trotz des Zeitdrucks arbeiteten wir sorgfältig.",
+    ],
+    [
+      "Trotz der Hitze, arbeitete ich weiter.",
+      "Trotz der Hitze arbeitete ich weiter.",
+    ],
+    [
+      "Trotz des Zeitdrucks, der auf uns lastete, arbeiteten wir sorgfältig.",
+      "",
+    ],
+    ["Trotz des Lärms arbeiteten wir konzentriert.", ""],
+  ] as const)
+    expect(result("de", s).correction, s).toBe(good || null);
+});

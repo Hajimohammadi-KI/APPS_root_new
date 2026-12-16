@@ -48,6 +48,7 @@ export interface CorrectionFeedback {
   readonly nextExercise: string;
   readonly example?: string;
   readonly offlineModel?: boolean;
+  readonly requestAlternative?: boolean;
   readonly meaningIssues?: readonly MeaningIssue[];
   readonly meaningQuestion?: string;
   readonly source: "ai" | "human" | "bounded" | "reference" | "unavailable";
@@ -203,6 +204,7 @@ export function buildCorrectionFeedback(
           spelling?.correction ?? input.response,
           input.language,
           supportLanguage,
+          input.intendedMeaningFa,
         )
       : null;
   const correction = local
@@ -392,6 +394,9 @@ export function buildCorrectionFeedback(
     intendedMeaningFa: text(input.intendedMeaningFa) || null,
     feedback: text(input.feedback, 4000),
     ...(local?.model ? { offlineModel: true } : {}),
+    ...(local && "requestAlternative" in local && local.requestAlternative
+      ? { requestAlternative: true }
+      : {}),
     ...meaning,
     points,
     ...(local?.example && local.example !== correction
@@ -485,8 +490,13 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
   const tr = (fa: string, en: string, de: string) =>
     support === "fa" ? fa : support === "en" ? en : de;
   const compare = report.points.some((point) => point.kind === "comparison");
-  const title =
-    report.source === "bounded"
+  const title = report.requestAlternative
+    ? tr(
+        "اگر منظور درخواست است",
+        "If this is a demand",
+        "Wenn eine Forderung gemeint ist",
+      )
+    : report.source === "bounded"
       ? tr("پیشنهاد بازنویسی", "Suggested revision", "Änderungsvorschlag")
       : compare
         ? german
@@ -541,21 +551,30 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
     : report.source === "ai" || report.source === "bounded"
       ? block("p", labels[report.source], "correction-source")
       : "";
-  const analysis = compare
-    ? tr(
-        "تفاوت با نمونه",
-        "Comparison with the reference",
-        "Vergleich mit der Vorlage",
-      )
-    : labels.errors;
-  const headers = compare
+  const analysis = report.requestAlternative
+    ? tr("تفاوت دو معنی", "Two possible meanings", "Zwei mögliche Bedeutungen")
+    : compare
+      ? tr(
+          "تفاوت با نمونه",
+          "Comparison with the reference",
+          "Vergleich mit der Vorlage",
+        )
+      : labels.errors;
+  const headers = report.requestAlternative
     ? [
         labels.category,
         tr("متن تو", "Your wording", "Dein Text"),
-        tr("متن نمونه", "Reference", "Vorlage"),
+        tr("برای درخواست", "For a demand", "Für eine Forderung"),
         labels.why,
       ]
-    : [labels.category, labels.original, labels.corrected, labels.why];
+    : compare
+      ? [
+          labels.category,
+          tr("متن تو", "Your wording", "Dein Text"),
+          tr("متن نمونه", "Reference", "Vorlage"),
+          labels.why,
+        ]
+      : [labels.category, labels.original, labels.corrected, labels.why];
   function cell(pos: number, content: string, lang: string = support) {
     const tag = pos ? "td" : "th";
     return `<${tag}${pos ? "" : ' scope="row"'} ${attrs(lang)}><span class="correction-cell-label" ${attrs(support)} aria-hidden="true">${escape(headers[pos]!)}</span>${content}</${tag}>`;

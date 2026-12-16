@@ -326,6 +326,53 @@ try {
           "data-correction-verdict",
           "not_assessed",
         );
+      } else {
+        const input = page.locator("#answerInput");
+        const plan = page.locator("#intentInput");
+        const action = "She insisted that he goes there in person.";
+        await plan.fill("او اصرار کرد که او شخصاً به آنجا برود.");
+        await input.fill(action);
+        await page.locator("#checkBtn").click();
+        await expect(result.locator(".correction-sentence")).toHaveText(
+          "She insisted that he go there in person.",
+        );
+        await expect(result.locator(".correction-sentence")).toHaveCSS(
+          "direction",
+          "ltr",
+        );
+        await expect(result).toContainText("اگر منظور درخواست است");
+        await expect(
+          result.locator('[data-correction-kind="style"]'),
+        ).toHaveCount(1);
+        await expect(
+          result.locator('[data-correction-kind="error"]'),
+        ).toHaveCount(0);
+        await expect(result).toHaveAttribute(
+          "data-correction-verdict",
+          "not_assessed",
+        );
+        await expect(input).toHaveValue(action);
+        await plan.fill("او تأکید کرد که او شخصاً به آنجا می‌رود.");
+        await page.locator("#checkBtn").click();
+        await expect(result.locator(".correction-sentence")).toHaveCount(0);
+        await expect(result).not.toContainText("اگر منظور درخواست است");
+        await expect(input).toHaveValue(action);
+        const split =
+          "The argument is coherent. Nevertheles s, the claim remains unproven.";
+        await plan.fill(
+          "استدلال منسجم است. با این حال ادعا هنوز ثابت نشده است.",
+        );
+        await input.fill(split);
+        await page.locator("#checkBtn").click();
+        await expect(result.locator(".correction-sentence")).toHaveText(
+          "The argument is coherent. Nevertheless, the claim remains unproven.",
+        );
+        await expect(result).toContainText("فاصله");
+        await expect(result).toHaveAttribute(
+          "data-correction-verdict",
+          "not_assessed",
+        );
+        await expect(input).toHaveValue(split);
       }
       assert.deepEqual(errors, []);
       assert.deepEqual(calls, []);

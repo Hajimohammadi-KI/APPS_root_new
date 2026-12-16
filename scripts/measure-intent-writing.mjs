@@ -1940,6 +1940,490 @@ const challengeGrammar = {
     ],
   ],
 };
+// .13 first evaluation. Keep the correct alternatives and the original failures.
+// The labels describe the exercise, not a validated language assessment.
+const trialContrasts = [
+  [
+    [
+      "من چهار بلیت دارم.",
+      "quantity",
+      "I've got five tickets.",
+      "I have four tickets.",
+      "Ich habe fünf Fahrkarten.",
+      "Ich habe vier Fahrkarten.",
+    ],
+    [
+      "ما امروز در کتابخانه کار نمی‌کنیم.",
+      "polarity",
+      "We work at the library today.",
+      "Today we are not working at the library.",
+      "Wir arbeiten heute in der Bibliothek.",
+      "Heute arbeiten wir nicht in der Bibliothek.",
+    ],
+    [
+      "من چراغ را خاموش می‌کنم.",
+      "action",
+      "I switch the lamp on.",
+      "I turn off the light.",
+      "Ich schalte die Lampe ein.",
+      "Ich schalte das Licht aus.",
+    ],
+  ],
+  [
+    [
+      "بعد از ناهار به خواهرم زنگ زدم.",
+      "time",
+      "I called my sister before lunch.",
+      "I phoned my sister after lunch.",
+      "Ich habe meine Schwester vor dem Mittagessen angerufen.",
+      "Nach dem Mittagessen rief ich meine Schwester an.",
+    ],
+    [
+      "سارا دیروز برای ما کار کرد.",
+      "date",
+      "Sara is working for us today.",
+      "Sara worked for us yesterday.",
+      "Sara arbeitet heute für uns.",
+      "Gestern hat Sara für uns gearbeitet.",
+    ],
+    [
+      "ما دیشب اخبار را تماشا نکردیم.",
+      "polarity",
+      "Last night we watched the news.",
+      "We didn't watch the news last night.",
+      "Wir haben gestern Abend die Nachrichten gesehen.",
+      "Gestern Abend haben wir die Nachrichten nicht gesehen.",
+    ],
+  ],
+  [
+    [
+      "اگر باران ببارد، گردش را لغو نمی‌کنیم.",
+      "polarity",
+      "If it rains, we will cancel the outing.",
+      "We won't cancel our outing if it rains.",
+      "Wenn es regnet, sagen wir den Ausflug ab.",
+      "Wir sagen den Ausflug nicht ab, wenn es regnet.",
+    ],
+    [
+      "پیش از اینکه فیلم شروع شود، تلفن را خاموش کردم.",
+      "time",
+      "I turned off my phone after the film began.",
+      "I turned my phone off before the film started.",
+      "Nachdem der Film begonnen hatte, schaltete ich mein Handy aus.",
+      "Der Film begann, nachdem ich mein Handy ausgeschaltet hatte.",
+    ],
+    [
+      "برای این پروژه دست‌کم پنج روز لازم داریم.",
+      "bound",
+      "We need at most five days for this project.",
+      "We need at least five days for this project.",
+      "Für dieses Projekt brauchen wir höchstens fünf Tage.",
+      "Für das Projekt brauchen wir mindestens fünf Tage.",
+    ],
+  ],
+  [
+    [
+      "فقط اگر هزینه کاهش پیدا کند، پیشنهاد را می‌پذیریم.",
+      "condition",
+      "We'll accept the proposal if the cost falls.",
+      "Only if the cost falls will we accept the proposal.",
+      "Wir nehmen das Angebot an, wenn die Kosten sinken.",
+      "Wir nehmen das Angebot nur an, wenn die Kosten sinken.",
+    ],
+    [
+      "اگر پرواز لغو شود، بعید است به موقع برسیم.",
+      "certainty",
+      "If the flight is cancelled, we are certain to arrive on time.",
+      "If the flight is cancelled, we are unlikely to arrive on time.",
+      "Wenn der Flug ausfällt, kommen wir mit Sicherheit pünktlich an.",
+      "Wenn der Flug ausfällt, ist es unwahrscheinlich, dass wir pünktlich ankommen.",
+    ],
+    [
+      "اگرچه وقت کمی داشتیم، مدارک را بررسی کردیم.",
+      "polarity",
+      "Although we had little time, we did not review the documents.",
+      "We reviewed the documents even though we had little time.",
+      "Obwohl wir wenig Zeit hatten, haben wir die Unterlagen nicht geprüft.",
+      "Wir prüften die Unterlagen, obwohl wir wenig Zeit hatten.",
+    ],
+  ],
+  [
+    [
+      "اگر قرارداد را به موقع فرستاده بودیم، فرصت را از دست نمی‌دادیم.",
+      "polarity",
+      "Had we sent the contract in time, we would have lost the opportunity.",
+      "We would not have missed the opportunity if we had sent the contract in time.",
+      "Hätten wir den Vertrag rechtzeitig geschickt, hätten wir die Gelegenheit verpasst.",
+      "Wir hätten die Gelegenheit nicht verpasst, wenn wir den Vertrag rechtzeitig geschickt hätten.",
+    ],
+    [
+      "بعید است که یک مصاحبه به تنهایی برای تصمیم‌گیری کافی باشد.",
+      "certainty",
+      "One interview alone is guaranteed to be sufficient for a decision.",
+      "A single interview is unlikely to suffice for a decision.",
+      "Ein einziges Gespräch reicht mit Sicherheit für eine Entscheidung aus.",
+      "Ein einziges Gespräch dürfte für eine Entscheidung kaum ausreichen.",
+    ],
+    [
+      "فقط برخی از مهمانان فکر می‌کردند که سخنرانی مفید بوده است.",
+      "quantifier",
+      "All the guests thought the talk had been useful.",
+      "Only some of the guests considered the talk useful.",
+      "Alle Gäste fanden den Vortrag hilfreich.",
+      "Nur einige Gäste hielten den Vortrag für hilfreich.",
+    ],
+  ],
+  [
+    [
+      "این تغییر لزوماً ثابت نمی‌کند که شیوهٔ جدید منصفانه‌تر است.",
+      "certainty",
+      "This change clearly proves that the new procedure is fairer.",
+      "This change does not necessarily prove that the new procedure is fairer.",
+      "Diese Änderung beweist eindeutig, dass das neue Verfahren gerechter ist.",
+      "Diese Änderung beweist nicht unbedingt, dass das neue Verfahren fairer ist.",
+    ],
+    [
+      "اگر پژوهشگران گزارش را قبل از انتشار بررسی کرده بودند، خطا را پیدا می‌کردند.",
+      "hypothesis",
+      "If the researchers review the report before publication, they will find the error.",
+      "Had the researchers reviewed the report before publication, they would have found the error.",
+      "Wenn die Forschenden den Bericht vor der Veröffentlichung prüfen, werden sie den Fehler finden.",
+      "Hätten die Forschenden den Bericht vor der Veröffentlichung geprüft, hätten sie den Fehler gefunden.",
+    ],
+    [
+      "هیچ‌یک از داوران نگفتند که نتیجه قابل اعتماد است.",
+      "quantifier",
+      "All the reviewers said the result was reliable.",
+      "None of the reviewers said the result was reliable.",
+      "Alle Gutachter sagten, das Ergebnis sei verlässlich.",
+      "Keiner der Gutachter sagte, das Ergebnis sei zuverlässig.",
+    ],
+  ],
+];
+const trialGrammar = {
+  en: [
+    [
+      "My friend have a new camera.|have|has",
+      "I want a apple for lunch.|a apple|an apple",
+      "He can reads a short story.|reads|read",
+    ],
+    [
+      "They arrived in Thursday morning.|in Thursday|on Thursday",
+      "She might calls us after lunch.|calls|call",
+      "We discussed about our tickets.|discussed about|discussed",
+    ],
+    [
+      "They explained me the procedure.|me the procedure|the procedure to me",
+      "He suggested me to study at home.|me to|that I",
+      "Despite of the traffic, we arrived on time.|Despite of|Despite",
+    ],
+    [
+      "She insisted that he submits the application in person.|submits|submit",
+      "The teacher insists that she signs the form by Friday.|signs|sign",
+      "The outcome depends of their response.|depends of|depends on",
+    ],
+    [
+      "Not until then they understood the significance of the results.|they understood|did they understand",
+      "The estimate was conservative. Neverth eless, we requested a review.|Neverth eless|Nevertheless",
+      "Seldom they observe such a marked contrast.|they observe|do they observe",
+    ],
+    [
+      "No sooner had the hearing begun when the chair requested a recess.|when|than",
+      "The underlying assumption was weak. Consequent ly, the inference remained tentative.|Consequent ly|Consequently",
+      "The proposal takes into account for the long-term implications of the decision.|account for|account",
+    ],
+  ],
+  de: [
+    [
+      "Ich brauche eine Buch für die Schule.|eine Buch|ein Buch",
+      "Ich brauche eine Fahrrad für den Weg zur Schule.|eine Fahrrad|ein Fahrrad",
+      "Ich sein jetzt in Hamburg.|sein|bin",
+    ],
+    [
+      "Am Montag wir fahren nach Dresden.|wir fahren|fahren wir",
+      "Sie wohnt seit sieben Jahre in Mainz.|Jahre|Jahren",
+      "Heute wir schreiben eine Karte.|wir schreiben|schreiben wir",
+    ],
+    [
+      "Wir haben vergessen den Herd auszuschalten.|vergessen|vergessen,",
+      "Weil es regnet, wir bleiben im Café.|wir bleiben|bleiben wir",
+      "Ich hoffe, dass er hat morgen Zeit.|hat morgen Zeit|morgen Zeit hat",
+    ],
+    [
+      "Sie hatte vergessen die Rechnung zu überweisen.|vergessen|vergessen,",
+      "Der Anwalt widersprach die Aussage.|die Aussage|der Aussage",
+      "Trotz des Regens, blieben wir auf der Terrasse.|Regens,|Regens",
+    ],
+    [
+      "Je länger wir darüber sprachen, desto wir erkannten mehr.|wir erkannten mehr|mehr erkannten wir",
+      "Hätten wir den Vertrag gelesen, wir hätten früher reagiert.|wir hätten|hätten wir",
+      "Die Zeugin widersprach die Interpretation.|die Interpretation|der Interpretation",
+    ],
+    [
+      "Die Annahmen, auf denen sich der Bericht stützt, sind umstritten.|auf denen|auf die",
+      "Wäre sie früher eingeladen worden, sie hätte an der Verhandlung teilgenommen.|sie hätte|hätte sie",
+      "Der Bericht, auf dem sich die Studie bezieht, wurde zurückgezogen.|auf dem|auf den",
+    ],
+  ],
+};
+// Independently written final check for .13, two meaning pairs and two
+// writing pairs per level in each language. Report the first run separately.
+const checkContrasts = [
+  [
+    [
+      "او سه فرزند دارد.",
+      "quantity",
+      "She has four children.",
+      "She has three children.",
+      "Sie hat vier Kinder.",
+      "Sie hat drei Kinder.",
+    ],
+    [
+      "من امروز به موزه نمی‌روم.",
+      "polarity",
+      "I am going to the museum today.",
+      "I'm not going to the museum today.",
+      "Ich gehe heute ins Museum.",
+      "Heute gehe ich nicht ins Museum.",
+    ],
+  ],
+  [
+    [
+      "بعد از صبحانه به پدرم تلفن کردم.",
+      "time",
+      "I phoned my father before breakfast.",
+      "I called my father after breakfast.",
+      "Ich rief meinen Vater vor dem Frühstück an.",
+      "Nach dem Frühstück habe ich meinen Vater angerufen.",
+    ],
+    [
+      "ما دیروز در خانه سریال تماشا نکردیم.",
+      "polarity",
+      "Yesterday we watched a series at home.",
+      "Yesterday we didn't watch a series at home.",
+      "Wir haben gestern zu Hause eine Serie gesehen.",
+      "Wir haben gestern zu Hause keine Serie gesehen.",
+    ],
+  ],
+  [
+    [
+      "برای آماده کردن این نمایش حداقل دو هفته لازم داریم.",
+      "bound",
+      "We need at most two weeks to prepare this show.",
+      "To prepare the show we need at least two weeks.",
+      "Wir brauchen höchstens zwei Wochen, um diese Aufführung vorzubereiten.",
+      "Wir brauchen mindestens zwei Wochen, um diese Aufführung vorzubereiten.",
+    ],
+    [
+      "قبل از اینکه نمایش شروع شود، تلفن همراهم را خاموش کردم.",
+      "time",
+      "I switched my phone off after the performance began.",
+      "The performance started after I turned off my phone.",
+      "Ich habe mein Handy ausgeschaltet, nachdem die Vorstellung begonnen hatte.",
+      "Bevor die Vorstellung begann, schaltete ich mein Handy aus.",
+    ],
+  ],
+  [
+    [
+      "فقط اگر قیمت پایین بیاید، سفارش را تأیید می‌کنیم.",
+      "condition",
+      "We'll confirm the order if the price falls.",
+      "We'll confirm the order only if the price falls.",
+      "Wir bestätigen die Bestellung, wenn der Preis sinkt.",
+      "Wir bestätigen die Bestellung nur, wenn der Preis sinkt.",
+    ],
+    [
+      "با اینکه فرصت کافی داشتند، قرارداد را بررسی نکردند.",
+      "polarity",
+      "Although they had enough time, they reviewed the contract.",
+      "They didn't review the contract although they had enough time.",
+      "Obwohl sie genug Zeit hatten, haben sie den Vertrag geprüft.",
+      "Sie haben den Vertrag nicht geprüft, obwohl sie genug Zeit hatten.",
+    ],
+  ],
+  [
+    [
+      "اگر گزارش را پیش از جلسه خوانده بودم، اشتباه را پیدا می‌کردم.",
+      "hypothesis",
+      "If I read the report before the meeting, I will find the mistake.",
+      "Had I read the report before the meeting, I would have found the mistake.",
+      "Wenn ich den Bericht vor der Sitzung lese, werde ich den Fehler finden.",
+      "Hätte ich den Bericht vor der Sitzung gelesen, hätte ich den Fehler gefunden.",
+    ],
+    [
+      "فقط بعضی از ساکنان فکر می‌کردند که ساخت پل ضروری است.",
+      "quantifier",
+      "All the residents thought it was essential to build the bridge.",
+      "Only some residents considered the bridge necessary.",
+      "Alle Anwohner hielten den Bau der Brücke für notwendig.",
+      "Nur einige Anwohner meinten, der Bau der Brücke sei notwendig.",
+    ],
+  ],
+  [
+    [
+      "بعید است که یک تغییر کوچک به تنهایی اختلاف میان دو گروه را از بین ببرد.",
+      "certainty",
+      "A minor change alone is certain to eliminate the discrepancy between the two groups.",
+      "A minor change alone is unlikely to eliminate the gap between the two groups.",
+      "Eine kleine Änderung allein wird den Unterschied zwischen den beiden Gruppen mit Sicherheit beseitigen.",
+      "Es ist unwahrscheinlich, dass eine kleine Änderung allein den Unterschied zwischen den beiden Gruppen beseitigt.",
+    ],
+    [
+      "این تفاوت لزوماً نشان نمی‌دهد که یکی از دو روش از دیگری بهتر است.",
+      "certainty",
+      "This difference clearly shows that one of the methods is superior to the other.",
+      "This difference doesn't necessarily mean one method is better than the other.",
+      "Dieser Unterschied zeigt eindeutig, dass eine Methode der anderen überlegen ist.",
+      "Der Unterschied bedeutet nicht zwangsläufig, dass eine Methode besser ist als die andere.",
+    ],
+  ],
+];
+const checkGrammar = {
+  en: [
+    [
+      "My brother have a small garden.|have|has",
+      "I want a orange for my sister.|a orange|an orange",
+    ],
+    [
+      "We arrived in Friday evening.|in Friday|on Friday",
+      "He can brings the chairs tomorrow.|brings|bring",
+    ],
+    [
+      "He explained me the reason.|me the reason|the reason to me",
+      "We discussed about the changes after lunch.|discussed about|discussed",
+    ],
+    [
+      "They insisted that she sends the signed copy immediately.|sends|send",
+      "The judge insisted that he appears in person at the hearing.|appears|appear",
+    ],
+    [
+      "Seldom we see such careful analysis in an initial report.|we see|do we see",
+      "The costs had doubled. Neverthe less, the board decided to proceed.|Neverthe less|Nevertheless",
+    ],
+    [
+      "No sooner had the debate ended when the chair called for a second vote.|when|than",
+      "The authors acknowledged the limitations. Furtherm ore, they published the raw data.|Furtherm ore|Furthermore",
+    ],
+  ],
+  de: [
+    [
+      "Ich kaufe eine Heft für die Schule.|eine Heft|ein Heft",
+      "Ich möchte eine Geschenk für meinen Vater.|eine Geschenk|ein Geschenk",
+    ],
+    [
+      "Heute wir fahren mit dem Bus.|wir fahren|fahren wir",
+      "Wir wohnen seit neun Jahre in München.|Jahre|Jahren",
+    ],
+    [
+      "Ich glaube, dass sie hat heute Zeit.|hat heute Zeit|heute Zeit hat",
+      "Er hat vergessen die Tasche mitzunehmen.|vergessen|vergessen,",
+    ],
+    [
+      "Die Vertreterin widersprach die Empfehlung.|die Empfehlung|der Empfehlung",
+      "Trotz des Zeitdrucks, arbeiteten wir sorgfältig.|Zeitdrucks,|Zeitdrucks",
+    ],
+    [
+      "Der Plan, auf dem sich der Vorschlag bezieht, wurde verworfen.|auf dem|auf den",
+      "Je länger wir darüber diskutierten, desto wir verstanden weniger.|wir verstanden weniger|weniger verstanden wir",
+    ],
+    [
+      "Die Quellen, auf denen sich der Artikel stützt, fehlen im Verzeichnis.|auf denen|auf die",
+      "Hätte er die Folgen berücksichtigt, er hätte dem Vorschlag widersprochen.|er hätte|hätte er",
+    ],
+  ],
+};
+// Written after freezing the .13 corrections. One additional meaning pair
+// and one writing pair per language and level, separate from the two reruns.
+const validationContrasts = [
+  [
+    [
+      "امروز به پارک نمی‌روم.",
+      "polarity",
+      "I'm going to the park today.",
+      "Today I'm not going to the park.",
+      "Heute gehe ich in den Park.",
+      "Ich gehe heute nicht in den Park.",
+    ],
+  ],
+  [
+    [
+      "پدرم بعد از شام کار می‌کند.",
+      "time",
+      "My father works before dinner.",
+      "My dad works after dinner.",
+      "Mein Vater arbeitet vor dem Abendessen.",
+      "Nach dem Abendessen arbeitet mein Vater.",
+    ],
+  ],
+  [
+    [
+      "پس از اینکه جلسه شروع شد، تلفن همراه را روشن کردم.",
+      "time",
+      "I switched on my phone before the meeting started.",
+      "After the meeting started, I turned on my phone.",
+      "Bevor die Besprechung begann, schaltete ich mein Handy ein.",
+      "Ich habe mein Handy eingeschaltet, nachdem die Besprechung begonnen hatte.",
+    ],
+  ],
+  [
+    [
+      "فقط اگر هزینهٔ اجاره کاهش پیدا کند، اینجا می‌مانیم.",
+      "condition",
+      "We'll stay here if the rent falls.",
+      "We will stay here only if the rent falls.",
+      "Wir bleiben hier, wenn die Miete sinkt.",
+      "Nur wenn die Miete sinkt, bleiben wir hier.",
+    ],
+  ],
+  [
+    [
+      "اگر قرارداد را پیش از سفر خوانده بودی، زودتر تصمیم می‌گرفتی.",
+      "hypothesis",
+      "If you read the contract before the trip, you will decide sooner.",
+      "If you had read the contract before the trip, you would have made up your mind sooner.",
+      "Wenn du den Vertrag vor der Reise liest, wirst du dich früher entscheiden.",
+      "Hättest du den Vertrag vor der Reise gelesen, hättest du dich früher entschieden.",
+    ],
+  ],
+  [
+    [
+      "این نتیجه لزوماً ثابت نمی‌کند که علت اصلی نابرابری از بین رفته است.",
+      "certainty",
+      "This finding clearly proves that the underlying cause of inequality has disappeared.",
+      "This finding does not necessarily prove that the underlying cause of inequality has disappeared.",
+      "Dieses Ergebnis beweist eindeutig, dass die eigentliche Ursache der Ungleichheit verschwunden ist.",
+      "Dieses Ergebnis beweist nicht zwingend, dass die Hauptursache der Ungleichheit beseitigt ist.",
+    ],
+  ],
+];
+const validationGrammar = {
+  en: [
+    ["My brother have two bicycles.|have|has"],
+    ["They arrived in Wednesday evening.|in Wednesday|on Wednesday"],
+    ["She explained us the decision.|us the decision|the decision to us"],
+    ["The manager insists that he brings the receipt in person.|brings|bring"],
+    [
+      "The committee insisted that she finishes the review by noon.|finishes|finish",
+    ],
+    [
+      "The analysis was thorough. Nevertheles s, the conclusions warrant further scrutiny.|Nevertheles s|Nevertheless",
+    ],
+  ],
+  de: [
+    ["Ich kaufe eine Ticket für das Konzert.|eine Ticket|ein Ticket"],
+    ["Am Wochenende wir fahren nach Aachen.|wir fahren|fahren wir"],
+    [
+      "Ich denke, dass er hat morgen genug Zeit.|hat morgen genug Zeit|morgen genug Zeit hat",
+    ],
+    ["Trotz der Kälte, arbeiteten sie im Freien.|Kälte,|Kälte"],
+    [
+      "Der Vorschlag, auf dem sich der Ausschuss bezieht, wird noch diskutiert.|auf dem|auf den",
+    ],
+    [
+      "Die Belege, auf denen sich der Antrag stützt, wurden inzwischen veröffentlicht.|auf denen|auf die",
+    ],
+  ],
+};
 const rounds = [
   [developmentContrasts, developmentGrammar],
   [secondContrasts, secondGrammar],
@@ -1949,6 +2433,9 @@ const rounds = [
   [releaseContrasts, releaseGrammar],
   [finalContrasts, finalGrammar],
   [challengeContrasts, challengeGrammar],
+  [trialContrasts, trialGrammar],
+  [checkContrasts, checkGrammar],
+  [validationContrasts, validationGrammar],
 ];
 const round = [
   "--development",
@@ -1958,6 +2445,9 @@ const round = [
   "--round-five",
   "--round-six",
   "--round-seven",
+  "--round-eight",
+  "--round-nine",
+  "--round-ten",
 ].findIndex((arg) => process.argv.includes(arg));
 const [contrasts, grammar] = rounds[round === -1 ? rounds.length - 1 : round];
 const bundle =

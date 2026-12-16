@@ -18,7 +18,7 @@ function deviceEvent(on: boolean): EventRow {
   return [
     on ? "switchOn" : "switchOff",
     new RegExp(
-      `(?:^| )(?:تلویزیون|چراغ|رایانه|کامپیوتر|لامپ|رادیو|گوشی|لپ تاپ)(?: [^ ،]{1,14}){0,4} ${fa} (?:ن?کرد|ن?کن|ن?می کن|بکن)`,
+      `(?:^| )(?:تلویزیون|چراغ|رایانه|کامپیوتر|لامپ|رادیو|گوشی|تلفن|موبایل|لپ تاپ)(?: [^ ،]{1,14}){0,4} ${fa} (?:ن?کرد|ن?کن|ن?می کن|بکن)`,
       "u",
     ),
     new RegExp(
@@ -26,7 +26,7 @@ function deviceEvent(on: boolean): EventRow {
       "iu",
     ),
     new RegExp(
-      String.raw`^(?=[^,;]*\b(?:fernseher|computer|laptop|licht|radio|bildschirm|lampe|handy|monitor)\b)[^,;]*\b(?:${de}(?:geschaltet|schalt\w*)|schalt\w*\b[^,;]{0,80}\b${de})\b`,
+      String.raw`^(?=[^,;]*\b(?:fernseher|computer|laptop|licht|radio|bildschirm|lampe|handy|telefon|monitor)\b)[^,;]*\b(?:${de}(?:geschaltet|schalt\w*)|schalt\w*\b[^,;]{0,80}\b${de})\b`,
       "iu",
     ),
   ];
@@ -70,7 +70,8 @@ const events: EventRow[] = [
   [
     "go",
     /(?:^| )(?:ن?می )?(?:روم|روی|رود|رویم|روید|روند|ن?رفت\S*|برو\S*|نرو\S*)(?:$|[ .،])/,
-    /\b(?:go|went|gone|goes|going(?! to \w+))\b/iu,
+    // "Going to read" expresses a plan. A concrete destination is motion.
+    /\b(?:go|went|gone|goes|going(?! to \w+)|going to (?:school|hospital|university|(?:the|a|an|my|our|your|his|her|their) (?:museum|office|school|library|park|cinema|theater|theatre|supermarket|restaurant|airport|station|hospital|beach|university|gym|bank|hotel)))\b/iu,
     /\b(?:geh(?:e|t|en|st)?|ging\w*|gegangen|fahr\w*|fähr\w*|fuhr\w*|gefahren)\b/iu,
   ],
   [
@@ -97,6 +98,14 @@ const events: EventRow[] = [
     /کار (?:ن?می |ن?کرد|کن|بکن)|مشغول به کار/,
     /(?<!\b(?:my|his|her|your|our|the|their|its|at) )\bwork(?:s|ed|ing)?\b/iu,
     /\b(?:arbeit(?:e|est|et|en)|gearbeitet)\b/iu,
+  ],
+  [
+    "read",
+    // Pair a reading verb with written material. Persian خواندن can also
+    // mean singing, and an English reading can just be a noun.
+    /(?:^| )(?:گزارش|نامه|کتاب|پیام|مقاله|متن|مجله|روزنامه|قرارداد|سند|داستان|یادداشت|ایمیل|پرونده)(?: [^ ،]{1,14}){0,6} (?:ن?خواند|ن?می خوان|بخوان|نخوان)/u,
+    /\bread(?:s|ing)? (?:the |a |an |this |that |my |your |his |her |our |their )?(?:reports?|letters?|books?|messages?|articles?|texts?|magazines?|newspapers?|contracts?|documents?|story|stories|notes?|emails?|files?)\b/iu,
+    /^(?=[^,;]*\b(?:bericht(?:e|en)?|brief(?:e|en)?|buch|bücher|nachricht(?:en)?|artikel|text(?:e)?|zeitschrift|zeitung|vertrag|dokument(?:e)?|geschichte|notiz|e-mail|datei)\b)[^,;]*\b(?:lese|lesen|liest|lest|las|lasen|gelesen)\b/iu,
   ],
   [
     "study",
@@ -294,7 +303,10 @@ export function splitFrame(text: string, lang: Language | "fa"): Paired | null {
   const fa = lang === "fa";
   const marker = fa
     ? /(?:^| )((?:فقط |تنها )?اگر|در صورتی که|(?:قبل|پیش|پس|بعد) از این ?که|با این که|با اینکه|هرچند|اگرچه|با وجود اینکه|از آنجا که|زیرا|چون|به دلیل اینکه)(?= )/u
-    : /\b(before|after|bevor|nachdem|only if|if|unless|although|even though|because|nur wenn|wenn|falls|obwohl|weil)\b/iu;
+    : lang === "en"
+      ? // In English, "falls" can be the verb in a clause such as "if the cost falls".
+        /\b(before|after|only if|if|unless|although|even though|because)\b/iu
+      : /\b(bevor|nachdem|nur wenn|wenn|falls|obwohl|weil)\b/iu;
   const inverted =
     !fa &&
     !marker.test(text) &&

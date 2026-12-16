@@ -1,3 +1,4 @@
+import { normalizePlan } from "./intent-frames";
 import { writingIssues } from "./writing-rules";
 import { predictLocalEdits } from "./local-writing";
 import { revisionIssues } from "./revision-patterns";
@@ -94,10 +95,79 @@ const examples: Readonly<Record<string, string>> = {
   DE_PAST_CONDITION: "Wären wir früher gekommen, hätten wir mehr Zeit gehabt.",
 };
 
+// An assertion and a request can have the same opening. Only offer the
+// mandative reading as an option, and never replace evidence of a habit.
+function formalRequest(
+  response: string,
+  intent: string,
+  support: "en" | "de" | "fa",
+) {
+  const match =
+    /^(?:I|We|You|He|She|They|[A-Z][a-z]+|The (?:judge|director|teacher|manager|chair|board|committee|doctor|coach|client)) insist(?:ed|s)? that (?:he|she|[A-Z][a-z]+|the (?:director|manager|applicant|witness|student|patient|author|client)) (goes|comes|arrives|leaves|attends|signs|sends|submits|returns|pays|brings|reports|delivers|appears|speaks|finishes|apologi[sz]es|visits|calls|completes|stays|writes|checks)\b([^.!?;,\n\r]{0,112})[.!]?$/du.exec(
+      response,
+    );
+  if (!match) return null;
+  const tail = match[2]!;
+  if (
+    /\b(?:every\w*|each|always|usually|regularly|often|sometimes|normally|daily|weekly|monthly|annually|already|still|actually|indeed|really|fact|habit|on \w+days|and|or|but|that|if|when|who|not|never)\b/iu.test(
+      tail,
+    )
+  )
+    return null;
+  const plan = normalizePlan(intent);
+  if (plan) {
+    // «اصرار می‌کند» is the reporting clause, not evidence that the action is habitual.
+    const action = plan.replace(/^.{1,95}? که /u, "");
+    if (
+      !/(?:اصرار|درخواست|خواست|ملزم|الزام|دستور|باید)/u.test(plan) ||
+      /ادعا|واقعیت|عادت|همیشه|هر (?:روز|هفته|ماه|سال|بار)|(?:^| )ن?می (?:رود|آید|دهد|کند|شود|فرستد|ماند|گوید|نویسد|گیرد|رسد|برد|پردازد|آورد)|نباید|نرود|نیاید|نکند/u.test(
+        action,
+      ) ||
+      !/(?:^| )(?:باید|برود|بیاید|کند|شود|بفرستد|برسد|بدهد|بگوید|بماند|بگیرد|بپردازد|بیاورد|بنویسد|برگردد)(?=[.،!؟ ]|$)/u.test(
+        action,
+      )
+    )
+      return null;
+  } else if (
+    !/\b(?:in person|immediately|right away|at once|without delay|as soon as possible|by (?:noon|midnight|tomorrow|[a-z]+day|\d{1,2}))\b/iu.test(
+      tail,
+    )
+  )
+    return null;
+  const original = match[1]!,
+    corrected = original.slice(0, /(?:oes|ishes)$/u.test(original) ? -2 : -1);
+  const [start, end] = match.indices![1]!;
+  const explanation = {
+    fa: "اگر کسی انجام کاری را درخواست می‌کند، در انگلیسی رسمی می‌توانی بعد از فاعل از شکل پایهٔ فعل استفاده کنی. اگر او بر یک واقعیت یا عادت تأکید دارد، شکل خبری را نگه دار.",
+    en: "For a demand, formal English can use the base verb after the subject. If the speaker is asserting a fact or a habit, keep the indicative.",
+    de: "Bei einer Forderung kannst du im formellen Englisch die Grundform verwenden. Wenn jemand eine Tatsache oder Gewohnheit betont, behalte den Indikativ bei.",
+  }[support];
+  return {
+    correction: response.slice(0, start) + corrected + response.slice(end),
+    points: [
+      {
+        original,
+        corrected,
+        category: {
+          fa: "درخواست یا گزارش",
+          en: "Demand or assertion",
+          de: "Forderung oder Aussage",
+        }[support],
+        explanation,
+        kind: "style" as const,
+      },
+    ],
+    example: "The teacher insisted that he be on time.",
+    requestAlternative: true,
+    model: false,
+  };
+}
+
 export function freeWritingHints(
   response: string,
   language: "en" | "de",
   support: "fa" | "en" | "de",
+  intendedMeaningFa = "",
 ) {
   // Do not edit quoted examples, links, identifiers, mixed scripts or a
   // truncated draft. The practice task alone is never a reference answer.
@@ -113,7 +183,13 @@ export function freeWritingHints(
   const predicted = predictLocalEdits(response, language, support);
   const draft = predicted?.correction ?? response;
   const rules = ruleHints(draft, language, support);
-  if (!predicted) return rules;
+  if (!predicted)
+    return (
+      rules ??
+      (language === "en"
+        ? formalRequest(response, intendedMeaningFa, support)
+        : null)
+    );
   // Don't mix conflicting or cascading changes into a proposed sentence.
   if (
     !rules &&

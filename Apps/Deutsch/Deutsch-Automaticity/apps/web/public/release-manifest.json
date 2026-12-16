@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-16T20:46:21.121Z",
-  "version": "20.9.30",
-  "webRelease": "2026.12.16.12",
+  "publishedAt": "2026-12-16T22:25:59.773Z",
+  "version": "20.9.31",
+  "webRelease": "2026.12.16.13",
   "changes": [
-    "Zeitfolge, verneinte Handlungen und Wahrscheinlichkeiten offline mit der persischen Schreibidee abgleichen.",
-    "Hinweise zu mehrdeutigen Pronomen und Kommas bei erweiterten Infinitivgruppen erhalten. Antwort und Bewertung bleiben erhalten."
+    "Artikel vor Ergänzungen, Verbstellung und Relativpronomen in freien Texten überprüfen.",
+    "Zeitangaben und Bedingungen mit der persischen Schreibidee vergleichen."
   ]
 }

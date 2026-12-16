@@ -7,7 +7,30 @@ type Rule = readonly [
   string,
   (s: string, match: RegExpExecArray) => string,
 ];
+// A comma and the beginning of a sentence constrain joins to discourse
+// markers. Avoid pairs like "more over", "mean while" and "there fore".
+const joinedAdverbs = new Set([
+  "Nevertheless",
+  "Furthermore",
+  "Consequently",
+  "Additionally",
+  "Unfortunately",
+  "Nonetheless",
+  "Conversely",
+  "Accordingly",
+  "Similarly",
+  "Ultimately",
+]);
 const en: Rule[] = [
+  [
+    /^([A-Z][a-z]{2,13}[ \t]+[a-z]{1,12})(?=,[ \t]+\p{L})/du,
+    "linkerSpace",
+    "Write this linking adverb as one word. Keep the comma after it.",
+    (token) => {
+      const word = token.replace(/[ \t]+/u, "");
+      return joinedAdverbs.has(word) ? word : token;
+    },
+  ],
   [
     /^(?:He|She|They|We|I|You) (?:often |sometimes |already |have |has |had |will |can )?((?:discuss|discussed|discusses) about)(?= (?:the|my|your|his|her|our|their|this|that|these|those) \p{L})/du,
     "discuss",
@@ -155,13 +178,13 @@ const de: Rule[] = [
     () => "der",
   ],
   [
-    /^(?:Morgen|Heute|Übermorgen|Danach|Später|Nächste Woche|Am Montag|Am Wochenende) (wir (?:reisen|bleiben|kommen|fliegen|besuchen|starten|treffen|schreiben|arbeiten|lernen|spielen))(?= |$)/du,
+    /^(?:Morgen|Heute|Übermorgen|Danach|Später|Nächste Woche|Am Montag|Am Wochenende) (wir (?:reisen|bleiben|kommen|fliegen|fahren|besuchen|starten|treffen|schreiben|arbeiten|lernen|spielen))(?= |$)/du,
     "fronted",
     "Nach der Zeitangabe steht das finite Verb vor dem Subjekt.",
     (s) => s.slice(4) + " wir",
   ],
   [
-    /^(?:Ich kaufe|Er kauft|Sie kauft|Wir kaufen|Ich nehme|Ich möchte|Ich brauche|Er braucht|Sie braucht) (eine)(?= (?:Buch|Brot|Brötchen|Handy|Fahrrad|Ticket|Heft|Auto|Glas|Geschenk|Hemd|Kleid|Bild|Wörterbuch|Haus|Zimmer)$)/du,
+    /^(?:Ich kaufe|Er kauft|Sie kauft|Wir kaufen|Ich nehme|Ich möchte|Ich brauche|Er braucht|Sie braucht) (eine)(?= (?:Buch|Brot|Brötchen|Handy|Fahrrad|Ticket|Heft|Auto|Glas|Geschenk|Hemd|Kleid|Bild|Wörterbuch|Haus|Zimmer)(?: für (?:den|die|das|einen?|eine|mein(?:e|en)?|dein(?:e|en)?|sein(?:e|en)?|ihr(?:e|en)?) [A-ZÄÖÜ][a-zäöüß]+(?: (?:zur|zum|nach) [A-ZÄÖÜ][a-zäöüß]+)?)?$)/du,
     "neuter",
     "Bei einem sächlichen Nomen im Akkusativ steht hier ein.",
     () => "ein",
@@ -173,10 +196,16 @@ const de: Rule[] = [
     () => "einen",
   ],
   [
-    /\bdass (?:er|sie|es) (hat (?:viel|wenig|genug|keine|mehr|weniger) (?:Zeit|Geld|Geduld|Erfahrung|Arbeit|Glück|Angst|Interesse|Mut))$/du,
+    /\bdass (?:er|sie|es) (hat (?:(?:heute|morgen|übermorgen|jetzt|später) (?:(?:viel|wenig|genug|keine|mehr|weniger) )?Zeit|(?:viel|wenig|genug|keine|mehr|weniger) (?:Zeit|Geld|Geduld|Erfahrung|Arbeit|Glück|Angst|Interesse|Mut)))$/du,
     "hat",
     "Im dass-Satz steht das finite Verb am Ende.",
     (s) => s.slice(4) + " hat",
+  ],
+  [
+    /^Der [A-ZÄÖÜ][a-zäöüß]+, auf (dem)(?= sich (?:der|die|das) [A-ZÄÖÜ][a-zäöüß]+ (?:stützt|bezieht|verlässt), (?:ist|war|bleibt|fehlt|hat|wurde|wird)\b)/du,
+    "relativeMasculine",
+    "Bei diesem Verb mit auf steht das maskuline Relativpronomen im Akkusativ.",
+    () => "den",
   ],
   [
     /^Die [A-ZÄÖÜ][a-zäöüß]+, auf (denen)(?= sich (?:der|die|das) [A-ZÄÖÜ][a-zäöüß]+ (?:stützt|bezieht|verlässt), (?:sind|waren|bleiben|fehlen|haben|wurden|werden)\b)/du,
@@ -237,7 +266,7 @@ const de: Rule[] = [
     () => "auf",
   ],
   [
-    /^Trotz (?:des|der) ([A-ZÄÖÜ][a-zäöüß]+,)(?= (?:blieben|gingen|fuhren|kamen|waren|haben|sind|ging|kam|bleibt|blieb) (?:wir|sie|ich|er|es)\b)/du,
+    /^Trotz (?:des|der) ([A-ZÄÖÜ][a-zäöüß]+,)(?= (?:blieben|gingen|fuhren|kamen|waren|haben|sind|ging|kam|bleibt|blieb|arbeite|arbeiten|arbeitet|arbeitete|arbeiteten) (?:wir|sie|ich|er|es)\b)/du,
     "comma",
     "Nach dieser einleitenden Präpositionalgruppe steht kein Komma.",
     (s) => s.slice(0, -1),
@@ -250,6 +279,8 @@ const de: Rule[] = [
   ],
 ];
 const fa: Record<string, string> = {
+  linkerSpace:
+    "فاصلهٔ میان دو بخش این واژهٔ ربط را بردار. ویرگول پس از آن را نگه دار.",
   discuss:
     "موضوع گفت‌وگو را مستقیم بعد از فعل discuss بیاور. اینجا به about نیاز نیست.",
   widersprechen:
@@ -266,6 +297,8 @@ const fa: Record<string, string> = {
     "برای بیان رخ دادن فوری اتفاق دوم بعد از no sooner از than استفاده کن.",
   order: "اینجا اسم مذکر مفعول مستقیم است. برای یک مورد از einen استفاده کن.",
   hat: "در این بند وابسته، شکل صرف‌شدهٔ فعل به انتهای بند می‌رود.",
+  relativeMasculine:
+    "در این کاربرد، فعل با auf مفعول آکوزاتیو می‌گیرد. برای اسم مذکر مفرد، ضمیر موصولی den است.",
   relative:
     "در این ساختار، حرف اضافهٔ auf با آکوزاتیو می‌آید. ضمیر موصولی جمع در این حالت die است.",
   between:

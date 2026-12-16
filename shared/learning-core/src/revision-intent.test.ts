@@ -968,6 +968,12 @@ test("ambiguous pronouns, group negation and double negation ask a short questio
       "مریم",
     ],
     ["en", "همهٔ کارمندان نیامدند.", "Not all the employees came.", "هیچ‌کس"],
+    ["en", "همه نیامدند.", "Nobody came.", "هیچ‌کس"],
+    ["en", "همه نیامدند.", "None of them came.", "هیچ‌کس"],
+    ["de", "همه نیامدند.", "Niemand kam.", "هیچ‌کس"],
+    ["de", "همه نیامدند.", "Keiner ist gekommen.", "هیچ‌کس"],
+    ["en", "همه نیامدند.", "Not everyone came.", "هیچ‌کس"],
+    ["de", "همه نیامدند.", "Nicht alle kamen.", "هیچ‌کس"],
     [
       "de",
       "همه در جلسه شرکت نکردند.",
@@ -1258,4 +1264,69 @@ test("align a separable on/off event with a second event even if both clauses ar
     ["de", "چراغ را خاموش کردم.", "Ich schaltete den ersten Gang ein."],
   ] as const)
     expect(result(lang, s, p).meaningIssues, s).toBeUndefined();
+});
+test("a phone can be a device, while phone as a verb still means to call", () => {
+  for (const [p, bad, good, kind] of [
+    [
+      "بعد از اینکه جلسه شروع شد، گوشی را خاموش کردم.",
+      "Before the meeting started, I turned off my phone.",
+      "I switched my phone off after the meeting began.",
+      "time",
+    ],
+    [
+      "پیش از اینکه فیلم شروع شود، گوشی را روشن کردم.",
+      "I switched the phone on after the movie began.",
+      "The film started after I turned on my phone.",
+      "time",
+    ],
+    [
+      "گوشی را خاموش کردم.",
+      "I turned on the phone.",
+      "I switched my phone off.",
+      "action",
+    ],
+    [
+      "به مریم زنگ نزدم.",
+      "I phoned Maryam.",
+      "I did not phone Maryam.",
+      "polarity",
+    ],
+  ] as const) {
+    expect(result("en", bad, p).meaningIssues?.[0]?.kind, bad).toBe(kind);
+    expect(result("en", good, p).meaningIssues, good).toBeUndefined();
+  }
+  for (const s of [
+    "I bought a phone.",
+    "I used my phone.",
+    "I need a telephone.",
+  ])
+    expect(
+      result("en", s, "به مریم زنگ نزدم.").meaningIssues,
+      s,
+    ).toBeUndefined();
+});
+test("no sooner with a noun phrase as the subject of an event", () => {
+  for (const [input, output] of [
+    [
+      "No sooner had the review begun when a new objection emerged.",
+      "No sooner had the review begun than a new objection emerged.",
+    ],
+    [
+      "No sooner had the meeting ended when the lights went out.",
+      "No sooner had the meeting ended than the lights went out.",
+    ],
+    [
+      "No sooner had a concert started when it began to rain.",
+      "No sooner had a concert started than it began to rain.",
+    ],
+    ["The review had barely begun when the chair spoke.", ""],
+    ["They asked when the concert had started.", ""],
+    [
+      "No sooner had we decided when the review should begin than the schedule changed.",
+      "",
+    ],
+  ] as const) {
+    expect(result("en", input).correction, input).toBe(output || null);
+    if (output) expect(result("en", output).correction, output).toBeNull();
+  }
 });

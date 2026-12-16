@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-16T20:30:33.031Z",
-  "version": "27.4.31",
-  "webRelease": "2026.12.16.11",
+  "publishedAt": "2026-12-16T20:46:21.110Z",
+  "version": "27.4.32",
+  "webRelease": "2026.12.16.12",
   "changes": [
+    "Distinguish switching off a phone from making a call, and check no sooner with event subjects.",
     "Review sequences of events, negated actions and the difference between unlikely and certain offline.",
     "Ask who a pronoun refers to or how many people are meant when a sentence has more than one reading. Your wording and score are preserved."
   ]

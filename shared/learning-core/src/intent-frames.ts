@@ -107,7 +107,8 @@ const events: EventRow[] = [
   [
     "call",
     /تماس|زنگ (?:بزن|نزن|ن?زد|می|نمی)/,
-    /\b(?:phon|call(?![^,]{0,40}\boff\b)|rang|ring)/iu,
+    // A possessed device ("my phone") is not a second action in this clause.
+    /\b(?:(?<!\b(?:a|the|my|his|her|your|our|their|this|that|mobile|cell) )phon(?:e[sd]?|ing)\b|call(?![^,]{0,40}\boff\b)|rang|ring)/iu,
     /\b(?:(?:an|ange|zurück|zurückge)?ruf|(?:an|zurück)?rief|telefonier)/iu,
   ],
   ["pay", /پرداخ|پرداز/, /\b(?:pay|pays|paid|paying)\b/iu, /zahl/iu],
@@ -246,8 +247,10 @@ function polarity(s: string, script: Language | "fa") {
     );
     return n && n.length > 1 ? null : !!n;
   }
+  // Leave negative pronouns to the group-quantity check. For instance,
+  // 'Nobody came' does not describe a positive event.
   if (
-    /\b(?:not (?:only|just|until|necessarily|unlikely|impossible|without|fail)|no more than|no less than|no later|no sooner|not all|anything but|hardly|barely|seldom|rarely|neither|without|kein problem|nicht (?:nur|erst|alle|unbedingt|ohne)|weder|kaum|selten|ohne)\b/iu.test(
+    /\b(?:not (?:only|just|until|necessarily|unlikely|impossible|without|fail)|no more than|no less than|no later|no sooner|not all|nobody|none|niemand|anything but|hardly|barely|seldom|rarely|neither|without|kein problem|nicht (?:nur|erst|alle|unbedingt|ohne)|weder|kaum|selten|ohne)\b/iu.test(
       s,
     )
   )

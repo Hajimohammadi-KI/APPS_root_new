@@ -1203,6 +1203,39 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
             : []),
         ];
     const languageFeedback = answerLanguageFeedback(answer, acceptedAnswers);
+    // A short, ambiguous draft can still get a local clarification. Keep the
+    // length requirement and return before evaluation or completion.
+    if (
+      open &&
+      learnerIntentFa &&
+      countWords(answer) < 4 &&
+      (!languageFeedback ||
+        (languageFeedback.status === "language_uncertain" &&
+          /^(?:(?:niemand|keiner|keine) (?:kam|ging|blieb|fehlte|sprach|antwortete|erschien|half|gewann|verlor)(?: (?:heute|gestern|damals|mit))?|nicht alle (?:kamen|gingen|blieben|fehlten|sprachen|antworteten|erschienen|halfen))[.!]?$/iu.test(
+            answer,
+          )))
+    ) {
+      const minimum = Math.max(1, metadata?.minimumSentences || 1);
+      const preview = window.AutomaticityText.buildCorrectionFeedback({
+        language: "de",
+        supportLanguage: "fa",
+        response: answer,
+        intendedMeaningFa: learnerIntentFa,
+        openWriting: true,
+        verdict: "not_assessed",
+        feedback:
+          countSentences(answer) < minimum
+            ? copy.incomplete(minimum)
+            : copy.tooShort,
+      });
+      if (preview.meaningQuestion) {
+        drafts.markAssisted();
+        feedback.className = "feedback show";
+        feedback.innerHTML =
+          window.AutomaticityText.renderCorrectionFeedback(preview);
+        return;
+      }
+    }
     if (languageFeedback) {
       feedback.className =
         languageFeedback.status === "language_uncertain"

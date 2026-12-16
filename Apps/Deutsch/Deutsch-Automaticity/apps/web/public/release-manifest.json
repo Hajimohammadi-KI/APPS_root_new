@@ -1,7 +1,7 @@
 {
-  "publishedAt": "2026-12-16T20:30:33.043Z",
-  "version": "20.9.29",
-  "webRelease": "2026.12.16.11",
+  "publishedAt": "2026-12-16T20:46:21.121Z",
+  "version": "20.9.30",
+  "webRelease": "2026.12.16.12",
   "changes": [
     "Zeitfolge, verneinte Handlungen und Wahrscheinlichkeiten offline mit der persischen Schreibidee abgleichen.",
     "Hinweise zu mehrdeutigen Pronomen und Kommas bei erweiterten Infinitivgruppen erhalten. Antwort und Bewertung bleiben erhalten."

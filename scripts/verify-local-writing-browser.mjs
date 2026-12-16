@@ -298,6 +298,19 @@ try {
         "not_assessed",
       );
       await expect(page.locator("#answerInput")).toHaveValue(ambiguous);
+      const negative = j ? "Niemand kam." : "Nobody came.";
+      await page.locator("#intentInput").fill("همه نیامدند.");
+      await page.locator("#answerInput").fill(negative);
+      await page.locator("#checkBtn").click();
+      await expect(
+        result.locator("[data-meaning-clarification]"),
+      ).toContainText("هیچ‌کس");
+      await expect(result.locator("[data-meaning-kind]")).toHaveCount(0);
+      await expect(result).toHaveAttribute(
+        "data-correction-verdict",
+        "not_assessed",
+      );
+      await expect(page.locator("#answerInput")).toHaveValue(negative);
       if (j) {
         const draft = "Ich habe vergessen das Licht zu löschen.";
         await page

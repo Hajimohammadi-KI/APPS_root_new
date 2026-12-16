@@ -1802,6 +1802,144 @@ const finalGrammar = {
     ],
   ],
 };
+// Separate cross-level challenge first measured on .11 after the previous
+// two suites. Keep the two missed English cases in the full denominator.
+const challengeContrasts = [
+  [
+    [
+      "من رادیو را روشن می‌کنم.",
+      "action",
+      "I turn off the radio.",
+      "I switch the radio on.",
+      "Ich schalte das Radio aus.",
+      "Ich schalte das Radio ein.",
+    ],
+    [
+      "من دو پسر دارم.",
+      "quantity",
+      "I've got three sons.",
+      "I have two sons.",
+      "Ich habe drei Söhne.",
+      "Ich habe zwei Söhne.",
+    ],
+  ],
+  [
+    [
+      "من قبل از شام کار می‌کنم.",
+      "time",
+      "I work after dinner.",
+      "Before dinner I work.",
+      "Ich arbeite nach dem Abendessen.",
+      "Vor dem Abendessen arbeite ich.",
+    ],
+    [
+      "ما دیروز فیلم تماشا نکردیم.",
+      "polarity",
+      "We watched a movie yesterday.",
+      "Yesterday we didn't watch a movie.",
+      "Wir haben gestern einen Film gesehen.",
+      "Gestern haben wir keinen Film gesehen.",
+    ],
+  ],
+  [
+    [
+      "بعد از اینکه جلسه شروع شد، گوشی را خاموش کردم.",
+      "time",
+      "Before the meeting started, I turned off my phone.",
+      "I switched my phone off after the meeting began.",
+      "Bevor die Sitzung begann, schaltete ich mein Handy aus.",
+      "Nach dem Beginn der Sitzung schaltete ich mein Handy aus.",
+    ],
+    [
+      "اگر باران ببارد، به پارک نمی‌رویم.",
+      "polarity",
+      "If it rains, we'll go to the park.",
+      "We're not going to the park if it rains.",
+      "Wenn es regnet, gehen wir in den Park.",
+      "Wir gehen nicht in den Park, wenn es regnet.",
+    ],
+  ],
+  [
+    [
+      "بعید است که همهٔ مسافران تا ظهر برسند.",
+      "certainty",
+      "All the passengers are certain to arrive by noon.",
+      "It is unlikely that all the passengers will arrive by noon.",
+      "Alle Fahrgäste kommen mit Sicherheit bis zwölf Uhr an.",
+      "Es ist unwahrscheinlich, dass alle Reisenden bis Mittag ankommen.",
+    ],
+    [
+      "قبل از اینکه کنسرت شروع شود، رادیو را روشن کردم.",
+      "time",
+      "I turned the radio on after the concert began.",
+      "The concert started after I turned on the radio.",
+      "Nachdem das Konzert begonnen hatte, schaltete ich das Radio ein.",
+      "Das Konzert begann, nachdem ich das Radio eingeschaltet hatte.",
+    ],
+  ],
+  [
+    [
+      "اگر اسناد را ذخیره کرده بودم، اطلاعات را از دست نمی‌دادم.",
+      "polarity",
+      "Had I saved the documents, I would have lost the data.",
+      "I would not have lost the data had I saved those documents.",
+      "Hätte ich die Dokumente gespeichert, hätte ich die Daten verloren.",
+      "Ich hätte die Daten nicht verloren, wenn ich die Dokumente gespeichert hätte.",
+    ],
+    [
+      "فقط اگر هر دو طرف موافقت کنند، جلسه را به تعویق می‌اندازیم.",
+      "condition",
+      "We will postpone the meeting if both parties agree.",
+      "Only if both parties agree will we postpone the meeting.",
+      "Wir verschieben das Treffen, wenn beide Seiten zustimmen.",
+      "Nur wenn beide Seiten zustimmen, verschieben wir das Treffen.",
+    ],
+  ],
+  [
+    [
+      "این همبستگی لزوماً ثابت نمی‌کند که درآمد بیشتر علت رضایت است.",
+      "certainty",
+      "This correlation clearly proves that a higher income causes satisfaction.",
+      "This correlation does not necessarily prove that higher income causes satisfaction.",
+      "Diese Korrelation beweist eindeutig, dass ein höheres Einkommen Zufriedenheit verursacht.",
+      "Diese Korrelation beweist nicht zwangsläufig, dass ein höheres Einkommen zu Zufriedenheit führt.",
+    ],
+    [
+      "فقط بعضی از اعضای هیئت معتقد بودند که ارزیابی باید تکرار شود.",
+      "quantifier",
+      "All the panel members believed that the assessment should be repeated.",
+      "Only some members of the panel felt that the assessment had to be repeated.",
+      "Alle Mitglieder des Gremiums meinten, die Bewertung müsse wiederholt werden.",
+      "Nur einige Mitglieder des Gremiums waren der Ansicht, die Bewertung müsse wiederholt werden.",
+    ],
+  ],
+];
+const challengeGrammar = {
+  en: [
+    ["My brother have two tickets.|have|has"],
+    ["She can speaks three languages.|speaks|speak"],
+    ["They discussed about their holiday plans.|discussed about|discussed"],
+    ["This evidence are consistent with the theory.|are|is"],
+    [
+      "Rarely we encounter such detailed criticism.|we encounter|do we encounter",
+    ],
+    ["No sooner had the review begun when a new objection emerged.|when|than"],
+  ],
+  de: [
+    ["Ich kaufe eine Buch.|eine Buch|ein Buch"],
+    ["Er wohnt seit sechs Jahre in Leipzig.|Jahre|Jahren"],
+    ["Ich habe vergessen die Tür abzuschließen.|vergessen|vergessen,"],
+    [
+      "Wir haben vergessen den neuen Termin zu bestätigen.|vergessen|vergessen,",
+    ],
+    [
+      "Die Gutachterin widersprach die Darstellung.|die Darstellung|der Darstellung",
+    ],
+    [
+      "Die Berichte, auf denen sich der Beschluss stützt, sind lückenhaft.|auf denen|auf die",
+    ],
+  ],
+};
 const rounds = [
   [developmentContrasts, developmentGrammar],
   [secondContrasts, secondGrammar],
@@ -1810,6 +1948,7 @@ const rounds = [
   [heldContrasts, heldGrammar],
   [releaseContrasts, releaseGrammar],
   [finalContrasts, finalGrammar],
+  [challengeContrasts, challengeGrammar],
 ];
 const round = [
   "--development",
@@ -1818,6 +1957,7 @@ const round = [
   "--round-four",
   "--round-five",
   "--round-six",
+  "--round-seven",
 ].findIndex((arg) => process.argv.includes(arg));
 const [contrasts, grammar] = rounds[round === -1 ? rounds.length - 1 : round];
 const bundle =

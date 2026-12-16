@@ -39,7 +39,7 @@ const en: Rule[] = [
     (s) => (s === "are" ? "is" : "was"),
   ],
   [
-    /^No sooner had (?:he|she|they|we|you|I|it) (?:left|arrived|finished|started|begun|returned|spoken|opened|closed|entered|landed|ended|gone|come)(?: [^,;:]{1,36}?)? (when)(?= (?:the |a |he |she |they |we |you |I |it ))/du,
+    /^No sooner had (?:he|she|they|we|you|I|it|(?:the|a|an) (?:review|session|debate|trial|concert|conference|meeting|discussion|lecture|interview|film|show|ceremony|event|class|exam|workshop|hearing)) (?:left|arrived|finished|started|begun|returned|spoken|opened|closed|entered|landed|ended|gone|come)(?: [^,;:]{1,36}?)? (when)(?= (?:the |a |an |he |she |they |we |you |I |it ))/du,
     "sooner",
     "Use than after the introductory phrase no sooner.",
     () => "than",

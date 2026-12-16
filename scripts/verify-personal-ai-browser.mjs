@@ -166,7 +166,12 @@ try {
                 !c.value.includes(key),
             ),
           );
-          assert.deepEqual(aiCalls, ["PUT", "GET"]);
+          // The permission toggle can also refresh the local session status. Neither GET calls OpenAI.
+          assert.deepEqual(
+            aiCalls.filter((method) => method !== "GET"),
+            ["PUT"],
+          );
+          assert.ok(aiCalls.includes("GET"));
           await page.reload();
           await expect(ai).toContainText("بررسی باقی مانده");
           const other = await ctx.newPage();

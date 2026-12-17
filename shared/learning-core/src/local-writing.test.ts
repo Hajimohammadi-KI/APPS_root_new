@@ -389,3 +389,30 @@ test("short German capitalized words need evidence for a noun, not just a common
   ] as const)
     expect(check("de", text).correction, text).toBe(correction);
 });
+
+test("disambiguate spelling by neighbours without inventing intent for a bare noun", () => {
+  for (const [lang, before, after] of [
+    [
+      "de",
+      "Der Bericht enthält eine ausführliche Begrüdung für diese Entscheidung.",
+      "Der Bericht enthält eine ausführliche Begründung für diese Entscheidung.",
+    ],
+    [
+      "de",
+      "Es war eine herzliche Begrüdung.",
+      "Es war eine herzliche Begrüßung.",
+    ],
+    ["de", "Begrüdung", null],
+    [
+      "de",
+      "Die Rackkehr ist für morgen geplant.",
+      "Die Rückkehr ist für morgen geplant.",
+    ],
+    ["en", "I need permissoon to leave.", "I need permission to leave."],
+    ["en", "Can I open the wondow?", "Can I open the window?"],
+    ["en", "We had a balloon and a spoon.", null],
+    ["de", "Die Erziehung ist wichtig.", null],
+    ["de", "Die Erzielung eines Gewinns ist ungewiss.", null],
+  ] as const)
+    expect(check(lang, before).correction, before).toBe(after);
+});

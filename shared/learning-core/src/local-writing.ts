@@ -421,7 +421,18 @@ function spell(
       (unknown.length > 0 ||
         /^(?:die|der|das|eine|ein|the|my|a)$/u.test(left)) &&
       (frequency >= 6 || unknown.length >= 2);
+    const endingContrast =
+      t === "substitute" &&
+      ((lang === "en" &&
+        !capital &&
+        w.endsWith("ssoon") &&
+        y.endsWith("ssion")) ||
+        (lang === "de" &&
+          capital &&
+          /^r[aeio]ck/u.test(w) &&
+          /^rück(?:kehr|fahrt|weg|reise|meldung|gabe)$/u.test(y)));
     const keyboard =
+      endingContrast ||
       finalKey ||
       lexicalContext ||
       (t === "substitute" &&
@@ -618,7 +629,7 @@ function spell(
       if (
         v !== c &&
         (b
-          ? w.length >= 7 || unknown.length || /[äöü]/u.test(v)
+          ? w.length >= 6 || unknown.length || /[äöü]/u.test(v)
           : w.length >= 6 && /[nbmg]/u.test(v))
       )
         tryWord(a + v + b, "substitute", i);
@@ -655,6 +666,21 @@ function spell(
     // When two nouns can both be recovered, require a specific preceding
     // activity. Do not select by frequency alone, especially in isolation.
     if (lang === "de" && capital) {
+      // A rationale and a greeting are both possible. Require a distinguishing
+      // modifier before offering either noun.
+      if (choices.has("Begründung") && choices.has("Begrüßung")) {
+        if (
+          /^(?:ausführlich|nachvollziehbar|schlüssig|stichhaltig|sachlich|plausibel|plausibl)e[nr]?$/u.test(
+            left,
+          )
+        )
+          return { replacement: "Begründung", kind: "spelling" };
+        if (
+          /^(?:herzlich|freundlich|warm|höflich|persönlich)e[nr]?$/u.test(left)
+        )
+          return { replacement: "Begrüßung", kind: "spelling" };
+        return null;
+      }
       const food =
         /\b(?:esse|essen|isst|aß|aßen|schäle|schälen|presse|pressen) (?:gerne? |frische |zwei |drei )?$/u.test(
           context,

@@ -206,6 +206,18 @@ function grammarPage(
 
 describe("active Grammar-Labor answer handler", () => {
   it.each([
+    [
+      "Die Kidner spielen draußen.",
+      "بچه‌ها بیرون بازی می‌کنند.",
+      "Die Kinder spielen draußen.",
+    ],
+    [
+      "Der Zug kommt funf Minuten später.",
+      "قطار پنج دقیقه دیرتر می‌رسد.",
+      "Der Zug kommt fünf Minuten später.",
+    ],
+    ["Prufung", "امتحان", "Prüfung"],
+    ["Fruend", "دوست", "Freund"],
     ["Er trinkt morgens tee.", "منظور دلخواه", "Er trinkt morgens Tee."],
     [
       "Er wohnt seit neun Monate in Dresden.",
@@ -250,6 +262,8 @@ describe("active Grammar-Labor answer handler", () => {
   );
   it.each([
     "Hotel Taxi Radio Berlin.",
+    "Berlin",
+    "Lösung",
     "Er trinkt the milk today.",
     "او چای می‌نوشد.",
     "We drink tea every day.",

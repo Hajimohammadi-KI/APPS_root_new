@@ -83,7 +83,32 @@ export function spellingExplanation(
 ) {
   let k = 0;
   while (k < original.length && original[k] === corrected[k]) k++;
-  const letter = corrected[k];
+  const letter = corrected[k],
+    old = original[k];
+  if (
+    old &&
+    letter &&
+    original[k + 1] === letter &&
+    corrected[k + 1] === old &&
+    original.slice(k + 2) === corrected.slice(k + 2)
+  )
+    return {
+      fa: `برای نوشتن «${corrected}»، جای «${old}» و «${letter}» را جابه‌جا کن.`,
+      en: `Swap “${old}” and “${letter}” to spell “${corrected}”.`,
+      de: `Vertausche „${old}“ und „${letter}“, um „${corrected}“ zu schreiben.`,
+    }[support];
+  if (old && original.slice(k + 1) === corrected.slice(k))
+    return {
+      fa: `در «${original}» یک «${old}» اضافی است. املای پیشنهادی «${corrected}» است.`,
+      en: `Remove the extra “${old}” in “${original}” to spell “${corrected}”.`,
+      de: `Streiche das zusätzliche „${old}“ in „${original}“. So erhältst du „${corrected}“.`,
+    }[support];
+  if (old && letter && original.slice(k + 1) === corrected.slice(k + 1))
+    return {
+      fa: `در «${corrected}» به‌جای «${old}» از «${letter}» استفاده کن.`,
+      en: `Use “${letter}” in place of “${old}” to spell “${corrected}”.`,
+      de: `Schreibe „${letter}“ statt „${old}“ wie in „${corrected}“.`,
+    }[support];
   if (letter && k > 0 && corrected.slice(k + 1) === original.slice(k)) {
     const after = original[k - 1];
     if (support === "fa")

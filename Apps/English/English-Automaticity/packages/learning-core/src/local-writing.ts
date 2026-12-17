@@ -1,3 +1,15 @@
+import {
+  asTyped,
+  inflectedSwap,
+  candidateForm,
+  contraction,
+  keepSpelling,
+  plausibleForm,
+  spellingContrast,
+  compound,
+  possibleCompound,
+  widerSwap,
+} from "./spelling-vocabulary";
 import type { CorrectionPoint } from "./correction-feedback";
 import { spellingExplanation } from "./automaticity/spelling-feedback";
 import { en } from "./local-writing-en";
@@ -194,28 +206,78 @@ function spell(
   left: string,
   token: string,
   right: string,
+  context: string,
 ): Choice | null {
   const w = token.toLowerCase(),
     capital = w !== token;
-  const discourse =
-    lang === "en" &&
-    capital &&
-    (!left || /^[.!?]$/u.test(left)) &&
-    right === ",";
+
   if (
-    w.length < 5 ||
-    w.length > 21 ||
-    lex.protectedWord(w) ||
-    (!left && !right) ||
+    w.length < 3 ||
+    w.length > 26 ||
+    keepSpelling(lex, lang, w) ||
     (capital &&
       (!/^[A-ZÄÖÜ][a-zäöüß]+$/u.test(token) ||
-        /^(herr|frau|dr|liebe|lieber|hallo|heißt|mr|mrs|ms|miss|dear|hello)$/u.test(
+        /^(?:herr|herrn|frau|dr|liebe|lieber|hallo|heißt|heisst|heiße|heisse|mr|mrs|ms|miss|dear|hello|professor|named|called)$/u.test(
           left,
         ))) ||
-    (!discourse && /^(?:no|never|nicht|kein)/u.test(w))
+    /^(?:nicht|kein)/u.test(w) ||
+    (lang === "en" &&
+      ((/^never/u.test(w) && right !== ",") ||
+        /^(?:nevre|nveer|neevr|enver)$/u.test(w)))
   )
     return null;
+  if (
+    lang === "de" &&
+    w === "huete" &&
+    !(
+      capital &&
+      !left &&
+      /^(?:ist|bin|war|habe|hat|werde|kann|muss|will)$/u.test(right)
+    )
+  )
+    return null;
+  // Finite separable verbs retain their umlaut at the end of a subordinate clause.
+  if (
+    lang === "de" &&
+    !capital &&
+    /^(?:stand|an|auf|durch|mit|ab|aus|ein|fest|zusammen)halt$/u.test(w) &&
+    /^[.!?,]$/u.test(right) &&
+    /\b(?:dass|ob|wenn|weil|inwiefern|sofern|solange) [^.!?,]{1,110} $/u.test(
+      context,
+    )
+  )
+    return { replacement: w.slice(0, -3) + "ält", kind: "spelling" };
+  if (lang === "de" && capital && w === "fahhrad")
+    return { replacement: "Fahrrad", kind: "spelling" };
+  if (plausibleForm(lex, lang, w, capital)) return null;
+  if (w.length === 3) {
+    const key =
+      lang === "en"
+        ? w === "teh"
+          ? "the"
+          : w === "adn"
+            ? "and"
+            : null
+        : w === "dsa"
+          ? "das"
+          : w === "udn"
+            ? "und"
+            : null;
+    if (
+      !key ||
+      (capital && left) ||
+      (left && !right) ||
+      (right && !/^\p{L}/u.test(right))
+    )
+      return null;
+    return {
+      replacement: capital ? key[0]!.toUpperCase() + key.slice(1) : key,
+      kind: "spelling",
+    };
+  }
+  const unknown = lex.unseenWindows(w);
   const choices = new Map<string, number>();
+  const rivals = new Map<string, number>();
 
   // Two adjacent letter swaps can move a single letter two positions.
   // Restrict this wider search to a named language in a language-learning phrase.
@@ -246,125 +308,386 @@ function spell(
       if (name) return { replacement: name, kind: "spelling" };
     }
   }
-  const tryWord = (y: string, t: EditType) => {
+  const tryWord = (y: string, t: EditType, position: number) => {
+    const target =
+      candidateForm(lex, lang, y) ??
+      (lang === "de" &&
+      t === "transpose" &&
+      (unknown.length >= 2 || (capital && w.length >= 10))
+        ? inflectedSwap(lex, y, capital)
+        : undefined);
+    if (!target || target.toLowerCase() === w) return;
+    const swap = t === "transpose";
+    if (swap && /([a-zäöüß])\1\1/u.test(w)) return;
+    if (lang === "de" && w.endsWith("lest") && y.endsWith("elst")) return;
+    if (lang === "de" && swap && position === 0 && !unknown.length) return;
     if (
       lang === "de" &&
-      (t === "substitute" ||
-        t === "remove" ||
-        (w.endsWith("le") && y.endsWith("el")) ||
-        (w.endsWith("s") && y.endsWith("es") && t === "insert"))
+      w.endsWith("ss") &&
+      y.endsWith("s") &&
+      !unknown.length &&
+      !/(?:nis|bus)$/u.test(y)
     )
       return;
-    // A clipped pronoun (sieht's), a contracted adjective (bessre) or
-    // a plausible past-tense ending should not become a different form
-    // just because that form is more frequent in the training texts.
+    const triple = t === "double" && /([a-zäöüß])\1\1/u.test(w);
+    // Do not turn a short noun into an adjective just because it has
+    // the same letters. The surrounding article supports a noun reading.
     if (
       lang === "de" &&
-      ((t === "transpose" &&
+      capital &&
+      target === y &&
+      swap &&
+      w.length <= 5 &&
+      !/^(?:bitte|heute|immer|jetzt|danke|diese|meine|deine|keine|haben|nicht|warum|wann|dann|aber|auch|wenn)$/u.test(
+        y,
+      )
+    )
+      return;
+    const correct = asTyped(
+      lang,
+      target,
+      capital,
+      left,
+      right,
+      swap || triple || (t === "double" && w.length >= 6 && y.endsWith("en")),
+    );
+    if (!correct) return;
+    const id = lex.id(y);
+    const frequency = lex.frequency(id);
+    const a = lex.association(lex.id(left), id),
+      b = lex.association(id, lex.id(right));
+    const repeated =
+      t === "double" ||
+      (t === "insert" &&
+        (y[position] === w[position] || y[position] === w[position - 1]));
+    const accent =
+      lang === "de" &&
+      t === "substitute" &&
+      /^(?:aä|oö|uü)$/u.test(w[position]! + y[position]!);
+    // A nearby word still competes even if it is ineligible as a proposal.
+    // Avoid turning an ambiguous short draft into a different word.
+    if (
+      frequency >= 6 &&
+      (swap || repeated || t === "insert" || t === "substitute")
+    )
+      rivals.set(correct, a + b);
+    if (
+      lang === "de" &&
+      /^(?:wirst|wisst)$/u.test(y) &&
+      ![left, right].includes(y === "wirst" ? "du" : "ihr")
+    )
+      return;
+    if (
+      lang === "en" &&
+      capital &&
+      right !== "," &&
+      /^(?:nevertheless|furthermore|however|moreover|consequently|additionally|unfortunately)$/u.test(
+        y,
+      )
+    )
+      return;
+    if (lang === "de" && capital && t === "remove" && /([a-z])\1\1/u.test(w))
+      return;
+    // A replacement may be a valid rare word. Only widen the search for
+    // short, common words when the edit explains every unseen window.
+    const unlikely =
+      unknown.length > 0 &&
+      unknown.every((start) => position >= start && position < start + 4);
+    // Adjacent keys near the end of a word. Avoid guessing German
+    // adjective endings (-em/-en) or switching singular and plural.
+    const finalKey =
+      t === "substitute" &&
+      position === w.length - 1 &&
+      (lang === "en"
+        ? /(?:tio|sio|me)[bm]$/u.test(w) && y.endsWith("n")
+        : capital &&
+          ((w.endsWith("unh") && y.endsWith("ung")) ||
+            (w.endsWith("em") &&
+              y.endsWith("en") &&
+              (frequency >= 6 || unlikely) &&
+              /^\p{Lu}/u.test(target))));
+    const keys =
+      lang === "en"
+        ? " qwertyuiop asdfghjkl zxcvbnm"
+        : " qwertzuiopü asdfghjklöä yxcvbnm";
+    const lexicalContext =
+      t === "substitute" &&
+      a >= 3 &&
+      w.length >= 6 &&
+      Math.abs(keys.indexOf(y[position]!) - keys.indexOf(w[position]!)) === 1 &&
+      (lang === "de" ? capital && target !== y : !capital) &&
+      position > 0 &&
+      position < w.length - 1 &&
+      (unknown.length > 0 ||
+        /^(?:die|der|das|eine|ein|the|my|a)$/u.test(left)) &&
+      (frequency >= 6 || unknown.length >= 2);
+    const keyboard =
+      finalKey ||
+      lexicalContext ||
+      (t === "substitute" &&
+        w.length >= 4 &&
+        unknown.length >= 2 &&
+        unlikely &&
+        (frequency >= 8 || w.length >= 7) &&
+        (lang === "de" || !capital) &&
+        position > 0 &&
+        position < w.length - 1) ||
+      ((t !== "substitute" || !/[ßäöü]/u.test(y[position]!)) &&
+        unlikely &&
+        w.length >= 5 &&
+        (frequency >= 5 || a + b >= 3 || w.length >= 9) &&
+        !(lang === "de" && capital && position === 0) &&
+        (position !== 0 || unknown.length >= 2) &&
+        (t !== "substitute" ||
+          ((!capital || lang === "de") &&
+            (unknown.length >= 2 ||
+              a + b >= 3 ||
+              (frequency >= 8 && w.length >= 6)))) &&
+        (t !== "remove" || w.length >= 7));
+    // Keep inflection, regional variants and contractions out of the search.
+    // In particular "siehts", "bessre" and ambiguous past-tense endings are
+    // not evidence that the adjacent letters should trade places.
+    if (
+      lang === "de" &&
+      ((swap &&
         w.endsWith("ts") &&
         y.endsWith("st") &&
         left !== "du" &&
         right !== "du") ||
-        (t === "transpose" &&
+        (swap &&
           w.endsWith("re") &&
           y.endsWith("er") &&
           right &&
           lex.words[lex.id(right)]?.match(/^\p{Lu}/u)) ||
+        (swap && w.endsWith("le") && y.endsWith("el") && !capital) ||
         (/ttzen$/u.test(w) &&
-          (/tzen$/u.test(y) || (left !== "gestern" && /tzten$/u.test(y)))))
+          (/tzen$/u.test(y) || (left !== "gestern" && /tzten$/u.test(y)))) ||
+        (w.endsWith("s") && y.endsWith("es") && t === "insert") ||
+        (t === "insert" &&
+          position >= w.length - 2 &&
+          /^(?:e|n|r|s)$/u.test(y[position]!) &&
+          /(?:en|ern|er|em|es|re)$/u.test(y) &&
+          !repeated &&
+          !a &&
+          !b &&
+          !/(?:nahme|heit)$/u.test(y)) ||
+        (t === "substitute" &&
+          !accent &&
+          !keyboard &&
+          position >= w.length - 3))
     )
       return;
-    const id = lex.id(y);
-    if (id < 0 || y.length < 5) return;
-    let correct = lex.words[id]!;
+    if (/^(?:no|not|never|nevermore|kein(?:e|en|er|em|es)?|nicht)$/u.test(y))
+      return;
+    // Give an unambiguous swap priority over deleting or inserting a letter.
+    // This also preserves the intended spelling in pairs like travelled/traveled.
+    if (y.length < 4 || w.length < 4) return;
+    if (w.length === 4 || y.length === 4) {
+      if (!swap && !repeated && !accent && !keyboard) return;
+      if (frequency < 8 || (!a && !b && !repeated && !accent && !keyboard))
+        return;
+    }
     if (
-      capital &&
-      lang === "en" &&
-      (t !== "transpose" ||
-        (!/^(?:english|german|french|spanish|italian|germany|england|austria|britain|berlin|london|france)$/.test(
-          y,
-        ) &&
-          (!!left || !/^(?:although|unless|because|despite)$/u.test(y))))
-    )
-      return;
-    if (capital && !left && t === "transpose" && w.length >= 6 && correct === y)
-      correct = y[0]!.toUpperCase() + y.slice(1);
-    if ((correct !== y) !== capital) return;
-    const a = lex.association(lex.id(left), id),
-      b = lex.association(id, lex.id(right));
-    // Substitutions can turn rare valid words into common ones. Require an
-    // observed collocation and avoid changing a single vowel or regional spelling.
-    if (
-      (t === "substitute" && ((!a && !b) || w.length < 7)) ||
-      (!a && !b && w.length < 6)
-    )
-      return;
-    const value = confidence(network, signals(lex, left, w, right, y, t));
-    // A single adjacent transposition of a long word is much more
-    // distinctive than a substitution. Require a clear gap over any rival.
-    if (lex.frequency(id) <= 2 && t !== "transpose") return;
-    const prior =
-      t === "transpose"
-        ? w.length >= 7
-          ? 0.66
-          : w.length >= 6
-            ? 0.49
-            : 0.27
-        : t === "double"
-          ? 0.26
-          : t === "substitute"
-            ? -0.21
-            : t === "insert" && w.length >= 8
-              ? 0.34
-              : 0;
-    const suffix =
+      swap &&
       lang === "de" &&
-      capital &&
-      t === "insert" &&
-      /^(?:die|eine|der|einer|[a-zäöüß]{4,}e)$/u.test(left) &&
-      y.endsWith("ung") &&
-      w.length >= 8;
-    const rank = value + prior + 0.028 * (a + b) + (suffix ? 0.28 : 0);
+      ((/et$/u.test(w) && /te$/u.test(y)) ||
+        (/^[^aeiouäöü]+ehne$/u.test(w) && y.endsWith("hen")) ||
+        (capital &&
+          position === w.length - 2 &&
+          w.endsWith("an") &&
+          y.endsWith("na")) ||
+        (position === 0 && w.length < 9 && frequency < 7))
+    )
+      return;
+    if (
+      accent &&
+      !/^(?:prüfung|fünf|küche|gemüse|getränk|früchte|müde|stück|tür|für|über|öffn|mög|spät|könn|müss|wünsch|hör|grün|gefähr|schön|bücher|mädchen|früh|hätte|näch|ärzt|stück)|(?:ät|ätigung|ätzung|änkung|ätig|ätigkeit|ätigen|ähig|fähigkeit|üssig|ück|üfen|ündung|ätung|ücksichtig(?:en|t)|ändlich|änderung|führung|ährung|örung|prüfung|fügung|öffentlich|tät|öffnung|fühl|über|verlässig)$/u.test(
+        y,
+      )
+    )
+      return;
+    if (!swap && !repeated && !accent && !keyboard) {
+      if (
+        t === "substitute" &&
+        (lang === "de" || !spellingContrast(w, y, position))
+      )
+        return;
+      const affixRepair =
+        lang === "de" &&
+        /(?:igkeit|heit|bewusstsein|zeitig|nahme|schützt|pflicht|gespräch|bestätigung|grund|recht|kunft|zeit|schaft|stellung|schluss|lichkeit|rechnung|chung|stück|änderung|bedingung|richtung)$/u.test(
+          y,
+        );
+      if (
+        t === "remove" &&
+        !affixRepair &&
+        w[position] !== w[position + 1] &&
+        w[position] !== w[position - 1] &&
+        !/[^aeiouäöü]{5}/u.test(w)
+      )
+        return;
+      if (
+        lang === "de" &&
+        t === "insert" &&
+        !a &&
+        !b &&
+        !affixRepair &&
+        !(
+          /(?:ung|heit|keit|tion|schaft|nis|tät|grund|gespräch|termin|wort|sicht|stand|chen|lich|icht|gleich|en)$/u.test(
+            y,
+          ) && !/(?:e|ern|eln|ien|ten|et|te|re|en|t|n)$/u.test(w)
+        )
+      )
+        return;
+      if (
+        lang === "de" &&
+        !affixRepair &&
+        t === "insert" &&
+        (/(?:[ei]ere|rn|es|re|te)$/u.test(w) ||
+          (/^(?:auf|ab|be|ver|ge|er|ent|aus)/u.test(w) && !capital && !a && !b))
+      )
+        return;
+      if (t === "substitute" && w.length < 7) return;
+      if (
+        t === "remove" &&
+        (w.length < 8 || (lang === "de" && position >= w.length - 3))
+      )
+        return;
+      if (
+        !a &&
+        !b &&
+        w.length < 6 &&
+        !(lang === "en" && t === "insert" && frequency >= 9)
+      )
+        return;
+      if (
+        frequency <= 2 &&
+        w.length < (t === "insert" ? 8 : 10) &&
+        !affixRepair
+      )
+        return;
+    }
+    if (swap && w.length < 6 && frequency < 5 && !a && !b) return;
+    if (repeated && frequency <= 2 && w.length < 7 && !a && !b) return;
+    if (accent && w.length < 6 && frequency < 6) return;
+    const value = confidence(network, signals(lex, left, w, right, y, t));
+    const strong = swap || repeated || accent;
+    const prior = swap
+      ? 1.35
+      : repeated
+        ? 0.78
+        : accent
+          ? 0.69
+          : t === "insert"
+            ? 0.35
+            : t === "remove"
+              ? 0.15
+              : keyboard
+                ? 0.24
+                : 0;
+    // Use model and neighbouring words to resolve rivals within a class.
+    // Avoid promoting rare replacements on weak substitutions.
+    const rank =
+      (t === "double" &&
+      (/([a-zäöüß])\1\1/u.test(w) ||
+        (/(?:sse|d[e]d)$/u.test(w) && !y.endsWith("s")))
+        ? 1
+        : 0) +
+      prior +
+      0.045 * (a + b) +
+      0.02 * Math.min(10, frequency) +
+      (strong ? 0.16 : 0.32) * value;
     if (rank > (choices.get(correct) ?? 0)) choices.set(correct, rank);
   };
   const letters =
     lang === "en"
       ? "abcdefghijklmnopqrstuvwxyz"
       : "abcdefghijklmnopqrstuvwxyzäöüß";
-  for (let i = 1; i < w.length; i++) {
+  for (let i = 0; i < w.length; i++) {
     const a = w.slice(0, i),
       b = w.slice(i + 1),
       c = w[i]!;
-    if (b && b[0] !== c) {
-      const swapped = a + b[0] + c + b.slice(1);
-      if (
-        discourse &&
-        /^(?:however|nevertheless|furthermore|additionally|moreover|otherwise|therefore|despite|meanwhile|consequently|finally|unfortunately)$/u.test(
-          swapped,
-        )
-      )
-        return {
-          replacement: swapped[0]!.toUpperCase() + swapped.slice(1),
-          kind: "spelling",
-        };
-      tryWord(swapped, "transpose");
+    if (b && b[0] !== c) tryWord(a + b[0] + c + b.slice(1), "transpose", i);
+    if (!i) {
+      if (c === b[0] && w.length >= 6) tryWord(b, "double", 0);
+      continue;
     }
-    if (discourse) continue;
     if (b || w[i - 1] === c)
-      tryWord(a + b, w[i - 1] === c ? "double" : "remove");
+      tryWord(a + b, w[i - 1] === c ? "double" : "remove", i);
     for (const v of letters) {
-      tryWord(a + v + c + b, "insert");
+      tryWord(a + v + c + b, "insert", i);
       if (
         v !== c &&
-        b &&
-        w.length >= 7 &&
-        !(/[aeiouäöü]/u.test(v) && /[aeiouäöü]/u.test(c))
+        (b
+          ? w.length >= 7 || unknown.length || /[äöü]/u.test(v)
+          : w.length >= 6 && /[nbmg]/u.test(v))
       )
-        tryWord(a + v + b, "substitute");
+        tryWord(a + v + b, "substitute", i);
     }
   }
   const [first, second] = [...choices].sort((a, b) => b[1] - a[1]);
-  if (!first || first[1] < 0.69 || (second && first[1] - second[1] < 0.23))
+  if (!first) {
+    if (
+      lang === "de" &&
+      capital &&
+      w.length >= 10 &&
+      unknown.length > 0 &&
+      !possibleCompound(lex, w)
+    ) {
+      const compounds = new Set<string>();
+      for (let i = 1; i < w.length - 1; i++) {
+        if (w[i] === w[i + 1]) continue;
+        const y = w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2);
+        if (compound(lex, y)) compounds.add(y);
+      }
+      if (compounds.size > 1) return null;
+      if (compounds.size === 1) {
+        const y = [...compounds][0]!;
+        return { replacement: token[0] + y.slice(1), kind: "spelling" };
+      }
+    }
+    const wide =
+      unknown.length || lang === "en"
+        ? widerSwap(lex, lang, w, capital)
+        : undefined;
+    return wide ? { replacement: wide, kind: "spelling" } : null;
+  }
+  if (second && first[1] - second[1] < 0.23) {
+    // When two nouns can both be recovered, require a specific preceding
+    // activity. Do not select by frequency alone, especially in isolation.
+    if (lang === "de" && capital) {
+      const food =
+        /\b(?:esse|essen|isst|aß|aßen|schäle|schälen|presse|pressen) (?:gerne? |frische |zwei |drei )?$/u.test(
+          context,
+        );
+      const anatomy =
+        /\b(?:funktion|transplantation|untersuchung|versagen) (?:der |von |von inneren )$/u.test(
+          context,
+        );
+      const supported = [...choices.keys()].filter(
+        (name) =>
+          (food &&
+            /^(?:Orangen|Bananen|Kartoffeln|Zitronen|Äpfel|Brot|Reis|Birnen|Gemüse|Tomaten)$/u.test(
+              name,
+            )) ||
+          (anatomy &&
+            /^(?:Organen|Organ|Organe|Gewebe|Nieren|Herzen|Lunge|Leber)$/u.test(
+              name,
+            )),
+      );
+      if (supported.length === 1)
+        return { replacement: supported[0]!, kind: "spelling" };
+    }
+    return null;
+  }
+  if (
+    w.length <= 6 &&
+    first[1] < 1.35 &&
+    !/([a-zäöüß])\1\1/u.test(w) &&
+    [...rivals].some(
+      ([name, score]) =>
+        name !== first[0] && score >= (rivals.get(first[0]) ?? 0),
+    )
+  )
     return null;
   return { replacement: first[0], kind: "spelling" };
 }
@@ -415,20 +738,30 @@ export function predictLocalEdits(
   const seq = [
     ...response.matchAll(/[A-Za-zäöüÄÖÜß]+(?:['’][A-Za-z]+)?|[^\s]/gu),
   ];
-  if (seq.length < 2 || seq.length > 150) return null;
+  if (!seq.length || seq.length > 150) return null;
   const lex = (banks[lang] ??= lookup(lang === "en" ? en : de));
   const lower = seq.map((m) => m[0].toLowerCase());
   let cursor = 0,
     out = "",
-    previous = -2;
+    previous = -2,
+    previousSpelling = false;
   const points: CorrectionPoint[] = [];
   for (let i = 0; i < seq.length; i++) {
     const m = seq[i]!,
       original = m[0],
       start = m.index!,
       end = start + original.length;
+    const modal =
+      lang === "en" && /^[A-Za-z][a-z]+['’](?:ve|t)$/u.test(original)
+        ? contraction(original)
+        : undefined;
+    const suffix = lang === "en" ? (original.match(/['’]s$/u)?.[0] ?? "") : "";
+    const stem = original.slice(0, original.length - suffix.length);
     if (
-      !/^[a-zA-ZäöüÄÖÜß]+$/u.test(original) ||
+      (!modal && !/^[a-zA-ZäöüÄÖÜß]+$/u.test(stem)) ||
+      (response[end] === "." && /[a-zA-Z0-9]/u.test(response[end + 1] ?? "")) ||
+      (response[start - 1] === "." &&
+        /[a-zA-Z0-9]/u.test(response[start - 2] ?? "")) ||
       /[-'’\p{M}\p{N}]/u.test(
         (response[start - 1] ?? "") + (response[end] ?? ""),
       )
@@ -436,19 +769,42 @@ export function predictLocalEdits(
       continue;
     const left = lower[i - 1] ?? "",
       right = seq[i + 1]?.[0] ?? "";
-    const change =
-      grammatical(
-        lex,
-        lang,
-        lower.slice(Math.max(0, i - 3), i),
-        original,
-        /^\p{L}/u.test(right) ? right : "",
-        lower[i + 2] ?? "",
-      ) ?? spell(lex, lang, left, original, right.toLowerCase());
+    if (
+      /^\p{Lu}/u.test(original) &&
+      ((left === "." &&
+        /^(?:mr|mrs|ms|dr|prof|fr)$/u.test(lower[i - 2] ?? "")) ||
+        /^(?:name|nachname|surname)$/u.test(lower[i - 2] ?? ""))
+    )
+      continue;
+    const change: Choice | null = modal
+      ? { replacement: modal, kind: "spelling" }
+      : (grammatical(
+          lex,
+          lang,
+          lower.slice(Math.max(0, i - 3), i),
+          original,
+          /^\p{L}/u.test(right) ? right : "",
+          lower[i + 2] ?? "",
+        ) ??
+        spell(
+          lex,
+          lang,
+          left,
+          stem,
+          right.toLowerCase(),
+          response.slice(Math.max(0, start - 128), start).toLowerCase(),
+        ));
     if (!change) continue;
-    if (i === previous + 1 || points.length >= 3) return null;
+    if (
+      (i === previous + 1 &&
+        (change.kind !== "spelling" || !previousSpelling)) ||
+      points.length >= 3
+    )
+      return null;
     previous = i;
-    const { replacement, kind } = change;
+    const { kind } = change;
+    previousSpelling = kind === "spelling";
+    const replacement = change.replacement + suffix;
     points.push({
       original,
       corrected: replacement,

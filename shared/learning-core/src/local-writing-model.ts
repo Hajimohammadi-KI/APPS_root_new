@@ -8,6 +8,7 @@ export interface WritingData {
   protectedWords: string;
   genders: string;
   rare: string;
+  windows: string;
 }
 export interface EditNetwork {
   hidden: number[][];
@@ -25,6 +26,21 @@ export function hashes(word: string) {
     b = Math.imul(b, 33) ^ word.charCodeAt(i);
   }
   return [h, b, h + b, h + 2 * b].map((v) => v & (protectionSize - 1));
+}
+
+// Four-letter windows include one word boundary on either side. An unseen
+// window is evidence for an edit, never evidence of a wrong answer.
+export const symbols = "_abcdefghijklmnopqrstuvwxyzäöüß";
+export function windowsOf(word: string) {
+  const padded = "_" + word + "_";
+  const windows: number[] = [];
+  let n = 0;
+  for (let i = 0; i < padded.length; i++) {
+    n =
+      (n * symbols.length + symbols.indexOf(padded[i]!)) % symbols.length ** 4;
+    if (i >= 3) windows.push(n);
+  }
+  return windows;
 }
 export function lookup(data: WritingData) {
   const words = [...data.words.split(" "), ...data.rare.split(" ")];
@@ -60,7 +76,24 @@ export function lookup(data: WritingData) {
   function gender(w: string) {
     return data.genders[id(w)];
   }
-  return { words, id, frequency, protectedWord, association, gender };
+  function unseenWindows(w: string) {
+    return windowsOf(w).flatMap((key, i) =>
+      (alphabet.indexOf(data.windows[Math.floor(key / 6)]!) &
+        (1 << (key % 6))) ===
+      0
+        ? [i - 1]
+        : [],
+    );
+  }
+  return {
+    words,
+    id,
+    frequency,
+    protectedWord,
+    association,
+    gender,
+    unseenWindows,
+  };
 }
 export type Lexicon = ReturnType<typeof lookup>;
 export type EditType =

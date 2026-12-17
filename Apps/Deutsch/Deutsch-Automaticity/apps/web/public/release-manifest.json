@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-17T07:32:15.956Z",
-  "version": "20.9.32",
-  "webRelease": "2026.12.17.1",
+  "publishedAt": "2026-12-17T09:12:59.617Z",
+  "version": "20.9.33",
+  "webRelease": "2026.12.17.2",
   "changes": [
-    "Persische Schreibideen und deutsche Texte auf Mengen, Zeitangaben, Bedingungen und vertauschte Handlungen prüfen.",
-    "Hinweise zu indirekten Fragen, Dativ und Präpositionen erhalten. Pluralformen nach einleitendem es bleiben erhalten."
+    "Einzelne Wörter und freie Texte offline prüfen, auch bei Umlauten, zusammengesetzten Nomen und Buchstabendrehern.",
+    "Die Hinweise zeigen, welche Buchstaben fehlen, vertauscht oder überflüssig sind. Entwurf und Bewertung bleiben erhalten."
   ]
 }

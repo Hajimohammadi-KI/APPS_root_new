@@ -434,6 +434,38 @@ try {
       await page.locator("#checkBtn").click();
       await expect(result.locator(".correction-sentence")).toHaveCount(0);
       await expect(draftInput).toHaveValue(revision);
+      // A word can receive spelling help. It is not a completed sentence.
+      await page.locator("#intentInput").fill("فقط املای واژه را بررسی کن.");
+      for (const [bad, good] of j
+        ? [
+            ["Fruend", "Freund"],
+            ["Prufung", "Prüfung"],
+            ["Wettbewerbsfähgikeit", "Wettbewerbsfähigkeit"],
+          ]
+        : [
+            ["freind", "friend"],
+            ["recieve", "receive"],
+            ["accomodation", "accommodation"],
+          ]) {
+        await draftInput.fill(bad);
+        await page.locator("#checkBtn").click();
+        await expect(result).toHaveAttribute(
+          "data-correction-verdict",
+          "not_assessed",
+        );
+        await expect(result.locator(".correction-sentence")).toHaveText(good);
+        await expect(result.locator(".correction-sentence")).toHaveCSS(
+          "direction",
+          "ltr",
+        );
+        await expect(draftInput).toHaveValue(bad);
+        await draftInput.fill(good);
+        await page.locator("#checkBtn").click();
+        await expect(
+          page.locator("#feedback .correction-sentence"),
+        ).toHaveCount(0);
+        await expect(draftInput).toHaveValue(good);
+      }
       assert.deepEqual(errors, []);
       assert.deepEqual(calls, []);
       console.log(

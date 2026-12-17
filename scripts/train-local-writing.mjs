@@ -9,6 +9,8 @@ import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import {
   alphabet,
+  symbols,
+  windowsOf,
   protectionSize,
   hashes,
   pairBase,
@@ -112,18 +114,31 @@ function build(lang) {
             return "-";
           })
           .join("");
-  const extra = [...counts]
+  const rareForms = [...counts]
     .filter(
-      ([w, c]) => c >= 3 && w.length >= 8 && w.length <= 18 && !ids.has(w),
+      ([w, c]) => c >= 2 && w.length >= 6 && w.length <= 26 && !ids.has(w),
     )
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 17000)
-    .filter(([w, c]) => lang === "de" || (caps.get(w) ?? 0) < c * 0.25)
-    .map(([w, c]) =>
-      (caps.get(w) ?? 0) > c * 0.55 ? w[0].toUpperCase() + w.slice(1) : w,
-    );
+    .sort((a, b) => b[1] - a[1]);
+  // Keep the original ranking features and pair IDs fixed. Extend only
+  // the inference vocabulary after constructing the training examples.
+  const forms = (list) =>
+    list
+      .filter(([w, c]) => lang === "de" || (caps.get(w) ?? 0) < c * 0.25)
+      .map(([w, c]) =>
+        (caps.get(w) ?? 0) > c * 0.55 ? w[0].toUpperCase() + w.slice(1) : w,
+      );
+  // Include even singleton spellings when estimating which letter sequences
+  // are plausible. The held-out sentences are excluded above, before tokenisation.
+  const windows = new Uint8Array(Math.ceil(symbols.length ** 4 / 6));
+  for (const w of counts.keys())
+    for (const n of windowsOf(w)) windows[Math.floor(n / 6)] |= 1 << (n % 6);
   const data = {
-    rare: extra.join(" "),
+    windows: Array.from(windows, (b) => alphabet[b]).join(""),
+    rare: forms(
+      rareForms
+        .filter(([w, c]) => c >= 3 && w.length >= 8 && w.length <= 18)
+        .slice(0, 17000),
+    ).join(" "),
     genders,
     words: words.join(" "),
     frequencies: sorted
@@ -207,6 +222,7 @@ function build(lang) {
     }
     if (spelling >= 15000 && syntax >= 9000) break;
   }
+  data.rare = forms(rareForms).join(" ");
   return { data, rows: rowsForTraining };
 }
 function fit(rows) {

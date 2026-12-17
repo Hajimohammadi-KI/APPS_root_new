@@ -1242,6 +1242,17 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       /\b(?:widersprechen|widerspricht|widersprach|widersprachen) (?:die|der|dieser|einer) These[.!?]?$/u.test(
         answer,
       );
+    // An isolated word cannot establish fluency or complete a sentence task.
+    // Permit only a local spelling preview; otherwise keep the language guard.
+    const singleWord =
+      /^[A-Za-zÄÖÜäöüß]{4,26}[.!?]?$/u.test(answer.trim()) &&
+      (!languageFeedback || languageFeedback.status === "language_uncertain");
+    const spellingOnly =
+      languageFeedback?.status === "language_uncertain" &&
+      answer.length <= 1600 &&
+      !/\b(?:the|and|is|are|please|with|we|you|my|he|she|they|from|our|this|that)\b/iu.test(
+        answer,
+      );
     const uncertainDraft =
       open &&
       languageFeedback &&
@@ -1254,7 +1265,10 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     if (
       open &&
       learnerIntentFa &&
-      (uncertainDraft || (short && !languageFeedback))
+      (singleWord ||
+        spellingOnly ||
+        uncertainDraft ||
+        (short && !languageFeedback))
     ) {
       const minimum = Math.max(1, metadata?.minimumSentences || 1);
       const preview = window.AutomaticityText.buildCorrectionFeedback({
@@ -1282,7 +1296,12 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         preview.meaningQuestion ||
         preview.meaningIssues?.length ||
         preview.correction;
-      if (hasHint || countWords(answer) >= 3) {
+      if (
+        singleWord || (spellingOnly && !uncertainDraft)
+          ? preview.correction &&
+            preview.points.some((point) => point.category === "املا")
+          : hasHint || countWords(answer) >= 3
+      ) {
         if (hasHint) drafts.markAssisted();
         feedback.className = "feedback show";
         feedback.innerHTML =

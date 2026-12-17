@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-17T07:32:15.929Z",
-  "version": "27.4.34",
-  "webRelease": "2026.12.17.1",
+  "publishedAt": "2026-12-17T09:12:59.613Z",
+  "version": "27.4.35",
+  "webRelease": "2026.12.17.2",
   "changes": [
-    "Compare your Persian plan with an English draft, including percentages, dates, conditions and who sent or received something.",
-    "Review indirect questions, missing articles, verb agreement and prepositions without replacing your draft."
+    "Check spelling offline in single words and in complete drafts, including contractions and adjacent typing errors.",
+    "See which letters to swap, add or remove. Keep your original text and compare suggestions without earning a grade."
   ]
 }

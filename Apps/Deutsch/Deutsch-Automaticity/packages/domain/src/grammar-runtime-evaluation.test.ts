@@ -196,15 +196,72 @@ function grammarPage(
     input: element("#answerInput"),
     postBodies,
     showModel: () => listeners.get("#showModelBtn:click")?.(),
-    async answer(text: string) {
+    async answer(text: string, plan = "معنی دلخواه") {
       element("#answerInput").value = text;
-      element("#intentInput").value = options.open ? "معنی دلخواه" : "";
+      element("#intentInput").value = options.open ? plan : "";
       await context.harness.checkAnswer();
     },
   };
 }
 
 describe("active Grammar-Labor answer handler", () => {
+  it.each([
+    ["Er trinkt morgens tee.", "منظور دلخواه", "Er trinkt morgens Tee."],
+    [
+      "Er wohnt seit neun Monate in Dresden.",
+      "او نه ماه است در درسدن زندگی می‌کند.",
+      "Er wohnt seit neun Monaten in Dresden.",
+    ],
+    [
+      "Die Forscher widersprechen die These.",
+      "این پژوهشگران با فرضیه مخالفند.",
+      "Die Forscher widersprechen der These.",
+    ],
+    [
+      "Der Erfolg hängt auf der Unterstützung aller ab.",
+      "این موفقیت به حمایت همه بستگی دارد.",
+      "Der Erfolg hängt von der Unterstützung aller ab.",
+    ],
+    [
+      "Sara bat Mina, kurz zu bleiben.",
+      "مینا از سارا خواست کمی بماند.",
+      'data-meaning-kind="roles"',
+    ],
+    [
+      "In der letzten Umfrage änderten höchstens 32 Prozent der Befragten ihre Meinung.",
+      "حداقل ۳۲ درصد از شرکت‌کنندگان در نظرسنجی نظرشان را تغییر دادند.",
+      'data-meaning-kind="bound"',
+    ],
+    ["Ich trinke Milch.", "من شیر نمی‌نوشم.", 'data-meaning-kind="polarity"'],
+    ["Heute ist Sonntag.", "فردا یکشنبه است.", 'data-meaning-kind="date"'],
+  ])(
+    "offers local feedback for %s without granting credit or bypassing the minimum",
+    async (input, plan, target) => {
+      const page = grammarPage("Ein anderes Beispiel.", { open: true });
+      await page.answer(input, plan);
+      expect(page.feedback.innerHTML).toContain(
+        'data-correction-verdict="not_assessed"',
+      );
+      expect(page.feedback.innerHTML).toContain(target);
+      expect(page.storage.has("deutsch-automaticity:grammar-progress:v3")).toBe(
+        false,
+      );
+    },
+  );
+  it.each([
+    "Hotel Taxi Radio Berlin.",
+    "Er trinkt the milk today.",
+    "او چای می‌نوشد.",
+    "We drink tea every day.",
+  ])("keeps the language guard for %s", async (input) => {
+    const page = grammarPage("Ein anderes Beispiel.", { open: true });
+    await page.answer(input);
+    expect(page.feedback.innerHTML).not.toContain("data-correction-verdict");
+    expect(page.storage.has("deutsch-automaticity:grammar-progress:v3")).toBe(
+      false,
+    );
+  });
+
   it("keeps an unmatched answer unscored and its model hidden until requested", async () => {
     const answer = "Ich lese jeden Morgen.";
     const expected = "Ich lese ein Buch.";

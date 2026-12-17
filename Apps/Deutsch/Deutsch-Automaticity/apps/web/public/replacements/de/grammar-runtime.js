@@ -520,6 +520,37 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     localStorage.setItem(key, JSON.stringify(next.slice(-200)));
   };
 
+  // A sparse language detector can miss German clauses without common
+  // function words. This evidence is only for a local, ungraded preview.
+  // Never send an uncertain answer to evaluation or record a completion.
+  const hasGermanStructure = (answer) => {
+    if (
+      answer.length > 2400 ||
+      /[^\p{Script=Latin}\p{M}\d\s.,!?%():;’'-]/u.test(answer) ||
+      /\b(?:the|and|is|are|please|with|we|you|my|he|she|they|from|our|this|that)\b/iu.test(
+        answer,
+      )
+    )
+      return false;
+    return (
+      /\b(?:er|es|man) (?:lebt|wohnt|wartet|schläft|trinkt|isst|lernt|fährt|liest|arbeitet|schreibt|kommt|geht|hilft|spricht|kauft|spielt|macht|kocht|schickt|bestellt|bezahlt|besucht) \p{L}+/iu.test(
+        answer,
+      ) ||
+      /^\p{Lu}\p{Ll}+ (?:bat|bittet) \p{Lu}\p{Ll}+, (?:\p{Ll}+ ){0,3}zu \p{Ll}{2,}(?:en|ern|eln)[.!]?$/u.test(
+        answer.trim(),
+      ) ||
+      /\b(?:[Dd]er|[Dd]ie|[Dd]as|[Ee]in|[Ee]ine) \p{Lu}\p{Ll}+ (?:widersprechen|widerspricht|widersprach|widersprachen) (?:die|der|den|dieser|dem|einer) \p{Lu}/u.test(
+        answer,
+      ) ||
+      /\bhäng(?:en|t) (?:von|auf) (?:der|dem|den|einem|einer)\b[^,;.!?]{1,90} ab[.!?]?$/iu.test(
+        answer.trim(),
+      ) ||
+      /(?:höchstens|mindestens|mehr als|weniger als) \d+ (?:Prozent|Personen|Tage|Monate|Jahre|Stunden|Minuten|Teilnehmer)\b/iu.test(
+        answer,
+      )
+    );
+  };
+
   const answerLanguageFeedback = (answer, candidates = []) => {
     // Known closed forms can disambiguate short answers; models for open tasks cannot.
     const knownForm = candidates.some(
@@ -1203,17 +1234,27 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
             : []),
         ];
     const languageFeedback = answerLanguageFeedback(answer, acceptedAnswers);
-    // A short, ambiguous draft can still get a local clarification. Keep the
-    // length requirement and return before evaluation or completion.
+    // A short answer keeps the minimum-length reminder. An uncertain but
+    // recognisable German construction keeps its local preview only.
+    const short = countWords(answer) < 4;
+    // The German noun These can be mistaken for the English determiner.
+    const germanThesis =
+      /\b(?:widersprechen|widerspricht|widersprach|widersprachen) (?:die|der|dieser|einer) These[.!?]?$/u.test(
+        answer,
+      );
+    const uncertainDraft =
+      open &&
+      languageFeedback &&
+      (languageFeedback.status === "language_uncertain" || germanThesis) &&
+      (hasGermanStructure(answer) ||
+        (short &&
+          /^(?:(?:niemand|keiner|keine) (?:kam|ging|blieb|fehlte|sprach|antwortete|erschien|half|gewann|verlor)(?: (?:heute|gestern|damals|mit))?|nicht alle (?:kamen|gingen|blieben|fehlten|sprachen|antworteten|erschienen|halfen))[.!]?$/iu.test(
+            answer,
+          )));
     if (
       open &&
       learnerIntentFa &&
-      countWords(answer) < 4 &&
-      (!languageFeedback ||
-        (languageFeedback.status === "language_uncertain" &&
-          /^(?:(?:niemand|keiner|keine) (?:kam|ging|blieb|fehlte|sprach|antwortete|erschien|half|gewann|verlor)(?: (?:heute|gestern|damals|mit))?|nicht alle (?:kamen|gingen|blieben|fehlten|sprachen|antworteten|erschienen|halfen))[.!]?$/iu.test(
-            answer,
-          )))
+      (uncertainDraft || (short && !languageFeedback))
     ) {
       const minimum = Math.max(1, metadata?.minimumSentences || 1);
       const preview = window.AutomaticityText.buildCorrectionFeedback({
@@ -1226,10 +1267,23 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         feedback:
           countSentences(answer) < minimum
             ? copy.incomplete(minimum)
-            : copy.tooShort,
+            : short
+              ? copy.tooShort
+              : localizedMessage({
+                  Deutsch:
+                    "Lokaler Hinweis zum Entwurf. Die Sprache konnte nicht sicher erkannt werden. Die Aufgabe bleibt offen.",
+                  English:
+                    "Local feedback only. The language is uncertain, so the task is still open.",
+                  فارسی:
+                    "زبان متن با اطمینان تشخیص داده نشد. راهنمای محلی را بررسی کن. تمرین هنوز کامل نشده است.",
+                }),
       });
-      if (preview.meaningQuestion) {
-        drafts.markAssisted();
+      const hasHint =
+        preview.meaningQuestion ||
+        preview.meaningIssues?.length ||
+        preview.correction;
+      if (hasHint || countWords(answer) >= 3) {
+        if (hasHint) drafts.markAssisted();
         feedback.className = "feedback show";
         feedback.innerHTML =
           window.AutomaticityText.renderCorrectionFeedback(preview);

@@ -6,7 +6,7 @@ const CORE = [
   "/device-access/grammar-tutor.js",
   "/learning-core/task-guide.js",
   "/local-transcription/worker.js",
-  "/replacements/de/grammar-runtime.js?v=2026.12.16.4",
+  "/replacements/de/grammar-runtime.js?v=2026.12.17.1",
   "/replacements/de/grammar-catalog.js?v=20261102-content-2",
   "/device-access/learning-path.js",
   "/device-access/grammar-drafts.js",

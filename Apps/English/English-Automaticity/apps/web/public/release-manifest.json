@@ -1,9 +1,10 @@
 {
-  "publishedAt": "2026-12-17T09:58:06.966Z",
-  "version": "27.4.36",
-  "webRelease": "2026.12.17.3",
+  "publishedAt": "2026-12-17T11:33:39.431Z",
+  "version": "27.4.37",
+  "webRelease": "2026.12.17.4",
   "changes": [
-    "Check spelling in context and compare meanings when more than one word fits.",
-    "Try a short Persian meaning for an ambiguous word. Your draft and score stay unchanged."
+    "Use surrounding words to check missing letters, repeated keys and verb endings offline.",
+    "Compare plausible spellings without losing a separate spelling hint or changing your draft.",
+    "Check the object in simple sentences against your Persian meaning and get help forming questions."
   ]
 }

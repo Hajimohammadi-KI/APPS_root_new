@@ -10,7 +10,11 @@ import {
   possibleCompound,
   widerSwap,
 } from "./spelling-vocabulary";
-import { spellingInContext, type SpellingChoice } from "./spelling-context";
+import {
+  checkWordSense,
+  spellingInContext,
+  type SpellingChoice,
+} from "./spelling-context";
 import type { CorrectionPoint } from "./correction-feedback";
 import { spellingExplanation } from "./automaticity/spelling-feedback";
 import { en } from "./local-writing-en";
@@ -216,9 +220,8 @@ function spell(
     capital = w !== token;
 
   if (
-    w.length < 3 ||
+    (w.length < 3 && !(lang === "en" && token === "gp")) ||
     w.length > 26 ||
-    keepSpelling(lex, lang, w) ||
     (capital &&
       (!/^[A-ZÄÖÜ][a-zäöüß]+$/u.test(token) ||
         /^(?:herr|herrn|frau|dr|liebe|lieber|hallo|heißt|heisst|heiße|heisse|mr|mrs|ms|miss|dear|hello|professor|named|called)$/u.test(
@@ -230,6 +233,30 @@ function spell(
         /^(?:nevre|nveer|neevr|enver)$/u.test(w)))
   )
     return null;
+  const sense = checkWordSense(
+    lang,
+    token,
+    context,
+    following,
+    intent,
+    support,
+  );
+  if (sense)
+    return typeof sense === "string"
+      ? { replacement: sense, kind: "spelling" }
+      : sense;
+  if (w.length < 3 || keepSpelling(lex, lang, w)) return null;
+  // A possible regular -s inflection should not hide a missing silent e.
+  // Both the singular and plural must exist, and the shorter stem must not.
+  if (lang === "en" && !capital && w.length >= 6 && /ats$/u.test(w)) {
+    const base = w.slice(0, -1);
+    if (
+      !lex.protectedWord(base) &&
+      lex.words[lex.id(base + "e")] === base + "e" &&
+      lex.words[lex.id(base + "es")] === base + "es"
+    )
+      return { replacement: base + "es", kind: "spelling" };
+  }
   const plausible = plausibleForm(lex, lang, w, capital);
   if (w.length >= 4 && !plausible) {
     const reading = spellingInContext(
@@ -822,6 +849,7 @@ export function predictLocalEdits(
     previous = -2,
     previousSpelling = false;
   const points: CorrectionPoint[] = [];
+  const spellingPoints: CorrectionPoint[] = [];
   let spellingChoice: SpellingChoice | undefined;
   for (let i = 0; i < seq.length; i++) {
     const m = seq[i]!,
@@ -906,10 +934,13 @@ export function predictLocalEdits(
               : "Grammar",
       explanation: explain(kind, original, replacement, support),
     });
+    if (previousSpelling) spellingPoints.push(points[points.length - 1]!);
     out += response.slice(cursor, start) + replacement;
     cursor = end;
   }
-  if (spellingChoice) return { correction: null, points: [], spellingChoice };
+  // Don't present a revised sentence with the disputed word still in it.
+  if (spellingChoice)
+    return { correction: null, points: spellingPoints, spellingChoice };
   return points.length
     ? { correction: out + response.slice(cursor), points }
     : null;

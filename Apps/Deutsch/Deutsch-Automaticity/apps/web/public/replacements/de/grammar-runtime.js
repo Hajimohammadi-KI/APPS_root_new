@@ -1245,7 +1245,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     // An isolated word cannot establish fluency or complete a sentence task.
     // Permit only a local spelling preview; otherwise keep the language guard.
     const singleWord =
-      /^[A-Za-zÄÖÜäöüß]{4,26}[.!?]?$/u.test(answer.trim()) &&
+      /^[A-Za-zÄÖÜäöüß]{3,26}[.!?]?$/u.test(answer.trim()) &&
       (!languageFeedback || languageFeedback.status === "language_uncertain");
     const spellingOnly =
       languageFeedback?.status === "language_uncertain" &&
@@ -1293,6 +1293,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
                 }),
       });
       const hasHint =
+        preview.draftHint ||
         preview.spellingChoice ||
         preview.meaningQuestion ||
         preview.meaningIssues?.length ||

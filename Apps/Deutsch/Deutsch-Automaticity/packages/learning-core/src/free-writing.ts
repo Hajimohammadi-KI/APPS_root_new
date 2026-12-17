@@ -1,3 +1,4 @@
+import { draftPrompt, phrasePractice } from "./german-phrases";
 import { normalizePlan } from "./intent-frames";
 import { writingIssues } from "./writing-rules";
 import { predictLocalEdits } from "./local-writing";
@@ -184,6 +185,26 @@ export function freeWritingHints(
     )
   )
     return null;
+  const hint =
+    language === "de"
+      ? draftPrompt(response, support)
+      : /^Say (?:main purpose|leverage point|main point|goal|purpose|topic) of (?:this|the|our) (?:chat|discussion|meeting|conversation)[.!?]?$/iu.test(
+            response,
+          )
+        ? {
+            fa: "اگر قصدت پرسیدن است، از What is the …? استفاده کن. برای پرسیدن دربارهٔ نکته‌ای در یک گفت‌وگو، in this conversation هم کاربرد دارد.",
+            en: "If you mean to ask a question, try What is the …? For a point in a discussion you can add in this conversation.",
+            de: "Für eine Frage passt What is the …? Für einen Punkt im Gespräch kannst du in this conversation ergänzen.",
+          }[support]
+        : undefined;
+  if (hint)
+    return {
+      correction: null,
+      points: [],
+      example: undefined,
+      model: false,
+      draftHint: hint,
+    };
   const predicted = predictLocalEdits(
     response,
     language,
@@ -218,6 +239,7 @@ export function freeWritingHints(
     correction,
     points: [...predicted.points, ...(rules?.points ?? [])],
     example: rules?.example,
+    followup: rules?.followup,
     model: true,
   };
 }
@@ -287,6 +309,7 @@ function ruleHints(
     correction,
     points,
     example: examples[issues[0]!.ruleId],
+    ...phrasePractice(issues, support),
     model: false,
   };
 }

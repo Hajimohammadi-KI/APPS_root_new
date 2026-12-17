@@ -1,9 +1,10 @@
 {
-  "publishedAt": "2026-12-17T09:58:06.992Z",
-  "version": "20.9.34",
-  "webRelease": "2026.12.17.3",
+  "publishedAt": "2026-12-17T11:33:39.432Z",
+  "version": "20.9.35",
+  "webRelease": "2026.12.17.4",
   "changes": [
-    "Schreibweisen im Satz prüfen und bei mehreren möglichen Wörtern die Bedeutungen vergleichen.",
-    "Bei unklaren Wörtern eine kurze persische Bedeutung angeben. Entwurf und Bewertung bleiben erhalten."
+    "Fehlende Buchstaben, doppelte Tastenanschläge und Endungen offline im Satz prüfen.",
+    "Mögliche Schreibweisen vergleichen und weitere Schreibfehler im selben Entwurf erkennen.",
+    "Ort und Ziel, Verbpaare und Adjektivendungen an kurzen Beispielen üben. Bei unklaren Formulierungen bleibt der Entwurf offen."
   ]
 }

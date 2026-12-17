@@ -31,11 +31,590 @@ function neighbour(x: string, y: string) {
   );
 }
 
+// Some common slips produce a real word (or a name). Only consult these
+// readings in isolation or in the specified construction, before the general
+// dictionary veto. An isolated word never supplies evidence for changing it.
+const protectedReadings: Record<string, readonly Reading[]> = {
+  bitter: [
+    ["bitter", "تلخ", "sharp taste", "herb"],
+    ["butter", "کره", "dairy spread", "Butter"],
+  ],
+  Bitter: [
+    [
+      "Bitter",
+      "تلخ یا نوشیدنی تلخ",
+      "bitter or bitters",
+      "bitterer Geschmack oder Getränk",
+    ],
+    ["Butter", "کره", "butter", "Brotaufstrich"],
+  ],
+  Jake: [
+    ["Jake", "نام شخص", "given name", "Vorname"],
+    ["Jacke", "کاپشن", "jacket", "Kleidungsstück"],
+  ],
+  Riese: [
+    ["Riese", "غول", "giant", "sehr großer Mensch"],
+    ["Reise", "سفر", "trip", "Fahrt in eine andere Gegend"],
+  ],
+  Hode: [
+    ["Hose", "شلوار", "trousers", "Kleidungsstück"],
+    ["Mode", "مد", "fashion", "Kleidungsstil"],
+  ],
+  Het: [
+    [
+      "Heft",
+      "دفتر یا مجله",
+      "notebook or magazine",
+      "Schreibheft oder Zeitschrift",
+    ],
+    ["Hut", "کلاه", "hat", "Kopfbedeckung"],
+  ],
+  wot: [
+    [
+      "wit",
+      "حاضرجوابی یا بذله‌گویی",
+      "clever humour",
+      "Witz und Schlagfertigkeit",
+    ],
+    ["what", "چه یا چی", "question word", "Fragewort"],
+    ["wot", "دانستن در زبان قدیمی", "know, archaic", "wissen, veraltet"],
+  ],
+  soon: [
+    ["soon", "به‌زودی", "in a short time", "bald"],
+    ["spoon", "قاشق", "eating utensil", "Löffel"],
+  ],
+  Suhl: [
+    ["Suhl", "نام شهری در آلمان", "German town", "Stadt in Thüringen"],
+    ["Stuhl", "صندلی", "chair", "Sitzmöbel"],
+  ],
+  Schafen: [
+    [
+      "Schafen",
+      "گوسفندان در حالت داتیو",
+      "sheep in the dative plural",
+      "Mehrzahl von Schaf im Dativ",
+    ],
+    ["Schaden", "خسارت", "damage", "Verlust oder Beschädigung"],
+  ],
+};
+
+function choice(
+  token: string,
+  rows: readonly Reading[],
+  support: WritingLanguage | "fa",
+): SpellingChoice {
+  return {
+    original: token,
+    options: rows.map((row) => ({
+      word: row[0],
+      meaning: row[support === "fa" ? 1 : support === "en" ? 2 : 3],
+    })),
+  };
+}
+function glossMatches(rows: readonly Reading[], intent: string) {
+  const plan = normalizePlan(intent)
+    .replace(/[.!؟]$/u, "")
+    .trim();
+  return plan ? rows.filter((row) => normalizePlan(row[1]) === plan) : [];
+}
+
+export function checkWordSense(
+  lang: WritingLanguage,
+  token: string,
+  before: string,
+  after: string,
+  intent: string,
+  support: WritingLanguage | "fa",
+) {
+  // Three-letter fragments usually lack enough evidence for the general
+  // ranker. Only propose a single reading with an explicit grammatical cue.
+  if (
+    lang === "en" &&
+    !before.trim() &&
+    (token === "Wich" || token === "wich") &&
+    /^\s+(?:one|of|way|book|day|time|is|are)\b/iu.test(after)
+  )
+    return token[0] === "W" ? "Which" : "which";
+  if (
+    lang === "en" &&
+    !before.trim() &&
+    (token === "Wahy" || token === "wahy") &&
+    /^\s+(?:is|are|should|do|does|did|have|has|was|were|can)\b/iu.test(after)
+  )
+    return token[0] === "W" ? "Why" : "why";
+  const isolated = !before.trim() && /^[.!?]?\s*$/u.test(after);
+  if (lang === "en" && token === "gae") {
+    if (
+      /^\s+(?:is|was|stays|remains) (?:locked|shut|open|closed)\b/iu.test(after)
+    )
+      return "gate";
+    if (isolated)
+      return choice(
+        token,
+        [
+          ["gate", "دروازه", "entrance", "Tor"],
+          ["game", "بازی", "game", "Spiel"],
+          ["gaze", "نگاه خیره", "fixed look", "Blick"],
+        ],
+        support,
+      );
+  }
+  if (
+    lang === "de" &&
+    token === "rto" &&
+    (isolated || /\b(?:ist|war|wird|sind|sehr|ganz|auf) $/u.test(before))
+  )
+    return "rot";
+  if (lang === "de" && token === "vol") {
+    if (
+      /\b(?:ist|war|wird|sind|waren|so|sehr|fast|ganz) $/u.test(before) &&
+      /^\s*(?:$|[.,!?:]|mit\b)/iu.test(after)
+    )
+      return "voll";
+    if (isolated)
+      return choice(
+        token,
+        [
+          ["voll", "پر", "full", "gefüllt"],
+          ["von", "از", "from", "Herkunft"],
+          ["vor", "پیش از", "before", "zeitlich davor"],
+        ],
+        support,
+      );
+  }
+  if (lang === "en" && token === "gp") {
+    if (
+      /\b(?:a|the|wide|narrow|small|large) $/u.test(before) &&
+      /^\s+between\b/iu.test(after)
+    )
+      return "gap";
+    if (!before.trim() && /^[.!?]?\s*$/u.test(after))
+      return choice(
+        token,
+        [
+          ["gap", "فاصله یا شکاف", "space between things", "Lücke"],
+          [
+            "GP",
+            "پزشک عمومی",
+            "general practitioner",
+            "Hausarzt oder Hausärztin",
+          ],
+        ],
+        support,
+      );
+    return;
+  }
+  // Following a partitive question, a plural noun needs a determiner.
+  // Never supply a possessive automatically or modify a relative pronoun.
+  if (
+    lang === "de" &&
+    token === "denen" &&
+    /\b(?:wer|welche\p{L}*|jemand|einer|eine) von $/u.test(before) &&
+    /^\s+[A-ZÄÖÜ]\p{L}{2,}en\s+(?:wird|hat|ist|kann|soll|kommt|weiß|macht|war|könnte)\b/u.test(
+      after,
+    )
+  )
+    return choice(
+      token,
+      [
+        [
+          "deinen",
+          "مال تو",
+          "your (plural noun)",
+          "Besitz der angesprochenen Person",
+        ],
+        [
+          "den",
+          "آن‌ها با اسم جمع مشخص",
+          "the (plural noun)",
+          "bestimmter Artikel im Dativ Plural",
+        ],
+      ],
+      support,
+    );
+  if (
+    lang === "en"
+      ? !/^(?:bitter|soon|wot)$/u.test(token)
+      : !/^(?:Bitter|Jake|Riese|Hode|Het|Suhl|Schafen)$/u.test(token)
+  )
+    return;
+  const rows = protectedReadings[token]!;
+
+  const left = before.trimEnd(),
+    right = after.trimStart().toLowerCase();
+  let context: string | undefined;
+  if (!isolated) {
+    switch (token) {
+      case "bitter":
+        if (
+          !/\b(?:pass|bring|hand|spread|melt|add) (?:me |us )?(?:the|some|that) $/u.test(
+            before,
+          ) ||
+          !/^(?:[.,!?]|$|on\b|please\b)/u.test(right)
+        )
+          return;
+        break;
+      case "Bitter":
+        if (
+          !/\b(?:die|meine|deine|unsere) $/u.test(before) ||
+          !/^(?:geben|reichen|bringen|holen|schmelzen|aufs? |für |aus )/u.test(
+            right,
+          )
+        )
+          return;
+        break;
+      case "Riese":
+        if (
+          !/\b(?:buch|plan|verschieb|verschob|stornier|mach|beginn|beend|unternehmen|unternimm)\p{L}* (?:die|eine|meine|unsere|deine|ihre|seine)$/u.test(
+            left,
+          )
+        )
+          return;
+        context = "Reise";
+        break;
+      case "Hode":
+        if (!/\b(?:meine|deine|ihre|seine|eine|die)$/u.test(left)) return;
+        if (/\b(?:wasche|trage|kaufe|bügle|nähe) \p{L}+$/u.test(left))
+          context = "Hose";
+        break;
+      case "Het":
+        if (
+          !/\b(?:lese[nst]?|liest|las|schreib\p{L}*|öffne\p{L}*) (?:in )?(?:ein|mein|dein|das|sein|ihr|dem|meinem|einem)$/u.test(
+            left,
+          )
+        )
+          return;
+        context = "Heft";
+        break;
+      case "wot":
+        if (
+          !/\b(?:her|his|its|their|your|my|quick|sharp|dry|ready|great|gentle) (?:sharp |quick |dry )?$/u.test(
+            before,
+          ) ||
+          !/^(?:$|[.,!?]|in\b|and\b|with\b)/u.test(right)
+        )
+          return;
+        context = "wit";
+        break;
+      case "soon":
+        if (
+          !/\b(?:a|the|my) (?:red|blue|silver|wooden|plastic|metal|clean|dirty)$/u.test(
+            left,
+          ) ||
+          !/^(?:[.,!?]|$|for\b)/u.test(right)
+        )
+          return;
+        break;
+      case "Suhl":
+        if (
+          !/\b(?:der|den|dieser|diesen|mein|ein|einen)$/u.test(left) ||
+          !/^(?:ist|steht|liegt|war|wackelt|passt|kaufen|reparieren)\b/u.test(
+            right,
+          )
+        )
+          return;
+        context = "Stuhl";
+        break;
+      case "Schafen":
+        if (
+          !/\b(?:der|den|einen)$/u.test(left) ||
+          !/^(?:begrenzen|vermeiden|ersetzen|beheben|beträgt|entstand)\b/u.test(
+            right,
+          )
+        )
+          return;
+        context = "Schaden";
+        break;
+      default:
+        return;
+    }
+  }
+  const gloss = glossMatches(rows, intent)[0]?.[0];
+  if (gloss && (!context || gloss === context))
+    return gloss === token ? undefined : gloss;
+  if (context && !gloss) return context;
+  return choice(token, rows, support);
+}
+
+// These nouns have little corpus evidence despite regular inflection.
+// Require a single internal key slip and a matching article or an isolated
+// spelling query. Preserve case and plural endings when correcting the stem.
+const practiceNouns: Record<WritingLanguage, readonly string[]> = {
+  en: [
+    "tiger",
+    "nuance",
+    "results",
+    "contempt",
+    "permission",
+    "envelope",
+    "shelter",
+    "contrast",
+    "pension",
+    "explanation",
+    "comparison",
+    "scarf",
+    "blanket",
+    "pillow",
+    "sweater",
+    "carpet",
+    "curtain",
+    "bicycle",
+    "backpack",
+    "suitcase",
+    "umbrella",
+    "passport",
+    "notebook",
+    "toothbrush",
+    "funding",
+    "shortage",
+    "assistance",
+    "accommodation",
+  ],
+  de: [
+    "Bibliothek",
+    "Apotheke",
+    "Schublade",
+    "Toilette",
+    "Abholung",
+    "Abholtermin",
+    "Ergebnis",
+    "Verfahren",
+    "Ersparnis",
+    "Zeugnis",
+    "Erkenntnis",
+    "Hindernis",
+    "Geheimnis",
+    "Erlaubnis",
+    "Ereignis",
+    "Verhältnis",
+    "Feingefühl",
+    "Mitgefühl",
+    "Selbstwertgefühl",
+    "Besonnenheit",
+    "Gesundheit",
+    "Freiheit",
+    "Schönheit",
+    "Sicherheit",
+    "Hemd",
+    "Hund",
+    "Batterie",
+    "Müsli",
+    "Kuchen",
+    "Unterschied",
+    "Nachweis",
+    "Aufwand",
+    "Sachlichkeit",
+    "Vieldeutigkeit",
+    "Dringlichkeit",
+    "Möglichkeit",
+    "Einladung",
+    "Fahrkarte",
+    "Begründung",
+    "Auswertung",
+    "Verständnis",
+    "Versicherung",
+    "Zuständigkeit",
+    "Schlüssel",
+    "Bäckerei",
+    "Quittung",
+    "Voraussetzung",
+    "Bewertung",
+    "Unterricht",
+    "Prüfung",
+    "Ausbildung",
+    "Bescheinigung",
+  ],
+};
+function nounSlip(
+  lex: Lexicon,
+  lang: WritingLanguage,
+  token: string,
+  slot: string,
+) {
+  if (token.length < 4 || (lang === "de") !== /^\p{Lu}/u.test(token)) return;
+  if (
+    slot !== "#" &&
+    !(
+      lang === "de"
+        ? /\b(?:das|die|der|den|dem|des|ein|eine|einen|einem|mein|meine|ihr|ihre|unser|unsere|zum|vom|beim|im|am|morgens|mittags|abends|jede|kein|keine|an|ihren|seiner|seine|(?:fein|klein|groß|alt|neu|deutlich|wichtig|wesentlich|gering)e[nrsm]?) #/u
+        : /\b(?:the|her|his|a|an|my|our|their|your|some|new|of|every|expressed|latest) #/u
+    ).test(slot)
+  )
+    return;
+  // A dropped h followed by a repeated t also occurs in the ending -thek.
+  if (
+    lang === "de" &&
+    /^(?:Biblio|Media|Apo|Video|Disko|Stadtbiblio|Schulbiblio)tetk$/u.test(
+      token,
+    )
+  )
+    return token.slice(0, -3) + "hek";
+  // A known German adjective plus its nominal suffix is often absent as
+  // a complete word in conversational data. Keep the stem intact.
+  if (lang === "de" && token.length >= 8) {
+    const fixes = new Set<string>();
+    for (const suffix of ["heit", "keit"]) {
+      for (const size of [3, 4, 5]) {
+        const stem = token.slice(0, -size);
+        if (!neighbour(token.slice(-size), suffix)) continue;
+        const word = stem + suffix;
+        if (
+          lex.words[lex.id(word.toLowerCase())] === word ||
+          (lex.id(stem.toLowerCase()) >= 0 &&
+            (suffix === "keit"
+              ? /(?:lich|bar|sam|ig)$/u
+              : /(?:ssen|tern|nden|ben|sund|frei|sicher|wahr)$/u
+            ).test(stem))
+        )
+          fixes.add(word);
+      }
+    }
+    if (fixes.size === 1) return [...fixes][0];
+  }
+  const matches = practiceNouns[lang].filter(
+    (form) =>
+      form[0] === token[0] &&
+      (form.at(-1) === token.at(-1) ||
+        (form.endsWith("keit") && token.endsWith("keti"))) &&
+      neighbour(token, form),
+  );
+  if (matches.length === 1) return matches[0];
+}
+
 // A # is the word being edited. Context ends at a sentence boundary.
 // A cue for a competing reading has to be positive, not just a higher
 // corpus count. Glosses are also used for short, explicit Persian intents.
 const contrasts: Record<WritingLanguage, readonly (readonly Reading[])[]> = {
   en: [
+    [
+      [
+        "lonely",
+        "تنها",
+        "feeling alone",
+        "einsam",
+        /\b(?:feel|feels|felt|feeling|gets?|got|became) (?:very |so |rather )?#(?:$| (?:when|after|without|in|since)\b)/u,
+      ],
+      [
+        "lovely",
+        "دلپذیر",
+        "beautiful",
+        "schön",
+        /# (?:day|morning|evening|weather|flowers?|smile|dress)\b/u,
+      ],
+    ],
+    [
+      [
+        "windy",
+        "پرباد",
+        "with wind",
+        "windig",
+        /\bit (?:is|was|will be|has been) (?:very |so |quite )?# (?:today|yesterday|tomorrow|outside|this|last)\b/u,
+      ],
+      [
+        "wide",
+        "عریض",
+        "broad",
+        "breit",
+        /# (?:enough|road|street|river|range|open|variety)\b/u,
+      ],
+    ],
+    [
+      [
+        "white",
+        "سفید",
+        "colour",
+        "weiß",
+        /# (?:cat|dog|shirt|car|wall|snow|house|horse|paper|dress|shoes|board|wine|bread|flowers?)\b/u,
+      ],
+      [
+        "write",
+        "نوشتن",
+        "put into words",
+        "schreiben",
+        /\b(?:please|can|will|must|to|should|could) #|# (?:a|an|the|my|your|his|her) (?:letter|note|name|email|address|story)\b/u,
+      ],
+    ],
+    [
+      [
+        "towel",
+        "حوله",
+        "cloth for drying",
+        "Handtuch",
+        /\b(?:bath|wet|dry|beach|damp|paper) #|\b(?:dry|wipe)\b[^,.]{0,40} #/u,
+      ],
+      [
+        "tool",
+        "ابزار",
+        "implement",
+        "Werkzeug",
+        /\b(?:power|useful|hand|cutting|garden) #|# (?:box|kit|for (?:cutting|repairing))\b/u,
+      ],
+    ],
+    [
+      [
+        "excuse",
+        "یک بهانه",
+        "one excuse",
+        "eine Ausrede",
+        /\b(?:an|one|another|single) #|# (?:was|is)\b/u,
+      ],
+      [
+        "excuses",
+        "بهانه‌ها",
+        "several excuses",
+        "mehrere Ausreden",
+        /\b(?:many|two|several|making|no more) #|# (?:were|are)\b/u,
+      ],
+    ],
+    [
+      [
+        "stage",
+        "مرحله یا صحنه",
+        "phase or platform",
+        "Phase oder Bühne",
+        /\b(?:early|late|first|final|on) #|# of\b/u,
+      ],
+      [
+        "savage",
+        "وحشی",
+        "fierce or wild",
+        "wild",
+        /# (?:attack|criticism|beast|dog)\b/u,
+      ],
+    ],
+
+    [
+      [
+        "house",
+        "خانه",
+        "home",
+        "Haus",
+        /# (?:has|with) (?:\w+ ){0,2}(?:rooms?|bedrooms?|floors?)\b/u,
+      ],
+      [
+        "hose",
+        "شیلنگ",
+        "pipe for water",
+        "Schlauch",
+        /\b(?:garden|water|fire) #/u,
+      ],
+    ],
+    [
+      [
+        "clarity",
+        "وضوح",
+        "clearness",
+        "Klarheit",
+        /\b(?:the|its|more|great|greater|lack of) #|# of\b/u,
+      ],
+      [
+        "clarify",
+        "روشن کردن",
+        "make clear",
+        "erläutern",
+        /\b(?:to|can|will|must|please|could) #/u,
+      ],
+    ],
     [
       [
         "private",
@@ -141,6 +720,156 @@ const contrasts: Record<WritingLanguage, readonly (readonly Reading[])[]> = {
     ],
   ],
   de: [
+    [
+      [
+        "spielen",
+        "بازی یا ساز زدن",
+        "play",
+        "ein Spiel oder Instrument spielen",
+        /# (?:fußball|tennis|schach|klavier|gitarre|karten|basketball|im (?:park|garten|hof)|auf dem spielplatz|mit (?:den kindern|dem ball))\b/u,
+      ],
+      [
+        "speien",
+        "بیرون ریختن از دهان",
+        "spit or spew",
+        "ausstoßen",
+        /# (?:feuer|lava|gift|asche)\b/u,
+      ],
+    ],
+    [
+      [
+        "Hemd",
+        "پیراهن",
+        "shirt",
+        "Oberbekleidung",
+        /\b(?:das|weißes|neues|blaues|sauberes|frisches) #/u,
+      ],
+      [
+        "Hund",
+        "سگ",
+        "dog",
+        "Haustier",
+        /\b(?:der|den|einen|großer|kleiner) #|# (?:bellt|frisst)\b/u,
+      ],
+    ],
+    [
+      [
+        "seine",
+        "مال او برای جمع یا مؤنث",
+        "his, plural or feminine",
+        "Besitz, Plural oder feminin",
+        /# \p{L}+ (?:sind|waren|bleiben|haben)\b/u,
+      ],
+      [
+        "seinen",
+        "مال او برای مذکر مفعولی",
+        "his, masculine accusative",
+        "Besitz, maskuliner Akkusativ",
+        /# (?:vater|bruder|hund|sohn|partner) (?:besuchen|anrufen|respektieren|sehen|abholen)\b/u,
+      ],
+    ],
+    [
+      [
+        "verwählt",
+        "شماره را اشتباه گرفتم",
+        "dialled the wrong number",
+        "falsche Nummer gewählt",
+        /\b(?:telefon|nummer|anruf|telefonieren)\b[^.]{0,45} #/u,
+      ],
+      [
+        "verzählt",
+        "در شمارش اشتباه کردم",
+        "miscounted",
+        "falsch gezählt",
+        /\b(?:zählen|gezählt|zählte|zähle|rechnen)\b[^.]{0,45} #/u,
+      ],
+      [
+        "vermählt",
+        "ازدواج کردم",
+        "got married",
+        "geheiratet",
+        /\b(?:hochzeit|ehe|standesamt)\b[^.]{0,45} #/u,
+      ],
+    ],
+    [
+      [
+        "leben",
+        "زندگی کردن",
+        "live",
+        "am Leben sein",
+        /# (?:nur |bloß |allein )?(?:für|von|weiter|noch|zusammen|in frieden)\b/u,
+      ],
+      [
+        "loben",
+        "تحسین کردن",
+        "praise",
+        "Anerkennung aussprechen",
+        /# (?:ihn|sie|mich|dich|uns|euch) für\b/u,
+      ],
+    ],
+    [
+      [
+        "andern",
+        "دیگران به شکل کوتاه",
+        "others, contracted form",
+        "Kurzform von anderen",
+      ],
+      [
+        "anderen",
+        "دیگران به شکل کامل",
+        "others, full form",
+        "Vollform von andern",
+      ],
+    ],
+    [
+      [
+        "siegen",
+        "پیروز شدن",
+        "win",
+        "gewinnen",
+        /# (?:gegen|im finale|mit vorsprung)\b/u,
+      ],
+      [
+        "sieben",
+        "الک کردن یا عدد هفت",
+        "sift or seven",
+        "durch ein Sieb geben oder die Zahl 7",
+        /# (?:tage|jahre|minuten|stunden|personen|mal|euro)\b/u,
+      ],
+    ],
+
+    [
+      [
+        "Banane",
+        "موز",
+        "banana",
+        "gelbe Frucht",
+        /\b(?:esse|isst|kauft|kaufen|schäle|reife|gelbe) (?:eine |die )?#/u,
+      ],
+      [
+        "Bande",
+        "گروه یا دار و دسته",
+        "gang",
+        "Gruppe",
+        /# (?:von|wurde|raubte)\b/u,
+      ],
+    ],
+    [
+      [
+        "Ergebnis",
+        "نتیجه",
+        "result",
+        "Resultat",
+        /# (?:der|des|war|ist|blieb|lautet|zeigt|steht)\b/u,
+      ],
+      [
+        "Erlebnis",
+        "تجربه",
+        "experience",
+        "persönliche Erfahrung",
+        /\b(?:schönes|tolles|unvergessliches|spannendes) #/u,
+      ],
+    ],
     [
       [
         "Tisch",
@@ -349,6 +1078,61 @@ type Frame = readonly [string, RegExp];
 const frames: Record<WritingLanguage, readonly Frame[]> = {
   en: [
     [
+      "shower",
+      /\b(?:caught in|take|have|had|needs?|took) (?:a |the )?(?:rain |quick |hot |cold )?#/u,
+    ],
+    [
+      "gives",
+      /\b(?:he|she|it|who|that|teacher) (?:often |always |sometimes )?# (?:me|you|us|him|her|them|everyone) (?:a|an|more|the|some|too|his|her|its|little|enough)\b/u,
+    ],
+    ["buffer", /\b(?:a|the|as|safety) # (?:against|between|zone|stock)\b/u],
+    [
+      "alone",
+      /\b(?:we['’]re|i['’]m|you['’]re|they['’]re|you are|we are|they are|left|leave \w+|all|completely) #(?:$| (?:with|at|here|in|together)\b)/u,
+    ],
+    [
+      "leaves",
+      /\b(?:bus|train|flight|plane|ship|ferry|coach|tram) # (?:in|at|from|for|tomorrow|soon|every)\b/u,
+    ],
+    [
+      "belied",
+      /\b(?:nature|appearance|expression|voice|smile|manner|tone|calm|words) # (?:his|her|its|the|their)\b/u,
+    ],
+    [
+      "serving",
+      /# (?:the |our |her |their |his )?(?:customers?|guests?|clients?|meals?|dinner|lunch|breakfast|food|drinks?)\b/u,
+    ],
+    [
+      "place",
+      /\b(?:usual|meeting|hiding|parking|birth|quiet|right|wrong|first|second|last) #/u,
+    ],
+    ["carpet", /\b(?:the|a|an|my|our|your|his|her|red|old|new|thick|soft) #/u],
+    [
+      "skirt",
+      /\b(?:mending|sewing|wearing|wear|wore|bought|washed) (?:her|my|the|a) (?:\w+ )?#/u,
+    ],
+    ["provided", /# that (?:\w+ )?\w+\b/u],
+    [
+      "alarmed",
+      /# by (?:the |a |an )?(?:earthquake|news|noise|reports?|sound|sudden|threat|sight|rise|increase)\b/u,
+    ],
+    [
+      "faults",
+      /\b(?:blame\w*|admit\w*|forgive\w*|ignore\w*|despite|recogniz\w*)\b[^,.]{0,40} (?:his|her|their|your|my|our|its|own) #/u,
+    ],
+    [
+      "decided",
+      /\b(?:he|she|it|who|has|had|have|was|were|finally|already|recently) # to \w+/u,
+    ],
+    [
+      "these",
+      /# (?:roses|flowers|books|questions|shoes|days|people|children|things|letters|words|photos|pictures|two|three)\b/u,
+    ],
+    [
+      "funding",
+      /\b(?:lack of|shortage of|additional|extra|public|private|government|research|secure|raise|cut|need) #/u,
+    ],
+    [
       "father",
       /\b(?:my|our|your|his|her|their|the|a|whose|grand) (?:\w+ )?# (?:is|was|works|goes|lives|has|and|will|died|came|went|said|told|asked|loves|likes|knows|can|took|gave)\b|\b(?:my|our|your|his|her|their) #$/u,
     ],
@@ -431,6 +1215,92 @@ const frames: Record<WritingLanguage, readonly Frame[]> = {
     ],
   ],
   de: [
+    [
+      "setze",
+      /\b(?:bitte|ich) # (?:dich|mich|ihn|sie|uns|euch|es|den|die|das)\b/u,
+    ],
+    [
+      "schon",
+      /\b(?:ist|sind|war|waren|hat|haben|bist|seid|hast|habt) (?:er |sie |es |ihr |wir |du )?# (?:\p{L}*ge\p{L}+(?:en|t)|da|hier|fertig|unterwegs|wieder)(?: |$)/u,
+    ],
+    [
+      "diese",
+      /# \p{L}+(?:n|e|er|s) (?:sind|werden|können|haben|scheinen|waren|schneiden|machen|passen|kosten|gehören|sehen|brauchen)\b/u,
+    ],
+    [
+      "höheren",
+      /# (?:wert|preis|rang|anteil|betrag|lohn|bedarf|grad|abschluss)\b/u,
+    ],
+    [
+      "durch",
+      /# (?:die|den|eine|das|einen) (?:prüfung|test|tür|wald|park|stadt|fenster|straße|wand|luft|wasser)(?: |$)/u,
+    ],
+    [
+      "gerissen",
+      /\baus (?:dem|ihrem|seinem|meinem|einem) (?:kontext|zusammenhang|schlaf|traum|leben) #/u,
+    ],
+    [
+      "tauchte",
+      /# (?:er|sie|es|ich|der|das|die) (?:\p{L}+ ){0,3}(?:in|auf|ab|unter|ein)\b/u,
+    ],
+    [
+      "schwerer",
+      /\b(?:vor|mit|nach|bei|von|unter|trotz|wegen) # (?:arbeit|krankheit|last|verletzung|strafe|schuld)\b/u,
+    ],
+    [
+      "Seele",
+      /\b(?:meine|deine|ihre|seine|die) # (?:offenbart|offen|geöffnet|verkauft|verletzt|berührt|gerettet|heilt)\b/u,
+    ],
+    [
+      "hatte",
+      /# (?:schon|bereits|noch|gestern|damals|früher|immer|nie|keine?|einen?|einst|vorher|zuletzt|sich|ich|er|sie|es)\b/u,
+    ],
+    [
+      "einen",
+      /\b(?:hat|hatte|habe|hast|haben|macht|mache|sieht|suche|braucht|brauche|finde|will|möchte) (?:immer |auch |noch |oft )?# (?:fehler|grund|termin|hund|plan|platz|stuhl|tisch|weg|freund|vorteil)\b/u,
+    ],
+    [
+      "dieses",
+      /# (?:[\p{L}-]+-)?(?:verhalten|kind|buch|wort|haus|problem|jahr|mal|thema|beispiel|bild|auto|ergebnis)\b/u,
+    ],
+    [
+      "trennen",
+      /\b(?:muss|müssen|müsst|kann|können|soll|sollen|will|wollen|zu) (?:\p{L}+ ){0,4}#$/u,
+    ],
+    ["Delphine", /# (?:sind|haben|werden|schwimmen|leben|spielen|können)\b/u],
+    ["lerne", /\b(?:dass|wenn|weil|ob|wie|solange) ich (?:\p{L}+ ){0,4}#$/u],
+    ["lauter", /\b(?:unter|vor|aus|mit|zwischen|wegen) # \p{L}+en(?: |$)/u],
+    ["dunklere", /\b(?:eine|die|noch|viel|etwas|deutlich) # \p{L}+/u],
+    ["hörte", /\b(?:ich|sie|er|es|man) # (?:\p{L}+ ){0,4}zu$/u],
+    [
+      "bezahlt",
+      /\b(?:bar|schon bar|in bar|mit karte|rechnung|geld|miete) #$|# (?:\p{L}+ ){0,4}(?:bar|mit karte|per überweisung|die rechnung)\b/u,
+    ],
+    [
+      "setzte",
+      /\b(?:schiff|zug|fahrzeug|wagen|bus|auto|mann|frau|kind|er|sie|es) # sich (?:\p{L}+ ){0,3}in (?:fahrt|bewegung|gang)\b/u,
+    ],
+    [
+      "blinkt",
+      /\b(?:licht|lampe|signal|ampel|stern|anzeige|pflug|pfeil|kontrollleuchte|auto) #/u,
+    ],
+    [
+      "Beine",
+      /\b(?:langen|kurzen|beiden|müden|dünnen|starken|schweren|krummen|gespreizten) #/u,
+    ],
+    [
+      "seien",
+      /\b(?:die|sie|alle|wir) (?:\p{L}+ ){0,7}als \p{L}+ (?:selbst )?#$/u,
+    ],
+    [
+      "Morgen",
+      /\b(?:kein|am|frühen|jeden|heute|gestern|guten|nächsten|ganzen) #/u,
+    ],
+    ["reichte", /\b(?:auge|blick|sicht|geld|platz|zeit) #/u],
+    [
+      "können",
+      /(?:^|, )# (?:mir|dir|uns|ihnen|euch) \p{L}+(?:e|en) [^,.]{0,50}\p{L}+en$|\b(?:wir|alle|kinder|leute) # \p{L}+/u,
+    ],
     [
       "wollen",
       /\b(?:wir|sie|alle|kinder|leute) (?:\p{L}+ ){0,2}#(?:$| (?:wir|sie|heute|morgen|das|etwas|mehr|es|nach|zu|nur|nicht|ein)\b)/u,
@@ -529,12 +1399,12 @@ const frames: Record<WritingLanguage, readonly Frame[]> = {
 function frameMatches(lang: WritingLanguage, token: string, slot: string) {
   const word = token.toLowerCase(),
     capital = word !== token;
-  // A cue for a base form must not strip an extra letter that may
-  // belong to a past-tense suffix. Leave those edits to the swap model.
+  // Only strip a doubled key, never a possible past-tense suffix.
+  const deduplicated = word.replace(/(.)\1/u, "$1");
   const matches = frames[lang].filter(
     ([target, cue]) =>
       word[0] === target[0]?.toLowerCase() &&
-      word.length <= target.length &&
+      (word.length <= target.length || deduplicated === target.toLowerCase()) &&
       target.length - word.length <= 1 &&
       (capital === (target !== target.toLowerCase()) ||
         (capital && slot.startsWith("#"))) &&
@@ -631,6 +1501,90 @@ export function spellingInContext(
     )
       return token[0] + full.slice(1);
   }
+  // Long abstract forms are sparse in spoken material. Admit only an
+  // internal edit with the grammatical suffix and the initial preserved.
+  if (!capital && w.length >= 9) {
+    const sameEnding = (
+      lang === "en"
+        ? [
+            "deliberately",
+            "independently",
+            "consistently",
+            "inconsistent",
+            "inconvenient",
+            "insufficient",
+            "occasionally",
+            "apparently",
+            "approximately",
+            "significantly",
+            "unexpectedly",
+            "successfully",
+            "considerably",
+            "immediately",
+            "unfortunately",
+            "particularly",
+            "eventually",
+            "reasonably",
+          ]
+        : [
+            "bestätigen",
+            "begründen",
+            "berücksichtigen",
+            "widersprüchlich",
+            "untergräbt",
+            "überzeugt",
+            "widerlegt",
+            "unterstützt",
+            "fadenscheinig",
+            "belanglos",
+            "beabsichtigt",
+            "grundsätzlich",
+            "unabhängig",
+            "unvermeidlich",
+            "ausführlich",
+            "erforderlich",
+            "absichtlich",
+            "offensichtlich",
+          ]
+    ).filter(
+      (form) =>
+        form[0] === w[0] &&
+        form.slice(-2) === w.slice(-2) &&
+        neighbour(w, form),
+    );
+    if (sameEnding.length === 1) return sameEnding[0];
+  }
+  // A missing vowel can also hide a negative determiner. Never infer polarity.
+  if (
+    lang === "de" &&
+    w === "kenen" &&
+    /# (?:sinn|grund|plan|termin|fehler|platz|zweifel|vorteil)\b/u.test(slot)
+  ) {
+    return choice(
+      token,
+      [
+        ["keinen", "هیچ یا نداشتن", "no, not any", "Verneinung"],
+        ["einen", "یک", "one, a", "unbestimmter Artikel"],
+      ],
+      support,
+    );
+  }
+  if (lang === "de" && !capital && w === "htte") {
+    if (
+      /\b(?:wenn|falls) [^,]*\b(?:wäre|hätte|hättest|wärst|wären|hätten|könnte|würde), #/u.test(
+        slot,
+      )
+    )
+      return "hätte";
+    return choice(
+      token,
+      [
+        ["hatte", "داشتم یا داشت", "had", "Vergangenheit"],
+        ["hätte", "در حالت فرضی یا شرطی", "would have", "Konjunktiv II"],
+      ],
+      support,
+    );
+  }
   for (const family of contrasts[lang]) {
     const possible = family.filter(([form]) => {
       const target = form.toLowerCase();
@@ -647,12 +1601,7 @@ export function spellingInContext(
     });
     if (possible.length < 2) continue;
     const byContext = possible.filter((row) => row[4]?.test(slot));
-    const plan = normalizePlan(intent)
-      .replace(/[.!؟]$/u, "")
-      .trim();
-    const byMeaning = plan
-      ? possible.filter((row) => normalizePlan(row[1]) === plan)
-      : [];
+    const byMeaning = glossMatches(possible, intent);
     const match = new Set([...byContext, ...byMeaning]);
     if (match.size === 1) return [...match][0]![0];
     // Let the repeat detector handle a single omitted doubled letter
@@ -665,14 +1614,10 @@ export function spellingInContext(
       )
     )
       continue;
-    return {
-      original: token,
-      options: possible.map((row) => ({
-        word: row[0],
-        meaning: row[support === "fa" ? 1 : support === "en" ? 2 : 3],
-      })),
-    };
+    return choice(token, possible, support);
   }
+  const noun = nounSlip(lex, lang, token, slot);
+  if (noun) return noun;
   if (left || right)
     return (
       (!capital ? inflection(lex, lang, w, slot) : undefined) ??

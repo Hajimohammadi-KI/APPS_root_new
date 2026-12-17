@@ -619,6 +619,269 @@ export const transferRound = typedRows({
     ],
   ],
 });
+// Separate vocabulary and sentences for transfer checks at all six levels.
+// Use the same corruption schedule as prior rounds for a paired comparison.
+export const generalizationRound = typedRows({
+  en: [
+    [
+      "My [mouse] is small.",
+      "She has a red [spoon].",
+      "My [aunt] is here.",
+      "I see a [school] bus.",
+      "I drink [lemon] juice.",
+      "We have a [house].",
+    ],
+    [
+      "We bought a new [pillow] yesterday.",
+      "I need a [backpack] for this trip.",
+      "My [daughter] works at a hotel.",
+      "She forgot her [scarf] on the train.",
+      "We had a [barbecue] on Sunday.",
+      "The [dentist] is busy today.",
+    ],
+    [
+      "The [passenger] asked if the seat was free.",
+      "They took a [shortcut] to avoid the traffic.",
+      "The [forecast] said it would rain.",
+      "Our [landlord] promised to fix the window.",
+      "He received a [refund] after he complained.",
+      "She gave us a [receipt] for the tickets.",
+    ],
+    [
+      "The committee called for more [proof] before voting.",
+      "The change in the [timetable] caught us by surprise.",
+      "The report highlights a [shortage] of skilled workers.",
+      "Even a modest [discount] could attract new customers.",
+      "The museum reopened after a lengthy [renovation].",
+      "His [explanation] failed to win public support.",
+    ],
+    [
+      "The mayor faced [criticism] for ignoring the warnings.",
+      "The review identified a [gap] between the two figures.",
+      "The [incentive] proved less effective than expected.",
+      "The dispute was settled through [mediation].",
+      "Despite initial [resistance], the changes were approved.",
+      "We questioned the [clarity] of the comparison.",
+    ],
+    [
+      "Her [rhetoric] belied how little she knew about the subject.",
+      "His apparent [detachment] concealed a growing sense of unease.",
+      "The speaker's [irony] invited several conflicting interpretations.",
+      "Few observers anticipated the [repercussions] of that decision.",
+      "He exposed the [hypocrisy] inherent in the proposal.",
+      "The account lacked the [sensitivity] that the circumstances demanded.",
+    ],
+  ],
+  de: [
+    [
+      "Mein [Bruder] ist hier.",
+      "Ich esse eine [Banane].",
+      "Das [Pferd] ist braun.",
+      "Ich sehe eine [Orange].",
+      "Das [Kleid] ist neu.",
+      "Der [Kuchen] ist gut.",
+    ],
+    [
+      "Sie braucht einen [Schirm] für die Reise.",
+      "Ich habe meinen [Ausweis] verloren.",
+      "Der [Supermarkt] ist heute geschlossen.",
+      "Er wartet vor der [Apotheke].",
+      "Das [Frühstück] ist schon fertig.",
+      "Ich habe die [Einladung] vergessen.",
+    ],
+    [
+      "Die [Abfahrt] wurde wegen der Baustelle verlegt.",
+      "Ich habe eine [Quittung] für das Fahrrad bekommen.",
+      "Der [Vermieter] will die Wohnung renovieren.",
+      "Er nahm eine [Abkürzung], weil er spät dran war.",
+      "Ich habe die [Anleitung] zweimal gelesen.",
+      "Sie hat eine [Nachricht] per Post erhalten.",
+    ],
+    [
+      "Der [Vortrag] war trotz der Hitze gut besucht.",
+      "Wir brauchen einen [Nachweis] für die Zahlung.",
+      "Die [Mehrheit] stimmte dem Vorschlag zu.",
+      "Der [Aufwand] war größer als erwartet.",
+      "Die [Stichprobe] zeigte deutliche Unterschiede.",
+      "Zum Glück ließ sich der [Schaden] begrenzen.",
+    ],
+    [
+      "Die [Erklärung] überzeugte selbst die Kritiker.",
+      "Er betonte die [Dringlichkeit] der Reform.",
+      "Die [Analyse] der Daten nahm Monate in Anspruch.",
+      "Die [Zuständigkeit] war lange umstritten.",
+      "Die [Vermutung] erwies sich als unbegründet.",
+      "Das [Ergebnis] blieb jedoch umstritten.",
+    ],
+    [
+      "Seine [Gelassenheit] wurde fälschlich als Zustimmung gedeutet.",
+      "Der Text gewinnt durch seine sprachliche [Schärfe].",
+      "Die [Vieldeutigkeit] des Begriffs erschwert den Vergleich.",
+      "Ihr fehlte das [Fingerspitzengefühl], um den Streit zu schlichten.",
+      "Die [Tragweite] des Urteils zeigte sich erst Jahre später.",
+      "Die Rede ließ jede [Sachlichkeit] vermissen.",
+    ],
+  ],
+});
+// Further development round. The first run exposed errors in abstract nouns.
+export const auditRound = typedRows({
+  en: [
+    [
+      "I see an [elephant].",
+      "The [tiger] is big.",
+      "She is a [doctor].",
+      "I have a [tomato].",
+    ],
+    [
+      "There is a [village] near the lake.",
+      "He sent a [postcard] from Rome.",
+      "I bought a [sweater] for my son.",
+      "They waited on the [platform].",
+    ],
+    [
+      "We sent the [envelope] by post.",
+      "If you miss the [deadline], you can still apply next year.",
+      "The [farmer] offered to show us around.",
+      "The hotel provides a free [toothbrush] on request.",
+    ],
+    [
+      "The [findings] cast doubt on the original theory.",
+      "Their [estimates] proved too optimistic.",
+      "The [framework] is flexible enough to accommodate change.",
+      "The latest [results] suggest that demand has fallen.",
+    ],
+    [
+      "It was a minor [concession] in a much larger dispute.",
+      "Her [curiosity] prompted her to challenge the assumption.",
+      "The essay offers a rare [insight] into village life.",
+      "The judge expressed [contempt] for the practice.",
+    ],
+    [
+      "His [tenacity] eventually wore down even his fiercest critics.",
+      "The novel captures every [nuance] of the encounter.",
+      "Voter [apathy] proved a greater obstacle than opposition.",
+      "The prose is remarkable for its [wit] in the face of tragedy.",
+    ],
+  ],
+  de: [
+    [
+      "Das [Hemd] ist blau.",
+      "Der [Stuhl] ist klein.",
+      "Ich trinke [Milch].",
+      "Wir haben einen [Hund].",
+    ],
+    [
+      "Wir treffen uns vor dem [Rathaus].",
+      "Hast du meinen [Geldbeutel] gesehen?",
+      "Ich möchte einen [Termin] vereinbaren.",
+      "Der [Fahrplan] ist neu.",
+    ],
+    [
+      "Die [Werkstatt] holt das Auto morgen ab.",
+      "Der [Nachbar] hat mich zum Essen eingeladen.",
+      "Bei einem [Gewitter] bleiben wir zu Hause.",
+      "Die [Ankunft] des Zuges verzögert sich um zehn Minuten.",
+    ],
+    [
+      "Vor der [Bewerbung] sollte man die Anforderungen prüfen.",
+      "Das [Verfahren] ist zeitaufwendig, aber zuverlässig.",
+      "Die [Beratung] ist für alle kostenlos.",
+      "Die [Ersparnis] ist geringer als erwartet.",
+    ],
+    [
+      "Die [Darstellung] widerspricht den bisherigen Erkenntnissen.",
+      "Ihre [Beurteilung] fiel überraschend positiv aus.",
+      "Diese [Deutung] ist keineswegs unumstritten.",
+      "Seine [Rechtfertigung] stieß auf heftige Kritik.",
+    ],
+    [
+      "Ihre [Besonnenheit] verhinderte eine Eskalation.",
+      "Die [Nüchternheit] des Berichts irritierte die Betroffenen.",
+      "Dennoch ist die [Angemessenheit] der Maßnahme zweifelhaft.",
+      "Die Entscheidung erforderte ein hohes Maß an [Feingefühl].",
+    ],
+  ],
+});
+// This former holdout exposed an ambiguous verb. Treat repeats as regression
+// checks. Use --reserve with WRITING_CORPUS for the independent sample.
+export const holdoutRound = typedRows({
+  en: [
+    [
+      "I can [swim].",
+      "The [gate] is open.",
+      "We play [music].",
+      "She has a [white] cat.",
+    ],
+    [
+      "The baby is [sleeping].",
+      "It was [windy] yesterday.",
+      "We [visited] our friends on Sunday.",
+      "The [driver] opened the door.",
+    ],
+    [
+      "He [promised] to call me as soon as he arrived.",
+      "I felt [lonely] when I moved to a new city.",
+      "The hotel [offers] free parking to guests.",
+      "The train was [crowded] but we found seats.",
+    ],
+    [
+      "The landlord [refused] to explain why the rent had risen.",
+      "The two proposals are [similar] in several respects.",
+      "We need a more [flexible] approach to working hours.",
+      "Our team [managed] to finish the project on time.",
+    ],
+    [
+      "The author [acknowledges] the limitations of her research.",
+      "The results were [inconsistent] across age groups.",
+      "Their accounts [contradict] each other on a crucial point.",
+      "The letter was [deliberately] vague about the consequences.",
+    ],
+    [
+      "The distinction may seem [negligible] until its implications become clear.",
+      "Her response [undermined] the very principle she had defended.",
+      "The satire is [subversive] precisely because it seems so innocent.",
+      "The passage is [reminiscent] of an earlier work by the same author.",
+    ],
+  ],
+  de: [
+    [
+      "Das Auto ist [rot].",
+      "Wir [spielen] im Park.",
+      "Ich [trinke] Tee.",
+      "Die Tür ist [offen].",
+    ],
+    [
+      "Das Kind [schläft] noch.",
+      "Heute ist es [windig].",
+      "Wir [besuchen] unsere Freunde.",
+      "Der Film war [lustig].",
+    ],
+    [
+      "Sie hat mir [versprochen], dass sie anruft.",
+      "Der Zug war so [voll], dass wir stehen mussten.",
+      "Ich fühle mich [einsam], seit ich umgezogen bin.",
+      "Das Hotel [bietet] einen kostenlosen Parkplatz an.",
+    ],
+    [
+      "Er [weigerte] sich, die Entscheidung zu begründen.",
+      "Die Entwürfe sind sich [ähnlich], obwohl sie unabhängig entstanden.",
+      "Wir müssen trotz der Frist [flexibel] bleiben.",
+      "Es ist uns [gelungen], die Kosten zu senken.",
+    ],
+    [
+      "Die Ergebnisse sind [widersprüchlich] und schwer zu deuten.",
+      "Die Studie [berücksichtigt] regionale Unterschiede.",
+      "Er formulierte seine Antwort [absichtlich] vage.",
+      "Die Zahlen [bestätigen] unsere ursprüngliche Annahme.",
+    ],
+    [
+      "Der Unterschied erscheint auf den ersten Blick [belanglos].",
+      "Ihr Einwand [untergräbt] die Grundlage seiner Argumentation.",
+      "Diese Lesart wäre mit dem Wortlaut kaum [vereinbar].",
+      "Die Begründung wirkt [fadenscheinig], sobald man die Akten kennt.",
+    ],
+  ],
+});
 export const lastRound = typedRows(finalSentences);
 export const contextRound = typedRows(contextSentences);
 function typedRows(source) {
@@ -665,7 +928,78 @@ export function spellingPairs(language, index, rows = spellingRows) {
 }
 // The previous diagnostic took 20,000 evenly spaced rows of the withheld
 // partition. Exclude every corresponding text (including duplicates) here.
-function unseen(language, check, dir) {
+// Neither earlier 8,000-text pass used these rows. There are considerably
+// fewer unused German than English texts, so take 60 in each language.
+// Each base sentence contributes four related edits, not four learners.
+function reserve(texts, excluded, report, neighbour, language) {
+  const sums = { bases: 0, alerts: 0, exact: 0, choice: 0, other: 0, skip: 0 };
+  const seen = new Set(excluded);
+  let rows = 0;
+  for (const sentence of texts) {
+    if (!sentence || seen.has(sentence) || !sentence.includes(" ")) continue;
+    seen.add(sentence);
+    if (++rows <= 8000) continue;
+    const words = [
+      ...sentence.matchAll(
+        /(?<![\p{L}'’\d-])[a-zA-ZäöüÄÖÜß]{5,25}(?![\p{L}'’\d-])/gu,
+      ),
+    ];
+    if (!words.length) continue;
+    const token = words[rows % words.length],
+      word = token[0];
+    const slots = Array.from(
+      { length: word.length - 2 },
+      (_, i) => i + 1,
+    ).filter((i) => word[i] !== word[i + 1]);
+    if (!slots.length) continue;
+    const pos = slots[(rows * 13) % slots.length],
+      c = word[pos],
+      d = word[pos + 1],
+      tail = word.slice(pos + 1);
+    const clean = report(sentence);
+    if (clean.correction || clean.spellingChoice) sums.alerts++;
+    for (const suffix of [
+      d + c + tail.slice(1),
+      tail,
+      c + c + tail,
+      neighbour(c, rows + pos) + tail,
+    ]) {
+      const typo = word.slice(0, pos) + suffix;
+      assert.notEqual(typo, word);
+      const input =
+        sentence.slice(0, token.index) +
+        typo +
+        sentence.slice(token.index + word.length);
+      const trial = report(input);
+      if (trial.correction === sentence) sums.exact++;
+      else if (
+        trial.spellingChoice?.original === typo &&
+        trial.spellingChoice.options.some((o) => o.word === word)
+      )
+        sums.choice++;
+      else if (trial.correction || trial.spellingChoice) {
+        sums.other++;
+        if (process.env.WRITING_DETAILS)
+          console.log(
+            "difference",
+            language,
+            typo,
+            word,
+            trial.correction ?? trial.spellingChoice.options.map((o) => o.word),
+          );
+      } else sums.skip++;
+    }
+    if (++sums.bases === 60) break;
+  }
+  assert.equal(sums.bases, 60);
+  assert.equal(
+    sums.exact + sums.choice + sums.other + sums.skip,
+    4 * sums.bases,
+  );
+  console.log("reserve", language, JSON.stringify(sums));
+}
+function unseen(language, report, dir) {
+  const check = (input) => report(input).correction;
   // A second deterministic stress pass on the same held-out texts. Vary
   // both the token (where possible) and the position, without new downloads.
   const alternate = process.argv.includes("--alternate");
@@ -700,6 +1034,8 @@ function unseen(language, check, dir) {
     const step = i % 2 === 0 ? 1 : -1;
     return keys[key + step]?.trim() || keys[key - step];
   }
+  if (process.argv.includes("--reserve"))
+    return reserve(texts, excluded, report, neighbour, language);
   const kinds = ["swap", "drop", "repeat", "replace"],
     stats = kinds.map((kind) => ({ kind, n: 0, exact: 0, other: 0 }));
   let alerts = 0,
@@ -754,12 +1090,19 @@ function unseen(language, check, dir) {
 function run(file) {
   const box = {};
   runInNewContext(readFileSync(file, "utf8"), box);
+  const rounds = [
+    ["--holdout", holdoutRound],
+    ["--audit", auditRound],
+    ["--generalization", generalizationRound],
+    ["--transfer", transferRound],
+    ["--context", contextRound],
+    ["--final", lastRound],
+    ["--confirmation", confirmation],
+  ];
+  const selected =
+    rounds.find(([flag]) => process.argv.includes(flag))?.[1] ?? spellingRows;
+  const second = selected !== spellingRows;
   for (const language of ["en", "de"]) {
-    const transfer = process.argv.includes("--transfer");
-    const context = process.argv.includes("--context");
-    const last = process.argv.includes("--final");
-    const second =
-      transfer || context || last || process.argv.includes("--confirmation");
     const report = (response) => {
       const r = box.AutomaticityText.buildCorrectionFeedback({
         language,
@@ -782,15 +1125,7 @@ function run(file) {
       for (const [j, [bad, good]] of spellingPairs(
         language,
         i,
-        transfer
-          ? transferRound
-          : context
-            ? contextRound
-            : last
-              ? lastRound
-              : second
-                ? confirmation
-                : spellingRows,
+        selected,
       ).entries()) {
         assert.notEqual(bad, good);
         const trial = report(bad),
@@ -841,11 +1176,7 @@ function run(file) {
       if (sum.other || sum.cleanChanges) process.exitCode = 1;
     }
     if (!second && process.env.WRITING_CORPUS)
-      unseen(
-        language,
-        (response) => report(response).correction,
-        process.env.WRITING_CORPUS,
-      );
+      unseen(language, report, process.env.WRITING_CORPUS);
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)

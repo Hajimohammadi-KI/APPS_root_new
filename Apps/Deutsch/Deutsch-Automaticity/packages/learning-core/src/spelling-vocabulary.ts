@@ -86,13 +86,18 @@ const protectedForms = {
     ),
   ),
   de: new Set(
-    "waten bieder garben reede quäntchen fliehn gehn stehn sehn kohlenhydrat kommiss achillessehne sehne losung losungen schrot leibchen zehne eisbar bewahrung herhaben beredet schiffsfahrt masse mass busse schlosse rate kasse erbe arbeiten deren eure bessre andre siehts gibts wars gehts".split(
+    "abholung abholungen abholtermin abholtermine abholzeit abholzeiten warteschlange nachweis arztpraxis sekretariat waten bieder garben reede quäntchen fliehn gehn stehn sehn kohlenhydrat kommiss achillessehne sehne losung losungen schrot leibchen zehne eisbar bewahrung herhaben beredet schiffsfahrt masse mass busse schlosse rate kasse erbe arbeiten deren eure bessre andre siehts gibts wars gehts".split(
       " ",
     ),
   ),
 };
 export function keepSpelling(lex: Lexicon, lang: WritingLanguage, w: string) {
-  if (lang === "de" && w === "fahhrad") return false; // Attested typo in the corpus.
+  // Corpus membership includes occasional misspellings.
+  if (
+    (lang === "de" && w === "fahhrad") ||
+    (lang === "en" && w === "inconsisent")
+  )
+    return false;
   return (
     lex.protectedWord(w) || reviewed[lang].has(w) || protectedForms[lang].has(w)
   );

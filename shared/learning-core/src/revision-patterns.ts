@@ -1,3 +1,4 @@
+import { phraseIssues } from "./german-phrases";
 // Advisory patterns for an open draft only. These suggestions never enter
 // grading, a closed answer key, or the learner's saved response.
 import type { WritingIssue } from "./writing-rules";
@@ -399,7 +400,8 @@ export function revisionIssues(
   language: "en" | "de",
   support: "en" | "de" | "fa",
 ): WritingIssue[] {
-  const result: WritingIssue[] = [];
+  const result: WritingIssue[] =
+    language === "de" ? phraseIssues(text, support) : [];
   for (const m of text.matchAll(/(?:^|[.!?]\s+)([^.!?\n\r]+)/gu)) {
     const clause = m[1]!.trim(),
       offset = m.index! + m[0].indexOf(clause);

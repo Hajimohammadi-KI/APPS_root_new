@@ -678,3 +678,576 @@ test("W29 distinguish common same-distance neighbours and preserve other real wo
     );
   }
 });
+
+test("W29 use local evidence to distinguish omissions, doubled keys and endings without grading", () => {
+  for (const [lang, draft, target] of [
+    ["en", "She goves us some advice.", "She gives us some advice."],
+    [
+      "en",
+      "The train leaes in ten minutes.",
+      "The train leaves in ten minutes.",
+    ],
+    ["en", "He decied to leave early.", "He decided to leave early."],
+    [
+      "en",
+      "We can help, provied that you agree.",
+      "We can help, provided that you agree.",
+    ],
+    [
+      "en",
+      "The lack of fundong delayed the trial.",
+      "The lack of funding delayed the trial.",
+    ],
+    ["en", "Meet us at our usual plaace.", "Meet us at our usual place."],
+    ["de", "Wir planen die Riese im Mai.", "Wir planen die Reise im Mai."],
+    ["de", "Ich lese mein Het.", "Ich lese mein Heft."],
+    ["de", "Battere", "Batterie"],
+    ["de", "Müdli", "Müsli"],
+    [
+      "de",
+      "Der kleine Unterschird ist wichtig.",
+      "Der kleine Unterschied ist wichtig.",
+    ],
+    ["de", "Bitte settze dich hin.", "Bitte setze dich hin."],
+    ["de", "Ich weiß, dass ich gern lernne.", "Ich weiß, dass ich gern lerne."],
+    ["de", "Ist sie schin angekommen?", "Ist sie schon angekommen?"],
+    ["de", "Du hast eien Fehler gemacht.", "Du hast einen Fehler gemacht."],
+    [
+      "de",
+      "Die Kinder müssen sich trennne.",
+      "Die Kinder müssen sich trennen.",
+    ],
+    ["de", "Er hat bar beahlt.", "Er hat bar bezahlt."],
+    ["de", "Das ist eine dumklere Farbe.", "Das ist eine dunklere Farbe."],
+    ["de", "Ich hötte ihr zu.", "Ich hörte ihr zu."],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.verdict).toBe("not_assessed");
+    expect(r.response).toBe(draft);
+    expect(r.correction, draft).toBe(target);
+    expect(check(lang, target).correction, target).toBeNull();
+  }
+});
+test("W29 clarify genuine alternatives including real words, number and negation", () => {
+  for (const [lang, draft, words] of [
+    ["en", "bitter", ["bitter", "butter"]],
+    ["en", "Please pass the bitter.", ["bitter", "butter"]],
+    ["en", "toel", ["towel", "tool"]],
+    ["en", "I know his excusse.", ["excuse", "excuses"]],
+    ["de", "Bitter", ["Bitter", "Butter"]],
+    ["de", "Jake", ["Jake", "Jacke"]],
+    ["de", "Riese", ["Riese", "Reise"]],
+    ["de", "Het", ["Heft", "Hut"]],
+    ["de", "Hode", ["Hose", "Mode"]],
+    ["de", "Ich habe mich verählt.", ["verwählt", "verzählt"]],
+    ["de", "Er gibt seinne Fehler zu.", ["seine", "seinen"]],
+    ["de", "Lass ihn lrben!", ["leben", "loben"]],
+    ["de", "Er hat kenen Sinn für Humor.", ["keinen", "einen"]],
+    ["de", "Alle andeern gehen.", ["andern", "anderen"]],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.correction, draft).toBeNull();
+    expect(r.response).toBe(draft);
+    expect(r.verdict).toBe("not_assessed");
+    for (const word of words)
+      expect(
+        r.spellingChoice?.options.map((x) => x.word),
+        draft,
+      ).toContain(word);
+  }
+  for (const [lang, draft] of [
+    ["en", "The tea is bitter."],
+    ["en", "A bitter wind blew."],
+    ["de", "Der Riese ist groß."],
+    ["de", "Jake kommt morgen."],
+    ["de", "Ich heiße Jake."],
+    ["de", "Bitter schmeckt der Tee."],
+    ["de", "Wir können heute gehen."],
+    ["de", "Die Leute, denen ich helfe, sind nett."],
+    ["de", "Wir sehen die Reise als Chance."],
+    ["de", "Ich habe mich verzählt."],
+    ["de", "Het is een boek."],
+    ["de", "Herr Battere wohnt hier."],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.correction, draft).toBeNull();
+    expect(r.spellingChoice, draft).toBeUndefined();
+  }
+});
+
+test("W29 keep an independent spelling hint when a second word depends on intent", () => {
+  const r = check("de", "Wer von denen Feunden kann helfen?");
+  expect(r.spellingChoice?.options.map((x) => x.word)).toContain("deinen");
+  expect(r.correction).toBeNull();
+  expect(r.points.map((p) => [p.original, p.corrected])).toEqual([
+    ["Feunden", "Freunden"],
+  ]);
+  const html = renderCorrectionFeedback(r);
+  expect(html).toContain("Freunden");
+  expect(html).not.toContain("correction-sentence");
+  expect(
+    check("de", "Wer von denen kann helfen?").spellingChoice,
+  ).toBeUndefined();
+  expect(
+    check("de", "Wer von denen Peter heißt, weiß ich nicht.").spellingChoice,
+  ).toBeUndefined();
+});
+test("W29 distinguish German conditional auxiliaries and preserve abbreviations and quoted words", () => {
+  for (const [draft, expected] of [
+    [
+      "Wenn ich dort gewesen wäre, htte ich geholfen.",
+      "Wenn ich dort gewesen wäre, hätte ich geholfen.",
+    ],
+    ["Ich htte einen Termin.", null],
+    ["Ich hätte einen Termin.", null],
+    ["Er hatte einen Plan.", null],
+  ] as const)
+    expect(check("de", draft).correction, draft).toBe(expected);
+  expect(
+    check("de", "Ich htte einen Termin.").spellingChoice?.options.map(
+      (x) => x.word,
+    ),
+  ).toContain("hätte");
+  for (const draft of [
+    "My GP is very helpful.",
+    "GP",
+    "Call your gp today.",
+    "'gp'",
+    "The GP between us is a friend.",
+  ]) {
+    const r = check("en", draft);
+    expect(r.correction, draft).toBeNull();
+    expect(r.spellingChoice, draft).toBeUndefined();
+  }
+  expect(check("en", "There is a gp between the houses.").correction).toBe(
+    "There is a gap between the houses.",
+  );
+  expect(
+    check("en", "gp").spellingChoice?.options.map((x) => x.word),
+  ).toContain("gap");
+});
+
+test("W29 protect real place names and infer plural -es and abstract noun endings from known forms", () => {
+  for (const [lang, draft, expected] of [
+    ["de", "Ich fahre nach Suhl.", null],
+    ["de", "Der Suhl ist kaputt.", "Der Stuhl ist kaputt."],
+    ["de", "Ihre Gelassenheiit half uns.", "Ihre Gelassenheit half uns."],
+    ["de", "Seine Ehrlichketi ist bekannt.", "Seine Ehrlichkeit ist bekannt."],
+    ["de", "Nüchternhit", "Nüchternheit"],
+    ["de", "Das Verfahrn dauert lange.", "Das Verfahren dauert lange."],
+    ["de", "Besonnneheit", "Besonnenheit"],
+    ["en", "His estimats were accurate.", "His estimates were accurate."],
+    ["en", "The debates were civil.", null],
+    ["en", "She is making cakes.", null],
+    ["en", "Donna lives in Nance.", null],
+  ] as const)
+    expect(check(lang, draft).correction, draft).toBe(expected);
+  for (const [draft, word] of [
+    ["Humd", "Hund"],
+    ["Humd", "Hemd"],
+    ["Suhl", "Suhl"],
+    ["Suhl", "Stuhl"],
+  ] as const)
+    expect(
+      check("de", draft).spellingChoice?.options.map((x) => x.word),
+      draft,
+    ).toContain(word);
+});
+
+test("W29 distinguish the noun wit from informal or older uses of wot", () => {
+  expect(check("en", "She is known for her sharp wot.").correction).toBe(
+    "She is known for her sharp wit.",
+  );
+  expect(
+    check("en", "wot").spellingChoice?.options.map((x) => x.word),
+  ).toContain("wit");
+  for (const s of [
+    "I wot not.",
+    "Wot is that?",
+    "I love her sharp wit.",
+    "WOT",
+    "He asked 'wot'.",
+  ]) {
+    expect(check("en", s).correction, s).toBeNull();
+    expect(check("en", s).spellingChoice, s).toBeUndefined();
+  }
+});
+
+test("W29 ask about similar verbs or adjectives, use a direct object or predicate when decisive", () => {
+  for (const [lang, draft, words] of [
+    ["de", "spieen", ["speien", "spielen"]],
+    ["en", "loely", ["lonely", "lovely"]],
+    ["en", "wjite", ["write", "white"]],
+    ["en", "widy", ["windy", "wide"]],
+    ["en", "gae", ["gate", "game"]],
+    ["de", "vol", ["voll", "von"]],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.correction, draft).toBeNull();
+    for (const x of words)
+      expect(
+        r.spellingChoice?.options.map((o) => o.word),
+        draft,
+      ).toContain(x);
+  }
+  for (const [lang, draft, fix] of [
+    ["de", "Wir spieen Fußball.", "Wir spielen Fußball."],
+    ["de", "Drachen spieen Feuer.", "Drachen speien Feuer."],
+    ["de", "Die Kinder spielen.", null],
+    ["de", "Die Ampel ist rto.", "Die Ampel ist rot."],
+    ["de", "Das Glas ist vol.", "Das Glas ist voll."],
+    ["de", "Du kommst von dort.", null],
+    ["en", "I have a wjite dog.", "I have a white dog."],
+    ["en", "Please wjite a letter.", "Please write a letter."],
+    ["en", "It is widy today.", "It is windy today."],
+    ["en", "It's a loely day.", "It's a lovely day."],
+    ["en", "The data are inconsisent.", "The data are inconsistent."],
+    ["en", "The gae was closed.", "The gate was closed."],
+    ["de", "Sie bestätogen die Zahlung.", "Sie bestätigen die Zahlung."],
+    ["en", "She spoke delinerately.", "She spoke deliberately."],
+    [
+      "de",
+      "Seine Ausrede war fademscheinig.",
+      "Seine Ausrede war fadenscheinig.",
+    ],
+    ["de", "Das utergräbt das Vertrauen.", "Das untergräbt das Vertrauen."],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.correction, draft).toBe(fix);
+    expect(r.verdict).toBe("not_assessed");
+    if (fix) expect(check(lang, fix).correction, fix).toBeNull();
+  }
+});
+
+test("W29 distinguish German placement from location and keep valid alternatives", () => {
+  const examples = [
+    ["Wir lernen im Bibliothek.", "Wir lernen in der Bibliothek."],
+    ["Ich gehe in dem Schule.", "Ich gehe in die Schule."],
+    ["Die Karte ist im Tasche.", "Die Karte ist in der Tasche."],
+    ["Er geht zum Apotheke.", "Er geht zur Apotheke."],
+    ["Er sitzt sich auf den Stuhl.", "Er setzt sich auf den Stuhl."],
+    [
+      "Ich sitze mich an den Schreibtisch.",
+      "Ich setze mich an den Schreibtisch.",
+    ],
+    ["Ich setze mich au dem Sofa.", "Ich setze mich auf das Sofa."],
+    ["Wir setzen uns auf dem Stuhl.", "Wir setzen uns auf den Stuhl."],
+    ["Ich liege das Buch in der Tasche.", "Ich lege das Buch in die Tasche."],
+    [
+      "Ich lege das rote Heft in den Tüte.",
+      "Ich lege das rote Heft in die Tüte.",
+    ],
+    ["Das Heft liegt in die Schublade.", "Das Heft liegt in der Schublade."],
+    [
+      "Sie stellt das Glas auf der Tisch.",
+      "Sie stellt das Glas auf den Tisch.",
+    ],
+    [
+      "Ich esse etwas, weil ich Hunger war.",
+      "Ich esse etwas, weil ich Hunger hatte.",
+    ],
+    ["Er sucht das kleines Buch.", "Er sucht das kleine Buch."],
+    ["Ich brauche kein großen Messer.", "Ich brauche kein großes Messer."],
+    ["Sie hat ein kleine Brot.", "Sie hat ein kleines Brot."],
+    ["Ich arbeite mit dem neues Messer.", "Ich arbeite mit dem neuen Messer."],
+    [
+      "Er arbeitet mit einem kleine Gerät.",
+      "Er arbeitet mit einem kleinen Gerät.",
+    ],
+    [
+      "Das ist der Titel eines Kleine Buch.",
+      "Das ist der Titel eines kleinen Buchs.",
+    ],
+    [
+      "Die Klinge eines scharfen Messer ist neu.",
+      "Die Klinge eines scharfen Messers ist neu.",
+    ],
+    ["Ich esse ein halbes ein Brot.", "Ich esse ein halbes Brot."],
+    ["Ich habe ein Stück Brot gegesen.", "Ich habe ein Stück Brot gegessen."],
+    [
+      "Ich habe einen Frei Termin gefunden.",
+      "Ich habe einen freien Termin gefunden.",
+    ],
+    ["Deswegen schneiden ich das Gemüse.", "Deswegen schneide ich das Gemüse."],
+    ["Deswegen ich bleibe heute hier.", "Deswegen bleibe ich heute hier."],
+    ["Ich Lerne heute zu Hause.", "Ich lerne heute zu Hause."],
+    ["Bitte Planen Sie das Treffen.", "Bitte planen Sie das Treffen."],
+    ["Entschuldigung Sie die Verspätung.", "Entschuldigen Sie die Verspätung."],
+    ["Sie wird morgen zum Arzt anrufen.", "Sie wird morgen den Arzt anrufen."],
+    [
+      "Sie ruft an, um fragen zu, ob es geht.",
+      "Sie ruft an, um zu fragen, ob es geht.",
+    ],
+    ["Danke für die netten Gesprächen.", "Danke für die netten Gespräche."],
+    [
+      "Wir werden das Regal am 8 December Abbauen.",
+      "Wir werden das Regal am 8. Dezember abbauen.",
+    ],
+    [
+      "Ich habe mich gedacht, dass es regnet.",
+      "Ich habe mir gedacht, dass es regnet.",
+    ],
+    ["Ich fahre mit dem bus.", "Ich fahre mit dem Bus."],
+    ["Sie geht auf der Toilette.", "Sie geht auf die Toilette."],
+    ["Wir warten in der kleine Praxis.", "Wir warten in der kleinen Praxis."],
+    [
+      "Heute habe ich ein vierteles Brot gegessen.",
+      "Heute habe ich ein Viertel Brot gegessen.",
+    ],
+    [
+      "Im Anhang finden Sie der Nachweis.",
+      "Im Anhang finden Sie den Nachweis.",
+    ],
+    [
+      "Ich habe die Karte in der Tüte gelegt.",
+      "Ich habe die Karte in die Tüte gelegt.",
+    ],
+    [
+      "Sie möchte mit der Aufgabe weiter machen.",
+      "Sie möchte mit der Aufgabe weitermachen.",
+    ],
+    ["Ich sehe die großes Messer nicht.", "Ich sehe das große Messer nicht."],
+    ["Wir gehen in dem Praxis.", "Wir gehen in die Praxis."],
+  ];
+  for (const [draft, target] of examples) {
+    if (!draft || !target) throw new Error("Missing practice pair");
+    const r = check("de", draft);
+    expect(r.response).toBe(draft);
+    expect(r.verdict).toBe("not_assessed");
+    expect(r.correction, draft).toBe(target);
+    expect(r.points.length).toBeGreaterThan(0);
+    expect(check("de", target).correction, target).toBeNull();
+  }
+  for (const draft of [
+    "Wir gehen in der Schule spazieren.",
+    "Ich gehe im Zimmer auf und ab.",
+    "Ich gehe in der Bibliothek spazieren.",
+    "Er fährt in der Stadt mit dem Bus.",
+    "Ich lege das Buch in der Küche auf den Tisch.",
+    "Sie sitzt am Tisch.",
+    "Ich setze mich auf den Tisch.",
+    "Er sitzt auf dem Tisch.",
+    "Ich setze mich für die Kinder ein.",
+    "Ich gehe zur Toilette.",
+    "Ich bin auf der Toilette.",
+    "Ich bleibe in dem Zimmer.",
+    "Ich sitze an dem Tisch.",
+    "Ich liege in der Sonne.",
+    "Ich habe ein halbes Brot.",
+    "Ich habe ein kleines Messer.",
+    "Ich sehe die großen Messer.",
+    "Mit kleinen Messern geht das.",
+    "Der Titel eines kleinen Buches ist kurz.",
+    "Das Wasser ist kalt.",
+    "Deswegen esse ich nicht das Brot, sondern den Kuchen.",
+    "Deswegen esse ich das Brot nicht.",
+    "Ich schneide das Brot mit dem kleinen Messer.",
+    "Sie hat keinen Hunger.",
+    "Ich wäre Ihnen dankbar, wenn Sie mir bald antworten könnten.",
+    "Ich bin mit dem Ergebnis zufrieden.",
+    "Vielen Dank für Ihre netten Gespräche.",
+    "Er wird beim Arzt anrufen.",
+    "Wir sprechen am 8. Dezember.",
+    "Wir werden das Regal abbauen.",
+    "Ich gehe in die Bibliothek.",
+    "Ich suche die Praxis der Ärztin.",
+    "Sie geht auf der Straße.",
+    "Er ist auf der Leiter.",
+    "Ich fahre zum Bahnhof.",
+    "Morgen werde ich zum Arzt gehen.",
+    "Das ist die Hälfte eines kleinen Brötchens.",
+    "Ich habe keinen freien Termin.",
+    "Ich brauche eine neue Tasche.",
+  ]) {
+    const r = check("de", draft);
+    expect(r.correction, draft).toBeNull();
+    expect(r.spellingChoice, draft).toBeUndefined();
+  }
+});
+test("W29 separate the intended object from grammar and offer short practice only on ungraded drafts", () => {
+  for (const [language, intendedMeaningFa, response, keyword] of [
+    ["de", "روی صندلی نشسته‌ام.", "Ich sitze auf dem Tisch.", "صندلی"],
+    ["de", "به اتاق می‌روم.", "Ich gehe in die Bibliothek.", "اتاق"],
+    ["de", "روی میز می‌نشینم.", "Ich setze mich auf den Stuhl.", "میز"],
+    ["en", "روی صندلی نشسته‌ام.", "I am sitting on the table.", "صندلی"],
+  ] as const) {
+    const r = buildCorrectionFeedback({
+      language,
+      verdict: "not_assessed",
+      openWriting: true,
+      intendedMeaningFa,
+      response,
+    });
+    expect(r.correction).toBeNull();
+    expect(r.points).toHaveLength(0);
+    expect(r.meaningQuestion, response).toContain(keyword);
+  }
+  for (const [intendedMeaningFa, response] of [
+    ["کنار میز روی صندلی نشستم.", "Ich saß am Tisch."],
+    ["به کتابخانه می‌روم.", "Ich gehe in die Bibliothek."],
+    ["روی میز ننشستم.", "Ich sitze auf dem Stuhl."],
+    ["املای واژه را بررسی کن.", "Ich sitze auf dem Tisch."],
+    ["میز یا صندلی؟", "Ich sitze auf dem Stuhl."],
+  ] as const)
+    expect(
+      buildCorrectionFeedback({
+        language: "de",
+        verdict: "not_assessed",
+        openWriting: true,
+        intendedMeaningFa,
+        response,
+      }).meaningQuestion,
+      response,
+    ).toBeUndefined();
+  const input = {
+    language: "de",
+    response: "Sie legt die Karte auf dem Tisch.",
+    verdict: "not_assessed",
+    openWriting: true,
+  } as const;
+  const r = buildCorrectionFeedback(input);
+  expect(r.example).toContain("liegt");
+  expect(r.nextExercise).toContain("مقصد");
+  expect(
+    buildCorrectionFeedback({ ...input, nextExercise: "Übung 3" }).nextExercise,
+  ).toBe("Übung 3");
+  for (const verdict of ["pass", "needs_repair"] as const)
+    expect(
+      buildCorrectionFeedback({ ...input, verdict }).correction,
+    ).toBeNull();
+  expect(
+    buildCorrectionFeedback({
+      ...input,
+      response: "„Sie legt die Karte auf dem Tisch.“",
+    }).correction,
+  ).toBeNull();
+});
+test("W29 protect collection, passive locations and a separated particle, handle mixed slips together", () => {
+  for (const [draft, expected] of [
+    ["Wir warten im Bibliotetk.", "Wir warten in der Bibliothek."],
+    ["Ich lese im Bibliothek.", "Ich lese in der Bibliothek."],
+    ["Die Abholung ist am Montag.", null],
+    ["Bitte planen Sie die Abholung.", null],
+    ["Bitte setze uns am Bahnhof ab.", null],
+    ["Ich lege den Stift auf dem Tisch ab.", null],
+    ["Ich habe die Karte in der Küche gefunden.", null],
+    ["Das habe ich in der Küche auf den Tisch gelegt.", null],
+    ["Sie möchte im Garten auf dem Stuhl sitzen.", null],
+    ["Wir werden am Freitag zum Arzt gehen.", null],
+    ["Er wird die Ärztin anrufen.", null],
+    ["Die Würde des Menschen ist unantastbar.", null],
+    [
+      "Heute habe ich bis jetzt keinem Ergebnis erhalten.",
+      "Heute habe ich bis jetzt kein Ergebnis erhalten.",
+    ],
+    [
+      "ich lege das großes Buch auf dem Tisch.",
+      "Ich lege das große Buch auf den Tisch.",
+    ],
+    ["Ich rufe die Ärztin Praxis an.", "Ich rufe die Praxis der Ärztin an."],
+    [
+      "Entschuldigung Sie bitte, dass ich Ihnen Email geschickt habe.",
+      "Entschuldigen Sie bitte, dass ich Ihnen eine E-Mail geschickt habe.",
+    ],
+    ["Er hat mir eine E-Mail geschrieben.", null],
+    ["Guten Morgen ,", "Guten Morgen,"],
+    ["Hallo Nochmal,", "Hallo noch mal,"],
+    ["Das Gehäuse ist aus Email.", null],
+  ] as const)
+    expect(check("de", draft).correction, draft).toBe(expected);
+});
+test("W29 avoid suggesting a half-repaired transcript or supplying an unstated tense", () => {
+  for (const draft of [
+    "Deswegen deswegen nehme ich das Buch.",
+    "Deswegen ich gehe ich heute nach Hause.",
+    "Ich habe das Buch in die Tasche.",
+    "Ich sitze an dem (am) Tisch.",
+  ]) {
+    const r = check("de", draft);
+    expect(r.correction, draft).toBeNull();
+    expect(r.draftHint, draft).toBeTruthy();
+    expect(r.points).toHaveLength(0);
+    expect(r.verdict).toBe("not_assessed");
+    expect(renderCorrectionFeedback(r)).toContain("data-draft-hint");
+    expect(
+      buildCorrectionFeedback({
+        language: "de",
+        response: draft,
+        openWriting: true,
+        verdict: "pass",
+      }).draftHint,
+    ).toBeUndefined();
+  }
+  for (const s of [
+    "Ich habe das Buch in der Tasche.",
+    "Ich habe das Buch in die Tasche gelegt.",
+    "Wir haben den Stuhl in der Küche.",
+  ])
+    expect(check("de", s).draftHint, s).toBeUndefined();
+});
+
+test("W29 protect motion with sein, speech restarts and scope of negation", () => {
+  for (const draft of [
+    "Ich bin in die Schule gegangen.",
+    "Sie ist auf den Stuhl geklettert.",
+    "Der Stift ist auf den Tisch gefallen.",
+    "Wir sind in den Park gelaufen.",
+    "Sie sind in die Wohnung gezogen.",
+    "Die Bibliothek ist im Zentrum.",
+    "Ich gehe auf der Straße spazieren.",
+    "Ich esse nicht das Brot, sondern das Obst.",
+    "Ich habe ein Viertel Brot gegessen.",
+    "Ich arbeite seit einem Monat hier.",
+  ]) {
+    const r = check("de", draft);
+    expect(r.correction, draft).toBeNull();
+    expect(r.draftHint, draft).toBeUndefined();
+  }
+  for (const [lang, draft] of [
+    ["de", "Er hat das Brot gegessen hat, weil er Hunger hatte."],
+    ["de", "Ich schreibe mit dem neues Gerät mit dem neuen Gerät."],
+    ["de", "Wie viel dauer die Überweisung?"],
+    ["de", "Ich habe in der neuen Praxis warten."],
+    ["en", "Say main purpose of this meeting."],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.correction, draft).toBeNull();
+    expect(r.draftHint, draft).toBeTruthy();
+    expect(r.verdict).toBe("not_assessed");
+  }
+  for (const [lang, draft, expected] of [
+    ["en", "Wich one do you prefer?", "Which one do you prefer?"],
+    ["en", "Wahy is that important?", "Why is that important?"],
+    ["de", "Sie schreibt an die Artztin.", "Sie schreibt an die Ärztin."],
+    ["de", "Ich sitters am Tisch.", "Ich sitze am Tisch."],
+    ["de", "Die Tasche der Artztin fehlt.", "Die Tasche der Ärztin fehlt."],
+    ["de", "Mein Nachweis ist angehängt.", null],
+  ] as const)
+    expect(check(lang, draft).correction, draft).toBe(expected);
+});
+
+test("W29 warten auf has an accusative object even when the noun can denote a place", () => {
+  for (const draft of [
+    "Ich warte auf den Bus.",
+    "Wir warten auf den Zug.",
+    "Sie wartet auf das Auto.",
+    "Er wartet auf die Karte.",
+    "Sie warten am Bahnhof auf den Bus.",
+    "Sie warten auf dem Bahnsteig.",
+    "Ich warte in der Küche.",
+    "Ich warte auf die Apotheke.",
+    "Wir warten auf die Schule.",
+  ]) {
+    const r = check("de", draft);
+    expect(r.correction, draft).toBeNull();
+    expect(r.spellingChoice, draft).toBeUndefined();
+  }
+});
+
+test("W29 check punctuation and second nouns even in a short standalone fragment", () => {
+  expect(check("de", "Hallo ,").correction).toBe("Hallo,");
+  expect(check("de", "Stuhl, tisch.").correction).toBe("Stuhl, Tisch.");
+  expect(check("de", "Guten Tag,").correction).toBeNull();
+  expect(check("de", "Hallo, ich bin da.").correction).toBeNull();
+  expect(check("de", "Tisch, Stuhl.").correction).toBeNull();
+});

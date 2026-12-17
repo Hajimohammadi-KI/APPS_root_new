@@ -934,6 +934,49 @@ function clarification(
   s: string,
   lang: Language,
 ): string | undefined {
+  // A correct sentence can still refer to a different object. Only ask
+  // about simple explicit intentions with one object on each side.
+  if (
+    !/(?:^| )(?:یا|نه|نمی|هرگز|بلکه|نیست|بدون|هم|و)(?: |$)/u.test(fa) &&
+    !/\b(?:nicht|kein\p{L}*|oder|sondern|und|not|never|or|and)\b/iu.test(s)
+  ) {
+    const seat = fa.match(
+      /^(?:من )?(?:روی|بر روی) (?:یک |این |آن )?(میز|صندلی) (?:می نشینم|نشستم|نشسته ام|نشسته هستم)$/u,
+    );
+    const object =
+      lang === "de"
+        ? s.match(
+            /^(?:Ich )?(?:sitze|saß|setze mich|setzte mich) auf (?:dem|den|einem|einen) (Stuhl|Tisch)$/u,
+          )
+        : s.match(
+            /^I (?:am sitting|sat|sit|sit down) on (?:the|a) (chair|table)$/u,
+          );
+    if (
+      seat &&
+      object &&
+      (seat[1] === "صندلی") !== /^(?:Stuhl|chair)$/u.test(object[1]!)
+    )
+      return lang === "de"
+        ? "منظورت صندلی بود یا میز؟ Stuhl یعنی صندلی و Tisch یعنی میز. فقط واژهٔ موردنظرت را بررسی کن."
+        : "منظورت صندلی بود یا میز؟ chair یعنی صندلی و table یعنی میز.";
+    const destination = fa.match(
+      /^(?:من )?به (?:یک |این |آن )?(کتابخانه|اتاق) (?:می روم|رفتم)$/u,
+    );
+    const place =
+      lang === "de"
+        ? s.match(
+            /^Ich (?:gehe|ging) (?:ins|in (?:das|die|ein|eine)) (Zimmer|Bibliothek)$/u,
+          )
+        : s.match(/^I (?:go|went|am going) to (?:the|a) (room|library)$/u);
+    if (
+      destination &&
+      place &&
+      (destination[1] === "اتاق") !== /^(?:Zimmer|room)$/u.test(place[1]!)
+    )
+      return lang === "de"
+        ? "مقصدت اتاق بود یا کتابخانه؟ Zimmer یعنی اتاق و Bibliothek یعنی کتابخانه."
+        : "مقصدت اتاق بود یا کتابخانه؟ room یعنی اتاق و library یعنی کتابخانه.";
+  }
   if (/(?:^| )بعید نیست(?: |$)/u.test(fa))
     return "«بعید نیست» یعنی این اتفاق ممکن است رخ بدهد. منظورت امکان وقوع است یا اطمینان از وقوع؟";
   if (

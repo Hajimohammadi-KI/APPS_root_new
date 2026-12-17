@@ -69,6 +69,17 @@ export function competingSpelling(
   }
   if (lang === "de") {
     if (
+      token === "rumen" &&
+      (/^\s+(?:wir|sie|Sie) (?:die|das|den|unsere|unser|ihre|ihr) \p{Lu}\p{Ll}+ auf(?:\s*[.!?,]|$)/u.test(
+        after,
+      ) ||
+        (/\b(?:wir|sie) $/u.test(before) &&
+          /^\s+(?:die|das|den|unsere|unser) \p{Lu}\p{Ll}+ auf(?:\s*[.!?,]|$)/u.test(
+            after,
+          )))
+    )
+      return "räumen";
+    if (
       token === "Hrrn" &&
       /\b(?:habe|haben|hat|hatten|mit)(?: \p{L}+){0,3} $/u.test(before) &&
       /^\s+\p{Lu}\p{Ll}+\s+\p{L}+/u.test(after)
@@ -93,6 +104,129 @@ export function competingSpelling(
 
 type Frame = readonly [target: string, context: RegExp, validSource?: string];
 const en: Frame[] = [
+  [
+    "works",
+    /\b(?:he|she|father|brother|sister|mother|aunt|uncle|friend|cousin|neighbour|neighbor|husband|wife|colleague) # (?:in|for|as|at|with|from) /u,
+    "woks",
+  ],
+  [
+    "clock",
+    /\b(?:kitchen|alarm|wall|bedroom|station|tower|church|digital|grandfather|office) #/u,
+  ],
+  [
+    "share",
+    /\b(?:like|want|going|willing|prefer|happy|ready|able|glad) to # (?:a|an|the|my|some|our|your|their) .+\bwith\b/u,
+  ],
+  [
+    "ended",
+    /\b(?:meeting|party|concert|conference|class|film|movie|show|game|match|lesson|discussion|event|course|season|journey|war) (?:\w+ ){0,3}# (?:sooner|earlier|later|before|after|when|at|by|on|in|well|badly|quickly|abruptly)\b/u,
+  ],
+  [
+    "crowd",
+    /\b(?:a|the|an) (?:large|huge|big|small|enormous|angry|excited|cheering|growing|enthusiastic|massive) #/u,
+  ],
+  [
+    "Contrary",
+    /^# to (?:the|his|her|my|our|your|their|all|what|popular|expectations|predictions|appearances|common|advice|earlier)\b/u,
+  ],
+  [
+    "known",
+    /\b(?:is|are|has been|was|were|be|been|had|have|has) (?:well |already |long |little )?# (?:about|to|as|for|by|that|since|how|whether|before|from|among|throughout)\b/u,
+  ],
+  // A real word needs evidence for the object AND the action.
+  [
+    "files",
+    /\b(?:open|save|upload|download|delete|copy|restore) (?:my|our|your|the|these|those|some|all the) # (?:on|to|from|onto|in) (?:the |my |our |your |his |her |their |a )?(?:laptop|computer|phone|tablet|folder|disk|drive|desktop|server)\b/u,
+    "flies",
+  ],
+  [
+    "There",
+    /^# (?:is|was) (?:a|an|one) (?:\w+ ){0,2}(?:cup|plate|cat|dog|letter|desk|chair|glass|table|book|bottle|bag|car|box|picture) (?:on|in|under|above|near|behind|beside|next to) /u,
+    "Three",
+  ],
+  [
+    "later",
+    /\b(?:will|may|might|could|should|going to|ll) (?:rain|snow|arrive|come|leave|call|start|finish) #(?:$| (?:today|on|tonight|this)\b)/u,
+    "latter",
+  ],
+  [
+    "buses",
+    /\b(?:change|changed|changing|missed|take|took|catch|caught|switch|switched) # (?:at|in|near|on|to|before|after)\b/u,
+  ],
+  [
+    "towel",
+    /\b(?:bring|take|pack|need|borrow|use) (?:me |us )?(?:a|an|the|my|your|another|clean|dry) # .*\b(?:pool|beach|bath|shower|swimming|gym)\b/u,
+  ],
+  [
+    "replied",
+    /\b(?:he|she|they|you|we) (?:still )?(?:ha[sd]|have) (?:still )?not #(?: yet)?$/u,
+    "relied",
+  ],
+  [
+    "never",
+    /\b(?:have|has|had) # (?:been|seen|heard|known|told|done|eaten|gone|felt|met|forgotten|read|written|visited|tried|thought|spoken|had)\b/u,
+    "nveer",
+  ],
+  [
+    "Never",
+    /^# (?:have|has|had) (?:i|we|you|they|she|he|it) (?:been|seen|heard|known|had|felt|met|done|read|spoken|written|thought)\b/u,
+    "Nveer",
+  ],
+  [
+    "house",
+    /\b(?:built|constructed|rebuilt) in (?:1\d{3}|20\d\d), (?:the|our|this|my) # (?:needs|needed|requires|required) (?:major |extensive |urgent )?(?:repairs?|renovation|restoration)\b/u,
+    "hose",
+  ],
+  ["drive", /\b(?:learn(?:ed|t|ing)?|taught (?:me|us|him|her)) to #$/u, "dive"],
+  [
+    "everyone",
+    /\b(?:when|while|if|until|once|that|whether|because|since) # (?:is|was|will be|has been) (?:present|ready|here|there|available|safe|invited)\b/u,
+    "evryone",
+  ],
+  [
+    "would",
+    /\b(?:were|had|if|should) [^,]+, [^,]+ # (?:be|have|persist|remain|appear|seem|continue|follow|fail|change|require|lead|allow|result|mean)\b/u,
+  ],
+  ...[
+    "generalised",
+    "generalized",
+    "summarised",
+    "summarized",
+    "recognised",
+    "recognized",
+    "justified",
+    "replicated",
+    "reproduced",
+    "interpreted",
+    "implemented",
+    "extrapolated",
+    "substantiated",
+  ].map((target): Frame => [
+    target,
+    /\b(?:be|been|being|are|were|was|is) (?:widely |generally |easily |reliably )?#/u,
+  ]),
+  ...[
+    "reversal",
+    "amendment",
+    "consequence",
+    "implication",
+    "assumption",
+    "omission",
+    "contradiction",
+    "assessment",
+    "interpretation",
+    "discrepancy",
+    "requirement",
+    "explanation",
+    "conclusion",
+  ].map((target): Frame => [
+    target,
+    /\b(?:an?|the|this|that|its|their|our) (?:\w+ ){0,2}#/u,
+  ]),
+  [
+    "became",
+    /# (?:apparent|clear|evident|obvious|known|visible|necessary|possible|available|public|widespread|increasingly)\b/u,
+  ],
   [
     "hours",
     /\b(?:for|in|over|after|within|nearly|about|almost|last|next) (?:two|three|four|five|six|seven|eight|nine|ten|several|many|a few|\d+) #/u,
@@ -221,6 +355,220 @@ const en: Frame[] = [
   ],
 ];
 const de: Frame[] = [
+  ...[
+    "Schultaschen",
+    "Schultasche",
+    "Schulbücher",
+    "Schulhefte",
+    "Schulranzen",
+    "Sporttaschen",
+    "Rucksäcke",
+    "Handtaschen",
+  ].map((target): Frame => [
+    target,
+    /\b(?:die|der|das|den|mit|eine|seine|ihre|unsere|meine|deine|eure|zwei|drei|viele) #/u,
+  ]),
+  [
+    "neuen",
+    /\b(?:unsere|eure|deine|meine|ihre|seine|die|diese) # (?:schuhe|stiefel|handschuhe|socken|kleider|hosen|sachen|möbel|nachbarn|kollegen)\b/u,
+  ],
+  [
+    "Jeden",
+    /^# (?:morgen|moren|abend|tag|monat|sommer|winter|sonntag|montag|dienstag|mittwoch|donnerstag|freitag|samstag)\b/u,
+  ],
+  [
+    "Morgen",
+    /\b(?:jeden|jdeen|am|heute|gestern|frühen|nächsten) # (?:öffne|öffnen|stehe|stehen|mache|machen|trinke|trinken|lese|lesen|esse|essen|laufe|laufen|fahre|fahren|gehe|gehen|wache|wachen|bin|war|habe|hatte|ist)\b/u,
+    "Moren",
+  ],
+  [
+    "meine",
+    /\b(?:für|ohne|an|über|um) # (?:kollegin|schwester|mutter|freundin|tochter|familie|eltern|frau|tante|kinder|lehrerin|großmutter|oma)\b/u,
+    "miene",
+  ],
+  [
+    "zeigen",
+    /\b(?:mir|uns|dir|ihm|ihr|ihnen) (?:bitte )?(?:den weg|die richtung|die route|die adresse|das foto|die fotos|das bild|die bilder)(?: \p{L}+){0,4} #(?: \?)?$/u,
+    "ziegen",
+  ],
+  [
+    "Reise",
+    /(?:^| )(?:für|auf) (?:die|eine|unsere|meine|seine|ihre|deine) # (?:brauche|brauchen|nehme|nehmen|packe|packen|müssen|muss|habe|haben|sollten|fehlt|fehlen)\b/u,
+    "Riese",
+  ],
+  [
+    "fährt",
+    /\b(?:straßenbahn|bahn|zug|bus|taxi|fähre|auto|linie|schiff|regionalbahn|s-bahn|u-bahn) # (?:zum|zur|nach|in|an|ab|durch|heute|morgen|über|bis|vom|von|um)\b/u,
+  ],
+  [
+    "aufgeschrieben",
+    /\b(?:adresse|nummer|telefonnummer|namen|wort|wörter|antwort|notizen|satz|vokabeln|datum|termin|fragen|liste) #/u,
+  ],
+  [
+    "Laden",
+    /\b(?:der|dieser|ein|unser|mein|sein|ihr|kleine|neue) # (?:war|ist|hat|öffnet|schließt|geschlossen|geöffnet|offen|bleibt|macht)\b/u,
+  ],
+  [
+    "Bevor",
+    /^# (?:der|die|das|ein|eine|er|sie|es|man|du|wir|ich|ihr|diese|meine|unsere|alle|sich) /u,
+  ],
+  [
+    "waren",
+    /(?:,|wir|sie|kinder|eltern|leute|kollegen|mitarbeiter) # (?:bereits|schon|sehr|noch|nicht|alle|immer|damals|gestern|lange|zufrieden|müde|informiert|bereit)\b/u,
+  ],
+  [
+    "meine",
+    /\b(?:weshalb|warum|wo|dass|weil|ob|wenn|als|wie|wann|hat|habe|ist|sind|für|ohne) # \p{L}{4,}/u,
+    "meeine",
+  ],
+  [
+    "Statt",
+    /^# (?:die|der|das|den|sich|eine|einen|ein|seine|ihre|meine|unsere|weitere|neue) .*(?:zu\p{L}{4,}|zu \p{L}+en)$/u,
+  ],
+  ...[
+    "nachzureichen",
+    "einzureichen",
+    "festzulegen",
+    "festzustellen",
+    "abzuschließen",
+    "aufzugeben",
+    "auszufüllen",
+    "zuzustimmen",
+    "aufzuschreiben",
+    "vorzulegen",
+    "teilzunehmen",
+    "abzugeben",
+    "einzuhalten",
+    "zurückzuweisen",
+    "anzunehmen",
+    "vorzubereiten",
+    "einzuführen",
+    "auszuwerten",
+    "mitzuteilen",
+    "umzusetzen",
+    "einzubeziehen",
+  ].map((target): Frame => [
+    target,
+    /(?:,\s+|\b(?:bitte|versucht|versuchen|gebeten|verpflichtet|beschlossen|beabsichtigt|scheint|sind|ist) )(?:\p{L}+ ){0,11}#$/u,
+  ]),
+  ...[
+    "Messbedingungen",
+    "Messverfahren",
+    "Messwerte",
+    "Messungen",
+    "Versuchsbedingungen",
+    "Arbeitsbedingungen",
+    "Rahmenbedingungen",
+    "Voraussetzungen",
+    "Messinstrumente",
+  ].map((target): Frame => [
+    target,
+    /\b(?:auf|unter|von|den|die|mit|durch|bei|für|neuen|gleichen|unterschiedlichen|veränderten|bestimmten|vergleichbaren|kontrollierten) #/u,
+  ]),
+  ["Vorbehalten", /\b(?:unter|mit|trotz|von|gegenüber) (?:\p{L}+ ){0,2}#/u],
+  [
+    "Folgen",
+    /\b(?:die|den|der|seine|ihre) (?:langfristigen|kurzfristigen|wirtschaftlichen|sozialen|möglichen|negativen|positiven|schweren|unmittelbaren|finanziellen|ökologischen|politischen) #/u,
+    "Flogen",
+  ],
+  [
+    "verleiht",
+    /# (?:der|dem|den|ihm|ihr|ihnen|dieser|diesem) (?:\p{L}+ ){0,6}(?:reiz|bedeutung|ausdruck|kraft|gewicht|charakter|wirkung|glaubwürdigkeit|ausstrahlung|tiefe|note|glanz)\b/u,
+  ],
+  [
+    "ihren",
+    /\b(?:der|dieser) (?:erzählung|geschichte|handlung|figur|musik|stadt|sache|darstellung|aussage|these|rede|analyse|arbeit|debatte) # (?:\p{L}+ ){0,2}(?:reiz|charakter|sinn|ausdruck|wert|glanz|platz|namen|titel)\b/u,
+    "iren",
+  ],
+  [
+    "morgens",
+    /\b(?:trinke[nst]?|trinkt|esse[nst]?|isst|frühstücke[nst]?|stehen|stehe|fahre[nst]?|gehe[nst]?|laufe[nst]?|arbeite[nst]?) #/u,
+  ],
+  [
+    "wohnt",
+    /\b(?:er|sie|bruder|schwester|mutter|vater|freund|freundin|sohn|tochter|familie|tante|onkel) # (?:in|bei|seit|jetzt|noch|hier|dort|neben)\b/u,
+  ],
+  [
+    "meine",
+    /\b(?:habe|hatte|werde|muss|kann|will|möchte) (?:ich )?# (?:fahrkarte|tasche|brille|wohnung|schlüssel|unterlagen|sachen|karte|jacke|fahrkarten|prüfung)\b/u,
+    "miene",
+  ],
+  [
+    "Einkaufen",
+    /\b(?:beim|zum|nach dem|vor dem) # (?:helfen|geholfen|gehen|vergessen|mitnehmen)\b/u,
+  ],
+  ...[
+    "Beschäftigte",
+    "Angestellte",
+    "Studierende",
+    "Mitarbeitende",
+    "Teilnehmende",
+    "Beschäftigten",
+    "Studierenden",
+    "Angestellten",
+  ].map((target): Frame => [
+    target,
+    /\b(?:die|der|den|mit|von|viele|mehrere|einige|alle|wenige|zahlreiche|manche|unsere) #/u,
+  ]),
+  ["Hätte", /^# (?:ich|sie|er|es|man|der|die|das) .+/u],
+  [
+    "Betrieben",
+    /\b(?:bei|in|aus|von|mit|zwischen) (?:kleinen|großen|kleineren|größeren|mittelständischen|privaten|öffentlichen|vielen|einigen|diesen|den|mehreren) #|\bbei \p{L}+en # auf widerstand\b/u,
+    "Betreiben",
+  ],
+  [
+    "lobte",
+    /\b(?:lehrer|lehrerin|trainer|trainerin|chef|chefin|dozent|dozentin) # (?:den|seinen|ihren|die|seine|ihre) (?:schüler|schülerin|schülerinnen|klasse|mannschaft|kollegen|kollegin|mitarbeiter|studenten|studentin)\b/u,
+  ],
+  [
+    "geworden",
+    /\b(?:war|waren|ist|sind|sei|seien|wäre|wären) (?:\p{L}+ ){0,5}(?:öffentlich|bekannt|klar|deutlich|sichtbar|offensichtlich|notwendig|wichtiger|schwieriger|besser|größer|bewusst) #/u,
+  ],
+  [
+    "wären",
+    /\b(?:wenn|falls) [^,]+ (?:erfüllt|erreicht|abgeschlossen|vorhanden|geklärt|gegeben|möglich|verfügbar) #$/u,
+  ],
+  // Preserve the inflection. Comparative forms are not always in the lexicon.
+  ...[
+    "kleiner",
+    "flexibler",
+    "sorgfältiger",
+    "gründlicher",
+    "genauer",
+    "ausführlicher",
+    "einfacher",
+    "zuverlässiger",
+    "deutlicher",
+    "umfassender",
+    "lückenhaft",
+    "nachvollziehbar",
+    "einleuchtend",
+    "übertragbar",
+    "unabhängig",
+    "unterschiedlich",
+    "aussagekräftig",
+    "widersprüchlich",
+    "erforderlich",
+  ].flatMap((stem) =>
+    ["e", "en", "em", "es", "er"].map((ending): Frame => [
+      stem + ending,
+      /# \p{L}{4,}/u,
+    ]),
+  ),
+  ...[
+    "einleuchtend",
+    "übertragbar",
+    "vergleichbar",
+    "nachvollziehbar",
+    "zuverlässig",
+    "aussagekräftig",
+    "unterschiedlich",
+    "erforderlich",
+    "widersprüchlich",
+  ].map((target): Frame => [
+    target,
+    /\b(?:so|noch so|wenig|kaum|sehr|ist|sind|wäre|scheint|erscheint) #|# (?:sind|ist|waren|sei|seien|wären|bleiben|erscheinen)\b/u,
+  ]),
   [
     "Hause",
     /\b(?:nach|zu) #(?:$| (?:an|bin|ist|bleiben|kommen|gehen|fahren|gefahren|gegangen|gekommen|bleibt|arbeiten|war)\b)/u,
@@ -510,6 +858,29 @@ export function contextualRepair(
   }
   const matches = indexed[lang].get(token)?.filter(([target, cue, source]) => {
     if (!source && known) return false;
+    if (target === "replied" && !/^\s*(?:yet\s*)?(?:[.!?]|$)/iu.test(after))
+      return false;
+    if (
+      target === "drive" &&
+      !/^\s*,\s+[^,.!?\n]{1,60}\b(?:car|truck|van|driver['’]s licen[cs]e)\b/iu.test(
+        after,
+      )
+    )
+      return false;
+    if (
+      target === "Hätte" &&
+      !/^[^,.!?\n]+,\s+(?:hätte|wäre|könnte|würde|müsste|hätten|wären|könnten|würden)\b/iu.test(
+        after,
+      )
+    )
+      return false;
+    if (
+      target === "wären" &&
+      !/^\s*,\s+(?:ließe|wäre|könnte|würde|müsste|hätte|könnten|würden)\b/iu.test(
+        after,
+      )
+    )
+      return false;
     if (target === "three" && /\b(?:ago|earlier|before|later)\b/u.test(right))
       return false;
     if (
@@ -527,6 +898,13 @@ export function contextualRepair(
       )
     )
       return false;
+    // A date plus building repairs disambiguates house. A swapped
+    // "built" is evidence here without depending on the order of edits.
+    if (target === "house") {
+      const lead = left.split(/\s/u)[0]!;
+      if (adjacentSwap(lead, "built") && lead.startsWith("b"))
+        return cue.test("built" + slot.slice(lead.length));
+    }
     return cue.test(slot);
   });
   if (matches?.length && matches.every(([word]) => word === matches[0]![0]))

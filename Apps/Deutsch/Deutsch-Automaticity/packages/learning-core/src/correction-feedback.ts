@@ -655,34 +655,60 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
     );
   }
   const question = report.spellingChoice;
+  const fullReadings =
+    question?.options.every((o) => o.sentence) &&
+    !report.otherSpellings?.length;
   const choiceList = (entry: SpellingChoice) =>
-    "<strong>" +
-    tr(
-      "منظورت کدام است؟",
-      "Which meaning did you intend?",
-      "Welche Bedeutung meinst du?",
-    ) +
-    " <bdi " +
-    attrs(report.language) +
-    ">" +
-    escape(entry.original) +
-    "</bdi>" +
-    "</strong><ul>" +
-    entry.options
-      .map(
-        ({ word, meaning }) =>
-          "<li " +
-          attrs(support) +
-          "><bdi " +
-          attrs(report.language) +
-          ">" +
-          escape(word) +
-          "</bdi> · " +
-          escape(meaning) +
-          "</li>",
-      )
-      .join("") +
-    "</ul>";
+    fullReadings
+      ? "<strong>" +
+        tr(
+          "دو معنی ممکن است. جمله‌ها را با منظورت مقایسه کن.",
+          "Compare these two possible meanings.",
+          "Vergleiche die beiden möglichen Bedeutungen.",
+        ) +
+        "</strong><ul>" +
+        entry.options
+          .map(
+            (o) =>
+              "<li " +
+              attrs(support) +
+              ">" +
+              escape(o.meaning) +
+              "<p data-spelling-reading " +
+              attrs(report.language) +
+              ">" +
+              escape(o.sentence!) +
+              "</p></li>",
+          )
+          .join("") +
+        "</ul>"
+      : "<strong>" +
+        tr(
+          "منظورت کدام است؟",
+          "Which meaning did you intend?",
+          "Welche Bedeutung meinst du?",
+        ) +
+        " <bdi " +
+        attrs(report.language) +
+        ">" +
+        escape(entry.original) +
+        "</bdi>" +
+        "</strong><ul>" +
+        entry.options
+          .map(
+            ({ word, meaning }) =>
+              "<li " +
+              attrs(support) +
+              "><bdi " +
+              attrs(report.language) +
+              ">" +
+              escape(word) +
+              "</bdi> · " +
+              escape(meaning) +
+              "</li>",
+          )
+          .join("") +
+        "</ul>";
   const options = question
     ? '<aside class="meaning-review" data-spelling-choice ' +
       attrs(support) +
@@ -690,11 +716,17 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
       [question, ...(report.otherSpellings ?? [])].map(choiceList).join("") +
       block(
         "p",
-        tr(
-          "واژهٔ مناسب را در متن خودت بنویس و دوباره بررسی کن. نمره تغییر نکرد.",
-          "Type the word you mean and check again. Your score is unchanged.",
-          "Schreib das passende Wort und prüfe erneut. Die Bewertung bleibt unverändert.",
-        ),
+        fullReadings
+          ? tr(
+              "این‌ها پیشنهادند. متن و نمره‌ات تغییر نکرده‌اند.",
+              "These are suggestions. Your text and score are unchanged.",
+              "Das sind Vorschläge. Dein Text und deine Bewertung bleiben unverändert.",
+            )
+          : tr(
+              "واژهٔ مناسب را در متن خودت بنویس و دوباره بررسی کن. نمره تغییر نکرد.",
+              "Type the word you mean and check again. Your score is unchanged.",
+              "Schreib das passende Wort und prüfe erneut. Die Bewertung bleibt unverändert.",
+            ),
       ) +
       "</aside>"
     : "";
@@ -823,6 +855,6 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
         "</aside>"
       : "";
   if (question)
-    return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${section("correction", tr("املای واژه", "Word spelling", "Schreibweise"), correction + meaning, support)}${report.points.length ? section("errors", tr("پیشنهاد املایی دیگر", "Other spelling suggestions", "Weitere Schreibvorschläge"), table, support) : ""}</div>`;
+    return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${section("correction", fullReadings ? tr("مقایسهٔ جمله‌ها", "Compare sentences", "Sätze vergleichen") : tr("املای واژه", "Word spelling", "Schreibweise"), correction + meaning, support)}${report.points.length ? section("errors", tr("پیشنهاد املایی دیگر", "Other spelling suggestions", "Weitere Schreibvorschläge"), table, support) : ""}</div>`;
   return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${nameNotice}${section("correction", title, correction + intent + meaning, report.source === "bounded" ? support : report.language)}${comparisonNote}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), block("p", report.example), support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
 }

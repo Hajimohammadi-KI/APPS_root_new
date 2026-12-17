@@ -298,6 +298,62 @@ export function spellingContrast(w: string, y: string, index: number) {
 
 // A second adjacent swap or a short transposition across one or two
 // intervening letters. Only try this after the single-edit search abstains.
+// Rare words can miss the frequency threshold for an isolated edit. In
+// a multi-error draft, accept a unique internal swap, never a new ending.
+// Leave names, negative prefixes, possible compounds and inflections alone.
+export function internalSwap(
+  lex: Lexicon,
+  lang: WritingLanguage,
+  token: string,
+  before: string,
+) {
+  const w = token.toLowerCase(),
+    capital = w !== token;
+  if (
+    w.length < 9 ||
+    !/^\p{Lu}?\p{Ll}+$/u.test(token) ||
+    (capital &&
+      (lang === "en" ||
+        !/(?:^|\s)(?:über|die|der|das|den|mit|eine[nmrs]?|dem|des|viele|alle|mehrere|einige|bei|für|unsere|ihre|von) $/u.test(
+          before,
+        ))) ||
+    /^(?:nicht|kein|never|non|un|anti|without)/u.test(w) ||
+    keepSpelling(lex, lang, w) ||
+    plausibleForm(lex, lang, w, capital) ||
+    (capital && possibleCompound(lex, w)) ||
+    !lex.unseenWindows(w).length
+  )
+    return;
+  const targets = new Set<string>();
+  for (let i = 1; i < w.length - 2; i++) {
+    if (w[i] === w[i + 1]) continue;
+    const swapped = w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2);
+    const form = candidateForm(lex, lang, swapped);
+    if (
+      !form ||
+      lex.frequency(lex.id(swapped)) < 4 ||
+      /^(?:nicht|kein|never|non|un|anti|without)/u.test(swapped)
+    )
+      continue;
+    if (capital === (form !== swapped)) targets.add(form);
+    // Corpus casing may come from a title (Amendment) or an adjective
+    // (beschäftigte). Only project productive forms back to the typed case.
+    else if (
+      lang === "en" &&
+      !capital &&
+      /(?:ment|ments|tion|tions|ness)$/u.test(swapped)
+    )
+      targets.add(swapped);
+    else if (
+      lang === "de" &&
+      capital &&
+      /(?:igte|igten|ierende|ierenden|stellte|stellten)$/u.test(swapped)
+    )
+      targets.add(token[0] + swapped.slice(1));
+  }
+  return targets.size === 1 ? [...targets][0] : undefined;
+}
+
 export function widerSwap(
   lex: Lexicon,
   lang: WritingLanguage,

@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-17T14:17:57.685Z",
-  "version": "20.9.38",
-  "webRelease": "2026.12.17.7",
+  "publishedAt": "2026-12-17T15:51:07.671Z",
+  "version": "20.9.39",
+  "webRelease": "2026.12.17.8",
   "changes": [
-    "Tippfehler im Zusammenhang mit den korrigierten Nachbarwörtern prüfen.",
-    "Auch bei mehreren Fehlern den ursprünglichen Text und die Bewertung beibehalten."
+    "Mehrere Schreibfehler im Zusammenhang prüfen und vollständige Sätze für unterschiedliche Lesarten vergleichen.",
+    "Dein ursprünglicher Text und deine Bewertung bleiben erhalten."
   ]
 }

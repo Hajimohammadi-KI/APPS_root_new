@@ -1,4 +1,9 @@
 import {
+  hasContrast,
+  contrastInContext,
+  sentenceReadings,
+} from "./spelling-readings";
+import {
   adjacentSwap,
   contextualRepair,
   hasSpellingFrame,
@@ -16,6 +21,7 @@ import {
   compound,
   possibleCompound,
   widerSwap,
+  internalSwap,
 } from "./spelling-vocabulary";
 import {
   checkWordSense,
@@ -996,7 +1002,12 @@ export function predictLocalEdits(
         previousFixed &&
         /^\p{L}+$/u.test(right) &&
         !keepSpelling(lex, lang, stem.toLowerCase());
-      if (retry || hasSpellingFrame(lang, stem)) {
+      if (
+        retry ||
+        hasSpellingFrame(lang, stem) ||
+        hasContrast(lang, stem) ||
+        (stem.length >= 9 && !keepSpelling(lex, lang, stem.toLowerCase()))
+      ) {
         pending.push({
           at: out.length + start - cursor,
           index: points.length,
@@ -1044,11 +1055,22 @@ export function predictLocalEdits(
   const unresolved = new Map<string, SpellingChoice>();
   const hadEdits = points.length > 0;
   for (let i = pending.length - 1; i >= 0; i--) {
-    const { at, index, choice, original, repairedTitle, retryWith } =
-      pending[i]!;
+    const {
+      at,
+      index,
+      choice: existing,
+      original,
+      repairedTitle,
+      retryWith,
+    } = pending[i]!;
     const end = at + original.length;
     const before = snapshot.slice(Math.max(0, at - 128), at).toLowerCase();
     const after = snapshot.slice(end, end + 128);
+    const choice =
+      existing ??
+      (hadEdits && !grammarCount && snapshot.slice(at, end) === original
+        ? contrastInContext(lang, original, before, after, support)
+        : undefined);
     if (!choice) {
       if (grammarCount || snapshot.slice(at, end) !== original) continue;
       const match = contextualRepair(
@@ -1060,7 +1082,9 @@ export function predictLocalEdits(
         intent,
         !!repairedTitle,
       );
-      let word = match?.word;
+      let word =
+        match?.word ??
+        (hadEdits ? internalSwap(lex, lang, original, before) : undefined);
       const next = retryWith && after.match(/^\s+(\p{L}+)/u)?.[1];
       if (!word && retryWith && next && adjacentSwap(retryWith, next)) {
         const left = before.trimEnd().match(/\p{L}+$/u)?.[0] ?? "";
@@ -1110,7 +1134,10 @@ export function predictLocalEdits(
       continue;
     }
     const reading =
-      hadEdits && !grammarCount && snapshot.slice(at, end) === original
+      existing &&
+      hadEdits &&
+      !grammarCount &&
+      snapshot.slice(at, end) === original
         ? (checkWordSense(lang, original, before, after, intent, support) ??
           spellingInContext(
             lex,
@@ -1132,7 +1159,7 @@ export function predictLocalEdits(
       unresolved.set(original, choice);
     }
   }
-  // Withhold the complete sentence until every ambiguity is resolved.
+  // Keep undecided readings out of correction and grading.
   const [spellingChoice, ...otherSpellings] = Array.from(
     unresolved.values(),
   ).reverse();
@@ -1140,7 +1167,10 @@ export function predictLocalEdits(
     return {
       correction: null,
       points: grammarCount ? spellingPoints : points,
-      spellingChoice,
+      spellingChoice:
+        !grammarCount && !otherSpellings.length && points.length
+          ? sentenceReadings(spellingChoice, correction)
+          : spellingChoice,
       otherSpellings,
     };
   return points.length

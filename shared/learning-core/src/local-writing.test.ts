@@ -2308,3 +2308,502 @@ test("W29 distinguish frequency from intensity and keep adjacent time units and 
     expect(check("en", s).correction, s).toBeNull();
   }
 });
+
+test("W29 each previous multi-error miss has a complete reading, without grading or rewriting the draft", () => {
+  const missed: string[] = [];
+  for (const [language, draft, target] of [
+    [
+      "en",
+      "How can I open the flies on my latpop?",
+      "How can I open the files on my laptop?",
+    ],
+    ["en", "He lvies in Ledes.", "He lives in Leeds."],
+    [
+      "en",
+      "Three is a yelllow cup on the talbe.",
+      "There is a yellow cup on the table.",
+    ],
+    ["en", "I thnik it’ll rain latter.", "I think it’ll rain later."],
+    [
+      "en",
+      "We usually chagne bses near the hopsital.",
+      "We usually change buses near the hospital.",
+    ],
+    [
+      "en",
+      "Can you birng a twel to the siwmming pool?",
+      "Can you bring a towel to the swimming pool?",
+    ],
+    [
+      "en",
+      "She has wroked in Prais snice 2020.",
+      "She has worked in Paris since 2020.",
+    ],
+    [
+      "en",
+      "Although she was tried, she finished the rpeort.",
+      "Although she was tired, she finished the report.",
+    ],
+    ["en", "He stlil has not relied.", "He still has not replied."],
+    [
+      "en",
+      "I have nveer forgtoten the adivce my ucnle gave me.",
+      "I have never forgotten the advice my uncle gave me.",
+    ],
+    [
+      "en",
+      "Biult in 1900, the hose nedes repars.",
+      "Built in 1900, the house needs repairs.",
+    ],
+    [
+      "en",
+      "We are giong to get the hose painetd next moth.",
+      "We are going to get the house painted next month.",
+    ],
+    [
+      "en",
+      "If I had leanred to dive, I wolud have a car now.",
+      "If I had learned to drive, I would have a car now.",
+    ],
+    [
+      "en",
+      "Nveer have I seen such a reslt.",
+      "Never have I seen such a result.",
+    ],
+    [
+      "en",
+      "I would rahter disscuss this mtater when evryone is present.",
+      "I would rather discuss this matter when everyone is present.",
+    ],
+    ["en", "paralell frms.", "parallel forms."],
+    [
+      "en",
+      "The etxent to which the findings can be genrealised deepnds on how the participants were selected.",
+      "The extent to which the findings can be generalised depends on how the participants were selected.",
+    ],
+    [
+      "en",
+      "Were the findings to be interpreted in isolation, the apaprent contradiction wuld perisst.",
+      "Were the findings to be interpreted in isolation, the apparent contradiction would persist.",
+    ],
+    [
+      "en",
+      "Howeevr persuasive the explanation may seem, it fails to account for the abrupt reveral.",
+      "However persuasive the explanation may seem, it fails to account for the abrupt reversal.",
+    ],
+    [
+      "en",
+      "No sooner had the amendmnet been adopted than its uninttended consequecnes bcame apparent.",
+      "No sooner had the amendment been adopted than its unintended consequences became apparent.",
+    ],
+    [
+      "de",
+      "Wir tirnken mogens zsuammen Kafee.",
+      "Wir trinken morgens zusammen Kaffee.",
+    ],
+    [
+      "de",
+      "Menie Schwester wont in eienm keinen Haus.",
+      "Meine Schwester wohnt in einem kleinen Haus.",
+    ],
+    ["de", "Ich nheme diese Order.", "Ich nehme diese Ordner."],
+    [
+      "de",
+      "Gestern habe ich miene Farhkarte velroren.",
+      "Gestern habe ich meine Fahrkarte verloren.",
+    ],
+    [
+      "de",
+      "Kannst du mir mogren beim Einkauen heflen?",
+      "Kannst du mir morgen beim Einkaufen helfen?",
+    ],
+    [
+      "de",
+      "Nach dem Fürhstück rumen wir die Kcühe auf.",
+      "Nach dem Frühstück räumen wir die Küche auf.",
+    ],
+    [
+      "de",
+      "Hinsihctlich der Ergebnisse blieben mherere Fragen offen.",
+      "Hinsichtlich der Ergebnisse bleiben mehrere Fragen offen.",
+    ],
+    [
+      "de",
+      "Viele Beschfätigte wüsnchen sich flexilbere Arbetiszeiten.",
+      "Viele Beschäftigte wünschen sich flexiblere Arbeitszeiten.",
+    ],
+    [
+      "de",
+      "Htäte ich früher von der Ändeerung erfahren, wäre ich zu Huase gebieben.",
+      "Hätte ich früher von der Änderung erfahren, wäre ich zu Hause geblieben.",
+    ],
+    [
+      "de",
+      "Die geplanten Änderungen stßoen insbesondere bei kleneren Betreiben auf Widerstand.",
+      "Die geplanten Änderungen stoßen insbesondere bei kleineren Betrieben auf Widerstand.",
+    ],
+    [
+      "de",
+      "Die Untersuchnug lässt offfen, inwiweeit die Ergebnisse übertraagbar sind.",
+      "Die Untersuchung lässt offen, inwieweit die Ergebnisse übertragbar sind.",
+    ],
+    ["de", "Das Proejkt knnte scehitern.", "Das Projekt könnte scheitern."],
+    [
+      "de",
+      "Der Leherr lote den Schüler, der gewonnen hatte.",
+      "Der Lehrer lobte den Schüler, der gewonnen hatte.",
+    ],
+    [
+      "de",
+      "Die Annahme, beide Vefrahren seien gleichwertig, beadrf einer sorfgältigeren Begründung.",
+      "Die Annahme, beide Verfahren seien gleichwertig, bedarf einer sorgfältigeren Begründung.",
+    ],
+    [
+      "de",
+      "Kaum war der Beshcluss öffentlich geworen, wruden bereits Forderungen nach eiiner Überarbeitung laut.",
+      "Kaum war der Beschluss öffentlich geworden, wurden bereits Forderungen nach einer Überarbeitung laut.",
+    ],
+    [
+      "de",
+      "Der Versuch, die Verantwortung einduetig zuzuordnen, scheitert an der lückehaften Dokumentation.",
+      "Der Versuch, die Verantwortung eindeutig zuzuordnen, scheitert an der lückenhaften Dokumentation.",
+    ],
+    [
+      "de",
+      "Selsbt wenn sämtliche Voraussetzungen erfüllt wren, ließe sich der Erfolg kaum vohrersagen.",
+      "Selbst wenn sämtliche Voraussetzungen erfüllt wären, ließe sich der Erfolg kaum vorhersagen.",
+    ],
+    [
+      "de",
+      "So enileuchtend die Erklärung zunächst erschheinen mag, einer genaueren Prüfung hält sie kaum stnad.",
+      "So einleuchtend die Erklärung zunächst erscheinen mag, einer genaueren Prüfung hält sie kaum stand.",
+    ],
+  ] as const) {
+    const result = check(language, draft);
+    expect(result.verdict).toBe("not_assessed");
+    expect(result.response).toBe(draft);
+    if (
+      result.correction !== target &&
+      !result.spellingChoice?.options.some((o) => o.sentence === target)
+    )
+      missed.push(draft);
+    const clean = check(language, target);
+    expect(clean.correction, target).toBeNull();
+    expect(clean.spellingChoice, target).toBeUndefined();
+  }
+  expect(missed).toEqual([]);
+});
+
+test("W29 keep real words, names, negation, time and unrelated contexts", () => {
+  for (const [lang, draft] of [
+    ["en", "Three is a number."],
+    ["en", "There are flies on the laptop."],
+    ["en", "He has not relied on me."],
+    ["en", "I prefer the latter."],
+    ["en", "She was tried for theft."],
+    ["en", "Our garden hose needs repairs."],
+    ["en", "If I learn to dive, I can swim."],
+    ["en", "Nveer say that."],
+    ["en", "He lives in Ledes."],
+    ["en", "Ms. Prais is here."],
+    ["de", "Ich nehme diese Order an."],
+    ["de", "Die Fragen blieben offen."],
+    ["de", "Ich brauche keinen Mantel."],
+    ["de", "Ich habe mit Frau Prais gesprochen."],
+    ["de", "Die Kühe grasen auf der Weide."],
+    ["de", "Auf sein Betreiben wurde der Plan geändert."],
+    ["de", "Sie machte eine finstere Miene."],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.correction, draft).toBeNull();
+    expect(r.spellingChoice, draft).toBeUndefined();
+  }
+});
+
+test("W29 show conditional sentences with the same independent repairs, never promote a guess", () => {
+  for (const [lang, draft, first, second] of [
+    [
+      "de",
+      "Das Proejkt knnte scehitern.",
+      "Das Projekt konnte scheitern.",
+      "Das Projekt könnte scheitern.",
+    ],
+    [
+      "de",
+      "Die Frgaen blieben offen.",
+      "Die Fragen blieben offen.",
+      "Die Fragen bleiben offen.",
+    ],
+    [
+      "en",
+      "Although he was tried, he finihsed the work.",
+      "Although he was tried, he finished the work.",
+      "Although he was tired, he finished the work.",
+    ],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.correction, draft).toBeNull();
+    expect(
+      r.spellingChoice?.options.map((x) => x.sentence),
+      draft,
+    ).toEqual([first, second]);
+    const html = renderCorrectionFeedback(r);
+    expect(html.match(/data-spelling-reading/gu)?.length).toBe(2);
+    expect(html).toContain(first);
+    expect(html).toContain(second);
+  }
+  expect(
+    check(
+      "de",
+      "Das Proejkt knnte scheitern und sie knnte helfen.",
+    ).spellingChoice?.options.some((o) => o.sentence),
+  ).toBeFalsy();
+});
+
+test("W29 use unique internal transpositions in less common words only with supporting spelling evidence", () => {
+  for (const [lang, draft, target] of [
+    [
+      "en",
+      "We worte about amenmdent procedures.",
+      "We wrote about amendment procedures.",
+    ],
+    [
+      "de",
+      "Sie schreibbt über Bescähftigte.",
+      "Sie schreibt über Beschäftigte.",
+    ],
+    [
+      "de",
+      "Nach dem Essen rumen wir die Kcühe auf.",
+      "Nach dem Essen räumen wir die Küche auf.",
+    ],
+    [
+      "en",
+      "He has not relied on my advcie.",
+      "He has not relied on my advice.",
+    ],
+    [
+      "de",
+      "Die Frgaen blieben damals offen.",
+      "Die Fragen blieben damals offen.",
+    ],
+  ] as const)
+    expect(check(lang, draft).correction, draft).toBe(target);
+});
+
+test("W29 keep an explicit time or probability cue, and do not infer tense from an unrelated clause", () => {
+  for (const [intendedMeaningFa, expected] of [
+    ["شاید پروژه شکست بخورد", "Das Projekt könnte scheitern."],
+    ["می‌توانست", "Das Projekt konnte scheitern."],
+    ["دیروز گفت شاید پروژه شکست بخورد", null],
+    ["", null],
+  ] as const) {
+    const r = buildCorrectionFeedback({
+      language: "de",
+      response: "Das Proejkt knnte scehitern.",
+      openWriting: true,
+      verdict: "not_assessed",
+      intendedMeaningFa,
+    });
+    expect(r.correction, intendedMeaningFa).toBe(expected);
+    expect(r.verdict).toBe("not_assessed");
+  }
+  for (const supportLanguage of ["fa", "de", "en"] as const) {
+    const r = buildCorrectionFeedback({
+      language: "de",
+      supportLanguage,
+      response: "Meine Schwester wohnt in eienm keinen Haus.",
+      openWriting: true,
+      verdict: "not_assessed",
+    });
+    expect(r.spellingChoice?.options.map((o) => o.sentence)).toEqual([
+      "Meine Schwester wohnt in einem kleinen Haus.",
+      "Meine Schwester wohnt in keinem Haus.",
+    ]);
+    expect(r.correction).toBeNull();
+  }
+});
+
+test("W29 revise the first validation misses across word families and recover play instead of win or sift", () => {
+  const misses: string[] = [];
+  for (const [lang, draft, target] of [
+    [
+      "en",
+      "My ucnle woks in a folwer shop.",
+      "My uncle works in a flower shop.",
+    ],
+    [
+      "en",
+      "My glasess were beehind the ktichen clck.",
+      "My glasses were behind the kitchen clock.",
+    ],
+    [
+      "en",
+      "Wuold you like to shre a snadwich with me?",
+      "Would you like to share a sandwich with me?",
+    ],
+    [
+      "en",
+      "The meeting wuold have eded sonoer if everyone had read the reprt.",
+      "The meeting would have ended sooner if everyone had read the report.",
+    ],
+    [
+      "en",
+      "It was the fisrt time I had spooken in frnot of such a large crwd.",
+      "It was the first time I had spoken in front of such a large crowd.",
+    ],
+    [
+      "en",
+      "Conrtary to expectations, the revissed timetable led to fewer canecllations.",
+      "Contrary to expectations, the revised timetable led to fewer cancellations.",
+    ],
+    [
+      "en",
+      "The appaernt precision of the fiigures disugises how little is kown about their reliability.",
+      "The apparent precision of the figures disguises how little is known about their reliability.",
+    ],
+    [
+      "de",
+      "Die Knider brinegn ihre Schutlaschen mit.",
+      "Die Kinder bringen ihre Schultaschen mit.",
+    ],
+    [
+      "de",
+      "Im Garetn sielen drei kliene Hunde.",
+      "Im Garten spielen drei kleine Hunde.",
+    ],
+    [
+      "de",
+      "Heute traegn wir unsere nuen Schuhe.",
+      "Heute tragen wir unsere neuen Schuhe.",
+    ],
+    [
+      "de",
+      "Jdeen Moren öfnfe ich das Fenstter.",
+      "Jeden Morgen öffne ich das Fenster.",
+    ],
+    [
+      "de",
+      "Ich suhce ein Gecshenk für miene Kollegin.",
+      "Ich suche ein Geschenk für meine Kollegin.",
+    ],
+    [
+      "de",
+      "Könnten Sie mir bitte den Weg zur Bühcerei ziegen?",
+      "Könnten Sie mir bitte den Weg zur Bücherei zeigen?",
+    ],
+    [
+      "de",
+      "Für die Riese brauhcen wir noch zwei kleine Handtcüher.",
+      "Für die Reise brauchen wir noch zwei kleine Handtücher.",
+    ],
+    [
+      "de",
+      "Wleche Straßenbahn fhrt zum Krankenhaus?",
+      "Welche Straßenbahn fährt zum Krankenhaus?",
+    ],
+    [
+      "de",
+      "Nachdem wir die Kühce aufgerämut hatten, haebn wir zusammen ferngesehen.",
+      "Nachdem wir die Küche aufgeräumt hatten, haben wir zusammen ferngesehen.",
+    ],
+    [
+      "de",
+      "Ich bin mir nicht sihcer, ob ich die richtige Adresse augeschrieben habe.",
+      "Ich bin mir nicht sicher, ob ich die richtige Adresse aufgeschrieben habe.",
+    ],
+    [
+      "de",
+      "Owbohl der Laen geschlossen war, brannte drinnen noch Lciht.",
+      "Obwohl der Laden geschlossen war, brannte drinnen noch Licht.",
+    ],
+    [
+      "de",
+      "Beovr eine Entscheidung getroffen wird, msüsen die Betroffneen angehört wreden.",
+      "Bevor eine Entscheidung getroffen wird, müssen die Betroffenen angehört werden.",
+    ],
+    [
+      "de",
+      "Die Kollegen, mit denen ich das Projekt geplant htate, warren beretis informiert.",
+      "Die Kollegen, mit denen ich das Projekt geplant hatte, waren bereits informiert.",
+    ],
+    [
+      "de",
+      "Ich hätte gern gweusst, weshalb meeine Bestellung noch nciht verschickt wuurde.",
+      "Ich hätte gern gewusst, weshalb meine Bestellung noch nicht verschickt wurde.",
+    ],
+    [
+      "de",
+      "Die Beewrberin wuurde gebeten, ihre Zegunisse bis Freitag nchzureichen.",
+      "Die Bewerberin wurde gebeten, ihre Zeugnisse bis Freitag nachzureichen.",
+    ],
+    [
+      "de",
+      "Sttat die Kirtik grundsätzlich zurückzuweiesn, sollten wir ihre Berechtigung prüfen.",
+      "Statt die Kritik grundsätzlich zurückzuweisen, sollten wir ihre Berechtigung prüfen.",
+    ],
+    [
+      "de",
+      "Der Ausschuss lenhte es ab, sich ohne zusätzlliche Informtaionen festulegen.",
+      "Der Ausschuss lehnte es ab, sich ohne zusätzliche Informationen festzulegen.",
+    ],
+    [
+      "de",
+      "Inwieweit die vermeintliche Verbesserung ldeiglich auf veränderten Msesbedingungen beruht, ist bislang ungeklärt.",
+      "Inwieweit die vermeintliche Verbesserung lediglich auf veränderten Messbedingungen beruht, ist bislang ungeklärt.",
+    ],
+    [
+      "de",
+      "Eine derart weitreichende Schlussfolgerung ließe sich allenfalls unter erhbelichen Vorebhalten vertreten.",
+      "Eine derart weitreichende Schlussfolgerung ließe sich allenfalls unter erheblichen Vorbehalten vertreten.",
+    ],
+    [
+      "de",
+      "Htäte man die langfristigen Flogen berücksichtigt, wäre die Entscheidung womöglcih anders ausgefallen.",
+      "Hätte man die langfristigen Folgen berücksichtigt, wäre die Entscheidung womöglich anders ausgefallen.",
+    ],
+    [
+      "de",
+      "Dass der Atuor auf eine eindeutige Auuflösung verzichtet, verlieht der Erzählung iren besonderen Reiz.",
+      "Dass der Autor auf eine eindeutige Auflösung verzichtet, verleiht der Erzählung ihren besonderen Reiz.",
+    ],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.response).toBe(draft);
+    expect(r.verdict).toBe("not_assessed");
+    if (r.correction !== target) misses.push(draft);
+    const control = check(lang, target);
+    expect(control.correction, target).toBeNull();
+    expect(control.spellingChoice, target).toBeUndefined();
+  }
+  expect(misses).toEqual([]);
+});
+
+test("W29 avoid unsupported readings, protect animals, dates, occupations and objects", () => {
+  for (const [lang, draft] of [
+    ["en", "My uncle sells woks in his shop."],
+    ["en", "They cook with two woks."],
+    ["de", "Wir fahren um sieben Uhr."],
+    ["de", "Die Spieler siegen im Finale."],
+    ["de", "Die Köche sieben das Mehl."],
+    ["de", "Sie zeigen ihre Arbeit."],
+    ["de", "Die Ziegen stehen im Garten."],
+    ["de", "Die Kühe grasen im Garten."],
+    ["de", "Der Riese ist müde."],
+    ["de", "Sie zieht eine traurige Miene."],
+    ["de", "Der Mann verlieh ihr einen Orden."],
+    ["de", "Die Iren haben gewonnen."],
+    ["de", "Die Kinder spielen im Hof."],
+  ] as const) {
+    const f = check(lang, draft);
+    expect(f.correction, draft).toBeNull();
+    expect(f.spellingChoice, draft).toBeUndefined();
+  }
+  const r = check("de", "Die Kinedr sielen draußen.");
+  expect(r.correction).toBe("Die Kinder spielen draußen.");
+  const unclear = check("de", "Wir sielen huete.");
+  expect(unclear.spellingChoice?.options.map((x) => x.word)).toContain(
+    "spielen",
+  );
+  expect(unclear.spellingChoice?.options.every((x) => !x.sentence)).toBe(true);
+});

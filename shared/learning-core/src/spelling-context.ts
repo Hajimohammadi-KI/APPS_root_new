@@ -10,7 +10,11 @@ type Reading = readonly [
 ];
 export interface SpellingChoice {
   readonly original: string;
-  readonly options: readonly { word: string; meaning: string }[];
+  readonly options: readonly {
+    word: string;
+    meaning: string;
+    sentence?: string;
+  }[];
 }
 
 // Compare only the part that differs. Require a single key error, including
@@ -818,7 +822,7 @@ const contrasts: Record<WritingLanguage, readonly (readonly Reading[])[]> = {
         "آشپزخانه",
         "kitchen",
         "Raum zum Kochen",
-        /\b(?:eine|zur|in der|aus der|in die|unsere neue|meine neue) #|# (?:hat|ist|wird|befindet sich|renovieren|putzen)\b/u,
+        /\bräumen (?:wir |sie )?die # auf$|\b(?:die|unsere|meine|ihre|seine) # (?:aufgeräumt|sauber gemacht|gewischt|geputzt|gereinigt|renoviert|gestrichen|eingerichtet|aufzuräumen|aufgeräumt haben)\b|\b(?:eine|zur|in der|aus der|in die|unsere neue|meine neue) #|# (?:hat|ist|wird|befindet sich|renovieren|putzen)\b/u,
       ],
       [
         "Kühe",
@@ -930,6 +934,13 @@ const contrasts: Record<WritingLanguage, readonly (readonly Reading[])[]> = {
       ],
     ],
     [
+      [
+        "spielen",
+        "بازی یا ساز زدن",
+        "play",
+        "ein Spiel oder Instrument spielen",
+        /\b(?:kinder|hunde|katzen|schüler|freunde|jungen|mädchen|welpen) # (?:draußen|drinnen|im garten|im park|auf dem spielplatz|zusammen|miteinander|gerne?|ball|fußball)\b|\b(?:im garten|im park|im hof|auf dem spielplatz|draußen|drinnen) # (?:\p{L}+ ){0,3}(?:kinder|hunde|katzen|schüler|freunde|jungen|mädchen|welpen)\b/u,
+      ],
       [
         "siegen",
         "پیروز شدن",
@@ -1861,6 +1872,17 @@ export function spellingInContext(
         "Möglichkeit oder Annahme",
       ],
     ];
+    const plan = normalizePlan(intent).replace(/[.!؟]$/u, "");
+    if (
+      /^(?:احتمال|فرض|شاید بتواند|(?:شاید|احتمال دارد|ممکن است)(?: [\p{Script=Arabic} ]{1,68} (?:بخورد|شود|باشد|بیاید|برسد|برود|کند|بدهد|بگیرد|بماند))?)$/u.test(
+        plan,
+      )
+    )
+      return "könnte";
+    if (
+      /^(?:توانست|در گذشته می توانست|می توانست|توانایی در گذشته)$/u.test(plan)
+    )
+      return "konnte";
     return choice(token, forms, support);
   }
   if (lang === "de" && !capital && w === "htte") {

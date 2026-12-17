@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-17T14:17:57.682Z",
-  "version": "27.4.40",
-  "webRelease": "2026.12.17.7",
+  "publishedAt": "2026-12-17T15:51:07.663Z",
+  "version": "27.4.41",
+  "webRelease": "2026.12.17.8",
   "changes": [
-    "Check spelling again in context after neighbouring words are repaired.",
-    "Keep your original draft and score while reviewing spelling suggestions."
+    "Review several spelling slips in context, with full sentences for different possible meanings.",
+    "Compare suggested spellings without changing your draft or your score."
   ]
 }

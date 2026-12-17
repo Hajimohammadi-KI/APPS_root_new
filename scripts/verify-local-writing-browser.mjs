@@ -466,6 +466,34 @@ try {
         ).toHaveCount(0);
         await expect(draftInput).toHaveValue(good);
       }
+      // Ask for the intended sense instead of accepting an unscored guess.
+      const [ambiguousSpelling, wordA, wordB, glossA, glossB] = j
+        ? ["Schue", "Schule", "Schuhe", "مدرسه", "کفش‌ها"]
+        : ["kitcen", "kitchen", "kitten", "آشپزخانه", "بچه‌گربه"];
+      await draftInput.fill(ambiguousSpelling);
+      await page.locator("#checkBtn").click();
+      const choices = result.locator("[data-spelling-choice]");
+      await expect(choices).toBeVisible();
+      for (const token of [wordA, wordB])
+        await expect(choices.getByText(token, { exact: true })).toHaveCSS(
+          "direction",
+          "ltr",
+        );
+      await expect(result.locator(".correction-sentence")).toHaveCount(0);
+      for (const [gloss, word] of [
+        [glossA, wordA],
+        [glossB, wordB],
+      ]) {
+        await page.locator("#intentInput").fill(gloss);
+        await page.locator("#checkBtn").click();
+        await expect(result.locator(".correction-sentence")).toHaveText(word);
+        await expect(choices).toHaveCount(0);
+        await expect(result).toHaveAttribute(
+          "data-correction-verdict",
+          "not_assessed",
+        );
+        await expect(draftInput).toHaveValue(ambiguousSpelling);
+      }
       assert.deepEqual(errors, []);
       assert.deepEqual(calls, []);
       console.log(

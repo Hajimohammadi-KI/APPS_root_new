@@ -1293,13 +1293,15 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
                 }),
       });
       const hasHint =
+        preview.spellingChoice ||
         preview.meaningQuestion ||
         preview.meaningIssues?.length ||
         preview.correction;
       if (
         singleWord || (spellingOnly && !uncertainDraft)
-          ? preview.correction &&
-            preview.points.some((point) => point.category === "املا")
+          ? preview.spellingChoice ||
+            (preview.correction &&
+              preview.points.some((point) => point.category === "املا"))
           : hasHint || countWords(answer) >= 3
       ) {
         if (hasHint) drafts.markAssisted();

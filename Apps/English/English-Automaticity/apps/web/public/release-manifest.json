@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-17T09:12:59.613Z",
-  "version": "27.4.35",
-  "webRelease": "2026.12.17.2",
+  "publishedAt": "2026-12-17T09:58:06.966Z",
+  "version": "27.4.36",
+  "webRelease": "2026.12.17.3",
   "changes": [
-    "Check spelling offline in single words and in complete drafts, including contractions and adjacent typing errors.",
-    "See which letters to swap, add or remove. Keep your original text and compare suggestions without earning a grade."
+    "Check spelling in context and compare meanings when more than one word fits.",
+    "Try a short Persian meaning for an ambiguous word. Your draft and score stay unchanged."
   ]
 }

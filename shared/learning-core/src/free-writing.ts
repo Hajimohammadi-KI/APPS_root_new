@@ -184,7 +184,14 @@ export function freeWritingHints(
     )
   )
     return null;
-  const predicted = predictLocalEdits(response, language, support);
+  const predicted = predictLocalEdits(
+    response,
+    language,
+    support,
+    intendedMeaningFa,
+  );
+  if (predicted?.spellingChoice)
+    return { ...predicted, model: true, example: undefined };
   const draft = predicted?.correction ?? response;
   const rules = ruleHints(draft, language, support);
   if (!predicted)

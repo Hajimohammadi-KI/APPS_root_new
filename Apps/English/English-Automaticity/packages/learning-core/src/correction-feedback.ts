@@ -2,6 +2,7 @@ import {
   spellingExplanation,
   spellingHint,
 } from "./automaticity/spelling-feedback";
+import type { SpellingChoice } from "./spelling-context";
 import { freeWritingHints } from "./free-writing";
 import { reviewIntentFeedback, type MeaningIssue } from "./intent-review";
 import { alignAnswers, type AnswerEdit } from "./automaticity/answer-alignment";
@@ -48,6 +49,7 @@ export interface CorrectionFeedback {
   readonly nextExercise: string;
   readonly example?: string;
   readonly offlineModel?: boolean;
+  readonly spellingChoice?: SpellingChoice;
   readonly requestAlternative?: boolean;
   readonly meaningIssues?: readonly MeaningIssue[];
   readonly meaningQuestion?: string;
@@ -393,6 +395,9 @@ export function buildCorrectionFeedback(
       : null,
     intendedMeaningFa: text(input.intendedMeaningFa) || null,
     feedback: text(input.feedback, 4000),
+    ...(local && "spellingChoice" in local && local.spellingChoice
+      ? { spellingChoice: local.spellingChoice }
+      : {}),
     ...(local?.model ? { offlineModel: true } : {}),
     ...(local && "requestAlternative" in local && local.requestAlternative
       ? { requestAlternative: true }
@@ -517,27 +522,70 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
     `<section data-correction-section="${name}"><h3 ${attrs(lang)}>${escape(heading)}</h3>${content}</section>`;
   const sentence = (value: string) =>
     `<span ${attrs(language(value))}>${inline(value)}</span>`;
+  const question = report.spellingChoice;
+  const options = question
+    ? '<aside class="meaning-review" data-spelling-choice ' +
+      attrs(support) +
+      "><strong>" +
+      tr(
+        "منظورت کدام است؟",
+        "Which meaning did you intend?",
+        "Welche Bedeutung meinst du?",
+      ) +
+      " <bdi " +
+      attrs(report.language) +
+      ">" +
+      escape(question.original) +
+      "</bdi>" +
+      "</strong><ul>" +
+      question.options
+        .map(
+          ({ word, meaning }) =>
+            "<li " +
+            attrs(support) +
+            "><bdi " +
+            attrs(report.language) +
+            ">" +
+            escape(word) +
+            "</bdi> · " +
+            escape(meaning) +
+            "</li>",
+        )
+        .join("") +
+      "</ul>" +
+      block(
+        "p",
+        tr(
+          "واژهٔ مناسب را در متن خودت بنویس و دوباره بررسی کن. نمره تغییر نکرد.",
+          "Type the word you mean and check again. Your score is unchanged.",
+          "Schreib das passende Wort und prüfe erneut. Die Bewertung bleibt unverändert.",
+        ),
+      ) +
+      "</aside>"
+    : "";
   const correction =
     (report.response
       ? `<p class="correction-original"><strong>${escape(labels.response)}</strong>${sentence(report.response)}</p>`
       : "") +
-    (report.correction
-      ? `<p class="correction-sentence" ${attrs(language(report.correction))}>${sentence(report.correction)}</p>` +
-        (report.meaningFa
-          ? block("p", report.meaningFa, "correction-translation")
-          : "")
-      : block(
-          "p",
-          compare
-            ? tr(
-                "این تفاوت با یک پاسخ پذیرفته‌شدهٔ تمرین است. پاسخ تو هنوز نمره نگرفته است.",
-                "This compares your wording with one accepted answer. Your response is unscored.",
-                "Vergleich mit einer zulässigen Lösung. Deine Antwort bleibt unbewertet.",
-              )
-            : report.meaningIssues?.length || report.meaningQuestion
-              ? "معنی را با منظورت مقایسه کن. این پیشنهاد نمره نیست."
-              : labels.noCorrection,
-        ));
+    (question
+      ? options
+      : report.correction
+        ? `<p class="correction-sentence" ${attrs(language(report.correction))}>${sentence(report.correction)}</p>` +
+          (report.meaningFa
+            ? block("p", report.meaningFa, "correction-translation")
+            : "")
+        : block(
+            "p",
+            compare
+              ? tr(
+                  "این تفاوت با یک پاسخ پذیرفته‌شدهٔ تمرین است. پاسخ تو هنوز نمره نگرفته است.",
+                  "This compares your wording with one accepted answer. Your response is unscored.",
+                  "Vergleich mit einer zulässigen Lösung. Deine Antwort bleibt unbewertet.",
+                )
+              : report.meaningIssues?.length || report.meaningQuestion
+                ? "معنی را با منظورت مقایسه کن. این پیشنهاد نمره نیست."
+                : labels.noCorrection,
+          ));
   const sourceNotice = report.offlineModel
     ? block(
         "p",
@@ -625,5 +673,7 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
         block("p", report.meaningQuestion) +
         "</aside>"
       : "";
+  if (question)
+    return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${section("correction", tr("املای واژه", "Word spelling", "Schreibweise"), correction + meaning, support)}</div>`;
   return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${section("correction", title, correction + intent + meaning, report.source === "bounded" ? support : report.language)}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), block("p", report.example), support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
 }

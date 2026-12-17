@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-17T09:12:59.617Z",
-  "version": "20.9.33",
-  "webRelease": "2026.12.17.2",
+  "publishedAt": "2026-12-17T09:58:06.992Z",
+  "version": "20.9.34",
+  "webRelease": "2026.12.17.3",
   "changes": [
-    "Einzelne Wörter und freie Texte offline prüfen, auch bei Umlauten, zusammengesetzten Nomen und Buchstabendrehern.",
-    "Die Hinweise zeigen, welche Buchstaben fehlen, vertauscht oder überflüssig sind. Entwurf und Bewertung bleiben erhalten."
+    "Schreibweisen im Satz prüfen und bei mehreren möglichen Wörtern die Bedeutungen vergleichen.",
+    "Bei unklaren Wörtern eine kurze persische Bedeutung angeben. Entwurf und Bewertung bleiben erhalten."
   ]
 }

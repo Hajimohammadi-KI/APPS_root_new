@@ -10,6 +10,7 @@ import {
   possibleCompound,
   widerSwap,
 } from "./spelling-vocabulary";
+import { spellingInContext, type SpellingChoice } from "./spelling-context";
 import type { CorrectionPoint } from "./correction-feedback";
 import { spellingExplanation } from "./automaticity/spelling-feedback";
 import { en } from "./local-writing-en";
@@ -207,7 +208,10 @@ function spell(
   token: string,
   right: string,
   context: string,
-): Choice | null {
+  following: string,
+  intent: string,
+  support: WritingLanguage | "fa",
+): Choice | SpellingChoice | null {
   const w = token.toLowerCase(),
     capital = w !== token;
 
@@ -226,16 +230,22 @@ function spell(
         /^(?:nevre|nveer|neevr|enver)$/u.test(w)))
   )
     return null;
-  if (
-    lang === "de" &&
-    w === "huete" &&
-    !(
-      capital &&
-      !left &&
-      /^(?:ist|bin|war|habe|hat|werde|kann|muss|will)$/u.test(right)
-    )
-  )
-    return null;
+  const plausible = plausibleForm(lex, lang, w, capital);
+  if (w.length >= 4 && !plausible) {
+    const reading = spellingInContext(
+      lex,
+      lang,
+      token,
+      context,
+      following,
+      intent,
+      support,
+    );
+    if (reading)
+      return typeof reading === "string"
+        ? { replacement: reading, kind: "spelling" }
+        : reading;
+  }
   // Finite separable verbs retain their umlaut at the end of a subordinate clause.
   if (
     lang === "de" &&
@@ -249,7 +259,7 @@ function spell(
     return { replacement: w.slice(0, -3) + "ält", kind: "spelling" };
   if (lang === "de" && capital && w === "fahhrad")
     return { replacement: "Fahrrad", kind: "spelling" };
-  if (plausibleForm(lex, lang, w, capital)) return null;
+  if (plausible || (lang === "en" && w === "metes")) return null;
   if (w.length === 3) {
     const key =
       lang === "en"
@@ -278,6 +288,7 @@ function spell(
   const unknown = lex.unseenWindows(w);
   const choices = new Map<string, number>();
   const rivals = new Map<string, number>();
+  const nounRepairs = new Set<string>();
 
   // Two adjacent letter swaps can move a single letter two positions.
   // Restrict this wider search to a named language in a language-learning phrase.
@@ -388,6 +399,57 @@ function spell(
       return;
     if (lang === "de" && capital && t === "remove" && /([a-z])\1\1/u.test(w))
       return;
+    // For bare words, do not infer an inflection or accept a common rival.
+    // Inside a sentence require a noun slot or strong collocation as well.
+    const keys =
+      lang === "en"
+        ? "qwertyuiop asdfghjkl zxcvbnm"
+        : "qwertzuiopü asdfghjklöä yxcvbnm";
+    const dativePlural =
+      lang === "de" &&
+      capital &&
+      w.endsWith("en") &&
+      lex.protectedWord(w.slice(0, -1));
+    const nearby =
+      !dativePlural &&
+      t === "substitute" &&
+      position > 0 &&
+      position < w.length - 1 &&
+      Math.abs(keys.indexOf(y[position]!) - keys.indexOf(w[position]!)) === 1;
+    const bare = !left && (!right || /^[.!?]$/u.test(right));
+    const nominal = lang === "de" ? capital && target !== y : !capital;
+    const nounSlot =
+      lang === "de"
+        ? /^(?:das|der|die|dem|den|dieser|diese|dieses|mein|meine|dein|deine|sein|seine|ihr|ihre|ein|eine|einer|einem|einen|zum|zur|im)$/u.test(
+            left,
+          )
+        : /^(?:a|an|the|my|his|her|your|its|their|our)$/u.test(left);
+    const derived =
+      lang === "en" &&
+      frequency >= 2 &&
+      w.length >= 6 &&
+      /(?:ancy|ency|ity|ment|tion|sion|ness)$/u.test(y) &&
+      (unknown.length >= 2 || (w.length >= 9 && nearby));
+    if (
+      nominal &&
+      (bare || nounSlot || a + b >= 4 || derived) &&
+      (frequency >= 6 || derived) &&
+      ((swap && unknown.length >= 2 && w.length >= 4) ||
+        (t === "insert" &&
+          w.length === 4 &&
+          frequency >= 7 &&
+          unknown.length >= 2 &&
+          position > 0 &&
+          /[aeiouäöü]/u.test(y[position]!)) ||
+        (w.length >= 5 &&
+          t === "insert" &&
+          position > 0 &&
+          (position < w.length - 1 || /(?:ang|ter|tor)$/u.test(y)) &&
+          (!/(?:es|em|en|te)$/u.test(y) ||
+            (lang === "de" && w.length >= 8 && position < w.length - 3))) ||
+        (w.length >= 6 && nearby))
+    )
+      nounRepairs.add(correct);
     // A replacement may be a valid rare word. Only widen the search for
     // short, common words when the edit explains every unseen window.
     const unlikely =
@@ -406,10 +468,6 @@ function spell(
               y.endsWith("en") &&
               (frequency >= 6 || unlikely) &&
               /^\p{Lu}/u.test(target))));
-    const keys =
-      lang === "en"
-        ? " qwertyuiop asdfghjkl zxcvbnm"
-        : " qwertzuiopü asdfghjklöä yxcvbnm";
     const lexicalContext =
       t === "substitute" &&
       a >= 3 &&
@@ -525,7 +583,7 @@ function spell(
         return;
       const affixRepair =
         lang === "de" &&
-        /(?:igkeit|heit|bewusstsein|zeitig|nahme|schützt|pflicht|gespräch|bestätigung|grund|recht|kunft|zeit|schaft|stellung|schluss|lichkeit|rechnung|chung|stück|änderung|bedingung|richtung)$/u.test(
+        /(?:igkeit|heit|bewusstsein|fähig|zeitig|nahme|schützt|pflicht|gespräch|bestätigung|grund|recht|kunft|zeit|schaft|stellung|schluss|lichkeit|rechnung|chung|stück|änderung|bedingung|richtung)$/u.test(
           y,
         );
       if (
@@ -636,6 +694,12 @@ function spell(
     }
   }
   const [first, second] = [...choices].sort((a, b) => b[1] - a[1]);
+  if (
+    !first &&
+    nounRepairs.size === 1 &&
+    [...rivals.keys()].every((word) => nounRepairs.has(word))
+  )
+    return { replacement: [...nounRepairs][0]!, kind: "spelling" };
   if (!first) {
     if (
       lang === "de" &&
@@ -666,21 +730,6 @@ function spell(
     // When two nouns can both be recovered, require a specific preceding
     // activity. Do not select by frequency alone, especially in isolation.
     if (lang === "de" && capital) {
-      // A rationale and a greeting are both possible. Require a distinguishing
-      // modifier before offering either noun.
-      if (choices.has("Begründung") && choices.has("Begrüßung")) {
-        if (
-          /^(?:ausführlich|nachvollziehbar|schlüssig|stichhaltig|sachlich|plausibel|plausibl)e[nr]?$/u.test(
-            left,
-          )
-        )
-          return { replacement: "Begründung", kind: "spelling" };
-        if (
-          /^(?:herzlich|freundlich|warm|höflich|persönlich)e[nr]?$/u.test(left)
-        )
-          return { replacement: "Begrüßung", kind: "spelling" };
-        return null;
-      }
       const food =
         /\b(?:esse|essen|isst|aß|aßen|schäle|schälen|presse|pressen) (?:gerne? |frische |zwei |drei )?$/u.test(
           context,
@@ -755,6 +804,7 @@ export function predictLocalEdits(
   response: string,
   lang: WritingLanguage,
   support: WritingLanguage | "fa",
+  intent = "",
 ) {
   if (
     response.length > 1600 ||
@@ -772,6 +822,7 @@ export function predictLocalEdits(
     previous = -2,
     previousSpelling = false;
   const points: CorrectionPoint[] = [];
+  let spellingChoice: SpellingChoice | undefined;
   for (let i = 0; i < seq.length; i++) {
     const m = seq[i]!,
       original = m[0],
@@ -802,7 +853,7 @@ export function predictLocalEdits(
         /^(?:name|nachname|surname)$/u.test(lower[i - 2] ?? ""))
     )
       continue;
-    const change: Choice | null = modal
+    const change: Choice | SpellingChoice | null = modal
       ? { replacement: modal, kind: "spelling" }
       : (grammatical(
           lex,
@@ -819,8 +870,15 @@ export function predictLocalEdits(
           stem,
           right.toLowerCase(),
           response.slice(Math.max(0, start - 128), start).toLowerCase(),
+          response.slice(end, end + 128),
+          intent,
+          support,
         ));
     if (!change) continue;
+    if ("options" in change) {
+      spellingChoice ??= change;
+      continue;
+    }
     if (
       (i === previous + 1 &&
         (change.kind !== "spelling" || !previousSpelling)) ||
@@ -851,6 +909,7 @@ export function predictLocalEdits(
     out += response.slice(cursor, start) + replacement;
     cursor = end;
   }
+  if (spellingChoice) return { correction: null, points: [], spellingChoice };
   return points.length
     ? { correction: out + response.slice(cursor), points }
     : null;

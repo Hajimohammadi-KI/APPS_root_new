@@ -1,3 +1,4 @@
+import { examplesForPractice } from "./practice-examples";
 import { practiceSupport } from "./practice-support";
 import {
   type AttemptEvent,
@@ -94,7 +95,11 @@ import {
 import { lessonInstructions } from "./lesson-instructions";
 import { promptTextParts } from "./prompt-text";
 import { disablePracticeControls } from "./practice-controls";
-import { practiceActionCopy } from "./practice-action-copy";
+import {
+  firstVerbCue,
+  reorderedAnswer,
+  practiceActionCopy,
+} from "./practice-action-copy";
 import { prioritizePracticeResponse } from "./practice-layout";
 import {
   needsPatternIntroduction,
@@ -204,6 +209,7 @@ export function showAssessmentFeedback(
   assessment?: Pick<AssessmentEvent, "verdict" | "correction"> | null,
   intendedMeaningFa?: string,
 ): void {
+  let orderOnly = false;
   const structured =
     task?.modality === "writing" && assessment && assessment.verdict !== "pass";
   if (structured) {
@@ -222,6 +228,12 @@ export function showAssessmentFeedback(
         (edit, i) =>
           spans[i]?.start === edit.start && spans[i]?.end === edit.end,
       );
+    orderOnly = Boolean(
+      compare &&
+      nearest &&
+      spans.length &&
+      reorderedAnswer(response, nearest.answer),
+    );
     const lesson = buildCorrectionFeedback({
       ...(task.answerPolicy === "open" && intendedMeaningFa?.trim()
         ? { intendedMeaningFa }
@@ -230,7 +242,9 @@ export function showAssessmentFeedback(
         task.answerPolicy === "open" &&
         assessment.verdict === "not_assessed" &&
         !assessment.correction,
-      ...(compare && nearest ? { comparison: nearest.edits } : {}),
+      ...(compare && !orderOnly && nearest
+        ? { comparison: nearest.edits }
+        : {}),
       language,
       supportLanguage: readSupportLanguage(language),
       response,
@@ -334,6 +348,22 @@ export function showAssessmentFeedback(
       rule,
     );
     target.append(line);
+  }
+  if (orderOnly) {
+    const fa = readSupportLanguage(language) === "fa";
+    const note = element(
+      "p",
+      fa
+        ? "ترتیب واژه‌ها با الگوی تمرین فرق دارد. جای واژه‌ها را با توجه به معنی جمله بررسی کن."
+        : language === "en"
+          ? "The words are in a different order. Check that the order fits your meaning and the task."
+          : "Die Wörter stehen in einer anderen Reihenfolge. Prüfe, ob sie zur Bedeutung und zur Aufgabe passt.",
+      "answer-rule",
+    );
+    note.lang = fa ? "fa" : language;
+    note.dir = fa ? "rtl" : "ltr";
+    target.append(note);
+    return;
   }
   if (!spans.length || !response) return;
   const answer = element("p", undefined, "answer-diff");
@@ -2423,7 +2453,30 @@ export async function mountPractice(
     }
     const prompt = element("p", undefined, "task-prompt");
     const directions = lessonInstructions(language, task);
-    appendPromptParts(prompt, directions.text, language);
+    // Only trim a known writing instruction when its full equivalent is visible in Persian.
+    if (
+      briefGuide &&
+      !retirement &&
+      task.modality === "writing" &&
+      task.answerPolicy === "closed"
+    ) {
+      const prefix =
+        language === "en"
+          ? "Complete with am, is or are. Write the full sentence: "
+          : "Setze die fehlende Form ein und schreibe die vollständige Antwort auf Deutsch: ";
+      const phrase = task.prompt.slice(prefix.length);
+      if (
+        task.prompt.startsWith(prefix) &&
+        phrase.includes("___") &&
+        !directions.expanded
+      ) {
+        briefGuide.textContent =
+          language === "en"
+            ? "با یکی از \u2066am / is / are\u2069 جمله را کامل بنویس."
+            : "جای خالی را پر کن و جملهٔ کامل را به آلمانی بنویس.";
+        appendPromptParts(prompt, phrase, language);
+      } else appendPromptParts(prompt, directions.text, language);
+    } else appendPromptParts(prompt, directions.text, language);
     prompt.id = "practice-prompt";
     const promptIcon = document.createElementNS(
       "http://www.w3.org/2000/svg",
@@ -2600,7 +2653,7 @@ export async function mountPractice(
       );
     const showExamples = () => {
       reference.replaceChildren(referenceLabel(), element("p", unit.rule));
-      for (const example of unit.examples)
+      for (const example of examplesForPractice(unit, task))
         reference.append(element("p", example));
     };
     const preparationKey = `automaticity:v2:${language}:preparation:${unit.id}`;
@@ -2744,6 +2797,13 @@ export async function mountPractice(
     else if (session.hintCount) showHint();
     closeReference.hidden = !reference.hasChildNodes();
     const form = element("form");
+    if (
+      task.modality === "writing" &&
+      task.answerPolicy === "closed" &&
+      task.acceptedAnswers.length > 0 &&
+      task.acceptedAnswers.every((text) => text.length <= 68)
+    )
+      form.dataset.shortAnswer = "true";
     const label = element(
       "label",
       task.modality === "writing"
@@ -3333,6 +3393,28 @@ export async function mountPractice(
       );
       title.id = "lesson-result-title";
       outcome.append(title);
+      if (
+        saved?.assessment &&
+        saved.assessment.verdict !== "pass" &&
+        (saved.assessment.verdict === "needs_repair" ||
+          saved.assessment.spans.length > 0) &&
+        task.modality === "writing" &&
+        task.answerPolicy === "closed" &&
+        readSupportLanguage(language) === "fa" &&
+        unit.id === language + ".c.001"
+      ) {
+        const message = firstVerbCue(
+          language,
+          saved.attempt.response.text,
+          task.acceptedAnswers,
+        );
+        if (message) {
+          const cue = element("p", message, "lesson-cue");
+          cue.lang = "fa";
+          cue.dir = "rtl";
+          outcome.append(cue);
+        }
+      }
       if (saved) {
         const count = ledger().attempts.filter(
           (row) => row.attempt.task.constructionId === unit.id,

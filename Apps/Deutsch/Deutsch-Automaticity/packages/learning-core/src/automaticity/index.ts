@@ -10,6 +10,7 @@ export * from "./learning-path-browser";
 export * from "./daily-plan";
 export * from "./daily-dashboard";
 export * from "./persian-task-guide";
+export { rehearsal } from "./rehearsal";
 export * from "./conversation-followup";
 export * from "./conversation-followup-store";
 export * from "./receptive-practice";

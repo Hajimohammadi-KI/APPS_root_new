@@ -777,9 +777,101 @@ function compare(
     );
   }
 }
+// Compare a single, explicit weekday. Alternatives, lists and ranges need
+// clause alignment; never silently replace a learner's chosen wording.
+const weekdays = [
+  ["شنبه", "Saturday", "Samstag"],
+  ["یکشنبه", "Sunday", "Sonntag"],
+  ["دوشنبه", "Monday", "Montag"],
+  ["سهشنبه", "Tuesday", "Dienstag"],
+  ["چهارشنبه", "Wednesday", "Mittwoch"],
+  ["پنجشنبه", "Thursday", "Donnerstag"],
+  ["جمعه", "Friday", "Freitag"],
+] as const;
+function weekdayContrast(fa: string, s: string, lang: Language, add: Alert) {
+  const faDays = fa.match(
+    /(?<!\p{L})(?:(?:یک|دو|سه|چهار|پنج) ?شنبه|شنبه|جمعه)(?!\p{L})/gu,
+  );
+  const days = s.match(
+    lang === "en"
+      ? /\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b/giu
+      : /\b(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonnabend|Sonntag)\b/giu,
+  );
+  if (faDays?.length !== 1 || days?.length !== 1) return;
+  const faDay = faDays[0]!,
+    actual = days[0]!;
+  const want = weekdays.find((d) => d[0] === faDay.replace(" ", ""))?.[
+    lang === "en" ? 1 : 2
+  ];
+  if (
+    !want ||
+    want.toLowerCase() ===
+      actual.toLowerCase().replace(/^sonnabend$/u, "samstag")
+  )
+    return;
+  add(
+    "date",
+    "در فارسی «" + faDay + "» نوشته‌ای. روز هفته را در پاسخ بررسی کن.",
+    actual,
+    want,
+  );
+}
+
+// Lend and borrow describe the same transfer from opposite perspectives.
+// Require a single explicit sibling and an unambiguous direction of money.
+function loanContrast(fa: string, s: string, lang: Language, add: Alert) {
+  const fromRelative =
+    /^(خواهرم|برادرم) (?:پول (?:را )?به من|به من پول(?: را)?) قرض داد$/u.exec(
+      fa,
+    );
+  const fromSelf =
+    /^(?:من )?(?:پول (?:را )?)?به (خواهرم|برادرم) (?:پول (?:را )?)?قرض دادم$/u.exec(
+      fa,
+    );
+  const relative = (fromRelative ?? fromSelf)?.[1];
+  if (!relative || !fa.includes("پول")) return;
+  const sister = relative === "خواهرم";
+  const matches = (english: RegExp, german: RegExp) => {
+    const name = (lang === "en" ? english : german).exec(s)?.[1]?.toLowerCase();
+    return (
+      !!name &&
+      name ===
+        (lang === "en"
+          ? sister
+            ? "sister"
+            : "brother"
+          : sister
+            ? "schwester"
+            : "bruder")
+    );
+  };
+  const self = matches(
+    /^I lent my (sister|brother) (?:(?:the|some) )?money$/iu,
+    /^Ich habe meine(?:r|m) (Schwester|Bruder) (?:das )?Geld geliehen$/iu,
+  );
+  const other =
+    matches(
+      /^My (sister|brother) lent me (?:(?:the|some) )?money$/iu,
+      /^Mein(?:e)? (Schwester|Bruder) hat mir (?:das )?Geld geliehen$/iu,
+    ) ||
+    matches(
+      /^I borrowed (?:(?:the|some) )?money from my (sister|brother)$/iu,
+      /^Ich habe mir (?:das )?Geld von meine(?:r|m) (Schwester|Bruder) geliehen$/iu,
+    );
+  if ((fromRelative && self) || (fromSelf && other))
+    add(
+      "roles",
+      "چه کسی به چه کسی پول قرض داد؟ در فارسی، قرض‌دهنده «" +
+        (fromSelf ? "من" : relative) +
+        "» است و در پاسخ، جای دو نفر عوض شده است.",
+      s,
+    );
+}
 function checkOne(fa: string, s: string, lang: Language, add: Alert) {
   const a = splitFrame(fa, "fa"),
     b = splitFrame(s, lang);
+  weekdayContrast(fa, s, lang, add);
+  loanContrast(fa, s, lang, add);
   roleContrast(fa, s, lang, add);
   temporal(fa, s, lang, add);
   if (a && b) {

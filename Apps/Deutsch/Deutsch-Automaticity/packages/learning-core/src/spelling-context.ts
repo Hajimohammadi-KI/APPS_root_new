@@ -843,7 +843,7 @@ const contrasts: Record<WritingLanguage, readonly (readonly Reading[])[]> = {
         "بازی یا ساز زدن",
         "play",
         "ein Spiel oder Instrument spielen",
-        /# (?:(?:heute|morgen|jetzt|oft|gerne?|zusammen|wieder) ){0,2}(?:fußball|tennis|schach|klavier|gitarre|karten|basketball|im (?:park|garten|hof)|auf dem spielplatz|mit (?:den kindern|dem ball))\b/u,
+        /# (?:(?:heute|morgen|jetzt|oft|gerne?|zusammen|wieder) ){0,2}(?:fußball|tennis|schach|klavier|gitarre|karten|basketball|im (?:park|garten|hof)|(?:hinter|vor|neben) dem (?:kleinen |großen )?(?:gartenhaus|haus|schulhaus|kindergarten)|auf dem spielplatz|mit (?:den kindern|dem ball))\b/u,
       ],
       [
         "speien",
@@ -1864,6 +1864,32 @@ export function spellingInContext(
   }
   // A missing vowel can change the tense or introduce a hypothetical.
   // Never infer that distinction just from the word that follows the modal.
+  if (
+    lang === "de" &&
+    token === "htten" &&
+    /\b(?:wir|sie) (?:\p{L}+ ){0,5}(?:ge\p{L}+(?:t|en)|\p{L}+(?:iert|tzt|cht|schrieben|standen)) #$/u.test(
+      slot,
+    )
+  ) {
+    return choice(
+      token,
+      [
+        [
+          "hatten",
+          "در گذشته انجام داده بودند",
+          "had",
+          "tatsächliche Vergangenheit",
+        ],
+        [
+          "hätten",
+          "فرض یا احتمال در گذشته",
+          "would have",
+          "hypothetische Vergangenheit",
+        ],
+      ],
+      support,
+    );
+  }
   if (lang === "de" && token === "msste") {
     const plan = normalizePlan(intent).replace(/[.!؟]$/u, "");
     if (/^(?:مجبور بود|مجبور شدم|ناچار بود|الزام در گذشته)$/u.test(plan))

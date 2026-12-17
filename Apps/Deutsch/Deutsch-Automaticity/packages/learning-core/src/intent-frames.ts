@@ -113,7 +113,7 @@ const events: EventRow[] = [
     "go",
     /(?:^| )(?:ن?می )?(?:روم|روی|رود|رویم|روید|روند|ن?رفت\S*|برو\S*|نرو\S*)(?:$|[ .،])/,
     // "Going to read" expresses a plan. A concrete destination is motion.
-    /\b(?:go|went|gone|goes|going(?! to \w+)|going to (?:school|hospital|university|(?:the|a|an|my|our|your|his|her|their) (?:museum|office|school|library|park|cinema|theater|theatre|supermarket|restaurant|airport|station|hospital|beach|university|gym|bank|hotel)))\b/iu,
+    /\b(?:(?:left|leave|leaves)(?=$|[, .]?$)|go|went|gone|goes|going(?! to \w+)|going to (?:school|hospital|university|(?:the|a|an|my|our|your|his|her|their) (?:museum|office|school|library|park|cinema|theater|theatre|supermarket|restaurant|airport|station|hospital|beach|university|gym|bank|hotel)))\b/iu,
     /\b(?:geh(?:e|t|en|st)?|ging\w*|gegangen|fahr(?:e|en|t)?\b|fähr(?:st|t)\b|fuhr\w*|gefahren)\b/iu,
   ],
   [
@@ -367,8 +367,15 @@ type Paired = {
 };
 export function splitFrame(text: string, lang: Language | "fa"): Paired | null {
   const fa = lang === "fa";
+  // A short Persian time clause can interrupt the main subject and verb.
+  // Align it before comparing timelines, preserving ambiguous parses.
+  if (fa)
+    text = text.replace(
+      /^(قطار|اتوبوس|هواپیما|تاکسی|مهمان|علی|سارا) ((?:قبل|پیش|پس|بعد) از (?:این|آن) ?که (?:من|ما|او|آنها|آن ها|شما|تو) (?:ن?رفت(?:م|ی|یم|ید|ند)?|ن?آمد(?:م|ی|یم|ید|ند)?)) ?[،,]? (ن?رسید|آمد|رفت)$/u,
+      "$2، $1 $3",
+    );
   const marker = fa
-    ? /(?:^| )((?:فقط |تنها )?(?:اگر|در صورتی که)|(?:قبل|پیش|پس|بعد) از این ?که|با این که|با اینکه|با آن ?که|هرچند|گرچه|اگرچه|با وجود اینکه|از آنجا که|زیرا|چون|به دلیل اینکه)(?= )/u
+    ? /(?:^| )((?:فقط |تنها )?(?:اگر|در صورتی که)|(?:قبل|پیش|پس|بعد) از (?:این|آن) ?که|با این که|با اینکه|با آن ?که|هرچند|گرچه|اگرچه|با وجود اینکه|از آنجا که|زیرا|چون|به دلیل اینکه)(?= )/u
     : lang === "en"
       ? // In English, "falls" can be the verb in a clause such as "if the cost falls".
         /\b(before|after|only if|if|unless|although|even though|because(?! of\b))\b/iu

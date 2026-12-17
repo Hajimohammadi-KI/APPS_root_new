@@ -26,6 +26,21 @@ const joinedAdverbs = new Set([
 const en: Rule[] = [
   ...englishTransfer,
   [
+    /^(?:(?:I|You|We|They) (?=have )|(?:She|He) (?=has ))((?:have|has) (?:seen|met|visited|called|eaten|bought|taken|finished|watched|read|written))(?= (?:him|her|you|us|them|it|breakfast|lunch|dinner|a (?:book|letter|ticket)|the (?:report|film|book|train|bus|doctor|museum|movie)|my (?:friend|sister|mother|father|brother|homework)) (?:yesterday(?: morning| afternoon| evening)?|last (?:night|week|month|year))$)/du,
+    "finishedPast",
+    "Use the simple past with a finished time such as yesterday.",
+    (token) => {
+      const participle = token.split(" ")[1]!;
+      const past: Record<string, string> = {
+        seen: "saw",
+        eaten: "ate",
+        taken: "took",
+        written: "wrote",
+      };
+      return past[participle] ?? participle;
+    },
+  ],
+  [
     /^(?:I|We) would (appreciate)(?= if you could (?:send|call|reply|confirm|let|share|tell|check|provide|help|review|explain|arrange)(?: |$))/du,
     "appreciateRequest",
     "In this polite request use appreciate it before the if-clause.",
@@ -180,6 +195,12 @@ const en: Rule[] = [
   ],
 ];
 const de: Rule[] = [
+  [
+    /^(?:Ich freue mich|Wir freuen uns|Sie freut sich|Er freut sich) (auf)(?= (?:dich|euch|Sie|ihn|sie) (?:wieder )?zu (?:sehen|treffen|besuchen)$)/du,
+    "anticipateClause",
+    "Vor der Infinitivgruppe steht hier darauf mit Komma.",
+    () => "darauf,",
+  ],
   ...germanTransfer,
   [
     /^(?:(?:Die|Der) [A-ZÄÖÜ][a-zäöüß]+|Er|Sie|Wir|Ich) (?:widerspreche|widersprechen|widersprach|widersprachen|widerspricht) (die)(?= (?:Aussage|Ansicht|Meinung|Schlussfolgerung|Annahme|Behauptung|These|Darstellung|Empfehlung|Auffassung|Vorschrift|Entscheidung|Interpretation|Theorie)$)/du,
@@ -353,6 +374,10 @@ const fa: Record<string, string> = {
     "هستهٔ فاعل قبل از of مفرد است. حتی اگر اسم بعد از of جمع باشد، فعل را مفرد بیاور.",
   contradict: "چیزی که با آن مخالفت می‌شود مستقیم بعد از contradict می‌آید.",
 
+  finishedPast:
+    "وقتی با yesterday یا last week از زمانِ تمام‌شده حرف می‌زنی، فعل را به گذشتهٔ ساده ببر.",
+  anticipateClause:
+    "پیش از گروه مصدری با zu از darauf و سپس ویرگول استفاده کن.",
   appreciateRequest:
     "در این درخواست مؤدبانه، پیش از بخش شرطی if از appreciate it استفاده کن.",
   linkerSpace:

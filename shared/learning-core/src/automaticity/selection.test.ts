@@ -893,3 +893,44 @@ describe("scoped feedback and task selection", () => {
     expect(selected.previousAttemptId).toBe(attempt.id);
   });
 });
+
+test("German beginner starts with people and sein and explicit requests stay first", () => {
+  const starter = {
+    ...pack.units[0]!,
+    prerequisites: ["de.c.086"],
+    tasks: [task],
+  };
+  const bracket = {
+    ...starter,
+    id: "de.c.086",
+    prerequisites: [],
+    tasks: [{ ...task, id: "bracket", constructionId: "de.c.086" }],
+  };
+  const offered = { ...pack, units: [bracket, starter] };
+  const empty = reduceAutomaticityEvents([], "de", at);
+  expect(selectDailyFocus(offered, [], at, "A1").focus[0]?.id).toBe("de.c.001");
+  expect(
+    selectNextLearningTask(offered, empty, at, "A1", "de.c.086")?.unit.id,
+  ).toBe("de.c.086");
+});
+test("a due review prefers a fresh sentence over a different ID with the same answer", () => {
+  const same = { ...task, id: "same", stage: "retain" as const };
+  const distinct = {
+    ...task,
+    id: "fresh",
+    itemFamily: "fresh",
+    prompt: "Ergänze: Du ___ müde.",
+    acceptedAnswers: ["Du bist müde."],
+    solution: "Du bist müde.",
+  };
+  const unit = { ...pack.units[0]!, tasks: [task, same, distinct] };
+  const state = reduceAutomaticityEvents([attempt], "de", at);
+  const progress = state.progress.map((x) => ({
+    ...x,
+    repairNeeded: false,
+    nextReviewAt: at,
+  }));
+  const next = selectDailyTask(unit, { ...state, progress }, at, "checked");
+  expect(next.reason).toBe("due_review");
+  expect(next.task?.id).toBe("fresh");
+});

@@ -11,7 +11,7 @@
   --calm-line-strong: #9bbfc2;
   --calm-ink: #08364a;
   --calm-muted: #496573;
-  --calm-primary: #007f83;
+  --calm-primary: #00686b;
   --calm-primary-hover: #00696d;
   --calm-primary-soft: #eaf6f7;
   --calm-positive: #1f6f5b;
@@ -49,7 +49,7 @@ h4 {
   letter-spacing: -0.015em;
 }
 :is(a, summary, button, input, select, textarea):focus-visible {
-  outline: 3px solid #007f83;
+  outline: 3px solid #00686b;
   outline-offset: 3px;
   box-shadow: none;
 }
@@ -696,7 +696,7 @@ body.daily-workspace .calm-primary-nav a[aria-current="page"]:hover {
 .language-workspace .goal-star {
   background: #d0eaea;
   border-radius: 50%;
-  color: #007f83;
+  color: #00686b;
 }
 .language-workspace .exercise-card {
   position: relative;

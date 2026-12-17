@@ -12,6 +12,7 @@ import {
 } from "./studio-helpers";
 import {
   persianTaskSteps,
+  rehearsal,
   readSupportLanguage,
   type SupportLanguage,
 } from "@automaticity/learning-core/automaticity";
@@ -153,6 +154,40 @@ export function CoachCard({
 }>) {
   const selectedLanguage = useStudioSupportLanguage(language);
   const persian = (supportLanguage ?? selectedLanguage) === "fa";
+  const [progress, setProgress] = useState({ id: selected.id, step: 1 });
+  const warm = rehearsal(
+    selected.language,
+    persian ? "fa" : selected.language,
+    selected.topic,
+    selected.task,
+    progress.id === selected.id ? progress.step : 1,
+  );
+  const changeStep = (step: number) => setProgress({ id: selected.id, step });
+  const promptControls = (
+    <>
+      <button
+        type="button"
+        className="prompt-audio"
+        disabled={audioDisabled}
+        onClick={() => onSpeak(selected.task)}
+      >
+        {persian
+          ? selected.language === "de"
+            ? "متن سؤال را به آلمانی بشنو"
+            : "متن سؤال را به انگلیسی بشنو"
+          : selected.language === "de"
+            ? "Aufgabe anhören"
+            : "Hear prompt"}
+      </button>
+      <a className="studio-record-link" href="#studio-recording">
+        {persian
+          ? "برو به ضبط پاسخ"
+          : selected.language === "de"
+            ? "Zur Aufnahme"
+            : "Go to recording"}
+      </a>
+    </>
+  );
   return (
     <div className="coach-card">
       <div className="coach-topic">
@@ -172,26 +207,77 @@ export function CoachCard({
               ? "Deine Sprechtrainerin"
               : "Your speaking coach"}
           </strong>
-          <p>{selected.task}</p>
-          <button
-            className="prompt-audio"
-            disabled={audioDisabled}
-            onClick={() => onSpeak(selected.task)}
-          >
-            ▶{" "}
-            {persian
-              ? `متن سؤال را به ${language === "de" ? "آلمانی" : "انگلیسی"} بشنو`
-              : language === "de"
-                ? "Aufgabe anhören"
-                : "Hear prompt"}
-          </button>
-          <a className="studio-record-link" href="#studio-recording">
-            {persian
-              ? "برو به ضبط پاسخ"
-              : language === "de"
-                ? "Zur Aufnahme"
-                : "Go to recording"}
-          </a>
+          <div className="studio-rehearsal" data-rehearsal-step={warm.step}>
+            <div aria-live="polite" aria-atomic="true">
+              <div
+                className="rehearsal-cue"
+                dir={persian ? "rtl" : "ltr"}
+                lang={warm.lang}
+              >
+                <span dir="ltr">
+                  {persian
+                    ? String(warm.step).replace(
+                        /\d/g,
+                        (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)] ?? d,
+                      ) + " / ۵"
+                    : warm.step + " / 5"}
+                </span>{" "}
+                {warm.cue}
+              </div>
+              {warm.model ? (
+                <p lang={selected.language} dir="ltr">
+                  {warm.model}
+                </p>
+              ) : null}
+            </div>
+            <div
+              className="rehearsal-actions"
+              lang={warm.lang}
+              dir={persian ? "rtl" : "ltr"}
+            >
+              {warm.step === 5 ? (
+                promptControls
+              ) : warm.model ? (
+                <button
+                  type="button"
+                  className="prompt-audio"
+                  disabled={audioDisabled}
+                  onClick={() => {
+                    if (warm.model) onSpeak(warm.model);
+                  }}
+                >
+                  {warm.listen}
+                </button>
+              ) : null}
+              {warm.canRepeat ? (
+                <button
+                  className="rehearsal-advance"
+                  type="button"
+                  data-rehearsal-next={warm.step < 5 ? "" : undefined}
+                  data-rehearsal-reset={warm.step === 5 ? "" : undefined}
+                  onClick={() =>
+                    changeStep(warm.step === 5 ? 1 : warm.step + 1)
+                  }
+                >
+                  {warm.step === 5 ? warm.reset : warm.next}
+                </button>
+              ) : null}
+            </div>
+            {warm.step < 5 ? (
+              <details
+                key={selected.id}
+                className="rehearsal-skip"
+                lang={warm.lang}
+                dir={persian ? "rtl" : "ltr"}
+              >
+                <summary>{warm.skip}</summary>
+                <p dir="ltr" lang={selected.language}>
+                  {selected.task}
+                </p>
+                <div className="rehearsal-actions">{promptControls}</div>
+              </details>
+            ) : null}
+          </div>
         </div>
       </div>
       {persian ? (

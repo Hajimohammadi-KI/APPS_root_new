@@ -999,6 +999,24 @@ export function predictLocalEdits(
               support,
             ));
     if (!change) {
+      // Only a listed short-word contrast may be reconsidered. Let the
+      // adjacent words settle before matching the same construction again.
+      if (
+        !suffix &&
+        !grammarCount &&
+        stem.length === 3 &&
+        (lang === "en"
+          ? /^(?:mch|lve|ned|pay|wth|tke|tok|bke|eds)$/u
+          : /^(?:hbe|Nch|nch|aht|Txi|Prk)$/u
+        ).test(stem)
+      ) {
+        pending.push({
+          at: out.length + start - cursor,
+          index: points.length,
+          original: stem,
+        });
+        continue;
+      }
       if (suffix || grammarCount || stem.length < 4 || stem.length > 26)
         continue;
       // Keep unresolved spans until the neighbouring spelling edits are known.
@@ -1071,6 +1089,21 @@ export function predictLocalEdits(
     const end = at + original.length;
     const before = snapshot.slice(Math.max(0, at - 128), at).toLowerCase();
     const after = snapshot.slice(end, end + 128);
+    if (original.length === 3 && !existing) {
+      if (hadEdits && !grammarCount && snapshot.slice(at, end) === original) {
+        const shortWord = competingSpelling(lang, original, before, after);
+        if (shortWord) {
+          correction =
+            correction.slice(0, at) + shortWord + correction.slice(end);
+          points.splice(
+            index,
+            0,
+            describe("spelling", original, shortWord, support),
+          );
+        }
+      }
+      continue;
+    }
     const choice =
       existing ??
       (hadEdits && !grammarCount && snapshot.slice(at, end) === original

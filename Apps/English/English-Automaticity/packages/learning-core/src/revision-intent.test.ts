@@ -2125,3 +2125,363 @@ test("German nichts with a modal and an inquiry as the object of beginnen", () =
     ).meaningIssues,
   ).toBeUndefined();
 });
+
+test("specific intent mismatches stay advisory, even inside a conditional", () => {
+  for (const [lang, text, plan, kind] of [
+    [
+      "en",
+      "If you call me on Thursday, I will come.",
+      "اگر روز سه‌شنبه به من زنگ بزنی، می‌آیم.",
+      "date",
+    ],
+    [
+      "de",
+      "Wenn du mich am Donnerstag anrufst, komme ich.",
+      "اگر روز سه‌شنبه به من زنگ بزنی، می‌آیم.",
+      "date",
+    ],
+    ["en", "My appointment is on Monday.", "نوبت من چهارشنبه است.", "date"],
+    [
+      "de",
+      "Wir treffen uns am Freitag.",
+      "ما روز یک‌شنبه همدیگر را می‌بینیم.",
+      "date",
+    ],
+    [
+      "de",
+      "Ich habe meiner Schwester Geld geliehen.",
+      "خواهرم به من پول قرض داد.",
+      "roles",
+    ],
+    [
+      "en",
+      "I lent my sister the money.",
+      "خواهرم پول را به من قرض داد.",
+      "roles",
+    ],
+    [
+      "de",
+      "Mein Bruder hat mir Geld geliehen.",
+      "من به برادرم پول قرض دادم.",
+      "roles",
+    ],
+    [
+      "en",
+      "I borrowed some money from my brother.",
+      "به برادرم پول قرض دادم.",
+      "roles",
+    ],
+    [
+      "de",
+      "Der Zug kam an, bevor wir gingen.",
+      "قطار بعد از آنکه ما رفتیم رسید.",
+      "time",
+    ],
+    [
+      "en",
+      "The train arrived before we left.",
+      "قطار بعد از آنکه ما رفتیم رسید.",
+      "time",
+    ],
+  ] as const) {
+    const r = result(lang, text, plan);
+    expect(
+      r.meaningIssues?.some((row) => row.kind === kind),
+      text,
+    ).toBe(true);
+    expect(r.verdict).toBe("not_assessed");
+  }
+});
+test("no role, weekday or time warning for matching, reordered or ambiguous references", () => {
+  for (const [lang, text, plan] of [
+    [
+      "de",
+      "Ich habe mir Geld von meiner Schwester geliehen.",
+      "خواهرم به من پول قرض داد.",
+    ],
+    ["en", "My brother lent me money.", "برادرم به من پول قرض داد."],
+    [
+      "de",
+      "Ich habe meiner Schwester Geld geliehen.",
+      "من به خواهرم پول قرض دادم.",
+    ],
+    ["en", "I borrowed money from my sister.", "خواهرم پول را به من قرض داد."],
+    ["en", "I will come on Tuesday.", "سه شنبه می‌آیم."],
+    ["de", "Heute ist Mittwoch.", "امروز چهارشنبه است."],
+    ["de", "Wir kommen am Samstag oder Montag.", "ما دوشنبه یا شنبه می‌آییم."],
+    [
+      "en",
+      "We left before the train arrived.",
+      "قطار بعد از آنکه ما رفتیم رسید.",
+    ],
+    [
+      "de",
+      "Wir gingen, bevor der Zug ankam.",
+      "قطار بعد از آنکه ما رفتیم رسید.",
+    ],
+  ] as const)
+    expect(result(lang, text, plan).meaningIssues ?? [], text).toEqual([]);
+});
+test("time-marked past and infinitives after modals survive simultaneous misspellings", () => {
+  for (const [lang, text, expected] of [
+    ["en", "I have seen him yesterday.", "I saw him yesterday."],
+    ["en", "She has eaten lunch yesterday.", "She ate lunch yesterday."],
+    ["en", "I have seen her since yesterday.", ""],
+    [
+      "de",
+      "Wir müssen uns an die neue Wohnung gewöhen.",
+      "Wir müssen uns an die neue Wohnung gewöhnen.",
+    ],
+    [
+      "de",
+      "Sie konnte sich nur shcwer an den neuuen Tagesabaluf gewöhen.",
+      "Sie konnte sich nur schwer an den neuen Tagesablauf gewöhnen.",
+    ],
+    ["de", "Ich gewöhne mich an die neue Wohnung.", ""],
+    [
+      "de",
+      "Ich freue mich auf dich zu sehen.",
+      "Ich freue mich darauf, dich zu sehen.",
+    ],
+  ] as const)
+    expect(result(lang, text).correction ?? "", text).toBe(expected);
+});
+
+test("nearby repaired words disambiguate lexical contrasts without editing valid lookalikes", () => {
+  for (const [language, input, want] of [
+    ["en", "I wonder if you cold help me.", "I wonder if you could help me."],
+    [
+      "en",
+      "Please read the sings carefully.",
+      "Please read the signs carefully.",
+    ],
+    ["en", "She bought ice cram.", "She bought ice cream."],
+    ["en", "I will finish in thee weeks.", "I will finish in three weeks."],
+    [
+      "en",
+      "They have worked here sice April.",
+      "They have worked here since April.",
+    ],
+    ["en", "The child sings every day.", ""],
+    ["en", "It is cold outside.", ""],
+    [
+      "de",
+      "Miene Kinder fahren heute nach Berlin.",
+      "Meine Kinder fahren heute nach Berlin.",
+    ],
+    [
+      "de",
+      "Die Bibliothek bliebt geschlossen, bis die Arbeiten beendet sind.",
+      "Die Bibliothek bleibt geschlossen, bis die Arbeiten beendet sind.",
+    ],
+    ["de", "Der Hund hat braune Auen.", "Der Hund hat braune Augen."],
+    ["de", "Die grünen Auen liegen am Fluss.", ""],
+    ["de", "Ihr bliebt zu Hause.", ""],
+    ["de", "Mit ernster Miene gingen sie nach Hause.", ""],
+    ["de", "Wir wollen der Gemeinschaft dienen.", ""],
+  ] as const) {
+    const r = result(language, input);
+    expect(r.correction ?? "", input).toBe(want);
+    if (want) expect(result(language, want).correction).toBeFalsy();
+  }
+});
+
+test("consider repaired neighbours once and ask when an auxiliary is ambiguous", () => {
+  expect(result("de", "Usnere Kaze hat grnüe Auen.").correction).toBe(
+    "Unsere Katze hat grüne Augen.",
+  );
+  expect(
+    result(
+      "de",
+      "Die Bilder, die sie damals gezeichnet htten, sind weg.",
+    ).spellingChoice?.options.map((x) => x.word),
+  ).toEqual(["hatten", "hätten"]);
+});
+
+test("repair bounded gaps in temporal clauses, collocations and German inflection", () => {
+  for (const [lang, text, want] of [
+    ["en", "We bought fresh brad.", "We bought fresh bread."],
+    [
+      "en",
+      "Whiile they were eating, I waited.",
+      "While they were eating, I waited.",
+    ],
+    ["en", "The winess told us everything.", "The witness told us everything."],
+    ["en", "This higes on the cost.", "This hinges on the cost."],
+    ["en", "There is compeling evidence.", "There is compelling evidence."],
+    ["en", "I used a brad to fix the frame.", ""],
+    ["de", "Mene Schwester ist müde.", "Meine Schwester ist müde."],
+    ["de", "Wir treffen usere Freunde.", "Wir treffen unsere Freunde."],
+    ["de", "Zwei Kollgen warten draußen.", "Zwei Kollegen warten draußen."],
+    [
+      "de",
+      "Wenn du ein Buch list, lerne ich.",
+      "Wenn du ein Buch liest, lerne ich.",
+    ],
+    ["de", "Das Problem blebt ungelöst.", "Das Problem bleibt ungelöst."],
+    ["de", "Wir müssen darüber nachdenen.", "Wir müssen darüber nachdenken."],
+    ["de", "Er hat die List durchschaut.", ""],
+    ["de", "Er nennt die hohen Kosten.", ""],
+    ["de", "Ich mag die braune Tasche.", ""],
+  ] as const) {
+    expect(result(lang, text).correction ?? "", text).toBe(want);
+    if (want) expect(result(lang, want).correction).toBeFalsy();
+  }
+});
+test("German location cues resolve play in context, while names and literal meanings remain intact", () => {
+  for (const [text, expected] of [
+    ["Die Kinder spieen vor dem Haus.", "Die Kinder spielen vor dem Haus."],
+    ["Die Drachen speien Feuer.", ""],
+    ["Wir besuchen usere Eltern.", "Wir besuchen unsere Eltern."],
+    [
+      "Am Montag treffen wir usere Nachbarn.",
+      "Am Montag treffen wir unsere Nachbarn.",
+    ],
+    ["Mene Tochter liest gerne.", "Meine Tochter liest gerne."],
+    ["Herr Mene trinkt Kaffee.", ""],
+    [
+      "Die Grenze ist von einer gewissen Unscährfe geprägt.",
+      "Die Grenze ist von einer gewissen Unschärfe geprägt.",
+    ],
+  ] as const) {
+    expect(result("de", text).correction ?? "", text).toBe(expected);
+  }
+});
+
+test("preserve attributive comparative endings before a German noun", () => {
+  for (const [text, expected] of [
+    [
+      "Günstigre Wohnungen sind schwer zu finden.",
+      "Günstigere Wohnungen sind schwer zu finden.",
+    ],
+    ["Eine höhre Rechnung ist möglich.", "Eine höhere Rechnung ist möglich."],
+    ["Eine günstigere Lösung wäre gut.", ""],
+    ["Die Miete ist höher als zuvor.", ""],
+    ["Er wohnt in einem höheren Stockwerk.", ""],
+    ["Die billigere Wohnung ist kleiner.", ""],
+  ] as const)
+    expect(result("de", text).correction ?? "", text).toBe(expected);
+});
+
+test("short omitted letters need local evidence and never justify changing names", () => {
+  for (const [lang, text, want] of [
+    ["en", "How mch are these shoes?", "How much are these shoes?"],
+    ["en", "I lve near a lake.", "I live near a lake."],
+    ["en", "I pay tennis on Fridays.", "I play tennis on Fridays."],
+    ["en", "I pay tennis coaches well.", ""],
+    ["en", "We tke the bus.", "We take the bus."],
+    ["en", "A meal wth rice.", "A meal with rice."],
+    ["en", "My name is Saara.", ""],
+    ["de", "Ich hbe eine Frage.", "Ich habe eine Frage."],
+    ["de", "Ich heße Lara.", "Ich heiße Lara."],
+    ["de", "Ich heiße Saara.", ""],
+    ["de", "Wir fahren nch München.", "Wir fahren nach München."],
+    [
+      "de",
+      "Nch der Schule gehe ich nach Hause.",
+      "Nach der Schule gehe ich nach Hause.",
+    ],
+    ["de", "Er trinkt Wein.", ""],
+    ["de", "Wir fahren um aht Uhr.", "Wir fahren um acht Uhr."],
+  ] as const) {
+    expect(result(lang, text).correction ?? "", text).toBe(want);
+    if (want) expect(result(lang, want).correction).toBeFalsy();
+  }
+});
+
+test("short word frames can see a repaired neighbour once without losing other suggestions", () => {
+  for (const [lang, text, want] of [
+    ["en", "I lve naer the paark.", "I live near the park."],
+    ["en", "I pay teennis on Suundays.", "I play tennis on Sundays."],
+    ["en", "I lkie rice wth vegteables.", "I like rice with vegetables."],
+    [
+      "en",
+      "I mised the bus, so I tok a taaxi.",
+      "I missed the bus, so I took a taxi.",
+    ],
+    ["en", "I pay teennis coaches well.", "I pay tennis coaches well."],
+    [
+      "de",
+      "Gestren habe ich einen Film üebr Berlin geehen.",
+      "Gestern habe ich einen Film über Berlin gesehen.",
+    ],
+  ] as const) {
+    expect(result(lang, text).correction, text).toBe(want);
+    expect(result(lang, want).correction).toBeFalsy();
+  }
+});
+
+test("course compounds keep accusative articles after an internal swap", () => {
+  for (const [text, want] of [
+    [
+      "Ich möchte eien Sprackhurs besuchen.",
+      "Ich möchte einen Sprachkurs besuchen.",
+    ],
+    [
+      "Ich will eien Deutschkurs belegen.",
+      "Ich will einen Deutschkurs belegen.",
+    ],
+    [
+      "Wir möchten eien Abendkurs buchen.",
+      "Wir möchten einen Abendkurs buchen.",
+    ],
+    ["Ich möchte eine Sprachschule besuchen.", ""],
+    ["Ich lerne in einem Sprachkurs.", ""],
+    ["Ein Sprachkurs beginnt heute.", ""],
+  ] as const)
+    expect(result("de", text).correction ?? "", text).toBe(want);
+});
+test("home, cooking, finishing and passive contexts preserve valid lookalikes", () => {
+  for (const [lang, text, want] of [
+    ["en", "I am cookiing diner.", "I am cooking dinner."],
+    ["en", "We had lunch at the diner.", ""],
+    ["en", "She hopes to finnish on time.", "She hopes to finish on time."],
+    ["en", "We switched to Finnish yesterday.", ""],
+    ["de", "Er ist zu Hase geblieben.", "Er ist zu Hause geblieben."],
+    ["de", "Der Hase ist im Garten.", ""],
+    ["de", "Der Laden ligt neben der Bank.", "Der Laden liegt neben der Bank."],
+    ["de", "Knnst du bitte kommen?", "Kannst du bitte kommen?"],
+    ["de", "Die Rechnung wude bezahlt.", "Die Rechnung wurde bezahlt."],
+    ["de", "Sein Vaer kommt später.", "Sein Vater kommt später."],
+  ] as const) {
+    expect(result(lang, text).correction ?? "", text).toBe(want);
+    if (want) expect(result(lang, want).correction).toBeFalsy();
+  }
+});
+
+test("high-risk noun and infinitive collisions must not turn a typo into an unrelated suggestion", () => {
+  for (const [lang, text, want] of [
+    ["en", "They hope to cut csts.", "They hope to cut costs."],
+    [
+      "en",
+      "We want to reduce csts and improve quality.",
+      "We want to reduce costs and improve quality.",
+    ],
+    ["en", "The cats are outside.", ""],
+    [
+      "de",
+      "Seitem ich hier bin, lerne ich viel.",
+      "Seitdem ich hier bin, lerne ich viel.",
+    ],
+    ["de", "Wir lesen zwei Seiten.", ""],
+    ["de", "Ich hätte gerne eien Kafee.", "Ich hätte gerne einen Kaffee."],
+    ["de", "Ich hätte gern eine Tasse Kaffee.", ""],
+    [
+      "de",
+      "Ich freue mich auf deinen Bsuch.",
+      "Ich freue mich auf deinen Besuch.",
+    ],
+    ["de", "Wir stehen hinter dem Busch.", ""],
+    [
+      "de",
+      "Der Kurs könnte morgen beginen.",
+      "Der Kurs könnte morgen beginnen.",
+    ],
+    ["de", "Die Methode ist rbust.", "Die Methode ist robust."],
+    ["de", "Die Analyse konnte beginen.", "Die Analyse konnte beginnen."],
+    ["de", "Die Brust ist ein Körperteil.", ""],
+  ] as const) {
+    expect(result(lang, text).correction ?? "", text).toBe(want);
+    if (want) expect(result(lang, want).correction).toBeFalsy();
+  }
+});

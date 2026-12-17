@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-17T20:22:03.599Z",
-  "version": "27.4.42",
-  "webRelease": "2026.12.17.9",
+  "publishedAt": "2026-12-17T21:55:08.461Z",
+  "version": "27.4.43",
+  "webRelease": "2026.12.17.10",
   "changes": [
-    "Spot missing or repeated letters across a sentence and compare similar words in context.",
-    "Review the spelling suggestions offline. Your own text and score stay unchanged."
+    "Try a different example before recalling the answer. Get a short Persian hint on the first exercise.",
+    "Build up to speaking in five steps. Review time expressions and word order while keeping your original sentence."
   ]
 }

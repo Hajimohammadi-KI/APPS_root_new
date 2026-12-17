@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-17T20:22:03.605Z",
-  "version": "20.9.40",
-  "webRelease": "2026.12.17.9",
+  "publishedAt": "2026-12-17T21:55:08.468Z",
+  "version": "20.9.41",
+  "webRelease": "2026.12.17.10",
   "changes": [
-    "Fehlende oder doppelte Buchstaben in mehreren Wörtern erkennen und ähnliche Wörter im Satz vergleichen.",
-    "Zeitform und Bedeutung bei mehrdeutigen Schreibweisen prüfen. Dein Text und deine Bewertung bleiben unverändert."
+    "Übe mit neuen Beispielen und rufe die Antwort selbst ab. Eine kurze persische Hilfe begleitet die erste Aufgabe.",
+    "Probiere den Sprechimpuls in fünf Schritten aus. Vergleiche Zeitangaben und Wortfolge, ohne deine eigene Antwort zu verlieren."
   ]
 }

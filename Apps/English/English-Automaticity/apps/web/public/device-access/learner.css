@@ -2523,3 +2523,144 @@ html[data-learning-aids~="text"]
   border-inline-start: 3px solid #0c625a;
   padding-inline-start: 10px;
 }
+
+/* Keep the subject, prompt and primary action together on narrow screens. */
+@media (max-width: 640px) {
+  html
+    body.language-workspace
+    #practice-root:has(form[data-short-answer])
+    > .practice-header
+    h1,
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(form[data-short-answer])
+    .practice-prompt-heading:not(:focus) {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden;
+    clip-path: inset(50%);
+    margin: -1px !important;
+    padding: 0 !important;
+  }
+  html
+    body.language-workspace
+    #practice-root:has(form[data-short-answer])
+    > .practice-header {
+    min-height: 0 !important;
+    margin: 0 !important;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(form[data-short-answer]) {
+    padding: 12px !important;
+  }
+  html
+    body.language-workspace
+    #practice-root:has(form[data-short-answer])
+    :is(
+      .practice-preparation,
+      #practice-task-brief,
+      .check-label,
+      #practice-prompt
+    ) {
+    margin-block: 8px !important;
+  }
+  html
+    body.language-workspace
+    #practice-root:has(form[data-short-answer])
+    #practice-prompt {
+    padding: 9px 10px !important;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    form[data-short-answer]
+    #practice-response {
+    height: 5.2em !important;
+    min-height: 84px !important;
+    margin-block: 4px 6px !important;
+    padding-block: 6px !important;
+  }
+}
+html .conversation-page .studio-main .studio-rehearsal {
+  min-width: 0;
+  grid-column: 1 / -1;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+html .conversation-page .studio-rehearsal .rehearsal-cue {
+  color: #153f43;
+  margin-block: 6px;
+  line-height: 1.65;
+  font-weight: 600;
+}
+html .conversation-page .studio-rehearsal .rehearsal-cue span {
+  display: inline-block;
+  color: #005b57;
+  font-variant-numeric: tabular-nums;
+  margin-inline: 3px;
+}
+html .conversation-page .studio-rehearsal .rehearsal-actions {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+html
+  .conversation-page
+  .studio-main
+  .studio-rehearsal
+  .rehearsal-actions
+  :is(a, button) {
+  display: inline-flex;
+  flex: 1 1 7rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #5b807d;
+  border-radius: 12px;
+  padding: 6px 10px;
+  min-height: 44px;
+  color: #02504e;
+  background: #fff;
+  text-align: center;
+  font: inherit;
+  line-height: 1.55;
+  white-space: normal;
+  margin: 0;
+}
+html
+  .conversation-page
+  .studio-main
+  .studio-rehearsal
+  .rehearsal-actions
+  :is(.studio-record-link, [data-rehearsal-next]) {
+  background: #005e58;
+  border-color: #005e58;
+  color: white;
+}
+html
+  .conversation-page
+  .studio-main
+  .studio-rehearsal
+  .rehearsal-actions
+  [data-rehearsal-reset] {
+  border-color: transparent;
+  text-decoration: underline;
+}
+
+html .conversation-page .studio-rehearsal .rehearsal-skip summary {
+  display: list-item;
+  color: #005750;
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+html body a[href$="support#daily-plan"] {
+  color: #005750 !important;
+}

@@ -14,6 +14,7 @@ export interface CorrectionPoint {
   readonly corrected: string;
   readonly explanation: string;
   readonly kind?: "error" | "style" | "comparison";
+  readonly checkName?: boolean;
 }
 export interface CorrectionFeedbackInput {
   readonly language: "en" | "de";
@@ -527,7 +528,10 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
   const { attrs, inline, block, language } = correctionText(report.language);
   const tr = (fa: string, en: string, de: string) =>
     support === "fa" ? fa : support === "en" ? en : de;
-  const compare = report.points.some((point) => point.kind === "comparison");
+  const confirmName = report.points.some((point) => point.checkName);
+  const compare = report.points.some(
+    (point) => point.kind === "comparison" && !point.checkName,
+  );
   const title = report.requestAlternative
     ? tr(
         "اگر منظور درخواست است",
@@ -717,6 +721,20 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
                 ? "معنی را با منظورت مقایسه کن. این پیشنهاد نمره نیست."
                 : labels.noCorrection,
           ));
+  const nameNotice = confirmName
+    ? '<aside class="meaning-review" data-name-check ' +
+      attrs(support) +
+      ">" +
+      block(
+        "p",
+        tr(
+          "نام خانوادگی پیشنهادی را حتماً بررسی کن. ممکن است املای خودت درست باشد.",
+          "Please check the suggested surname. Your spelling may be correct.",
+          "Prüfe den vorgeschlagenen Nachnamen. Deine Schreibweise kann richtig sein.",
+        ),
+      ) +
+      "</aside>"
+    : "";
   const sourceNotice = report.offlineModel
     ? block(
         "p",
@@ -806,5 +824,5 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
       : "";
   if (question)
     return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${section("correction", tr("املای واژه", "Word spelling", "Schreibweise"), correction + meaning, support)}${report.points.length ? section("errors", tr("پیشنهاد املایی دیگر", "Other spelling suggestions", "Weitere Schreibvorschläge"), table, support) : ""}</div>`;
-  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${section("correction", title, correction + intent + meaning, report.source === "bounded" ? support : report.language)}${comparisonNote}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), block("p", report.example), support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
+  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${nameNotice}${section("correction", title, correction + intent + meaning, report.source === "bounded" ? support : report.language)}${comparisonNote}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), block("p", report.example), support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
 }

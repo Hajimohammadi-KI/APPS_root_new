@@ -46,7 +46,13 @@ export function isTeachingPair(text: string) {
     .slice(first[0].length)
     .matchAll(/\b([A-Za-z]{4,8})\s*:/gu))
     if (
-      matches(m[1]!.toLowerCase(), ["correct", "right", "sondern", "richtig"])
+      matches(m[1]!.toLowerCase(), [
+        "correct",
+        "right",
+        "sondern",
+        "richtig",
+        "besser",
+      ])
     )
       return true;
   return false;
@@ -610,7 +616,7 @@ const contrasts: Record<WritingLanguage, readonly (readonly Reading[])[]> = {
         "سفید",
         "colour",
         "weiß",
-        /# (?:cat|dog|shirt|car|wall|snow|house|horse|paper|dress|shoes|board|wine|bread|flowers?)\b/u,
+        /# (?:cat|dog|shirt|car|wall|snow|house|horse|paper|dress|shoes|board|wine|bread|flowers?)\b|\b(?:the|a|this|that) # ones?\b/u,
       ],
       [
         "write",
@@ -1839,6 +1845,23 @@ export function spellingInContext(
       ],
       support,
     );
+  }
+  if (lang === "de" && token === "knnte") {
+    const forms: Reading[] = [
+      [
+        "konnte",
+        "توانست یا می‌توانست، در گذشته",
+        "could, past ability",
+        "Vergangenheit",
+      ],
+      [
+        "könnte",
+        "شاید بتواند، احتمال یا فرض",
+        "could, possibility",
+        "Möglichkeit oder Annahme",
+      ],
+    ];
+    return choice(token, forms, support);
   }
   if (lang === "de" && !capital && w === "htte") {
     if (

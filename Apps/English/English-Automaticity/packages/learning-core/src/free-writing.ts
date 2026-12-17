@@ -1,3 +1,4 @@
+import { adjacentSwap } from "./spelling-swaps";
 import { isTeachingPair } from "./spelling-context";
 import { draftPrompt, phrasePractice } from "./german-phrases";
 import { normalizePlan } from "./intent-frames";
@@ -165,6 +166,50 @@ function formalRequest(
   };
 }
 
+// An intact second label and several independent letter swaps distinguish
+// a damaged lesson from an ordinary answer. Preserve the teaching contrast:
+// never apply grammar edits or turn the example into the supplied answer.
+function contrastSpelling(response: string, support: "fa" | "en" | "de") {
+  const pair =
+    /^([A-Z][a-z]{4})(:\s+)([^:]+?[.!?])(\s+(?:Sondern|Besser):\s+)([^:]+)$/u.exec(
+      response,
+    );
+  if (!pair || !adjacentSwap(pair[1]!, "Nicht")) return null;
+  const example = pair[3]!,
+    alternative = pair[5]!;
+  const hints = predictLocalEdits(example, "de", support);
+  if (!hints?.correction || !hints.spellingOnly || hints.points.length < 2)
+    return null;
+  const repaired = new Set(hints.correction.toLowerCase().match(/\p{L}+/gu));
+  const contrast = alternative.toLowerCase().match(/\p{L}+/gu);
+  if (
+    !contrast?.some((word) => !repaired.has(word)) ||
+    hints.points.some(
+      ({ original, corrected, kind }) =>
+        kind || !adjacentSwap(original, corrected),
+    )
+  )
+    return null;
+  return {
+    correction: "Nicht" + pair[2] + hints.correction + pair[4] + alternative,
+    points: [
+      {
+        original: pair[1]!,
+        corrected: "Nicht",
+        category: { fa: "املا", en: "Spelling", de: "Schreibung" }[support],
+        explanation: {
+          fa: "فقط املای مثال را بررسی کن. بخش اول عمداً نمونهٔ نادرست است.",
+          en: "Only spelling is reviewed. The first example is intentionally incorrect.",
+          de: "Hier geht es nur um die Schreibung. Das erste Beispiel ist absichtlich falsch.",
+        }[support],
+      },
+      ...hints.points,
+    ],
+    example: undefined,
+    model: true,
+  };
+}
+
 export function freeWritingHints(
   response: string,
   language: "en" | "de",
@@ -176,14 +221,21 @@ export function freeWritingHints(
   if (
     !response ||
     response.length > 12000 ||
-    // A teaching contrast deliberately includes the error. Preserve both examples.
-    isTeachingPair(response) ||
     !/\p{Script=Latin}/u.test(response) ||
-    /["„“”«»‹›‘\x60@<>_\u202a-\u202e\u2066-\u2069]|(?:^|\s)['’]|['’](?:\s|$)|https?:\/\/|www\.|\p{Script=Arabic}|\p{Script=Cyrillic}/iu.test(
+    /["„“”«»‹›‘\x60@<>_\u202a-\u202e\u2066-\u2069]|(?:^|[^\p{L}])['’]|https?:\/\/|www\.|\p{Script=Arabic}|\p{Script=Cyrillic}/iu.test(
       response,
+    ) ||
+    // An English plural possessive can end in an apostrophe. Exempt
+    // only that boundary and keep the original string and offsets.
+    /['’](?:\s|$)/u.test(
+      language === "en"
+        ? response.replace(/\b[A-Za-z]{2,}s['’](?=\s+[A-Za-z])/gu, "")
+        : response,
     )
   )
     return null;
+  if (isTeachingPair(response))
+    return language === "de" ? contrastSpelling(response, support) : null;
   const hint =
     language === "de"
       ? draftPrompt(response, support)

@@ -1,4 +1,10 @@
 import {
+  adjacentSwap,
+  contextualRepair,
+  hasSpellingFrame,
+  competingSpelling,
+} from "./spelling-swaps";
+import {
   asTyped,
   droppedAdjectiveVowel,
   inflectedSwap,
@@ -237,6 +243,8 @@ function spell(
         /^(?:nevre|nveer|neevr|enver)$/u.test(w)))
   )
     return null;
+  const contextual = competingSpelling(lang, token, context, following);
+  if (contextual) return { replacement: contextual, kind: "spelling" };
   const sense = checkWordSense(
     lang,
     token,
@@ -899,7 +907,14 @@ export function predictLocalEdits(
     previousSpelling = false;
   const points: CorrectionPoint[] = [];
   const spellingPoints: CorrectionPoint[] = [];
-  const pending: { at: number; index: number; choice: SpellingChoice }[] = [];
+  const pending: {
+    at: number;
+    index: number;
+    original: string;
+    choice?: SpellingChoice;
+    repairedTitle?: boolean;
+    retryWith?: string;
+  }[] = [];
   // Collect context-bound matches once. All edits refer to offsets in the
   // original text, including repeated words with different neighbours.
   const contextual = new Map(
@@ -972,11 +987,34 @@ export function predictLocalEdits(
               intent,
               support,
             ));
-    if (!change) continue;
+    if (!change) {
+      if (suffix || grammarCount || stem.length < 4 || stem.length > 26)
+        continue;
+      // The next token may itself be corrupt. Only retry unknown tokens
+      // between two spelling edits, and only for an adjacent swap.
+      const retry =
+        previousFixed &&
+        /^\p{L}+$/u.test(right) &&
+        !keepSpelling(lex, lang, stem.toLowerCase());
+      if (retry || hasSpellingFrame(lang, stem)) {
+        pending.push({
+          at: out.length + start - cursor,
+          index: points.length,
+          original: stem,
+          ...(retry ? { retryWith: right } : {}),
+          repairedTitle:
+            previousFixed &&
+            left === "herrn" &&
+            (lower[i - 1] === "hrrn" || adjacentSwap(lower[i - 1]!, "herrn")),
+        });
+      }
+      continue;
+    }
     if ("options" in change) {
       pending.push({
         at: out.length + start - cursor,
         index: points.length,
+        original: change.original,
         choice: change,
       });
       continue;
@@ -1004,14 +1042,75 @@ export function predictLocalEdits(
   const snapshot = out + response.slice(cursor);
   let correction = snapshot;
   const unresolved = new Map<string, SpellingChoice>();
+  const hadEdits = points.length > 0;
   for (let i = pending.length - 1; i >= 0; i--) {
-    const { at, index, choice } = pending[i]!;
-    const original = choice.original;
+    const { at, index, choice, original, repairedTitle, retryWith } =
+      pending[i]!;
     const end = at + original.length;
     const before = snapshot.slice(Math.max(0, at - 128), at).toLowerCase();
     const after = snapshot.slice(end, end + 128);
+    if (!choice) {
+      if (grammarCount || snapshot.slice(at, end) !== original) continue;
+      const match = contextualRepair(
+        lang,
+        original,
+        before,
+        after,
+        keepSpelling(lex, lang, original.toLowerCase()),
+        intent,
+        !!repairedTitle,
+      );
+      let word = match?.word;
+      const next = retryWith && after.match(/^\s+(\p{L}+)/u)?.[1];
+      if (!word && retryWith && next && adjacentSwap(retryWith, next)) {
+        const left = before.trimEnd().match(/\p{L}+$/u)?.[0] ?? "";
+        const attempt = spell(
+          lex,
+          lang,
+          left,
+          original,
+          next.toLowerCase(),
+          before,
+          after,
+          intent,
+          support,
+        );
+        if (
+          attempt &&
+          "kind" in attempt &&
+          attempt.kind === "spelling" &&
+          adjacentSwap(original, attempt.replacement)
+        )
+          word = attempt.replacement;
+      }
+      if (!word) continue;
+      correction = correction.slice(0, at) + word + correction.slice(end);
+      const point = describe("spelling", original, word, support);
+      points.splice(
+        index,
+        0,
+        match?.name
+          ? {
+              ...point,
+              kind: "comparison",
+              checkName: true,
+              category: {
+                fa: "املای احتمالی نام",
+                en: "Possible name",
+                de: "Möglicher Name",
+              }[support],
+              explanation: {
+                fa: "املای نام خانوادگی را با شخص موردنظر بررسی کن. اگر نام را درست نوشته‌ای، همان را نگه دار.",
+                en: "Check the surname with the person. Keep your spelling if it is correct.",
+                de: "Prüfe den Nachnamen bei der Person. Behalte deine Schreibweise bei, wenn sie stimmt.",
+              }[support],
+            }
+          : point,
+      );
+      continue;
+    }
     const reading =
-      points.length && !grammarCount && snapshot.slice(at, end) === original
+      hadEdits && !grammarCount && snapshot.slice(at, end) === original
         ? (checkWordSense(lang, original, before, after, intent, support) ??
           spellingInContext(
             lex,
@@ -1044,5 +1143,7 @@ export function predictLocalEdits(
       spellingChoice,
       otherSpellings,
     };
-  return points.length ? { correction, points } : null;
+  return points.length
+    ? { correction, points, spellingOnly: grammarCount === 0 }
+    : null;
 }

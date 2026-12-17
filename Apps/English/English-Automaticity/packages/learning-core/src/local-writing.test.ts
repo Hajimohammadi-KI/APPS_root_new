@@ -1824,3 +1824,487 @@ test("W29 respect contracted German adjectives, similar names and genuine verbs"
     check("de", "Je länger wir üben, umso sciherer werden wir.").correction,
   ).toBe("Je länger wir üben, umso sicherer werden wir.");
 });
+
+test("W29 recheck word order and spelling across a repaired phrase without grading", () => {
+  for (const [lang, draft, target] of [
+    [
+      "en",
+      "Three aren’t any eggs in the firdge.",
+      "There aren’t any eggs in the fridge.",
+    ],
+    [
+      "en",
+      "They’ve been to Lodnon there tmies.",
+      "They’ve been to London three times.",
+    ],
+    [
+      "en",
+      "If the pacrel arrvies toady, I will send you a msesage.",
+      "If the parcel arrives today, I will send you a message.",
+    ],
+    [
+      "en",
+      "Yestreday I was able to fix the copmuter atfer there hours.",
+      "Yesterday I was able to fix the computer after three hours.",
+    ],
+    ["en", "This metohd may redcue errros.", "This method may reduce errors."],
+    [
+      "en",
+      "So surprisnig was the reslut that nboody beleived it.",
+      "So surprising was the result that nobody believed it.",
+    ],
+    [
+      "en",
+      "Stragne as it may seem, the plan wokred.",
+      "Strange as it may seem, the plan worked.",
+    ],
+    [
+      "de",
+      "Menie Kolleign abreitet sehr schnlel. Wie macht sie das?",
+      "Meine Kollegin arbeitet sehr schnell. Wie macht sie das?",
+    ],
+    [
+      "de",
+      "Lieder habe ich Irhen Vorshclag nciht gesehen.",
+      "Leider habe ich Ihren Vorschlag nicht gesehen.",
+    ],
+    [
+      "de",
+      "Komm btite hreein. Kmomt btite herein. Kommen Sie bitte herein.",
+      "Komm bitte herein. Kommt bitte herein. Kommen Sie bitte herein.",
+    ],
+    [
+      "de",
+      "Schrieb die Bdeeutungen in Notoin und mach wetier.",
+      "Schreib die Bedeutungen in Notion und mach weiter.",
+    ],
+    [
+      "de",
+      "Ich lese zeurst den Text und schriebe daanch eine Zusammenfasusng.",
+      "Ich lese zuerst den Text und schreibe danach eine Zusammenfassung.",
+    ],
+    [
+      "de",
+      "Es rgenet. Daurm nheme ich den Bus.",
+      "Es regnet. Darum nehme ich den Bus.",
+    ],
+    [
+      "de",
+      "Ich habe mit Hrern Becekr Kontkat aufgenomemn.",
+      "Ich habe mit Herrn Becker Kontakt aufgenommen.",
+    ],
+    [
+      "de",
+      "Ich verusche, fürher aufuzstehen.",
+      "Ich versuche, früher aufzustehen.",
+    ],
+    [
+      "de",
+      "Nihct: daarn bei enier Perosn. Sondern: an ihn oder an sie.",
+      "Nicht: daran bei einer Person. Sondern: an ihn oder an sie.",
+    ],
+    [
+      "de",
+      "Nihct: Du braucsht nciht kmomen in formeller Standardsprache. Besser: nicht zu kommen.",
+      "Nicht: Du brauchst nicht kommen in formeller Standardsprache. Besser: nicht zu kommen.",
+    ],
+    [
+      "de",
+      "Ich schikce Inhen Foots von dem gemedleten Schaden.",
+      "Ich schicke Ihnen Fotos von dem gemeldeten Schaden.",
+    ],
+    [
+      "de",
+      "Es hat sich gezegit, dass regemläßiger Arbuf entschediend ist.",
+      "Es hat sich gezeigt, dass regelmäßiger Abruf entscheidend ist.",
+    ],
+    [
+      "de",
+      "Flals der Terimn ausflält, inofrmieren wir Sie sofort.",
+      "Falls der Termin ausfällt, informieren wir Sie sofort.",
+    ],
+    [
+      "de",
+      "Eine Qulelenklammer ohne grammaticshe Einebttung mahct den Bezug oft unklar.",
+      "Eine Quellenklammer ohne grammatische Einbettung macht den Bezug oft unklar.",
+    ],
+    [
+      "de",
+      "Die Maßanhme knönte Foglen haebn, die unbeabsichtigt sind.",
+      "Die Maßnahme könnte Folgen haben, die unbeabsichtigt sind.",
+    ],
+    [
+      "en",
+      "Three aren't any seats in the romo.",
+      "There aren't any seats in the room.",
+    ],
+    [
+      "en",
+      "After there mintues the train stopped.",
+      "After three minutes the train stopped.",
+    ],
+    ["en", "The letter arrivde toady.", "The letter arrived today."],
+    [
+      "de",
+      "Falls der Bus ausfällt, knönte das Foglen haebn.",
+      "Falls der Bus ausfällt, könnte das Folgen haben.",
+    ],
+    [
+      "de",
+      "Mein Bruder abreitet sehr schnell.",
+      "Mein Bruder arbeitet sehr schnell.",
+    ],
+    [
+      "de",
+      "Flals du Ziet hast, ruf mich an.",
+      "Falls du Zeit hast, ruf mich an.",
+    ],
+  ] as const) {
+    const report = check(lang, draft);
+    expect(report.correction, draft).toBe(target);
+    expect(report.response).toBe(draft);
+    expect(report.verdict).toBe("not_assessed");
+    expect(check(lang, target).correction, target).toBeNull();
+    let offset = 0;
+    for (const point of report.points) {
+      const index = draft.indexOf(point.original, offset);
+      expect(index, draft).toBeGreaterThanOrEqual(offset);
+      offset = index + point.original.length;
+    }
+  }
+});
+
+test("W29 genuine readings, explicit names and deliberate contrasts stay intact", () => {
+  for (const [lang, text] of [
+    ["en", "Three aren't ready yet."],
+    ["en", "Three are not available."],
+    ["en", "We got there three hours early."],
+    ["en", "They went there hours ago."],
+    ["en", "I have been there many times."],
+    ["en", "That toady follows the king."],
+    ["en", "They promised to toady to the boss."],
+    ["de", "Lieder habe ich früher oft gehört."],
+    ["de", "Lieder habe ich nicht gesungen."],
+    ["de", "Schrieb die Lehrerin das Wort an die Tafel?"],
+    ["de", "Ich wünschte, ich schriebe besser."],
+    ["de", "Wenn ich klüger wäre, schriebe ich das anders."],
+    ["de", "Die Reiterin weiß, dass er gleich abreitet."],
+    ["de", "Wir kennen Herrn Becekr."],
+    ["de", "Mit Herrn Becekr habe ich Kontakt aufgenommen."],
+    ["de", "Nicht: Ich warte für den Bus. Sondern: auf den Bus."],
+    ["de", "Nicht: Du brauchst nicht kommen. Besser: nicht zu kommen."],
+    ["de", "Nihct: Ich watre für den Bus. Sondren: auf den Bus."],
+    ["de", "Nihct: das Wort. Sondern: die Worte."],
+    ["de", "Nihct: Er shcreibt enien Brife. Sondern: Er schreibt einen Brief."],
+    ["de", "Herr Flals kommt heute."],
+    ["de", "Frau Arbuf ruft gleich an."],
+    ["de", "Er heißt Flals und ich heiße Eva."],
+    ["en", "Dr Stragne as well as Mr Smith arrived."],
+  ] as const) {
+    expect(check(lang, text).correction, text).toBeNull();
+  }
+});
+test("W29 show uncertainty for a possible transposed family name, respect an explicit spelling", () => {
+  const response = "Ich habe mit Hrern Becekr Kontkat aufgenomemn.";
+  for (const supportLanguage of ["fa", "en", "de"] as const) {
+    const report = buildCorrectionFeedback({
+      language: "de",
+      supportLanguage,
+      response,
+      verdict: "not_assessed",
+      openWriting: true,
+    });
+    const note = report.points.find((p) => p.original === "Becekr");
+    expect(note?.kind).toBe("comparison");
+    expect(renderCorrectionFeedback(report)).toContain("data-name-check");
+    expect(renderCorrectionFeedback(report)).toContain(
+      { fa: "نام خانوادگی", en: "surname", de: "Nachnamen" }[supportLanguage],
+    );
+  }
+  const explicit = buildCorrectionFeedback({
+    language: "de",
+    response,
+    verdict: "not_assessed",
+    openWriting: true,
+    intendedMeaningFa: "نام او Becekr است.",
+  });
+  expect(explicit.correction).toContain("Becekr");
+  expect(explicit.correction).not.toContain("Becker");
+});
+
+test("W29 distinguish existential clauses from a count, a comparison or a duration", () => {
+  for (const s of [
+    "Three aren't any better.",
+    "Three aren't any good.",
+    "Three are not any worse.",
+    "Three are two years old.",
+    "Three are three times as big.",
+    "Three are our best players.",
+    "We have been there three times.",
+    "They were there hours before us.",
+  ]) {
+    expect(check("en", s).correction, s).toBeNull();
+  }
+  for (const [s, t] of [
+    ["Three are two praks.", "There are two parks."],
+    [
+      "Three are not many charis in the room.",
+      "There are not many chairs in the room.",
+    ],
+    [
+      "Three are trhee boexs on the talbe.",
+      "There are three boxes on the table.",
+    ],
+  ] as const)
+    expect(check("en", s).correction, s).toBe(t);
+});
+
+test("W29 contextual German words respect music, names, verb forms and stated readings", () => {
+  for (const s of [
+    "Lieder habe ich dazu noch nicht gefunden.",
+    "Lieder habe ich auf dieser Seite nicht gesehen.",
+    "Schrieb die Frau und machte eine Pause?",
+    "Ich lese den Text und schriebe lieber einen Brief.",
+    "Sie sagte, dass der Mann abreitet.",
+    "Flogen die Vögel nach Süden?",
+    "Seine Miene blieb unverändert.",
+    "Mit Herrn Mülelr telefoniere ich oft.",
+    "Ich habe mit Herrn Becekr Kontakt aufgenommen.",
+  ])
+    expect(check("de", s).correction, s).toBeNull();
+  for (const [s, t] of [
+    [
+      "Die Maßanhme hat unbeasbichtigte Flogen.",
+      "Die Maßnahme hat unbeabsichtigte Folgen.",
+    ],
+    [
+      "Birnge btite miene bisheirgen Materialien mit.",
+      "Bringe bitte meine bisherigen Materialien mit.",
+    ],
+  ] as const)
+    expect(check("de", s).correction, s).toBe(t);
+});
+
+test("W29 protect the meaning of a field of study, an appointment and a replacement infinitive", () => {
+  for (const [lang, draft, target] of [
+    [
+      "en",
+      "I am gonig to stdy Geramn next year.",
+      "I am going to study German next year.",
+    ],
+    [
+      "en",
+      "We want to stdy French next year.",
+      "We want to study French next year.",
+    ],
+    [
+      "de",
+      "Wir müssen zeurst eine neue Wohnung finnden. Erst daanch können wir über eien Umzugstermin sprechen.",
+      "Wir müssen zuerst eine neue Wohnung finden. Erst danach können wir über einen Umzugstermin sprechen.",
+    ],
+    ["de", "Wir sprechen über eien Termin.", "Wir sprechen über einen Termin."],
+    ["de", "Sattt zu lenren, sah sie fern.", "Statt zu lernen, sah sie fern."],
+    [
+      "de",
+      "Sattt zu warten, ging er nach Hause.",
+      "Statt zu warten, ging er nach Hause.",
+    ],
+  ] as const) {
+    const report = check(lang, draft);
+    expect(report.correction, draft).toBe(target);
+    expect(check(lang, target).correction).toBeNull();
+    expect(report.response).toBe(draft);
+    expect(report.verdict).toBe("not_assessed");
+  }
+  for (const [lang, draft] of [
+    ["de", "Ich freue mich über eine Einladung."],
+    ["de", "Sie sind satt und zufrieden."],
+    ["de", "Er behauptet, satt zu sein."],
+    ["de", "Statt zu spielen, lernt er."],
+    ["en", "I am going to stay in Germany next year."],
+    ["en", "They study German history."],
+    ["en", "The child wants to stay German."],
+  ] as const)
+    expect(check(lang, draft).correction, draft).toBeNull();
+});
+test("W29 use local evidence for omitted, repeated or swapped letters across a clause", () => {
+  for (const [lang, draft, target] of [
+    [
+      "en",
+      "Trhee women are wating at the door.",
+      "Three women are waiting at the door.",
+    ],
+    ["en", "These flders are rady.", "These folders are ready."],
+    ["en", "We study evry day.", "We study every day."],
+    ["en", "He is worried abut the exam.", "He is worried about the exam."],
+    [
+      "en",
+      "They have been waiting sice Monday.",
+      "They have been waiting since Monday.",
+    ],
+    [
+      "en",
+      "I would appreciate it if you cold reply soon.",
+      "I would appreciate it if you could reply soon.",
+    ],
+    ["en", "The sample was smll.", "The sample was small."],
+    ["en", "The new system woked well.", "The new system worked well."],
+    ["de", "Ich denke an minen Bruder.", "Ich denke an meinen Bruder."],
+    [
+      "de",
+      "Bveor ich losafhre, rufe ich dich an.",
+      "Bevor ich losfahre, rufe ich dich an.",
+    ],
+    ["de", "Steze dich btte hierhin.", "Setze dich bitte hierhin."],
+    [
+      "de",
+      "Der Umbau könnte zu Verzögerungen fürhen.",
+      "Der Umbau könnte zu Verzögerungen führen.",
+    ],
+    ["de", "Sie hat lägner abeiten msüsen.", "Sie hat länger arbeiten müssen."],
+    [
+      "de",
+      "Die Studie bestätigt den Effket.",
+      "Die Studie bestätigt den Effekt.",
+    ],
+    ["de", "Das ist miene Tasche.", "Das ist meine Tasche."],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.correction, draft).toBe(target);
+    expect(check(lang, target).correction).toBeNull();
+  }
+  for (const [lang, draft] of [
+    ["en", "The gardens abut the park."],
+    ["en", "I have a cold."],
+    ["en", "The cold reply came a week later."],
+    ["en", "She wound the hose around the reel."],
+    ["en", "He has not relied on me."],
+    ["de", "Wir besprechen die Dauer."],
+    ["de", "Ich kenne Herrn Flals."],
+    ["de", "Der Plan könnte scheitern."],
+    ["de", "Die Lage ist unklar."],
+    ["de", "Ich nehme diese Order an."],
+  ] as const)
+    expect(check(lang, draft).correction, draft).toBeNull();
+});
+
+test("W29 allow plural possessives, not quoted material or unconfirmed modal meanings", () => {
+  for (const [lang, draft, target] of [
+    [
+      "en",
+      "The students’ prjoects are rady.",
+      "The students’ projects are ready.",
+    ],
+    [
+      "en",
+      "The teachers' meetnig is tomororw.",
+      "The teachers' meeting is tomorrow.",
+    ],
+    [
+      "en",
+      "My chrager is black. The wite one is yours.",
+      "My charger is black. The white one is yours.",
+    ],
+    [
+      "en",
+      "My sister is the best student in the cass.",
+      "My sister is the best student in the class.",
+    ],
+    ["en", "There is a samll mtal desk.", "There is a small metal desk."],
+    ["de", "Vilee Teilnehmende brachen ab.", "Viele Teilnehmende brachen ab."],
+    [
+      "de",
+      "Die Wörter haben denselben Realitätsgard.",
+      "Die Wörter haben denselben Realitätsgrad.",
+    ],
+    [
+      "de",
+      "Laut der Sutdie msse die Methode wetier geeprüft werden.",
+      "Laut der Studie müsse die Methode weiter geprüft werden.",
+    ],
+    ["de", "Das wirkt andres als gestern.", "Das wirkt anders als gestern."],
+    [
+      "de",
+      "Ich habe gsetern Hrrn Bekcer kontakktiert.",
+      "Ich habe gestern Herrn Becker kontaktiert.",
+    ],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.correction, draft).toBe(target);
+    expect(check(lang, target).correction, target).toBeNull();
+    if (target.includes("Herrn Becker"))
+      expect(renderCorrectionFeedback(r)).toContain("data-name-check");
+  }
+  for (const s of [
+    "The word 'studnets' is wrong.",
+    "He wrote ‘the students’ prjoects’.",
+    "She wrote: 'The students' prjoects are rady.'",
+    "The students’ projects are ready.",
+    "'trainers' and 'shoes'",
+  ])
+    expect(check("en", s).correction, s).toBeNull();
+  const r = check("de", "Das Proejkt knnte scehitern.");
+  expect(r.correction).toBeNull();
+  expect(r.spellingChoice?.options.map((x) => x.word)).toEqual([
+    "konnte",
+    "könnte",
+  ]);
+  expect(r.points.map((x) => x.corrected)).toEqual(["Projekt", "scheitern"]);
+});
+
+test("W29 protect real insects, directions and descriptions of groups", () => {
+  for (const draft of [
+    "We caught this moth.",
+    "They studied each moth under a microscope.",
+    "They catalogued every moth.",
+    "We went in there hours ago.",
+    "All three are ready.",
+    "A toady can be hard to spot.",
+    "The three aren't any better than the others.",
+    "I waited for the next moth.",
+  ]) {
+    expect(check("en", draft).correction, draft).toBeNull();
+  }
+  expect(
+    check("en", "We are going to get the car painted next moth.").correction,
+  ).toBe("We are going to get the car painted next month.");
+});
+
+test("W29 distinguish frequency from intensity and keep adjacent time units and repeated vowels", () => {
+  for (const [lang, draft, target] of [
+    ["en", "I pracitce English evry day.", "I practice English every day."],
+    ["en", "We study French evry morning.", "We study French every morning."],
+    ["en", "Evry week I work late.", "Every week I work late."],
+    ["en", "They are evry happy.", "They are very happy."],
+    ["en", "On that evry day we met.", "On that very day we met."],
+    ["en", "Nobdoy is waaiting outsdie.", "Nobody is waiting outside."],
+    [
+      "en",
+      "The guests have been waiting for two horus.",
+      "The guests have been waiting for two hours.",
+    ],
+    ["en", "They lived here for ten yars.", "They lived here for ten years."],
+    ["en", "How much waetr do you drnk?", "How much water do you drink?"],
+    ["de", "Du fähsrt nach Huse.", "Du fährst nach Hause."],
+    ["de", "Die Methode ist sehr gnau.", "Die Methode ist sehr genau."],
+    [
+      "de",
+      "Dieese Einschränkung betirfft alle Ergebnisse.",
+      "Diese Einschränkung betrifft alle Ergebnisse.",
+    ],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.correction, draft).toBe(target);
+    expect(check(lang, target).correction, target).toBeNull();
+  }
+  for (const s of [
+    "The very day we met was sunny.",
+    "We tried every day.",
+    "They were very kind.",
+    "The god Horus appears in the story.",
+    "She saw two flies on her laptop.",
+    "Nveer say that.",
+  ]) {
+    expect(check("en", s).correction, s).toBeNull();
+  }
+});

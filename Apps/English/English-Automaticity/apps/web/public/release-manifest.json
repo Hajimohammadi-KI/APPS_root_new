@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-17T13:05:01.792Z",
-  "version": "27.4.39",
-  "webRelease": "2026.12.17.6",
+  "publishedAt": "2026-12-17T14:17:57.682Z",
+  "version": "27.4.40",
+  "webRelease": "2026.12.17.7",
   "changes": [
-    "Review several spelling slips in one draft without losing earlier suggestions.",
-    "See separate meanings for ambiguous words and keep the original text and grade."
+    "Check spelling again in context after neighbouring words are repaired.",
+    "Keep your original draft and score while reviewing spelling suggestions."
   ]
 }

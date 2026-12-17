@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-17T13:05:01.801Z",
-  "version": "20.9.37",
-  "webRelease": "2026.12.17.6",
+  "publishedAt": "2026-12-17T14:17:57.685Z",
+  "version": "20.9.38",
+  "webRelease": "2026.12.17.7",
   "changes": [
-    "Mehrere Tippfehler im selben Text prüfen, auch bei gebeugten Wörtern.",
-    "Bei Mehrdeutigkeit die korrigierten Nachbarwörter beachten. Text und Bewertung bleiben unverändert."
+    "Tippfehler im Zusammenhang mit den korrigierten Nachbarwörtern prüfen.",
+    "Auch bei mehreren Fehlern den ursprünglichen Text und die Bewertung beibehalten."
   ]
 }

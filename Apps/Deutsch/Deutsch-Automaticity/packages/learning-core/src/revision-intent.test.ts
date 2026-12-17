@@ -1684,3 +1684,444 @@ test("omit the comma after an initial trotz adjunct, keep the one before a relat
   ] as const)
     expect(result("de", s).correction, s).toBe(good || null);
 });
+
+test("different perspectives on a transaction are not automatically opposing actions", () => {
+  for (const [lang, fa, bad, good] of [
+    [
+      "en",
+      "ما بسته را فرستادیم.",
+      "We received the parcel.",
+      "We mailed the parcel.",
+    ],
+    [
+      "de",
+      "من گوشی‌ام را فروختم.",
+      "Ich kaufte mein Handy.",
+      "Ich verkaufte mein Handy.",
+    ],
+    [
+      "en",
+      "وقتی هوا سرد است، در حیاط غذا نمی‌خورم.",
+      "When it is cold, I eat in the yard.",
+      "When it is cold, I don't eat in the yard.",
+    ],
+    [
+      "de",
+      "اگر او نیاید، منتظر نمی‌مانم.",
+      "Wenn sie nicht kommt, warte ich.",
+      "Wenn sie nicht kommt, warte ich nicht.",
+    ],
+    [
+      "en",
+      "وقتی دخترم در سفر بود، خوب نمی‌خوابیدم.",
+      "When my daughter was away, I slept well.",
+      "When my daughter was away, I didn't sleep well.",
+    ],
+    [
+      "de",
+      "اگر گواهی را امضا کرده بودی، به اینجا نمی‌آمدی.",
+      "Wenn du die Bescheinigung unterschreibst, wirst du nicht hierher kommen.",
+      "Hättest du die Bescheinigung unterschrieben, wärst du nicht hierher gekommen.",
+    ],
+    [
+      "de",
+      "فقط اگر درخواست پذیرفته شود، می‌توانیم سفر کنیم.",
+      "Wir können reisen, wenn der Antrag angenommen wird.",
+      "Wir können nur reisen, wenn der Antrag angenommen wird.",
+    ],
+    [
+      "en",
+      "گرچه باران بارید، رفتیم.",
+      "Because it rained, we left.",
+      "Although it rained, we left.",
+    ],
+    [
+      "de",
+      "ما فقط نُه بطری داریم.",
+      "Wir haben nur sieben Flaschen.",
+      "Wir haben nur neun Flaschen.",
+    ],
+    [
+      "en",
+      "درآمد فقط ۲۲ درصد بیشتر شد.",
+      "Income rose by only 12%.",
+      "Income rose by only 22 percent.",
+    ],
+    [
+      "de",
+      "پریروز با او صحبت کردم.",
+      "Ich sprach gestern mit ihr.",
+      "Ich habe vorgestern mit ihr gesprochen.",
+    ],
+    [
+      "en",
+      "اگر بیمار هستی، نباید شرکت کنی.",
+      "If you're ill, you don't have to attend.",
+      "If you're ill, you aren't allowed to attend.",
+    ],
+    [
+      "en",
+      "لازم نیست برای ورود پول بدهی.",
+      "You're not allowed to pay to get in.",
+      "You don't have to pay to get in.",
+    ],
+  ] as const) {
+    const r = result(lang, bad, fa);
+    expect(r.meaningIssues?.length ?? 0, bad).toBeGreaterThan(0);
+    expect(r.response).toBe(bad);
+    expect(r.verdict).toBe("not_assessed");
+    expect(result(lang, good, fa).meaningIssues, good).toBeUndefined();
+  }
+});
+test("no spurious conflicts for passive voice, scope, other subjects or equivalent quantities", () => {
+  for (const [lang, fa, answer] of [
+    ["en", "من برای مینا کتاب فرستادم.", "Mina received a book from me."],
+    ["en", "من ماشین را به او فروختم.", "He bought the car from me."],
+    ["de", "من خانه را از او خریدم.", "Er verkaufte mir das Haus."],
+    ["de", "من نامه را دریافت کردم.", "Der Brief wurde mir geschickt."],
+    ["en", "نامه برای ما ارسال شد.", "We received the letter."],
+    ["en", "من اینجا زندگی می‌کنم.", "I don't live far from here."],
+    [
+      "en",
+      "نه تنها پنج کتاب خریدم بلکه دو کتاب هم هدیه گرفتم.",
+      "Not only did I buy five books, but I also got two as gifts.",
+    ],
+    ["en", "من نه چای می‌نوشم نه قهوه.", "I drink neither tea nor coffee."],
+    ["en", "او فقط ۵۰ درصد را پرداخت.", "She paid half."],
+    [
+      "en",
+      "۲۰ درصد از ۵۰۰ نفر این گزینه را انتخاب کردند.",
+      "100 of 500 people chose this option.",
+    ],
+    ["de", "دیروز صبح به او کمک کردم.", "Gestern Morgen half ich ihr."],
+    [
+      "de",
+      "او فقط چای می‌نوشد اگر صبح زود بیدار شود.",
+      "Sie trinkt nur Tee, wenn sie früh aufwacht.",
+    ],
+    ["en", "گزارش را امضا کردم.", "I signed the report without reading it."],
+    ["en", "او قطعاً می‌آید.", "She will come, perhaps by train."],
+    ["en", "کمتر از ۲٫۵ درصد بود.", "It was less than 2.5 percent."],
+    [
+      "de",
+      "فقط اگر فرصت باشد، درخواست می‌دهیم.",
+      "Nur wenn wir Zeit haben, stellen wir einen Antrag.",
+    ],
+  ] as const)
+    expect(result(lang, answer, fa).meaningIssues, answer).toBeUndefined();
+});
+
+test("advisory edits for missing articles, prepositions and embedded word order preserve the draft", () => {
+  for (const [lang, input, expected] of [
+    [
+      "en",
+      "My aunt is architect in Munich.",
+      "My aunt is an architect in Munich.",
+    ],
+    [
+      "en",
+      "Does she know where does he work now?",
+      "Does she know where he works now?",
+    ],
+    [
+      "en",
+      "She asked why did they leave early.",
+      "She asked why they left early.",
+    ],
+    [
+      "en",
+      "They waited us at the library.",
+      "They waited for us at the library.",
+    ],
+    [
+      "en",
+      "I have worked here since six months.",
+      "I have worked here for six months.",
+    ],
+    [
+      "en",
+      "Although she worked hard, but she missed the deadline.",
+      "Although she worked hard, she missed the deadline.",
+    ],
+    [
+      "de",
+      "Er interessiert sich an moderne Kunst.",
+      "Er interessiert sich für moderne Kunst.",
+    ],
+    [
+      "de",
+      "Wir möchten wissen, wann fährt der Bus.",
+      "Wir möchten wissen, wann der Bus fährt.",
+    ],
+    [
+      "de",
+      "Sie fragt, ob darf ich bleiben.",
+      "Sie fragt, ob ich bleiben darf.",
+    ],
+    [
+      "de",
+      "Ich fahre mit der Zug nach Berlin.",
+      "Ich fahre mit dem Zug nach Berlin.",
+    ],
+    [
+      "de",
+      "Der Mann, den wir geholfen haben, wartet draußen.",
+      "Der Mann, dem wir geholfen haben, wartet draußen.",
+    ],
+    [
+      "de",
+      "Die Lehrerin, die ich vertraue, ist hier.",
+      "Die Lehrerin, der ich vertraue, ist hier.",
+    ],
+  ] as const) {
+    const r = result(lang, input);
+    expect(r.correction, input).toBe(expected);
+    expect(r.response).toBe(input);
+    expect(r.verdict).toBe("not_assessed");
+    expect(result(lang, expected).correction).toBeFalsy();
+  }
+});
+test("transfer patterns leave valid alternative constructions and lexical lookalikes alone", () => {
+  for (const [lang, input] of [
+    ["en", "He is married with two children."],
+    ["en", "I have lived here since two years ago."],
+    ["en", "They entered into a contract with our company."],
+    ["en", "I listened to music on my way to work."],
+    ["en", "We went to home games every weekend."],
+    ["en", "Why did she leave so soon?"],
+    ["en", "I know where he works now."],
+    ["en", "The doctors waited me out."],
+    ["en", "She made a choice, but he disagreed."],
+    ["en", "Not only the report but also the minutes were revised."],
+    ["en", "There is a three-year-old boy in the garden."],
+    ["en", "She is a doctor of philosophy."],
+    ["de", "Sie ist mit einer Ärztin verheiratet."],
+    ["de", "Wir haben das Auto nach Köln gefahren."],
+    ["de", "Ich bin in der Berliner Innenstadt."],
+    ["de", "Ich habe keine Zeit, auf den Bus zu warten."],
+    ["de", "Wann kommt der Zug in Berlin an?"],
+    ["de", "Der Stuhl, auf dem wir sitzen, ist bequem."],
+    ["de", "Die Frau, die mir hilft, kenne ich gut."],
+    ["de", "Die Lehrerin, die der Frau geholfen hat, geht nach Hause."],
+    ["de", "Die Frau, die ich gestern gesehen habe, wohnt nebenan."],
+    ["de", "Die Chancen hängen von vielen Umständen ab."],
+    ["de", "Er bestand die Prüfung an einer privaten Hochschule."],
+  ] as const)
+    expect(result(lang, input).correction, input).toBeFalsy();
+});
+
+test("quoted teaching contrasts and actual answers have different edit boundaries", () => {
+  for (const [lang, text] of [
+    ["de", "Nicht: Ich warte für den Bus. Sondern: auf den Bus."],
+    ["en", "Wrong: She goes to home. Correct: She goes home."],
+    ["en", "Incorrect: I am agree with you. Correct: I agree with you."],
+    ["de", "Falsch: Wir warten für den Zug. Richtig: Wir warten auf den Zug."],
+    ["de", "Ich fahre mit der Buslinie neun."],
+    ["de", "Die Kinder, die ich gestern gesehen habe, spielen im Park."],
+    ["en", "I have two years of experience."],
+    ["en", "The success of the plan and the budget depend on the vote."],
+    ["en", "I know where he is, but where was she?"],
+    ["en", "Although she was mistaken, she did try to help."],
+    ["en", "I know why he did leave."],
+    ["en", "She is a guest in our home."],
+  ] as const)
+    expect(result(lang, text).correction, text).toBeFalsy();
+});
+
+test("read clause scope, dates and event direction without confusing nouns or pronouns", () => {
+  for (const [lang, p, bad, good, kind] of [
+    [
+      "de",
+      "او هر روز یک بسته می‌فرستد.",
+      "Sie bekommt jeden Tag ein Paket.",
+      "Sie schickt jeden Tag ein Paket.",
+      "action",
+    ],
+    [
+      "en",
+      "ما نزدیک ایستگاه زندگی نمی‌کنیم.",
+      "We live near the station.",
+      "We don't live near the station.",
+      "polarity",
+    ],
+    [
+      "de",
+      "من هنوز چیزی نخورده‌ام.",
+      "Ich habe schon etwas gegessen.",
+      "Ich habe noch nichts gegessen.",
+      "polarity",
+    ],
+    [
+      "de",
+      "پیش از اینکه اعضا رأی را اعلام کنند، صورت‌جلسه را امضا کردم.",
+      "Nachdem die Mitglieder das Votum bekannt gegeben hatten, unterschrieb ich das Protokoll.",
+      "Bevor die Mitglieder das Votum bekannt gaben, unterschrieb ich das Protokoll.",
+      "time",
+    ],
+    [
+      "en",
+      "بعد از اینکه قیمت‌ها را اعلام کردند، گزارش را منتشر کردیم.",
+      "Before they announced the prices, we published the report.",
+      "We published the report after they announced the prices.",
+      "time",
+    ],
+    [
+      "de",
+      "با آنکه بیمار بود، شام خورد.",
+      "Obwohl er krank war, aß er kein Abendessen.",
+      "Obwohl er krank war, aß er Abendessen.",
+      "polarity",
+    ],
+    [
+      "en",
+      "اگر توافق را خوانده بودم، آن را رد می‌کردم.",
+      "If I read the agreement, I will reject it.",
+      "If I had read the agreement, I would have rejected it.",
+      "hypothesis",
+    ],
+  ] as const) {
+    expect(
+      result(lang, bad, p).meaningIssues?.map((x) => x.kind),
+      bad,
+    ).toContain(kind);
+    expect(result(lang, good, p).meaningIssues, good).toBeUndefined();
+  }
+  for (const [lang, p, s] of [
+    [
+      "de",
+      "من هزینهٔ غذا را نپرداختم.",
+      "Ich habe nicht für das Essen bezahlt.",
+    ],
+    ["de", "او دو بلیت فرستاد.", "Sie haben zwei Karten bekommen."],
+    ["de", "او دیروز اینجا بود.", "Sie war gestern Morgen hier."],
+    [
+      "en",
+      "ما پریروز به سفر رفتیم.",
+      "We went on a trip the day before yesterday.",
+    ],
+    ["en", "او یک بسته برای من ارسال کرد.", "I received a parcel from her."],
+    ["en", "او نامه را برای من فرستاد.", "The letter was sent to me."],
+    ["de", "ما منتظر آنها بودیم.", "Wir warteten auf sie."],
+    [
+      "en",
+      "فردا نه کلاس داریم نه جلسه.",
+      "Tomorrow we have neither a class nor a meeting.",
+    ],
+  ] as const)
+    expect(result(lang, s, p).meaningIssues, s).toBeUndefined();
+});
+test("distinguish times of day and genders in article and relative clause suggestions", () => {
+  for (const [s, expected] of [
+    ["Es ist ein Uhr.", ""],
+    ["Es ist ein Uhr morgens.", ""],
+    [
+      "Sie fragt sich, wann kann er kommen.",
+      "Sie fragt sich, wann er kommen kann.",
+    ],
+    [
+      "Die These, auf der sich der Autor stützt, ist falsch.",
+      "Die These, auf die sich der Autor stützt, ist falsch.",
+    ],
+    ["Die Bank, auf der sie saß, ist noch da.", ""],
+    ["Die Straße, auf der sich der Bus befindet, ist gesperrt.", ""],
+    ["Ich trinke vor dem Essen Wasser.", ""],
+  ] as const)
+    expect(result("de", s).correction ?? "", s).toBe(expected);
+});
+
+test("initial es can anticipate a plural subject and abridged forms are not safe spelling edits", () => {
+  for (const sentence of [
+    "Es sind noch fünf Tage bis zur Prüfung.",
+    "Es sind gestern viele neue Gäste angekommen.",
+    "Es kommen jeden Tag mehr Menschen zu uns.",
+    "Es arbeiten viele Frauen in der Werkstatt.",
+    "Es sind heute zu viele.",
+    "Es spielen zwei Kinder im Garten.",
+    "Es sind Anfragen eingegangen.",
+    "Bei euch siehts gut aus.",
+    "Sie sind bessre Freunde als früher.",
+    "An diesem Tag settzen wir das Gespräch fort.",
+  ])
+    expect(result("de", sentence).correction, sentence).toBeFalsy();
+  for (const [bad, ok] of [
+    [
+      "Gestern settzen wir das Gespräch fort.",
+      "Gestern setzten wir das Gespräch fort.",
+    ],
+    ["Er sind sehr müde.", "Er ist sehr müde."],
+    ["Es sind kalt.", "Es ist kalt."],
+    ["Es sind zehn Persnoen im Saal.", "Es sind zehn Personen im Saal."],
+  ] as const)
+    expect(result("de", bad).correction, bad).toBe(ok);
+});
+
+test("highlight complete words for contractions and keep German morning separate from tomorrow", () => {
+  const option = result(
+    "en",
+    "You're not allowed to return the books today.",
+    "لازم نیست امروز کتاب‌ها را پس بدهی.",
+  );
+  expect(option.meaningIssues?.[0]?.evidence).toBe("You're not allowed to");
+  for (const [fa, s] of [
+    [
+      "امروز صبح با هم تلفنی صحبت کردیم.",
+      "Heute Morgen haben wir miteinander telefoniert.",
+    ],
+    ["فردا صبح می‌آیم.", "Morgen früh komme ich."],
+    [
+      "پریروز با هم صحبت کردیم.",
+      "Vorgestern haben wir miteinander gesprochen.",
+    ],
+    ["پس‌فردا نامه را می‌فرستم.", "Übermorgen schicke ich den Brief."],
+    ["او دیروز دیر کار کرد.", "Er arbeitete bis zum frühen Morgen."],
+  ] as const)
+    expect(result("de", s, fa).meaningIssues, s).toBeUndefined();
+  expect(
+    result(
+      "de",
+      "Heute Morgen gehe ich nicht ins Büro.",
+      "فردا صبح به دفتر نمی‌روم.",
+    ).meaningIssues?.[0]?.kind,
+  ).toBe("date");
+  expect(
+    result(
+      "en",
+      "If you agree, I'll sell the tickets.",
+      "اگر موافقی، بلیت‌ها را می‌خرم.",
+    ).meaningIssues?.[0]?.kind,
+  ).toBe("action");
+});
+
+test("German nichts with a modal and an inquiry as the object of beginnen", () => {
+  const conditions = [
+    [
+      "وقتی اینجا هستی، لازم نیست چیزی بخری.",
+      "Du darfst hier nichts kaufen.",
+      "Du musst hier nichts kaufen.",
+      "obligation",
+    ],
+    [
+      "نباید چیزی امضا کنی.",
+      "Du musst nichts unterschreiben.",
+      "Du darfst nichts unterschreiben.",
+      "obligation",
+    ],
+    [
+      "اگر گزارش را منتشر کنیم، گروه تحقیق را شروع می‌کند.",
+      "Wenn die Gruppe die Untersuchung beginnt, veröffentlichen wir den Bericht.",
+      "Wenn wir den Bericht veröffentlichen, beginnt die Gruppe die Untersuchung.",
+      "relation",
+    ],
+  ] as const;
+  for (const [fa, bad, good, kind] of conditions) {
+    expect(result("de", bad, fa).meaningIssues?.[0]?.kind, bad).toBe(kind);
+    expect(result("de", good, fa).meaningIssues, good).toBeUndefined();
+  }
+  expect(
+    result(
+      "de",
+      "Du darfst nicht nur unterschreiben, sondern auch mitentscheiden.",
+      "لازم نیست فقط امضا کنی.",
+    ).meaningIssues,
+  ).toBeUndefined();
+});

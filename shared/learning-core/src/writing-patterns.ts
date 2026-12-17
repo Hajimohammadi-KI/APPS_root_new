@@ -201,7 +201,9 @@ const german: Rule[] = [
     }),
   ],
   [
-    /^(?:Er|Es) (bin|bist|sind|hast|haben|gehen|kommen|wohnen|arbeiten|lernen|machen|spielen)(?= |$)/u,
+    // Es can fill the first position before a plural subject ("Es kommen
+    // zwei Gäste"). Only repair unambiguous singular contexts after Es.
+    /^(?:Er|Es(?= (?:bin|bist|hast)\b| sind (?:sehr |zu |heute |schon |noch )?(?:kalt|warm|sonnig|spät|früh|heiß|dunkel|hell|windig|schön|wichtig|richtig|falsch)$)) (bin|bist|sind|hast|haben|gehen|kommen|wohnen|arbeiten|lernen|machen|spielen)(?= |$)/u,
     "DE_PERSON",
     "Mit er oder es steht das Verb in der dritten Person Singular.",
     form({

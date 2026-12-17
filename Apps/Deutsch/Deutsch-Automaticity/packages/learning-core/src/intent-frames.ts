@@ -34,6 +34,48 @@ function deviceEvent(on: boolean): EventRow {
 const events: EventRow[] = [
   deviceEvent(true),
   deviceEvent(false),
+  [
+    "announce",
+    /اعلام (?:ن?کرد|ن?کن|بکن|ن?می کن|ن?شد|شود)/u,
+    /\bannounc(?:e|es|ing|ed)\b/iu,
+    /\b(?:bekannt(?: ?(?:gab(?:en|st|t)?|gegeben|gibt|geben|gebe|gibst))|kündig\w* [^,;]{0,40}an|angekündigt|verkündet)\b/iu,
+  ],
+  [
+    "publish",
+    /منتشر (?:ن?کرد|ن?کن|بکن|ن?می کن|ن?شد|شود)/u,
+    /\bpublish(?:es|ed|ing)?\b/iu,
+    /\bveröffentlich(?:en|t|te|ten|st|e)\b/iu,
+  ],
+  [
+    "sleep",
+    /(?:^| )(?:ن?خوابید|ن?می خواب|بخواب|نخواب)/u,
+    /\b(?:slept|sleep(?:s|ing)?)\b/iu,
+    /\b(?:schlaf(?:e|en|t)|schläf(?:t|st)|schlief\w*|geschlafen)\b/iu,
+  ],
+  [
+    "eat",
+    /(?:^| )(?:چیزی|برنج|صبحانه|غذا|شام|نهار|ناهار|نان|میوه|ساندویچ|سیب|سوپ|خوراک|گوشت|پیتزا|سالاد|کیک|شکلات|ماهی)(?: [^ ،]{1,14}){0,4} (?:ن?خورد|ن?می خور|بخور|نخور)/u,
+    /\b(?:eat(?:en|s|ing)?|ate)\b/iu,
+    /(?<!\p{L})(?:ess(?:e|t|en)|isst|aß(?:en|t)?|gegessen)(?!\p{L})/u,
+  ],
+  [
+    "live",
+    /زندگی (?:ن?می کن|ن?کرد|کن|بکن)|ساکن (?:هست|نیست|بود|نبود)/u,
+    /\b(?:live|lives|lived|living) (?:in|here|there|near|abroad|with|on|at|alone)\b/iu,
+    /\b(?:wohn(?:e|en|st|t|te|ten)|gewohnt|leb(?:e|en|st|t|te|ten)|gelebt)\b/iu,
+  ],
+  [
+    "wait",
+    /(?:^| )منتظر(?: [^ ،]{1,14}){0,5} (?:ن?می مان|ن?ماند|بمان|نمان|ن?بود|هست|نیست)/u,
+    /\bwait(?:s|ed|ing)?\b/iu,
+    /\b(?:wart(?:e|est|et|en|ete|eten)|gewartet)\b/iu,
+  ],
+  [
+    "sign",
+    /(?:^| )امضا(?:ء)? (?:ن?کرد|ن?کن|بکن|ن?می کن|ن?شد|شود)/u,
+    /\bsign(?:ed|ing|s)?\b(?! (?:of|up|in|out)\b)/iu,
+    /\b(?:unterschr(?:eib|ieb)|unterzeichn)/iu,
+  ],
   // Match a viewing predicate, not a television set, a wristwatch or a film
   // mentioned as the object of an unrelated action.
   [
@@ -72,13 +114,13 @@ const events: EventRow[] = [
     /(?:^| )(?:ن?می )?(?:روم|روی|رود|رویم|روید|روند|ن?رفت\S*|برو\S*|نرو\S*)(?:$|[ .،])/,
     // "Going to read" expresses a plan. A concrete destination is motion.
     /\b(?:go|went|gone|goes|going(?! to \w+)|going to (?:school|hospital|university|(?:the|a|an|my|our|your|his|her|their) (?:museum|office|school|library|park|cinema|theater|theatre|supermarket|restaurant|airport|station|hospital|beach|university|gym|bank|hotel)))\b/iu,
-    /\b(?:geh(?:e|t|en|st)?|ging\w*|gegangen|fahr\w*|fähr\w*|fuhr\w*|gefahren)\b/iu,
+    /\b(?:geh(?:e|t|en|st)?|ging\w*|gegangen|fahr(?:e|en|t)?\b|fähr(?:st|t)\b|fuhr\w*|gefahren)\b/iu,
   ],
   [
     "come",
     /(?:^| )(?:آمد|نیامد|ن?می آی|بیای|بیام|بیاد|نیای)/,
     /\b(?:come|comes|came|coming)\b/iu,
-    /\b(?:komm|kam|gekommen)/iu,
+    /\b(?:komm(?:e|en|t|st)?|kam(?:en|st|t)?|gekommen)\b/iu,
   ],
   [
     "send",
@@ -89,7 +131,7 @@ const events: EventRow[] = [
   ["receive", /دریافت/, /\breceiv/iu, /erhalt|erhielt|bekomm|bekam/iu],
   [
     "stay",
-    /ماند|می مان|بمان/,
+    /(?:^| )(?:ن?ماند|ن?می مان|بمان)/u,
     /\bstay(?:ed|s|ing)?\b|\bremain\w*\b/iu,
     /\b(?:bleib|blieb|geblieb)/iu,
   ],
@@ -103,9 +145,9 @@ const events: EventRow[] = [
     "read",
     // Pair a reading verb with written material. Persian خواندن can also
     // mean singing, and an English reading can just be a noun.
-    /(?:^| )(?:گزارش|نامه|کتاب|پیام|مقاله|متن|مجله|روزنامه|قرارداد|سند|داستان|یادداشت|ایمیل|پرونده)(?: [^ ،]{1,14}){0,6} (?:ن?خواند|ن?می خوان|بخوان|نخوان)/u,
-    /\bread(?:s|ing)? (?:the |a |an |this |that |my |your |his |her |our |their )?(?:reports?|letters?|books?|messages?|articles?|texts?|magazines?|newspapers?|contracts?|documents?|story|stories|notes?|emails?|files?)\b/iu,
-    /^(?=[^,;]*\b(?:bericht(?:e|en)?|brief(?:e|en)?|buch|bücher|nachricht(?:en)?|artikel|text(?:e)?|zeitschrift|zeitung|vertrag|dokument(?:e)?|geschichte|notiz|e-mail|datei)\b)[^,;]*\b(?:lese|lesen|liest|lest|las|lasen|gelesen)\b/iu,
+    /(?:^| )(?:گزارش|نامه|کتاب|پیام|مقاله|متن|مجله|روزنامه|قرارداد|توافق|توافقنامه|سند|داستان|یادداشت|ایمیل|پرونده)(?: [^ ،]{1,14}){0,6} (?:ن?خواند|ن?می خوان|بخوان|نخوان)/u,
+    /\bread(?:s|ing)? (?:the |a |an |this |that |my |your |his |her |our |their )?(?:(?:preliminary|draft|final|original|confidential|revised|latest|full|first|second|new|written) )?(?:agreements?|reports?|letters?|books?|messages?|articles?|texts?|magazines?|newspapers?|contracts?|documents?|story|stories|notes?|emails?|files?)\b/iu,
+    /^(?=[^,;]*\b(?:bericht(?:e|en)?|brief(?:e|en)?|buch|bücher|nachricht(?:en)?|artikel|text(?:e)?|zeitschrift|zeitung|vertrag|vertragsdetails|vertragsbedingungen|vereinbarung|abkommen|dokument(?:e)?|geschichte|notiz|e-mail|datei)\b)[^,;]*\b(?:lese|lesen|liest|lest|las|lasen|gelesen)\b/iu,
   ],
   [
     "study",
@@ -136,21 +178,21 @@ const events: EventRow[] = [
   ],
   [
     "arrive",
-    /رسید|رسیم|رسم|برس|نرس/,
+    /(?:^| )(?:ن?رسید|(?:ن?می |ن|ب)رس(?:م|ی|د|یم|ند|ید)(?=$|[ ،]))/u,
     /\b(?:arriv|reach)/iu,
     /\b(?:ankomm|ankam|angekomm|erreich)|\b(?:komm|kam)\w* .{0,32}\ban\b/iu,
   ],
   ["open", /باز (?:شد|کرد|می|نمی|کن)/, /\bopen(?:s|ing|ed)?\b/iu, /öffn/iu],
   [
     "close",
-    /(?:^| )(?:بست(?:م|ی|یم|ید|ند)?|(?:ن?می )?(?:بند|بست)\S+)(?= |$)/,
+    /(?:^| )(?:ن?بست(?:م|ی|یم|ید|ند)?|بسته(?= (?:شد|است|بود|می شود))|(?:ن?می |ب|ن)بند(?:م|ی|د|یم|ید|ند)?)(?= |$)/,
     /\bclos(?:e|es|ing|ed)\b/iu,
-    /schließ|schloss/iu,
+    /\b(?:schließ(?:e|en|t|st)?|schloss(?:en|t)?|geschlossen)\b/iu,
   ],
   [
     "approve",
     /پذیرف|می پذیر|قبول|تأیید|تایید|تصویب|موافق/,
-    /\b(?:approv|accept|agree|adopt|confirm)/iu,
+    /\b(?:approv|accept(?!ance)|agree(?:s|d|ing)?\b|adopt|confirm)/iu,
     /akzeptier|genehmig|zugestimmt|stimm\w* .{0,50}\bzu\b|bestätig|angenommen/iu,
   ],
   [
@@ -174,10 +216,15 @@ const events: EventRow[] = [
   [
     "buy",
     /خرید|می خر|بخر/,
-    /\b(?:buy|bought|purchas)/iu,
-    /\b(?:kauf|gekauft)/iu,
+    /\b(?:buy(?:s|ing)?\b|bought|purchas)/iu,
+    /\b(?:kauf\w*|gekauft)\b/iu,
   ],
-  ["sell", /فروخت|می فروش|بفروش/, /\b(?:sell|sold)\b/iu, /verkauf/iu],
+  [
+    "sell",
+    /فروخت|می فروش|بفروش/,
+    /\b(?:sell(?:s|ing)?|sold)\b/iu,
+    /\bverkauf\w*\b/iu,
+  ],
   [
     "win",
     /برنده|پیروز/,
@@ -206,7 +253,7 @@ const events: EventRow[] = [
     "review",
     /بررسی|بازبینی|ارزیابی/u,
     /\b(?:review|examin|inspect|evaluat|check)\w*\b/iu,
-    /\b(?:geprüft|überprüft|prüf(?:t|e|st|en)|überprüf(?:t|e|st|en)|untersuch|kontrollier)/iu,
+    /(?<!\p{L})(?:geprüft|überprüf(?:t|en|te|ten|st|e)\b|prüf(?:t|e|st|en)|untersuch(?:e|t|st|en|te|ten|test|tet)\b|kontrollier)/iu,
   ],
   [
     "start",
@@ -216,6 +263,8 @@ const events: EventRow[] = [
   ],
 ];
 const opposites = [
+  ["buy", "sell"],
+  ["send", "receive"],
   ["increase", "decrease"],
   ["approve", "reject"],
   ["open", "close"],
@@ -252,20 +301,20 @@ function polarity(s: string, script: Language | "fa") {
     )
       return null;
     const n = s.match(
-      /(?:^|[\s،])(?:نمی|نخواه|نیست|ندار|نداشت|نکرد|نشد|نکن|نبار|نرفت|نرو|نیا|نبود|نباش|نمان|نفرست|نرس|نتوان|نپردا|نپذیر|نخرید|نبست|نخور|نخوان|نداد|نگرف|نگفت|نریخت|نشو|نزن|نزد|ندید|نبین)/gu,
+      /(?:^|[\s،])(?:نمی|نخواه|نیست|ندار|نداشت|نکرد|نشد|نکن|نبار|نرفت|نرو|نیا|نبود|نباش|نمان|نفرست|نرس|نتوان|نپردا|نپذیر|نخرید|نبست|نخور|نخواب|نخوان|نداد|نگرف|نگفت|نریخت|نشو|نزن|نزد(?:م|ی|یم|ید|ند)?(?= |$|،)|ندید|نبین)/gu,
     );
     return n && n.length > 1 ? null : !!n;
   }
   // Leave negative pronouns to the group-quantity check. For instance,
   // 'Nobody came' does not describe a positive event.
   if (
-    /\b(?:not (?:only|just|until|necessarily|unlikely|impossible|without|fail)|no more than|no less than|no later|no sooner|not all|nobody|none|niemand|anything but|hardly|barely|seldom|rarely|neither|without|kein problem|nicht (?:nur|erst|alle|unbedingt|ohne)|weder|kaum|selten|ohne)\b/iu.test(
+    /\b(?:not (?:far|long|many|much|very|enough|too|always)|nicht (?:weit|lange|genug|immer|viel|sehr|zu)|not (?:only|just|until|necessarily|unlikely|impossible|without|fail)|no more than|no less than|no later|no sooner|not all|nobody|none|niemand|anything but|hardly|barely|seldom|rarely|neither|without|kein problem|nicht (?:nur|erst|alle|unbedingt|ohne)|weder|kaum|selten|ohne)\b/iu.test(
       s,
     )
   )
     return null;
   const n = s.match(
-    /\b(?:no|never|not|cannot|unable to|fail(?:ed|s)? to|nicht|nie|niemals|kein(?:e|em|er|en|es)?)\b|n['’]t\b/giu,
+    /\b(?:no|never|not|cannot|unable to|fail(?:ed|s)? to|nicht|nichts|nie|niemals|kein(?:e|em|er|en|es)?)\b|n['’]t\b/giu,
   );
   return n && n.length > 1 ? null : !!n;
 }
@@ -273,6 +322,23 @@ export function frame(text: string, lang: Language | "fa"): Frame {
   let matches = events.filter((row) =>
     row[lang === "fa" ? 1 : lang === "en" ? 2 : 3].test(text),
   );
+  // A gerund or noun can describe the event that starts or ends, and
+  // a review board is an actor. Do not compare the noun as a second action.
+  const has = (id: string) => matches.some(([name]) => name === id);
+  if (lang === "fa" && has("wait"))
+    matches = matches.filter(([name]) => name !== "stay");
+  if (
+    has("review") &&
+    ((lang === "fa" &&
+      /(?:بررسی|بازبینی|ارزیابی) (?:را )?(?:آغاز|شروع|پایان|تمام)|هیئت (?:بازبینی|بررسی)/u.test(
+        text,
+      )) ||
+      (lang === "en" &&
+        /\breview (?:began|started|ended|finished|board|committee)\b|\b(?:start|begin|end|finish)(?:s|ed)? (?:the|its|our|their|his|her|my) review\b/iu.test(
+          text,
+        )))
+  )
+    matches = matches.filter(([name]) => name !== "review");
   if (lang === "de" && matches.some(([name]) => name === "arrive"))
     matches = matches.filter(([name]) => name !== "come");
   if (
@@ -302,10 +368,10 @@ type Paired = {
 export function splitFrame(text: string, lang: Language | "fa"): Paired | null {
   const fa = lang === "fa";
   const marker = fa
-    ? /(?:^| )((?:فقط |تنها )?اگر|در صورتی که|(?:قبل|پیش|پس|بعد) از این ?که|با این که|با اینکه|هرچند|اگرچه|با وجود اینکه|از آنجا که|زیرا|چون|به دلیل اینکه)(?= )/u
+    ? /(?:^| )((?:فقط |تنها )?(?:اگر|در صورتی که)|(?:قبل|پیش|پس|بعد) از این ?که|با این که|با اینکه|با آن ?که|هرچند|گرچه|اگرچه|با وجود اینکه|از آنجا که|زیرا|چون|به دلیل اینکه)(?= )/u
     : lang === "en"
       ? // In English, "falls" can be the verb in a clause such as "if the cost falls".
-        /\b(before|after|only if|if|unless|although|even though|because)\b/iu
+        /\b(before|after|only if|if|unless|although|even though|because(?! of\b))\b/iu
       : /\b(bevor|nachdem|nur wenn|wenn|falls|obwohl|weil)\b/iu;
   const inverted =
     !fa &&
@@ -335,9 +401,13 @@ export function splitFrame(text: string, lang: Language | "fa"): Paired | null {
   const only =
     /^(?:فقط|تنها|only|nur) /u.test(cue) ||
     (cue === "wenn" &&
-      /\bnur(?: (?:an|zu|ab|auf|mit|ein|aus|vor|statt|teil|zurück|weiter))?$/iu.test(
+      (/\bnur(?: (?:dann|an|zu|ab|auf|mit|ein|aus|vor|statt|teil|zurück|weiter))?$/iu.test(
         head,
-      ));
+      ) ||
+        (/\b(?:kann|könn(?:en|t)|kannst|will|wollen|werde\w*|wird|darf|dürfen|würde\w*)\b/iu.test(
+          head,
+        ) &&
+          /\bnur \p{Ll}{2,}(?:en|ern|eln)$/u.test(head))));
   if (only && cue === "wenn") head = head.replace(/\s*nur$/iu, "").trim();
   // The comma before a German complement belongs to the same claim,
   // e.g. "Wenn …, steht fest, dass …". It does not open a third condition.
@@ -370,7 +440,7 @@ export function splitFrame(text: string, lang: Language | "fa"): Paired | null {
         ? "after"
         : /^(?:چون|زیرا|از آنجا که|به دلیل اینکه|weil|because)$/u.test(cue)
           ? "cause"
-          : /^(?:هرچند|اگرچه|با این که|با اینکه|با وجود اینکه|although|even though|obwohl)$/u.test(
+          : /^(?:هرچند|گرچه|اگرچه|با این که|با اینکه|با آن ?که|با وجود اینکه|although|even though|obwohl)$/u.test(
                 cue,
               )
             ? "contrast"

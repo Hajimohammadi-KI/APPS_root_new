@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-16T22:25:59.773Z",
-  "version": "20.9.31",
-  "webRelease": "2026.12.16.13",
+  "publishedAt": "2026-12-17T07:32:15.956Z",
+  "version": "20.9.32",
+  "webRelease": "2026.12.17.1",
   "changes": [
-    "Artikel vor Ergänzungen, Verbstellung und Relativpronomen in freien Texten überprüfen.",
-    "Zeitangaben und Bedingungen mit der persischen Schreibidee vergleichen."
+    "Persische Schreibideen und deutsche Texte auf Mengen, Zeitangaben, Bedingungen und vertauschte Handlungen prüfen.",
+    "Hinweise zu indirekten Fragen, Dativ und Präpositionen erhalten. Pluralformen nach einleitendem es bleiben erhalten."
   ]
 }

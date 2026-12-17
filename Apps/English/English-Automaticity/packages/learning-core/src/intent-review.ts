@@ -239,13 +239,27 @@ function amount(s: string, col: number) {
   return matches.length === 1 ? matches[0] : undefined;
 }
 function quantity(fa: string, s: string, lang: Language, add: Alert) {
+  // Compare integer percentages only when both sides specify a percentage.
+  // Leave ratios, deltas in percentage points and mixed units alone.
+  const share = /درصد|[%٪]/u.test(fa);
   if (
-    /\d[.:٫٬,/-]\d|درصد|٪|%|(?:^| )نیم(?: |$)|half|halb|thousand|هزار|میلیون|million/iu.test(
+    share !== /[%٪]|\b(?:per ?cent|prozent)\b/iu.test(s) ||
+    /percentage points?|Prozentpunkte|واحد درصد|درصد از \d/iu.test(fa + " " + s)
+  )
+    return;
+  if (
+    /\d[.:٫٬,/-]\d|(?:^| )نیم(?: |$)|half|halb|thousand|هزار|میلیون|million/iu.test(
       fa + " " + s,
     )
   )
     return;
-  const n = amount(fa, 0),
+  // Persian نه also means “no”. Count it only before a countable unit.
+  const counted =
+    /(?:^| )نه (?!تنها|فقط)(?=(?:مداد|سیب|قلم|بطری|کتاب|بلیت|بلیط|صندلی|اتاق|ساعت|دقیقه|روز|ماه|هفته|سال|نفر|نمونه|صفحه|بار|درصد|دانشجو|دانش آموز|یورو|دلار)(?: |$))/u;
+  const numericFa = /(?:^| )نه .* نه /u.test(fa)
+    ? fa
+    : fa.replace(counted, " 9 ");
+  const n = amount(numericFa, 0),
     m = amount(s, lang === "en" ? 1 : 2);
   if (
     (n === 1 || m === 1) &&
@@ -406,6 +420,13 @@ function compareCertainty(fa: string, s: string, lang: Language, add: Alert) {
   )
     return;
   const en = lang === "en";
+  // The certainty of an aside (“perhaps by train”) is not that of the claim.
+  if (
+    /,\s*(?:perhaps|maybe|probably|possibly|vielleicht|vermutlich) (?:by|in|on|at|with|for|mit|am|um|im|auf|für|per)\b/iu.test(
+      s,
+    )
+  )
+    return;
   const low = en
     ? /\b(?:unlikely|improbable|little chance|little likelihood|doubtful)\b/iu.exec(
         s,
@@ -461,41 +482,58 @@ function compareCertainty(fa: string, s: string, lang: Language, add: Alert) {
     );
   }
 }
+const dayWords: Readonly<Record<string, Record<Language, string>>> = {
+  پریروز: { en: "the day before yesterday", de: "vorgestern" },
+  دیروز: { en: "yesterday", de: "gestern" },
+  امروز: { en: "today", de: "heute" },
+  فردا: { en: "tomorrow", de: "morgen" },
+  پسفردا: { en: "the day after tomorrow", de: "übermorgen" },
+};
 function modality(fa: string, s: string, lang: Language, add: Alert) {
-  const days = [
-    [/دیروز/u, /\b(?:yesterday|gestern)\b/iu],
-    [/امروز/u, /\b(?:today|heute)\b/iu],
-    [/فردا/u, /\b(?:tomorrow|morgen)\b/iu],
-  ] as const;
-  const p = days.filter(([x]) => x.test(fa)),
-    q = days.filter(([, x]) => x.test(s));
-  if (
-    p.length === 1 &&
-    q.length === 1 &&
-    p[0] !== q[0] &&
-    !/پریروز|پس فردا|پسفردا|day (?:before|after)|übermorgen|vorgestern|(?:am|jeden|dies[em]n?|guten|frühen|späten) morgen/iu.test(
-      fa + " " + s,
+  // Match a whole day phrase, not the "tomorrow" inside "day after tomorrow".
+  const days = fa.match(
+    /(?<!\p{L})(?:پس ?فردا|پریروز|دیروز|امروز|فردا)(?!\p{L})/gu,
+  );
+  const target =
+    lang === "en"
+      ? s.match(
+          /\b(?:(?:the )?day (?:before yesterday|after tomorrow)|yesterday|today|tomorrow)\b/giu,
+        )
+      : // In "Heute Morgen", only Heute refers to a date. Standalone
+        // references to Morgen as a time of day are not dates.
+        s
+          .replace(
+            /\b(?:am|jeden|diesem|diesen|den|einem|zum|vom|guten|nächsten|frühen|späten|heute|gestern|morgen) Morgen\b/giu,
+            (m) => m.split(" ")[0]!,
+          )
+          .match(
+            /(?<!\p{L})(?:übermorgen|vorgestern|gestern|heute|morgen)(?!\p{L})/giu,
+          );
+  if (days?.length === 1 && target?.length === 1) {
+    const expected = dayWords[days[0]!.replace(" ", "")]?.[lang];
+    const word = target[0]!;
+    if (
+      expected &&
+      word.toLowerCase().replace(/^day /u, "the day ") !== expected
     )
-  )
-    add(
-      "date",
-      "روز مشخص‌شده در جمله با منظور فارسی فرق دارد.",
-      q[0]![1].exec(s)![0],
-      lang === "en"
-        ? ["yesterday", "today", "tomorrow"][days.indexOf(p[0]!)]
-        : ["gestern", "heute", "morgen"][days.indexOf(p[0]!)],
-    );
+      add(
+        "date",
+        "روز مشخص‌شده در جمله با منظور فارسی فرق دارد.",
+        word,
+        expected,
+      );
+  }
   const en = lang === "en";
   compareCertainty(fa, s, lang, add);
   const optional =
       /لازم نیست|ضرورتی ندارد|نیازی نیست|مجبور نیست|ضروری نیست/.test(fa),
     forbid = /نباید|ممنوع است|اجازه ندار/.test(fa);
   const noNeed =
-    /\b(?:(?:do|does)(?: not|n['’]t) (?:have|need) to|need(?: not|n['’]t)|(?:muss|musst|müssen|müsst) (?:\p{L}+ ){0,5}(?:nicht(?! nur\b)|kein(?:e|em|er|en|es)?))\b/iu.exec(
+    /\b(?:(?:do|does)(?: not|n['’]t) (?:have|need) to|need(?: not|n['’]t)|(?:muss|musst|müssen|müsst) (?:\p{L}+ ){0,8}(?:nicht(?! nur\b)|nichts(?= [a-zäöüß]+(?:en|ern|eln)$)|kein(?:e|em|er|en|es)?))\b/iu.exec(
       s,
     );
   const mustNot =
-    /\b(?:must(?: not|n['’]t)|(?:darf|darfst|dürfen|dürft) (?:\p{L}+ ){0,5}(?:nicht(?! nur\b)|kein(?:e|em|er|en|es)?))\b/iu.exec(
+    /\b(?:must(?: not|n['’]t)|(?:am|is|are|was|were)(?: not|n['’]t) (?:allowed|permitted) to|(?:I['’]m|(?:we|you|they)['’]re|(?:he|she|it)['’]s) not (?:allowed|permitted) to|(?:darf|darfst|dürfen|dürft) (?:\p{L}+ ){0,8}(?:nicht(?! nur\b)|nichts(?= [a-zäöüß]+(?:en|ern|eln)$)|kein(?:e|em|er|en|es)?))\b/iu.exec(
       s,
     );
   if (optional && mustNot && !noNeed)
@@ -506,7 +544,9 @@ function modality(fa: string, s: string, lang: Language, add: Alert) {
       en
         ? /^(?:she|he|it) /iu.test(s)
           ? "does not have to"
-          : "do not have to"
+          : /^(?:we|you|they|i) /iu.test(s)
+            ? "do not have to"
+            : undefined
         : "nicht müssen",
     );
   if (forbid && noNeed && !mustNot)
@@ -621,7 +661,63 @@ function polarityPhrase(
       return s.replace(" ", " nicht ");
   }
 }
+// A recipient can describe the same transfer from the other end. Only
+// flag a reversal when both clauses point to the same active participant.
+function sameParticipant(plan: string, response: string, lang: Language) {
+  if (
+    /(?:فرستاده|ارسال|فروخته|خریده) (?:شد|می شود|شده)|توسط/u.test(plan) ||
+    /\b(?:was|were|been|being|is|are|wurde|wurden|worden|vom|von|by)\b/iu.test(
+      response,
+    )
+  )
+    return false;
+  const person =
+    /^(من|ما|او|آنها|آن ها|تو|شما) /u.exec(plan)?.[1] ??
+    (/(?:فرستاد|خرید|فروخت|دریافت کرد|می خر|می فروش|می فرست|بخر|بفروش|بفرست)م$/u.test(
+      plan,
+    )
+      ? "من"
+      : /(?:فرستاد|خرید|فروخت|دریافت کرد|می خر|می فروش|می فرست|بخر|بفروش|بفرست)یم$/u.test(
+            plan,
+          )
+        ? "ما"
+        : undefined);
+  if (
+    person === "او" &&
+    lang === "de" &&
+    /^sie (?:hat|wird|erhält|bekommt|erhielt|bekam|schickt|schickte|sendet|sendete|kauft|kaufte|verkauft|verkaufte)\b/iu.test(
+      response,
+    )
+  )
+    return true;
+  const subjects: Record<string, RegExp> =
+    lang === "en"
+      ? {
+          من: /^I\b/u,
+          ما: /^we\b/iu,
+          تو: /^you\b/iu,
+          شما: /^you\b/iu,
+          او: /^(?:he|she)\b/iu,
+          آنها: /^they\b/iu,
+        }
+      : {
+          من: /\bich\b/iu,
+          ما: /\bwir\b/iu,
+          تو: /\bdu\b/iu,
+          شما: /\b(?:Sie|ihr)\b/u,
+          او: /\ber\b/iu,
+        };
+  if (person) return subjects[person.replace(" ", "")]?.test(response) ?? false;
+  return people.some(
+    ([name, pattern]) =>
+      plan.startsWith(name + " ") && pattern.exec(response)?.index === 0,
+  );
+}
 const labels: Record<string, string> = {
+  send: "فرستادن",
+  receive: "دریافت کردن",
+  buy: "خریدن",
+  sell: "فروختن",
   increase: "افزایش",
   decrease: "کاهش",
   open: "باز کردن",
@@ -663,6 +759,11 @@ function compare(
       alt,
     );
   } else if (opposite(a, b) && !a.negative && !b.negative) {
+    if (
+      ["buy", "sell", "receive", "send"].includes(a.event) &&
+      !sameParticipant(a.text, b.text, lang)
+    )
+      return;
     add(
       "action",
       "در " +

@@ -206,6 +206,36 @@ try {
       await expect(page.locator("#answerInput")).toHaveValue(answer);
       for (const [plan, wrong, valid, kind] of [
         [
+          "ما این هفته دو بسته فرستادیم.",
+          j
+            ? "Wir haben diese Woche zwei Pakete erhalten."
+            : "We received two parcels this week.",
+          j
+            ? "Wir haben diese Woche zwei Pakete geschickt."
+            : "We sent two parcels this week.",
+          "action",
+        ],
+        [
+          "اگر به چیزی نیاز نداری، لازم نیست چیزی بخری.",
+          j
+            ? "Wenn du nichts brauchst, darfst du nichts kaufen."
+            : "If you don't need anything, you're not allowed to buy anything.",
+          j
+            ? "Wenn du nichts brauchst, musst du nichts kaufen."
+            : "If you don't need anything, you don't have to buy anything.",
+          "obligation",
+        ],
+        [
+          "در پایان دوره فقط ۳۲ درصد از شرکت‌کنندگان ماندند.",
+          j
+            ? "Am Ende des Kurses blieben nur 23 Prozent der Teilnehmer."
+            : "Only 23 percent of participants stayed until the end of the course.",
+          j
+            ? "Am Ende des Kurses blieben nur 32 Prozent der Teilnehmer."
+            : "Only 32 percent of participants stayed until the end of the course.",
+          "quantity",
+        ],
+        [
           "من پیش از صبحانه کار کردم.",
           j
             ? "Ich habe nach dem Frühstück gearbeitet."
@@ -374,6 +404,36 @@ try {
         );
         await expect(input).toHaveValue(split);
       }
+      const draftInput = page.locator("#answerInput");
+      await page
+        .locator("#intentInput")
+        .fill(
+          j
+            ? "می‌خواهم بدانم قطار چه زمانی حرکت می‌کند."
+            : "می‌خواهم بدانم چه وقت شروع می‌شود.",
+        );
+      const question = j
+        ? "Ich möchte wissen, wann fährt der Zug."
+        : "I want to know when does it start.";
+      const revision = j
+        ? "Ich möchte wissen, wann der Zug fährt."
+        : "I want to know when it starts.";
+      await draftInput.fill(question);
+      await page.locator("#checkBtn").click();
+      await expect(result.locator(".correction-sentence")).toHaveText(revision);
+      await expect(result.locator(".correction-sentence")).toHaveCSS(
+        "direction",
+        "ltr",
+      );
+      await expect(result).toHaveAttribute(
+        "data-correction-verdict",
+        "not_assessed",
+      );
+      await expect(draftInput).toHaveValue(question);
+      await draftInput.fill(revision);
+      await page.locator("#checkBtn").click();
+      await expect(result.locator(".correction-sentence")).toHaveCount(0);
+      await expect(draftInput).toHaveValue(revision);
       assert.deepEqual(errors, []);
       assert.deepEqual(calls, []);
       console.log(

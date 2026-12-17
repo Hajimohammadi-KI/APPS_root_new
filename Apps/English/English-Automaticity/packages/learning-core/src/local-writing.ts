@@ -255,6 +255,25 @@ function spell(
         (w.endsWith("s") && y.endsWith("es") && t === "insert"))
     )
       return;
+    // A clipped pronoun (sieht's), a contracted adjective (bessre) or
+    // a plausible past-tense ending should not become a different form
+    // just because that form is more frequent in the training texts.
+    if (
+      lang === "de" &&
+      ((t === "transpose" &&
+        w.endsWith("ts") &&
+        y.endsWith("st") &&
+        left !== "du" &&
+        right !== "du") ||
+        (t === "transpose" &&
+          w.endsWith("re") &&
+          y.endsWith("er") &&
+          right &&
+          lex.words[lex.id(right)]?.match(/^\p{Lu}/u)) ||
+        (/ttzen$/u.test(w) &&
+          (/tzen$/u.test(y) || (left !== "gestern" && /tzten$/u.test(y)))))
+    )
+      return;
     const id = lex.id(y);
     if (id < 0 || y.length < 5) return;
     let correct = lex.words[id]!;

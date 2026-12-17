@@ -1,7 +1,8 @@
 // Advisory patterns for an open draft only. These suggestions never enter
 // grading, a closed answer key, or the learner's saved response.
 import type { WritingIssue } from "./writing-rules";
-type Rule = readonly [
+import { englishTransfer, germanTransfer } from "./transfer-patterns";
+export type Rule = readonly [
   RegExp,
   string,
   string,
@@ -22,6 +23,7 @@ const joinedAdverbs = new Set([
   "Ultimately",
 ]);
 const en: Rule[] = [
+  ...englishTransfer,
   [
     /^([A-Z][a-z]{2,13}[ \t]+[a-z]{1,12})(?=,[ \t]+\p{L})/du,
     "linkerSpace",
@@ -32,7 +34,7 @@ const en: Rule[] = [
     },
   ],
   [
-    /^(?:He|She|They|We|I|You) (?:often |sometimes |already |have |has |had |will |can )?((?:discuss|discussed|discusses) about)(?= (?:the|my|your|his|her|our|their|this|that|these|those) \p{L})/du,
+    /^(?:He|She|They|We|I|You|The committee|The board|The team|The group|The students|The teachers|The authors) (?:often |sometimes |already |have |has |had |will |can )?((?:discuss|discussed|discusses) about)(?= (?:the|my|your|his|her|our|their|this|that|these|those) \p{L})/du,
     "discuss",
     "Discuss takes a direct object in this sentence.",
     (s) => s.slice(0, -6),
@@ -80,7 +82,7 @@ const en: Rule[] = [
     () => "has",
   ],
   [
-    /^(?:I am|He is|She is|It is|We are|They are|You are|I was|He was|She was|We were|They were) (?:[2-9]|[1-9]\d|1\d\d|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety) (year)(?= old(?: |$))/du,
+    /^(?:I am|He is|She is|It is|We are|They are|You are|I was|He was|She was|We were|They were|(?:Our|My|Your|Their|Her|His) (?:son|daughter|brother|sister|cousin|friend|mother|father) (?:is|was)) (?:[2-9]|[1-9]\d|1\d\d|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety) (year)(?= old(?: |$))/du,
     "age",
     "After a number greater than one, use years before old.",
     () => "years",
@@ -135,7 +137,7 @@ const en: Rule[] = [
       )[s.split(" ")[0]!],
   ],
   [
-    /^(?:Rarely|Seldom|Never) (we|they|you|I) (?=(?:encounter|see|find|have to|experience|meet|face|observe|discuss|visit|receive|hear|expect|consider|notice)(?: |$))/du,
+    /^(?:Rarely|Seldom|Never) (we|they|you|I) (?=(?:encounter|see|find|have to|experience|meet|face|observe|discuss|visit|receive|hear|expect|consider|notice|acknowledge|recognise|recognize|accept|admit|question)(?: |$))/du,
     "inversion",
     "After a fronted negative adverb, put the auxiliary before the subject.",
     (s) => "do " + s,
@@ -171,6 +173,7 @@ const en: Rule[] = [
   ],
 ];
 const de: Rule[] = [
+  ...germanTransfer,
   [
     /^(?:(?:Die|Der) [A-ZÄÖÜ][a-zäöüß]+|Er|Sie|Wir|Ich) (?:widerspreche|widersprechen|widersprach|widersprachen|widerspricht) (die)(?= (?:Aussage|Ansicht|Meinung|Schlussfolgerung|Annahme|Behauptung|These|Darstellung|Empfehlung|Auffassung|Vorschrift|Entscheidung|Interpretation|Theorie)$)/du,
     "widersprechen",
@@ -178,7 +181,7 @@ const de: Rule[] = [
     () => "der",
   ],
   [
-    /^(?:Morgen|Heute|Übermorgen|Danach|Später|Nächste Woche|Am Montag|Am Wochenende) (wir (?:reisen|bleiben|kommen|fliegen|fahren|besuchen|starten|treffen|schreiben|arbeiten|lernen|spielen))(?= |$)/du,
+    /^(?:Morgen|Heute|Übermorgen|Danach|Später|Nächste Woche|Am Montag|Am Wochenende|Nach (?:dem|der) (?:Kurs|Arbeit|Unterricht|Frühstück|Essen|Mittagessen|Abendessen|Schule|Prüfung)) (wir (?:reisen|bleiben|kommen|fliegen|fahren|besuchen|starten|treffen|schreiben|arbeiten|lernen|spielen|gehen))(?= |$)/du,
     "fronted",
     "Nach der Zeitangabe steht das finite Verb vor dem Subjekt.",
     (s) => s.slice(4) + " wir",
@@ -190,7 +193,7 @@ const de: Rule[] = [
     () => "ein",
   ],
   [
-    /^(?:Ich möchte|Er möchte|Sie möchte|Ich bestelle|Ich nehme) (ein)(?= (?:Tee|Saft|Kaffee|Salat|Kuchen|Espresso|Apfel|Burger|Wein)(?: bitte)?$)/du,
+    /^(?:Ich möchte|Er möchte|Sie möchte|Ich bestelle|Ich nehme|Ich kaufe|Er kauft|Sie kauft|Wir kaufen|Ich brauche|Wir brauchen) (ein)(?= (?:Tee|Saft|Kaffee|Salat|Kuchen|Espresso|Apfel|Burger|Wein)(?: bitte| für (?:dich|mich|uns|euch|sie|ihn))?$)/du,
     "order",
     "Hier steht ein männliches Nomen im Akkusativ.",
     () => "einen",
@@ -202,10 +205,16 @@ const de: Rule[] = [
     (s) => s.slice(4) + " hat",
   ],
   [
-    /^Der [A-ZÄÖÜ][a-zäöüß]+, auf (dem)(?= sich (?:der|die|das) [A-ZÄÖÜ][a-zäöüß]+ (?:stützt|bezieht|verlässt), (?:ist|war|bleibt|fehlt|hat|wurde|wird)\b)/du,
+    /^Der [A-ZÄÖÜ][a-zäöüß]+, auf (dem)(?= (?:sich (?:der|die|das) [A-ZÄÖÜ][a-zäöüß]+ (?:stützt|bezieht|verlässt|beruft|stützen|beziehen|verlassen|berufen)|(?:wir uns|sie sich) (?:stützen|beziehen|verlassen|berufen)|ich mich (?:stütze|beziehe|verlasse|berufe)), (?:ist|war|bleibt|fehlt|hat|wurde|wird)\b)/du,
     "relativeMasculine",
     "Bei diesem Verb mit auf steht das maskuline Relativpronomen im Akkusativ.",
     () => "den",
+  ],
+  [
+    /^Die [A-ZÄÖÜ][a-zäöüß]+, auf (der)(?= (?:sich (?:der|die|das) [A-ZÄÖÜ][a-zäöüß]+ (?:stützt|bezieht|verlässt|beruft|stützen|beziehen|verlassen|berufen)|(?:wir uns|sie sich) (?:stützen|beziehen|verlassen|berufen)|ich mich (?:stütze|beziehe|verlasse|berufe)), (?:ist|war|bleibt|fehlt|hat|wurde|wird)\b)/du,
+    "relativeFeminine",
+    "Nach auf steht das feminine Relativpronomen bei diesem Verb im Akkusativ.",
+    () => "die",
   ],
   [
     /^Die [A-ZÄÖÜ][a-zäöüß]+, auf (denen)(?= sich (?:der|die|das) [A-ZÄÖÜ][a-zäöüß]+ (?:stützt|bezieht|verlässt), (?:sind|waren|bleiben|fehlen|haben|wurden|werden)\b)/du,
@@ -226,7 +235,7 @@ const de: Rule[] = [
     (s) => s + (/e$/u.test(s) ? "n" : "en"),
   ],
   [
-    /^(?:(?:Obwohl|Weil|Wenn|Nachdem|Bevor|Sobald|Falls|Während|Als) [^,;:]{3,110}|(?:Wäre|Hätte|Wären|Hätten) [^,;:]{3,110}), ((?:wir|sie|ich|er|es|du|ihr) (?:gingen|fuhren|blieben|kamen|waren|hatten|haben|sind|müssen|werden|können|wollen|hätten|wären|würden|lernen|gehen|fahren|bleiben|kommen|arbeiten|machen|ging|kam|blieb|war|bin|ist|gehe|muss|werde|hat|habe|wird|hätte|wäre|würde|kann|kommt|geht|lernt|fährt|bleibt))(?= |$)/du,
+    /^(?:(?:Obwohl|Weil|Wenn|Nachdem|Bevor|Sobald|Falls|Während|Als) [^,;:]{3,110}|(?:Wäre|Hätte|Wären|Hätten) [^,;:]{3,110}), ((?:wir|sie|ich|er|es|du|ihr) (?:gingen|fuhren|blieben|kamen|waren|hatten|haben|sind|müssen|mussten|sollten|konnten|wollten|werden|können|wollen|hätten|wären|würden|lernen|gehen|fahren|bleiben|kommen|arbeiten|machen|ging|kam|blieb|war|bin|ist|gehe|muss|werde|hat|habe|wird|hätte|wäre|würde|kann|kommt|geht|lernt|fährt|bleibt))(?= |$)/du,
     "fronted",
     "Der Nebensatz besetzt das Vorfeld. Danach folgt das finite Verb.",
     (s) => {
@@ -279,6 +288,64 @@ const de: Rule[] = [
   ],
 ];
 const fa: Record<string, string> = {
+  originDe:
+    "برای گفتن اینکه اهل کدام کشور هستی از aus و حالت داتیو استفاده کن.",
+  ageDe: "برای بیان سن با Jahre alt از شکل مناسب sein استفاده کن.",
+  city: "نام این شهر در این جمله بدون حرف تعریف می‌آید.",
+  feminine: "این اسم مؤنث است. برای یک مورد در حالت فاعلی از eine استفاده کن.",
+  transport:
+    "پس از mit از داتیو استفاده کن. برای این وسیلهٔ نقلیه حرف تعریف dem است.",
+  drinkNoun: "در آلمانی اسم نوشیدنی را مانند بقیهٔ اسم‌ها با حرف بزرگ شروع کن.",
+  motion:
+    "در این جمله حرکت به مقصد را بیان می‌کنی. در زمان کامل از فعل کمکی sein استفاده کن.",
+  waitDe:
+    "برای گفتن اینکه منتظر چه چیزی یا چه کسی هستی از warten auf با آکوزاتیو استفاده کن.",
+  helpDe: "شخصی که به او کمک می‌کنی بعد از helfen در حالت داتیو می‌آید.",
+  interest:
+    "برای بیان علاقه از ساختار sich für etwas interessieren استفاده کن.",
+  possessive: "بعد از mit، صفت ملکیِ این اسم مؤنث در داتیو به er ختم می‌شود.",
+  apply:
+    "برای درخواست یک موقعیت شغلی از sich um eine Stelle bewerben استفاده کن.",
+  modalDe: "در این جمله بعد از فعل وجهی، مصدر بدون zu می‌آید.",
+  indirectDe: "در پرسش غیرمستقیم، فعل صرف‌شده را به آخر بند ببر.",
+  dependDe:
+    "برای بیان وابستگی در این جمله از abhängen von با داتیو استفاده کن.",
+  relativeDatF:
+    "در این بند موصولی، شخص مفعول داتیو است. برای این اسم مؤنث از der استفاده کن.",
+  relativeDatM:
+    "در این بند موصولی، شخص مفعول داتیو است. برای این اسم مذکر از dem استفاده کن.",
+  recall: "برای یادآوری چیزی از sich an etwas erinnern استفاده کن.",
+  insistDe: "برای اصرار بر چیزی از auf etwas bestehen با داتیو استفاده کن.",
+  contrastDe:
+    "برای نشان دادن تفاوت، پس از im Gegensatz از zu با داتیو استفاده کن.",
+
+  ageBe:
+    "برای گفتن سن در انگلیسی از فعل be استفاده کن. مثلاً I am thirty years old.",
+  occupation: "وقتی شغل یک نفر را می‌گویی، پیش از نام شغل مفرد a یا an بگذار.",
+  origin:
+    "برای گفتن اینکه اهل کجا هستی، فعل come را در زمان حال ساده به کار ببر.",
+  home: "وقتی home به معنی «به خانه» است، قبل از آن to نمی‌آید.",
+  pluralThere:
+    "اینجا دربارهٔ چند چیز جداگانه صحبت می‌کنی. در نوشتار معیار با اسم جمع از are یا were استفاده کن.",
+  married: "برای معرفی همسر بعد از married از to استفاده کن.",
+  listen:
+    "برای گفتن اینکه به چه چیزی گوش می‌دهی، بعد از listen حرف اضافهٔ to را بیاور.",
+  wait: "برای گفتن اینکه منتظر چه کسی هستی، بعد از wait از for استفاده کن.",
+  indirect:
+    "در پرسش غیرمستقیم، اول فاعل را بیاور و بعد فعل را. زمان فعل اصلی را حفظ کن.",
+  durationFor:
+    "برای طول یک بازه از for و برای زمان شروع آن از since استفاده کن.",
+  stative: "اینجا know به معنی دانستن است. از حال ساده استفاده کن.",
+  contrastLink:
+    "بعد از بندی که با although یا even though شروع می‌شود، جملهٔ اصلی را بدون but بیاور.",
+  enter: "برای ورود به یک مکان، نام آن را مستقیم بعد از enter بیاور.",
+  information: "در این کاربرد information غیرقابل‌شمارش است و s جمع نمی‌گیرد.",
+  insistOn:
+    "برای اصرار بر انجام کاری، بعد از insist از on و فعل با ing استفاده کن.",
+  headAgreement:
+    "هستهٔ فاعل قبل از of مفرد است. حتی اگر اسم بعد از of جمع باشد، فعل را مفرد بیاور.",
+  contradict: "چیزی که با آن مخالفت می‌شود مستقیم بعد از contradict می‌آید.",
+
   linkerSpace:
     "فاصلهٔ میان دو بخش این واژهٔ ربط را بردار. ویرگول پس از آن را نگه دار.",
   discuss:
@@ -297,6 +364,8 @@ const fa: Record<string, string> = {
     "برای بیان رخ دادن فوری اتفاق دوم بعد از no sooner از than استفاده کن.",
   order: "اینجا اسم مذکر مفعول مستقیم است. برای یک مورد از einen استفاده کن.",
   hat: "در این بند وابسته، شکل صرف‌شدهٔ فعل به انتهای بند می‌رود.",
+  relativeFeminine:
+    "در این کاربرد حرف اضافهٔ auf با آکوزاتیو می‌آید. برای این اسم مؤنث ضمیر موصولی die است.",
   relativeMasculine:
     "در این کاربرد، فعل با auf مفعول آکوزاتیو می‌گیرد. برای اسم مذکر مفرد، ضمیر موصولی den است.",
   relative:

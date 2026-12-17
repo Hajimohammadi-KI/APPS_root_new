@@ -6,6 +6,16 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { strict as assert } from "node:assert";
 import { levels, expand } from "./measure-local-writing.mjs";
+import {
+  transferContrasts,
+  transferGrammar,
+  extensionContrasts,
+  extensionGrammar,
+  reserveContrasts,
+  reserveGrammar,
+  followupContrasts,
+  followupGrammar,
+} from "./transfer-writing-fixtures.mjs";
 const developmentContrasts = [
   [
     [
@@ -2424,6 +2434,7 @@ const validationGrammar = {
     ],
   ],
 };
+// Use --strict to fail on a missed target or an altered control.
 const rounds = [
   [developmentContrasts, developmentGrammar],
   [secondContrasts, secondGrammar],
@@ -2435,6 +2446,10 @@ const rounds = [
   [challengeContrasts, challengeGrammar],
   [trialContrasts, trialGrammar],
   [checkContrasts, checkGrammar],
+  [transferContrasts, transferGrammar],
+  [extensionContrasts, extensionGrammar],
+  [reserveContrasts, reserveGrammar],
+  [followupContrasts, followupGrammar],
   [validationContrasts, validationGrammar],
 ];
 const round = [
@@ -2448,6 +2463,10 @@ const round = [
   "--round-eight",
   "--round-nine",
   "--round-ten",
+  "--transfer",
+  "--contrast",
+  "--reserve",
+  "--followup",
 ].findIndex((arg) => process.argv.includes(arg));
 const [contrasts, grammar] = rounds[round === -1 ? rounds.length - 1 : round];
 const bundle =
@@ -2530,6 +2549,14 @@ for (const language of ["en", "de"]) {
     for (const key of Object.keys(row)) total[key] += row[key];
     console.log("row", language, level, JSON.stringify(row));
   }
+  if (
+    process.argv.includes("--strict") &&
+    (total.identified !== contrasts.flat().length ||
+      total.exact !== grammar[language].flat().length ||
+      total.falseAlerts ||
+      total.cleanChanges)
+  )
+    process.exitCode = 1;
   // Warm time for building a full report. Excludes bundle load, DOM, rendering and I/O.
   for (let run = 0; run < 20; run++)
     for (const set of contrasts)

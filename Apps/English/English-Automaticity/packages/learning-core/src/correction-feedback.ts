@@ -53,6 +53,7 @@ export interface CorrectionFeedback {
   readonly draftHint?: string;
   readonly usageNote?: UsageNote;
   readonly spellingChoice?: SpellingChoice;
+  readonly otherSpellings?: readonly SpellingChoice[];
   readonly requestAlternative?: boolean;
   readonly meaningIssues?: readonly MeaningIssue[];
   readonly meaningQuestion?: string;
@@ -186,7 +187,7 @@ export function buildCorrectionFeedback(
   const authored = teilnehmen || agree;
   const supplied = text(input.correction);
   const candidate =
-    !input.source && input.verdict !== "pass"
+    !input.openWriting && !input.source && input.verdict !== "pass"
       ? spellingHint(text(input.response), input.language)
       : null;
   // Do not override a supplied assessment or manufacture an open-task model.
@@ -207,7 +208,7 @@ export function buildCorrectionFeedback(
     !input.points;
   const local = mayReview
     ? freeWritingHints(
-        spelling?.correction ?? input.response,
+        input.response,
         input.language,
         supportLanguage,
         input.intendedMeaningFa,
@@ -415,7 +416,12 @@ export function buildCorrectionFeedback(
     intendedMeaningFa: text(input.intendedMeaningFa) || null,
     feedback: text(input.feedback, 4000),
     ...(local && "spellingChoice" in local && local.spellingChoice
-      ? { spellingChoice: local.spellingChoice }
+      ? {
+          spellingChoice: local.spellingChoice,
+          ...(local.otherSpellings.length
+            ? { otherSpellings: local.otherSpellings }
+            : {}),
+        }
       : {}),
     ...(local && "draftHint" in local && local.draftHint
       ? { draftHint: local.draftHint }
@@ -645,36 +651,39 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
     );
   }
   const question = report.spellingChoice;
+  const choiceList = (entry: SpellingChoice) =>
+    "<strong>" +
+    tr(
+      "منظورت کدام است؟",
+      "Which meaning did you intend?",
+      "Welche Bedeutung meinst du?",
+    ) +
+    " <bdi " +
+    attrs(report.language) +
+    ">" +
+    escape(entry.original) +
+    "</bdi>" +
+    "</strong><ul>" +
+    entry.options
+      .map(
+        ({ word, meaning }) =>
+          "<li " +
+          attrs(support) +
+          "><bdi " +
+          attrs(report.language) +
+          ">" +
+          escape(word) +
+          "</bdi> · " +
+          escape(meaning) +
+          "</li>",
+      )
+      .join("") +
+    "</ul>";
   const options = question
     ? '<aside class="meaning-review" data-spelling-choice ' +
       attrs(support) +
-      "><strong>" +
-      tr(
-        "منظورت کدام است؟",
-        "Which meaning did you intend?",
-        "Welche Bedeutung meinst du?",
-      ) +
-      " <bdi " +
-      attrs(report.language) +
       ">" +
-      escape(question.original) +
-      "</bdi>" +
-      "</strong><ul>" +
-      question.options
-        .map(
-          ({ word, meaning }) =>
-            "<li " +
-            attrs(support) +
-            "><bdi " +
-            attrs(report.language) +
-            ">" +
-            escape(word) +
-            "</bdi> · " +
-            escape(meaning) +
-            "</li>",
-        )
-        .join("") +
-      "</ul>" +
+      [question, ...(report.otherSpellings ?? [])].map(choiceList).join("") +
       block(
         "p",
         tr(

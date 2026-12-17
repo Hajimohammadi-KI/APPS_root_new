@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-17T12:00:28.579Z",
-  "version": "27.4.38",
-  "webRelease": "2026.12.17.5",
+  "publishedAt": "2026-12-17T13:05:01.792Z",
+  "version": "27.4.39",
+  "webRelease": "2026.12.17.6",
   "changes": [
-    "Compare wording for places, articles and formal requests without changing the saved draft or score.",
-    "See optional alternatives separately from grammar suggestions."
+    "Review several spelling slips in one draft without losing earlier suggestions.",
+    "See separate meanings for ambiguous words and keep the original text and grade."
   ]
 }

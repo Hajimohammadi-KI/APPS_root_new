@@ -548,6 +548,59 @@ try {
       await expect(page.locator("#feedback .correction-sentence")).toHaveCount(
         0,
       );
+      // More than three changes must survive a complete UI round trip.
+      const multiCases = j
+        ? [
+            [
+              "Mein Brduer hat seine Hausaufgben in der Bibilothek am Mitwoch gemahct.",
+              "Mein Bruder hat seine Hausaufgaben in der Bibliothek am Mittwoch gemacht.",
+            ],
+            [
+              "In der Hoffung auf eine Antwort warf sie mir einen wissbeigergen Blick zu.",
+              "In der Hoffnung auf eine Antwort warf sie mir einen wissbegierigen Blick zu.",
+            ],
+            ["Wir speilen heute im Graten.", "Wir spielen heute im Garten."],
+          ]
+        : [
+            [
+              "Every moring my techer eats breakfest at the libary.",
+              "Every morning my teacher eats breakfast at the library.",
+            ],
+            [
+              "My freind says the kitcen tble is clean.",
+              "My friend says the kitchen table is clean.",
+            ],
+          ];
+      for (const [typed, expected] of multiCases) {
+        await draftInput.fill(typed);
+        await page.locator("#checkBtn").click();
+        const revision = result.locator(".correction-sentence");
+        await expect(revision).toHaveText(expected);
+        await expect(revision).toHaveCSS("direction", "ltr");
+        await expect(result).toHaveAttribute(
+          "data-correction-verdict",
+          "not_assessed",
+        );
+        await expect(draftInput).toHaveValue(typed);
+        await draftInput.fill(expected);
+        await page.locator("#checkBtn").click();
+        await expect(revision).toHaveCount(0);
+      }
+      const disputed = j
+        ? "Eine Fasche und eine Tasce vor der Schuhle."
+        : "My freind saw a kitcen and a priate near the libary.";
+      await draftInput.fill(disputed);
+      await page.locator("#checkBtn").click();
+      await expect(result.locator(".correction-sentence")).toHaveCount(0);
+      await expect(result).toHaveAttribute(
+        "data-correction-verdict",
+        "not_assessed",
+      );
+      for (const token of j
+        ? ["Flasche", "Tasse", "Schule"]
+        : ["kitchen", "pirate", "friend", "library"])
+        await expect(result).toContainText(token);
+      await expect(draftInput).toHaveValue(disputed);
       assert.deepEqual(errors, []);
       assert.deepEqual(calls, []);
       console.log(

@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-17T12:00:28.591Z",
-  "version": "20.9.36",
-  "webRelease": "2026.12.17.5",
+  "publishedAt": "2026-12-17T13:05:01.801Z",
+  "version": "20.9.37",
+  "webRelease": "2026.12.17.6",
   "changes": [
-    "Grammatik, Bedeutung und Stil bei Ortsangaben, Verneinung und E-Mails getrennt prüfen.",
-    "Kurze Übungen für unvollständige Sätze. Entwurf und Bewertung bleiben erhalten."
+    "Mehrere Tippfehler im selben Text prüfen, auch bei gebeugten Wörtern.",
+    "Bei Mehrdeutigkeit die korrigierten Nachbarwörter beachten. Text und Bewertung bleiben unverändert."
   ]
 }

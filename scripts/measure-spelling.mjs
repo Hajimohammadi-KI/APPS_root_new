@@ -1087,6 +1087,334 @@ function unseen(language, report, dir) {
   assert.ok(stats.every((r) => r.n === 1000));
   console.log("separate", language, JSON.stringify({ n, alerts, stats }));
 }
+// Multiple independent mistakes per draft. Mark each erroneous token with
+// its intended spelling, then check the complete sentence and its clean twin.
+const multiRows = {
+  en: [
+    [
+      "My brther[brother] and I eat brekfast[breakfast] at the tble[table].",
+      "Our techer[teacher] has a smal[small] yelow[yellow] bag.",
+      "The studnet[student] goes to the shcool[school] each moring[morning].",
+      "My freind[friend] drinks wtaer[water] in the kithcen[kitchen].",
+      "I like aplpes[apples], bannanas[bananas] and oragnes[oranges].",
+      "Our famliy[family] eats dinnner[dinner] togetehr[together] on Satruday[Saturday].",
+      "My parnets[parents] live in a samll[small] huose[house].",
+      "I have two sistres[sisters] and one borther[brother].",
+      "The store sells banans[bananas], carots[carrots] and patotoes[potatoes].",
+      "She takes a showre[shower] every morinng[morning].",
+    ],
+    [
+      "I bouthg[bought] fresch[fresh] vegtables[vegetables] at the makret[market].",
+      "The weahter[weather] was beutiful[beautiful] yestarday[yesterday] afternon[afternoon].",
+      "The trian[train] leaves the staion[station] early tomorow[tomorrow].",
+      "Every moring[morning] the teahcer[teacher] reads a newspaer[newspaper] before breakfest[breakfast].",
+      "We visitted[visited] an intersting[interesting] musem[museum] last wekend[weekend].",
+      "My neigbour[neighbour] works at a resturant[restaurant] near the libary[library].",
+      "I left my jackte[jacket] on the chari[chair] near the windwo[window].",
+      "The childrne[children] visited their grandmoter[grandmother] on Sundya[Sunday].",
+      "We enjoy lisetning[listening] to musci[music] after dinenr[dinner].",
+      "I bougth[bought] a presnet[present] for my firend[friend] at the airprot[airport].",
+    ],
+    [
+      "I forgot my pasport[passport] and almost misssed[missed] my fligth[flight] to London.",
+      "I will definitly[definitely] send a mesage[message] when I receve[receive] the ticktes[tickets].",
+      "My colleage[colleague] has an appoinment[appointment] with the maneger[manager] on Wendesday[Wednesday].",
+      "We neeed[need] to prapare[prepare] for the meetting[meeting] becuase[because] the dealdine[deadline] is close.",
+      "The adress[address] on the envlope[envelope] was diffrent[different] from the one in the emaill[email].",
+      "I usualy[usually] practise Englsh[English] by waching[watching] short vidios[videos].",
+      "I have alraedy[already] booked a doube[double] room for our holiady[holiday].",
+      "Could you please explian[explain] the probelm[problem] more clealry[clearly]?",
+      "My neigbhor[neighbor] has just strated[started] a new bussiness[business].",
+      "I lost my walet[wallet] on the way to the hospitl[hospital] last Thrusday[Thursday].",
+    ],
+    [
+      "The goverment[government] has announced a seperate[separate] plan to improve public tranpsort[transport].",
+      "It is necesary[necessary] to compare the advatnages[advantages] and disadvatnages[disadvantages] of the proposal.",
+      "The reseachers[researchers] found a signifcant[significant] diffrence[difference] between the two grups[groups].",
+      "The comittee[committee] will dicuss[discuss] the finanical[financial] impact of the decison[decision].",
+      "Our custmoers[customers] expect releiable[reliable] service and accurte[accurate] infomation[information].",
+      "I would apprecaite[appreciate] it if you could confrim[confirm] the arrangments[arrangements] in writting[writing].",
+      "The invitatoin[invitation] included detailde[detailed] directions to the conferecne[conference] centre.",
+      "It is importnat[important] to recongise[recognise] the diffrences[differences] between these two systmes[systems].",
+      "We arranged an interveiw[interview] to discuss the responsibilites[responsibilities] of the positoin[position].",
+      "A lack of communciation[communication] caused a serious misuderstanding[misunderstanding].",
+    ],
+    [
+      "Although the evidnce[evidence] appears convinicng[convincing], its relavance[relevance] remains questionnable[questionable].",
+      "The initial assesment[assessment] failed to take enviromental[environmental] risks into acccount[account].",
+      "The new guidlines[guidelines] are intnded[intended] to strenghten[strengthen] accountablity[accountability] and transparancy[transparency].",
+      "The orgnaisation[organisation] cannot guarentee[guarantee] the confidnetiality[confidentiality] of these documetns[documents].",
+      "The resarch[research] team independantly[independently] evaluated the consquences[consequences] of the intervetnion[intervention].",
+      "The author's argumnt[argument] relies on a fundamnetal[fundamental] misundrestanding[misunderstanding] of the source.",
+      "The artilce[article] examines the relatonship[relationship] between educatoin[education] and social mobilty[mobility].",
+      "It seems resonable[reasonable] to exepct[expect] a more consistnet[consistent] approach.",
+      "Despite the criticsim[criticism], the directors remained commited[committed] to the orignal[original] strategy.",
+      "The survey revealed substancial[substantial] differnces[differences] in politcal[political] attitudes.",
+    ],
+    [
+      "The apparent contradiciton[contradiction] stems from an ambigous[ambiguous] interpreation[interpretation] of the provsion[provision].",
+      "The panel reached a consesnus[consensus] despite considreable[considerable] disagreeement[disagreement] over the methodolgy[methodology].",
+      "Had the assmuptions[assumptions] been made explcit[explicit], the discrepacny[discrepancy] might have been avoidable.",
+      "The editor questioned the plausiblity[plausibility] of the hypothseis[hypothesis] and the cohernece[coherence] of the explantion[explanation].",
+      "The recomendation[recommendation] rests on an insufficent[insufficient] appreciation of the underlyng[underlying] uncetainty[uncertainty].",
+      "What seems inconsequental[inconsequential] in isoltaion[isolation] may have disproportioante[disproportionate] effects in practcie[practice].",
+      "The distinciton[distinction] between correlation and causaton[causation] is often overloooked[overlooked].",
+      "Her eloqunet[eloquent] rebuttal exposed a subtel[subtle] inconsistnecy[inconsistency] in the reasoning.",
+      "The findings are susceptilbe[susceptible] to a varitey[variety] of competnig[competing] interpretations.",
+      "Unless the proposla[proposal] is amended, its implemenation[implementation] could exacerabte[exacerbate] existing inequalties[inequalities].",
+    ],
+  ],
+  de: [
+    [
+      "Mein Brduer[Bruder] trinkt jeden Mogen[Morgen] eine Tase[Tasse] Kaffe[Kaffee].",
+      "Meine Muter[Mutter] isst ein Brötcen[Brötchen] zum Frühstük[Frühstück].",
+      "Ich geeh[gehe] mit meiner Schwster[Schwester] in die Schuhle[Schule].",
+      "Der Leherr[Lehrer] liest ein Bcuh[Buch] auf dem Stuhl.",
+      "Die Kidner[Kinder] speilen[spielen] heute im Graten[Garten].",
+      "Ich kaufe Äfple[Äpfel], Brto[Brot] und Mlich[Milch] im Supermakrt[Supermarkt].",
+      "Mein Vtaer[Vater] und meine Schwestre[Schwester] sind zu Hause.",
+      "Ich fahre mit dem Fahrard[Fahrrad] zur Shcule[Schule].",
+      "Heute kaufe ich Bananen, Tomtaen[Tomaten] und Katroffeln[Kartoffeln].",
+      "Auf dem Tishc[Tisch] liegen ein Bleistfit[Bleistift] und ein Buch.",
+    ],
+    [
+      "Wir fahern[fahren] am Wochennede[Wochenende] mit dem Zgu[Zug] nach Berlin.",
+      "Das Wetetr[Wetter] war gestren[gestern] wirklcih[wirklich] schöön[schön].",
+      "Ich habe meine Hausaufgben[Hausaufgaben] in der Bibilothek[Bibliothek] gemahct[gemacht].",
+      "Meine Freudin[Freundin] arbeitet in einem Restaruant[Restaurant] neben dem Banhhof[Bahnhof].",
+      "Die Wohnng[Wohnung] hat eine Küce[Küche], ein Schalfzimmer[Schlafzimmer] und einen Blakon[Balkon].",
+      "Ich brauhce[brauche] einen Temrin[Termin] bei der Ärtzin[Ärztin] am Mitwoch[Mittwoch].",
+      "Wir besuhcen[besuchen] am Samtsag[Samstag] unsere Großeltren[Großeltern].",
+      "Am Haltepunkt warteten drei Persnoen[Personen] auf den nächsetn[nächsten] Bus.",
+      "Ich habe meine Tacshe[Tasche] und meinen Schlüsel[Schlüssel] im Büor[Büro] vergessen.",
+      "Zum Mittagessen bestelle ich eine Suppe, einen Salta[Salat] und ein Gals[Glas] Wasser.",
+    ],
+    [
+      "Ich habe meinen Reisepas[Reisepass] und meine Fahrkatrte[Fahrkarte] zu Huase[Hause] vergesssen[vergessen].",
+      "Bitte schiken[schicken] Sie die Rechung[Rechnung] an meine neue Adrese[Adresse].",
+      "Wir möcthen[möchten] nächste Wcohe[Woche] unsere Nachabern[Nachbarn] zum Abendesen[Abendessen] einladen.",
+      "Ich habe mich für den Deutscchkurs[Deutschkurs] angemedlet[angemeldet], weil ich meine Ausprache[Aussprache] verbessern möchte.",
+      "Die Kinnder[Kinder] hörten der Geschihcte[Geschichte] mit wissbegiergen[wissbegierigen] Blciken[Blicken] zu.",
+      "Weil der Bus Verspätug[Verspätung] hatte, bin ich zu spät zum Untericht[Unterricht] gekomemn[gekommen].",
+      "Können Sie mir den Unterschid[Unterschied] zwischen diesen Wörtern erlkären[erklären]?",
+      "Wir haben eine günstgie[günstige] Unterknuft[Unterkunft] für den Somemr[Sommer] gefunden.",
+      "Der neue Mietverrtag[Mietvertrag] beginnt am eersten[ersten] Novmeber[November].",
+      "Ich würde gerne ein Gespäch[Gespräch] mit meiner Kollegni[Kollegin] vereinabren[vereinbaren].",
+    ],
+    [
+      "Die Regierng[Regierung] will den öffentlcihen[öffentlichen] Verkher[Verkehr] in der Regoin[Region] verbessern.",
+      "Ich wäre Ihnen dankabr[dankbar], wenn Sie mir den Terimn[Termin] schriftlcih[schriftlich] bestätgien[bestätigen] könnten.",
+      "Die Ergbnisse[Ergebnisse] der Untersuhcung[Untersuchung] waren überraschend eideutig[eindeutig].",
+      "Die Teilnemher[Teilnehmer] haben die Vortiele[Vorteile] und Nachteiel[Nachteile] gründlcih[gründlich] diskutiert.",
+      "Wir warten auf eine Antwrot[Antwort] der Versichrung[Versicherung], bevor wir eine Entschiedung[Entscheidung] treffen.",
+      "Trotz der Schwierigketien[Schwierigkeiten] hat das Unternehemn[Unternehmen] seine Ziele erreicth[erreicht].",
+      "Die Behödre[Behörde] hat meinen Anrtag[Antrag] auf Verlängerug[Verlängerung] abgelehnt.",
+      "Obwohl die Frsit[Frist] schon abgelaufen ist, fehlt noch die Bestätgung[Bestätigung].",
+      "Durch die Zusamenarbeit[Zusammenarbeit] konnten mehrere Probelme[Probleme] gelöst werden.",
+      "Es ist sinnvol[sinnvoll], die einzelenn[einzelnen] Schritte sorgfätlig[sorgfältig] zu planen.",
+    ],
+    [
+      "Die Auswirkugnen[Auswirkungen] der Maßnhamen[Maßnahmen] wurden in einem ausführlcihen[ausführlichen] Berciht[Bericht] erläutert.",
+      "Die Forschre[Forscher] hielten die Erklärng[Erklärung] für plausiebl[plausibel], aber nicht für bewiesen.",
+      "Die Bewerbug[Bewerbung] scheiterte an den formalen Vorraussetzungen[Voraussetzungen] für die Zulasssung[Zulassung].",
+      "Die Kommisison[Kommission] bezweifelt die Zuverlässgikeit[Zuverlässigkeit] der vorliegednen[vorliegenden] Daten.",
+      "Von einem wissbeigergen[wissbegierigen] Pubilkum[Publikum] wurden zahlreihce[zahlreiche] Fragnen[Fragen] gestellt.",
+      "Die wirtschafltiche[wirtschaftliche] Entwickung[Entwicklung] ist eng mit der Verfügbarkiet[Verfügbarkeit] von Rohstoffen verknüpft.",
+      "Die Entscheidugn[Entscheidung] sollte auf nachprüfbaren Infomrationen[Informationen] beruhen.",
+      "Trotz erheblicher Bedenekn[Bedenken] einigte sich der Ausschuss auf einen Kompromis[Kompromiss].",
+      "Die Verantwotung[Verantwortung] für die Umsetzug[Umsetzung] liegt bei der Geschäftsfürhung[Geschäftsführung].",
+      "Eine enge Abstimmug[Abstimmung] mit allen Beteilgten[Beteiligten] ist unerläslich[unerlässlich].",
+    ],
+    [
+      "Die Argumenattion[Argumentation] beruht auf einer unzulässgien[unzulässigen] Verallgemienerung[Verallgemeinerung].",
+      "Der augenschienliche[augenscheinliche] Widerspruhc[Widerspruch] lässt sich durch eine differenzietre[differenzierte] Betrachtung auflösen.",
+      "Die Verhältnismäßgikeit[Verhältnismäßigkeit] des Eingirffs[Eingriffs] bleibt angesichts der dürftgien[dürftigen] Beweislage fraglich.",
+      "Die wissenschafltiche[wissenschaftliche] Auseinandersetznug[Auseinandersetzung] erfordert methodische Sorgfalt und intellektuele[intellektuelle] Redlichkeit.",
+      "Was zunächst nebensäclhich[nebensächlich] erschien, erwies sich rückblickned[rückblickend] als ausschlaggebned[ausschlaggebend].",
+      "Die Schlussflogerung[Schlussfolgerung] wäre nur unter erheblcihen[erheblichen] Einschärnkungen[Einschränkungen] nachvollziehabr[nachvollziehbar].",
+      "Die Vereinbarkiet[Vereinbarkeit] der Regelung mit dem Grundgestez[Grundgesetz] bleibt umstritten.",
+      "Seine Darstelung[Darstellung] beruht auf einer unzuriechenden[unzureichenden] Kenntnis der Quelen[Quellen].",
+      "Der Ausschuss verknüpfte seine Zustimung[Zustimmung] mit weitreichenden Verpflichutngen[Verpflichtungen].",
+      "Die Annahme, das Verfharen[Verfahren] sei verhältnsimäßig[verhältnismäßig], hält einer genauen Überprüfng[Überprüfung] kaum stand.",
+    ],
+  ],
+};
+export function multiSpellingPairs(language, index) {
+  return multiRows[language][index].map((row) => {
+    const token = /(\p{L}+)\[(\p{L}+)\]/gu;
+    const source = row.replace(token, "$1"),
+      expected = row.replace(token, "$2");
+    const edits = Array.from(row.matchAll(token), (m) => [m[1], m[2]]);
+    assert.ok(edits.length >= 2 && !source.includes("["));
+    return [source, expected, edits];
+  });
+}
+function verifyMulti(language, report) {
+  let failed = 0;
+  for (const [i, level] of levels.entries()) {
+    const pairs = multiSpellingPairs(language, i);
+    let exact = 0,
+      matched = 0,
+      n = 0;
+    for (const [draft, expected, edits] of pairs) {
+      const checked = report(draft),
+        clean = report(expected);
+      assert.equal(clean.correction, null, expected);
+      assert.equal(clean.spellingChoice, undefined, expected);
+      assert.equal(clean.draftHint, undefined, expected);
+      const pending = edits.slice();
+      for (const point of checked.points) {
+        const at = pending.findIndex(
+          ([from, to]) => point.original === from && point.corrected === to,
+        );
+        assert.notEqual(
+          at,
+          -1,
+          "Unexpected change in " + draft + " -> " + point.corrected,
+        );
+        pending.splice(at, 1);
+      }
+      n += edits.length;
+      matched += edits.length - pending.length;
+      if (
+        checked.correction === expected &&
+        !checked.spellingChoice &&
+        !pending.length
+      )
+        exact++;
+      else {
+        failed++;
+        console.error(
+          "Missed",
+          language,
+          level,
+          pending,
+          checked.spellingChoice?.original ?? "",
+        );
+      }
+    }
+    console.log("multi", language, level, {
+      sentences: pairs.length,
+      exact,
+      typos: n,
+      matched,
+    });
+  }
+  if (failed) process.exitCode = 1;
+}
+
+// Untuned stress sample. Rotate the eligible words and the swap position
+// deterministically, without asking the corrector which words it recognises.
+function curriculumMulti(language, level) {
+  const project =
+    language === "en"
+      ? "English/English-Automaticity"
+      : "Deutsch/Deutsch-Automaticity";
+  const pack = JSON.parse(
+    readFileSync(
+      new URL(
+        "../Apps/" +
+          project +
+          "/apps/web/public/learning-core/curriculum-" +
+          language +
+          ".json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  const sentences = new Set(
+    pack.units
+      .filter((u) => u.level === level)
+      .flatMap((u) => [
+        ...u.examples,
+        ...u.tasks.flatMap((t) => t.acceptedAnswers),
+      ]),
+  );
+  const candidates = [];
+  for (const text of sentences) {
+    if (!text) continue;
+    const words = [...text.matchAll(/\p{Script=Latin}{5,}/gu)].filter(
+      (m) =>
+        !/^['’-]$/u.test(text[m.index - 1] ?? "") &&
+        !/^['’-]$/u.test(text[m.index + m[0].length] ?? ""),
+    );
+    let source = text;
+    const changes = [];
+    for (const [j, m] of words.entries()) {
+      const word = m[0],
+        indices = [];
+      for (let i = 1; i < word.length - 2; i++)
+        if (word[i] !== word[i + 1]) indices.push(i);
+      if (!indices.length) continue;
+      const i = indices[(m.index + word.length + j) % indices.length];
+      const typo = word.slice(0, i) + word[i + 1] + word[i] + word.slice(i + 2);
+      source =
+        source.slice(0, m.index) + typo + source.slice(m.index + word.length);
+      changes.push([typo, word]);
+      if (changes.length >= 4) break;
+    }
+    if (changes.length >= 2) candidates.push([source, text, changes]);
+  }
+  const n = Math.min(20, candidates.length);
+  return Array.from(
+    { length: n },
+    (_, i) => candidates[Math.floor((i * candidates.length) / n)],
+  );
+}
+function measureMultiCurriculum(language, report) {
+  for (const level of levels) {
+    const stats = {
+      n: 0,
+      typos: 0,
+      matched: 0,
+      exact: 0,
+      partial: 0,
+      choices: 0,
+      none: 0,
+      other: 0,
+      cleanChanges: 0,
+    };
+    for (const [draft, expected, edits] of curriculumMulti(language, level)) {
+      const checked = report(draft),
+        clean = report(expected);
+      assert.equal(clean.correction, null, expected);
+      if (clean.spellingChoice) stats.cleanChanges++;
+      const pending = edits.slice();
+      let wrong = false;
+      for (const point of checked.points) {
+        const at = pending.findIndex(
+          ([from, to]) => point.original === from && point.corrected === to,
+        );
+        if (at < 0) wrong = true;
+        else pending.splice(at, 1);
+      }
+      stats.n++;
+      stats.typos += edits.length;
+      stats.matched += edits.length - pending.length;
+      const mode = wrong
+        ? "other"
+        : checked.correction === expected
+          ? "exact"
+          : checked.spellingChoice
+            ? "choices"
+            : checked.correction
+              ? "partial"
+              : "none";
+      stats[mode]++;
+      if (process.env.WRITING_DETAILS && mode !== "exact")
+        console.log(
+          "multi-review",
+          language,
+          level,
+          mode,
+          JSON.stringify([pending, draft, checked.correction]),
+        );
+    }
+    console.log("multi-curriculum", language, level, JSON.stringify(stats));
+  }
+}
+
 function run(file) {
   const box = {};
   runInNewContext(readFileSync(file, "utf8"), box);
@@ -1114,6 +1442,14 @@ function run(file) {
       assert.equal(r.response, response);
       return r;
     };
+    if (process.argv.includes("--multi-curriculum")) {
+      measureMultiCurriculum(language, report);
+      continue;
+    }
+    if (process.argv.includes("--multi")) {
+      verifyMulti(language, report);
+      continue;
+    }
     const all = levels.map((level, i) => {
       const stats = [0, 1].map(() => ({
         n: 0,

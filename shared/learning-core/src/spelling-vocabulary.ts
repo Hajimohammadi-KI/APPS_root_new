@@ -12,9 +12,9 @@ function forms(text: string) {
 }
 const reviewed = { en: forms(supplementary.en), de: forms(supplementary.de) };
 const datesAndLanguages =
-  /^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?$|^(?:january|february|march|april|june|july|august|september|october|november|december|christmas|halloween|english|german|french|spanish|italian|japanese|chinese|persian|portuguese|korean|arabic|russian|brazilian|american|canadian|germany|england|austria|britain|berlin|london|france|australia|canada|america|europe|japan|china|italy|internet)$/u;
+  /^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?$|^(?:january|february|march|april|june|july|august|september|october|november|december|christmas|halloween|english|german|french|spanish|italian|japanese|chinese|persian|portuguese|korean|arabic|russian|brazilian|american|canadian|germany|england|austria|britain|berlin|london|france|australia|canada|america|europe|japan|china|italy|internet|spain|british|portugal|switzerland|belgium|netherlands|sweden|mexico)$/u;
 const initialWord =
-  /^(?:the|and|please|thanks|before|while|after|though|although|whether|because|despite|unless|without|instead|should|could|would|everyone|everything|everybody|nothing|nobody|something|somebody|anything|anyone|everywhere|whoever|whatever|whenever|excuse|explain|listen|during|today|yesterday|tomorrow|however|moreover|furthermore|nevertheless|additionally|otherwise|meanwhile|consequently|finally|unfortunately|sometimes|always|usually|since|therefore|thousands|children|people|besides|remember|perhaps|through|between|another|neither|either|several|every|really|many|which|about|their|there|where|these|those|think|consider|imagine|immediately|different|according|suppose|follow|first|help|check|learning|describe|compare|watch|continue|things|others|rephrase)$|(?:ing|ously|ally|tely|ably|edly|ently|antly)$/u;
+  /^(?:the|and|please|thanks|before|while|after|though|although|whether|because|despite|unless|without|instead|should|could|would|everyone|everything|everybody|nothing|nobody|something|somebody|anything|anyone|everywhere|whoever|whatever|whenever|excuse|explain|listen|during|today|yesterday|tomorrow|however|moreover|furthermore|nevertheless|additionally|otherwise|meanwhile|consequently|finally|unfortunately|sometimes|always|usually|since|therefore|thousands|children|people|besides|remember|perhaps|through|between|another|neither|either|several|every|really|many|which|about|their|there|where|these|those|think|consider|imagine|immediately|different|according|suppose|follow|first|help|check|learning|describe|compare|watch|continue|things|others|rephrase|water|until|someone|rarely|older|younger|earlier|occasionally|fortunately)$|(?:ing|ously|ally|tely|ably|edly|ently|antly)$/u;
 const modalForms = [
   "couldn't",
   "wouldn't",
@@ -101,6 +101,31 @@ export function keepSpelling(lex: Lexicon, lang: WritingLanguage, w: string) {
   return (
     lex.protectedWord(w) || reviewed[lang].has(w) || protectedForms[lang].has(w)
   );
+}
+
+// Keep the inflection intact. Only a reviewed adjective may lose the i of
+// -ig, possibly together with a nearby keyboard transposition in its stem.
+const igStems = new Set(
+  "wissbegier lernbegier neugier geldgier begier ehrgeiz sorgfält zuverläss eigenständ selbstständ selbständ regelmäß vollständ gegenseit unabhäng eindeut notwend".split(
+    " ",
+  ),
+);
+export function droppedAdjectiveVowel(word: string) {
+  const m = /^([a-zäöüß]{6,20})g(e[mnrs]?)?$/u.exec(word);
+  if (!m) return;
+  const stem = m[1]!,
+    ending = m[2] ?? "";
+  if (igStems.has(stem)) return stem + "ig" + ending;
+  if (stem.length < 8) return;
+  let candidate: string | undefined;
+  for (let i = 1; i < stem.length - 1; i++) {
+    if (stem[i] === stem[i + 1]) continue;
+    const y = stem.slice(0, i) + stem[i + 1] + stem[i] + stem.slice(i + 2);
+    if (!igStems.has(y)) continue;
+    if (candidate) return;
+    candidate = y + "ig" + ending;
+  }
+  return candidate;
 }
 // German occupational nouns, weak plurals and attributive endings often fall
 // outside the table. Use these as swap targets only, never to change case.

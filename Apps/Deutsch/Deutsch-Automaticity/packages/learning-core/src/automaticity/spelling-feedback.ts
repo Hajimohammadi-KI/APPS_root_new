@@ -52,28 +52,29 @@ const patterns = {
     ],
   ],
 } as const;
-export function spellingHint(response: string, language: Language) {
-  if (response.length > 2000 || /["«»„“”‘’\x27<>_@]/u.test(response))
-    return null;
-  let found = null;
+export function* contextualSpellings(response: string, language: Language) {
+  if (response.length > 2000 || /["«»„“”‘’\x27<>_@]/u.test(response)) return;
   for (const [pattern, corrected] of patterns[language]) {
     for (const match of response.matchAll(pattern)) {
-      if (found) return null;
       const original = match[1]!;
       const end = match.index + match[0].length;
       const start = end - original.length;
       const phrase = match[0].slice(0, -original.length) + corrected;
-      found = {
-        original,
-        corrected,
-        phrase,
-        start,
-        end,
-        correction: response.slice(0, start) + corrected + response.slice(end),
-      };
+      yield { original, corrected, phrase, start, end };
     }
   }
-  return found;
+}
+
+// A closed exercise must still have a single isolated spelling error.
+export function spellingHint(response: string, language: Language) {
+  const matches = contextualSpellings(response, language);
+  const first = matches.next();
+  if (first.done || !matches.next().done) return null;
+  const { start, end, corrected } = first.value;
+  return {
+    ...first.value,
+    correction: response.slice(0, start) + corrected + response.slice(end),
+  };
 }
 
 export function spellingExplanation(

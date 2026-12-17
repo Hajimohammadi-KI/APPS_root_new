@@ -31,6 +31,27 @@ function neighbour(x: string, y: string) {
   );
 }
 
+// Deliberate teaching pairs must stay intact even when a label itself
+// contains a slip. Do not repair the "wrong" side as a normal response.
+export function isTeachingPair(text: string) {
+  const first = /^\s*([A-Za-z]{4,10})\s*:/u.exec(text);
+  if (!first) return false;
+  const matches = (value: string, labels: string[]) =>
+    labels.some((label) => value === label || neighbour(value, label));
+  if (
+    !matches(first[1]!.toLowerCase(), ["wrong", "incorrect", "nicht", "falsch"])
+  )
+    return false;
+  for (const m of text
+    .slice(first[0].length)
+    .matchAll(/\b([A-Za-z]{4,8})\s*:/gu))
+    if (
+      matches(m[1]!.toLowerCase(), ["correct", "right", "sondern", "richtig"])
+    )
+      return true;
+  return false;
+}
+
 // Some common slips produce a real word (or a name). Only consult these
 // readings in isolation or in the specified construction, before the general
 // dictionary veto. An isolated word never supplies evidence for changing it.
@@ -142,6 +163,71 @@ export function checkWordSense(
     /^\s+(?:is|are|should|do|does|did|have|has|was|were|can)\b/iu.test(after)
   )
     return token[0] === "W" ? "Why" : "why";
+
+  if (
+    lang === "en" &&
+    token === "reday" &&
+    /\b(?:get|gets|be|is|was|were|am|are|seems|almost|feel|felt|not) $/u.test(
+      before,
+    )
+  )
+    return "ready";
+  // A swap preserves every letter of the negation. Never create it by
+  // inserting a missing letter or substituting a positive determiner.
+  if (lang === "de" && (before.trim() || /^\s+\p{L}/u.test(after))) {
+    if (token === "nihct" || token === "nciht" || token === "nicth")
+      return "nicht";
+    if (
+      (token === "Nihct" || token === "Nciht" || token === "Nicth") &&
+      !before.trim()
+    )
+      return "Nicht";
+    if (/^\s+\p{Lu}/u.test(after)) {
+      if (token === "kenie" || token === "kiene" || token === "keien")
+        return "keine";
+      if (token === "kienen" || token === "keienn") return "keinen";
+    }
+  }
+  // A few misspellings also occur in the corpus. Require evidence in the
+  // same clause before overriding that protection.
+  if (lang === "de") {
+    const clause = before
+      .split(/[.!?,;:\n]/u)
+      .at(-1)!
+      .trim();
+    if (
+      token === "regent" &&
+      /\bes$/u.test(clause) &&
+      /^\s*(?:$|[,.!?]|heute\b|jetzt\b|morgen\b|wieder\b|stark\b)/iu.test(after)
+    )
+      return "regnet";
+    if (
+      token === "Kaffe" &&
+      /\b(?:trink(?:e|st|t|en)|trank|tranken|bestell(?:e|t|en)|kochen|koche|kauft?|tassen?|becher|kannen?)\b(?: \p{L}+){0,6}$/u.test(
+        clause,
+      )
+    )
+      return "Kaffee";
+    if (
+      token === "Zgu" &&
+      /\b(?:mit dem|den|im|zum|vom|unser|mein|dieser|der|ein|einen|einem) (?:nächsten? |letzten? )?$/u.test(
+        before,
+      )
+    )
+      return "Zug";
+    if (
+      token === "gekomemn" &&
+      /\b(?:bin|bist|ist|sind|seid|war|waren|wäre|wären)\b/u.test(clause)
+    )
+      return "gekommen";
+    if (
+      token === "erreicth" &&
+      /\b(?:habe|hast|hat|haben|habt|hatte|hatten|hätte|hätten|wird|werden|ist|sind)\b/u.test(
+        clause,
+      )
+    )
+      return "erreicht";
+  }
   const isolated = !before.trim() && /^[.!?]?\s*$/u.test(after);
   if (lang === "en" && token === "gae") {
     if (
@@ -589,7 +675,7 @@ const contrasts: Record<WritingLanguage, readonly (readonly Reading[])[]> = {
         "خانه",
         "home",
         "Haus",
-        /# (?:has|with) (?:\w+ ){0,2}(?:rooms?|bedrooms?|floors?)\b/u,
+        /\b(?:live|lives|lived|living|stay|stays|stayed) in (?:a|the|our|my|their) (?:(?:small|large|big|old|new|red|white|little|beautiful|quiet|wooden) ){0,2}#|# (?:has|with) (?:\w+ ){0,2}(?:rooms?|bedrooms?|floors?)\b/u,
       ],
       [
         "hose",
@@ -722,11 +808,27 @@ const contrasts: Record<WritingLanguage, readonly (readonly Reading[])[]> = {
   de: [
     [
       [
+        "Küche",
+        "آشپزخانه",
+        "kitchen",
+        "Raum zum Kochen",
+        /\b(?:eine|zur|in der|aus der|in die|unsere neue|meine neue) #|# (?:hat|ist|wird|befindet sich|renovieren|putzen)\b/u,
+      ],
+      [
+        "Kühe",
+        "گاوها",
+        "cows",
+        "Rinder",
+        /\b(?:zwei|drei|mehrere|viele|alle|melken|füttern) #|# (?:fressen|grasen|weiden|geben milch|laufen|stehen auf der weide)\b/u,
+      ],
+    ],
+    [
+      [
         "spielen",
         "بازی یا ساز زدن",
         "play",
         "ein Spiel oder Instrument spielen",
-        /# (?:fußball|tennis|schach|klavier|gitarre|karten|basketball|im (?:park|garten|hof)|auf dem spielplatz|mit (?:den kindern|dem ball))\b/u,
+        /# (?:(?:heute|morgen|jetzt|oft|gerne?|zusammen|wieder) ){0,2}(?:fußball|tennis|schach|klavier|gitarre|karten|basketball|im (?:park|garten|hof)|auf dem spielplatz|mit (?:den kindern|dem ball))\b/u,
       ],
       [
         "speien",
@@ -1077,6 +1179,16 @@ const contrasts: Record<WritingLanguage, readonly (readonly Reading[])[]> = {
 type Frame = readonly [string, RegExp];
 const frames: Record<WritingLanguage, readonly Frame[]> = {
   en: [
+    ["break", /\b(?:the|a|lunch|coffee|short|long|quick|brief) #/u],
+    ["however", /(?:^|, )#(?:$| )/u],
+    [
+      "manager",
+      /\b(?:the|our|my|a|an|his|her|your|their|project|office|sales|team|general) #/u,
+    ],
+    [
+      "videos",
+      /\b(?:short|online|long|many|two|three|these|several|watching|watch|training|educational|the|my) #/u,
+    ],
     [
       "shower",
       /\b(?:caught in|take|have|had|needs?|took) (?:a |the )?(?:rain |quick |hot |cold )?#/u,
@@ -1215,6 +1327,31 @@ const frames: Record<WritingLanguage, readonly Frame[]> = {
     ],
   ],
   de: [
+    ["These", /(?:^|(?:eine|die|der|dieser|diese|seine|ihre|meine|unsere) )#/u],
+    ["Weißt", /^# du\b/u],
+    ["Ihrer", /\b(?:mit|von|wegen|dank|nach|grundlage|aufgrund|auf|in|an) #/u],
+    ["Chats", /\b(?:des|eines|dieses|unseres|eures|die|den|mit|mehrere) #/u],
+    [
+      "Unser",
+      /^# (?:kurs|lehrer|sohn|haus|zimmer|zug|auto|kind|buch|bus|projekt|team|hund|plan)\b/u,
+    ],
+    [
+      "ausfiel",
+      /\b(?:zug|bus|termin|unterricht|flug|strom|heizung|kurs|sitzung|meeting) (?:\p{L}+ )?#$/u,
+    ],
+    [
+      "Folgen",
+      /\b(?:unbeabsichtigte|einige|schwere|weitreichende|ernste|erhebliche|mögliche|weitere|negative|positive|die|den|mit|ohne) #|# (?:haben|hat|sind|können|werden|der|einer)\b/u,
+    ],
+    [
+      "Bedenken",
+      /\b(?:trotz|ohne|wegen|erheblicher|unsere[rn]?|große[rn]?|meine[rn]?|ihre[rn]?|eure[rn]?|hat|haben|äußern|äußerte|diese|keine) #/u,
+    ],
+    [
+      "Beteiligten",
+      /\b(?:allen|aller|die|den|mit|der|beiden|anderen|weiteren|übrigen) #/u,
+    ],
+    ["Blicken", /\b(?:mit|unter|vor|von|ihren|seinen|den) (?:\p{L}+ ){0,3}#/u],
     [
       "setze",
       /\b(?:bitte|ich) # (?:dich|mich|ihn|sie|uns|euch|es|den|die|das)\b/u,
@@ -1465,6 +1602,11 @@ function inflection(
   }
 }
 
+const adjectives =
+  "unzulässig zulässig augenscheinlich anscheinend offensichtlich unabhängig abhängig rechtzeitig zuverlässig sorgfältig differenziert interessiert engagiert qualifiziert detailliert organisiert orientiert spezialisiert gerechtfertigt entscheidend unvorhersehbar außergewöhnlich grundlegend verständlich zweifelsfrei öffentlich erheblich verlässlich wesentlich wirtschaftlich wissenschaftlich widersprüchlich wissbegierig neugierig nachhaltig beruflich gemeinsam pünktlich freundlich vorsichtig verständnisvoll erfolgreich unterschiedlich international problemlos hervorragend ausdrücklich ausführlich schriftlich".split(
+    " ",
+  );
+
 // Only admit a gloss when it is the entire intent. In particular, never
 // select a sense from a negative sentence, comparison or translation task.
 export function spellingInContext(
@@ -1501,12 +1643,129 @@ export function spellingInContext(
     )
       return token[0] + full.slice(1);
   }
+
+  if (lang === "en" && !capital) {
+    // A letter in the -ght cluster has travelled across the h.
+    if (/^(?:[bfs]ou|thou|cau|tau|brou|[flmnrs]i)thg$/u.test(w)) {
+      const target = w.slice(0, -3) + "ght";
+      if (lex.words[lex.id(target)] === target) return target;
+    }
+    if (/^(?:fre|fi|wi|wa|di|fini|pu|bru)sch$/u.test(w)) {
+      const target = w.slice(0, -3) + "sh";
+      if (lex.words[lex.id(target)] === target) return target;
+    }
+  }
+  if (lang === "de" && capital) {
+    // Require a narrow noun context for multi-letter edits.
+    if (
+      token === "Äfple" &&
+      /\b(?:esse|isst|kauf\p{L}*|möchte|grüne|frische|rote|zwei|drei|die|meine) #/u.test(
+        slot,
+      )
+    )
+      return "Äpfel";
+    if (
+      token === "Nachabern" &&
+      /\b(?:die|der|den|unsere[nr]?|meine[nr]?|seine[nr]?|ihre[nr]?|eure[nr]?|deine[nr]?) #/u.test(
+        slot,
+      )
+    )
+      return "Nachbarn";
+    if (
+      token === "Fragnen" &&
+      /\b(?:viele|einige|zahlreiche|ihre|deine|unsere|meine|diese|keine|alle|die|zwei|drei) #|# (?:stellen|gestellt|beantworten|beantwortet|zu|über)\b/u.test(
+        slot,
+      )
+    )
+      return "Fragen";
+  }
+  if (lang === "de" && capital && w.length >= 8) {
+    const labels = [
+      "Abwägung",
+      "Teilnehmenden",
+      "Mitarbeitenden",
+      "Studierenden",
+      "Anwesenden",
+      "Antragstellenden",
+      "Wortersetzung",
+      "Textsorte",
+      "Textsorten",
+      "Modalpartikeln",
+      "Modalpartikel",
+      "Deiktische",
+      "Nächstes",
+      "Ersatzteile",
+      "Veranstaltungen",
+    ];
+    const possible = labels.filter(
+      (label) =>
+        token[0] === label[0] &&
+        token.endsWith(label.slice(-1)) &&
+        neighbour(token, label),
+    );
+    if (possible.length === 1) return possible[0];
+  }
+  // Recover internal slips in an attributive adjective while keeping its
+  // original ending. Do not select a different case or number here.
+  if (lang === "de" && !capital && w.length >= 8) {
+    if (w[0] === "b" && neighbour(w, "bereinigt")) return "bereinigt";
+    if (
+      w.length === 8 &&
+      neighbour(w, "sicherer") &&
+      /\b(?:desto|umso|viel|etwas|noch|immer) #/u.test(slot)
+    )
+      return "sicherer";
+    const ending = w.match(/e[mnrs]?$/u)?.[0];
+    if (ending) {
+      const root = w.slice(0, -ending.length);
+      const possible = adjectives.filter(
+        (base) => base[0] === root[0] && neighbour(root, base),
+      );
+      if (possible.length === 1) return possible[0] + ending;
+    }
+  }
   // Long abstract forms are sparse in spoken material. Admit only an
   // internal edit with the grammatical suffix and the initial preserved.
-  if (!capital && w.length >= 9) {
+  if (!capital && w.length >= 7) {
     const sameEnding = (
       lang === "en"
         ? [
+            "substantial",
+            "substantially",
+            "potential",
+            "potentially",
+            "essential",
+            "influential",
+            "confidential",
+            "confidentiality",
+            "financial",
+            "financially",
+            "relevance",
+            "guarantee",
+            "guarantees",
+            "yesterday",
+            "explicit",
+            "underlying",
+            "successful",
+            "environment",
+            "essentially",
+            "efficient",
+            "different",
+            "possibility",
+            "necessary",
+            "recommendation",
+            "favourite",
+            "familiar",
+            "efficiently",
+            "evaluation",
+            "opportunity",
+            "tomorrow",
+            "experience",
+            "sincerely",
+            "embarrassment",
+            "preparation",
+            "effective",
+            "presentation",
             "deliberately",
             "independently",
             "consistently",
@@ -1527,6 +1786,18 @@ export function spellingInContext(
             "reasonably",
           ]
         : [
+            "eindeutig",
+            "austauschbar",
+            "erschienene",
+            "formeller",
+            "ausreichend",
+            "demzufolge",
+            "sicherlich",
+            "allerdings",
+            "inzwischen",
+            "eigentlich",
+            "zukünftig",
+            "erfolgreich",
             "bestätigen",
             "begründen",
             "berücksichtigen",

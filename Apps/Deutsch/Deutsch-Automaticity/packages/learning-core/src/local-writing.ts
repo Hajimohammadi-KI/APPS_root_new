@@ -1,5 +1,6 @@
 import {
   asTyped,
+  droppedAdjectiveVowel,
   inflectedSwap,
   candidateForm,
   contraction,
@@ -16,7 +17,10 @@ import {
   type SpellingChoice,
 } from "./spelling-context";
 import type { CorrectionPoint } from "./correction-feedback";
-import { spellingExplanation } from "./automaticity/spelling-feedback";
+import {
+  contextualSpellings,
+  spellingExplanation,
+} from "./automaticity/spelling-feedback";
 import { en } from "./local-writing-en";
 import { de } from "./local-writing-de";
 import { network } from "./local-writing-network";
@@ -246,6 +250,18 @@ function spell(
       ? { replacement: sense, kind: "spelling" }
       : sense;
   if (w.length < 3 || keepSpelling(lex, lang, w)) return null;
+  if (lang === "de" && !capital) {
+    const adjective = droppedAdjectiveVowel(w);
+    if (adjective) return { replacement: adjective, kind: "spelling" };
+  }
+  // Final stressed -mit doubles t before a vowel. The ordinary regular
+  // inflection guard would otherwise accept the shorter spelling.
+  if (
+    lang === "en" &&
+    !capital &&
+    /^(?:ad|com|o|per|re|sub|trans)mit(?:ed|ing)$/u.test(w)
+  )
+    return { replacement: w.replace(/t(?=ed$|ing$)/u, "tt"), kind: "spelling" };
   // A possible regular -s inflection should not hide a missing silent e.
   // Both the singular and plural must exist, and the shorter stem must not.
   if (lang === "en" && !capital && w.length >= 6 && /ats$/u.test(w)) {
@@ -356,7 +372,15 @@ function spell(
         : undefined);
     if (!target || target.toLowerCase() === w) return;
     const swap = t === "transpose";
-    if (swap && /([a-zäöüß])\1\1/u.test(w)) return;
+    if (
+      swap &&
+      /([a-zäöüß])\1\1/u.test(w) &&
+      (w.length < 7 ||
+        lex.frequency(lex.id(y)) < 8 ||
+        /([a-zäöüß])\1\1/u.test(y) ||
+        !/([a-zäöüß])\1/u.test(y))
+    )
+      return;
     if (lang === "de" && w.endsWith("lest") && y.endsWith("elst")) return;
     if (lang === "de" && swap && position === 0 && !unknown.length) return;
     if (
@@ -825,6 +849,31 @@ function explain(
       ? "Diese Verbindung steht meist mit der vorgeschlagenen Präposition. Prüfe die Bedeutung."
       : "This expression usually takes the suggested preposition. Check your intended meaning.";
 }
+function describe(
+  kind: Kind,
+  original: string,
+  replacement: string,
+  support: WritingLanguage | "fa",
+): CorrectionPoint {
+  return {
+    original,
+    corrected: replacement,
+    category:
+      support === "fa"
+        ? kind === "spelling"
+          ? "املا"
+          : "دستور و ترکیب"
+        : support === "de"
+          ? kind === "spelling"
+            ? "Schreibung"
+            : "Grammatik"
+          : kind === "spelling"
+            ? "Spelling"
+            : "Grammar",
+    explanation: explain(kind, original, replacement, support),
+  };
+}
+
 // The network ranks local token replacements. No free generation, insertion
 // of facts, change to a numeric value, grading or writing back into the draft.
 export function predictLocalEdits(
@@ -835,7 +884,7 @@ export function predictLocalEdits(
 ) {
   if (
     response.length > 1600 ||
-    /[^\p{Script=Latin}\p{M}0-9\s.,!?;:'’()-]/u.test(response)
+    /[^\p{Script=Latin}\p{M}0-9\s.,!?;:'’()°→–—-]/u.test(response)
   )
     return null;
   const seq = [
@@ -850,7 +899,16 @@ export function predictLocalEdits(
     previousSpelling = false;
   const points: CorrectionPoint[] = [];
   const spellingPoints: CorrectionPoint[] = [];
-  let spellingChoice: SpellingChoice | undefined;
+  const pending: { at: number; index: number; choice: SpellingChoice }[] = [];
+  // Collect context-bound matches once. All edits refer to offsets in the
+  // original text, including repeated words with different neighbours.
+  const contextual = new Map(
+    Array.from(
+      contextualSpellings(response, lang),
+      (match) => [match.start, match] as const,
+    ),
+  );
+  let grammarCount = 0;
   for (let i = 0; i < seq.length; i++) {
     const m = seq[i]!,
       original = m[0],
@@ -872,8 +930,16 @@ export function predictLocalEdits(
       )
     )
       continue;
-    const left = lower[i - 1] ?? "",
+    const previousFixed: boolean = i === previous + 1 && previousSpelling;
+    const left: string = previousFixed
+        ? points[points.length - 1]!.corrected.toLowerCase()
+        : (lower[i - 1] ?? ""),
       right = seq[i + 1]?.[0] ?? "";
+    // The article and noun can both be mistyped. Keep the token spans in
+    // the original response but use the corrected preceding word as context.
+    const before: string = previousFixed
+      ? (out.slice(-128) + response.slice(cursor, start)).slice(-128)
+      : response.slice(Math.max(0, start - 128), start);
     if (
       /^\p{Lu}/u.test(original) &&
       ((left === "." &&
@@ -881,67 +947,102 @@ export function predictLocalEdits(
         /^(?:name|nachname|surname)$/u.test(lower[i - 2] ?? ""))
     )
       continue;
-    const change: Choice | SpellingChoice | null = modal
-      ? { replacement: modal, kind: "spelling" }
-      : (grammatical(
-          lex,
-          lang,
-          lower.slice(Math.max(0, i - 3), i),
-          original,
-          /^\p{L}/u.test(right) ? right : "",
-          lower[i + 2] ?? "",
-        ) ??
-        spell(
-          lex,
-          lang,
-          left,
-          stem,
-          right.toLowerCase(),
-          response.slice(Math.max(0, start - 128), start).toLowerCase(),
-          response.slice(end, end + 128),
-          intent,
-          support,
-        ));
+    const hint = contextual.get(start);
+    const change: Choice | SpellingChoice | null =
+      hint && hint.original === original
+        ? { replacement: hint.corrected, kind: "spelling" }
+        : modal
+          ? { replacement: modal, kind: "spelling" }
+          : (grammatical(
+              lex,
+              lang,
+              lower.slice(Math.max(0, i - 3), i),
+              original,
+              /^\p{L}/u.test(right) ? right : "",
+              lower[i + 2] ?? "",
+            ) ??
+            spell(
+              lex,
+              lang,
+              left,
+              stem,
+              right.toLowerCase(),
+              before.toLowerCase(),
+              response.slice(end, end + 128),
+              intent,
+              support,
+            ));
     if (!change) continue;
     if ("options" in change) {
-      spellingChoice ??= change;
+      pending.push({
+        at: out.length + start - cursor,
+        index: points.length,
+        choice: change,
+      });
       continue;
     }
     if (
       (i === previous + 1 &&
         (change.kind !== "spelling" || !previousSpelling)) ||
-      points.length >= 3
+      // Keep the limit on grammatical proposals, independent of how many
+      // spelling slips were found. Token and draft bounds apply to both.
+      (change.kind !== "spelling" && ++grammarCount > 3)
     )
       return null;
     previous = i;
-    const { kind } = change;
+    const kind: Kind = change.kind;
     previousSpelling = kind === "spelling";
     const replacement = change.replacement + suffix;
-    points.push({
-      original,
-      corrected: replacement,
-      category:
-        support === "fa"
-          ? kind === "spelling"
-            ? "املا"
-            : "دستور و ترکیب"
-          : support === "de"
-            ? kind === "spelling"
-              ? "Schreibung"
-              : "Grammatik"
-            : kind === "spelling"
-              ? "Spelling"
-              : "Grammar",
-      explanation: explain(kind, original, replacement, support),
-    });
+    points.push(describe(kind, original, replacement, support));
     if (previousSpelling) spellingPoints.push(points[points.length - 1]!);
     out += response.slice(cursor, start) + replacement;
     cursor = end;
   }
-  // Don't present a revised sentence with the disputed word still in it.
+  // A corrected neighbour can disambiguate a word (e.g. kitcen tble).
+  // Revisit each occurrence once against the same snapshot. Never let a
+  // newly selected reading decide another reading or override an intent.
+  const snapshot = out + response.slice(cursor);
+  let correction = snapshot;
+  const unresolved = new Map<string, SpellingChoice>();
+  for (let i = pending.length - 1; i >= 0; i--) {
+    const { at, index, choice } = pending[i]!;
+    const original = choice.original;
+    const end = at + original.length;
+    const before = snapshot.slice(Math.max(0, at - 128), at).toLowerCase();
+    const after = snapshot.slice(end, end + 128);
+    const reading =
+      points.length && !grammarCount && snapshot.slice(at, end) === original
+        ? (checkWordSense(lang, original, before, after, intent, support) ??
+          spellingInContext(
+            lex,
+            lang,
+            original,
+            before,
+            after,
+            intent,
+            support,
+          ))
+        : undefined;
+    if (
+      typeof reading === "string" &&
+      choice.options.some((option) => option.word === reading)
+    ) {
+      correction = correction.slice(0, at) + reading + correction.slice(end);
+      points.splice(index, 0, describe("spelling", original, reading, support));
+    } else {
+      unresolved.set(original, choice);
+    }
+  }
+  // Withhold the complete sentence until every ambiguity is resolved.
+  const [spellingChoice, ...otherSpellings] = Array.from(
+    unresolved.values(),
+  ).reverse();
   if (spellingChoice)
-    return { correction: null, points: spellingPoints, spellingChoice };
-  return points.length
-    ? { correction: out + response.slice(cursor), points }
-    : null;
+    return {
+      correction: null,
+      points: grammarCount ? spellingPoints : points,
+      spellingChoice,
+      otherSpellings,
+    };
+  return points.length ? { correction, points } : null;
 }

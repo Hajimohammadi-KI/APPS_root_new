@@ -1511,3 +1511,316 @@ test("W29 protect contextual details, don't copy a malformed premise into an exa
   expect(test).toContain("&lt;img");
   expect(test).not.toContain("<b>Hinweis");
 });
+
+test("W29 recover the dropped i in -ig plus an independent internal swap without changing the ending", () => {
+  for (const [draft, expected] of [
+    [
+      "In der Hoffung auf eine Antwort warf sie mir einen wissbeigergen Blick zu.",
+      "In der Hoffnung auf eine Antwort warf sie mir einen wissbegierigen Blick zu.",
+    ],
+    [
+      "Ein wissbegierges Kind fragt nach.",
+      "Ein wissbegieriges Kind fragt nach.",
+    ],
+    [
+      "Die wissbeigergen Kinder lernen gern.",
+      "Die wissbegierigen Kinder lernen gern.",
+    ],
+    [
+      "Mit neugiergem Blick schaut sie zu.",
+      "Mit neugierigem Blick schaut sie zu.",
+    ],
+    ["Er ist wissbegierg.", "Er ist wissbegierig."],
+  ] as const) {
+    const r = check("de", draft);
+    expect(r.correction, draft).toBe(expected);
+    expect(r.response).toBe(draft);
+    expect(r.verdict).toBe("not_assessed");
+    expect(check("de", expected).correction).toBeNull();
+  }
+});
+test("W29 collect contextual and model spelling edits in source order across punctuation and repeated words", () => {
+  for (const [language, draft, expected, n] of [
+    [
+      "en",
+      "Every moring my techer eats breakfest at the libary.",
+      "Every morning my teacher eats breakfast at the library.",
+      4,
+    ],
+    [
+      "de",
+      "Jeden Mogen esse ich mein Frühstük, gehe in die Schuhle und besuche die Bibilothek.",
+      "Jeden Morgen esse ich mein Frühstück, gehe in die Schule und besuche die Bibliothek.",
+      4,
+    ],
+    [
+      "en",
+      "The studnet and the teahcer read at the shcool each moring, then visit the libary.",
+      "The student and the teacher read at the school each morning, then visit the library.",
+      5,
+    ],
+    [
+      "en",
+      "My freind, my freind and my freind went to the libary after shcool.",
+      "My friend, my friend and my friend went to the library after school.",
+      5,
+    ],
+    [
+      "de",
+      "Mein Brduer hat seine Hausaufgben in der Bibilothek am Mitwoch gemahct.",
+      "Mein Bruder hat seine Hausaufgaben in der Bibliothek am Mittwoch gemacht.",
+      5,
+    ],
+  ] as const) {
+    const r = check(language, draft);
+    expect(r.correction, draft).toBe(expected);
+    expect(r.points.length).toBe(n);
+    expect(r.response).toBe(draft);
+    expect(r.verdict).toBe("not_assessed");
+    let cursor = 0;
+    for (const p of r.points) {
+      const i = draft.indexOf(p.original, cursor);
+      expect(i).toBeGreaterThanOrEqual(cursor);
+      cursor = i + p.original.length;
+    }
+    expect(check(language, expected).correction).toBeNull();
+  }
+});
+test("W29 ambiguous words keep unrelated spelling hints and show all distinct choices without a completed sentence", () => {
+  for (const [language, draft, words, fixes] of [
+    [
+      "en",
+      "My freind saw a kitcen and a priate near the libary after shcool.",
+      ["kitchen", "kitten", "pirate", "private"],
+      ["friend", "library", "school"],
+    ],
+    [
+      "de",
+      "Jeden Mogen stehen eine Fasche und eine Tasce vor der Schuhle und der Bibilothek.",
+      ["Flasche", "Tasche", "Tasse"],
+      ["Morgen", "Schule", "Bibliothek"],
+    ],
+  ] as const) {
+    const r = check(language, draft),
+      html = renderCorrectionFeedback(r);
+    expect(r.correction, draft).toBeNull();
+    expect(r.verdict).toBe("not_assessed");
+    expect(r.points.map((p) => p.corrected)).toEqual([...fixes]);
+    for (const w of words)
+      expect(html, draft).toContain('dir="ltr">' + w + "<");
+    expect(html).not.toContain("correction-sentence");
+  }
+});
+test("W29 multiple slips do not override closed, marked, protected or mixed examples", () => {
+  const base = {
+    language: "en",
+    response: "Every moring the techer goes to the libary.",
+    openWriting: true,
+    verdict: "not_assessed",
+  } as const;
+  for (const options of [
+    { openWriting: false },
+    { verdict: "pass" },
+    { source: "human" },
+    { source: "ai" },
+    { points: [] },
+    { comparison: [] },
+  ] as const) {
+    const r = buildCorrectionFeedback({ ...base, ...options });
+    expect(r.correction).toBeNull();
+    expect(r.points).toHaveLength(0);
+  }
+  for (const [l, s] of [
+    ["de", "Die wissbegierigen Kinder lernen sorgfältig."],
+    ["de", "Dr. Mogen ist neugierig."],
+    ["de", "Frau Wissbegierg kommt später."],
+    ["de", "Ich zitiere „Jeden Mogen mein Frühstük“."],
+    ["en", "Every moring at www.example.com"],
+    ["en", "Wrong: every moring. Correct: every morning."],
+    ["en", "I wrote the files to libary_4."],
+    ["en", "My teacher saw a kitten, a kitchen and a pirate."],
+    ["en", "Every moring من"],
+    ["en", "Please contact teacher@libary.co.uk."],
+  ] as const)
+    expect(check(l, s).correction, s).toBeNull();
+});
+
+test("W29 recheck disputed spellings once using repaired neighbours, preserving separate senses and offsets", () => {
+  for (const [language, draft, expected] of [
+    ["de", "Wir speilen heute im Graten.", "Wir spielen heute im Garten."],
+    [
+      "de",
+      "Die Kinder speilen im Graten, und die Drachen speilen Feure.",
+      "Die Kinder spielen im Garten, und die Drachen speien Feuer.",
+    ],
+    [
+      "en",
+      "My freind says the kitcen tble is clean.",
+      "My friend says the kitchen table is clean.",
+    ],
+    [
+      "en",
+      "We feedd the kitcen and read a boook.",
+      "We feed the kitten and read a book.",
+    ],
+    ["de", "Die Küce fressen heute Gras.", "Die Kühe fressen heute Gras."],
+    ["de", "Die Küce stehen auf der Weide.", "Die Kühe stehen auf der Weide."],
+    ["de", "Wir warten auf einen Zgu.", "Wir warten auf einen Zug."],
+    ["de", "In der Küce steht ein Tishc.", "In der Küche steht ein Tisch."],
+    ["en", "The insturctions are explcit.", "The instructions are explicit."],
+  ] as const) {
+    const r = check(language, draft);
+    expect(r.correction, draft).toBe(expected);
+    expect(check(language, expected).correction).toBeNull();
+    expect(r.verdict).toBe("not_assessed");
+  }
+  const amb = check(
+    "de",
+    "Wir speilen im Prak, sehen eine Fasche und eine Tasce.",
+  );
+  expect(amb.correction).toBeNull();
+  expect(amb.spellingChoice?.original).toBe("Fasche");
+  expect(amb.points.map((e) => e.corrected)).toEqual(["spielen", "Park"]);
+  for (const s of ["Die Küce.", "Ich sehe die Küce."]) {
+    const r = check("de", s);
+    expect(r.correction).toBeNull();
+    expect(r.spellingChoice?.options.map((o) => o.word)).toEqual([
+      "Küche",
+      "Kühe",
+    ]);
+  }
+  for (const s of [
+    "Wir wohnen in einem kleinen Kaff.",
+    "Eine Kuh steht auf der Weide.",
+    "Sie ist gekommen, weil er sie gerufen hat.",
+    "Wir brauchen einen Zug.",
+    "Frau Kaffe kommt am Montag.",
+  ])
+    expect(check("de", s).correction, s).toBeNull();
+});
+
+test("W29 distinguish housing, participles and nominal inflections even if neighbours are misspelled", () => {
+  for (const [language, draft, expected] of [
+    [
+      "en",
+      "My parnets live in a samll huose.",
+      "My parents live in a small house.",
+    ],
+    [
+      "en",
+      "They fixed the garden huose yesterday.",
+      "They fixed the garden hose yesterday.",
+    ],
+    [
+      "en",
+      "The partners are commited to substancial changes.",
+      "The partners are committed to substantial changes.",
+    ],
+    [
+      "en",
+      "We omited a paragraph after submiting the proposal.",
+      "We omitted a paragraph after submitting the proposal.",
+    ],
+    [
+      "de",
+      "Trotz unserer Bedenekn stimmten die Beteilgten zu.",
+      "Trotz unserer Bedenken stimmten die Beteiligten zu.",
+    ],
+  ] as const) {
+    const r = check(language, draft);
+    expect(r.correction, draft).toBe(expected);
+    expect(check(language, expected).correction).toBeNull();
+  }
+  for (const s of [
+    "The benefits were limited.",
+    "She edits the paper.",
+    "They are visiting a friend.",
+    "We live in a small house.",
+    "The horse stood beside a garden hose.",
+    "She is committed to reading every day.",
+  ]) {
+    const r = check("en", s);
+    expect(r.correction, s).toBeNull();
+    expect(r.spellingChoice, s).toBeUndefined();
+  }
+  expect(check("en", "huose").correction).toBeNull();
+  expect(
+    check("en", "huose").spellingChoice?.options.map((x) => x.word),
+  ).toEqual(["house", "hose"]);
+});
+
+test("W29 protect intentionally incorrect teaching contrasts even with a typo in the label", () => {
+  for (const [lang, s] of [
+    ["de", "Nihct: Ich watre für den Bus. Sondren: auf den Bus."],
+    ["de", "Nicht: Wir schrieben gerstern. Sondren: Wir schrieben gestern."],
+    ["en", "Worng: he go to the shcool. Correct: he goes to school."],
+    ["en", "Wrong: my freind. Corerct: my friend."],
+    ["en", "My freind at www.books.org"],
+    ["de", "Frau Mülelr hat einen Termin."],
+    ["de", "Wir hören die Musik nicht."],
+    ["de", "Meine Nichte kennt keine dieser Personen."],
+    ["en", "Three are left."],
+    ["en", "Three are available now."],
+    ["en", "The flies are everywhere."],
+  ] as const) {
+    const r = check(lang, s);
+    expect(r.correction, s).toBeNull();
+    expect(r.verdict).toBe("not_assessed");
+  }
+});
+test("W29 allow genuine punctuation, units, initial words and exact spelling permutations", () => {
+  for (const [lang, s, t] of [
+    ["en", "Waetr biols at 100°C.", "Water boils at 100°C."],
+    [
+      "de",
+      "Die Methdoe – das zegien die Dtaen – ist robsut.",
+      "Die Methode – das zeigen die Daten – ist robust.",
+    ],
+    [
+      "de",
+      "Thsee → Begrünudng → Einawnd → Abwgäung",
+      "These → Begründung → Einwand → Abwägung",
+    ],
+    ["de", "Ich kmome huete nihct.", "Ich komme heute nicht."],
+    [
+      "de",
+      "Nciht alle Kidner speilen im Graten.",
+      "Nicht alle Kinder spielen im Garten.",
+    ],
+    ["en", "Somenoe left a msesage.", "Someone left a message."],
+    ["en", "She lievd in Spian.", "She lived in Spain."],
+    ["en", "Rraely do we see such resluts.", "Rarely do we see such results."],
+    ["de", "Wir haben kenie Ziet.", "Wir haben keine Zeit."],
+    ["de", "Es gibt keienn Banhhof.", "Es gibt keinen Bahnhof."],
+    [
+      "de",
+      "Die Teilnehmneden sßaen im Lbaor.",
+      "Die Teilnehmenden saßen im Labor.",
+    ],
+    ["en", "I am reday for the braek.", "I am ready for the break."],
+  ] as const) {
+    const r = check(lang, s);
+    expect(r.correction, s).toBe(t);
+    expect(check(lang, t).correction).toBeNull();
+    expect(r.verdict).toBe("not_assessed");
+  }
+});
+
+test("W29 respect contracted German adjectives, similar names and genuine verbs", () => {
+  for (const draft of [
+    "Ein sichrer Weg ist mir lieber.",
+    "Das ist ein sichrer Hafen.",
+    "Das ist ein teurer Mantel.",
+    "Der Regent hielt eine Rede.",
+    "Sie weiß, dass er heute abreitet.",
+    "Frau Becker geht heute früher.",
+    "Der Mann verzog keine Miene.",
+  ]) {
+    const result = check("de", draft);
+    expect(result.correction, draft).toBeNull();
+  }
+  expect(check("de", "Owbohl es regent.").correction).toBe("Obwohl es regnet.");
+  expect(
+    check("de", "Je länger wir üben, umso sciherer werden wir.").correction,
+  ).toBe("Je länger wir üben, umso sicherer werden wir.");
+});

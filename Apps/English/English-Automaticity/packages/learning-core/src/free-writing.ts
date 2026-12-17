@@ -1,3 +1,4 @@
+import { isTeachingPair } from "./spelling-context";
 import { draftPrompt, phrasePractice } from "./german-phrases";
 import { normalizePlan } from "./intent-frames";
 import { writingIssues } from "./writing-rules";
@@ -176,9 +177,7 @@ export function freeWritingHints(
     !response ||
     response.length > 12000 ||
     // A teaching contrast deliberately includes the error. Preserve both examples.
-    /^(?:wrong|incorrect|nicht|falsch)\s*:.*?\b(?:correct|right|sondern|richtig)\s*:/isu.test(
-      response,
-    ) ||
+    isTeachingPair(response) ||
     !/\p{Script=Latin}/u.test(response) ||
     /["„“”«»‹›‘\x60@<>_\u202a-\u202e\u2066-\u2069]|(?:^|\s)['’]|['’](?:\s|$)|https?:\/\/|www\.|\p{Script=Arabic}|\p{Script=Cyrillic}/iu.test(
       response,

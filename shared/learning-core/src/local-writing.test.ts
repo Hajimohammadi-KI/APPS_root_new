@@ -2807,3 +2807,516 @@ test("W29 avoid unsupported readings, protect animals, dates, occupations and ob
   );
   expect(unclear.spellingChoice?.options.every((x) => !x.sentence)).toBe(true);
 });
+
+test("W29 recover the 27 partial corrections and resolve the food reading of Huete", () => {
+  const misses: string[] = [];
+  for (const [lang, draft, target] of [
+    [
+      "en",
+      "My freind lieks cehese and braed.",
+      "My friend likes cheese and bread.",
+    ],
+    ["en", "The docotr wars a whtie coat.", "The doctor wears a white coat."],
+    [
+      "en",
+      "I lsiten to muic in the morning.",
+      "I listen to music in the morning.",
+    ],
+    [
+      "en",
+      "Thsee trosers are much chepaer than thse.",
+      "These trousers are much cheaper than those.",
+    ],
+    [
+      "en",
+      "We decided to oragnise a concert to rise money.",
+      "We decided to organise a concert to raise money.",
+    ],
+    [
+      "en",
+      "Our filght was deayed bceause of hevy snow.",
+      "Our flight was delayed because of heavy snow.",
+    ],
+    [
+      "en",
+      "My nieghbour offered to collect the chidren from school.",
+      "My neighbour offered to collect the children from school.",
+    ],
+    [
+      "en",
+      "The resaturant now serves a wider selection of vegetarian meeals.",
+      "The restaurant now serves a wider selection of vegetarian meals.",
+    ],
+    [
+      "en",
+      "Scarecly had the inquiry resumed when conflicting acccounts began to eemrge.",
+      "Scarcely had the inquiry resumed when conflicting accounts began to emerge.",
+    ],
+    [
+      "en",
+      "Were it not for the footntoes, much of the irny would escape the modern reaedr.",
+      "Were it not for the footnotes, much of the irony would escape the modern reader.",
+    ],
+    [
+      "de",
+      "Huete essen wir Kartoffeln mit Fsich.",
+      "Heute essen wir Kartoffeln mit Fisch.",
+    ],
+    ["de", "Die Lmape seht nbeen dem Bett.", "Die Lampe steht neben dem Bett."],
+    ["de", "Das Wsaser ist hete warm.", "Das Wasser ist heute warm."],
+    [
+      "de",
+      "Wir müssen huete noch die Rechnung bezalen.",
+      "Wir müssen heute noch die Rechnung bezahlen.",
+    ],
+    [
+      "de",
+      "Sietdem ich nher am Büro wohne, farhe ich meistens mit dem Rad.",
+      "Seitdem ich näher am Büro wohne, fahre ich meistens mit dem Rad.",
+    ],
+    [
+      "de",
+      "Ich wüdre gene wsisen, ob noch Pätze frei sind.",
+      "Ich würde gerne wissen, ob noch Plätze frei sind.",
+    ],
+    [
+      "de",
+      "Wenn du die Qiuttung findest, kannnst du die Jcake umtaushen.",
+      "Wenn du die Quittung findest, kannst du die Jacke umtauschen.",
+    ],
+    [
+      "de",
+      "Wer an der Vreanstaltung teilehmen mcöhte, muss sich vorher anmelden.",
+      "Wer an der Veranstaltung teilnehmen möchte, muss sich vorher anmelden.",
+    ],
+    [
+      "de",
+      "Das Konezrt msste wegen eines technischen Problems vesrchoben werden.",
+      "Das Konzert musste wegen eines technischen Problems verschoben werden.",
+    ],
+    [
+      "de",
+      "Erst als die genauen Zahlen vorlagen, wrude das Ausmaß des Shadens deutlich.",
+      "Erst als die genauen Zahlen vorlagen, wurde das Ausmaß des Schadens deutlich.",
+    ],
+    [
+      "de",
+      "Aufgrund der knappen First sah sich die Bhörde gezwungen, eine Ausnamhe zuzulassen.",
+      "Aufgrund der knappen Frist sah sich die Behörde gezwungen, eine Ausnahme zuzulassen.",
+    ],
+    [
+      "de",
+      "Die nhäeren Umstände des Vofalls sind bisalng weitgehend ungeeklärt.",
+      "Die näheren Umstände des Vorfalls sind bislang weitgehend ungeklärt.",
+    ],
+    [
+      "de",
+      "Der Bericht lsäst mehrrere Aspetke unberücksichtigt, die für die Bewertung entschedend sind.",
+      "Der Bericht lässt mehrere Aspekte unberücksichtigt, die für die Bewertung entscheidend sind.",
+    ],
+    [
+      "de",
+      "Ungeachtet der finanziellen Schwierigkeiten wurde das Vohraben fortesetzt.",
+      "Ungeachtet der finanziellen Schwierigkeiten wurde das Vorhaben fortgesetzt.",
+    ],
+    [
+      "de",
+      "Was zunähcst als Widerspruch erscheint, erweist sich bei nährer Betrahctung als notwendige Egänzung.",
+      "Was zunächst als Widerspruch erscheint, erweist sich bei näherer Betrachtung als notwendige Ergänzung.",
+    ],
+    [
+      "de",
+      "Nicht zuletzt der Umstand, dass die Qulelen eiander widersprechen, mhant zur Vorsicht.",
+      "Nicht zuletzt der Umstand, dass die Quellen einander widersprechen, mahnt zur Vorsicht.",
+    ],
+    [
+      "de",
+      "Die Entshceidung dürffte, sofern sich die Prognosen bestätigen, weitreichende Konesquenzen haaben.",
+      "Die Entscheidung dürfte, sofern sich die Prognosen bestätigen, weitreichende Konsequenzen haben.",
+    ],
+    [
+      "de",
+      "Die Duetung gewinnt erst dann an Plausibiltät, wenn man den historischen Hinterrgund einbezieeht.",
+      "Die Deutung gewinnt erst dann an Plausibilität, wenn man den historischen Hintergrund einbezieht.",
+    ],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.verdict).toBe("not_assessed");
+    expect(r.response).toBe(draft);
+    if (draft.includes("msste")) {
+      expect(r.correction).toBeNull();
+      if (!r.spellingChoice?.options.some((o) => o.sentence === target))
+        misses.push(draft);
+    } else if (r.correction !== target) misses.push(draft);
+    const c = check(lang, target);
+    expect(c.correction, target).toBeNull();
+    expect(c.spellingChoice, target).toBeUndefined();
+  }
+  expect(misses).toEqual([]);
+});
+test("W29 prefer grammatical context without suppressing a real noun, time, or a stated meaning", () => {
+  for (const [lang, draft] of [
+    ["en", "The wars ended a century ago."],
+    ["en", "Prices are likely to rise in spring."],
+    ["en", "The doctor studies wars and their causes."],
+    ["en", "We watched the bread rise."],
+    ["en", "She bought these and kept those."],
+    ["en", "The music teacher wears a green jacket."],
+    ["de", "Auf dem Dach ist der First gut zu sehen."],
+    ["de", "Ihr seht neben dem Tisch eine Lampe."],
+    ["de", "Die Gene sind wichtig."],
+    ["de", "Die Hüte liegen im Regal."],
+    ["de", "Heute essen wir Kartoffeln mit Fisch."],
+    ["de", "Das Konzert müsste verschoben werden."],
+    ["de", "Das Konzert musste verschoben werden."],
+    ["de", "Ich möchte heute nicht teilnehmen."],
+    ["de", "Sie treffen sich bei Frau First."],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.correction, draft).toBeNull();
+    expect(r.spellingChoice, draft).toBeUndefined();
+  }
+  expect(
+    check("de", "Huete").spellingChoice?.options.map((x) => x.word),
+  ).toEqual(["Heute", "Hüte"]);
+  expect(check("de", "Die bunten Huete leigen dort.").correction).toBe(
+    "Die bunten Hüte liegen dort.",
+  );
+  expect(
+    check(
+      "de",
+      "Huete tragen wir schwarze Mäntel.",
+    ).spellingChoice?.options.map((x) => x.word),
+  ).toContain("Hüte");
+  expect(check("de", "Huete kochen wir Nudeln mit Tomaetn.").correction).toBe(
+    "Heute kochen wir Nudeln mit Tomaten.",
+  );
+});
+test("W29 separate past obligation and the conditional, while keeping independent spelling fixes", () => {
+  const response = "Das Konezrt msste verschoben werden.";
+  const r = check("de", response);
+  expect(r.correction).toBeNull();
+  expect(r.spellingChoice?.options.map((x) => x.sentence)).toEqual([
+    "Das Konzert musste verschoben werden.",
+    "Das Konzert müsste verschoben werden.",
+  ]);
+  expect(r.points.map((x) => x.corrected)).toEqual(["Konzert"]);
+  for (const [intendedMeaningFa, modal] of [
+    ["مجبور بود", "musste"],
+    ["در حالت فرضی", "müsste"],
+  ] as const) {
+    const f = buildCorrectionFeedback({
+      language: "de",
+      response,
+      verdict: "not_assessed",
+      openWriting: true,
+      intendedMeaningFa,
+    });
+    expect(f.correction).toBe("Das Konzert " + modal + " verschoben werden.");
+    expect(f.verdict).toBe("not_assessed");
+  }
+});
+test("W29 recover missing internal letters and doubled keys in unfamiliar multi-error contexts", () => {
+  for (const [lang, draft, target] of [
+    [
+      "en",
+      "She lsitens to muic after school.",
+      "She listens to music after school.",
+    ],
+    ["en", "My borther wars a blue jacket.", "My brother wears a blue jacket."],
+    [
+      "en",
+      "Those chiras are cheaper than thse.",
+      "Those chairs are cheaper than these.",
+    ],
+    [
+      "de",
+      "Ihr seht neben der Lampe ein Bcuh.",
+      "Ihr seht neben der Lampe ein Buch.",
+    ],
+    ["de", "Sie wüdre gene mit uns kommen.", "Sie würde gerne mit uns kommen."],
+    [
+      "de",
+      "Die Flasche seht neben dem Tishc.",
+      "Die Flasche steht neben dem Tisch.",
+    ],
+    [
+      "de",
+      "Wir wollen am Trefefn teilehmen.",
+      "Wir wollen am Treffen teilnehmen.",
+    ],
+  ] as const)
+    expect(check(lang, draft).correction, draft).toBe(target);
+});
+
+test("W29 when two dictionary edits compete, require an object, verb or contrast that licenses the reading", () => {
+  const misses: string[] = [];
+  for (const [lang, draft, target] of [
+    [
+      "en",
+      "My charger is blck. The white one is yurs.",
+      "My charger is black. The white one is yours.",
+    ],
+    [
+      "de",
+      "Die Mitarbeiterin erkläte, dass die Lieferung bereits verscickt worden sei.",
+      "Die Mitarbeiterin erklärte, dass die Lieferung bereits verschickt worden sei.",
+    ],
+    [
+      "de",
+      "Selbst wenn sämtliche Vorussetzungen erfüllt wären, liße sich der Erfolg kaum vorhersagen.",
+      "Selbst wenn sämtliche Voraussetzungen erfüllt wären, ließe sich der Erfolg kaum vorhersagen.",
+    ],
+    [
+      "en",
+      "The distintion on which the entre analysis rests becomes increasingly difficult to sustain.",
+      "The distinction on which the entire analysis rests becomes increasingly difficult to sustain.",
+    ],
+    [
+      "en",
+      "The narrator deliberately leaes unresolved whether the apology was sinere or merely convenient.",
+      "The narrator deliberately leaves unresolved whether the apology was sincere or merely convenient.",
+    ],
+    [
+      "de",
+      "Mene Tochter möchte im Sommer schwimmen leren.",
+      "Meine Tochter möchte im Sommer schwimmen lernen.",
+    ],
+    [
+      "de",
+      "Gestern habe ich eien Termin beim Zahnarzt vereinbrt.",
+      "Gestern habe ich einen Termin beim Zahnarzt vereinbart.",
+    ],
+    [
+      "de",
+      "Die Bewerberin wurde gebeen, ihre Zeugnisse bis Freiag nachzureichen.",
+      "Die Bewerberin wurde gebeten, ihre Zeugnisse bis Freitag nachzureichen.",
+    ],
+    [
+      "en",
+      "The manager insisted that evry cmplaint should be recorded.",
+      "The manager insisted that every complaint should be recorded.",
+    ],
+    [
+      "de",
+      "Der Vorwurf, man habe die Öffentlichkeit bewusst gtäuscht, entbhrt jeder Grundlage.",
+      "Der Vorwurf, man habe die Öffentlichkeit bewusst getäuscht, entbehrt jeder Grundlage.",
+    ],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.verdict).toBe("not_assessed");
+    if (r.correction !== target) misses.push(draft);
+    expect(check(lang, target).correction, target).toBeNull();
+  }
+  expect(misses).toEqual([]);
+});
+test("W29 shorter internal typing slips need the correct syntactic frame", () => {
+  for (const [lang, draft, target] of [
+    ["en", "Those chiras are broken.", "Those chairs are broken."],
+    ["en", "We moved these tables yesterday.", null],
+    [
+      "de",
+      "Trootz der Kälte blieben wir draußen.",
+      "Trotz der Kälte blieben wir draußen.",
+    ],
+    ["de", "Ich fahre mit Frau Trtoz.", null],
+    ["de", "Wir haben uns niccht verpsätet.", "Wir haben uns nicht verspätet."],
+    ["de", "Bei Frau Mene liegt ein Brief.", null],
+    ["de", "Der First des Daches ist sehr hoch.", null],
+    ["de", "Ihr seht neben dem Haus einen Baum.", null],
+    ["de", "Sie können schwimmen und lernen Deutsch.", null],
+    ["en", "A black and white cat is back.", null],
+    ["en", "We lease a small flat.", null],
+    ["en", "He found a block of wood.", null],
+    ["de", "Ich erkälte mich selten.", null],
+  ] as const)
+    expect(check(lang, draft).correction, draft).toBe(target);
+});
+
+test("W29 distinguish object, predicate and time in additional multi-error drafts", () => {
+  const misses: string[] = [];
+  for (const [lang, draft, target] of [
+    [
+      "en",
+      "My fahter coks rice on Friadys.",
+      "My father cooks rice on Fridays.",
+    ],
+    ["en", "The gadren gate is aways open.", "The garden gate is always open."],
+    [
+      "en",
+      "Three was a long qeuue at the etnrance.",
+      "There was a long queue at the entrance.",
+    ],
+    [
+      "en",
+      "She boguht a preent for her younegst bother.",
+      "She bought a present for her youngest brother.",
+    ],
+    [
+      "en",
+      "I have nveer styaed in a tent before.",
+      "I have never stayed in a tent before.",
+    ],
+    [
+      "en",
+      "The drievr stoped to help a wmoan with a flat tyre.",
+      "The driver stopped to help a woman with a flat tyre.",
+    ],
+    [
+      "en",
+      "They wanetd to know wether the tikcet included a meal.",
+      "They wanted to know whether the ticket included a meal.",
+    ],
+    [
+      "en",
+      "The aritcle was amed at redaers with little exerience of gardening.",
+      "The article was aimed at readers with little experience of gardening.",
+    ],
+    [
+      "en",
+      "I would rather discuss the dteails afer everoyne has arried.",
+      "I would rather discuss the details after everyone has arrived.",
+    ],
+    [
+      "en",
+      "Litlte atteniton has been paid to the long-term effetcs of the chagne.",
+      "Little attention has been paid to the long-term effects of the change.",
+    ],
+    [
+      "en",
+      "The passage dervies much of its frce from what the narrator leaves unsaid.",
+      "The passage derives much of its force from what the narrator leaves unsaid.",
+    ],
+    [
+      "en",
+      "Howveer meticulously the records were kept, they cold nveer capure the complexity of daily life.",
+      "However meticulously the records were kept, they could never capture the complexity of daily life.",
+    ],
+    [
+      "en",
+      "The eivdence lnds credibility to an interpretation once dismissed as speculative.",
+      "The evidence lends credibility to an interpretation once dismissed as speculative.",
+    ],
+    [
+      "de",
+      "Zwei Fruaen waten vor der Bank.",
+      "Zwei Frauen warten vor der Bank.",
+    ],
+    [
+      "de",
+      "Mein Burder kuft frische Äpefl.",
+      "Mein Bruder kauft frische Äpfel.",
+    ],
+    [
+      "de",
+      "Unesr Lerer scrheibt einen Satz.",
+      "Unser Lehrer schreibt einen Satz.",
+    ],
+    [
+      "de",
+      "Deise Schhue sind mir lieder zu kelin.",
+      "Diese Schuhe sind mir leider zu klein.",
+    ],
+    [
+      "de",
+      "Könenn wir den Termin auf Dinstag vesrchieben?",
+      "Können wir den Termin auf Dienstag verschieben?",
+    ],
+    [
+      "de",
+      "Die Nahcbarin hat uns zum Esen eingeladen.",
+      "Die Nachbarin hat uns zum Essen eingeladen.",
+    ],
+    [
+      "de",
+      "Als wir am Bahhnof anamen, war der Zug scohn weg.",
+      "Als wir am Bahnhof ankamen, war der Zug schon weg.",
+    ],
+    [
+      "de",
+      "Seit ich regelämßig übe, verstehe ich die Nachrichten beser.",
+      "Seit ich regelmäßig übe, verstehe ich die Nachrichten besser.",
+    ],
+    [
+      "de",
+      "Wir haben uns enstchieden, die Kühce slebst zu srteichen.",
+      "Wir haben uns entschieden, die Küche selbst zu streichen.",
+    ],
+    [
+      "de",
+      "Der Betrieb bietet seienn Mitarbeiitern die Möglickheit, sich weiterzubilen.",
+      "Der Betrieb bietet seinen Mitarbeitern die Möglichkeit, sich weiterzubilden.",
+    ],
+    [
+      "de",
+      "Ohne die Unterstützung der Gemeinde wäre die Ausstelulng kaum zutande gekommen.",
+      "Ohne die Unterstützung der Gemeinde wäre die Ausstellung kaum zustande gekommen.",
+    ],
+    [
+      "de",
+      "Die Verantwortung für die Verözgerung läässt sich kiener einzelnen Person zuschreiben.",
+      "Die Verantwortung für die Verzögerung lässt sich keiner einzelnen Person zuschreiben.",
+    ],
+    [
+      "de",
+      "Dass beide Vrefahren zu ähnlichen Ergebnissen fhren, sagt wenig über ihre jeweilige Zuverlässikgeit aus.",
+      "Dass beide Verfahren zu ähnlichen Ergebnissen führen, sagt wenig über ihre jeweilige Zuverlässigkeit aus.",
+    ],
+    [
+      "de",
+      "Dem Einwand, die Untersuchung sei zu eng agnelegt, ist durhcaus Geiwcht biezumessen.",
+      "Dem Einwand, die Untersuchung sei zu eng angelegt, ist durchaus Gewicht beizumessen.",
+    ],
+    [
+      "de",
+      "Erst aus der Gegenüberstellnug beider Fassungen erschließt sich die Tagweite der Änderugnen.",
+      "Erst aus der Gegenüberstellung beider Fassungen erschließt sich die Tragweite der Änderungen.",
+    ],
+    [
+      "de",
+      "Der Text lebt von der Spannnug ziwschen dem ausdrücklich Geasgten und dem bloß Angedetueten.",
+      "Der Text lebt von der Spannung zwischen dem ausdrücklich Gesagten und dem bloß Angedeuteten.",
+    ],
+    [
+      "de",
+      "Aleln Bedenken zum Trotz hilt der Ausschuss an seinem ursprünglichen Vorschalg fest.",
+      "Allen Bedenken zum Trotz hielt der Ausschuss an seinem ursprünglichen Vorschlag fest.",
+    ],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.response).toBe(draft);
+    expect(r.verdict).toBe("not_assessed");
+    if (r.correction !== target) misses.push(draft);
+    expect(check(lang, target).correction, target).toBeNull();
+  }
+  expect(misses).toEqual([]);
+});
+test("W29 do not turn an animal into a room, a walk in water into a wait or a cold into a modal", () => {
+  for (const [lang, draft] of [
+    ["en", "I have a cold."],
+    ["en", "It was cold in the kitchen."],
+    ["en", "There is a wether in that field."],
+    ["en", "Please do not bother the driver."],
+    ["en", "Three was a lucky number."],
+    ["en", "The room is free from smoke."],
+    ["de", "Wir waten durch das Wasser."],
+    ["de", "Zwei Frauen waten vor der Brücke durch das Wasser."],
+    ["de", "Die Lieder gefallen mir."],
+    ["de", "Ich treffe Frau Esen."],
+    ["de", "Sie helfen keiner anderen Person."],
+    ["de", "Die Kühe stehen im Stall."],
+    ["de", "Die Kühe streicheln wir gerne."],
+    ["de", "Wir streichen die Wand."],
+  ] as const) {
+    expect(check(lang, draft).correction, draft).toBeNull();
+  }
+  expect(check("de", "Wir wollen die Kühce neu streichen.").correction).toBe(
+    "Wir wollen die Küche neu streichen.",
+  );
+  expect(
+    check("en", "The argument draws its frce from these details.").correction,
+  ).toBe("The argument draws its force from these details.");
+  expect(check("de", "Ich sehe drei Kühce auf der Weide.").correction).toBe(
+    "Ich sehe drei Kühe auf der Weide.",
+  );
+});

@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-17T15:51:07.663Z",
-  "version": "27.4.41",
-  "webRelease": "2026.12.17.8",
+  "publishedAt": "2026-12-17T20:22:03.599Z",
+  "version": "27.4.42",
+  "webRelease": "2026.12.17.9",
   "changes": [
-    "Review several spelling slips in context, with full sentences for different possible meanings.",
-    "Compare suggested spellings without changing your draft or your score."
+    "Spot missing or repeated letters across a sentence and compare similar words in context.",
+    "Review the spelling suggestions offline. Your own text and score stay unchanged."
   ]
 }

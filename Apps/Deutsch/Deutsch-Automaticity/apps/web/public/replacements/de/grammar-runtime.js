@@ -520,6 +520,11 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     localStorage.setItem(key, JSON.stringify(next.slice(-200)));
   };
 
+  // Match a German article and a singular predicate, not the English
+  // demonstrative "these". This evidence only permits a local preview.
+  const thesisSubject = (text) =>
+    /\b(?:[Dd]ie|[Ee]ine|[Dd]iese|[Jj]ede|[Ii]hre|[Ss]eine) These (?:gewinnt|verliert|ist|war|wird|bleibt|scheint|lautet|beruht|lässt|stützt|besagt|erklärt|gilt|widerspricht|erscheint|überzeugt|belegt|trifft|stellt|hat)\b/u.test(text);
+
   // A sparse language detector can miss German clauses without common
   // function words. This evidence is only for a local, ungraded preview.
   // Never send an uncertain answer to evaluation or record a completion.
@@ -533,6 +538,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     )
       return false;
     return (
+      thesisSubject(answer) ||
       /\b(?:er|es|man) (?:lebt|wohnt|wartet|schläft|trinkt|isst|lernt|fährt|liest|arbeitet|schreibt|kommt|geht|hilft|spricht|kauft|spielt|macht|kocht|schickt|bestellt|bezahlt|besucht) \p{L}+/iu.test(
         answer,
       ) ||
@@ -1239,6 +1245,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     const short = countWords(answer) < 4;
     // The German noun These can be mistaken for the English determiner.
     const germanThesis =
+      thesisSubject(answer) ||
       /\b(?:widersprechen|widerspricht|widersprach|widersprachen) (?:die|der|dieser|einer) These[.!?]?$/u.test(
         answer,
       );

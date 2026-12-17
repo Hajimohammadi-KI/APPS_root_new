@@ -24,6 +24,99 @@ export function competingSpelling(
 ) {
   if (
     lang === "en" &&
+    token === "frce" &&
+    /\b(?:its|their|his|her|full|driving|military|police|physical|moral|legal|work) $/u.test(
+      before,
+    ) &&
+    /^\s+(?:from|of|behind|against|in|on|to|for)\b/iu.test(after)
+  )
+    return "force";
+  // A strong construction can break ties that frequency alone gets wrong.
+  if (lang === "en") {
+    if (
+      token === "blck" &&
+      /\b(?:is|was|looks|appears|seems|are|were) $/u.test(before) &&
+      /^(?:[.!;,]\s+| (?:and|but) )(?:the |my |your |our )?(?:white|blue|red|yellow|green|grey|gray|pink|brown) (?:one|ones|pair)\b/iu.test(
+        after,
+      )
+    )
+      return "black";
+    if (
+      token === "entre" &&
+      /\b(?:the|an|this|my|our|your|its|their) $/u.test(before) &&
+      /^\s+(?:analysis|study|process|system|project|argument|report|document|team|class|time|day|week|month|year|country|family|building|history|population)\b/iu.test(
+        after,
+      )
+    )
+      return "entire";
+    if (
+      token === "leaes" &&
+      /^\s+(?:open|unanswered|unclear|unresolved|undecided|unexplained|little doubt|much to be desired)\b/iu.test(
+        after,
+      )
+    )
+      return "leaves";
+    if (
+      token === "evry" &&
+      /\b(?:insist(?:ed|s)?|demand(?:ed|s)?|requir(?:e|es|ed)|recommend(?:ed|s)?|suggest(?:ed|s)?) that $/u.test(
+        before,
+      ) &&
+      /^\s+\p{L}+\s+(?:should|must|be|receive|have|include|meet)\b/iu.test(
+        after,
+      )
+    )
+      return "every";
+  } else {
+    if (
+      token === "erkläte" &&
+      /^,\s+(?:dass|wie|warum|weshalb|wieso|wann|wo|er|sie|man|es)\b/iu.test(
+        after,
+      )
+    )
+      return "erklärte";
+    if (
+      token === "liße" &&
+      /\b(?:wäre[nst]*|hätte[nst]*|würde[nst]*|könnte[nst]*)\b[^.!?]{0,40}, $/u.test(
+        before,
+      ) &&
+      /^\s+sich\b/u.test(after)
+    )
+      return "ließe";
+    if (
+      token === "leren" &&
+      /\b(?:möchte\p{L}*|will|wollen|kann|können|muss|müssen|soll|sollen|zu)(?: \p{L}+){0,5} (?:schwimmen|tanzen|lesen|schreiben|kochen|spielen|fahren|sprechen|deutsch|englisch|französisch|spanisch) $/u.test(
+        before,
+      )
+    )
+      return "lernen";
+    if (
+      token === "eien" &&
+      /\b(?:habe|hat|haben|hatte|hatten|brauche|braucht|suche|möchte|vereinbare|vereinbaren|bekomme|bekommen)(?: \p{L}+){0,3} $/u.test(
+        before,
+      ) &&
+      /^\s+(?:\p{L}*termin|vertrag|antrag|auftrag|brief|plan|anruf|besuch|platz|tisch|kurs)\b/iu.test(
+        after,
+      )
+    )
+      return "einen";
+    if (
+      token === "gebeen" &&
+      /\b(?:wurde|wurden|werde|werden|wird|habe|hat|hatten|haben|hatte)(?: \p{L}+){0,4} $/u.test(
+        before,
+      ) &&
+      /^,\s+[^.!?]{0,92}\b\p{L}*zu(?:\p{L}+|\s+\p{L}+)\b/u.test(after)
+    )
+      return "gebeten";
+    if (
+      token === "entbhrt" &&
+      /^\s+(?:jeder|jeglicher|der|einer) (?:\p{L}+ ){0,2}(?:Grundlage|Basis|Logik|Berechtigung|Begründung)\b/iu.test(
+        after,
+      )
+    )
+      return "entbehrt";
+  }
+  if (
+    lang === "en" &&
     (token === "evry" || token === "Evry") &&
     /^\s+(?:day|morning|night|evening|year|month|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/iu.test(
       after,
@@ -105,6 +198,94 @@ export function competingSpelling(
 type Frame = readonly [target: string, context: RegExp, validSource?: string];
 const en: Frame[] = [
   [
+    "cooks",
+    /\b(?:he|she|father|mother|son|daughter|grandmother|grandfather|friend|neighbour|neighbor|teacher|aunt|uncle|brother|sister|chef|wife|husband) # (?:rice|pasta|soup|meals?|dinner|lunch|breakfast|fish|chicken|meat|potatoes|vegetables|eggs)\b/u,
+  ],
+  [
+    "always",
+    /\b(?:is|are|seems|was|were|will|can|have|has) # (?:open|closed|ready|late|early|on time|busy|happy|there|here|available|been|had|done|be|go|find|see)\b/u,
+  ],
+  [
+    "There",
+    /^# (?:was|is) (?:a|an) (?:\w+ ){0,2}(?:queue|line|crowd|delay|problem|light|noise|message|shop|stop|meeting|concert|sign) (?:at|in|outside|on|by|near|behind|beside|under|next to) /u,
+    "Three",
+  ],
+  [
+    "brother",
+    /\b(?:his|her|my|our|their|your) (?:younger|youngest|older|oldest|little|elder|eldest|big|twin) #/u,
+    "bother",
+  ],
+  [
+    "stopped",
+    /# (?:to (?:help|ask|talk|rest|buy|get|check|look|pick|listen|take|see|read|eat|drink)|at (?:a|the|our) (?:station|bus|light|gate|door|crossing))\b/u,
+  ],
+  [
+    "whether",
+    /\b(?:know|ask|asked|wonder|wondered|sure|decide|decided|tell|remember|explain|check|determine|uncertain|clear|question is|depends on) # (?:the|it|a|an|we|you|he|she|they|there|this|that|our|my)\b/u,
+    "wether",
+  ],
+  [
+    "aimed",
+    /\b(?:be|been|was|were|are|is) (?:primarily |particularly |mainly )?# at /u,
+    "amed",
+  ],
+  [
+    "after",
+    /# (?:everyone|they|we|she|he|i|you|somebody|everybody|someone) (?:has|have|had|arrived|left|finished|came|went|got)\b/u,
+  ],
+  [
+    "Little",
+    /^# (?:attention|effort|time|evidence|progress|information|money|research|work) (?:has|had|was|is|will|would|can)\b/u,
+  ],
+  [
+    "lends",
+    /# (?:support|weight|credibility|authority|legitimacy|strength|substance|plausibility|credence) to /u,
+  ],
+  [
+    "could",
+    /\b(?:i|you|we|they|he|she|it) # (?:never|nveer) (?:capture|understand|accept|forget|see|find|imagine|have|afford|do|explain|say|know|tell|be|make|underestimate|remember|predict)\b/u,
+    "cold",
+  ],
+  [
+    "never",
+    /\b(?:could|cold|can|would|will|should|must) # (?:capture|understand|accept|forget|see|find|imagine|have|afford|do|explain|say|know|tell|be|make|underestimate|remember|predict)\b/u,
+    "nveer",
+  ],
+  // Only override a dictionary entry when the construction rules it out.
+  [
+    "wears",
+    /\b(?:he|she|father|mother|brother|sister|uncle|aunt|friend|teacher|doctor|nurse|man|woman|child|boy|girl|driver|chef|waiter|neighbour|neighbor|student) # (?:a|an|the|her|his) (?:\w+ ){0,2}(?:coat|hat|jacket|shirt|dress|uniform|watch|suit|scarf|ring|mask|tie|helmet|sweater)\b/u,
+    "wars",
+  ],
+  [
+    "raise",
+    /\b(?:to|can|will|could|should|must|help|helps|helped|we|they) # (?:more |enough |some )?(?:money|funds|awareness|capital|prices|taxes|standards|questions)\b/u,
+    "rise",
+  ],
+  [
+    "children",
+    /\b(?:the|our|your|their|his|her|my|some|many|two|three|all|several|young|other|these|those|small) #/u,
+    "chidren",
+  ],
+  ["those", /^these [^,]*\bthan #$/u, "thse"],
+  ["these", /^those [^,]*\bthan #$/u, "thse"],
+  [
+    "bread",
+    /\b(?:some|fresh|bake|baked|eat|buy|bought|loaf of|slice of|toast|white|brown|wholemeal|sourdough|(?:cheese|butter|milk|soup|eggs) and) #|# (?:and butter|with cheese|for breakfast)\b/u,
+  ],
+  [
+    "heavy",
+    /# (?:rain|traffic|snow|load|box|suitcase|bag|luggage|coat|furniture|boots|rainfall|losses|industry|machinery)\b/u,
+  ],
+  [
+    "irony",
+    /\b(?:the|an unintended|a certain|dramatic|verbal|situational|bitter|obvious|deliberate|subtle|with|without|sense of) #/u,
+  ],
+  [
+    "Scarcely",
+    /^# (?:had|have|has|was|were|did|can|could|any|anyone|anything)\b/u,
+  ],
+  [
     "works",
     /\b(?:he|she|father|brother|sister|mother|aunt|uncle|friend|cousin|neighbour|neighbor|husband|wife|colleague) # (?:in|for|as|at|with|from) /u,
     "woks",
@@ -164,7 +345,7 @@ const en: Frame[] = [
   ],
   [
     "never",
-    /\b(?:have|has|had) # (?:been|seen|heard|known|told|done|eaten|gone|felt|met|forgotten|read|written|visited|tried|thought|spoken|had)\b/u,
+    /\b(?:have|has|had) # (?:been|seen|heard|known|told|done|eaten|gone|felt|met|forgotten|read|written|visited|tried|thought|spoken|stayed|lived|made|worked|travelled|traveled|learned|studied|had)\b/u,
     "nveer",
   ],
   [
@@ -355,6 +536,139 @@ const en: Frame[] = [
   ],
 ];
 const de: Frame[] = [
+  [
+    "warten",
+    /\b(?:frauen|männer|kinder|leute|menschen|reisende|gäste|passagiere|eltern|schüler|fahrgäste|freunde|wir|sie) # (?:vor|an|bei|neben) (?:der|dem) (?:bank|bahnhof|haltestelle|kasse|eingang|schule|kino|theater|tür|geschäft|praxis|bäckerei|ampel)$/u,
+    "waten",
+  ],
+  [
+    "kauft",
+    /\b(?:er|sie|bruder|schwester|vater|mutter|freund|freundin|sohn|tochter|oma|opa|tante|onkel) # (?:frische[mnrs]? |ein(?:e[nmsr]?)? |neue[mnrs]? |sich |gern |oft |immer |jeden |das |die |den )/u,
+  ],
+  [
+    "Unser",
+    /^# (?:lehrer|lerer|nachbar|onkel|vater|bruder|kind|chef|haus|auto|hund|sohn|bus|zug|kurs|zimmer|garten|team|gast) /u,
+  ],
+  [
+    "Lehrer",
+    /\b(?:unser|unesr|mein|sein|ihr|der|die|dem|ein|neuer|euer) # (?:schreibt|zeigt|erklärt|liest|fragt|gibt|macht|unterrichtet|sagt|spricht|hilft|kommt|arbeitet)\b/u,
+  ],
+  [
+    "leider",
+    /\b(?:ist|sind|war|waren|bleibt|bleiben) (?:mir |uns |ihm |ihr |euch |dir )?# (?:zu (?:klein|groß|weit|spät|teuer|lang|kurz|kalt|eng|schwer|warm)|geschlossen|ausverkauft|belegt|kaputt|vorbei)\b/u,
+    "lieder",
+  ],
+  ...[
+    "Montag",
+    "Dienstag",
+    "Mittwoch",
+    "Donnerstag",
+    "Freitag",
+    "Samstag",
+    "Sonntag",
+  ].map((day): Frame => [
+    day,
+    /\b(?:am|ab|auf|bis|vor|nach|seit|letzten|nächsten|jeden|kommenden|diesen|vom|zum|für) #/u,
+  ]),
+  [
+    "Essen",
+    /\b(?:zum|beim|nach dem|vor dem) # (?:eingeladen|einladen|gehen|gegangen|kommen|gekommen|bleiben|getroffen|treffen|helfen|helfe)\b/u,
+  ],
+  [
+    "ankamen",
+    /\b(?:als|sobald|wenn|nachdem) (?:wir|sie|die \p{L}+)(?: \p{L}+){0,4} (?:bahnhof|hotel|flughafen|hause|schule|büro|theater|ziel|dort|hier|endlich|spät) #$/u,
+  ],
+  [
+    "besser",
+    /\b(?:verstehe|verstehen|kenne|spreche|fühle|geht|lese|kann|können|schlafe|arbeiten|arbeite|lerne|schreibe|schmeckt|gefällt|wird|ist|viel|etwas|immer|noch) (?:\p{L}+ ){0,5}#$/u,
+  ],
+  [
+    "zustande",
+    /# (?:gekommen|kommen|kommt|kam|gebracht|bringen|käme|kamen)\b/u,
+  ],
+  [
+    "keiner",
+    /\b(?:sich|mit|bei|von|in|zu|nach|aus|auf|an|unter|wegen|trotz|dank|vor|hinter|neben) # (?:einzigen|einzelnen|anderen|weiteren|bestimmten|sonstigen|dieser) \p{L}+/u,
+    "kiener",
+  ],
+  [
+    "führen",
+    /\bzu (?:\p{L}+ ){0,3}(?:ergebnissen|problemen|schwierigkeiten|missverständnissen|verzögerungen|konflikten|veränderungen|kosten|folgen|schäden|erfolg|verlusten) #/u,
+  ],
+  ["beizumessen", /\b(?:gewicht|bedeutung|wert|beachtung|aufmerksamkeit) #/u],
+  [
+    "Tragweite",
+    /\b(?:die|der|deren|seine|ihre|volle|ganze|politische|tatsächliche) # (?:der|des|dieser|seiner|ihrer|eines|einer|von|für)\b/u,
+  ],
+  ["Spannung", /\b(?:der|die|eine|unter|große|innere|gewisse) # zwischen /u],
+  [
+    "Angedeuteten",
+    /\b(?:dem|des|vom|im|zum) (?:nur |bloß |lediglich |zuvor )?#/u,
+  ],
+  [
+    "Allen",
+    /^# (?:\p{L}+ ){0,2}(?:bedenken|einwänden|schwierigkeiten|erwartungen|warnungen|prognosen|hindernissen|problemen|widerständen|zweifeln) zum trotz\b/u,
+  ],
+  [
+    "hielt",
+    /\b(?:zum trotz|dennoch|trotzdem|deshalb|daran|dabei) # (?:er|sie|es|man|der|die|das) .*\bfest$/u,
+  ],
+  [
+    "Meine",
+    /^# (?:tochter|mutter|tante|freundin|frau|schwester|eltern|kinder|kollegin|oma|nachbarin|familie) (?:möchte|möchten|hat|haben|ist|sind|war|waren|will|wollen|lernt|kommt|wohnt|arbeitet|geht|gehen|spielt)\b/u,
+    "Mene",
+  ],
+  [
+    "Trotz",
+    /^# (?:der|des|dieser|aller|eines|einer|seiner|ihrer|unserer|vieler|großer|starker) /u,
+  ],
+  [
+    "Obwohl",
+    /^# (?:er|sie|es|wir|der|die|das|ich|du|ihr|man|ein|eine|seine|ihre|unser|meine) /u,
+  ],
+  [
+    "Angesichts",
+    /^# (?:der|des|dieser|aller|eines|einer|seiner|ihrer|unserer|vieler|solcher) /u,
+  ],
+  [
+    "Unter",
+    /^# (?:der|dem|den|dieser|anderem|anderen|allen|keinen|solchen|bestimmten|diesen|schwierigen|günstigen|normalen|welchen) /u,
+  ],
+  [
+    "Heute",
+    /^# (?:sind|wollen|möchten|gehen|hast|können|kommen|fahren|arbeiten|bleiben|müssen|haben|werden|lernen|besuchen|sitzen|spielen|öffnen) (?:wir|sie|ihr|du)\b/u,
+  ],
+  [
+    "steht",
+    /\b(?:die|der|das|mein|meine|unser|unsere|ein|eine|sein|seine|ihr|ihre) (?:\p{L}+ )?(?:lampe|tisch|sofa|stuhl|flasche|tasse|glas|bett|regal|schrank|auto|fahrrad|koffer|tasche|uhr|computer|monitor|fernseher|pflanze|vase|schreibtisch) # (?:auf|an|am|neben|im|in|vor|hinter|zwischen|unter|dort|hier)\b/u,
+    "seht",
+  ],
+  [
+    "heute",
+    /\b(?:ist|sind|war|wird|bleibt|werden) # (?:sehr |noch |ziemlich |besonders |etwas )?(?:warm|kalt|kühl|heiß|schön|sonnig|windig|schlecht|gut|wichtig|offen|geschlossen|müde|krank|frei|da)\b/u,
+  ],
+  [
+    "näher",
+    /# (?:am|an|bei|bei der|zum|zur) (?:\p{L}+ ){0,4}(?:wohn\p{L}*|lieg\p{L}*|steh\p{L}*|komm\p{L}*|ist|sind|bin|war|wäre|heran|dran)\b/u,
+  ],
+  [
+    "gerne",
+    /\b(?:würde|würden|würdest|würdet|hätte|hättest|hätten|möchte|möchten|wollte|will) (?:ich |er |sie |wir |du |ihr )?# (?:\p{L}+ ){0,5}\p{L}+(?:en|ern|eln)($| )/u,
+    "gene",
+  ],
+  [
+    "Frist",
+    /\b(?:der|einer|dieser|die|eine|diese) (?:kurzen?|knappen?|langen?|gesetzlichen?|vereinbarten?|gesetzten?|vorgesehenen?|abgelaufenen?) #/u,
+    "First",
+  ],
+  [
+    "näherer",
+    /\b(?:bei|nach|unter) # (?:betrachtung|analyse|prüfung|untersuchung|befassung|erörterung)\b/u,
+  ],
+  [
+    "mahnt",
+    /# (?:uns |ihn |sie |ihm |alle )?(?:zur? |zum )(?:vorsicht|ruhe|eile|geduld|besonnenheit|zurückhaltung|umsicht|mäßigung|handeln|frieden)\b/u,
+  ],
   ...[
     "Schultaschen",
     "Schultasche",
@@ -426,6 +740,7 @@ const de: Frame[] = [
     /^# (?:die|der|das|den|sich|eine|einen|ein|seine|ihre|meine|unsere|weitere|neue) .*(?:zu\p{L}{4,}|zu \p{L}+en)$/u,
   ],
   ...[
+    "weiterzubilden",
     "nachzureichen",
     "einzureichen",
     "festzulegen",

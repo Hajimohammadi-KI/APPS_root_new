@@ -5,7 +5,7 @@ import type { Lexicon, WritingLanguage } from "./local-writing-model";
 // never mappings from a learner's answer to an exercise solution.
 const supplementary = {
   en: "acquiescence consensus acquiescent conscientious confidentiality accountability eligibility independently disproportionately comprehensibility transparency transparently simultaneously counterintuitive counterproductive disambiguation interoperability misunderstanding misrepresentation unsurprising surprisingly unsubstantiated indisputably implementation ramifications reconciliation evidence infrastructure feasibility foreseeable indispensable entrepreneur entrepreneurial bureaucracy sustainability unambiguously irreconcilable inadvertent comparatively unnecessarily sophistication unequivocally accommodation accommodations acknowledgement enrolment fulfilment judgement travelling labelled modelling cancelled colour colourless centre licence favour behaviour labour honour favourite neighbour organisation programme theatre tyre analyse apologise recognise realise specialise emphasise prioritise summarise minimise standardise defence practise travelled skilful jewellery marvellous marvelled",
-  de: "Paradox Grenzwert Grenzwertes tragfähig Abschlussprüfung Ausbildungsplatz Aufenthaltsgenehmigung Aufenthaltstitel Arbeitsvertrag Arbeitgeberin Arbeitsbescheinigung Arbeitsunfähigkeitsbescheinigung Anmeldeformular Anmeldebestätigung Antragstellung Ausländerbehörde Autobus Beratungsstelle Bestätigungsschreiben Bewerbungsgespräch Bewerbungsunterlagen Datenschutz Datensicherheit Durchführbarkeit Einbürgerung Einkommensnachweis Einwohnermeldeamt Eindeutigkeit Erreichbarkeit Vielschichtigkeit Ausweglosigkeit Alternativlosigkeit Beständigkeit Chancengleichheit Fehleinschätzung Fristverlängerung Gebührenbescheid Gleichberechtigung Gleichbehandlung Glaubwürdigkeit Grundvoraussetzung Haftpflichtversicherung Handlungsspielraum Handlungsmöglichkeiten Haushaltsführung Krankenversicherung Krankenkasse Lebenslauf Meinungsfreiheit Mehrdeutigkeit Meldebescheinigung Mietvertrag Mietwohnung Missverständnis Missverständnisse Nachvollziehbarkeit Nebenkosten Nebenkostenabrechnung Neuorientierung Oberflächlichkeit Öffentlichkeitsarbeit Rechtfertigung Rechtmäßigkeit Reisekostenabrechnung Reisepass Rückerstattung Rückmeldung Sachverständige Sorgfaltspflicht Sprachkenntnisse Sprachprüfung Stellungnahme Steuererklärung Straßenverkehr Terminkalender Terminvereinbarung Überzeugungskraft Übergangsfrist Umsetzbarkeit Unabhängigkeit Unantastbarkeit Unbedenklichkeit Unentbehrlichkeit Ungewissheit Unmittelbarkeit Unverhältnismäßigkeit Unvereinbarkeit Unvoreingenommenheit Unterstellung Verallgemeinerung Mietspiegel Wohnungssuche Wohnungsbesichtigung Rücksprache Projektleitung Projektleiter Abteilungsleiter Sachbearbeiter Mitarbeiter Entwickler Teilnehmer Bewerber Patient unbeabsichtigt gemeldet Attributstellung Verantwortungsbewusstsein Bewusstsein Selbstbewusstsein Verkehrsmittel Verlässlichkeit Verhältnismäßigkeit Vertragsfreiheit Vertragsbedingungen Voraussetzung Voraussetzungen Vorsorgeuntersuchung Widersprüchlichkeit Wirkungslosigkeit Wirkungsweise Wirtschaftlichkeit Wissenschaftlichkeit Zahlungsaufforderung Zeitverschiebung Zuverlässigkeit Zusammengehörigkeit Zuständigkeit Zugänglichkeit Übereinstimmung Überzeugungsarbeit",
+  de: "Plausibilität Plausibilitätsprüfung einbeziehen einbezieht einbezogen Paradox Grenzwert Grenzwertes tragfähig Abschlussprüfung Ausbildungsplatz Aufenthaltsgenehmigung Aufenthaltstitel Arbeitsvertrag Arbeitgeberin Arbeitsbescheinigung Arbeitsunfähigkeitsbescheinigung Anmeldeformular Anmeldebestätigung Antragstellung Ausländerbehörde Autobus Beratungsstelle Bestätigungsschreiben Bewerbungsgespräch Bewerbungsunterlagen Datenschutz Datensicherheit Durchführbarkeit Einbürgerung Einkommensnachweis Einwohnermeldeamt Eindeutigkeit Erreichbarkeit Vielschichtigkeit Ausweglosigkeit Alternativlosigkeit Beständigkeit Chancengleichheit Fehleinschätzung Fristverlängerung Gebührenbescheid Gleichberechtigung Gleichbehandlung Glaubwürdigkeit Grundvoraussetzung Haftpflichtversicherung Handlungsspielraum Handlungsmöglichkeiten Haushaltsführung Krankenversicherung Krankenkasse Lebenslauf Meinungsfreiheit Mehrdeutigkeit Meldebescheinigung Mietvertrag Mietwohnung Missverständnis Missverständnisse Nachvollziehbarkeit Nebenkosten Nebenkostenabrechnung Neuorientierung Oberflächlichkeit Öffentlichkeitsarbeit Rechtfertigung Rechtmäßigkeit Reisekostenabrechnung Reisepass Rückerstattung Rückmeldung Sachverständige Sorgfaltspflicht Sprachkenntnisse Sprachprüfung Stellungnahme Steuererklärung Straßenverkehr Terminkalender Terminvereinbarung Überzeugungskraft Übergangsfrist Umsetzbarkeit Unabhängigkeit Unantastbarkeit Unbedenklichkeit Unentbehrlichkeit Ungewissheit Unmittelbarkeit Unverhältnismäßigkeit Unvereinbarkeit Unvoreingenommenheit Unterstellung Verallgemeinerung Mietspiegel Wohnungssuche Wohnungsbesichtigung Rücksprache Projektleitung Projektleiter Abteilungsleiter Sachbearbeiter Mitarbeiter Entwickler Teilnehmer Bewerber Patient unbeabsichtigt gemeldet Attributstellung Verantwortungsbewusstsein Bewusstsein Selbstbewusstsein Verkehrsmittel Verlässlichkeit Verhältnismäßigkeit Vertragsfreiheit Vertragsbedingungen Voraussetzung Voraussetzungen Vorsorgeuntersuchung Widersprüchlichkeit Wirkungslosigkeit Wirkungsweise Wirtschaftlichkeit Wissenschaftlichkeit Zahlungsaufforderung Zeitverschiebung Zuverlässigkeit Zusammengehörigkeit Zuständigkeit Zugänglichkeit Übereinstimmung Überzeugungsarbeit",
 };
 function forms(text: string) {
   return new Map(text.split(" ").map((form) => [form.toLowerCase(), form]));
@@ -296,64 +296,154 @@ export function spellingContrast(w: string, y: string, index: number) {
   );
 }
 
-// A second adjacent swap or a short transposition across one or two
-// intervening letters. Only try this after the single-edit search abstains.
-// Rare words can miss the frequency threshold for an isolated edit. In
-// a multi-error draft, accept a unique internal swap, never a new ending.
-// Leave names, negative prefixes, possible compounds and inflections alone.
-export function internalSwap(
+// A key two places early/late rotates three letters. For short words
+// require a plural determiner, a plural predicate and one common noun.
+export function pluralRotation(
+  lex: Lexicon,
+  w: string,
+  left: string,
+  right: string,
+) {
+  if (
+    !/^(?:these|those|several|many|both)$/u.test(left) ||
+    !/^(?:are|were|have|look|cost|need|belong)$/u.test(right) ||
+    !/^[a-z]{4,7}s$/u.test(w) ||
+    keepSpelling(lex, "en", w) ||
+    plausibleForm(lex, "en", w, false)
+  )
+    return;
+  const found = new Set<string>();
+  for (let i = 1; i <= w.length - 4; i++) {
+    const block = w.slice(i, i + 3);
+    for (const n of [1, 2]) {
+      const key =
+        w.slice(0, i) + block.slice(n) + block.slice(0, n) + w.slice(i + 3);
+      if (
+        lex.frequency(lex.id(key)) >= 6 &&
+        candidateForm(lex, "en", key) === key &&
+        lex.id(key.slice(0, -1)) >= 0
+      )
+        found.add(key);
+    }
+  }
+  return found.size === 1 ? [...found][0] : undefined;
+}
+
+// Use this second pass only in a draft with an independent spelling repair.
+// Keep both ends of a word intact and abstain if a different short edit also
+// leads to a dictionary form. Context can support a rare word, not a name.
+export function internalRepair(
   lex: Lexicon,
   lang: WritingLanguage,
   token: string,
   before: string,
+  after: string,
 ) {
   const w = token.toLowerCase(),
     capital = w !== token;
   if (
-    w.length < 9 ||
+    w.length < 4 ||
     !/^\p{Lu}?\p{Ll}+$/u.test(token) ||
-    (capital &&
-      (lang === "en" ||
-        !/(?:^|\s)(?:über|die|der|das|den|mit|eine[nmrs]?|dem|des|viele|alle|mehrere|einige|bei|für|unsere|ihre|von) $/u.test(
-          before,
-        ))) ||
     /^(?:nicht|kein|never|non|un|anti|without)/u.test(w) ||
     keepSpelling(lex, lang, w) ||
-    plausibleForm(lex, lang, w, capital) ||
-    (capital && possibleCompound(lex, w)) ||
-    !lex.unseenWindows(w).length
+    plausibleForm(lex, lang, w, capital)
   )
     return;
-  const targets = new Set<string>();
-  for (let i = 1; i < w.length - 2; i++) {
-    if (w[i] === w[i + 1]) continue;
-    const swapped = w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2);
-    const form = candidateForm(lex, lang, swapped);
+  const left = before.match(/(\p{L}+)\s+$/u)?.[1] ?? "";
+  const right = after.match(/^\s+(\p{L}+)/u)?.[1]?.toLowerCase() ?? "";
+  if (
+    capital &&
+    (lang === "en" ||
+      !/^(?:über|an|die|der|das|den|mit|eine[nmrs]?|dem|des|viele|alle|sämtliche|einzelne|mehrere|einige|bei|für|unsere|ihre|von)$/u.test(
+        left,
+      ) ||
+      possibleCompound(lex, w))
+  )
+    return;
+
+  const candidates = new Set<string>();
+  const unusual = lex.unseenWindows(w).length > 0;
+  let supported = false;
+  function consider(key: string, kind: "swap" | "repeat" | "missing") {
+    const form = candidateForm(lex, lang, key);
     if (
       !form ||
-      lex.frequency(lex.id(swapped)) < 4 ||
-      /^(?:nicht|kein|never|non|un|anti|without)/u.test(swapped)
+      /^(?:(?:no|not|nor|none)$|never|kein|nicht|non|un|anti|without)/u.test(
+        key,
+      )
+    )
+      return;
+    const id = lex.id(key);
+    // Title case in the corpus can come from headings or from an adjective
+    // used as a noun. Project only productive forms to the typed case.
+    let target = form;
+    if (capital !== (form !== key)) {
+      if (
+        lang === "en" &&
+        !capital &&
+        /(?:ment|ments|tion|tions|ness)$/u.test(key)
+      )
+        target = key;
+      else if (
+        lang === "de" &&
+        capital &&
+        /(?:igte|igten|ierende|ierenden|stellte|stellten)$/u.test(key)
+      )
+        target = token[0] + key.slice(1);
+      else return;
+    }
+    candidates.add(target);
+    const freq = lex.frequency(id);
+    const pair = Math.max(
+      lex.association(lex.id(left), id),
+      lex.association(id, lex.id(right)),
+    );
+    if (kind === "swap") {
+      supported ||= w.length >= 9 && unusual && freq >= 4;
+    } else if (kind === "repeat") {
+      supported ||=
+        (key.length >= 5 && freq >= 7) ||
+        (key.length >= 7 && freq >= 3) ||
+        (key.length >= 9 && reviewed[lang].has(key));
+    } else {
+      // A short fragment may stand for several function words. Require
+      // a strong adjacent word pair or a longer, identifiable stem.
+      supported ||=
+        (freq >= 7 && pair >= 5) ||
+        (w.length >= 6 && freq >= 7) ||
+        (w.length >= 8 && freq >= 4) ||
+        (w.length >= 10 && (freq >= 2 || reviewed[lang].has(key))) ||
+        (capital &&
+          w.length >= 6 &&
+          freq >= 2 &&
+          (unusual || /^(?:dem|des)$/u.test(left)));
+    }
+  }
+  const alphabet =
+    lang === "en"
+      ? "abcdefghijklmnopqrstuvwxyz"
+      : "abcdefghijklmnopqrstuvwxyzäöüß";
+  for (let i = 1; i < w.length - 1; i++) {
+    const prefix = w.slice(0, i),
+      suffix = w.slice(i);
+    if (i < w.length - 2 && w[i] !== w[i + 1])
+      consider(prefix + w[i + 1] + w[i] + suffix.slice(2), "swap");
+    if (w[i - 1] === w[i]) consider(prefix + suffix.slice(1), "repeat");
+    // Inserting an e or n at the end can change agreement, case or tense.
+    if (
+      lang === "de" &&
+      i === w.length - 2 &&
+      /(?:en|te|es|em|er|st)$/u.test(suffix)
     )
       continue;
-    if (capital === (form !== swapped)) targets.add(form);
-    // Corpus casing may come from a title (Amendment) or an adjective
-    // (beschäftigte). Only project productive forms back to the typed case.
-    else if (
-      lang === "en" &&
-      !capital &&
-      /(?:ment|ments|tion|tions|ness)$/u.test(swapped)
-    )
-      targets.add(swapped);
-    else if (
-      lang === "de" &&
-      capital &&
-      /(?:igte|igten|ierende|ierenden|stellte|stellten)$/u.test(swapped)
-    )
-      targets.add(token[0] + swapped.slice(1));
+    for (const c of alphabet) consider(prefix + c + suffix, "missing");
+    if (candidates.size > 1) return;
   }
-  return targets.size === 1 ? [...targets][0] : undefined;
+  return supported && candidates.size === 1 ? [...candidates][0] : undefined;
 }
 
+// A second adjacent swap or a short transposition across one or two
+// intervening letters. Only try this after the single-edit search abstains.
 export function widerSwap(
   lex: Lexicon,
   lang: WritingLanguage,

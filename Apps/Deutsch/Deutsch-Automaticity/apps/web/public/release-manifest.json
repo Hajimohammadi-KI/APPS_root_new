@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-17T15:51:07.671Z",
-  "version": "20.9.39",
-  "webRelease": "2026.12.17.8",
+  "publishedAt": "2026-12-17T20:22:03.605Z",
+  "version": "20.9.40",
+  "webRelease": "2026.12.17.9",
   "changes": [
-    "Mehrere Schreibfehler im Zusammenhang prüfen und vollständige Sätze für unterschiedliche Lesarten vergleichen.",
-    "Dein ursprünglicher Text und deine Bewertung bleiben erhalten."
+    "Fehlende oder doppelte Buchstaben in mehreren Wörtern erkennen und ähnliche Wörter im Satz vergleichen.",
+    "Zeitform und Bedeutung bei mehrdeutigen Schreibweisen prüfen. Dein Text und deine Bewertung bleiben unverändert."
   ]
 }

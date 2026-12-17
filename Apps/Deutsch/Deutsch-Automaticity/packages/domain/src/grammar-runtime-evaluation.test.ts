@@ -216,6 +216,11 @@ describe("active Grammar-Labor answer handler", () => {
       "قطار پنج دقیقه دیرتر می‌رسد.",
       "Der Zug kommt fünf Minuten später.",
     ],
+    [
+      "Die These gewinnt an Überzeugungskraft, soabld man die Gegenbeispiele in die Betrachtuung einbezieht.",
+      "لطفاً املا را بررسی کن.",
+      "Die These gewinnt an Überzeugungskraft, sobald man die Gegenbeispiele in die Betrachtung einbezieht.",
+    ],
     ["Prufung", "امتحان", "Prüfung"],
     ["Fruend", "دوست", "Freund"],
     ["Er trinkt morgens tee.", "منظور دلخواه", "Er trinkt morgens Tee."],
@@ -261,6 +266,8 @@ describe("active Grammar-Labor answer handler", () => {
     },
   );
   it.each([
+    "These arguments are not very convincing.",
+    "Die These gewinnt with the revised evidence.",
     "Hotel Taxi Radio Berlin.",
     "Berlin",
     "Lösung",

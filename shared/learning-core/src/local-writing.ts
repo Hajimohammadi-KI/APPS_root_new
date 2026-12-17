@@ -21,7 +21,8 @@ import {
   compound,
   possibleCompound,
   widerSwap,
-  internalSwap,
+  internalRepair,
+  pluralRotation,
 } from "./spelling-vocabulary";
 import {
   checkWordSense,
@@ -249,7 +250,11 @@ function spell(
         /^(?:nevre|nveer|neevr|enver)$/u.test(w)))
   )
     return null;
-  const contextual = competingSpelling(lang, token, context, following);
+  const contextual =
+    competingSpelling(lang, token, context, following) ??
+    (lang === "en" && !capital
+      ? pluralRotation(lex, w, left, right)
+      : undefined);
   if (contextual) return { replacement: contextual, kind: "spelling" };
   const sense = checkWordSense(
     lang,
@@ -996,8 +1001,8 @@ export function predictLocalEdits(
     if (!change) {
       if (suffix || grammarCount || stem.length < 4 || stem.length > 26)
         continue;
-      // The next token may itself be corrupt. Only retry unknown tokens
-      // between two spelling edits, and only for an adjacent swap.
+      // Keep unresolved spans until the neighbouring spelling edits are known.
+      // A retry of the full ranker still needs two adjacent spelling repairs.
       const retry =
         previousFixed &&
         /^\p{L}+$/u.test(right) &&
@@ -1006,7 +1011,7 @@ export function predictLocalEdits(
         retry ||
         hasSpellingFrame(lang, stem) ||
         hasContrast(lang, stem) ||
-        (stem.length >= 9 && !keepSpelling(lex, lang, stem.toLowerCase()))
+        !keepSpelling(lex, lang, stem.toLowerCase())
       ) {
         pending.push({
           at: out.length + start - cursor,
@@ -1084,7 +1089,9 @@ export function predictLocalEdits(
       );
       let word =
         match?.word ??
-        (hadEdits ? internalSwap(lex, lang, original, before) : undefined);
+        (hadEdits
+          ? internalRepair(lex, lang, original, before, after)
+          : undefined);
       const next = retryWith && after.match(/^\s+(\p{L}+)/u)?.[1];
       if (!word && retryWith && next && adjacentSwap(retryWith, next)) {
         const left = before.trimEnd().match(/\p{L}+$/u)?.[0] ?? "";

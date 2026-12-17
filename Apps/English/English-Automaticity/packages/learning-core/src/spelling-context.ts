@@ -182,10 +182,15 @@ export function checkWordSense(
     )
   )
     return "ready";
-  // A swap preserves every letter of the negation. Never create it by
-  // inserting a missing letter or substituting a positive determiner.
+  // A transposition or a repeated key retains every letter of the negation.
+  // Never introduce a negative word by adding a missing letter.
   if (lang === "de" && (before.trim() || /^\s+\p{L}/u.test(after))) {
-    if (token === "nihct" || token === "nciht" || token === "nicth")
+    if (
+      token === "nihct" ||
+      token === "nciht" ||
+      token === "nicth" ||
+      /^(?:niicht|niccht|nichht)$/u.test(token)
+    )
       return "nicht";
     if (
       (token === "Nihct" || token === "Nciht" || token === "Nicth") &&
@@ -822,7 +827,7 @@ const contrasts: Record<WritingLanguage, readonly (readonly Reading[])[]> = {
         "آشپزخانه",
         "kitchen",
         "Raum zum Kochen",
-        /\bräumen (?:wir |sie )?die # auf$|\b(?:die|unsere|meine|ihre|seine) # (?:aufgeräumt|sauber gemacht|gewischt|geputzt|gereinigt|renoviert|gestrichen|eingerichtet|aufzuräumen|aufgeräumt haben)\b|\b(?:eine|zur|in der|aus der|in die|unsere neue|meine neue) #|# (?:hat|ist|wird|befindet sich|renovieren|putzen)\b/u,
+        /\bräumen (?:wir |sie )?die # auf$|\b(?:die|unsere|meine|ihre|seine) # (?:(?:(?:selbst|selber|neu|komplett|frisch|morgen|heute|noch|wieder) ){0,3}(?:zu )?(?:streichen|renovieren|putzen|reinigen|tapezieren|fliesen|modernisieren)|aufgeräumt|sauber gemacht|gewischt|geputzt|gereinigt|renoviert|gestrichen|eingerichtet|aufzuräumen|aufgeräumt haben)\b|\b(?:eine|zur|in der|aus der|in die|unsere neue|meine neue) #|# (?:hat|ist|wird|befindet sich|renovieren|putzen)\b/u,
       ],
       [
         "Kühe",
@@ -1011,14 +1016,14 @@ const contrasts: Record<WritingLanguage, readonly (readonly Reading[])[]> = {
         "امروز",
         "today",
         "an diesem Tag",
-        /^# (?:ist|bin|war|habe|hat|werde|kann|muss|will|morgen|abend|mittag|nacht)\b/u,
+        /^# (?:(?:ist|bin|war|habe|hat|werde|kann|muss|will|morgen|abend|mittag|nacht)\b|(?:esse|isst|essen|esst|kochen|kocht|koche|backe|backen|bestellen|trinken|trinkt|trinke) (?:wir|ich|sie|du|er|ihr) (?:(?:zusammen|wieder|nur|eine?|frische[snr]?|zum (?:mittagessen|abendessen|frühstück)) ){0,2}(?:kartoffeln|nudeln|reis|fisch|brot|käse|spaghetti|pizza|suppe|salat|fleisch|obst|gemüse|kuchen|eis|kaffee|tee|milch|wasser|saft|brötchen|pfannkuchen)\b)/u,
       ],
       [
         "Hüte",
         "کلاه‌ها",
         "hats",
         "Kopfbedeckungen",
-        /(?:zwei|drei|schöne|diese|bunte|meine) #|# (?:sind|liegen|passen)\b/u,
+        /(?:zwei|drei|schöne|diese|bunte|die bunten|die neuen|die schwarzen|meine) #|# (?:sind|liegen|passen)\b/u,
       ],
     ],
     [
@@ -1853,6 +1858,33 @@ export function spellingInContext(
       [
         ["keinen", "هیچ یا نداشتن", "no, not any", "Verneinung"],
         ["einen", "یک", "one, a", "unbestimmter Artikel"],
+      ],
+      support,
+    );
+  }
+  // A missing vowel can change the tense or introduce a hypothetical.
+  // Never infer that distinction just from the word that follows the modal.
+  if (lang === "de" && token === "msste") {
+    const plan = normalizePlan(intent).replace(/[.!؟]$/u, "");
+    if (/^(?:مجبور بود|مجبور شدم|ناچار بود|الزام در گذشته)$/u.test(plan))
+      return "musste";
+    if (/^(?:در حالت فرضی|اگر لازم بود|الزام فرضی)$/u.test(plan))
+      return "müsste";
+    return choice(
+      token,
+      [
+        [
+          "musste",
+          "در گذشته لازم بود",
+          "had to in the past",
+          "tatsächliche Pflicht in der Vergangenheit",
+        ],
+        [
+          "müsste",
+          "در حالت فرضی لازم می‌بود یا انتظار می‌رود",
+          "would have to or should",
+          "Annahme oder hypothetische Pflicht",
+        ],
       ],
       support,
     );

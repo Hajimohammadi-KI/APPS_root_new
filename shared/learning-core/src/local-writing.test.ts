@@ -1251,3 +1251,263 @@ test("W29 check punctuation and second nouns even in a short standalone fragment
   expect(check("de", "Hallo, ich bin da.").correction).toBeNull();
   expect(check("de", "Tisch, Stuhl.").correction).toBeNull();
 });
+
+test("W29 revise only constrained parts of messages, preserving names and hours", () => {
+  for (const [lang, draft, expected] of [
+    ["de", "MIT dem zug, nach …", "mit dem Zug, nach …"],
+    [
+      "de",
+      "gestern habe ich lange gearbeitet, jist jetzt 9 Uhr",
+      "Gestern habe ich lange gearbeitet. Es ist jetzt 9 Uhr.",
+    ],
+    [
+      "de",
+      "Sehr geehrte Frau.Prof.dr.Stein,\nherzlich vielen Dank für die Antwort.",
+      "Sehr geehrte Frau Prof. Dr. Stein,\nvielen Dank für die Antwort.",
+    ],
+    [
+      "de",
+      "Deshalb ist einen online Termin mir besser.",
+      "Deshalb ist ein Online-Termin für mich besser.",
+    ],
+    [
+      "de",
+      "Ein altes Buch liege ich in die Tasche.",
+      "Ein altes Buch lege ich in die Tasche.",
+    ],
+    [
+      "en",
+      "We would appreciate if you could reply today.",
+      "We would appreciate it if you could reply today.",
+    ],
+  ] as const) {
+    const r = check(lang, draft);
+    expect(r.correction, draft).toBe(expected);
+    expect(r.response).toBe(draft);
+    expect(r.verdict).toBe("not_assessed");
+    expect(check(lang, expected).correction, expected).toBeNull();
+  }
+});
+test("W29 separate optional wording from errors, isolate examples and leave the grade alone", () => {
+  for (const [lang, draft, fragment] of [
+    ["de", "Er sitzt auf dem Tisch.", "Stuhl"],
+    ["de", "Sie geht in die Bibliothek.", "Zimmer"],
+    ["de", "Ein frisches Brot.", "das frische Brot"],
+    ["de", "Wir lernen in dem Haus.", "im Haus"],
+    ["de", "Ich lege nicht das Buch auf den Tisch.", "nicht"],
+    [
+      "de",
+      "Wir können nicht das neue Buch finden.",
+      "das neue Buch nicht finden",
+    ],
+    ["de", "Heute bis 16 Uhr oder morgen bis 8 Uhr.", "16 Uhr"],
+    [
+      "de",
+      "Ich wäre dankbar, wenn Sie mir die Unterlagen schicken.",
+      "könnten",
+    ],
+    ["de", "Ich schneide mit dem scharfen Messer.", "einem scharfen Messer"],
+    ["de", "Wir werden die Praxis der Ärztin anrufen.", "Arztpraxis"],
+    ["de", "Mein Dokument ist angehängt.", "im Anhang"],
+    ["en", "She is sitting on a table.", "chair"],
+    ["en", "We went to the library.", "room"],
+    ["en", "I would be grateful if you send me the files.", "could"],
+    ["en", "A new notebook.", "the new notebook"],
+  ] as const) {
+    const r = check(lang, draft),
+      out = renderCorrectionFeedback(r);
+    expect(r.usageNote?.example, draft).toContain(fragment);
+    expect(r.correction, draft).toBeNull();
+    expect(r.verdict).toBe("not_assessed");
+    expect(r.points).toHaveLength(0);
+    expect(out).toContain("data-usage-note");
+    expect(out).toContain('lang="' + lang + '" dir="ltr"');
+    expect(out).not.toContain("correction-sentence");
+    expect(out).not.toContain("تحلیل خطاها");
+  }
+});
+test("W29 offer one next step when a fragment or transcription is ambiguous", () => {
+  for (const [draft, word] of [
+    ["Setze mich jetzt.", "Ich setze mich"],
+    ["eines großes", "großen"],
+    ["kein Buch oder keines Buch", "keines Buches"],
+    ["die Klinge ein großes Messer", "eines großen Messers"],
+    ["امروز die Farbe ein alten ein alten Buch", "eines alten Buches"],
+    ["Ich habe gestern im باشگاه eine Analyse gemacht.", "Fitnessstudio"],
+    [
+      "Deshalb werde ich die Praxis die Arztpraxis anrufen, ob sie Zeit haben.",
+      "um zu fragen",
+    ],
+    ["Welche Artikel von Namen sind das?", "Nomen"],
+    ["Deshalb kann ich nicht deshalb esse ich nicht das Brot.", "kann"],
+    ["Deshalb bilde ich heute die Arztpraxis anrufen.", "werde"],
+    [
+      "Ich möchte meine Aufgabe weiter machen oder abschließen.",
+      "weitermachen",
+    ],
+    ["Zur oder auf der Toilette, which one is correct?", "auf die Toilette"],
+  ] as const) {
+    const r = check("de", draft);
+    expect(r.usageNote?.example, draft).toContain(word);
+    expect(r.correction, draft).toBeNull();
+    expect(r.points).toHaveLength(0);
+    expect(r.verdict).toBe("not_assessed");
+  }
+});
+test("W29 retain independent grammar edits alongside an optional note", () => {
+  for (const [draft, fix, note] of [
+    ["Ich Lerne in dem Büro.", "Ich lerne in dem Büro.", "im Büro"],
+    ["Du sitzt dich auf den Tisch.", "Du setzt dich auf den Tisch.", "Stuhl"],
+    [
+      "Ich kann nicht die großes Buch finden.",
+      "Ich kann nicht das große Buch finden.",
+      "das große Buch nicht finden",
+    ],
+    [
+      "Um zu fragen, ob sie morgen einen Frei Termin haben?",
+      "Um zu fragen, ob sie morgen einen freien Termin haben?",
+      "um zu fragen, ob sie morgen einen freien Termin haben.",
+    ],
+    ["Stuhl, tisch.", "Stuhl, Tisch.", "der Stuhl"],
+  ] as const) {
+    const r = check("de", draft);
+    expect(r.correction, draft).toBe(fix);
+    expect(r.usageNote?.example, draft).toContain(note);
+    expect(renderCorrectionFeedback(r)).toContain("data-usage-note");
+  }
+});
+test("W29 guidance excludes closed work, quotes, contrasts, unrelated input and explicit meaning conflicts", () => {
+  const base = {
+    language: "de",
+    response: "Ich sitze auf dem Tisch.",
+    verdict: "not_assessed",
+    openWriting: true,
+  } as const;
+  for (const x of [
+    { openWriting: false },
+    { verdict: "pass" },
+    { verdict: "needs_repair" },
+    { correction: "Vorgabe." },
+    { source: "human" },
+    { source: "ai" },
+    { points: [] },
+    { comparison: [] },
+    { intendedMeaningFa: "روی صندلی نشسته‌ام." },
+  ] as const)
+    expect(
+      buildCorrectionFeedback({ ...base, ...x }).usageNote,
+    ).toBeUndefined();
+  for (const s of [
+    "Ich schneide nicht das Brot, sondern das Gemüse.",
+    "Eine Antwort auf dem Tisch.",
+    "Ich lege das Heft auf dem Tisch ab.",
+    "Der Griff der Messer ist schwarz.",
+    "Ich bin auf der Toilette.",
+    "Die Analyse im Labor ist fertig.",
+    "Ich lerne in dem Haus, das mir gehört.",
+    "„Ich sitze auf dem Tisch.“",
+    "Ich sitze auf dem Tisch. https://example.org",
+    "Ich sitze auf dem Tisch. <b>",
+    "Ich sitze auf dem Tisch. من",
+    "Heute bis 52 Uhr oder morgen bis 10 Uhr.",
+    "Ich denke an die Zeit, in der wir zusammen waren.",
+  ]) {
+    const r = check("de", s);
+    expect(r.usageNote, s).toBeUndefined();
+    expect(r.correction, s).toBeNull();
+  }
+  for (const s of [
+    "I appreciate your message.",
+    "We would appreciate it if you could call.",
+    "The book is on the table.",
+    "I like the table in my room.",
+  ]) {
+    const r = check("en", s);
+    expect(r.usageNote, s).toBeUndefined();
+    expect(r.correction, s).toBeNull();
+  }
+});
+
+test("W29 distinguish German initials, case, ellipses and formal wording", () => {
+  for (const draft of [
+    "Ich will meine Übung weiter machen oder beenden.",
+    "Sie möchte ihre Arbeit weiter machen oder erledigen.",
+  ]) {
+    expect(check("de", draft).usageNote?.example).toContain("weitermachen");
+  }
+  for (const s of [
+    "Deswegen werde ich den Zahnarzt anrufen.",
+    "Wir lernen in dem Haus, das dort steht.",
+    "Sie ist auf dem Tisch gestanden.",
+    "Ein altes Heft liege ich in die Tasche ab.",
+    "Wir haben die Ärztin angerufen.",
+    "Erst ab 13 Uhr ist die Praxis besetzt.",
+    "Ich wäre dankbar, wenn Sie mir den Datei schicken.",
+    "I would be grateful if you send me the files.",
+    "Sie ruft an, aber den Termin vereinbart jemand anderes.",
+    "Seitdem habe ich bisher kein Ergebnis erhalten.",
+    "Sage ich Ich schneide nicht das Brot?",
+  ]) {
+    expect(check("de", s).usageNote, s).toBeUndefined();
+  }
+  for (const supportLanguage of ["fa", "en", "de"] as const) {
+    const r = buildCorrectionFeedback({
+      language: "de",
+      response: "Ein frisches Brötchen.",
+      verdict: "not_assessed",
+      openWriting: true,
+      supportLanguage,
+    });
+    expect(r.usageNote?.message).toBeTruthy();
+    expect(renderCorrectionFeedback(r)).toContain(
+      'lang="' + supportLanguage + '"',
+    );
+  }
+});
+
+test("W29 protect contextual details, don't copy a malformed premise into an example", () => {
+  for (const [draft, word] of [
+    ["Die Klinge ein altes Messer", "die Klinge eines alten Messers"],
+    [
+      "Deswegen kaufe ich nicht das Brot.",
+      "Deswegen kaufe ich das Brot nicht.",
+    ],
+    [
+      "Ich habe kein Geld, deswegen kaufe ich nicht das Buch.",
+      "Deswegen kaufe ich das Buch nicht.",
+    ],
+    ["Die Farbe ein neues Auto", "die Farbe eines neuen Autos"],
+    [
+      "Ich möchte meine Arbeit weiter machen oder erledigen.",
+      "mit der Arbeit weitermachen",
+    ],
+  ] as const) {
+    const r = check("de", draft);
+    expect(r.usageNote?.example, draft).toContain(word);
+    expect(r.verdict).toBe("not_assessed");
+  }
+  for (const s of [
+    "Wie sagt man er kann nicht das Brot kaufen?",
+    "Ich möchte wissen, warum ich nicht das Buch kaufen kann.",
+    "Ich weiß, dass ich nicht das Brot esse.",
+    "Heute ist es 14 Uhr.",
+    "Das ist nicht das Brot.",
+    "Die Farbe eines neuen Autos ist wichtig.",
+  ])
+    expect(check("de", s).usageNote, s).toBeUndefined();
+  const report = check("de", "Ein frisches Brötchen.");
+  expect(
+    renderCorrectionFeedback({ ...report, feedback: "Ein Satz fehlt." }),
+  ).toContain("Ein Satz fehlt.");
+  const test = renderCorrectionFeedback({
+    ...report,
+    usageNote: {
+      kind: "example",
+      message: "<b>Hinweis</b>",
+      example: "<img src=x>",
+    },
+  });
+  expect(test).not.toContain("<img");
+  expect(test).toContain("&lt;img");
+  expect(test).not.toContain("<b>Hinweis");
+});

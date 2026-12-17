@@ -1,10 +1,9 @@
 {
-  "publishedAt": "2026-12-17T11:33:39.432Z",
-  "version": "20.9.35",
-  "webRelease": "2026.12.17.4",
+  "publishedAt": "2026-12-17T12:00:28.591Z",
+  "version": "20.9.36",
+  "webRelease": "2026.12.17.5",
   "changes": [
-    "Fehlende Buchstaben, doppelte Tastenanschläge und Endungen offline im Satz prüfen.",
-    "Mögliche Schreibweisen vergleichen und weitere Schreibfehler im selben Entwurf erkennen.",
-    "Ort und Ziel, Verbpaare und Adjektivendungen an kurzen Beispielen üben. Bei unklaren Formulierungen bleibt der Entwurf offen."
+    "Grammatik, Bedeutung und Stil bei Ortsangaben, Verneinung und E-Mails getrennt prüfen.",
+    "Kurze Übungen für unvollständige Sätze. Entwurf und Bewertung bleiben erhalten."
   ]
 }

@@ -494,6 +494,60 @@ try {
         );
         await expect(draftInput).toHaveValue(ambiguousSpelling);
       }
+      // Short and mixed fragments must not be mistaken for assessed answers.
+      const reviewIntent = "می‌خواهم دستور و املای جمله‌ام را بررسی کنم.";
+      await page.locator("#intentInput").fill(reviewIntent);
+      const note = result.locator("[data-usage-note] .usage-example");
+      for (const [draft, example, fix] of j
+        ? [
+            ["Ein rotes Buch.", "das rote Buch"],
+            [
+              "منظورم die Farbe ein kleinen ein kleinen Buch",
+              "eines kleinen Buches",
+            ],
+            ["Stuhl, tisch.", "der Stuhl", "Stuhl, Tisch."],
+            [
+              "Ich möchte meine Übung weiter machen oder beenden.",
+              "weitermachen",
+            ],
+            [
+              "Heute bis 17 Uhr oder morgen bis 10 Uhr.",
+              "bis 17 Uhr oder morgen bis 10 Uhr",
+            ],
+          ]
+        : [
+            ["They are sitting on a table.", "on a chair"],
+            ["I went to the library.", "room"],
+            ["We would be grateful if you share the details.", "could share"],
+          ]) {
+        await draftInput.fill(draft);
+        await page.locator("#checkBtn").click();
+        await expect(result).toHaveAttribute(
+          "data-correction-verdict",
+          "not_assessed",
+        );
+        await expect(note).toBeVisible();
+        await expect(note).toContainText(example);
+        await expect(note).toHaveCSS("direction", "ltr");
+        await expect(result.locator("[data-usage-note]")).toHaveCSS(
+          "direction",
+          "rtl",
+        );
+        if (fix)
+          await expect(result.locator(".correction-sentence")).toHaveText(fix);
+        else
+          await expect(result.locator(".correction-sentence")).toHaveCount(0);
+        await expect(draftInput).toHaveValue(draft);
+        await expect(page.locator("#intentInput")).toHaveValue(reviewIntent);
+      }
+      await draftInput.fill(
+        j ? "Ich bin auf der Toilette." : "We are sitting at the table.",
+      );
+      await page.locator("#checkBtn").click();
+      await expect(note).toHaveCount(0);
+      await expect(page.locator("#feedback .correction-sentence")).toHaveCount(
+        0,
+      );
       assert.deepEqual(errors, []);
       assert.deepEqual(calls, []);
       console.log(

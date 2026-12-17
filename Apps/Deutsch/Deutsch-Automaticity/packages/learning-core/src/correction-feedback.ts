@@ -3,6 +3,7 @@ import {
   spellingHint,
 } from "./automaticity/spelling-feedback";
 import type { SpellingChoice } from "./spelling-context";
+import { usageNote, type UsageNote } from "./writing-guidance";
 import { freeWritingHints } from "./free-writing";
 import { reviewIntentFeedback, type MeaningIssue } from "./intent-review";
 import { alignAnswers, type AnswerEdit } from "./automaticity/answer-alignment";
@@ -50,6 +51,7 @@ export interface CorrectionFeedback {
   readonly example?: string;
   readonly offlineModel?: boolean;
   readonly draftHint?: string;
+  readonly usageNote?: UsageNote;
   readonly spellingChoice?: SpellingChoice;
   readonly requestAlternative?: boolean;
   readonly meaningIssues?: readonly MeaningIssue[];
@@ -195,21 +197,22 @@ export function buildCorrectionFeedback(
       supplied === candidate.correction)
       ? candidate
       : null;
-  const local =
+  const mayReview =
     input.openWriting &&
     input.verdict === "not_assessed" &&
     !input.source &&
     !supplied &&
     !authored &&
     !input.comparison &&
-    !input.points
-      ? freeWritingHints(
-          spelling?.correction ?? input.response,
-          input.language,
-          supportLanguage,
-          input.intendedMeaningFa,
-        )
-      : null;
+    !input.points;
+  const local = mayReview
+    ? freeWritingHints(
+        spelling?.correction ?? input.response,
+        input.language,
+        supportLanguage,
+        input.intendedMeaningFa,
+      )
+    : null;
   const correction = local
     ? local.correction
     : spelling
@@ -235,6 +238,18 @@ export function buildCorrectionFeedback(
           input.language,
         )
       : {};
+  const note =
+    mayReview &&
+    !meaning.meaningQuestion &&
+    !meaning.meaningIssues?.length &&
+    !(
+      local &&
+      ("draftHint" in local ||
+        "spellingChoice" in local ||
+        "requestAlternative" in local)
+    )
+      ? usageNote(correction ?? input.response, input.language, supportLanguage)
+      : undefined;
   if (
     input.verdict !== "pass" &&
     (correction || (local && "spellingChoice" in local && local.spellingChoice))
@@ -410,6 +425,7 @@ export function buildCorrectionFeedback(
       ? { requestAlternative: true }
       : {}),
     ...meaning,
+    ...(note ? { usageNote: note } : {}),
     points,
     ...(local?.example && local.example !== correction
       ? { example: local.example }
@@ -454,7 +470,10 @@ export function buildCorrectionFeedback(
           : labels.next),
     source:
       input.source ??
-      (authored || local || (spelling && input.verdict === "not_assessed")
+      (authored ||
+      local ||
+      note ||
+      (spelling && input.verdict === "not_assessed")
         ? "bounded"
         : correction
           ? "reference"
@@ -530,6 +549,65 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
     `<section data-correction-section="${name}"><h3 ${attrs(lang)}>${escape(heading)}</h3>${content}</section>`;
   const sentence = (value: string) =>
     `<span ${attrs(language(value))}>${inline(value)}</span>`;
+  const note = report.usageNote;
+  const noteTitle =
+    note?.kind === "style"
+      ? labels.style
+      : note?.kind === "meaning"
+        ? tr("تفاوت معنی", "Compare meanings", "Bedeutungen vergleichen")
+        : note?.kind === "clarify"
+          ? tr("منظورت چیست؟", "What did you mean?", "Was meinst du?")
+          : tr("یک نمونه برای تمرین", "Practice example", "Übungsbeispiel");
+  const usage = note
+    ? '<aside class="meaning-review" data-usage-note="' +
+      escape(note.kind) +
+      '" ' +
+      attrs(support) +
+      ">" +
+      "<p " +
+      attrs(support) +
+      ">" +
+      inline(note.message) +
+      "</p>" +
+      '<p class="usage-example" ' +
+      attrs(report.language) +
+      ">" +
+      escape(note.example) +
+      "</p></aside>"
+    : "";
+  if (note && !report.correction) {
+    const original =
+      '<p class="correction-original"><strong>' +
+      escape(labels.response) +
+      "</strong>" +
+      sentence(report.response) +
+      "</p>";
+    const status = tr(
+      "این نمونه نمره ندارد. متن خودت را با توجه به منظورت بازبینی کن.",
+      "This is an ungraded example. Check it against what you meant.",
+      "Dieses Beispiel ist unbewertet. Vergleiche es mit deiner Absicht.",
+    );
+    return (
+      '<div class="correction-feedback" ' +
+      attrs(support) +
+      ' data-correction-verdict="' +
+      report.verdict +
+      '">' +
+      (report.feedback
+        ? block("p", report.feedback, "correction-summary")
+        : "") +
+      section(
+        "correction",
+        noteTitle,
+        original + usage + block("p", status),
+        support,
+      ) +
+      "</div>"
+    );
+  }
+  const comparisonNote = usage
+    ? section("usage", noteTitle, usage, support)
+    : "";
   if (report.draftHint) {
     const original =
       '<p class="correction-original"><strong>' +
@@ -719,5 +797,5 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
       : "";
   if (question)
     return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${section("correction", tr("املای واژه", "Word spelling", "Schreibweise"), correction + meaning, support)}${report.points.length ? section("errors", tr("پیشنهاد املایی دیگر", "Other spelling suggestions", "Weitere Schreibvorschläge"), table, support) : ""}</div>`;
-  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${section("correction", title, correction + intent + meaning, report.source === "bounded" ? support : report.language)}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), block("p", report.example), support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
+  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${section("correction", title, correction + intent + meaning, report.source === "bounded" ? support : report.language)}${comparisonNote}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), block("p", report.example), support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
 }

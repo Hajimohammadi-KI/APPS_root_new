@@ -1262,10 +1262,19 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
           /^(?:(?:niemand|keiner|keine) (?:kam|ging|blieb|fehlte|sprach|antwortete|erschien|half|gewann|verlor)(?: (?:heute|gestern|damals|mit))?|nicht alle (?:kamen|gingen|blieben|fehlten|sprachen|antworteten|erschienen|halfen))[.!]?$/iu.test(
             answer,
           )));
+    // An uncertain, mixed or short draft can still have a bounded usage
+    // example. Keep the language gate unless that example is available.
+    const usagePreview =
+      languageFeedback &&
+      !singleWord &&
+      answer.length <= 500 &&
+      (languageFeedback.status === "language_uncertain" ||
+        /\p{Script=Arabic}/u.test(answer));
     if (
       open &&
       learnerIntentFa &&
-      (singleWord ||
+      (usagePreview ||
+        singleWord ||
         spellingOnly ||
         uncertainDraft ||
         (short && !languageFeedback))
@@ -1293,17 +1302,20 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
                 }),
       });
       const hasHint =
+        preview.usageNote ||
         preview.draftHint ||
         preview.spellingChoice ||
         preview.meaningQuestion ||
         preview.meaningIssues?.length ||
         preview.correction;
       if (
-        singleWord || (spellingOnly && !uncertainDraft)
+        (usagePreview && preview.usageNote) ||
+        (singleWord || (spellingOnly && !uncertainDraft)
           ? preview.spellingChoice ||
             (preview.correction &&
               preview.points.some((point) => point.category === "املا"))
-          : hasHint || countWords(answer) >= 3
+          : (uncertainDraft || !languageFeedback) &&
+            (hasHint || countWords(answer) >= 3))
       ) {
         if (hasHint) drafts.markAssisted();
         feedback.className = "feedback show";

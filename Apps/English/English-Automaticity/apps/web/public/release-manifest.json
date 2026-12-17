@@ -1,10 +1,9 @@
 {
-  "publishedAt": "2026-12-17T11:33:39.431Z",
-  "version": "27.4.37",
-  "webRelease": "2026.12.17.4",
+  "publishedAt": "2026-12-17T12:00:28.579Z",
+  "version": "27.4.38",
+  "webRelease": "2026.12.17.5",
   "changes": [
-    "Use surrounding words to check missing letters, repeated keys and verb endings offline.",
-    "Compare plausible spellings without losing a separate spelling hint or changing your draft.",
-    "Check the object in simple sentences against your Persian meaning and get help forming questions."
+    "Compare wording for places, articles and formal requests without changing the saved draft or score.",
+    "See optional alternatives separately from grammar suggestions."
   ]
 }

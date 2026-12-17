@@ -4,6 +4,31 @@ import type { WritingIssue } from "./writing-rules";
 type Support = "fa" | "en" | "de";
 type Labels = readonly [fa: string, en: string, de: string];
 const notes = {
+  clock: [
+    "برای گفتن ساعت، جملهٔ تازه را با Es ist شروع کن. ساعت نوشته‌شده را نگه دار.",
+    "Start a new time statement with Es ist. Keep the hour you wrote.",
+    "Beginne die Uhrzeit als neuen Satz mit Es ist. Die Uhrzeit bleibt gleich.",
+  ],
+  titles: [
+    "بعد از Herr و Frau نقطه نمی‌آید. بین عنوان‌ها و قبل از نام فاصله بگذار.",
+    "Leave Herr and Frau without a period and separate the titles from each other and the name.",
+    "Nach Herr oder Frau steht kein Punkt. Trenne Titel und Namen mit Leerzeichen.",
+  ],
+  thanks: [
+    "برای تشکر یکی از دو شکل vielen Dank یا herzlichen Dank را انتخاب کن.",
+    "Use either vielen Dank or herzlichen Dank.",
+    "Wähle entweder vielen Dank oder herzlichen Dank.",
+  ],
+  online: [
+    "اینجا وقتِ آنلاین فاعل است و ein می‌گیرد. برای گفتن «برای من بهتر» از für mich besser استفاده کن.",
+    "The appointment is the subject, so use ein. Put für mich before besser.",
+    "Der Termin ist das Subjekt. Verwende ein und stelle für mich vor besser.",
+  ],
+  transport: [
+    "در این عبارت mit حرف اضافه است و اسم وسیله با حرف بزرگ شروع می‌شود.",
+    "Here mit is a preposition. Capitalize the noun that names the vehicle.",
+    "Mit ist eine Präposition. Schreibe das Verkehrsmittel groß.",
+  ],
   doctor: [
     "شکل مؤنث Arzt با Ä شروع می‌شود و بعد از z فقط یک t دارد.",
     "The feminine of Arzt starts with Ä and has one t after z.",
@@ -285,6 +310,42 @@ export function phraseIssues(text: string, support: Support): WritingIssue[] {
         typeof replacement === "string" ? replacement : replacement(m[1]!, m),
       );
   }
+
+  edit(
+    /^(MIT dem (?:bus|zug))(?=,? nach (?:…|\.\.\.)$)/dgu,
+    "transport",
+    (s) => (s.endsWith("bus") ? "mit dem Bus" : "mit dem Zug"),
+  );
+  edit(
+    /^(?:Das|Ein|Mein) (?:\p{Ll}+es? )?(?:Heft|Brot|Buch|Brötchen|Messer|Handy) (liege)(?= ich (?:in die (?:Tasche|Tüte|Kiste|Schublade)|auf den (?:Tisch|Stuhl))\.?$)/dgu,
+    "lay",
+    "lege",
+  );
+  const clock =
+    /^([Hh]eute|[Gg]estern) (?:habe ich|haben wir) (?:lange |sehr viel |viel |wenig )?(?:gearbeitet|geschlafen|gelernt|gelesen)(, jist jetzt (?:[01]?\d|2[0-3])(?::[0-5]\d)? Uhr\.?)$/du.exec(
+      text,
+    );
+  if (clock) {
+    add(clock, "initial", clock[1]![0]!.toUpperCase() + clock[1]!.slice(1));
+    edit(/(, jist jetzt [\d:]+ Uhr\.?)$/dgu, "clock", (s) =>
+      s.replace(", jist", ". Es ist").replace(/\.?$/u, "."),
+    );
+  }
+  edit(
+    /^Sehr geehrte[r]? ((?:Herr|Frau)\. *Prof\. *[Dd]r\. *)(?=\p{Lu}[\p{L}-]+,)/dgu,
+    "titles",
+    (s) => s.split(".")[0] + " Prof. Dr. ",
+  );
+  edit(
+    /^Sehr geehrte[r]? (?:Herr|Frau)\.? *Prof\. *[Dd]r\. *\p{Lu}[\p{L}-]+,\s*\/?\s*(herzlich vielen)(?= Dank\b)/dgu,
+    "thanks",
+    "vielen",
+  );
+  edit(
+    /\b(?:[Dd]eshalb|[Dd]eswegen|[Dd]aher) ist (einen [Oo]nline[ -]Termin (?:mir|uns))(?= besser\.?$)/dgu,
+    "online",
+    (s) => "ein Online-Termin für " + (s.endsWith("uns") ? "uns" : "mich"),
+  );
   // Limit the verb pair to reflexives with the matching subject and a seat.
   edit(
     /\b((?:[Ii]ch sitze mich|[Dd]u sitzt dich|(?:[Ee]r|[Ss]ie) sitzt sich|[Ww]ir sitzen uns|[Ii]hr sitzt euch|[Ss]ie sitzen sich))(?= (?:auf|an|au) (?:dem|den|das) (?:Stuhl|Tisch|Schreibtisch|Sofa|Bett|Sessel)(?:[.!?,]|$))/dgu,

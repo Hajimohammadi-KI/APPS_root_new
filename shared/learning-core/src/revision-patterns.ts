@@ -26,6 +26,12 @@ const joinedAdverbs = new Set([
 const en: Rule[] = [
   ...englishTransfer,
   [
+    /^(?:I|We) would (appreciate)(?= if you could (?:send|call|reply|confirm|let|share|tell|check|provide|help|review|explain|arrange)(?: |$))/du,
+    "appreciateRequest",
+    "In this polite request use appreciate it before the if-clause.",
+    () => "appreciate it",
+  ],
+  [
     /^([A-Z][a-z]{2,13}[ \t]+[a-z]{1,12})(?=,[ \t]+\p{L})/du,
     "linkerSpace",
     "Write this linking adverb as one word. Keep the comma after it.",
@@ -347,6 +353,8 @@ const fa: Record<string, string> = {
     "هستهٔ فاعل قبل از of مفرد است. حتی اگر اسم بعد از of جمع باشد، فعل را مفرد بیاور.",
   contradict: "چیزی که با آن مخالفت می‌شود مستقیم بعد از contradict می‌آید.",
 
+  appreciateRequest:
+    "در این درخواست مؤدبانه، پیش از بخش شرطی if از appreciate it استفاده کن.",
   linkerSpace:
     "فاصلهٔ میان دو بخش این واژهٔ ربط را بردار. ویرگول پس از آن را نگه دار.",
   discuss:

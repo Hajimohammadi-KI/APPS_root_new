@@ -1,12 +1,12 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
-const CACHE = "deutschflow-web-2026.12.20.1";
+const CACHE = "deutschflow-web-2026.12.20.2";
 const CORE = [
   "/learning-core/text.js",
   "/learning-core/correction-feedback.css",
   "/device-access/grammar-tutor.js",
   "/learning-core/task-guide.js",
   "/local-transcription/worker.js",
-  "/replacements/de/grammar-runtime.js?v=2026.12.20.1",
+  "/replacements/de/grammar-runtime.js?v=2026.12.20.2",
   "/replacements/de/grammar-catalog.js?v=20261102-content-2",
   "/device-access/learning-path.js",
   "/device-access/grammar-drafts.js",
@@ -47,13 +47,40 @@ const CORE = [
   "/icons/deutschflow.svg",
 ];
 
+// The first visit loads the app before the new worker controls any requests.
+// Fetch only the public, hashed scripts and styles used by the coach page.
+async function cacheCoachAssets(cache) {
+  const page = await cache.match("/coach");
+  if (!page?.ok || !page.headers.get("content-type")?.includes("text/html"))
+    return;
+  const html = await page.text();
+  const assets = new Set();
+  for (const match of html.matchAll(
+    /<(?:script|link)\b[^>]*?\s(?:src|href)=["'](\/_next\/static\/[^"'\s#]+?\.(?:js|css)(?:\?[^"'\s#]*)?)["']/giu,
+  )) {
+    const url = new URL(
+      match[1].replaceAll("&amp;", "&"),
+      self.location.origin,
+    );
+    if (
+      url.origin === self.location.origin &&
+      url.pathname.startsWith("/_next/static/")
+    )
+      assets.add(url.href);
+  }
+  await Promise.allSettled(
+    [...assets].map((asset) =>
+      cache.add(new Request(asset, { credentials: "omit", redirect: "error" })),
+    ),
+  );
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) =>
-        Promise.allSettled(CORE.map((asset) => cache.add(asset))),
-      ),
+    caches.open(CACHE).then(async (cache) => {
+      await Promise.allSettled(CORE.map((asset) => cache.add(asset)));
+      await cacheCoachAssets(cache);
+    }),
   );
   self.skipWaiting();
 });

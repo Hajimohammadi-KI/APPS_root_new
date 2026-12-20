@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import {
   addDays,
   addRecall,
+  appendCoachDraft,
   rateRecall,
   recordSnapshot,
   nextSnapshotDay,
@@ -135,6 +136,86 @@ export function CoachForm({
         {prefs ? t.save : t.begin}
       </button>
     </form>
+  );
+}
+export function CoachWriting({ state, day, save }: CoachSection) {
+  const t = coachText[state.language];
+  const [draft, setDraft] = useState("");
+  const drafts = state.drafts ?? [];
+  const last = drafts.at(-1);
+  const [all, setAll] = useState(false);
+  const shown = all ? drafts : drafts.slice(-3);
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (draft.trim() && save(() => appendCoachDraft(state, day, draft)))
+      setDraft("");
+  }
+  return (
+    <section
+      tabIndex={-1}
+      className="dc-card dc-writing"
+      id="coach-writing"
+      aria-labelledby="dc-writing-title"
+    >
+      <h2 id="dc-writing-title">{t.writingTitle}</h2>
+      <p>{t.writingHint}</p>
+      <form className="dc-form" onSubmit={submit}>
+        <label>
+          {t.draftLabel}
+          <textarea
+            name="draft"
+            rows={6}
+            dir="auto"
+            lang={state.language}
+            spellCheck={false}
+            required
+            maxLength={4000}
+            value={draft}
+            onChange={(e) => setDraft(e.currentTarget.value)}
+          />
+        </label>
+        <div className="dc-row">
+          <button className="dc-main" type="submit" disabled={!draft.trim()}>
+            {t.saveDraft}
+          </button>
+          {last && !draft ? (
+            <button type="button" onClick={() => setDraft(last.text)}>
+              {t.revise}
+            </button>
+          ) : null}
+        </div>
+      </form>
+      {last ? (
+        <div>
+          <h3 aria-live="polite">
+            {t.drafts} · {drafts.length}
+          </h3>
+          {shown
+            .slice()
+            .reverse()
+            .map((entry, i) => (
+              <details
+                className="dc-version"
+                key={drafts.length - i}
+                open={i === 0}
+              >
+                <summary>
+                  {t.version} {drafts.length - i} ·{" "}
+                  <time dateTime={entry.day}>
+                    {displayDay(entry.day, state.language)}
+                  </time>
+                </summary>
+                <p dir="auto">{entry.text}</p>
+              </details>
+            ))}
+          {drafts.length > 3 ? (
+            <button type="button" onClick={() => setAll(!all)}>
+              {all ? t.showRecent : t.showAll}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
   );
 }
 export function CoachCards({ state, day, save }: CoachSection) {

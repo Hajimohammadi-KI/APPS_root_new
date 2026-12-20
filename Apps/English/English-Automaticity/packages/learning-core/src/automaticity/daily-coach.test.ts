@@ -9,6 +9,7 @@ import {
   coachDay,
   setCoachStep,
   addRecall,
+  appendCoachDraft,
   rateRecall,
   recordSnapshot,
   nextSnapshotDay,
@@ -164,4 +165,38 @@ test("an explicitly chosen session remains fixed across a later settings change"
   expect(coachDay(edited, day).plan).toBe("start1");
   expect(coachDay(edited, addDays(day, 1)).plan).toBe("regular90");
   expect(() => setCoachStep(edited, day, 10, true)).toThrow();
+});
+test("W04 private writing retains revisions, original spacing, an older coach and unchecked activities", () => {
+  const before = start(),
+    store = memory();
+  saveCoach(store, null, before);
+  const first = appendCoachDraft(
+    before,
+    day,
+    "My first draft.\n  Another sentence.",
+  );
+  saveCoach(store, before, first);
+  const second = appendCoachDraft(first, day, "A second version.");
+  saveCoach(store, first, second);
+  const after = loadCoach(store, "en")!;
+  expect(after.drafts).toEqual([
+    { day, text: "My first draft.\n  Another sentence." },
+    { day, text: "A second version." },
+  ]);
+  expect(before.drafts).toBeUndefined();
+  expect(coachDay(after, day).done).toEqual([]);
+  expect(loadCoach(store, "de")).toBeNull();
+  expect(() => appendCoachDraft(after, "2026-12-19", "too early")).toThrow();
+  expect(() => appendCoachDraft(after, day, "  ")).toThrow();
+  expect(() => appendCoachDraft(after, day, "a".repeat(4001))).toThrow();
+  expect(() =>
+    saveCoach(store, after, {
+      ...after,
+      drafts: [{ day: "2026-11-31", text: "invalid date" }],
+    }),
+  ).toThrow();
+  expect(() =>
+    saveCoach(store, first, appendCoachDraft(first, day, "stale tab")),
+  ).toThrow();
+  expect(loadCoach(store, "en")).toEqual(second);
 });

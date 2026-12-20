@@ -360,3 +360,26 @@
     justify-content: center;
   }
 }
+.daily-coach .dc-writing {
+  margin-top: 20px;
+}
+.daily-coach .dc-writing h3 {
+  margin-top: 24px;
+}
+.daily-coach .dc-version {
+  padding-block: 4px;
+  border-top: 1px solid #b5c8c0;
+}
+.daily-coach .dc-version summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.daily-coach .dc-version p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.daily-coach .dc-writing button:disabled {
+  cursor: not-allowed;
+  opacity: 0.63;
+}

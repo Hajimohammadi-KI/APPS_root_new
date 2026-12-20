@@ -13,12 +13,72 @@ const bases = [
   process.argv[2] ?? "http://127.0.0.1:3202",
   process.argv[3] ?? "http://127.0.0.1:3210",
 ];
+async function verifyFreshOfflineCoach(url, lang) {
+  const context = await browser.newContext({
+    serviceWorkers: "allow",
+    viewport: { width: 390, height: 844 },
+    timezoneId: "Europe/Berlin",
+  });
+  try {
+    const page = await context.newPage();
+    const writes = [];
+    await context.route("**/*", (route) => {
+      const req = route.request();
+      if (!["GET", "HEAD"].includes(req.method())) writes.push(req.method());
+      return !["GET", "HEAD"].includes(req.method()) ||
+        new URL(req.url()).origin !== url
+        ? route.abort()
+        : route.continue();
+    });
+    const res = await page.goto(url + "/coach", {
+      waitUntil: "domcontentloaded",
+      timeout: 45000,
+    });
+    assert.equal(res?.status(), 200);
+    await page.locator("[data-coach-ready]").waitFor();
+    await page.locator("[data-coach-form] button[type=submit]").click();
+    const step = page.locator("[data-coach-plan] input[type=checkbox]").first();
+    await step.check();
+    await expect(step).toBeChecked();
+    await page.waitForFunction(
+      () => !!navigator.serviceWorker.controller,
+      null,
+      { timeout: 45000 },
+    );
+    await context.setOffline(true);
+    const reload = await page.reload({
+      waitUntil: "domcontentloaded",
+      timeout: 20000,
+    });
+    assert.equal(reload?.status(), 200);
+    await page.locator("[data-coach-ready]").waitFor({ timeout: 15000 });
+    await expect(step).toBeChecked();
+    const writing = page.locator("#coach-writing");
+    await writing.locator("textarea").fill("Offline test entry");
+    await writing.locator("button[type=submit]").click();
+    await expect(writing).toContainText("Offline test entry");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(writing).toContainText("Offline test entry", {
+      timeout: 10000,
+    });
+    await expect(step).toBeChecked();
+    assert.deepEqual(writes, []);
+    console.log(
+      lang,
+      "fresh direct link, first offline reload and saved writing passed",
+    );
+  } finally {
+    await context.close();
+  }
+}
+
 try {
   await Promise.all(
     bases.map(async (base, index) => {
       const url = new URL(base).origin,
         lang = index ? "de" : "en";
       const label = index ? "Tagescoach" : "Daily coach";
+      await verifyFreshOfflineCoach(url, lang);
       for (const width of [390, 1280]) {
         const context = await browser.newContext({
           viewport: { width, height: 844 },
@@ -93,6 +153,24 @@ try {
           await expect(page.locator("[data-coach-total]")).toContainText(
             width === 390 ? "30" : "60",
           );
+          const localWriting = page.locator("#coach-writing");
+          if (width === 1280) {
+            const open = tasks.locator('a[href="#coach-writing"]').first();
+            await expect(open).toBeVisible();
+            await open.click();
+            await expect(localWriting).toBeFocused();
+          }
+          await expect(
+            page.locator(
+              '.daily-coach a[href="/notebook"],.daily-coach a[href="/notizbuch"]',
+            ),
+          ).toHaveCount(0);
+          await localWriting
+            .locator("[name=draft]")
+            .fill("First version.\nA second line.");
+          await localWriting.locator("[type=submit]").click();
+          await expect(localWriting).toContainText("First version.");
+          await expect(steps.first()).not.toBeChecked();
           await steps.first().check();
           await page.reload({ waitUntil: "domcontentloaded" });
           await visible();
@@ -118,6 +196,7 @@ try {
           await visit("/coach");
           await visible();
           await expect(steps.first()).not.toBeChecked();
+          await expect(localWriting).toContainText("First version.");
           await expect(page.locator("[data-coach-plan]")).toHaveAttribute(
             "data-coach-plan",
             width === 390 ? "start2" : "regular60",

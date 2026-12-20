@@ -87,8 +87,8 @@ const actions: Record<CoachActivity, [string, string, string, string]> = {
   sentences: [
     "Use the expressions in five sentences about your own life.",
     "Schreibe mit den Wendungen fünf Sätze über deinen Alltag.",
-    "/notebook",
-    "/notizbuch",
+    "#coach-writing",
+    "#coach-writing",
   ],
   recall: [
     "Recall up to ten phrases before looking. Check your due cards below.",
@@ -129,20 +129,20 @@ const actions: Record<CoachActivity, [string, string, string, string]> = {
   messagePlan: [
     "Decide who will read your message and list three points.",
     "Lege den Empfänger und drei Punkte für die Nachricht fest.",
-    "/notebook",
-    "/notizbuch",
+    "#coach-writing",
+    "#coach-writing",
   ],
   write: [
     "Write five to twelve sentences using today’s pattern.",
     "Schreibe fünf bis zwölf Sätze mit der heutigen Struktur.",
-    "/notebook",
-    "/notizbuch",
+    "#coach-writing",
+    "#coach-writing",
   ],
   rewrite: [
     "Check verbs and articles, then write a second version.",
     "Prüfe Verben und Artikel und schreibe eine zweite Fassung.",
-    "/notebook",
-    "/notizbuch",
+    "#coach-writing",
+    "#coach-writing",
   ],
   compare: [
     "Repeat your first introduction. What feels easier?",
@@ -184,6 +184,16 @@ export function activityInfo(
 export const coachText = {
   en: {
     title: "Daily coach",
+    writingTitle: "Writing practice",
+    writingHint:
+      "Save before leaving. Each version stays on this device. Your text does not affect your score.",
+    draftLabel: "Your draft",
+    saveDraft: "Save a version",
+    revise: "Edit a copy of the latest version",
+    drafts: "Saved versions",
+    version: "Version",
+    showAll: "Show all versions",
+    showRecent: "Show the latest three",
     home: "Home",
     plan: "Your practice plan",
     starter: "Start with seven guided sessions of 30 minutes",
@@ -264,6 +274,16 @@ export const coachText = {
   },
   de: {
     title: "Tagescoach",
+    writingTitle: "Schreibübung",
+    writingHint:
+      "Speichere deinen Text vor dem Verlassen der Seite. Jede Fassung bleibt auf diesem Gerät und hat keinen Einfluss auf deine Bewertung.",
+    draftLabel: "Dein Entwurf",
+    saveDraft: "Fassung speichern",
+    revise: "Kopie der letzten Fassung bearbeiten",
+    drafts: "Gespeicherte Fassungen",
+    version: "Fassung",
+    showAll: "Alle Fassungen anzeigen",
+    showRecent: "Die letzten drei anzeigen",
     home: "Start",
     plan: "Dein Lernplan",
     starter: "Mit sieben geführten Einheiten à 30 Minuten beginnen",

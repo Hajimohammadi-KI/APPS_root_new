@@ -107,6 +107,7 @@ export interface CoachState {
   days: Record<string, Entry>;
   cards: RecallCard[];
   snapshots: Snapshot[];
+  drafts?: { day: string; text: string }[];
 }
 const intervals = [1, 3, 7, 14, 30] as const;
 const starts = [
@@ -207,6 +208,15 @@ function validCoach(value: unknown, lang: Language): value is CoachState {
       ([day, entry]) => validDay(day) && day >= start && validEntry(entry),
     ) &&
     value.cards.every(validCard) &&
+    (value.drafts === undefined ||
+      (Array.isArray(value.drafts) &&
+        value.drafts.every(
+          (entry) =>
+            isRecord(entry) &&
+            validDay(entry.day) &&
+            entry.day >= start &&
+            validText(entry.text, 4000),
+        ))) &&
     value.snapshots.every(
       (snapshot, i, all) =>
         validSnapshot(snapshot) &&
@@ -402,4 +412,13 @@ export function recordSnapshot(
   if (!validSnapshot(entry) || day < nextSnapshotDay(state))
     throw Error("Invalid comparison");
   return { ...state, snapshots: [...state.snapshots, entry] };
+}
+export function appendCoachDraft(
+  state: CoachState,
+  day: string,
+  text: string,
+): CoachState {
+  if (!validDay(day) || day < state.started || !validText(text, 4000))
+    throw Error("Invalid writing entry");
+  return { ...state, drafts: [...(state.drafts ?? []), { day, text }] };
 }

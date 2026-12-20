@@ -1,5 +1,5 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
-const CACHE = "english-automaticity-web-2026.12.20.1";
+const CACHE = "english-automaticity-web-2026.12.20.2";
 const PRECACHE = [
   "/learning-core/text.js",
   "/learning-core/correction-feedback.css",
@@ -41,8 +41,41 @@ const PRECACHE = [
   "/dashboard-banner.svg",
 ];
 
+// The first visit loads the app before the new worker controls any requests.
+// Fetch only the public, hashed scripts and styles used by the coach page.
+async function cacheCoachAssets(cache) {
+  const page = await cache.match("/coach");
+  if (!page?.ok || !page.headers.get("content-type")?.includes("text/html"))
+    return;
+  const html = await page.text();
+  const assets = new Set();
+  for (const match of html.matchAll(
+    /<(?:script|link)\b[^>]*?\s(?:src|href)=["'](\/_next\/static\/[^"'\s#]+?\.(?:js|css)(?:\?[^"'\s#]*)?)["']/giu,
+  )) {
+    const url = new URL(
+      match[1].replaceAll("&amp;", "&"),
+      self.location.origin,
+    );
+    if (
+      url.origin === self.location.origin &&
+      url.pathname.startsWith("/_next/static/")
+    )
+      assets.add(url.href);
+  }
+  await Promise.allSettled(
+    [...assets].map((asset) =>
+      cache.add(new Request(asset, { credentials: "omit", redirect: "error" })),
+    ),
+  );
+}
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
+  event.waitUntil(
+    caches.open(CACHE).then(async (cache) => {
+      await cache.addAll(PRECACHE);
+      await cacheCoachAssets(cache);
+    }),
+  );
 });
 
 self.addEventListener("message", (event) => {

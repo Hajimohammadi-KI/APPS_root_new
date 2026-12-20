@@ -30,6 +30,7 @@ import { activityInfo, coachText, planName } from "./coach-copy";
 import {
   CoachCards,
   CoachSnapshots,
+  CoachWriting,
   CoachForm,
   displayDay,
 } from "./coach-sections";
@@ -338,6 +339,7 @@ export function DailyCoach({ language }: { language: Language }) {
             <CoachCards key={day} state={state} day={day} save={save} />
             <CoachSnapshots state={state} day={day} save={save} />
           </div>
+          <CoachWriting state={state} day={day} save={save} />
         </>
       ) : (
         <section className="dc-card dc-onboard" aria-labelledby="dc-new">

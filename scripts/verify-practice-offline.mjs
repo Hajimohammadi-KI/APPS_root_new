@@ -47,6 +47,22 @@ try {
                 ? "text/css"
                 : "text/html",
         );
+        if (path === "/coach") {
+          res.end(
+            '<!doctype html><link rel="stylesheet" href="/_next/static/css/coach.css?build=1"><main id="coach">Loading</main><script src="/_next/static/chunks/coach.js?build=1"></script><link rel="prefetch" href="/staff/never-cache.js">',
+          );
+          return;
+        }
+        if (path === "/_next/static/chunks/coach.js") {
+          res.end(
+            'document.getElementById("coach").textContent="Coach ready";',
+          );
+          return;
+        }
+        if (path === "/_next/static/css/coach.css") {
+          res.end("#coach { color: rgb(1, 2, 3) }");
+          return;
+        }
         res.end(
           mapped
             ? await readFile(resolve(root, mapped))
@@ -114,6 +130,18 @@ try {
       row.controllerClaimed = true;
       row.uncachedTaskRestored = true;
       row.taskChangedAndReloadedOffline = true;
+      await page.goto(base + "/coach");
+      await expect(page.locator("#coach")).toHaveText("Coach ready", {
+        timeout: 1800,
+      });
+      await expect(page.locator("#coach")).toHaveCSS("color", "rgb(1, 2, 3)");
+      assert.equal(
+        await page.evaluate(async () =>
+          Boolean(await caches.match("/staff/never-cache.js")),
+        ),
+        false,
+      );
+      row.coachWithStaticFilesOffline = true;
       row.status = "passed";
     } catch (error) {
       row.status = "failed";

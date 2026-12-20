@@ -29,7 +29,8 @@ try {
         const page = await context.newPage(),
           errors = [],
           writes = [];
-        page.setDefaultTimeout(7500);
+        const remote = url.startsWith("https://");
+        page.setDefaultTimeout(remote ? 30000 : 7500);
         page.setDefaultNavigationTimeout(32000);
         await context.route("**/*", (route) => {
           const req = route.request();
@@ -87,11 +88,16 @@ try {
             await input.fill(source);
             await open("/");
             const optional = page.locator("[data-optional-draft]");
+            await page
+              .locator("[data-learning-path-primary]")
+              .first()
+              .waitFor();
             await expect(optional).toBeVisible({ timeout: 3500 });
             await expect(
               page.locator("[data-learning-path-primary]").first(),
             ).not.toHaveAttribute("href", /transfer\.writing/);
             await optional.click();
+            await input.waitFor();
             await expect(input).toHaveValue(source);
             await page.locator(".task-panel form button[type=submit]").click();
             await expect(input).toBeDisabled();
@@ -109,6 +115,7 @@ try {
                 lang +
                 ".c.001.cycle-202611042.transfer.writing",
             );
+            await input.waitFor();
             await expect(input).toHaveValue(source);
           });
           await verify("history at entry", async () => {
@@ -120,6 +127,9 @@ try {
               .first()
               .click();
             const history = page.locator("#practice-history");
+            // The hosted practice bundle is loaded after navigation. Keep
+            // the focus and position checks tied to the rendered history.
+            await history.waitFor({ state: "attached" });
             await expect(history).toHaveJSProperty("open", true);
             const summary = history.locator(":scope > summary");
             await expect(summary).toBeInViewport({ ratio: 0.9, timeout: 2800 });

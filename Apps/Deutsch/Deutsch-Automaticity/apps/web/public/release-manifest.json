@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-20T09:40:54.215Z",
-  "version": "20.9.43",
-  "webRelease": "2026.12.20.2",
+  "publishedAt": "2026-12-20T09:54:42.396Z",
+  "version": "20.9.44",
+  "webRelease": "2026.12.20.3",
   "changes": [
+    "Fenster und Installation verwenden jetzt dasselbe grüne Buch wie die Seitenleiste.",
     "Genauere Hinweise zu Fällen, Modalverben und Nebensätzen. Deine Eingabe bleibt erhalten.",
     "Im Tagescoach auf der Startseite kannst du sieben Einheiten planen, Karten wiederholen und Textproben alle vier Wochen vergleichen.",
     "Speichere mehrere Textfassungen direkt im Tagescoach. Nach der ersten vollständigen Einrichtung lässt sich der Coach auch offline öffnen."

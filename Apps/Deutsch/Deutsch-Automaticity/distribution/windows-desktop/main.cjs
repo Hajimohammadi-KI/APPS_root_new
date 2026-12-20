@@ -210,6 +210,7 @@ async function chooseAndOpenPdf(ownerWindow) {
 
 function createMainWindow() {
   const mainWindow = new BrowserWindow({
+    icon: path.join(process.resourcesPath, "learner-book.png"),
     width: 1280,
     height: 820,
     minWidth: 880,

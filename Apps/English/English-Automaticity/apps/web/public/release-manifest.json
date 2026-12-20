@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-20T09:40:54.183Z",
-  "version": "27.4.45",
-  "webRelease": "2026.12.20.2",
+  "publishedAt": "2026-12-20T09:54:42.396Z",
+  "version": "27.4.46",
+  "webRelease": "2026.12.20.3",
   "changes": [
+    "The window and installer now use the same green book as the sidebar.",
     "Get more precise guidance on past events, ongoing habits and time clauses without changing your answer.",
     "Open Daily coach on Home to plan seven guided sessions, recall your own cards and compare samples every four weeks.",
     "Save drafts in the coach on this device. Open the coach offline after the first full online setup."

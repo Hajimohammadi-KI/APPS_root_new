@@ -1,5 +1,6 @@
-<!-- Free local vector icon: replaces unavailable Git LFS PNG media in web and installed-app metadata. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="DeutschFlow">
-  <defs><linearGradient id="d" x1="64" x2="448" y1="48" y2="464" gradientUnits="userSpaceOnUse"><stop stop-color="#55c9ed"/><stop offset="1" stop-color="#1674bd"/></linearGradient></defs>
-  <rect width="512" height="512" rx="112" fill="url(#d)"/><circle cx="256" cy="256" r="150" fill="#fff" opacity=".13"/><path fill="#fff" d="M150 154h120q92 0 92 101T270 358H210v54h-60zm60 54v96h56q35 0 35-49t-35-47z"/><path fill="#f7c849" d="M212 373h88l-44 55z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="512" height="512" role="img" aria-label="DeutschFlow">
+  <rect width="44" height="44" rx="14" fill="#075f54" />
+  <path d='M8 13q6-1 13 4v16q-7-5-13-4Z' fill='#f8fffb'/>
+  <path d='M36 13q-6-1-13 4v16q7-5 13-4Z' fill='#91dfc8'/>
+  <path d='M22 5q0 5 5 6-5 1-5 6-1-5-6-6 5-1 6-6Z' fill='#ffcb65'/>
 </svg>

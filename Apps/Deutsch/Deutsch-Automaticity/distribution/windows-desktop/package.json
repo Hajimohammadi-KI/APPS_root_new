@@ -1,6 +1,6 @@
 {
   "name": "deutschflow-windows",
-  "version": "20.9.43",
+  "version": "20.9.44",
   "private": true,
   "description": "DeutschFlow als einfach installierbare Windows-Desktop-App",
   "author": "DeutschFlow",
@@ -23,6 +23,10 @@
       "offline.html"
     ],
     "extraResources": [
+      {
+        "from": "../../apps/web/public/icons/icon-512-generated.png",
+        "to": "learner-book.png"
+      },
       {
         "from": "../windows-release/google-calendar-bridge.cjs",
         "to": "google-calendar-bridge.cjs"

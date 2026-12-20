@@ -388,3 +388,34 @@ test("the English and German checklists use verified publication, never a local 
   expect(md).toContain("- [ ] W26");
   expect(md).toContain("- [ ] W32");
 });
+
+test("R86 book icon check follows the verified release", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  const item = data.items.find((i) => i.id === "R86");
+  for (const [status, state, tick] of [
+    ["doing", "local", false],
+    ["tested", "local", false],
+    ["published", "published", true],
+  ]) {
+    item.status = status;
+    data.changes[0].state = state;
+    const html = renderRoadmap(data);
+    expect(
+      html.includes(item.label.en) && html.includes(item.label.de),
+    ).toBeTrue();
+    const row = html.match(
+      /<input type="checkbox" aria-label="Match the app icon to the green book"[^>]+>/,
+    );
+    expect(row?.[0].includes(" checked")).toBe(tick);
+    expect(
+      renderRoadmapMarkdown(data).includes(
+        "- [" + (tick ? "x" : " ") + "] R86",
+      ),
+    ).toBeTrue();
+  }
+});

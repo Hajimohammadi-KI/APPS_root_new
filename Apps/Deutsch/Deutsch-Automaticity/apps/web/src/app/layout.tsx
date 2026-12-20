@@ -39,16 +39,16 @@ export const metadata: Metadata = {
     ],
     apple: [
       {
-        url: "/icons/deutschflow.svg",
-        sizes: "any",
-        type: "image/svg+xml",
+        url: "/icons/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
       },
     ],
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#2d477d",
+  themeColor: "#075f54",
   colorScheme: "light",
 };
 

@@ -1,6 +1,6 @@
 {
   "name": "english-grammar-automaticity-windows",
-  "version": "27.4.45",
+  "version": "27.4.46",
   "private": true,
   "description": "English Grammar Automaticity as a one-click Windows desktop app",
   "author": "English Grammar Automaticity",
@@ -23,6 +23,10 @@
       "offline.html"
     ],
     "extraResources": [
+      {
+        "from": "../../apps/web/public/icons/icon-512-generated.png",
+        "to": "learner-book.png"
+      },
       {
         "from": "../windows-release/google-calendar-bridge.cjs",
         "to": "google-calendar-bridge.cjs"

@@ -40,7 +40,11 @@ export const metadata: Metadata = {
   },
   icons: {
     apple: [
-      { url: "/icons/automaticity.svg", sizes: "any", type: "image/svg+xml" },
+      {
+        url: "/icons/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
     ],
     icon: "/icons/automaticity.svg",
   },
@@ -48,7 +52,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: "light",
-  themeColor: "#2d477d",
+  themeColor: "#075f54",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

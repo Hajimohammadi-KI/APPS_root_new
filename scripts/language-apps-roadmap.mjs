@@ -226,10 +226,19 @@ function labeledGoals(data) {
     .filter((item) => item.label && /^R(?:9[6-9]|10[01])$/.test(item.id))
     .reverse();
 }
+function bookIcon(data) {
+  return data.items.find(
+    (item) => item.id === "R86" && item.label && item.description,
+  );
+}
 function currentStatus(data, id) {
   const change = data.changes?.find((change) => change.ref === data.release);
   const status =
-    checklistEntries(data).find((w) => w.id === id)?.status ?? "todo";
+    (id === "R86"
+      ? bookIcon(data)
+      : checklistEntries(data).find((w) => w.id === id)
+    )?.status ?? "todo";
+  if (id !== "R86" && bookIcon(data)) return status;
   if (status === "published" && change?.state !== "published")
     return change?.state === "local" ? "tested" : "todo";
   return status;
@@ -267,13 +276,14 @@ function checklistMarkup(data, lang) {
     )
     .join("");
   const goals = labeledGoals(data);
+  const icon = bookIcon(data);
   return `<section class="cl" lang="${lang}" id="checklist-${lang}" aria-labelledby="cl-title-${lang}">
  <div class="cl-cover"><div class="cl-key">${escape(t.project)}</div>
  <h1 id="cl-title-${lang}">${t.title}</h1>
  <div class="cl-release">${t.flag} · ${escape(data.release)} · <time>${escape(data.updated)}</time></div>
  <div class="cl-meter"><strong>${published} / ${items.length}</strong> ${t.count}</div>
  <progress value="${published}" max="${items.length}" aria-label="${t.count}"></progress><p>${t.verified}</p></div>
- <h2>${t.priorities}</h2><ul class="cl-lead">${priority("W29", t.grammar, t.grammarNote)}${priority("W04", t.coach, t.coachNote, true)}</ul>
+ <h2>${t.priorities}</h2><ul class="cl-lead">${priority("W29", t.grammar, t.grammarNote)}${priority("W04", t.coach, t.coachNote, true)}${icon ? priority("R86", icon.label[lang], icon.description[lang]) : ""}</ul>
  <aside class="cl-note"><h3>${t.pending}</h3><p>${t.gates}</p><p>${t.policy}</p></aside>
  <h2>${t.log}</h2>${batches}
  ${goals.length ? `<h2>${t.research}</h2><ul class="cl-group">${goals.map(row).join("")}</ul>` : ""}</section>`;
@@ -294,6 +304,7 @@ function checklistMarkdown(data) {
           `- [${currentStatus(data, id) === "published" ? "x" : " "}] ${checklistText.en[key]} / ${checklistText.de[key]}`,
       )
       .join("\n"),
+    ...(bookIcon(data) ? [line(bookIcon(data))] : []),
     ...data.work.batches.flatMap((b) => [
       `## ${b.label?.en ?? b.title} / ${b.label?.de ?? b.title}`,
       b.items.map(line).join("\n"),

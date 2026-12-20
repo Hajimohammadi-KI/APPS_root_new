@@ -1,5 +1,5 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
-const CACHE = "english-automaticity-web-2026.12.20.2";
+const CACHE = "english-automaticity-web-2026.12.20.3";
 const PRECACHE = [
   "/learning-core/text.js",
   "/learning-core/correction-feedback.css",
@@ -37,6 +37,10 @@ const PRECACHE = [
   "/replacements/en/grammar-curriculum.js",
   "/offline",
   "/manifest.webmanifest",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/book-maskable.png",
+  "/icons/apple-touch-icon.png",
   "/icons/automaticity.svg",
   "/dashboard-banner.svg",
 ];

@@ -8,6 +8,7 @@ export * from "./selector";
 export * from "./learning-path";
 export * from "./learning-path-browser";
 export * from "./daily-plan";
+export * from "./daily-coach";
 export * from "./daily-dashboard";
 export * from "./persian-task-guide";
 export { rehearsal } from "./rehearsal";

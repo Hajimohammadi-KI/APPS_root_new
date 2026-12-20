@@ -353,3 +353,38 @@ test("each review priority is readable and escaped in the roadmap summary", () =
     "<p>Finding &amp; context</p><p>Priority &lt;one&gt;</p><p>Priority two</p>",
   );
 });
+
+test("the English and German checklists use verified publication, never a local build or self assessment", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  for (const language of ["en", "de"]) {
+    const html = renderRoadmap(data, language);
+    expect(html).toContain('<html lang="' + language + '" dir="ltr">');
+    expect(html).toContain('id="checklist-en"');
+    expect(html).toContain('id="checklist-de"');
+    expect(html).toContain("Release checklist");
+    expect(html).toContain("Checkliste zur Veröffentlichung");
+    expect(html).toContain('lang="fa" dir="rtl"');
+    expect(html).toContain("Tagescoach");
+    expect(html).toContain("Daily coach");
+  }
+  const task = data.work.batches
+    .flatMap((b) => b.items)
+    .find((w) => w.id === "W29");
+  for (const status of ["todo", "doing", "tested", "published"]) {
+    task.status = status;
+    const match = renderRoadmap(data, "en").match(
+      /data-work="W29"[^>]*>\s*<input[^>]+>/,
+    );
+    expect(match).not.toBeNull();
+    expect(match[0].includes(" checked")).toBe(status === "published");
+  }
+  const md = renderRoadmapMarkdown(data);
+  expect(md).toContain("- [x] W29");
+  expect(md).toContain("- [ ] W26");
+  expect(md).toContain("- [ ] W32");
+});

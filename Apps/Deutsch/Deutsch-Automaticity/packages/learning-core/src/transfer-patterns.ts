@@ -15,6 +15,7 @@ const beAge: Record<string, string> = {
   You: "are",
 };
 const indirectPast: Record<string, string> = {
+  mean: "meant",
   go: "went",
   come: "came",
   leave: "left",
@@ -119,7 +120,144 @@ const modalInfinitives: Readonly<Record<string, string>> = {
   schreibt: "schreiben",
   schreibst: "schreiben",
 };
+// Make a suggestion only for a complete time expression. A trailing
+// "since yesterday" and reported questions require different tenses.
+const negativePastBase: Readonly<Record<string, string>> = {
+  seen: "see",
+  met: "meet",
+  written: "write",
+  bought: "buy",
+  taken: "take",
+  eaten: "eat",
+  finished: "finish",
+  called: "call",
+  visited: "visit",
+  watched: "watch",
+  sent: "send",
+  read: "read",
+  made: "make",
+  received: "receive",
+  done: "do",
+  gone: "go",
+  come: "come",
+};
+const usedGerund: Readonly<Record<string, string>> = {
+  "get up": "getting up",
+  "wake up": "waking up",
+  "go to bed": "going to bed",
+  "go to work": "going to work",
+  live: "living",
+  work: "working",
+  speak: "speaking",
+  drive: "driving",
+  study: "studying",
+};
+
+const pastAfterDid: Readonly<Record<string, string>> = {
+  knew: "know",
+  thought: "think",
+  met: "meet",
+  heard: "hear",
+  bought: "buy",
+  wrote: "write",
+  taught: "teach",
+  went: "go",
+  came: "come",
+  made: "make",
+  spoke: "speak",
+  gave: "give",
+  told: "tell",
+  forgot: "forget",
+};
+const suggestedActions: Readonly<Record<string, string>> = {
+  go: "going",
+  meet: "meeting",
+  stay: "staying",
+  leave: "leaving",
+  wait: "waiting",
+  take: "taking",
+  visit: "visiting",
+  start: "starting",
+  call: "calling",
+  try: "trying",
+};
+
 export const englishTransfer: Rule[] = [
+  [
+    /^(?:My|Your|Our|His|Her|Their) (?:friend|neighbour|neighbor|teacher|aunt|uncle|cousin|brother|sister|mother|father|daughter|son) (play)(?= (?:tennis|football|basketball|volleyball|chess|golf|the piano|the guitar)(?: on (?:Mondays|Tuesdays|Wednesdays|Thursdays|Fridays|Saturdays|Sundays|weekends)| every (?:day|morning|evening|week|weekend)| after school| at school)?$)/du,
+    "playAgreement",
+    "With this single person as the subject, use plays in the present simple.",
+    () => "plays",
+  ],
+  [
+    /^(?:He|She|My (?:friend|brother|sister|mother|father|aunt|uncle|son|daughter|neighbour|teacher|colleague)) (have)(?=(?:n['’]t| not) (?:seen|met|called|read|finished|done|eaten|visited|written|bought|heard|sent)(?: (?:the|my|a|an|our) (?:film|movie|book|report|letter|message|ticket|project|job|homework|news)| (?:him|her|it|us|them|you|me))?(?: yet| today| recently)?$)/du,
+    "perfectAgreement",
+    "With this singular subject, use has in the present perfect.",
+    () => "has",
+  ],
+  [
+    /^(?:I|He|She|We|They|You) did(?:n['’]t| not) (knew|thought|met|heard|bought|wrote|taught|went|came|made|spoke|gave|told|forgot)(?= |$)/du,
+    "negativePast",
+    "Use the base form of the verb after didn't or did not.",
+    (s) => pastAfterDid[s] ?? s,
+  ],
+  [
+    /^(?:I|We|They|He|She|You) suggested (to (?:go|meet|stay|leave|wait|take|visit|start|call|try))(?= (?:home|early|later|outside|tomorrow|together|there|here|at (?:home|noon|the station)|the (?:bus|train|museum|park)|again|for (?:me|her|them|him|us|you))$)/du,
+    "suggestAction",
+    "When you suggest an activity directly, use the -ing form.",
+    (s) => suggestedActions[s.slice(3)] ?? s,
+  ],
+  [
+    /^There (?:are|were) (?:too |so )?(much)(?= (?:cars|people|books|questions|students|houses|mistakes|jobs|problems|shops|tickets|children|visitors|opportunities|reasons|trains)(?: here| there| today| left| outside| in (?:the|this) (?:room|city|street|class|town|area|shop))?$)/du,
+    "manyPlural",
+    "Use many for these countable plural nouns.",
+    () => "many",
+  ],
+  [
+    /^(?:(?:She|He) (?=has)|(?:I|We|They|You) (?=have))((?:has|have)(?:n['’]t| not) (?:seen|met|written|bought|taken|eaten|finished|called|visited|watched|sent|read|made|received|done|gone|come))(?= (?:him |her |us |them |you |it |me |home |any (?:bread|milk|food|fruit|tickets|books|eggs|coffee|vegetables) |(?:the |my |our |a )(?:work|course|job|test|report|letter|film|movie|tickets?|book|train|bus|project|message|homework|doctor|museum) )?(?:yesterday(?: morning| afternoon| evening)?|last (?:week|weekend|month|year|night|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))$)/du,
+    "negativePast",
+    "With this finished time, use did not or didn't and the base verb.",
+    (s) => {
+      const verb = negativePastBase[s.slice(s.lastIndexOf(" ") + 1)];
+      return verb
+        ? (s.includes(" not ")
+            ? "did not "
+            : s.includes("’")
+              ? "didn’t "
+              : "didn't ") + verb
+        : s;
+    },
+  ],
+  [
+    /^(?:(?:I|[Hh]e|[Ss]he|[Ww]e|[Yy]ou|[Tt]hey) (?:am|is|are|was|were)(?: not)?|I['’]m|(?:She|He)['’]s|(?:We|They|You)['’]re) (?:already |still |not )?used to (get up|wake up|go to bed|go to work|live|work|speak|drive|study)(?= (?:early|late|alone|abroad|here|at (?:night|home|six|seven|eight)|in the morning|on the left|on my own|every day|English|German|in [A-Z][a-z]+)$)/du,
+    "accustomed",
+    "For an activity you are accustomed to, use be used to followed by the -ing form.",
+    (s) => usedGerund[s] ?? s,
+  ],
+  [
+    /^(?:(?:I|We|They|He|She)(?: will|['’]ll) (?:call|phone|text|visit|meet|join|help) (?:me|you|us|them|him|her) (?:when|as soon as|after|before)|(?:Please wait|Wait) until) (?:I|we|you|they|he|she) (will (?:arrive|return|leave|finish|get home|come back))$/du,
+    "timeClause",
+    "Use the present simple in the time clause for this future event.",
+    (s, m) => {
+      const verb = s.slice(5);
+      if (!/ (?:he|she) will [a-z]+(?: [a-z]+)?$/u.test(m.input)) return verb;
+      if (verb === "get home") return "gets home";
+      if (verb === "come back") return "comes back";
+      return verb + (verb === "finish" ? "es" : "s");
+    },
+  ],
+  [
+    /^(?:Yesterday(?: morning| afternoon| evening)?|Last (?:week|month|year|weekend|night|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)),? (?:I|we|they|you|he|she) (go|come|meet|see|buy|take|write|pay|leave|make|visit|call|arrive|finish|watch|walk|play|work)(?= (?:to|from|at|in|a|an|the|my|our|your|their|his|her|him|them|us|you|home|back|early|late|with|for|by|on)(?: |$))/du,
+    "pastEvent",
+    "The sentence starts with a finished time. Use the simple past.",
+    (s) => indirectPast[s] ?? s + (s.endsWith("e") ? "d" : "ed"),
+  ],
+  [
+    /^(?:I (?=am )|(?:We|They|You) (?=are )|(?:He|She) (?=is ))(am|are|is)(?= (?:learning|studying|teaching|speaking|practising|practicing) (?:English|German|French|Spanish|Italian|Portuguese|Arabic|Persian|Dutch|Chinese|Japanese) since (?:19\d\d|20\d\d|last (?:week|month|year|summer|winter)|(?:last )?(?:January|February|March|April|May|June|July|August|September|October|November|December)(?: (?:19|20)\d\d)?)$)/du,
+    "since",
+    "Use the present perfect continuous to link this starting point to the present.",
+    (s) => (s === "is" ? "has been" : "have been"),
+  ],
   [
     /^(?:(?:She|He) (?=has )|(?:We|They|You|I) (?=have ))((?:has|have) (?:seen|met|called|visited|helped|asked))(?= (?:him|her|you|us|them|me) (?:yesterday|last (?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|night|week|weekend|month|year))$)/du,
     "pastEvent",
@@ -148,10 +286,11 @@ export const englishTransfer: Rule[] = [
     finalVerb,
   ],
   [
-    /^Did (?:[A-Z][a-z]{2,18}|the (?:teacher|student|doctor|driver|manager)|your (?:brother|sister|friend|teacher)) (called|asked|worked|looked|played|finished|visited|started|helped|watched|opened|talked|wanted|needed|checked)(?= (?:the|a|an|your|my|her|his|our|their|you|him|it|me|us|them|yesterday|last|at|in|on|to|for|with)(?: |$)|$)/du,
+    /^Did (?:I|you|he|she|it|we|they|[A-Z][a-z]{2,18}|the (?:teacher|student|doctor|driver|manager)|your (?:brother|sister|friend|teacher)) (arrived|lived|moved|closed|changed|called|asked|worked|looked|played|finished|visited|started|helped|watched|opened|talked|wanted|needed|checked)(?= (?:the|a|an|your|my|her|his|our|their|you|him|it|me|us|them|yesterday|last|at|in|on|to|for|with)(?: |$)|$)/du,
     "EN_AUXILIARY_BASE",
     "Did already marks the past. Use the base form of the verb.",
-    (s) => s.slice(0, -2),
+    (s) =>
+      s.slice(0, /^(?:arrived|lived|moved|closed|changed)$/.test(s) ? -1 : -2),
   ],
   [
     /\b(?:before|after|when) (?:I|you|he|she|they|we) (arrive|leave|call|finish|return|come|start|go|visit|meet|ask)(?= (?:yesterday|last (?:night|week|month|year))$)/du,
@@ -271,7 +410,7 @@ export const englishTransfer: Rule[] = [
   [
     new RegExp(
       question +
-        "((?:did|do|does) (?:I|he|she|it|you|they|we) (?:live|work|start|arrive|postpone|go|come|leave|do|meet|choose|say|buy|make|take|know|send|see|find|write|have|pay|move|finish|teach|watch|visit|decide|change|call|stay|want|need))(?= |$)",
+        "((?:did|do|does) (?:I|he|she|it|you|they|we) (?:live|work|start|arrive|postpone|go|come|leave|do|meet|choose|say|buy|make|take|know|send|see|find|write|have|pay|move|finish|teach|watch|visit|decide|change|call|stay|want|mean|need))(?= |$)",
       "du",
     ),
     "indirect",
@@ -386,7 +525,95 @@ const relativeTail = String.raw`(?= (?:ich|wir|er|du|ihr|sie|das Gremium|die Erm
 function thirdPersonDe(s: string) {
   return s === "arbeiten" ? "arbeitet" : s.slice(0, -2) + "t";
 }
+const pastModalBase: Readonly<Record<string, string>> = {
+  gekommen: "kommen",
+  gegangen: "gehen",
+  gearbeitet: "arbeiten",
+  geschlafen: "schlafen",
+  gefahren: "fahren",
+  gelernt: "lernen",
+  gelesen: "lesen",
+  gesprochen: "sprechen",
+  geblieben: "bleiben",
+  geschrieben: "schreiben",
+  gegessen: "essen",
+  getrunken: "trinken",
+  geholfen: "helfen",
+  aufgestanden: "aufstehen",
+};
 export const germanTransfer: Rule[] = [
+  [
+    /^(?:Ich spreche|Du sprichst|Er spricht|Sie spricht|Wir sprechen|Sie sprechen|Ich telefoniere|Sie telefoniert|Er telefoniert|Wir telefonieren|Ich rede|Er redet|Sie redet|Wir reden) (?:gerade |oft |heute |morgen )?mit (dem)(?= (?:Lehrerin|Ärztin|Chefin|Kollegin|Freundin|Nachbarin|Studentin|Schülerin|Verkäuferin|Kundin|Professorin|Mutter|Tochter|Schwester)(?: über (?:den Kurs|die Prüfung|die Arbeit|das Problem))?$)/du,
+    "femaleDative",
+    "Nach mit steht der Dativ. Bei diesem femininen Nomen lautet der Artikel der.",
+    () => "der",
+  ],
+  [
+    /^(?:Ich habe|Du hast|Er hat|Sie hat|Wir haben|Ihr habt|Sie haben) (?:früher |lange |ein Jahr |zwei Jahre |immer |dort |hier )?(?:in [A-ZÄÖÜ][a-zA-Zäöüß-]{1,28} )?(gewohntet)$/du,
+    "regularPerfect",
+    "Das Partizip II von wohnen lautet gewohnt.",
+    () => "gewohnt",
+  ],
+  [
+    /^(?:Ich habe|Du hast|Er hat|Sie hat|Wir haben|Ihr habt|Sie haben) (?:gestern |heute |schon |gerade )?(?:(?:das|ein|mein|dein|dieses) (?:Buch|Heft|Gedicht|Märchen)|(?:eine|die|meine|deine|diese) (?:Zeitung|Zeitschrift|Nachricht|Geschichte)|(?:den|einen|diesen) (?:Artikel|Text|Brief)) (gelest)$/du,
+    "lesenPerfect",
+    "Das Partizip II von lesen lautet gelesen.",
+    () => "gelesen",
+  ],
+  [
+    /^(?:Ich habe|Du hast|Er hat|Sie hat|Wir haben|Ihr habt|Sie haben) (?:mir|dir|ihm|ihr|uns|euch|ihnen) (?:gestern |heute |leider |nicht |damals |oft ){0,3}(geholfen)(?= (?:können|wollen|sollen|müssen|dürfen)$)/du,
+    "doubleInfinitive",
+    "Im Perfekt mit Modalverb stehen hier zwei Infinitive, zum Beispiel helfen können.",
+    () => "helfen",
+  ],
+  [
+    /^(?:Ich|Er|Sie|Wir|Du|Ihr) (?:möchte|möchten|möchtest|will|wollen|willst|wollt|brauche|brauchen|braucht|brauchst|kaufe|kauft|kaufen|suche|sucht|suchen) (?:heute |morgen )?(eine|einen)(?= (?:rotes|neues|altes|blaues|schönes|kleines|großes|günstiges|gutes|schwarzes|weißes|gelbes|teures) (?:Auto|Fahrrad|Haus|Heft|Zimmer|Handy|Buch|Geschenk|Kleid|Bild)(?: kaufen| haben| finden| mieten| bestellen| verkaufen)?$)/du,
+    "neuterObject",
+    "Hier steht ein vor dem sächlichen Nomen mit der Adjektivendung -es.",
+    () => "ein",
+  ],
+  [
+    /^(?:Ich lese|Du liest|Er liest|Sie liest|Wir lesen|Sie lesen|Ihr lest) (?:gerade |heute |jetzt )?(?:(?:ein|mein|dein|sein|ihr|unser) (?:interessantes |spannendes |schönes |gutes |neues |altes |tolles |kurzes |langes )?|das )(buch|heft|wörterbuch|märchen|gedicht|magazin)(?=(?: auf Deutsch| auf Englisch| in der Schule| im Zug)?$)/du,
+    "readingNoun",
+    "Das gelesene Werk ist hier ein Nomen. Schreibe es groß.",
+    (s) => s.charAt(0).toUpperCase() + s.slice(1),
+  ],
+  [
+    /^(?:Ich freue mich|Du freust dich|Er freut sich|Sie freut sich|Wir freuen uns|Ihr freut euch|Sie freuen sich) (?:schon |sehr |schon sehr )?auf (die|das)(?= (?:Urlaub|Besuch|Abend|Ausflug|Film|Kurs|Geburtstag|Feiertag|Unterricht|Frühling|Herbst)(?: mit (?:euch|dir|ihm|ihnen|uns)| in (?:Italien|Berlin|Spanien|Deutschland))?$)/du,
+    "anticipation",
+    "Nach sich freuen auf steht hier ein maskulines Nomen im Akkusativ. Verwende den.",
+    () => "den",
+  ],
+  [
+    /^(?:Ich|Er|Sie|Wir|Du|Ihr) (?:konnte|konntest|konnten|konntet|musste|musstest|mussten|musstet|durfte|durftest|durften|durftet|wollte|wolltest|wollten|wolltet|sollte|solltest|sollten|solltet) (?:(?:heute|gestern|gestern Abend|heute Morgen|damals|früher|dort|hier|leider|gut|länger|nicht|mehr|zu Hause|am Abend) ){0,4}(gekommen|gegangen|gearbeitet|geschlafen|gefahren|gelernt|gelesen|gesprochen|geblieben|geschrieben|gegessen|getrunken|geholfen|aufgestanden)$/du,
+    "modalStem",
+    "Nach diesem Modalverb im Präteritum steht der Infinitiv.",
+    (s) => pastModalBase[s] ?? s,
+  ],
+  [
+    /^(?:Wir (?:bleiben|warten|arbeiten)|Ich (?:bleibe|warte|arbeite)|(?:Er|Sie) (?:bleibt|wartet|arbeitet))(?: hier| dort| zu Hause| am Bahnhof)?( bis)(?= (?:ich|du|er|sie|es|wir|ihr|der Regen|der Zug|der Bus|die Bahn|das Kind) (?:wieder |endlich |nach Hause |zurück |da )?(?:komm(?:e|st|t|en)|zurückkomm(?:e|st|t|en)|ankomm(?:e|st|t|en)|bin|bist|ist|sind|seid|öffnet|endet|beginnt|anruft|aufhört)$)/du,
+    "untilClause",
+    "Trenne den vollständigen Nebensatz mit bis durch ein Komma ab.",
+    () => ", bis",
+  ],
+  [
+    /^(?:Ich (?:gebe|schenke|zeige|bringe|schicke|kaufe)|(?:Er|Sie) (?:gibt|schenkt|zeigt|bringt|schickt|kauft)|Wir (?:geben|schenken|zeigen|bringen|schicken|kaufen)) (?:heute |morgen )?(?:mir|dir|ihm|ihr|uns|euch|(?:dem|meinem|deinem|seinem|ihrem) (?:Kind|Sohn|Vater|Mann|Bruder|Freund|Lehrer)|(?:der|meiner|deiner|seiner|ihrer) (?:Frau|Tochter|Freundin|Schwester|Mutter|Lehrerin)) (einen|den)(?= (?:Geschenk|Buch|Auto|Spielzeug|Fahrrad|Ticket|Heft|Bild|Wörterbuch|Foto|Glas|Brötchen|Handy|Paket)$)/du,
+    "neuterSecondObject",
+    "Das zweite Objekt ist sächlich und steht im Akkusativ. Der Artikel lautet ein oder das.",
+    (s) => (s === "den" ? "das" : "ein"),
+  ],
+  [
+    /^(?:Ich (?:brauche|suche|finde|nehme|sehe|kaufe)|(?:Sie|Er) (?:braucht|sucht|findet|nimmt|sieht|kauft)|Wir (?:brauchen|suchen|finden|nehmen|sehen|kaufen)|(?:Ich habe|Du hast|Er hat|Sie hat|Wir haben|Ihr habt|Sie haben)(?= .+ (?:vergessen|gekauft|gefunden|verloren|gesucht|getragen)$)) (?:heute |morgen )?((?:meine|deine|seine|ihre|unsere|eure) (?:neue|alte|rote|gelbe|blaue|schwarze|kleine|große|schöne|gute|warme|gültige))(?= (?:Pass|Ausweis|Mantel|Hut|Tisch|Stuhl|Hund|Ball|Brief|Koffer|Rucksack|Schal|Reisepass)(?: |$))/du,
+    "masculinePossessive",
+    "Vor diesem maskulinen Akkusativobjekt enden Possessivartikel und Adjektiv auf -en.",
+    (s) => s.replace(" ", "n ") + "n",
+  ],
+  [
+    /, (?:weil|dass|ob) (?:ich|er|sie|es|wir) ((?:muss|kann|will|soll|darf|möchte|müssen|können|wollen|sollen|dürfen|möchten) (?:heute|morgen|bald|später|hier|dort|nicht|zu Hause|morgen früh) (?:kommen|bleiben|spielen|arbeiten|lernen|schlafen|gehen|lesen|fahren|helfen|warten))$/du,
+    "dependentModal",
+    "Im Nebensatz steht das konjugierte Modalverb hier nach dem Infinitiv.",
+    finalVerb,
+  ],
   [
     /^(?:Ich habe|Du hast|Er hat|Sie hat|Ihr habt|Wir haben|Sie haben) (?:(?:gestern|heute|oft|sehr|gut|laut|leise|schön|zusammen|viel) ){0,4}(gesingt)$/du,
     "singenParticiple",
@@ -515,7 +742,7 @@ export const germanTransfer: Rule[] = [
     useSein,
   ],
   [
-    /\b(?:warte|wartest|wartet|warten|wartete|warteten) (für)(?= (?:den (?:Zug|Bus|Arzt|Termin|Flug)|die (?:Bahn|Antwort|Straßenbahn)|das (?:Taxi|Ergebnis)|dich|mich|euch|uns)(?: |$))/du,
+    /\b(?:warte|wartest|wartet|warten|wartete|warteten) (für)(?= (?:den (?:Zug|Bus|Arzt|Termin|Flug)|die (?:Bahn|Antwort|Straßenbahn)|das (?:Taxi|Ergebnis))$)/du,
     "waitDe",
     "Warten auf verlangt hier den Akkusativ.",
     () => "auf",

@@ -547,6 +547,8 @@ async function applySnapshot(
 }
 // Keys an app owns that backups made before 2026-11-02 did not include.
 const LATER_OWNED_KINDS = [
+  ["automaticity:v2:en:daily-coach"],
+  ["automaticity:v2:de:daily-coach"],
   ["automaticity:v2:en:learning-support"],
   ["automaticity:v2:de:learning-support"],
   ["deutschflow-", "deutschflow:"],

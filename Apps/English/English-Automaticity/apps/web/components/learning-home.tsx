@@ -413,6 +413,16 @@ export function LearningHome({
         </div>
       </section>
 
+      <a className="lh-coach-link" href="/coach">
+        <CalendarDays aria-hidden="true" />
+        <span>
+          <strong>{language === "en" ? "Daily coach" : "Tagescoach"}</strong>
+          {language === "en"
+            ? "Plan today’s session and review your cards"
+            : "Plane deine Einheit und wiederhole deine Karten"}
+        </span>
+        <ChevronRight aria-hidden="true" />
+      </a>
       <LearningSupport language={language} />
       {starting ? (
         <section

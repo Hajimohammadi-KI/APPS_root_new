@@ -1,4 +1,28 @@
 /* Home is a read-only view of the existing daily plan. */
+.learning-home a.lh-coach-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  margin-block: 14px;
+  padding: 12px 18px;
+  border-radius: 15px;
+  background: #edf7f2;
+  border: 1px solid #c9ded4;
+  color: #144f47;
+  font-size: 15px;
+}
+.learning-home .lh-coach-link span {
+  flex: 1;
+  min-width: 0;
+}
+.learning-home .lh-coach-link strong {
+  display: block;
+  font-size: 17px;
+}
+.learning-home .lh-coach-link:hover {
+  background: #e3f2ea;
+}
 :is(.german-app-main, .app-content):has(> .learning-home) {
   padding: clamp(20px, 2.4vw, 36px) clamp(18px, 3.25vw, 52px) 40px !important;
 }

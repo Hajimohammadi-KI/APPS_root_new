@@ -1,3 +1,8 @@
+#practice-history,
+#practice-history > summary {
+  scroll-margin-block-start: 6rem;
+}
+
 :root {
   color-scheme: light;
   font-family:

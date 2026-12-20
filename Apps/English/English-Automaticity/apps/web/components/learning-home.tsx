@@ -220,6 +220,7 @@ type Recommendation = {
   level: string;
   unit: { title: string };
   href: string;
+  optionalDraftHref?: string;
   source?: string;
 };
 
@@ -385,6 +386,21 @@ export function LearningHome({
             {action}
             <ArrowRight aria-hidden="true" />
           </a>
+          {nextStep?.optionalDraftHref ? (
+            <p lang={support} dir={direction}>
+              <a
+                data-optional-draft
+                href={nextStep.optionalDraftHref}
+                className="inline-block py-3 font-semibold underline"
+              >
+                {support === "fa"
+                  ? "ادامهٔ تمرین آزاد نیمه‌کاره"
+                  : support === "de"
+                    ? "Freie Übung fortsetzen"
+                    : "Resume my free practice"}
+              </a>
+            </p>
+          ) : null}
           {receptive && nextStep ? (
             <p>
               <a href={nextStep.href}>

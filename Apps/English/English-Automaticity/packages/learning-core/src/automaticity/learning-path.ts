@@ -39,6 +39,7 @@ export interface LearningPathSelection extends TaskRecommendation {
   source:
     "requested" | "draft" | "saved_choice" | "continued" | "recommendation";
   href: string;
+  optionalDraftHref?: string;
 }
 const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
 const choiceKey = (language: Language) => `automaticity:v2:${language}:choice`;
@@ -290,15 +291,40 @@ export function resolveLearningPath(
       "continued_practice",
       session.previousAttemptId,
     );
+  // An ungraded draft is an explicit secondary action, never a new daily
+  // recommendation. Include only the active task identity, not its contents.
+  const withDraft = (
+    selection: LearningPathSelection,
+  ): LearningPathSelection => {
+    if (
+      !session ||
+      !draftUnit ||
+      !draftTask ||
+      newerIntent ||
+      draftTask.partition !== "practice" ||
+      isCheckedTask(draftTask) ||
+      !hasUnfinishedPractice(session) ||
+      !(session.draft.trim() || session.audioId) ||
+      (requestedLevel && requestedLevel !== draftUnit.level)
+    )
+      return selection;
+    const query = new URLSearchParams({
+      task: draftTask.id,
+      level: draftUnit.level,
+    });
+    return { ...selection, optionalDraftHref: "/practice?" + query };
+  };
   if (savedUnit) {
     const next = selectDailyTask(savedUnit, state, at, "checked");
     if (next.task)
-      return selected(
-        savedUnit,
-        next.task,
-        "saved_choice",
-        next.reason,
-        next.previousAttemptId,
+      return withDraft(
+        selected(
+          savedUnit,
+          next.task,
+          "saved_choice",
+          next.reason,
+          next.previousAttemptId,
+        ),
       );
   }
   const preferred = draftUnit?.level === level ? draftUnit.id : undefined;
@@ -311,12 +337,14 @@ export function resolveLearningPath(
     "checked",
   );
   return next?.task
-    ? selected(
-        next.unit,
-        next.task,
-        saved ? "saved_choice" : preferred ? "continued" : "recommendation",
-        next.reason,
-        next.previousAttemptId,
+    ? withDraft(
+        selected(
+          next.unit,
+          next.task,
+          saved ? "saved_choice" : preferred ? "continued" : "recommendation",
+          next.reason,
+          next.previousAttemptId,
+        ),
       )
     : null;
 }

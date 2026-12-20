@@ -974,6 +974,23 @@ export function predictLocalEdits(
     )
       continue;
     const hint = contextual.get(start);
+    // The following infinitive may itself contain a typo. Defer the
+    // Statt/Satt choice until the spelling pass has seen the entire phrase.
+    if (
+      lang === "de" &&
+      /^[Ss]attt$/u.test(original) &&
+      /(?:^|[,.;!?]\s*)$/u.test(before) &&
+      /^\s+zu\s+(?!sein\b|werden\b)\p{L}+\s*,/u.test(
+        response.slice(end, end + 128),
+      )
+    ) {
+      pending.push({
+        at: out.length + start - cursor,
+        index: points.length,
+        original: stem,
+      });
+      continue;
+    }
     const change: Choice | SpellingChoice | null =
       hint && hint.original === original
         ? { replacement: hint.corrected, kind: "spelling" }
@@ -1089,8 +1106,13 @@ export function predictLocalEdits(
     const end = at + original.length;
     const before = snapshot.slice(Math.max(0, at - 128), at).toLowerCase();
     const after = snapshot.slice(end, end + 128);
-    if (original.length === 3 && !existing) {
-      if (hadEdits && !grammarCount && snapshot.slice(at, end) === original) {
+    const deferredStatt =
+      lang === "de" && /^[Ss]attt$/u.test(original) && /^\s+zu\s/u.test(after);
+    if ((original.length === 3 || deferredStatt) && !existing) {
+      if (
+        (deferredStatt || (hadEdits && !grammarCount)) &&
+        snapshot.slice(at, end) === original
+      ) {
         const shortWord = competingSpelling(lang, original, before, after);
         if (shortWord) {
           correction =

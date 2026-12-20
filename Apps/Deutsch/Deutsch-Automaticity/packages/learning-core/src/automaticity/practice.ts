@@ -1098,11 +1098,20 @@ export async function mountPractice(
     "card practice-disclosure",
   );
   historyDisclosure.id = "practice-history";
-  historyDisclosure.open = requested.has("review") || requested.has("attempt");
-  historyDisclosure.append(
-    element("summary", t("My recent responses", "Meine letzten Antworten")),
-    historyPanel,
+  const openHistory =
+    location.hash === "#practice-history" ||
+    (requested.get("review") === "1" &&
+      !requested.has("attempt") &&
+      !requested.has("repairOf") &&
+      !requested.has("task") &&
+      !location.hash);
+  historyDisclosure.open =
+    openHistory || requested.has("review") || requested.has("attempt");
+  const historySummary = element(
+    "summary",
+    t("My recent responses", "Meine letzten Antworten"),
   );
+  historyDisclosure.append(historySummary, historyPanel);
   aside.append(
     element(
       "p",
@@ -4103,6 +4112,12 @@ export async function mountPractice(
         editing,
       )
     : () => {};
+  // The fragment can arrive before the history panel exists. Wait for the
+  // first task layout, and keep the summary's native keyboard behaviour.
+  if (openHistory) {
+    historySummary.focus({ preventScroll: true });
+    historySummary.scrollIntoView({ block: "start", behavior: "instant" });
+  }
   if (location.hash === "#backup-tools") {
     tools.open = true;
     transferGuide.open = true;

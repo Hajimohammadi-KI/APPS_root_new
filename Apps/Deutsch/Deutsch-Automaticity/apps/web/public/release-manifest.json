@@ -1,9 +1,10 @@
 {
-  "publishedAt": "2026-12-17T21:55:08.468Z",
-  "version": "20.9.41",
-  "webRelease": "2026.12.17.10",
+  "publishedAt": "2026-12-20T08:51:37.000Z",
+  "version": "20.9.42",
+  "webRelease": "2026.12.19.1",
   "changes": [
-    "Übe mit neuen Beispielen und rufe die Antwort selbst ab. Eine kurze persische Hilfe begleitet die erste Aufgabe.",
-    "Probiere den Sprechimpuls in fünf Schritten aus. Vergleiche Zeitangaben und Wortfolge, ohne deine eigene Antwort zu verlieren."
+    "Mehr Hinweise zu Kasus, Verbformen und Satzstellung. Entwurf und Bewertung bleiben unverändert.",
+    "Gespeicherte Antworten direkt öffnen und unter Hilfe einen Bericht ohne Versand speichern.",
+    "Optionale Entwürfe auf der Startseite fortsetzen und die Datensicherung direkt in den Einstellungen finden."
   ]
 }

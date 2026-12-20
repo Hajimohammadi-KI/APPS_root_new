@@ -1,3 +1,4 @@
+import marker from "../../public/web-release.json";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { feedbackAddress } from "@automaticity/learning-core/feedback";
@@ -28,7 +29,16 @@ export default function SupportPage() {
           </p>
         </header>
 
+        <p className="my-4" dir="rtl" lang="fa">
+          آزمایش رایگان برنامه ·{" "}
+          <a className="font-semibold underline" href="#local-report">
+            دانلود گزارش مشکل
+          </a>
+        </p>
         <SupportUsageGuide />
+        <div id={contact ? "local-report" : undefined}>
+          <ContactFeedback address={contact} release={marker.release} />
+        </div>
 
         <div className="legal-grid">
           <section className="legal-card">
@@ -87,8 +97,6 @@ export default function SupportPage() {
             <Link href="/privacy">Read privacy notice →</Link>
           </section>
         </div>
-
-        {contact ? <ContactFeedback address={contact} /> : null}
       </div>
     </main>
   );

@@ -1,5 +1,4 @@
-/** The one contact address for both apps. While it is empty the contact
- * section stays hidden; set it here, sync the workspaces and release. */
+/** An empty address leaves only the local text download available. */
 export const FEEDBACK_EMAIL = "";
 
 export const FEEDBACK_MESSAGE_LIMIT = 1500;
@@ -66,12 +65,28 @@ export type FeedbackEmail =
       readonly reason: "unavailable" | "empty" | "too_long";
     };
 
-/** A configured, plausible address, or null to keep the section hidden. */
+/** A configured, plausible address, or null to hide email actions. */
 export function feedbackAddress(value: string = FEEDBACK_EMAIL): string | null {
   const address = value.trim();
   return /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:.]{2,}$/u.test(address)
     ? address
     : null;
+}
+
+/** Explicit allowlist. No URL, referrer, profile, history or recording is attached. */
+export function localFeedbackReport(
+  draft: Omit<FeedbackDraft, "page">,
+): string | null {
+  const message = draft.message.trim();
+  if (!message || draft.message.length > FEEDBACK_MESSAGE_LIMIT) return null;
+  const copy = labels[draft.app];
+  return [
+    copy.app,
+    copy.release + " " + draft.release,
+    copy[draft.category],
+    "",
+    message,
+  ].join("\r\n");
 }
 
 /** The learner's own mail app sends the message; nothing is sent from here. */

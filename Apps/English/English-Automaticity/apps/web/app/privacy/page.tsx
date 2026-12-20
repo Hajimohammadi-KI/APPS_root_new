@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: "Privacy | English Automaticity",
 };
 
-const updated = "July 28, 2026";
+const updated = "December 19, 2026";
 
 export default function PrivacyPage() {
   const contact = feedbackAddress();
@@ -41,45 +41,61 @@ export default function PrivacyPage() {
           </section>
 
           <section className="legal-card">
-            <h2>Online grammar evaluation</h2>
+            <h2>Writing, translation and optional online checks</h2>
             <p>
-              When you explicitly start an evaluation, your response text and
-              selected English variant are sent via HTTPS to the app's NestJS
-              service. It forwards the text to LanguageTool for spelling and
-              grammar checks and returns correction results. Text is not used
-              for advertising.
+              Ordinary writing suggestions run on this device. If you request an
+              available online grammar check, your text and language settings go
+              through the app to LanguageTool. An online translation sends the
+              selected text and language pair through the translation service to
+              DeepL.
+            </p>
+            <p>
+              If you connect a personal OpenAI API key, the app server receives
+              it for a temporary session of up to one hour. The browser holds an
+              encrypted cookie and a separate tab credential. A confirmed AI
+              review sends the relevant response and lesson context to OpenAI
+              using that key and may incur charges. Disconnect in settings when
+              finished.
+            </p>
+            <p lang="fa" dir="rtl">
+              پیشنهادهای عادی روی دستگاه ساخته می‌شوند. در بررسی آنلاین یا
+              ترجمه، متن مربوط به LanguageTool یا DeepL می‌رسد. اتصال کلید شخصی،
+              آن را برای نشست موقت به سرور برنامه می‌دهد. با تأیید بررسی، پاسخ و
+              اطلاعات درس به OpenAI فرستاده می‌شود و ممکن است هزینه داشته باشد.
             </p>
           </section>
 
           <section className="legal-card">
             <h2>Comments on a checked answer</h2>
             <p>
-              Under a checked written answer you can send a comment, for example
-              that you think your answer is correct. Only after you confirm the
-              preview each time, the app sends exactly that preview: the
-              exercise, the stored answers, your answer, the app&apos;s check,
-              your chosen reason and your comment. Your name, profile, other
-              answers, recordings and history are not sent. The comment is
-              stored as an issue in a private GitHub repository (GitHub, USA)
-              that only the app owner can read, and is used to review answers
-              and improve exercises. A comment never changes your result by
-              itself; if the owner accepts your answer as correct or explains a
-              wrong form, that form can become part of the exercise without any
-              link to you. Your browser keeps a receipt under “My comments”,
-              where you can check the status, read the owner&apos;s reply, or
-              withdraw the comment. Withdrawing deletes your text and the
-              owner&apos;s reply; only a closed entry with the exercise number
-              and the reason you chose remains.
+              When this optional service is available, under a checked written
+              answer you can send a comment, for example that you think your
+              answer is correct. Only after you confirm the preview each time,
+              the app sends exactly that preview: the exercise, the stored
+              answers, your answer, the app&apos;s check, your chosen reason and
+              your comment. Your name, profile, other answers, recordings and
+              history are not sent. The comment is stored as an issue in a
+              private GitHub repository (GitHub, USA) that only the app owner
+              can read, and is used to review answers and improve exercises. A
+              comment never changes your result by itself; if the owner accepts
+              your answer as correct or explains a wrong form, that form can
+              become part of the exercise without any link to you. Your browser
+              keeps a receipt under “My comments”, where you can check the
+              status, read the owner&apos;s reply, or withdraw the comment.
+              Withdrawing deletes your text and the owner&apos;s reply; only a
+              closed entry with the exercise number and the reason you chose
+              remains.
             </p>
           </section>
 
           <section className="legal-card">
             <h2>Microphone and speech features</h2>
             <p>
-              Microphone access is requested only when you start recording or
-              supported speech recognition. Saved recordings stay on your
-              device. Browser speech recognition may be processed under your
-              browser or operating system provider's privacy terms.
+              Recording requires microphone permission. Saved recordings stay on
+              your device. The speaking studio downloads models to draft a
+              transcript and inspect sounds locally. Confirm or edit the words
+              before using them for feedback. A transcript is not a
+              pronunciation score.
             </p>
           </section>
 
@@ -110,12 +126,12 @@ export default function PrivacyPage() {
               accounts, local learning data is controlled from the device.
               {contact
                 ? ` For questions or feedback, write to ${contact}. Feedback reaches us as an ordinary email with your address and message; it is used only to reply and to improve the apps, and is deleted on request.`
-                : " Distribution owners should include a public support contact in store listings before release."}
+                : " You can download a local feedback report from Support. It contains only the text you enter, the category, app name and release. Nothing is submitted. Delete the file from your downloads separately."}
             </p>
-            <Link href={contact ? "/support#contact" : "/support"}>
+            <Link href={contact ? "/support#contact" : "/support#local-report"}>
               {contact
                 ? "Contact us →"
-                : "Open installation and support guide →"}
+                : "Open installation and support guide · Download a report →"}
             </Link>
           </section>
         </div>

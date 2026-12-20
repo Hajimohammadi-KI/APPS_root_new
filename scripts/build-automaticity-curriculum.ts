@@ -20,12 +20,15 @@ import { reviseSingleGapTasks } from "./lib/single-gap-revisions";
 import { reviseC2Transfers } from "./lib/c2-transfer-revisions";
 import { reviseAcceptedAlternatives } from "./lib/accepted-alternative-revisions";
 import { reviseReportedAlternatives } from "./lib/accepted-alternative-expansion";
+import { validateGeneratedPractice } from "./lib/grammar-scope";
+import { readProtectedMaterial } from "./lib/grammar-scope-files";
 
 const root = resolve(import.meta.dir, "..");
 const checkOnly = Bun.argv.includes("--check");
 const sha256 = (text: string) =>
   createHash("sha256").update(text).digest("hex");
 const outputs: { path: string; contents: string }[] = [];
+const packs: CurriculumPack[] = [];
 for (const [language, app] of [
   ["en", "Apps/English/English-Automaticity"],
   ["de", "Apps/Deutsch/Deutsch-Automaticity"],
@@ -99,6 +102,7 @@ for (const [language, app] of [
     )
       throw new Error(`Changed human review scope: ${scope.taskId}`);
   }
+  packs.push(pack);
   const contents = JSON.stringify(pack) + "\n";
   const updatedManifest = {
     ...manifest,
@@ -126,6 +130,14 @@ for (const [language, app] of [
   );
 }
 // Validate both languages and every pinned review before writing any output.
+// Additional evaluation fixtures must never replace the project registry.
+const protectedItems = await readProtectedMaterial(root);
+for (const argument of Bun.argv.slice(2)) {
+  if (!argument.startsWith("--protected-material=")) continue;
+  const file = argument.slice("--protected-material=".length);
+  protectedItems.push(...(await readProtectedMaterial(root, file)));
+}
+validateGeneratedPractice(packs, protectedItems);
 for (const output of outputs) {
   if (checkOnly) {
     if ((await readFile(output.path, "utf8")) !== output.contents)

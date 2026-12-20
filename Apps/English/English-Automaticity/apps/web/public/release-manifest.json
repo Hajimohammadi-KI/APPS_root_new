@@ -1,9 +1,10 @@
 {
-  "publishedAt": "2026-12-17T21:55:08.461Z",
-  "version": "27.4.43",
-  "webRelease": "2026.12.17.10",
+  "publishedAt": "2026-12-20T08:51:37.000Z",
+  "version": "27.4.44",
+  "webRelease": "2026.12.19.1",
   "changes": [
-    "Try a different example before recalling the answer. Get a short Persian hint on the first exercise.",
-    "Build up to speaking in five steps. Review time expressions and word order while keeping your original sentence."
+    "Check subject agreement, verb forms and indirect objects in more sentences without changing your draft or score.",
+    "Open saved responses directly. Save a local feedback report from Support without sending data.",
+    "Resume optional drafts from Home and reach backup controls at the top of Settings."
   ]
 }

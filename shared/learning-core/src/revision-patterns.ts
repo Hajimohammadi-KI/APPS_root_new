@@ -62,7 +62,7 @@ const en: Rule[] = [
     (s) => s.slice(0, -6),
   ],
   [
-    /^(?:He|She|They|We|I|You) (?:explained|explain|explains) ((?:me|us|them|him|her|you) the (?:problem|procedure|plan|rule|situation|reason|process|task|result|method|idea|system|difference|decision)s?)$/du,
+    /^(?:(?:He|She|They|We|I|You) (?:explained|explain|explains)|Please explain|Explain) ((?:me|us|them|him|her|you) the (?:(?:new|basic|old|main|first|second|last|next) )?(?:problem|procedure|plan|rule|situation|reason|process|task|result|method|idea|system|difference|decision|step|exercise|instruction)s?)$/du,
     "explain",
     "Use explain something to someone.",
     (s) => s.slice(s.indexOf(" ") + 1) + " to " + s.split(" ")[0],
@@ -80,7 +80,7 @@ const en: Rule[] = [
     () => "said",
   ],
   [
-    /^(?:The|Our|This|That|Your|My|Their|His|Her) (?:equipment|information|advice|furniture|luggage|evidence|software|news|research|homework) (are|were)(?= (?:[a-z]|\d))/du,
+    /^(?:The|Our|This|That|Your|My|Their|His|Her) (?:equipment|information|advice|furniture|luggage|evidence|software|news|research|homework) (?:(?:that |which )?(?:you|he|she|they|we|I) (?:sent|gave|showed|offered|provided|brought) (?:me |us |them |him |her |you )?)?(are|were)(?= (?:[a-z]|\d))/du,
     "mass",
     "This uncountable noun takes a singular verb.",
     (s) => (s === "are" ? "is" : "was"),
@@ -110,7 +110,7 @@ const en: Rule[] = [
     () => "years",
   ],
   [
-    /\b(?:arrived|arrive|arrives|arriving|met|left|returned|started|starts|finished|ended|begins|opened|closed|came|will come|will meet|will leave) (in|at)(?= (?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?: morning| afternoon| evening| night)?(?: at \d+)?$)/du,
+    /\b(?:arrived|arrive|arrives|arriving|met|left|returned|started|starts|finished|ended|begins|opened|closed|came|will come|will meet|will leave|seeing you|meeting you|visiting you|speaking to you) (in|at)(?= (?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?: morning| afternoon| evening| night)?(?: at \d+)?$)/du,
     "day",
     "Use on before a day of the week.",
     () => "on",
@@ -209,10 +209,10 @@ const de: Rule[] = [
     () => "der",
   ],
   [
-    /^(?:Morgen|Heute|Übermorgen|Danach|Später|Nächste Woche|Am Montag|Am Wochenende|Nach (?:dem|der) (?:Kurs|Arbeit|Unterricht|Frühstück|Essen|Mittagessen|Abendessen|Schule|Prüfung)) (wir (?:reisen|bleiben|kommen|fliegen|fahren|besuchen|starten|treffen|schreiben|arbeiten|lernen|spielen|gehen))(?= |$)/du,
+    /^(?:Morgen|Heute|Übermorgen|Danach|Später|Nächste Woche|Am Montag|Am Wochenende|Nach (?:dem|der) (?:Kurs|Arbeit|Unterricht|Frühstück|Essen|Mittagessen|Abendessen|Schule|Prüfung)) (wir (?:reisen|bleiben|kommen|fliegen|fahren|besuchen|starten|treffen|schreiben|arbeiten|lernen|spielen|gehen)|ich (?:reise|bleibe|komme|fliege|fahre|besuche|starte|treffe|schreibe|arbeite|lerne|spiele|gehe))(?= |$)/du,
     "fronted",
     "Nach der Zeitangabe steht das finite Verb vor dem Subjekt.",
-    (s) => s.slice(4) + " wir",
+    (s) => s.slice(4) + " " + s.slice(0, 3),
   ],
   [
     /^(?:Ich kaufe|Er kauft|Sie kauft|Wir kaufen|Ich nehme|Ich möchte|Ich brauche|Er braucht|Sie braucht) (eine)(?= (?:Buch|Brot|Brötchen|Handy|Fahrrad|Ticket|Heft|Auto|Glas|Geschenk|Hemd|Kleid|Bild|Wörterbuch|Haus|Zimmer)(?: für (?:den|die|das|einen?|eine|mein(?:e|en)?|dein(?:e|en)?|sein(?:e|en)?|ihr(?:e|en)?) [A-ZÄÖÜ][a-zäöüß]+(?: (?:zur|zum|nach) [A-ZÄÖÜ][a-zäöüß]+)?)?$)/du,
@@ -316,6 +316,37 @@ const de: Rule[] = [
   ],
 ];
 const fa: Record<string, string> = {
+  byTransport:
+    "برای بیان شیوهٔ رفت‌وآمد، بعد از by نام وسیله را بدون حرف تعریف بیاور.",
+  singenParticiple: "در زمان پرفکت، شکل سوم فعل singen به صورت gesungen است.",
+  feminineArticle:
+    "این اسم مؤنث مفعول مستقیم است و در اینجا به eine نیاز دارد.",
+  bleibenPerfect:
+    "در زمان پرفکت برای bleiben از فعل کمکی sein و شکل geblieben استفاده کن.",
+  dependentModal:
+    "در این جملهٔ وابسته، فعل وجهیِ صرف‌شده را پس از مصدر قرار بده.",
+  pastEvent:
+    "این کار در زمانی مشخص در گذشته اتفاق افتاده است. از گذشتهٔ ساده استفاده کن.",
+  interestedIn:
+    "اگر بعد از interested فعل به شکل ing آمده است، پیش از آن in بگذار.",
+  individual:
+    "هر کدام از افراد یا چیزها را جداگانه در نظر گرفته‌ای. فعل باید مفرد باشد.",
+  pluralSubject: "فاعل جمله جمع است. فعل را هم به شکل جمع بنویس.",
+  masculineEnding:
+    "در این جمله صفت بعد از einen و پیش از اسم مذکر به en ختم می‌شود.",
+  dependentObject: "در این بند وابسته، hat را بعد از مفعول بیاور.",
+  singularPresent:
+    "فاعل یک نفر است. در زمان حال ساده، فعل را به شکل سوم شخص مفرد بنویس.",
+  modalPerfect: "پس از فعل وجهی و have، شکل سوم فعل می‌آید.",
+  passivePerfect: "در این ساختار مجهول، پس از been شکل سوم فعل را بیاور.",
+  singlePerson: "فاعل یک نفر است. فعل را به شکل سوم شخص مفرد صرف کن.",
+  neuterObject: "برای این اسم خنثی که مفعول مستقیم است، از ein استفاده کن.",
+  neuterEnding:
+    "در این جمله صفت بعد از ein و پیش از اسم خنثی پسوند es می‌گیرد.",
+  dependentTime:
+    "در این جملهٔ وابسته، زمان یا مکان را پیش از فعل صرف‌شده بیاور.",
+  modalStem:
+    "فعل وجهی یا würde صرف شده است. فعل اصلی در پایان این جمله باید به شکل مصدر باشد.",
   originDe:
     "برای گفتن اینکه اهل کدام کشور هستی از aus و حالت داتیو استفاده کن.",
   ageDe: "برای بیان سن با Jahre alt از شکل مناسب sein استفاده کن.",

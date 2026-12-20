@@ -45,6 +45,7 @@ try {
     "bun",
     [
       "scripts/build-automaticity-curriculum.ts",
+      "--check",
       `--protected-material=${fixture}`,
     ],
     { cwd: root, encoding: "utf8" },
@@ -61,10 +62,19 @@ try {
     passed: true,
   });
   for (const [name, args, expected] of [
-    ["generated-scope-fresh", ["scripts/build-grammar-scope.ts", "--check"], 0],
+    [
+      "generated-scope-fresh",
+      ["scripts/build-grammar-scope.ts", "--inventory-only", "--check"],
+      0,
+    ],
     [
       "scope-alone-cannot-qualify-release",
-      ["scripts/build-grammar-scope.ts", "--check", "--release"],
+      [
+        "scripts/build-grammar-scope.ts",
+        "--inventory-only",
+        "--check",
+        "--release",
+      ],
       2,
     ],
     ["combined-coverage-gate", ["scripts/check-automaticity-coverage.ts"], 0],

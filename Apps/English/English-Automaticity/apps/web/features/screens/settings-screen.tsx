@@ -350,11 +350,6 @@ export function SettingsScreen() {
         title="Settings"
       />
 
-      <PersonalKey
-        allowOnline={settings.onlineFeedback}
-        onConsent={setOnlineFeedback}
-      />
-      <LearningSupport language="en" />
       <a href="#backup" className="learner-backup-link">
         <Download aria-hidden="true" />
         <span>
@@ -362,6 +357,11 @@ export function SettingsScreen() {
           <small>Go to export and restore options</small>
         </span>
       </a>
+      <PersonalKey
+        allowOnline={settings.onlineFeedback}
+        onConsent={setOnlineFeedback}
+      />
+      <LearningSupport language="en" />
       <Card>
         <CardHeader>
           <CardTitle>

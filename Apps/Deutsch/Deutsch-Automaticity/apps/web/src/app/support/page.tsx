@@ -1,3 +1,4 @@
+import marker from "../../../public/web-release.json";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -31,7 +32,16 @@ export default function SupportPage() {
         title="Hilfe und Support"
       />
 
+      <p className="my-4" dir="rtl" lang="fa">
+        آزمایش رایگان برنامه ·{" "}
+        <a className="font-semibold underline" href="#local-report">
+          دانلود گزارش مشکل
+        </a>
+      </p>
       <SupportUsageGuide />
+      <div id={contact ? "local-report" : undefined}>
+        <ContactFeedback address={contact} release={marker.release} />
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <SectionBox title="Windows">
@@ -74,8 +84,6 @@ export default function SupportPage() {
           Online-Auswertungen benötigen einen separat eingerichteten Dienst.
         </SectionBox>
       </div>
-
-      {contact ? <ContactFeedback address={contact} /> : null}
     </main>
   );
 }

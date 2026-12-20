@@ -336,11 +336,6 @@ export function SettingsScreen() {
           direkt in der Web-App – ohne separates Einstellungsmodul.
         </p>
       </header>
-      <PersonalKey
-        allowOnline={state.learner.allowOnlineAI}
-        onConsent={(allowOnlineAI) => updateLearnerProfile({ allowOnlineAI })}
-      />
-      <LearningSupport language="de" />
       <a href="#backup" className="learner-backup-link">
         <Download aria-hidden="true" />
         <span>
@@ -348,6 +343,11 @@ export function SettingsScreen() {
           <small>Zum Export und zur Wiederherstellung</small>
         </span>
       </a>
+      <PersonalKey
+        allowOnline={state.learner.allowOnlineAI}
+        onConsent={(allowOnlineAI) => updateLearnerProfile({ allowOnlineAI })}
+      />
+      <LearningSupport language="de" />
       <div className="grid gap-5 xl:grid-cols-2">
         <Card>
           <CardHeader>

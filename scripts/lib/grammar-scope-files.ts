@@ -143,7 +143,11 @@ export async function buildScope(root: string) {
       "scripts/build-automaticity-curriculum.ts",
     ].map(async (path) => ({
       path,
-      sha256: hash(await readFile(resolve(root, path))),
+      // All of these sources are text. Match Git's LF representation on
+      // checkouts with either Windows or Unix line endings.
+      sha256: hash(
+        (await readFile(resolve(root, path), "utf8")).replace(/\r\n/g, "\n"),
+      ),
     })),
   );
   const crosswalk = input.packs.flatMap((pack) =>
@@ -188,9 +192,8 @@ export async function buildScope(root: string) {
       existingConstructions: inventory.filter(
         (row) => row.kind === "existing_unit",
       ).length,
-      additionalTargets: inventory.filter(
-        (row) => row.kind !== "existing_unit",
-      ).length,
+      additionalTargets: inventory.filter((row) => row.kind !== "existing_unit")
+        .length,
       familyAudits: input.familyAudit.length,
       cells: cells.length,
       requiredCells: cells.filter((row) => row.required).length,
@@ -223,7 +226,10 @@ export type ScopeDocument = Awaited<ReturnType<typeof buildScope>>;
 export async function verifyGrammarScope(root: string): Promise<ScopeDocument> {
   const expected = await buildScope(root),
     existing = await readFile(resolve(root, SCOPE_OUTPUT), "utf8");
-  if (existing !== JSON.stringify(expected, null, 2) + "\n")
+  if (
+    existing.replace(/\r\n/g, "\n") !==
+    JSON.stringify(expected, null, 2) + "\n"
+  )
     throw new Error(
       "Stale or modified grammar scope: run bun scripts/build-grammar-scope.ts",
     );

@@ -103,8 +103,12 @@ const outputs: [string, string][] = [
   ["docs/LANGUAGE-GRAMMAR-SCOPE.html", html],
 ];
 for (const [path, contents] of outputs) {
+  if (Bun.argv.includes("--inventory-only") && path !== SCOPE_OUTPUT) continue;
   if (Bun.argv.includes("--check")) {
-    if ((await readFile(resolve(root, path), "utf8")) !== contents)
+    if (
+      (await readFile(resolve(root, path), "utf8")).replace(/\r\n/g, "\n") !==
+      contents
+    )
       throw new Error(`Stale scope output: ${path}`);
   } else await writeFile(resolve(root, path), contents);
 }

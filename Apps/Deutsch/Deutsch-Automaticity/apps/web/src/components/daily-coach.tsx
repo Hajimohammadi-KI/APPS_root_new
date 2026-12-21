@@ -27,6 +27,7 @@ import {
   type Language,
 } from "@automaticity/learning-core/automaticity";
 import { activityInfo, coachText, planName } from "./coach-copy";
+import { SentencePractice } from "./sentence-practice";
 import {
   CoachCards,
   CoachSnapshots,
@@ -316,8 +317,14 @@ export function DailyCoach({ language }: { language: Language }) {
                 {t.due}
               </a>
               <a href="#coach-snapshot">{t.baseline}</a>
+              <a href="#coach-sentences">
+                {language === "en"
+                  ? "Sentence building and connectors"
+                  : "Satzbau und Konnektoren"}
+              </a>
             </aside>
           </div>
+          <SentencePractice key={day} state={state} day={day} save={save} />
           <details
             className="dc-card"
             id="coach-settings"

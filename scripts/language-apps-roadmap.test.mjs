@@ -419,3 +419,22 @@ test("R86 book icon check follows the verified release", async () => {
     ).toBeTrue();
   }
 });
+
+test("the public release checklist describes the sentence and connector practice in both languages", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  const html = renderRoadmap(data);
+  for (const text of [
+    "10 sentence",
+    "10 Themen",
+    "Only then",
+    "obwohl",
+    "Konnektoren",
+    "connectors",
+  ])
+    expect(html.includes(text), text).toBeTrue();
+});

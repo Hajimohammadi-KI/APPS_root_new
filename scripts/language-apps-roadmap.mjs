@@ -166,10 +166,10 @@ const checklistText = {
       "Checked items have been verified in production. Counts cover engineering tasks only.",
     grammar: "More accurate grammar feedback",
     grammarNote:
-      "Check tense, word order, cases and articles. Keep correct sentences and the original draft intact.",
+      "Check verb position in main clauses, questions and sentences with connectors. Compare obwohl with trotzdem and Only then with ordinary statements. Your draft stays intact.",
     coach: "Daily coach",
     coachNote:
-      "Seven guided sessions, 30/60/90 minutes, spaced review and a writing comparison every four weeks.",
+      "Practise 10 sentence patterns, then look up connectors by name. Each exercise includes a Persian explanation and saves progress locally.",
     both: "Both apps",
     count: "published tasks",
     log: "All engineering tasks",
@@ -196,10 +196,10 @@ const checklistText = {
       "Ein Haken bedeutet, dass die Änderung in der veröffentlichten App geprüft wurde. Die Zahlen beziehen sich nur auf technische Aufgaben.",
     grammar: "Präzisere Grammatikhinweise",
     grammarNote:
-      "Zeitform, Wortstellung, Kasus und Artikel prüfen. Korrekte Sätze und den ursprünglichen Entwurf beibehalten.",
+      "Die Verbstellung in Hauptsätzen, Nebensätzen und Fragen prüfen. Vergleiche obwohl mit trotzdem und Only then mit normalen Aussagesätzen. Dein Entwurf bleibt erhalten.",
     coach: "Tagescoach",
     coachNote:
-      "Sieben geführte Einheiten, 30/60/90 Minuten, verteilte Wiederholungen und alle vier Wochen ein Textvergleich.",
+      "10 Themen zum Satzbau üben und Konnektoren nachschlagen. Zu jeder Aufgabe gibt es eine persische Erklärung. Der Fortschritt wird lokal gespeichert.",
     both: "Beide Apps",
     count: "veröffentlichte Aufgaben",
     log: "Alle technischen Aufgaben",

@@ -6,6 +6,7 @@ const targets = [
 ];
 const files = {
   "daily-coach.tsx": "components/daily-coach.tsx",
+  "sentence-practice.tsx": "components/sentence-practice.tsx",
   "daily-coach.css": "components/daily-coach.css",
   "coach-sections.tsx": "components/coach-sections.tsx",
   "coach-copy.ts": "components/coach-copy.ts",

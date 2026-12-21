@@ -13,6 +13,53 @@ const bases = [
   process.argv[2] ?? "http://127.0.0.1:3202",
   process.argv[3] ?? "http://127.0.0.1:3210",
 ];
+async function checkSentences(page, lang) {
+  const german = lang === "de";
+  const card = page.locator("#coach-sentences");
+  await expect(card).toBeVisible({ timeout: 8000 });
+  const count = card.locator("[data-sentence-count]");
+  const choice = (name) => card.getByRole("button", { name, exact: true });
+  await expect(card.locator("select option")).toHaveCount(10);
+  await expect(count).toContainText("0 / 30");
+  await choice(
+    german ? "Ich habe 25 Jahre alt." : "I am agree with you.",
+  ).click();
+  await expect(card.locator("[data-result=retry] [lang=fa]")).toBeVisible();
+  await expect(count).toContainText("0 / 30");
+  await choice(german ? "Ich bin 25 Jahre alt." : "I agree with you.").click();
+  await expect(card.locator("[data-result=right]")).toBeVisible();
+  await expect(count).toContainText("1 / 30");
+  await card.locator("[data-connectors]").click();
+  const search = card.getByRole("searchbox");
+  const picker = card.locator("select");
+  await picker.selectOption(german ? "frontTime" : "negative");
+  const expand = card.locator("[aria-controls=dc-s-terms]");
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+  await expand.click();
+  await expect(card.locator(".dc-terms button").last()).toBeVisible();
+  await expect(expand).toHaveAttribute("aria-expanded", "true");
+  await expand.click();
+  await expect(card.locator(".dc-terms button")).toHaveCount(6);
+  await search.fill(german ? "obwohl" : "only then");
+  await choice(german ? "obwohl" : "only then").click();
+  await choice(
+    german
+      ? "Ich gehe spazieren, obwohl es regnet."
+      : "Only then did I understand the problem.",
+  ).click();
+  await expect(card.locator("[data-result=right] [lang=fa]")).toBeVisible();
+  await expect(count).toContainText("1 / ");
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > innerWidth + 1,
+    ),
+    false,
+  );
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(count).toContainText("1 / 30", { timeout: 12000 });
+  await card.locator("[data-connectors]").click();
+  await expect(count).toContainText("1 / ");
+}
 async function verifyFreshOfflineCoach(url, lang) {
   const context = await browser.newContext({
     serviceWorkers: "allow",
@@ -53,6 +100,7 @@ async function verifyFreshOfflineCoach(url, lang) {
     assert.equal(reload?.status(), 200);
     await page.locator("[data-coach-ready]").waitFor({ timeout: 15000 });
     await expect(step).toBeChecked();
+    await checkSentences(page, lang);
     const writing = page.locator("#coach-writing");
     await writing.locator("textarea").fill("Offline test entry");
     await writing.locator("button[type=submit]").click();
@@ -150,6 +198,9 @@ try {
           const tasks = page.locator("[data-coach-task]"),
             steps = tasks.getByRole("checkbox");
           await expect(steps).toHaveCount(width === 390 ? 3 : 6);
+          await checkSentences(page, lang);
+          await page.locator("#coach-sentences").scrollIntoViewIfNeeded();
+          await shot("connectors");
           await expect(page.locator("[data-coach-total]")).toContainText(
             width === 390 ? "30" : "60",
           );

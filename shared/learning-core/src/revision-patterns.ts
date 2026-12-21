@@ -1,13 +1,21 @@
+import {
+  englishOrder,
+  englishQuestions,
+  germanOrder,
+  germanQuestions,
+} from "./word-order";
 import { phraseIssues } from "./german-phrases";
 // Advisory patterns for an open draft only. These suggestions never enter
 // grading, a closed answer key, or the learner's saved response.
 import type { WritingIssue } from "./writing-rules";
 import { englishTransfer, germanTransfer } from "./transfer-patterns";
+import { englishSentences, germanSentences } from "./sentence-patterns";
 export type Rule = readonly [
   RegExp,
   string,
   string,
   (s: string, match: RegExpExecArray) => string,
+  string?,
 ];
 // A comma and the beginning of a sentence constrain joins to discourse
 // markers. Avoid pairs like "more over", "mean while" and "there fore".
@@ -25,6 +33,7 @@ const joinedAdverbs = new Set([
 ]);
 const en: Rule[] = [
   ...englishTransfer,
+  ...englishSentences,
   [
     /^(?:(?:I|You|We|They) (?=have )|(?:She|He) (?=has ))((?:have|has) (?:seen|met|visited|called|eaten|bought|taken|finished|watched|read|written))(?= (?:him|her|you|us|them|it|breakfast|lunch|dinner|a (?:book|letter|ticket)|the (?:report|film|book|train|bus|doctor|museum|movie)|my (?:friend|sister|mother|father|brother|homework)) (?:yesterday(?: morning| afternoon| evening)?|last (?:night|week|month|year))$)/du,
     "finishedPast",
@@ -202,6 +211,7 @@ const de: Rule[] = [
     () => "darauf,",
   ],
   ...germanTransfer,
+  ...germanSentences,
   [
     /^(?:(?:Die|Der) [A-ZÄÖÜ][a-zäöüß]+|Er|Sie|Wir|Ich) (?:widerspreche|widersprechen|widersprach|widersprachen|widerspricht) (die)(?= (?:Aussage|Ansicht|Meinung|Schlussfolgerung|Annahme|Behauptung|These|Darstellung|Empfehlung|Auffassung|Vorschrift|Entscheidung|Interpretation|Theorie)$)/du,
     "widersprechen",
@@ -485,6 +495,16 @@ const fa: Record<string, string> = {
   degree:
     "بعد از umso یا desto ابتدا صفت یا قید تفضیلی، بعد فعل صرف‌شده می‌آید.",
 };
+const wordOrderRules = {
+  en: {
+    question: [...en, ...englishQuestions],
+    statement: [...en, ...englishOrder],
+  },
+  de: {
+    question: [...de, ...germanOrder, ...germanQuestions],
+    statement: [...de, ...germanOrder],
+  },
+};
 export function revisionIssues(
   text: string,
   language: "en" | "de",
@@ -495,9 +515,23 @@ export function revisionIssues(
   for (const m of text.matchAll(/(?:^|[.!?]\s+)([^.!?\n\r]+)/gu)) {
     const clause = m[1]!.trim(),
       offset = m.index! + m[0].indexOf(clause);
-    for (const [pattern, ruleId, message, edit] of language === "en"
-      ? en
-      : de) {
+    const mode =
+      text[m.index! + m[0].length] === "?" ? "question" : "statement";
+    for (const [
+      pattern,
+      ruleId,
+      message,
+      edit,
+      persianMessage,
+    ] of wordOrderRules[language][mode]) {
+      // A stand-alone direct question and an embedded wh-clause can
+      // start with identical words. Use the actual sentence punctuation.
+      if (
+        mode === "question" &&
+        (ruleId === "coordSubject" ||
+          (ruleId === "dependentOrder" && !clause.includes(",")))
+      )
+        continue;
       const match = pattern.exec(clause);
       if (!match) continue;
       const original = match[1]!,
@@ -510,7 +544,10 @@ export function revisionIssues(
         original,
         replacement,
         ruleId,
-        message: support === "fa" ? (fa[ruleId] ?? message) : message,
+        message:
+          support === "fa"
+            ? (persianMessage ?? fa[ruleId] ?? message)
+            : message,
       });
     }
   }

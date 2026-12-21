@@ -107,6 +107,7 @@ export interface CoachState {
   days: Record<string, Entry>;
   cards: RecallCard[];
   snapshots: Snapshot[];
+  sentenceWins?: Record<string, string>;
   drafts?: { day: string; text: string }[];
 }
 const intervals = [1, 3, 7, 14, 30] as const;
@@ -208,6 +209,11 @@ function validCoach(value: unknown, lang: Language): value is CoachState {
       ([day, entry]) => validDay(day) && day >= start && validEntry(entry),
     ) &&
     value.cards.every(validCard) &&
+    (value.sentenceWins === undefined ||
+      (isRecord(value.sentenceWins) &&
+        Object.entries(value.sentenceWins).every(
+          ([id, date]) => id.includes("/") && validDay(date) && date >= start,
+        ))) &&
     (value.drafts === undefined ||
       (Array.isArray(value.drafts) &&
         value.drafts.every(

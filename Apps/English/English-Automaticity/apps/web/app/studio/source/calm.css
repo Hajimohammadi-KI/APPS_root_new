@@ -879,22 +879,34 @@ html .conversation-page .studio-main .record-card .wave i {
 }
 
 html .conversation-page .review-returns .rr-body {
-  padding: 14px 16px;
-  max-width: 70ch;
+  padding: clamp(14px, 3vw, 22px);
   text-align: start;
   line-height: 1.65;
   overflow-wrap: anywhere;
+  border: 1px solid var(--line, #b8d2d1);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink, #123d49);
+  margin-block-start: 8px;
 }
-html .conversation-page .rr-body input {
-  display: block;
-  min-height: 44px;
-  margin-top: 8px;
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
+html .conversation-page .rr-body p {
+  margin: 0 0 12px;
+  max-width: 68ch;
+}
+html .conversation-page .rr-body .rr-pickerbar {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+html .conversation-page .rr-pickerbar [role="status"] {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 html .conversation-page .rr-body button,
-html .conversation-page .rr-body input::file-selector-button {
+html .conversation-page .rr-body .rr-picker {
+  box-sizing: border-box;
   min-height: 44px;
   padding: 8px 14px;
   font: inherit;
@@ -905,20 +917,89 @@ html .conversation-page .rr-body input::file-selector-button {
   border-radius: 10px;
   cursor: pointer;
 }
+html .conversation-page .rr-body .rr-picker {
+  position: relative;
+  display: inline-flex;
+  margin: 0;
+  align-items: center;
+  overflow: hidden;
+}
+html .conversation-page .rr-body .rr-picker input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  opacity: 0;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
 html .conversation-page .rr-body button {
   margin: 4px 0;
 }
-html .conversation-page .rr-body :is(button, input):focus-visible {
-  outline: 2px solid #007f83;
+html .conversation-page .rr-body .rr-picker,
+html .conversation-page .rr-body [data-pair-download] {
+  color: #fff;
+  background: #00685b;
+  border-color: #00685b;
+}
+html .conversation-page .rr-body button:focus-visible,
+html .conversation-page .rr-body .rr-picker:focus-within {
+  outline: 3px solid #007f83;
   outline-offset: 3px;
 }
+html .conversation-page .rr-body [data-pair-report] {
+  border-top: 1px solid var(--line, #b8d2d1);
+  padding-block-start: 14px;
+}
+html .conversation-page .rr-body [data-review-level] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 3px 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f0f7f5;
+  font-size: 0.95em;
+}
+html .conversation-page .rr-body [data-review-level] > bdi:first-child {
+  grid-row: 1 / 3;
+  font-weight: 700;
+  color: #00564a;
+}
+html .conversation-page .rr-body [data-review-level] > bdi {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
 html .conversation-page .rr-body ol {
-  padding-inline-start: 1.75em;
+  margin: 12px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+html .conversation-page .rr-body li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  padding: 9px 10px;
+  border-bottom: 1px solid #dfeae8;
+}
+html .conversation-page .rr-body li > bdi {
+  flex: none;
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.94em;
+  font-weight: 700;
+}
+html .conversation-page .rr-body [data-flagged="true"] {
+  color: #702902;
+  background: #fff3e4;
+  border-inline-start: 4px solid #9a4105;
 }
 html .conversation-page .rr-body [role="alert"] {
   color: #902c25;
 }
-
 html .conversation-page .discourse-questions {
   white-space: pre-line;
 }

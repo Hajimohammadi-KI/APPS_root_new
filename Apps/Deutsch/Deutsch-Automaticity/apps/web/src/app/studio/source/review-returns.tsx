@@ -17,7 +17,7 @@ const labels = {
     clear: "Clear files",
     save: "Save comparison",
     local:
-      "The summary omits recordings, text, reviewer details and comments. Matching codes and answers cannot verify independence or produce a grade.",
+      "The summary omits recordings, text, reviewer details and comments. The comparison cannot establish independence or produce a grade.",
     agreement: "Matching judgments",
     pending: "Still unresolved",
     listen:
@@ -70,7 +70,7 @@ const labels = {
     save: "ذخیرهٔ مقایسه",
     local:
       "خلاصه بدون صدا، متن، مشخصات و یادداشت داور ذخیره می‌شود. تطبیق فایل‌ها استقلال داوران را اثبات نمی‌کند و نمره نمی‌دهد.",
-    agreement: "داوری هم‌نظر",
+    agreement: "توافق داوران",
     pending: "نیازمند بررسی",
     listen:
       "پیش از تغییر تلفظ، با معلم بررسی کن که کدام صدا یا تکیه نیاز به تمرین دارد.",
@@ -206,22 +206,26 @@ export function ReviewReturns({
       <summary>{t.title}</summary>
       <div className="rr-body">
         <p>{t.intro}</p>
-        <label>
-          {t.choose}
-          <input
-            type="file"
-            multiple
-            accept=".html,.json"
-            onChange={(event) => {
-              const added = Array.from(event.currentTarget.files ?? []);
-              event.currentTarget.value = "";
-              void select(added);
-            }}
-          />
-        </label>
-        <p role="status">
-          {status === "reading" ? t.reading : `${files.length} / 3 ${t.chosen}`}
-        </p>
+        <div className="rr-pickerbar">
+          <label className="rr-picker">
+            {t.choose}
+            <input
+              type="file"
+              multiple
+              accept=".html,.json"
+              onChange={(event) => {
+                const added = Array.from(event.currentTarget.files ?? []);
+                event.currentTarget.value = "";
+                void select(added);
+              }}
+            />
+          </label>
+          <span role="status">
+            {status === "reading"
+              ? t.reading
+              : `${files.length} / 3 ${t.chosen}`}
+          </span>
+        </div>
         {status === "failed" ? <p role="alert">{t.invalid}</p> : null}
         {report ? (
           <div
@@ -238,22 +242,29 @@ export function ReviewReturns({
               ? Object.entries(report.levels).map(([level, part]) =>
                   part.reviewed ? (
                     <p key={level} data-review-level={level}>
-                      <bdi>{level}</bdi> · {t.useful}{" "}
+                      <bdi>{level}</bdi>
+                      <span>{t.useful}</span>
                       <bdi>
                         {part.useful}/{part.reviewed}
-                      </bdi>{" "}
-                      · {t.misleading} {part.flagged}
+                      </bdi>
+                      <span>{t.misleading}</span>
+                      <bdi>{part.flagged}</bdi>
                     </p>
                   ) : null,
                 )
               : null}
             <ol>
-              {report.rows.map((row) => (
-                <li key={row.id}>
-                  <bdi>
-                    {row.level} {row.id.slice(0, 12)}
-                  </bdi>{" "}
-                  · {describe(row)}
+              {report.rows.map((row, index) => (
+                <li
+                  key={row.id}
+                  data-case-number={index + 1}
+                  data-flagged={row.flagged}
+                >
+                  <bdi dir="ltr">
+                    {index + 1}
+                    {row.level ? ` · ${row.level}` : ""}
+                  </bdi>
+                  <span>{describe(row)}</span>
                 </li>
               ))}
             </ol>

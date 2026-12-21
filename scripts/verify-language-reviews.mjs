@@ -199,6 +199,12 @@ async function checkStudio(language, base, width) {
         "data-kind",
         kind,
       );
+      await expect(pair.locator('[data-case-number="1"]')).toContainText("1");
+      await expect(pair.locator("[data-pair-report]")).not.toContainText(
+        rating.rows[0].id.slice(0, 12),
+      );
+      await expect(pair.locator("label.rr-picker")).toBeVisible();
+      await expect(input).toHaveCSS("opacity", "0");
       if (kind === "discourse")
         await expect(pair.locator("[data-review-level]")).toHaveAttribute(
           "data-review-level",

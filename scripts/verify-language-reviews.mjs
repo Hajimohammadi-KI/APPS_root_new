@@ -56,6 +56,22 @@ async function checkForm(file, kind, language, total, width) {
       await article.locator("[data-next]").fill("Synthetic follow-up");
     }
     await page.locator("#independent").check();
+    if (kind === "speech") {
+      const downloads = [];
+      page.on("download", () => downloads.push(true));
+      await page.locator("button[type=submit]").click();
+      await expect(page.locator("[role=status]")).toContainText(
+        language === "en" ? "Listen" : "Höre",
+      );
+      assert.equal(downloads.length, 0);
+      await page.locator("audio").evaluate(async (player) => {
+        player.muted = true;
+        await player.play();
+      });
+      await expect
+        .poll(() => page.locator("audio").evaluate((player) => player.ended))
+        .toBe(true);
+    }
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -70,6 +86,7 @@ async function checkForm(file, kind, language, total, width) {
     assert.equal(result.kind, kind);
     assert.equal(result.rows.length, total);
     assert.equal(result.independent, true);
+    assert.equal(result.exposure, kind === "speech" ? "played" : "opened");
     for (const row of result.rows) {
       assert.match(row.id, /^[a-f0-9]{64}$/);
       assert.equal(row.verdict, "uncertain");
@@ -92,6 +109,7 @@ async function checkForm(file, kind, language, total, width) {
       total,
       "offline answers, no external traffic",
     );
+    return result;
   } finally {
     await context.close();
   }
@@ -131,7 +149,24 @@ async function checkStudio(language, base, width) {
     const text = recorder.locator("textarea").first();
     await text.fill("Synthetic private <b>safe</b>.");
     const tip = page.locator("[data-discourse-tip]");
+    const pair = page.locator("[data-review-pair]");
+    await expect(pair).toBeVisible();
     await tip.locator("summary").click();
+    const example = en
+      ? "Costs fell. Therefore, we may stay. It does not always help."
+      : "Die Kosten sanken. Deshalb könnten wir bleiben. Das hilft nicht immer.";
+    await text.fill(example);
+    const questions = tip.locator(".discourse-questions");
+    await expect(questions).toContainText(
+      en ? "Sentence 2 · “Therefore”" : "Satz 2 · „Deshalb“",
+    );
+    await expect(questions).not.toContainText(
+      en ? "strong wording" : "starke Formulierung",
+    );
+    if (!en)
+      await expect(tip.locator("[data-discourse-fa]")).toContainText("جملهٔ 2");
+    await expect(text).toHaveValue(example);
+    await text.fill("Synthetic private <b>safe</b>.");
     async function capture(button, kind) {
       const [download] = await Promise.all([
         page.waitForEvent("download", { timeout: 7000 }),
@@ -139,7 +174,51 @@ async function checkStudio(language, base, width) {
       ]);
       const file = join(temp, [language, width, kind].join("-") + ".html");
       await download.saveAs(file);
-      await checkForm(file, kind, language, 1, width);
+      const rating = await checkForm(file, kind, language, 1, width);
+      const value = (reviewer) => ({
+        name: reviewer + ".json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify({ ...rating, reviewer })),
+      });
+      const source = {
+        name: "original.html",
+        mimeType: "text/html",
+        buffer: await readFile(file),
+      };
+      await pair.locator("summary").click();
+      const input = pair.locator("input[type=file]");
+      await input.setInputFiles([source, value("T01"), value("t01")]);
+      await expect(pair.locator("[role=alert]")).toBeVisible();
+      await input.setInputFiles([source, value("T01"), value("T02")]);
+      await expect(pair.locator("[data-pair-report]")).toHaveAttribute(
+        "data-unresolved",
+        "1",
+      );
+      await expect(pair.locator("[role=alert]")).toHaveCount(0);
+      await expect(pair.locator("[data-pair-report]")).toHaveAttribute(
+        "data-kind",
+        kind,
+      );
+      if (kind === "discourse")
+        await expect(pair.locator("[data-review-level]")).toHaveAttribute(
+          "data-review-level",
+          level,
+        );
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
+      const [report] = await Promise.all([
+        page.waitForEvent("download"),
+        pair.locator("[data-pair-download]").click(),
+      ]);
+      const content = await readFile(await report.path(), "utf8");
+      assert.equal(JSON.parse(content).readyForProduction, false);
+      assert.doesNotMatch(content, /Synthetic|data:audio|T01|T02/iu);
+      await pair.locator("[data-pair-clear]").click();
+      await expect(pair.locator("[data-pair-report]")).toHaveCount(0);
+      await pair.locator("summary").click();
       return readFile(file, "utf8");
     }
     const html = await capture(tip.locator("button"), "discourse");
@@ -151,6 +230,28 @@ async function checkStudio(language, base, width) {
     await page.locator(".mode-cards button").nth(2).click();
     const panel = page.locator(".speech-practice-disclosure .speech-practice");
     await expect(panel).toBeVisible();
+    const typed = en ? "I need 2 books" : "Ich brauche 2 Bücher";
+    const field = panel.getByLabel(
+      en ? "Target sentence (optional)" : "Zielsatz (optional)",
+    );
+    await field.fill(typed);
+    await text.fill(typed);
+    const match = panel.locator("[data-transcript-match]");
+    await expect(match).toContainText(
+      en
+        ? "The transcript matches the target text"
+        : "Der Transkripttext entspricht dem Zieltext",
+    );
+    await expect(panel).not.toContainText(
+      /Die erkannten Wörter entsprechen|The recognized words match/iu,
+    );
+    await text.fill(typed.replace("2", "3"));
+    await expect(match).toHaveCount(0);
+    await field.fill("...");
+    await text.fill("...");
+    await expect(match).toHaveCount(0);
+    await text.fill("");
+    await field.fill("");
     await recorder
       .getByRole("button", { name: en ? /^Record$/ : /شروع ضبط/ })
       .click();
@@ -168,6 +269,8 @@ async function checkStudio(language, base, width) {
     const format = human.locator("[data-review-format]");
     await expect(format).toHaveValue("print");
     await format.selectOption("form");
+    await expect(human.locator("button")).toBeDisabled();
+    await target.fill("...");
     await expect(human.locator("button")).toBeDisabled();
     await target.fill("Synthetic private target");
     const speech = await capture(human.locator("button"), "speech");
@@ -194,7 +297,7 @@ try {
           join(dir, (i === 0 ? "English" : "German") + "-C1-C2.html"),
           "discourse",
           lang,
-          6,
+          12,
           width,
         );
       if (bases[i]) await checkStudio(lang, bases[i], width);

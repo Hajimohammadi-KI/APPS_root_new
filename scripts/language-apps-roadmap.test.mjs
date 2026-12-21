@@ -438,3 +438,40 @@ test("the public release checklist describes the sentence and connector practice
   ])
     expect(html.includes(text), text).toBeTrue();
 });
+
+test("W26 and W32 distinguish deployed tools from independent validation in both checklists", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  for (const item of data.work.batches
+    .flatMap((b) => b.items)
+    .filter((w) => ["W26", "W32"].includes(w.id))) {
+    item.status = "doing";
+    for (const [status, state, tick] of [
+      ["tested", "local", false],
+      ["published", "local", false],
+      ["published", "published", true],
+    ]) {
+      item.implementation = { release: data.release, status };
+      data.changes[0].state = state;
+      const html = renderRoadmap(data);
+      const tools = [
+        ...html.matchAll(
+          new RegExp(
+            'data-implementation="' + item.id + '"[^>]*>\\s*<input[^>]+>',
+            "gu",
+          ),
+        ),
+      ];
+      expect(tools.length).toBe(2);
+      expect(tools.every((t) => t[0].includes(" checked") === tick)).toBe(true);
+      expect(renderRoadmapMarkdown(data)).toContain("- [ ] " + item.id);
+      expect(
+        html.includes("Persian-speaking") && html.includes("persischsprachig"),
+      ).toBe(true);
+    }
+  }
+});

@@ -2,20 +2,51 @@
 export const saveResponse = `"use strict";
 const form = document.querySelector("form");
 const statusLine = document.querySelector("[role=status]");
+const footer=statusLine.parentElement;
+const viewed = new Set();
+const articles = [...form.querySelectorAll("article")];
+for(const article of articles){
+ const details = article.querySelector("details");
+ details.addEventListener("toggle",()=>{ if(details.open) viewed.add(article); });
+}
+const audio = form.querySelector("audio");
+let played = false;
+if(audio)audio.addEventListener("ended",()=>{
+ const ranges=audio.played;
+ const duration=Number.isFinite(audio.duration)?audio.duration:audio.currentTime;
+ if(duration>0 && ranges.length===1 && ranges.start(0)<0.15 && ranges.end(0)>=duration-0.15)played=true;
+});
 form.addEventListener("input", (event) => {
   event.target.setCustomValidity("");
   statusLine.textContent = "";
+  footer.append(statusLine);
 });
 form.addEventListener("submit", (event) => {
   event.preventDefault();
+  for(const article of articles){
+    const unusable = audio && article.querySelector("input:checked")?.value==="unusable";
+    if(unusable)continue;
+    if(audio&&!played){
+      statusLine.textContent=form.dataset.listen;
+      audio.before(statusLine);
+      audio.focus();
+      return;
+    }
+    if(!viewed.has(article)&&!article.querySelector("details").open){
+      statusLine.textContent=form.dataset.read;
+      article.querySelector("details").before(statusLine);
+      article.querySelector("summary").focus();
+      return;
+    }
+  }
   for (const field of form.querySelectorAll("textarea, input[type=text]")) {
-    if (!field.value.trim()) {
+    if (!/[\\p{L}\\p{N}]/u.test(field.value)) {
       field.setCustomValidity(document.body.dataset.required);
       field.reportValidity();
       return;
     }
   }
-  const rows = [...form.querySelectorAll("article")].map(article => ({
+  const rows = articles.map(article => ({
     id: article.dataset.id,
     verdict: article.querySelector("input:checked").value,
     observation: article.querySelector("[data-observation]").value.trim(),
@@ -26,6 +57,7 @@ form.addEventListener("submit", (event) => {
     reviewer: document.querySelector("#reviewer").value,
     qualification: document.querySelector("#qualification").value.trim(),
     independent: document.querySelector("#independent").checked,
+    exposure: audio ? (rows[0].verdict==="unusable"?"unusable":"played") : "opened",
     rows
   };
   const file = new Blob([JSON.stringify(result,null,2)], {type:"application/json"});
@@ -34,6 +66,7 @@ form.addEventListener("submit", (event) => {
   link.download = [result.language,result.kind,rows[0].id.slice(0,12),result.reviewer].join("-")+".json";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href),10000);
+  footer.append(statusLine);
   statusLine.textContent = document.body.dataset.saved;
 });`;
 

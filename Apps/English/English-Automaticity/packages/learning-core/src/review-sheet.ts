@@ -4,6 +4,7 @@ import { reviewFormat, verdicts, type ReviewKind } from "./review-results";
 import { saveResponse, sheetStyle } from "./review-template";
 import {
   speechAudioSource,
+  hasSpeechTarget,
   escapeHtml,
   type SpeechReviewDocumentInput,
 } from "./speech-review-document";
@@ -98,11 +99,11 @@ async function renderReviewSheet(
  <p dir="rtl" lang="fa">هر داور جداگانه فرم را پر کند و فقط فایل پاسخ JSON را برگرداند. نمونهٔ اصلی همراه پاسخ ارسال نمی‌شود. اطلاعات شخصی ننویسید.</p>
  ${audio ? `<p>${label("No automatic pronunciation grade. Listen before opening the intended words. Accent alone is not an error.", "Keine automatische Aussprachebewertung. Höre zuerst zu und öffne dann den Zieltext. Akzent allein ist kein Fehler.")}</p>` : `<p>${label("Evaluate the guidance, not the learner. Consider meaning, linking, register and certainty. Read each response before opening its advice.", "Beurteile die Hinweise. Achte auf Bedeutung, Verknüpfung, Register und Gewissheit. Lies erst die Antwort und öffne dann den Hinweis.")}</p>`}
  </header>
- <form data-format="${reviewFormat}" data-language="${language}" data-kind="${kind}" autocomplete="off">
+ <form data-format="${reviewFormat}" data-language="${language}" data-kind="${kind}" autocomplete="off" data-listen="${label("Listen to the complete recording before rating. If it will not play, mark it unusable.", "Höre die Aufnahme vollständig an. Ist sie nicht abspielbar, wähle „unbrauchbar“.")}" data-read="${label("Open this example and read the details before rating it.", "Öffne das Beispiel und lies die Angaben vor der Bewertung.")}">
  <section><label>${label("Reviewer code", "Kürzel")} <small>(T01, T02 …)</small><input type="text" id="reviewer" required maxlength="24" pattern="[A-Za-z0-9_\\-]{2,24}" dir="ltr"></label>
  <label>${label("Role and relevant experience", "Funktion und einschlägige Erfahrung")}<input type="text" id="qualification" maxlength="160" required dir="auto"></label></section>
  ${sections}
- <footer><label class="attest"><input required type="checkbox" id="independent">${audio ? label("I listened to the original recording and reviewed it independently.", "Ich habe die Originalaufnahme angehört und eigenständig beurteilt.") : label("I reviewed each response and its advice independently.", "Ich habe jede Antwort und den zugehörigen Hinweis unabhängig geprüft.")}</label>
+ <footer><label class="attest"><input required type="checkbox" id="independent">${audio ? label("I independently listened to the original recording or marked it unusable.", "Ich habe die Originalaufnahme eigenständig angehört oder als unbrauchbar markiert.") : label("I reviewed each response and its advice independently.", "Ich habe jede Antwort und den zugehörigen Hinweis unabhängig geprüft.")}</label>
  <button type="submit">${label("Download answers (JSON)", "Antworten herunterladen (JSON)")}</button><p role="status"></p>
  <noscript>${label("Open this file in a browser with JavaScript to download the answers.", "Öffne diese Datei im Browser mit JavaScript, um die Antworten herunterzuladen.")}</noscript></footer></form></main>
  <script>${saveResponse}</script></body></html>`;
@@ -110,7 +111,7 @@ async function renderReviewSheet(
 
 export async function makePronunciationSheet(input: SpeechReviewDocumentInput) {
   const source = speechAudioSource(input);
-  if (!source || !input.intendedWords.trim()) return null;
+  if (!source || !hasSpeechTarget(input.intendedWords)) return null;
   const de = input.language === "de";
   const id = await sha256(
     JSON.stringify([

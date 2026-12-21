@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-21T14:16:15.568Z",
-  "version": "20.9.45",
-  "webRelease": "2026.12.21.1",
+  "publishedAt": "2026-12-21T22:24:43.561Z",
+  "version": "20.9.46",
+  "webRelease": "2026.12.21.2",
   "changes": [
+    "Im Studio zwei Gutachten lokal mit der Aufnahme oder dem ursprünglichen Hinweis abgleichen.",
+    "C1- und C2-Texte mit Fragen zu einzelnen Sätzen und persischen Erklärungen ohne Note überarbeiten.",
     "Im Tagescoach zehn Satzbauthemen üben und Konnektoren nachschlagen.",
-    "Verbpositionen in Hauptsätzen, Nebensätzen und Fragen mit persischen Erklärungen vergleichen.",
-    "Fenster und Installation verwenden jetzt dasselbe grüne Buch wie die Seitenleiste.",
-    "Genauere Hinweise zu Fällen, Modalverben und Nebensätzen. Deine Eingabe bleibt erhalten."
+    "Verbpositionen in Hauptsätzen, Nebensätzen und Fragen mit persischen Erklärungen vergleichen."
   ]
 }

@@ -602,12 +602,14 @@ html
 }
 
 /* Optional speech practice uses the full card, separate from the mic grid. */
-html .conversation-page :is(.speech-practice-disclosure, .discourse-feedback) {
+html
+  .conversation-page
+  :is(.speech-practice-disclosure, .discourse-feedback, .review-returns) {
   margin-top: 12px;
 }
 html
   .conversation-page
-  :is(.speech-practice-disclosure, .discourse-feedback)
+  :is(.speech-practice-disclosure, .discourse-feedback, .review-returns)
   > summary {
   min-height: 44px;
   box-sizing: border-box;
@@ -621,7 +623,7 @@ html
 }
 html
   .conversation-page
-  :is(.speech-practice-disclosure, .discourse-feedback)
+  :is(.speech-practice-disclosure, .discourse-feedback, .review-returns)
   > summary:focus-visible {
   outline: 2px solid #007f83;
   outline-offset: 2px;
@@ -874,4 +876,58 @@ html .conversation-page .studio-main .record-card .wave i {
   min-height: 48px;
   width: 100%;
   max-width: 100%;
+}
+
+html .conversation-page .review-returns .rr-body {
+  padding: 14px 16px;
+  max-width: 70ch;
+  text-align: start;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+html .conversation-page .rr-body input {
+  display: block;
+  min-height: 44px;
+  margin-top: 8px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+html .conversation-page .rr-body button,
+html .conversation-page .rr-body input::file-selector-button {
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink, #123d49);
+  border: 1px solid var(--line, #b8d2d1);
+  background: #fff;
+  border-radius: 10px;
+  cursor: pointer;
+}
+html .conversation-page .rr-body button {
+  margin: 4px 0;
+}
+html .conversation-page .rr-body :is(button, input):focus-visible {
+  outline: 2px solid #007f83;
+  outline-offset: 3px;
+}
+html .conversation-page .rr-body ol {
+  padding-inline-start: 1.75em;
+}
+html .conversation-page .rr-body [role="alert"] {
+  color: #902c25;
+}
+
+html .conversation-page .discourse-questions {
+  white-space: pre-line;
+}
+html .conversation-page [data-discourse-fa] {
+  text-align: start;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+html .conversation-page [data-discourse-fa] ul {
+  margin: 0 12px 12px;
+  padding-inline-start: 1.5em;
 }

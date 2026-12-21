@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-21T14:16:15.568Z",
-  "version": "27.4.47",
-  "webRelease": "2026.12.21.1",
+  "publishedAt": "2026-12-21T22:24:43.561Z",
+  "version": "27.4.48",
+  "webRelease": "2026.12.21.2",
   "changes": [
+    "Compare two offline reviews with the original recording or guidance in Studio.",
+    "Explore sentence-level C1 and C2 prompts and Persian explanations without a grade.",
     "Practise ten sentence-building topics and search connectors and word order in Daily coach.",
-    "Compare English questions, ordinary clauses and inversion with explanations in Persian.",
-    "The window and installer now use the same green book as the sidebar.",
-    "Get more precise guidance on past events, ongoing habits and time clauses without changing your answer."
+    "Compare English questions, ordinary clauses and inversion with explanations in Persian."
   ]
 }

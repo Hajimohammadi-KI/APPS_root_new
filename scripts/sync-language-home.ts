@@ -10,6 +10,7 @@ const files = {
   "daily-coach.css": "components/daily-coach.css",
   "coach-sections.tsx": "components/coach-sections.tsx",
   "coach-copy.ts": "components/coach-copy.ts",
+  "review-returns.tsx": "app/studio/source/review-returns.tsx",
   "discourse-review.tsx": "app/studio/source/discourse-review.tsx",
   "learning-home.css": "app/styles/pages/learning-home.css",
   "learning-support.tsx": "components/learning-support.tsx",

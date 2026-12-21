@@ -430,3 +430,32 @@ test("German guided reactions also distinguish uncertainty, disagreement and rea
     }),
   ).toBeNull();
 });
+
+test("W32 guided follow-up uses an explicit student introduction without guessing from a negation", () => {
+  for (const [language, positive, negative, quote, phrase] of [
+    [
+      "en",
+      "I am a student. How about you?",
+      "I am not a student. How about you?",
+      "She said “I am a student.” How about you?",
+      "studies",
+    ],
+    [
+      "de",
+      "Ich bin Studentin. Und du?",
+      "Ich bin keine Studentin. Und du?",
+      "Sie sagte „Ich bin Studentin.“ Und du?",
+      "Studium",
+    ],
+  ] as const) {
+    const next = (text: string) =>
+      conversationFollowup(language, text, {
+        level: "A1",
+        topic: language === "en" ? "Introducing yourself" : "Sich vorstellen",
+      });
+    expect(next(positive)?.prompt).toContain(phrase);
+    expect(next(positive)?.goalFa).toContain("تحصیل");
+    expect(next(negative)?.prompt).not.toContain(phrase);
+    expect(next(quote)?.prompt).not.toContain(phrase);
+  }
+});

@@ -111,3 +111,44 @@ test("W32 teacher packets pin the precise level, response and optional guidance 
   ).toBeNull();
   expect(await makeDiscourseSheet("de", [rows[0]!, rows[0]!])).toBeNull();
 });
+
+test("W26 matching two answers cannot substitute the wrong original case", () => {
+  const expected = {
+    language: "de" as const,
+    kind: "speech" as const,
+    ids: ["d".repeat(64)],
+  };
+  expect(() =>
+    compareTeacherReviews(response, { ...response, reviewer: "T02" }, expected),
+  ).toThrow();
+});
+test("W26 blank and invisible reviewer notes cannot serve as evidence", () => {
+  for (const value of ["\u200b", "\u2066 \u2069", "\u0000"]) {
+    expect(() =>
+      compareTeacherReviews(response, {
+        ...response,
+        reviewer: "T02",
+        rows: [{ ...judgment, observation: value }],
+      }),
+    ).toThrow();
+  }
+});
+test("W26 a specific assessment requires playback evidence or the unusable option", async () => {
+  const html = await makePronunciationSheet(sample);
+  expect(html?.includes("audio.played")).toBeTrue();
+  expect(html?.includes("data-listen")).toBeTrue();
+});
+
+test("W26 punctuation and whitespace alone cannot identify a pronunciation target", async () => {
+  for (const language of ["en", "de"] as const)
+    for (const intendedWords of ["...", "★", "؟", "   "])
+      expect(
+        await makePronunciationSheet({
+          language,
+          intendedWords,
+          focus: "",
+          audioBase64: "AAAA",
+          audioMime: "audio/webm",
+        }),
+      ).toBeNull();
+});

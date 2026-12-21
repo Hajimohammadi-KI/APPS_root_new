@@ -633,10 +633,32 @@ export function guidedConversation(
         ? `For my part in this role-play, ${beginner ? simple : priority}`
         : `Als Gegenrolle in diesem Rollenspiel: ${beginner ? simple : priority}`,
     );
+  // A reciprocal question after a direct introduction can use its stated
+  // context. Quoted examples, third-person mentions and negations stay generic.
+  const student =
+    level === "A1" &&
+    previous.length === 0 &&
+    (theme === "everyday" || theme === "learning") &&
+    (language === "en"
+      ? /^i(?:\s+am|['’]m)\s+a\s+student[.,!]\s*(?:how|what)\s+about\s+you\s*\?$/iu.test(
+          response.trim(),
+        )
+      : /^ich\s+bin\s+(?:ein(?:e)?\s+)?student(?:in)?[.,!]\s*und\s+(?:du|Sie)\s*\?$/iu.test(
+          response.trim(),
+        ));
+  if (student)
+    reply =
+      language === "en"
+        ? "In this role-play, I am learning a language too."
+        : "In diesem Rollenspiel lerne ich auch eine Sprache.";
   const questionAt = (index: number) =>
-    level === "A1" && index === 0
-      ? firstSimpleQuestion[language][theme]
-      : steps[language][level][index]!;
+    student && index === 0
+      ? language === "en"
+        ? "What do you like about your studies?"
+        : "Was gefällt dir an deinem Studium?"
+      : level === "A1" && index === 0
+        ? firstSimpleQuestion[language][theme]
+        : steps[language][level][index]!;
   const avoided = new Set([
     ...(options.avoidPrompts ?? []),
     options.avoidPrompt,
@@ -668,7 +690,10 @@ export function guidedConversation(
         : ("detail" as const),
     prompt: `${context}${reply} ${question}`,
     goal: question,
-    goalFa: goalsFa[level][phase]!,
+    goalFa:
+      student && phase === 0
+        ? "یک نکته دربارهٔ تحصیلت بگو که دوست داری."
+        : goalsFa[level][phase]!,
     review: previous.length ? steps[language][level][reviewIndex]! : "",
     reviewFa: previous.length ? goalsFa[level][reviewIndex]! : "",
     phase,

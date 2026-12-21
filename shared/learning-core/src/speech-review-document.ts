@@ -14,6 +14,10 @@ export const escapeHtml = (text: string) =>
       ]!,
   );
 
+export function hasSpeechTarget(text: string) {
+  return /[\p{L}\p{N}]/u.test(text);
+}
+
 export function speechAudioSource(
   input: SpeechReviewDocumentInput,
 ): string | null {

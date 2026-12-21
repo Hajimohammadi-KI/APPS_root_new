@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   makeSpeechReviewDocument,
   makePronunciationSheet,
+  hasSpeechTarget,
 } from "@automaticity/learning-core/speech";
 
 export function HumanSpeechReview({
@@ -41,7 +42,7 @@ export function HumanSpeechReview({
       !audioBlob ||
       disabled ||
       exporting ||
-      (structured && !intendedWords.trim())
+      (structured && !hasSpeechTarget(intendedWords))
     )
       return;
     const current = ++run.current;
@@ -169,7 +170,7 @@ export function HumanSpeechReview({
           disabled ||
           !audioBlob ||
           exporting ||
-          (structured && !intendedWords.trim())
+          (structured && !hasSpeechTarget(intendedWords))
         }
         onClick={() => void download()}
       >

@@ -1,4 +1,5 @@
 "use client";
+import { ReviewReturns } from "./review-returns";
 import { DiscourseReview } from "./discourse-review";
 import { HumanSpeechReview } from "./human-speech-review";
 import { PronunciationCoachCard } from "./pronunciation-coach-card";
@@ -454,15 +455,21 @@ export function SpeechPracticePanel({
         </details>
         {comparison && (
           <p>
-            {!comparison.comparable
-              ? en
-                ? "This transcript is too long for a reliable comparison."
-                : "Dieses Transkript ist für einen zuverlässigen Vergleich zu lang."
-              : comparison.edits.length
-                ? describeAnswerEdits(comparison.edits, language)
-                : en
-                  ? "The entered words match the target. Pronunciation still needs listening."
-                  : "Die erkannten Wörter entsprechen dem Ziel. Die Aussprache muss weiter angehört werden."}
+            {!comparison.comparable ? (
+              en ? (
+                "Enter words in both fields. Use up to 200 words and 10,000 characters per text."
+              ) : (
+                "Gib in beiden Feldern Wörter ein. Verwende höchstens 200 Wörter und 10.000 Zeichen pro Text."
+              )
+            ) : comparison.edits.length ? (
+              describeAnswerEdits(comparison.edits, language)
+            ) : (
+              <span data-transcript-match="">
+                {en
+                  ? "The transcript matches the target text. Listen to the recording to check pronunciation."
+                  : "Der Transkripttext entspricht dem Zieltext. Höre die Aufnahme an, um die Aussprache zu prüfen."}
+              </span>
+            )}
           </p>
         )}
         {soundComparisons.length > 0 && (
@@ -574,7 +581,26 @@ export function SpeechPracticePanel({
                 ? "Link ideas and qualify claims (optional)"
                 : "Gedanken verbinden und Aussagen abwägen (freiwillig)"}
             </summary>
-            <p>{discourse.advanced.suggestion}</p>
+            <p className="discourse-questions">
+              {discourse.advanced.suggestion}
+            </p>
+            {support === "fa" && (
+              <div data-discourse-fa="" dir="rtl" lang="fa">
+                <p>این پرسش‌ها برای بازخوانی متن هستند. نمره‌ای ثبت نمی‌شود.</p>
+                {discourse.advanced.featured.length ? (
+                  <ul>
+                    {discourse.advanced.featured.map(
+                      ({ sentence, cue, fa }) => (
+                        <li key={cue.start}>
+                          جملهٔ {sentence} ·{" "}
+                          <bdi lang={language}>{cue.text}</bdi> — {fa}
+                        </li>
+                      ),
+                    )}
+                  </ul>
+                ) : null}
+              </div>
+            )}
             <DiscourseReview
               language={language}
               level={level}
@@ -608,6 +634,11 @@ export function SpeechPracticePanel({
         </summary>
         {panelContents}
       </details>
+      <ReviewReturns
+        key={language}
+        language={language}
+        locale={support ?? language}
+      />
     </>
   );
 }

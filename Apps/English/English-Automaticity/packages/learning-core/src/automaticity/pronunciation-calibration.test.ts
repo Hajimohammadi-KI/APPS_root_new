@@ -221,3 +221,29 @@ test("W26 unrelated speakers and unscored observations cannot fill the requested
   });
   expect(result.meetsStatisticalGate).toBe(false);
 });
+
+test("W26 rejects an invalid source and duplicate population definitions", () => {
+  for (const bad of [
+    { sourceUrl: "https://" },
+    { requiredGroups: ["fa", "fa"] },
+    { requiredGroups: ["fa", null] },
+    { modelSha256: ["a".repeat(64)] },
+  ])
+    expect(() =>
+      evaluatePronunciationCalibration(rows(), {
+        ...config,
+        ...bad,
+      } as typeof config),
+    ).toThrow();
+});
+test("W26 reports the actual remaining evidence separately by speaker split and class", () => {
+  const tiny = rows().slice(0, 6);
+  const result = evaluatePronunciationCalibration(tiny, config);
+  expect(result.slices[0]?.remainingSpeakers).toEqual({
+    calibration: { correct: 57, error: 17 },
+    evaluation: { correct: 60, error: 20 },
+  });
+  expect(result.slices[0]?.unscored).toBe(0);
+  expect(result.recordingCoverage.missing).toBe(194);
+  expect(result.readyForProduction).toBeFalse();
+});

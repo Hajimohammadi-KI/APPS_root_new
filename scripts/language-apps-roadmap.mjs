@@ -161,6 +161,16 @@ const checklistText = {
     title: "Release checklist",
     project: "English Automaticity & DeutschFlow",
     flag: "Free pilot",
+    tools: {
+      W26: [
+        "Check pronunciation reviews locally",
+        "Compare two independent responses with the original recording. A calibrated warning still requires at least 200 eligible recordings from Persian-speaking learners in each language and a validated model.",
+      ],
+      W32: [
+        "Review C1 and C2 guidance sentence by sentence",
+        "Check reasoning, contrast and certainty in context. The comparison separates levels and flags advice that either reviewer finds misleading. Independent review is pending.",
+      ],
+    },
     priorities: "This release",
     verified:
       "Checked items have been verified in production. Counts cover engineering tasks only.",
@@ -191,6 +201,16 @@ const checklistText = {
     title: "Checkliste zur Veröffentlichung",
     project: "English Automaticity & DeutschFlow",
     flag: "Kostenlose Pilotphase",
+    tools: {
+      W26: [
+        "Aussprachegutachten lokal prüfen",
+        "Zwei Antworten mit der Originalaufnahme abgleichen. Für eine kalibrierte Warnung fehlen ein validiertes Modell und je Sprache mindestens 200 geeignete Aufnahmen von persischsprachigen Lernenden.",
+      ],
+      W32: [
+        "Hinweise für C1 und C2 Satz für Satz prüfen",
+        "Begründung, Gegensatz und Sicherheit im Kontext prüfen. Der Vergleich trennt die Niveaus und zeigt Hinweise, die mindestens eine Lehrkraft für irreführend hält. Die unabhängige Prüfung steht aus.",
+      ],
+    },
     priorities: "Diese Version",
     verified:
       "Ein Haken bedeutet, dass die Änderung in der veröffentlichten App geprüft wurde. Die Zahlen beziehen sich nur auf technische Aufgaben.",
@@ -243,6 +263,18 @@ function currentStatus(data, id) {
     return change?.state === "local" ? "tested" : "todo";
   return status;
 }
+function toolStatus(data, id) {
+  const item = checklistEntries(data).find((w) => w.id === id)?.implementation;
+  if (!item) return null;
+  if (
+    item.status === "published" &&
+    !data.changes?.some(
+      (c) => c.ref === item.release && c.state === "published",
+    )
+  )
+    return "tested";
+  return item.status;
+}
 function checklistMarkup(data, lang) {
   const t = checklistText[lang],
     items = checklistEntries(data);
@@ -269,6 +301,16 @@ function checklistMarkup(data, lang) {
         : "";
     return `<li class="cl-row cl-highlight">${check(title, status)}<div><h3>${escape(title)}</h3><p>${escape(note)}</p>${linksHTML}</div>${state(status)}</li>`;
   }
+  function implementation(id) {
+    const status = toolStatus(data, id);
+    if (!status) return "";
+    const [label, note] = t.tools[id];
+    const urls =
+      status === "published"
+        ? `<div class="cl-links">${data.apps.map((app) => `<a href="${escape(app.url)}studio">${escape(app.name)} ↗</a>`).join("")}</div>`
+        : "";
+    return `<li class="cl-row cl-proof" data-implementation="${id}">${check(label, status)}<div><small>${id} · ${t.both}</small><h3>${escape(label)}</h3><p>${escape(note)}</p>${urls}</div>${state(status)}</li>`;
+  }
   const batches = data.work.batches
     .map(
       (b) =>
@@ -283,7 +325,7 @@ function checklistMarkup(data, lang) {
  <div class="cl-release">${t.flag} · ${escape(data.release)} · <time>${escape(data.updated)}</time></div>
  <div class="cl-meter"><strong>${published} / ${items.length}</strong> ${t.count}</div>
  <progress value="${published}" max="${items.length}" aria-label="${t.count}"></progress><p>${t.verified}</p></div>
- <h2>${t.priorities}</h2><ul class="cl-lead">${priority("W29", t.grammar, t.grammarNote)}${priority("W04", t.coach, t.coachNote, true)}${icon ? priority("R86", icon.label[lang], icon.description[lang]) : ""}</ul>
+ <h2>${t.priorities}</h2><ul class="cl-lead">${implementation("W26")}${implementation("W32")}${priority("W29", t.grammar, t.grammarNote)}${priority("W04", t.coach, t.coachNote, true)}${icon ? priority("R86", icon.label[lang], icon.description[lang]) : ""}</ul>
  <aside class="cl-note"><h3>${t.pending}</h3><p>${t.gates}</p><p>${t.policy}</p></aside>
  <h2>${t.log}</h2>${batches}
  ${goals.length ? `<h2>${t.research}</h2><ul class="cl-group">${goals.map(row).join("")}</ul>` : ""}</section>`;
@@ -295,6 +337,17 @@ function checklistMarkdown(data) {
   return [
     "# Release checklist / Checkliste zur Veröffentlichung",
     `${data.release} · ${data.updated}`,
+    ...["W26", "W32"]
+      .filter((id) => toolStatus(data, id))
+      .map(
+        (id) =>
+          "- [" +
+          (toolStatus(data, id) === "published" ? "x" : " ") +
+          "] " +
+          checklistText.en.tools[id][0] +
+          " / " +
+          checklistText.de.tools[id][0],
+      ),
     [
       ["W29", "grammar"],
       ["W04", "coach"],

@@ -187,7 +187,9 @@ try {
         .getByRole("button", { name: "پرسش پیگیری", exact: true })
         .click();
       const firstQuestion = page
-        .locator(".conversation-followup-card p[lang]")
+        .locator(
+          ".conversation-followup-card > div:has(textarea) > p:nth-of-type(2)",
+        )
         .first();
       const playQuestion = page.getByRole("button", {
         name: "شنیدن پرسش پیگیری 1",
@@ -213,7 +215,9 @@ try {
         );
       await page.getByRole("button", { name: "پرسش دوم" }).click();
       const secondQuestion = page
-        .locator(".conversation-followup-card p[lang]")
+        .locator(
+          ".conversation-followup-card > div:has(textarea) > p:nth-of-type(2)",
+        )
         .nth(1);
       await expect(secondQuestion).toBeVisible();
       assert.notEqual(
@@ -232,7 +236,9 @@ try {
         .locator("#conversation-followup-4")
         .fill("A fourth draft stays separate.");
       const allQuestions = await page
-        .locator(".conversation-followup-card p[lang]")
+        .locator(
+          ".conversation-followup-card > div:has(textarea) > p:nth-of-type(2)",
+        )
         .allTextContents();
       assert.equal(allQuestions.length, 4);
       assert.equal(new Set(allQuestions).size, 4);
@@ -265,8 +271,12 @@ try {
       await page.locator(".speech-practice-disclosure > summary").click();
       await page.getByLabel("واژه یا عبارت کوتاه برای مقایسه").fill(phrase);
       await expect(page.getByText(/تمرین اختیاری تفاوت آواها/)).toBeVisible();
+      const contrast = language === "en" ? "cat / cut" : "bieten / bitten";
+      await expect(page.getByText(contrast, { exact: true })).toBeVisible();
       await expect(
-        page.getByText(language === "en" ? /cat \/ cut/ : /bieten \/ bitten/),
+        page
+          .locator(".speech-practice li")
+          .filter({ hasText: contrast + " (" }),
       ).toBeVisible();
       await page
         .getByRole("button", { name: "شنیدن آرام بخش انتخابی" })

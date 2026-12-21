@@ -19,6 +19,11 @@ export interface CalibrationConfig {
 }
 export interface CalibrationSlice {
   readonly group: string;
+  readonly unscored: number;
+  readonly remainingSpeakers: Record<
+    AcousticObservation["split"],
+    Record<AcousticObservation["label"], number>
+  >;
   readonly calibrationNegativeSpeakers: number;
   readonly calibrationPositiveSpeakers: number;
   readonly negativeSpeakers: number;
@@ -94,24 +99,40 @@ function validId(id: unknown): id is string {
   );
 }
 
+export const minimumRecordings = 200;
+const minimumSpeakers = { correct: 60, error: 20 };
+export function checkCalibrationScope(config: CalibrationConfig) {
+  if (
+    typeof config.modelSha256 !== "string" ||
+    typeof config.labelsSha256 !== "string" ||
+    !/^[a-f0-9]{64}$/u.test(config.modelSha256) ||
+    !/^[a-f0-9]{64}$/u.test(config.labelsSha256)
+  )
+    throw Error("Invalid artifact hash");
+  if (
+    typeof config.sourceUrl !== "string" ||
+    !/^https:\/\/[^/\s]+/u.test(config.sourceUrl) ||
+    !URL.canParse(config.sourceUrl) ||
+    new URL(config.sourceUrl).username ||
+    new URL(config.sourceUrl).password ||
+    !["en", "de"].includes(config.language) ||
+    !Array.isArray(config.requiredGroups) ||
+    !config.requiredGroups.length ||
+    new Set(config.requiredGroups).size !== config.requiredGroups.length ||
+    config.requiredGroups.some(
+      (g) => typeof g !== "string" || !/^[A-Za-z0-9_-]{1,64}$/u.test(g),
+    )
+  )
+    throw Error("Invalid calibration scope");
+}
+
 /** Threshold is selected only on calibration speakers, then audited on held-out
  * speakers. All numerical results are research evidence, never model approval. */
 export function evaluatePronunciationCalibration(
   observations: readonly AcousticObservation[],
   config: CalibrationConfig,
 ) {
-  if (
-    !/^[a-f0-9]{64}$/u.test(config.modelSha256) ||
-    !/^[a-f0-9]{64}$/u.test(config.labelsSha256)
-  )
-    throw Error("Invalid artifact hash");
-  if (
-    !/^https:\/\//u.test(config.sourceUrl) ||
-    !["en", "de"].includes(config.language) ||
-    !config.requiredGroups.length ||
-    config.requiredGroups.some((g) => !/^[A-Za-z0-9_-]{1,64}$/u.test(g))
-  )
-    throw Error("Invalid calibration scope");
+  checkCalibrationScope(config);
   if (!observations.length || observations.length > 100_000)
     throw Error("Invalid observation count");
   const samples = new Set<string>(),
@@ -127,6 +148,7 @@ export function evaluatePronunciationCalibration(
       throw Error("Invalid or duplicate sample");
     if (
       !validId(row.speakerId) ||
+      typeof row.group !== "string" ||
       !/^[A-Za-z0-9_-]{1,64}$/u.test(row.group) ||
       row.language !== config.language ||
       !["calibration", "evaluation"].includes(row.split) ||
@@ -151,7 +173,7 @@ export function evaluatePronunciationCalibration(
     speakers.set(row.speakerId, speaker);
   }
   const required = new Set(config.requiredGroups);
-  const minimum = 200;
+  const minimum = minimumRecordings;
   const scored = observations.filter(
     (r) => required.has(r.group) && r.score !== null,
   ).length;
@@ -213,10 +235,28 @@ export function evaluatePronunciationCalibration(
     const detectedSpeakers = positive.filter(
       (s) => s.error! >= threshold,
     ).length;
+    const calibrationNegativeSpeakers = cal.filter(
+      (s) => s.correct !== null,
+    ).length;
+    const calibrationPositiveSpeakers = cal.filter(
+      (s) => s.error !== null,
+    ).length;
+    const remaining = (correct: number, error: number) => ({
+      correct: Math.max(0, minimumSpeakers.correct - correct),
+      error: Math.max(0, minimumSpeakers.error - error),
+    });
     return {
       group,
-      calibrationNegativeSpeakers: cal.filter((s) => s.correct !== null).length,
-      calibrationPositiveSpeakers: cal.filter((s) => s.error !== null).length,
+      calibrationNegativeSpeakers,
+      calibrationPositiveSpeakers,
+      unscored: groupRows.filter((r) => r.score === null).length,
+      remainingSpeakers: {
+        calibration: remaining(
+          calibrationNegativeSpeakers,
+          calibrationPositiveSpeakers,
+        ),
+        evaluation: remaining(negative.length, positive.length),
+      },
       negativeSpeakers: negative.length,
       falseAlertSpeakers,
       falseAlertUpper95: falseAlertUpper95(falseAlertSpeakers, negative.length),
@@ -246,10 +286,9 @@ export function evaluatePronunciationCalibration(
         Object.values(s.coverage).every((split) =>
           Object.values(split).every((label) => label.unusable === 0),
         ) &&
-        s.calibrationNegativeSpeakers >= 60 &&
-        s.calibrationPositiveSpeakers >= 20 &&
-        s.negativeSpeakers >= 60 &&
-        s.positiveSpeakers >= 20 &&
+        Object.values(s.remainingSpeakers).every(
+          (split) => !split.correct && !split.error,
+        ) &&
         s.falseAlertUpper95 <= 0.05 &&
         (s.sensitivity ?? 0) >= 0.2
       );

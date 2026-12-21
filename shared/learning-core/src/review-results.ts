@@ -9,7 +9,9 @@ export type ReviewKind = keyof typeof verdicts;
 
 function note(value: unknown) {
   return (
-    typeof value === "string" && value.trim().length > 0 && value.length <= 800
+    typeof value === "string" &&
+    value.length <= 800 &&
+    /[\p{L}\p{N}]/u.test(value)
   );
 }
 function readRatings(raw: unknown) {
@@ -53,9 +55,26 @@ function readRatings(raw: unknown) {
 }
 
 /** This compares returned categories only. Codes cannot establish identity or independence. */
-export function compareTeacherReviews(a: unknown, b: unknown) {
+export function compareTeacherReviews(
+  a: unknown,
+  b: unknown,
+  expected?: {
+    language: "en" | "de";
+    kind: ReviewKind;
+    ids: readonly string[];
+  },
+) {
   const left = readRatings(a),
     right = readRatings(b);
+  if (
+    expected &&
+    (left.language !== expected.language ||
+      left.kind !== expected.kind ||
+      left.ratings.size !== expected.ids.length ||
+      new Set(expected.ids).size !== expected.ids.length ||
+      expected.ids.some((id) => !left.ratings.has(id)))
+  )
+    throw Error("Reviews do not match the original packet");
   if (
     left.language !== right.language ||
     left.kind !== right.kind ||

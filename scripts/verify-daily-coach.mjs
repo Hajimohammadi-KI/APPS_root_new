@@ -83,6 +83,7 @@ async function verifyFreshOfflineCoach(url, lang) {
     });
     assert.equal(res?.status(), 200);
     await page.locator("[data-coach-ready]").waitFor();
+    await page.locator("[data-coach-form] [name=minutes]").selectOption("30");
     await page.locator("[data-coach-form] button[type=submit]").click();
     const step = page.locator("[data-coach-plan] input[type=checkbox]").first();
     await step.check();

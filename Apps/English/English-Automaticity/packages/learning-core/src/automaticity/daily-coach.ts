@@ -45,6 +45,14 @@ export const coachBlocks = {
     ["spontaneous", 4],
     ["revisePattern", 2],
   ],
+  guided45: [
+    ["retrieve", 5],
+    ["automate", 10],
+    ["spontaneous", 15],
+    ["revisePattern", 10],
+    ["dailyReport", 5],
+  ],
+  // Saved checkboxes address the original seven activities by index.
   regular45: [
     ["retrieve", 5],
     ["automate", 8],
@@ -108,7 +116,14 @@ type RecallCard = {
   due: string | null;
 };
 type Snapshot = { day: string; ratings: number[]; sample: string };
-type Entry = { plan: CoachPlan; done: number[] };
+type Entry = {
+  plan: CoachPlan;
+  done: number[];
+  resumePlan?: CoachPlan;
+  elapsed?: number[];
+  // Each completed stage points just past its last attempt in the full diary.
+  boundaries?: number[];
+};
 export interface CoachState {
   version: 1;
   language: Language;
@@ -133,7 +148,7 @@ const starts = [
 ] as const;
 const routine: Record<CoachPreferences["minutes"], CoachPlan> = {
   30: "regular30",
-  45: "regular45",
+  45: "guided45",
   60: "regular60",
   90: "regular90",
 };
@@ -167,7 +182,14 @@ function validPrefs(p: unknown): p is CoachPreferences {
     p.available <= 10080
   );
 }
-function validEntry(v: unknown): v is Entry {
+const supportsSession = (plan: CoachPlan) =>
+  plan === "guided45" || plan === "regular10";
+
+function validEntry(
+  v: unknown,
+  day: string,
+  attempts: readonly CoachAttempt[],
+): v is Entry {
   if (
     !isRecord(v) ||
     typeof v.plan !== "string" ||
@@ -175,11 +197,53 @@ function validEntry(v: unknown): v is Entry {
     !Array.isArray(v.done)
   )
     return false;
-  const count = coachBlocks[v.plan as CoachPlan].length;
-  return (
-    v.done.length === new Set(v.done).size &&
-    v.done.every((i) => Number.isInteger(i) && i >= 0 && i < count)
-  );
+  const plan = v.plan as CoachPlan;
+  const blocks = coachBlocks[plan];
+  const { done, elapsed, boundaries, resumePlan } = v;
+  if (
+    done.length !== new Set(done).size ||
+    !done.every((i) => Number.isInteger(i) && i >= 0 && i < blocks.length)
+  )
+    return false;
+  if (
+    resumePlan !== undefined &&
+    (plan !== "regular10" ||
+      typeof resumePlan !== "string" ||
+      resumePlan === "regular10" ||
+      !Object.hasOwn(coachBlocks, resumePlan))
+  )
+    return false;
+  if (elapsed === undefined && boundaries === undefined)
+    return plan !== "guided45" || !done.length;
+  if (
+    !supportsSession(plan) ||
+    !Array.isArray(elapsed) ||
+    elapsed.length !== blocks.length ||
+    !Array.isArray(boundaries) ||
+    boundaries.length !== done.length ||
+    !done.every((index, i) => index === i)
+  )
+    return false;
+  if (
+    !elapsed.every(
+      (seconds, i) =>
+        Number.isSafeInteger(seconds) &&
+        seconds >= 0 &&
+        seconds <= blocks[i]![1] * 60 &&
+        (i <= done.length || seconds === 0),
+    )
+  )
+    return false;
+  return boundaries.every((end, i) => {
+    const previous = i === 0 ? 0 : boundaries[i - 1];
+    if (
+      !Number.isSafeInteger(end) ||
+      end < previous ||
+      attempts[end - 1]?.day !== day
+    )
+      return false;
+    return end > previous || blocks[i]![0] === "dailyReport";
+  });
 }
 function validSnapshot(v: unknown): v is Snapshot {
   return (
@@ -217,9 +281,11 @@ function validCoach(value: unknown, lang: Language): value is CoachState {
   )
     return false;
   const start = value.started;
+  const attempts = value.training?.attempts ?? [];
   return (
     Object.entries(value.days).every(
-      ([day, entry]) => validDay(day) && day >= start && validEntry(entry),
+      ([day, entry]) =>
+        validDay(day) && day >= start && validEntry(entry, day, attempts),
     ) &&
     value.cards.every(validCard) &&
     (value.sentenceWins === undefined ||
@@ -300,7 +366,12 @@ export function coachDay(state: CoachState, day: string) {
     lastPlan = last ? state.days[last]!.plan : null;
   const lastActivity =
     Object.keys(state.days)
-      .filter((d) => d < day && state.days[d]!.done.length > 0)
+      .filter(
+        (d) =>
+          d < day &&
+          (state.days[d]!.done.length > 0 ||
+            state.days[d]!.elapsed?.some((n) => n > 0)),
+      )
       .sort()
       .at(-1) ?? state.started;
   const lastTrial = state.training?.attempts
@@ -356,6 +427,8 @@ export function setCoachStep(
   checked: boolean,
 ): CoachState {
   const { plan, done, blocks } = coachDay(state, day);
+  if (plan === "guided45" || state.days[day]?.elapsed)
+    throw Error("Complete the active coach stage instead");
   if (!Number.isInteger(index) || index < 0 || index >= blocks.length)
     throw Error("Invalid coach step");
   const items = new Set(done);
@@ -365,25 +438,155 @@ export function setCoachStep(
     ...state,
     days: {
       ...state.days,
-      [day]: { plan, done: [...items].sort((a, b) => a - b) },
+      [day]: {
+        ...state.days[day],
+        plan,
+        done: [...items].sort((a, b) => a - b),
+      },
     },
   };
+}
+function attemptedToday(state: CoachState, day: string) {
+  return state.training?.attempts.some((a) => a.day === day) ?? false;
+}
+export function canChooseCoachDay(state: CoachState, day: string) {
+  const entry = state.days[day];
+  return (
+    validDay(day) &&
+    day >= state.started &&
+    !entry?.done.length &&
+    !entry?.elapsed &&
+    state.training?.help?.day !== day &&
+    !attemptedToday(state, day)
+  );
+}
+function setDay(state: CoachState, day: string, entry: Entry): CoachState {
+  return { ...state, days: { ...state.days, [day]: entry } };
+}
+export function useGuidedDay(state: CoachState, day: string): CoachState {
+  if (!canChooseCoachDay(state, day)) throw Error("Already started");
+  return setDay(state, day, { plan: "guided45", done: [] });
 }
 export function chooseCoachDay(
   state: CoachState,
   day: string,
   short: boolean,
 ): CoachState {
-  const { done, recommended } = coachDay(state, day);
-  if (done.length || state.training?.help?.day === day)
-    throw Error("Already started");
+  if (!canChooseCoachDay(state, day)) throw Error("Already started");
+  const { plan, recommended } = coachDay(state, day);
+  const full =
+    plan === "regular10" ? (state.days[day]?.resumePlan ?? recommended) : plan;
+  return setDay(
+    state,
+    day,
+    short
+      ? { plan: "regular10", done: [], resumePlan: full }
+      : { plan: full, done: [] },
+  );
+}
+const sumSeconds = (values: readonly number[]) =>
+  values.reduce((sum, n) => sum + n, 0);
+
+/** Counts only explicit timer deltas. Checklist ticks and manual time are separate. */
+export function sessionProgress(state: CoachState, day: string) {
+  const { plan, done, blocks } = coachDay(state, day);
+  const entry = state.days[day];
+  const firstOpen = blocks.findIndex((_, index) => !done.includes(index));
+  const seconds = entry?.elapsed?.slice() ?? blocks.map(() => 0);
+  const since = addDays(day, -6);
+  const weeklySeconds = Object.entries(state.days).reduce(
+    (sum, [date, other]) =>
+      date >= since && date <= day && other.elapsed
+        ? sum + sumSeconds(other.elapsed)
+        : sum,
+    0,
+  );
   return {
-    ...state,
-    days: {
-      ...state.days,
-      [day]: { plan: short ? "regular10" : recommended, done: [] },
+    index: firstOpen < 0 ? blocks.length : firstOpen,
+    seconds,
+    total: sumSeconds(seconds),
+    stageStart: entry?.boundaries?.at(-1) ?? 0,
+    tracked:
+      !!entry?.elapsed ||
+      (supportsSession(plan) && !done.length && attemptedToday(state, day)),
+    weeklySeconds,
+  };
+}
+function currentStage(state: CoachState, day: string, index: number) {
+  const { plan, done, blocks } = coachDay(state, day);
+  const { index: active, seconds, stageStart } = sessionProgress(state, day);
+  const entry = state.days[day];
+  if (
+    !supportsSession(plan) ||
+    index !== active ||
+    index >= blocks.length ||
+    (done.length && !entry?.boundaries) ||
+    (state.training?.attempts.at(-1)?.day ?? "") > day
+  )
+    throw Error("Invalid coach stage");
+  return {
+    block: blocks[index]!,
+    stageStart,
+    entry: {
+      ...entry,
+      plan,
+      done,
+      elapsed: seconds,
+      boundaries: entry?.boundaries ?? [],
     },
   };
+}
+
+export function beginCoachStage(state: CoachState, day: string, index: number) {
+  const { entry } = currentStage(state, day, index);
+  return setDay(state, day, entry);
+}
+// Prompt for one repair before closing. A second failure stays due without trapping the learner.
+export function needsCoachRetry(attempts: readonly CoachAttempt[]) {
+  const last = attempts.at(-1),
+    before = attempts.at(-2);
+  return (
+    last?.outcome === "error" &&
+    !(before?.taskId === last.taskId && before?.outcome === "error")
+  );
+}
+export function trackCoachTime(
+  state: CoachState,
+  day: string,
+  index: number,
+  secondsToAdd: number,
+): CoachState {
+  if (!Number.isSafeInteger(secondsToAdd) || secondsToAdd <= 0)
+    throw Error("Invalid coach time");
+  const { block, entry } = currentStage(state, day, index);
+  entry.elapsed[index] = Math.min(
+    block[1] * 60,
+    entry.elapsed[index]! + secondsToAdd,
+  );
+  return setDay(state, day, entry);
+}
+export function finishCoachStage(
+  state: CoachState,
+  day: string,
+  index: number,
+): CoachState {
+  const { block, entry, stageStart } = currentStage(state, day, index);
+  const attempts = state.training?.attempts ?? [];
+  if (
+    block[0] !== "dailyReport" &&
+    (attempts.length <= stageStart || attempts.at(-1)?.day !== day)
+  )
+    throw Error("Answer a question in the current stage first");
+  if (
+    block[0] === "revisePattern" &&
+    needsCoachRetry(attempts.slice(stageStart).filter((a) => a.day === day))
+  )
+    throw Error("Retry the current error first");
+  return setDay(state, day, {
+    ...entry,
+    done: [...entry.done, index],
+    boundaries: [...entry.boundaries, attempts.length],
+  });
 }
 export function addRecall(
   state: CoachState,
@@ -497,6 +700,10 @@ function validTraining(t: unknown, lang: Language): t is CoachTraining {
       !validText(a.id, 120) ||
       seen.has(a.id) ||
       typeof a.assisted !== "boolean" ||
+      (a.conversation !== undefined &&
+        (a.conversation !== true ||
+          a.outcome !== "unrated" ||
+          a.latencyMs !== null)) ||
       typeof a.phase !== "string" ||
       !["first", "retry", "transfer", "review", "diagnostic"].includes(
         a.phase,

@@ -12,6 +12,7 @@ import {
   type CoachPreferences,
   type Language,
 } from "@automaticity/learning-core/automaticity";
+import { SessionPath } from "./coach-session";
 import { coachText } from "./coach-copy";
 export function displayDay(day: string, language: Language) {
   return new Intl.DateTimeFormat(language === "de" ? "de-DE" : "en-GB", {
@@ -38,8 +39,9 @@ export function CoachForm({
   onSave: (prefs: CoachPreferences) => void;
 }) {
   const t = coachText[language];
-  const [available, setAvailable] = useState(prefs?.available ?? 200);
+  const [available, setAvailable] = useState(prefs?.available ?? 315);
   const [duration, setDuration] = useState(prefs?.minutes ?? 45);
+  const [starter, setStarter] = useState(prefs?.starter ?? false);
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -54,6 +56,15 @@ export function CoachForm({
   }
   return (
     <form data-coach-form onSubmit={submit} className="dc-form">
+      {duration === 45 && !starter ? (
+        <>
+          <SessionPath language={language} />
+          <p lang="fa" dir="rtl">
+            هر بار یک سؤال. زمان‌سنج اختیاری است و برای روزهای شلوغ می‌توانی
+            تمرین امروز را به ۱۰ دقیقه کوتاه کنی.
+          </p>
+        </>
+      ) : null}
       <label>
         {t.goal}
         <textarea
@@ -119,21 +130,45 @@ export function CoachForm({
         </label>
       </div>
       <output className="dc-budget">
-        {t.buffer} · <strong>{weeklyTarget(Math.max(0, available))} min</strong>
+        {duration === 45 && !starter ? (
+          <>
+            {language === "en" ? "7 days × 45 min" : "7 Tage × 45 Min."} ·{" "}
+            <strong>315 min</strong>
+            {available < 315 ? (
+              <p>
+                {language === "en"
+                  ? "Use shorter sessions to fit the time you have."
+                  : "Plane bei Bedarf kürzere Einheiten ein."}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {t.buffer} ·{" "}
+            <strong>{weeklyTarget(Math.max(0, available))} min</strong>
+          </>
+        )}
       </output>
       <div>
         <label className="dc-option">
           <input
             name="starter"
             type="checkbox"
-            defaultChecked={prefs?.starter ?? false}
+            checked={starter}
+            onChange={(event) => setStarter(event.target.checked)}
           />
           {t.starter}
         </label>
         <p className="dc-muted">{t.starterNote}</p>
       </div>
       <button className="dc-main" type="submit">
-        {prefs ? t.save : t.begin}
+        {prefs
+          ? t.save
+          : duration === 45 && !starter
+            ? language === "en"
+              ? "Start my 45-minute session"
+              : "45-Minuten-Einheit starten"
+            : t.begin}
       </button>
     </form>
   );

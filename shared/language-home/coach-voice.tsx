@@ -42,6 +42,7 @@ const copy = {
 };
 
 interface VoiceProps {
+  purpose?: "conversation";
   disabled?: boolean;
   language: "de" | "en";
   onSubmit: (durationMs: number, transcript: string) => boolean;
@@ -49,6 +50,7 @@ interface VoiceProps {
 }
 
 export function CoachVoice({
+  purpose,
   language,
   onSubmit,
   onBusy,
@@ -117,7 +119,9 @@ export function CoachVoice({
         {!supported || state.status === "error"
           ? "می‌توانی پاسخ را بنویسی. هیچ صدایی ثبت نشد."
           : ready
-            ? "صدایت را گوش کن. برای بررسی جمله، همان چیزی را که گفتی بنویس. فقط متن بررسی می‌شود. مدت ضبط با مکث‌ها ثبت و صدا پاک می‌شود."
+            ? purpose === "conversation"
+              ? "به ضبط گوش کن. می‌توانی گفته‌ات را برای مقایسهٔ شخصی بنویسی. صدا و متن ذخیره نمی‌شوند و نمره نمی‌گیرند."
+              : "صدایت را گوش کن. برای بررسی جمله، همان چیزی را که گفتی بنویس. فقط متن بررسی می‌شود. مدت ضبط با مکث‌ها ثبت و صدا پاک می‌شود."
             : "بدون نگاه به متن پاسخ بده. صدا ارسال یا ذخیرهٔ دائمی نمی‌شود."}
       </p>
       {ready ? (
@@ -169,11 +173,15 @@ export function CoachVoice({
                   recorder.current?.submit();
               }}
             >
-              {transcript.trim()
+              {purpose === "conversation"
                 ? language === "en"
-                  ? "Check wording"
-                  : "Text prüfen"
-                : t.submit}
+                  ? "Finish this turn"
+                  : "Beitrag abschließen"
+                : transcript.trim()
+                  ? language === "en"
+                    ? "Check wording"
+                    : "Text prüfen"
+                  : t.submit}
             </button>
           ) : null}
           {ready ? (

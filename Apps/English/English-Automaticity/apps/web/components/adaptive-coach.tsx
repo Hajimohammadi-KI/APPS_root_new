@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   coachBank,
   coachDay,
+  canChooseCoachDay,
+  guidedSession,
+  useGuidedDay as chooseGuidedDay,
   chooseCoachDay,
   currentQuestion,
   hint,
@@ -12,6 +15,8 @@ import {
   type CoachResponse,
   type CoachDecision,
 } from "@automaticity/learning-core/automaticity";
+import { CoachSession } from "./coach-session";
+import { CoachConversation } from "./coach-conversation";
 import { CoachVoice } from "./coach-voice";
 import { CoachProgress } from "./coach-progress";
 import { CoachAnalysis, type Feedback } from "./coach-analysis";
@@ -46,8 +51,12 @@ function Exercise({
   save,
   decision,
   submit,
+  onBusy,
+  running,
 }: {
   decision: CoachDecision;
+  onBusy: (value: boolean) => void;
+  running: boolean;
   submit: (value: CoachResponse) => boolean;
 } & Props) {
   const { task, reason } = decision,
@@ -61,6 +70,10 @@ function Exercise({
   const [busy, setBusy] = useState(false);
   const [pasted, setPasted] = useState(false);
   const [text, setText] = useState("");
+  useEffect(() => {
+    onBusy(busy || Boolean(text));
+    return () => onBusy(false);
+  }, [busy, text, onBusy]);
   const [ready, setReady] = useState(!timer || assisted);
   const [started, setStarted] = useState(false);
   const start = useRef<number | null>(null);
@@ -120,11 +133,23 @@ function Exercise({
             />
             {en ? "Time first key" : "Zeit bis zur ersten Taste"}
           </label>
-          {!session.done.length ? (
+          {canChooseCoachDay(state, day) &&
+          session.plan !== "guided45" &&
+          !short ? (
+            <button
+              type="button"
+              data-full-day=""
+              disabled={busy || !!text || started || assisted || running}
+              onClick={() => save(() => chooseGuidedDay(state, day))}
+            >
+              {en ? "45 min today" : "Heute 45 Min."}
+            </button>
+          ) : null}
+          {canChooseCoachDay(state, day) ? (
             <button
               type="button"
               data-short=""
-              disabled={busy || !!text || started || assisted}
+              disabled={busy || !!text || started || assisted || running}
               onClick={() => save(() => chooseCoachDay(state, day, !short))}
             >
               {short
@@ -287,6 +312,14 @@ function Exercise({
 export function AdaptiveCoach({ state, day, save }: Props) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [quiet, setQuiet] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [running, setRunning] = useState(false);
+  const session = guidedSession(state, day);
+  function proceed() {
+    setFeedback(null);
+    setBlocked(false);
+    focusExercise();
+  }
   const decision = currentQuestion(state, day, coachBank);
   const en = state.language === "en";
   function submit(response: CoachResponse) {
@@ -318,14 +351,49 @@ export function AdaptiveCoach({ state, day, save }: Props) {
       data-phase={decision.phase}
       aria-label={en ? "Daily exercise" : "Tagesübung"}
     >
-      {feedback ? (
+      {session.guided ? (
+        <CoachSession
+          state={state}
+          day={day}
+          save={save}
+          blocked={blocked || state.training?.help?.day === day}
+          onAdvanced={proceed}
+          onClock={setRunning}
+        />
+      ) : null}
+      {session.report ? null : session.activity === "spontaneous" ? (
+        feedback ? (
+          <div className="ac-stack" data-free-review="">
+            <h2>{en ? "Reflect on your answer" : "Kurz zurückblicken"}</h2>
+            {feedback.response.mode === "text" ? (
+              <p className="ac-quote">{feedback.response.text}</p>
+            ) : null}
+            <p lang="fa" dir="rtl">
+              این نوبت نمره ندارد. به جمله‌ای فکر کن که هنگام گفتنش مکث داشتی.
+              همان الگو را در پاسخ بعدی به کار ببر.
+            </p>
+            <button
+              type="button"
+              className="dc-main"
+              data-next=""
+              onClick={proceed}
+            >
+              {en ? "Continue the conversation" : "Gespräch fortsetzen"}
+            </button>
+          </div>
+        ) : (
+          <CoachConversation
+            task={decision.task}
+            round={session.attempts.length}
+            onBusy={setBlocked}
+            onAnswer={submit}
+          />
+        )
+      ) : feedback ? (
         <CoachAnalysis
           feedback={feedback}
           decision={decision}
-          onNext={() => {
-            setFeedback(null);
-            focusExercise();
-          }}
+          onNext={proceed}
         />
       ) : (
         <Exercise
@@ -335,6 +403,8 @@ export function AdaptiveCoach({ state, day, save }: Props) {
           save={save}
           decision={decision}
           submit={submit}
+          onBusy={setBlocked}
+          running={running}
         />
       )}
       <div className="ac-foot">
@@ -350,6 +420,7 @@ export function AdaptiveCoach({ state, day, save }: Props) {
       </div>
       <CoachProgress
         key={state.training?.attempts.length ?? 0}
+        finalStage={session.report}
         day={day}
         state={state}
         save={save}

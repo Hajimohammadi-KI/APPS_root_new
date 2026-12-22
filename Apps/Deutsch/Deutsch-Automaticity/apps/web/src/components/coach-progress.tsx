@@ -2,11 +2,15 @@
 
 import { useState } from "react";
 import {
+  addDays,
   coachBank,
+  coachDay,
   coachReport,
   currentQuestion,
   hint,
+  independentCoachAttemptIds,
   savePracticeMinutes,
+  sessionProgress,
   type CoachState,
   type CoachSkill,
 } from "@automaticity/learning-core/automaticity";
@@ -15,6 +19,7 @@ type Props = {
   state: CoachState;
   day: string;
   save: (change: () => CoachState) => boolean;
+  finalStage?: boolean;
 };
 type Ratio = { matches: number; count: number };
 
@@ -49,12 +54,72 @@ function downloadReport(name: string, lines: string[]) {
   window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
+function clock(seconds: number) {
+  return [Math.floor(seconds / 60), seconds % 60]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+}
+
+function practiceWeek(state: CoachState, day: string) {
+  const attempts = state.training?.attempts ?? [];
+  const assessed = independentCoachAttemptIds(
+    coachBank.filter((task) => task.language === state.language),
+    attempts,
+    day,
+  );
+  const progress = sessionProgress(state, day);
+  const rows = Array.from({ length: 7 }, (_, index) => {
+    const date = addDays(day, index - 6);
+    // Historical plans cannot be reconstructed from today's preferences.
+    const known = date === day || Boolean(state.days[date]);
+    const planned = known
+      ? coachDay(state, date).blocks.reduce(
+          (sum, block) => sum + block[1] * 60,
+          0,
+        )
+      : 0;
+    const tracked =
+      date === day
+        ? progress.total
+        : known
+          ? sessionProgress(state, date).total
+          : 0;
+    const records = attempts.filter((a) => a.day === date);
+    const graded = records.filter((a) => assessed.has(a.id));
+    const correct = graded.filter((a) => a.outcome === "match").length;
+    return {
+      date,
+      planned,
+      time: known ? clock(tracked) : "—",
+      attempts: records.length,
+      score: graded.length ? `${correct}/${graded.length}` : "—",
+    };
+  });
+  const today = rows[6];
+  return {
+    rows,
+    daily: `${clock(progress.total)} / ${clock(today?.planned ?? 0)}`,
+    weekly: `${clock(progress.weeklySeconds)} / ${clock(rows.reduce((sum, row) => sum + row.planned, 0))}`,
+    attempts: today?.attempts ?? 0,
+  };
+}
+
 export function CoachProgress(props: Props) {
-  const [open, setOpen] = useState(false);
+  return (
+    <ReportDisclosure
+      key={props.finalStage ? "final" : "practice"}
+      {...props}
+    />
+  );
+}
+
+function ReportDisclosure(props: Props) {
+  const [open, setOpen] = useState(props.finalStage ?? false);
   return (
     <details
       id="coach-report"
       data-report
+      open={open}
       tabIndex={-1}
       className="ac-report"
       onToggle={(event) => setOpen(event.currentTarget.open)}
@@ -69,7 +134,7 @@ export function CoachProgress(props: Props) {
   );
 }
 
-function ReportBody({ state, day, save }: Props) {
+function ReportBody({ state, day, save, finalStage }: Props) {
   const de = state.language === "de";
   const t = (german: string, english: string) => (de ? german : english);
   const r = coachReport(state, day, coachBank);
@@ -106,8 +171,8 @@ function ReportBody({ state, day, save }: Props) {
       ...(r.exhausted.includes(s.skill)
         ? [
             t(
-              "Alle Situationen geübt. Für den Transfer fehlt eine neue Aufgabe.",
-              "All situations seen. Transfer needs a fresh task.",
+              "Alle Situationen geübt. Beim nächsten Termin wiederholen.",
+              "All situations seen. Review again when due.",
             ),
           ]
         : []),
@@ -118,11 +183,19 @@ function ReportBody({ state, day, save }: Props) {
   const today = t("Heute", "Today");
   const title = t("Die letzten 7 Tage", "Last 7 days");
   const goal = t("Lernziel", "Goal");
-  const items = [
-    [
-      t("Lernzeit", "Study time"),
-      r.minutes === null ? noData : `${r.minutes} min`,
-    ],
+  const history = practiceWeek(state, day);
+  const times = t(
+    "Gespeicherte Zeit / Plan (min:s)",
+    "Saved time / plan (min:s)",
+  );
+  const totals = t("Versuche", "Attempts");
+  const explanation = t(
+    "Der Timer zählt die Zeit im Vordergrund, auch kurze Denkpausen. Der Wochenplan umfasst heute und die gespeicherten Tagespläne der letzten sechs Tage. Manuelle Angaben bleiben getrennt.",
+    "The timer counts foreground time, including brief pauses. The weekly plan includes today and saved plans from the past six days. Manual entries stay separate.",
+  );
+  const dailySummary = [
+    [times, history.daily],
+    [totals, String(history.attempts)],
     [
       t(
         "Selbstständig richtig / gewertet",
@@ -130,6 +203,22 @@ function ReportBody({ state, day, save }: Props) {
       ),
       ratio({ matches: r.correct, count: r.independent }),
     ],
+    [
+      t("Manuell eingetragene Lernzeit", "Manually logged study time"),
+      r.minutes === null ? noData : `${r.minutes} min`,
+    ],
+  ];
+  const columns = [
+    t("Datum", "Date"),
+    t("Timer", "Timer"),
+    totals,
+    t("Richtig / gewertet", "Correct / assessed"),
+  ];
+  const independence = t(
+    "Die letzte Spalte zählt nur selbstständige, bewertbare Antworten.",
+    "The last column counts only assessable independent answers.",
+  );
+  const items = [
     [t("Mit Hilfe", "With help"), String(r.assisted)],
     [t("Zweite Versuche", "Retries"), String(r.retries)],
     [t("Ohne Wertung", "Unrated"), String(r.unrated)],
@@ -189,20 +278,30 @@ function ReportBody({ state, day, save }: Props) {
     "Wiederholung in der Sitzung, dann nach 1, 3, 7, 14 und 30 Tagen. Fehler verkürzen den Abstand.",
     "Review in this session, then after 1, 3, 7, 14 and 30 days. Errors shorten the interval.",
   );
-  const next = `${t("Nächstes Ziel", "Next goal")} · ${r.next}`;
+  const next = `${t("Ziel für morgen", "Tomorrow’s goal")} · ${r.next}`;
+  const due = skills.flatMap((s) => (s.due ? [s.due] : [])).sort()[0];
+  const dueText = !due
+    ? t("Noch kein Termin", "Not scheduled yet")
+    : due <= day
+      ? finalStage
+        ? t("Fällig · in der nächsten Einheit", "Due · next session")
+        : `${today} · ${day}`
+      : due;
+  const nextReview = `${t("Nächste Wiederholung", "Next review")} · ${dueText}`;
   const chunks = t("Redemittel", "Useful phrases");
   const words = t("Neue Wörter", "New words");
   const showHelp =
-    question.phase === "retry" ||
-    r.errors.some(({ task }) => task.id === question.task.id) ||
-    r.phrases.includes(question.task.chunk) ||
-    r.newWords.includes(
-      [
-        question.task.vocabulary.de,
-        question.task.vocabulary.en,
-        question.task.vocabulary.fa,
-      ].join(" · "),
-    );
+    !finalStage &&
+    (question.phase === "retry" ||
+      r.errors.some(({ task }) => task.id === question.task.id) ||
+      r.phrases.includes(question.task.chunk) ||
+      r.newWords.includes(
+        [
+          question.task.vocabulary.de,
+          question.task.vocabulary.en,
+          question.task.vocabulary.fa,
+        ].join(" · "),
+      ));
   const [saved, setSaved] = useState(false);
   function download() {
     if (showHelp && !save(() => hint(state, day, question.task))) return;
@@ -211,6 +310,9 @@ function ReportBody({ state, day, save }: Props) {
     downloadReport(`coach-${state.language}-${day}.md`, [
       `# ${today} · ${day}`,
       `${goal} · ${safeGoal(r.goal)}`,
+      entries(dailySummary),
+      next,
+      nextReview,
       entries(items),
       `${practice} · ${r.topics.join(" · ") || "—"}`,
       `## ${mistakes}`,
@@ -228,6 +330,17 @@ function ReportBody({ state, day, save }: Props) {
       "Deutsch · English · فارسی",
       ...r.newWords,
       `## ${title}`,
+      `${times} · ${history.weekly}`,
+      explanation,
+      independence,
+      [
+        `| ${columns.join(" | ")} |`,
+        "| --- | --- | --- | --- |",
+        ...history.rows.map(
+          (row) =>
+            `| ${row.date} | ${row.time} | ${row.attempts} | ${row.score} |`,
+        ),
+      ].join("\n"),
       caveat,
       entries(metrics),
       start,
@@ -235,7 +348,6 @@ function ReportBody({ state, day, save }: Props) {
       `## ${review}`,
       schedule,
       ...skills.flatMap((s) => [summary(s), explanations[s.cause]]),
-      next,
     ]);
   }
   function scores(rows: string[][]) {
@@ -255,13 +367,15 @@ function ReportBody({ state, day, save }: Props) {
       <h3>
         {today} · {day}
       </h3>
+      <strong data-tomorrow="">{next}</strong>
+      <p data-next-review="">{nextReview}</p>
+      {scores(dailySummary)}
       <p>
         {goal} · <bdi>{r.goal}</bdi>
       </p>
       <p>
         {practice} · {r.topics.join(" · ") || "—"}
       </p>
-      {scores(items)}
       <form
         className="ac-minutes"
         onSubmit={(event) => {
@@ -290,6 +404,7 @@ function ReportBody({ state, day, save }: Props) {
         <button type="submit">{t("Zeit speichern", "Save time")}</button>
         <span role="status">{saved ? t("Gespeichert", "Saved") : ""}</span>
       </form>
+      {scores(items)}
       {r.errors.length > 0 && (
         <>
           <h4>{mistakes}</h4>
@@ -337,6 +452,46 @@ function ReportBody({ state, day, save }: Props) {
         </>
       )}
       <h3>{title}</h3>
+      <strong data-week-total="">
+        {times} · {history.weekly}
+      </strong>
+      <p className="ac-help">{explanation}</p>
+      <table>
+        <caption>{independence}</caption>
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <th key={column} scope="col">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {history.rows.map((row) => (
+            <tr
+              key={row.date}
+              data-report-day={row.date}
+              aria-current={row.date === day ? "date" : undefined}
+            >
+              <th scope="row">
+                <time dateTime={row.date}>
+                  {row.date.slice(8)}.{row.date.slice(5, 7)}.
+                </time>
+                {row.date === day ? (
+                  <>
+                    <br />
+                    <strong className="ac-kicker">{today}</strong>
+                  </>
+                ) : null}
+              </th>
+              <td>{row.time}</td>
+              <td>{row.attempts}</td>
+              <td>{row.score}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <p className="ac-help">{caveat}</p>
       {scores(metrics)}
       <h4>{start}</h4>
@@ -353,7 +508,6 @@ function ReportBody({ state, day, save }: Props) {
           </li>
         ))}
       </ul>
-      <strong>{next}</strong>
       <p className="ac-help">
         {t(
           "Die Markdown-Datei enthält Korrekturen und lässt sich in Notion importieren. Es wird nichts gesendet.",

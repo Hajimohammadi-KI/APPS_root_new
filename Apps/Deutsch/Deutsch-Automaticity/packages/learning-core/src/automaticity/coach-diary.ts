@@ -1,6 +1,8 @@
 import {
   addDays,
   coachDay,
+  sessionProgress,
+  needsCoachRetry,
   type CoachState,
   type CoachTraining,
 } from "./daily-coach";
@@ -10,6 +12,7 @@ import {
   coachMemory,
   independentCoachAttemptIds,
   type CoachAttempt,
+  type CoachDecision,
 } from "./coach-policy";
 import type { CoachTask } from "./coach-bank";
 
@@ -39,23 +42,89 @@ export function savePracticeMinutes(s: CoachState, day: string, value: number) {
     throw Error("Invalid time");
   return changed(s, { minutes: { ...diary(s).minutes, [day]: value } });
 }
+export function guidedSession(s: CoachState, day: string) {
+  const plan = coachDay(s, day);
+  const progress = sessionProgress(s, day);
+  const guided =
+    plan.plan === "guided45" ||
+    (plan.plan === "regular10" && (!plan.done.length || progress.tracked));
+  const activity = guided ? plan.blocks[progress.index]?.[0] : undefined;
+  const attempts = (s.training?.attempts ?? [])
+    .slice(progress.stageStart)
+    .filter((a) => a.day === day);
+  return {
+    plan,
+    progress,
+    guided,
+    activity,
+    attempts,
+    report: guided && (plan.complete || activity === "dailyReport"),
+  };
+}
 export function currentQuestion(
   s: CoachState,
   day: string,
   bank: readonly CoachTask[],
-) {
+): CoachDecision {
   const { attempts } = diary(s);
   const tasks = bank.filter((t) => t.language === s.language);
-  const first = attempts.find((a) => a.day === day);
+  const session = guidedSession(s, day);
+  const today = attempts.filter((a) => a.day === day && !a.conversation);
+  const first = today[0];
+  const last = today.at(-1);
+  const byId = new Map(tasks.map((t) => [t.id, t]));
   const focus =
-    first && coachDay(s, day).plan === "regular10"
-      ? tasks.find((t) => t.id === first.taskId)?.skill
+    first && session.plan.plan === "regular10"
+      ? byId.get(first.taskId)?.skill
       : null;
-  return selectCoachTask(
-    focus ? tasks.filter((t) => t.skill === focus) : tasks,
-    attempts,
-    day,
-  );
+  const pool = focus ? tasks.filter((t) => t.skill === focus) : tasks;
+  const usual = selectCoachTask(pool, attempts, day);
+  if (!session.guided || session.report) return usual;
+  if (session.activity === "spontaneous") {
+    const spoken = session.attempts.find((a) => a.conversation);
+    const target = spoken
+      ? byId.get(spoken.taskId)
+      : last
+        ? byId.get(last.taskId)
+        : null;
+    return { task: target ?? usual.task, reason: "transfer", phase: "first" };
+  }
+  if (
+    session.activity === "revisePattern" &&
+    needsCoachRetry(session.attempts)
+  ) {
+    const failed = last && byId.get(last.taskId);
+    if (failed) return { task: failed, phase: "retry", reason: "repair" };
+  }
+  if (session.activity === "revisePattern" && !session.attempts.length) {
+    // Recall the learner's own confirmed error, even if they repaired it earlier today.
+    const errors = new Map<CoachTask, number>();
+    for (const a of today) {
+      const t = byId.get(a.taskId);
+      if (t && a.outcome === "error") errors.set(t, (errors.get(t) ?? 0) + 1);
+    }
+    const priority = [...errors.entries()].sort(
+      ([a, x], [b, y]) => y - x || b.impact - a.impact,
+    )[0]?.[0];
+    if (priority) return { task: priority, phase: "retry", reason: "repair" };
+    const source = last && byId.get(last.taskId);
+    if (source) {
+      const seen = new Set(
+        attempts
+          .filter((a) => !a.conversation && a.day <= day)
+          .map((a) => a.taskId),
+      );
+      const other = pool.find(
+        (t) =>
+          t.skill === source.skill &&
+          t.domain !== source.domain &&
+          !seen.has(t.id),
+      );
+      if (other) return { task: other, phase: "transfer", reason: "transfer" };
+      return { task: source, phase: "retry", reason: "repair" };
+    }
+  }
+  return usual;
 }
 export function train(
   s: CoachState,
@@ -64,6 +133,9 @@ export function train(
   taskId: string,
   response: CoachResponse,
 ): CoachState {
+  const { activity, report, plan, guided } = guidedSession(s, day);
+  if (report) throw Error("Session is in review");
+  const conversation = activity === "spontaneous";
   const { task, phase } = currentQuestion(s, day, tasks);
   const { attempts, timer, help, minutes } = diary(s);
   if (
@@ -96,12 +168,16 @@ export function train(
     day,
     phase,
     taskId,
+    ...(conversation ? { conversation: true as const } : {}),
     assisted,
     mode: response.mode,
     outcome:
-      response.mode === "text" ? assessCoach(task, response.text) : "unrated",
+      response.mode === "text" && !conversation
+        ? assessCoach(task, response.text)
+        : "unrated",
     latencyMs:
       response.mode === "text" &&
+      !conversation &&
       timer &&
       !assisted &&
       response.latencyMs !== null &&
@@ -112,7 +188,15 @@ export function train(
         : null,
     durationMs: durationMs ?? null,
   };
-  return { ...s, training: { attempts: [...attempts, event], timer, minutes } };
+  const days =
+    guided && !s.days[day]
+      ? { ...s.days, [day]: { plan: plan.plan, done: [] } }
+      : s.days;
+  return {
+    ...s,
+    days,
+    training: { attempts: [...attempts, event], timer, minutes },
+  };
 }
 export function coachReport(
   s: CoachState,
@@ -133,6 +217,7 @@ export function coachReport(
   const known = new Set<string>();
   const timings: number[] = [];
   for (const a of records) {
+    if (a.conversation) continue;
     if (
       a.day >= addDays(day, -6) &&
       a.latencyMs !== null &&
@@ -166,11 +251,15 @@ export function coachReport(
     return { matches: count, count: window.length };
   };
   const speech = today.filter((a) => a.durationMs !== null);
+  const written = today.filter((a) => !a.conversation);
   const newWords = Array.from(
     new Set(
-      today
+      written
         .filter(
-          (a) => !records.some((e) => e.day < day && e.taskId === a.taskId),
+          (a) =>
+            !records.some(
+              (e) => !e.conversation && e.day < day && e.taskId === a.taskId,
+            ),
         )
         .map(
           (a) =>
@@ -211,7 +300,7 @@ export function coachReport(
     errors,
     topics: Array.from(new Set(today.map((a) => byId.get(a.taskId)!.title))),
     phrases: Array.from(
-      new Set(today.map((a) => byId.get(a.taskId)!.chunk)),
+      new Set(written.map((a) => byId.get(a.taskId)!.chunk)),
     ).slice(0, 5),
     newWords,
     independent: current.length,

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { ownsStorageKey } from "./storage";
 import { keysRemovedByRestore } from "./backup";
+import * as coach from "./daily-coach";
 import {
   type CoachState,
   chooseCoachDay,
@@ -98,27 +99,27 @@ test("seven completed days from any start date, no catch-up debt, no double cred
   expect(coachDay(s, addDays(day, 2)).plan).toBe("start1");
   for (let i = 0; i < 7; i++) {
     const date = addDays(day, i + 2);
-    expect(coachDay(s, date).plan).toBe("start" + (i + 1));
+    expect<string>(coachDay(s, date).plan).toBe("start" + (i + 1));
     s = finish(s, date);
     expect(coachDay(s, date).complete).toBe(true);
   }
   expect(coachDay(s, addDays(day, 9)).plan).toBe("regular60");
   expect(s.prefs).toEqual(prefs);
 });
-test("presets total 10/30/60/90 minutes and recovery after a gap takes three short sessions", () => {
+test("presets total 10/30/45/60/90 minutes and recovery after a gap takes three short sessions", () => {
   for (const [key, blocks] of Object.entries(coachBlocks)) {
     const n = key.startsWith("start")
       ? 30
       : key.startsWith("return")
         ? 15
-        : Number(key.replace("regular", ""));
+        : Number(key.replace(/^(regular|guided)/u, ""));
     expect(blocks.reduce((sum, [, minutes]) => sum + minutes, 0)).toBe(n);
   }
   let s = finish(start(), day);
   expect(coachDay(s, addDays(day, 4)).plan).toBe("start2");
   for (let i = 0; i < 3; i++) {
     const date = addDays(day, 12 + i);
-    expect(coachDay(s, date).plan).toBe("return" + (i + 1));
+    expect<string>(coachDay(s, date).plan).toBe("return" + (i + 1));
     s = finish(s, date);
   }
   expect(coachDay(s, addDays(day, 15)).plan).toBe("start2");
@@ -203,19 +204,226 @@ test("W04 private writing retains revisions, original spacing, an older coach an
   expect(loadCoach(store, "en")).toEqual(second);
 });
 
-test("W04 independent-first session reserves 28/8/4 plus 5 minutes reporting and offers one short goal", () => {
-  const current = createCoach("en", day, {
+const guided = () =>
+  createCoach("en", day, {
     ...prefs,
     minutes: 45,
     starter: false,
   });
-  expect(coachDay(current, day).blocks.map(([, n]) => n)).toEqual([
+
+test("W04 old seven-step days keep their original durations and checks after the new 45-minute plan", () => {
+  const store = memory();
+  const current: CoachState = {
+    ...guided(),
+    days: { [day]: { plan: "regular45", done: [1, 6] } },
+  };
+  saveCoach(store, null, current);
+  const restored = loadCoach(store, "en")!;
+  expect(restored).toEqual(current);
+  expect(coachDay(restored, day).blocks.map(([, n]) => n)).toEqual([
     5, 8, 10, 5, 8, 4, 5,
+  ]);
+  expect(coachDay(restored, day).weekMinutes).toBe(13);
+  expect(coachDay(restored, addDays(day, 1)).plan).toBe("guided45");
+});
+test("W04 five stages cover recall, grammar, spontaneous speech, feedback and reporting in 45 minutes", () => {
+  const current = guided();
+  expect(coachDay(current, day).blocks).toEqual([
+    ["retrieve", 5],
+    ["automate", 10],
+    ["spontaneous", 15],
+    ["revisePattern", 10],
+    ["dailyReport", 5],
   ]);
   expect(coachDay(chooseCoachDay(current, day, true), day).plan).toBe(
     "regular10",
   );
   expect(coachDay(current, day).weekMinutes).toBe(0);
+});
+
+function attempted(s: CoachState, d = day): CoachState {
+  const training = s.training ?? {
+    timer: false,
+    minutes: { [d]: 9 },
+    attempts: [],
+  };
+  return {
+    ...s,
+    training: {
+      ...training,
+      attempts: [
+        ...training.attempts,
+        {
+          id: String(training.attempts.length + 1),
+          day: d,
+          mode: "speech",
+          taskId: "en-order-study",
+          phase: "first",
+          assisted: false,
+          outcome: "unrated",
+          durationMs: 4056,
+          latencyMs: null,
+        },
+      ],
+    },
+  };
+}
+
+test("W04 a guided day is explicit, reversible via the short plan and independent of future preferences", () => {
+  for (const initial of [
+    start(),
+    createCoach("en", day, { ...prefs, starter: false }),
+  ]) {
+    const explicit = coach.useGuidedDay(initial, day);
+    expect(initial.days).toEqual({});
+    expect(explicit.prefs).toEqual(initial.prefs);
+    expect(coachDay(explicit, day).plan).toBe("guided45");
+    const shortened = chooseCoachDay(explicit, day, true);
+    expect(coachDay(shortened, day).plan).toBe("regular10");
+    expect(chooseCoachDay(shortened, day, false)).toEqual(explicit);
+    const tomorrow = addDays(day, 1);
+    expect(coachDay(explicit, tomorrow).plan).toBe(
+      coachDay(initial, tomorrow).plan,
+    );
+    expect(coachDay(explicit, addDays(day, 10)).plan).toBe("return1");
+    expect(
+      coachDay(
+        chooseCoachDay(chooseCoachDay(initial, day, true), day, false),
+        day,
+      ).plan,
+    ).toBe(coachDay(initial, day).plan);
+  }
+});
+
+test("W04 measured time is resumable, capped per stage and never completes a stage or overrides manual minutes", () => {
+  const initial = guided(),
+    store = memory();
+  expect(coach.sessionProgress(initial, day)).toMatchObject({
+    index: 0,
+    tracked: false,
+    seconds: [0, 0, 0, 0, 0],
+    total: 0,
+    stageStart: 0,
+    weeklySeconds: 0,
+  });
+  for (const delta of [0, -1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])
+    expect(() => coach.trackCoachTime(initial, day, 0, delta)).toThrow();
+  expect(() => coach.trackCoachTime(initial, day, 1, 1)).toThrow();
+  expect(() => coach.trackCoachTime(start(), day, 0, 1)).toThrow();
+  const first = coach.trackCoachTime(initial, day, 0, 57);
+  saveCoach(store, null, first);
+  const resumed = coach.trackCoachTime(loadCoach(store, "en")!, day, 0, 600);
+  expect(coach.sessionProgress(resumed, day)).toMatchObject({
+    index: 0,
+    total: 300,
+    weeklySeconds: 300,
+    tracked: true,
+  });
+  expect(coachDay(resumed, day).done).toEqual([]);
+  expect(resumed.training).toBeUndefined();
+  expect(initial.days).toEqual({});
+  expect(coach.sessionProgress(first, day).total).toBe(57);
+  expect(() => coach.finishCoachStage(resumed, day, 0)).toThrow();
+  const next = coach.finishCoachStage(attempted(resumed), day, 0);
+  expect(next.training?.minutes[day]).toBe(9);
+  expect(() => coach.trackCoachTime(next, day, 0, 1)).toThrow();
+  const tomorrow = addDays(day, 1);
+  expect(() => coach.finishCoachStage(next, tomorrow, 0)).toThrow();
+  const later = coach.trackCoachTime(next, tomorrow, 0, 61);
+  expect(coach.sessionProgress(later, tomorrow)).toMatchObject({
+    index: 0,
+    stageStart: 0,
+    total: 61,
+    weeklySeconds: 361,
+  });
+  expect(coach.sessionProgress(later, day).weeklySeconds).toBe(300);
+  expect(coach.sessionProgress(later, addDays(day, 7)).weeklySeconds).toBe(61);
+});
+
+test("W04 each guided stage needs fresh activity, including in an untimed short session, without invented successes", () => {
+  for (const short of [true, false]) {
+    const store = memory();
+    let s = short ? chooseCoachDay(guided(), day, true) : guided();
+    saveCoach(store, null, s);
+    const blocks = coachDay(s, day).blocks;
+    for (let i = 0; i < blocks.length; i++) {
+      const before = s;
+      if (blocks[i]![0] !== "dailyReport") {
+        expect(() => coach.finishCoachStage(s, day, i)).toThrow();
+        s = attempted(s);
+      }
+      const attempts = s.training?.attempts;
+      const next = coach.finishCoachStage(s, day, i);
+      expect(next.training?.attempts).toEqual(attempts);
+      expect(() => setCoachStep(next, day, i, false)).toThrow();
+      expect(() => coach.finishCoachStage(next, day, i)).toThrow();
+      saveCoach(store, before, next);
+      s = loadCoach(store, "en")!;
+      expect(coach.sessionProgress(s, day)).toMatchObject({
+        index: i + 1,
+        stageStart: attempts!.length,
+        tracked: true,
+        total: 0,
+      });
+    }
+    expect(coachDay(s, day).complete).toBe(true);
+    expect(coach.sessionProgress(s, day).weeklySeconds).toBe(0);
+    expect(() => coach.trackCoachTime(s, day, blocks.length, 15)).toThrow();
+  }
+});
+
+test("W04 plan changes cannot hide hints, answers, elapsed time or legacy short-plan choices", () => {
+  const previous = setCoachStep(
+    chooseCoachDay(guided(), day, true),
+    day,
+    2,
+    true,
+  );
+  expect(coach.sessionProgress(previous, day)).toMatchObject({
+    index: 0,
+    tracked: false,
+  });
+  expect(setCoachStep(previous, day, 0, true).days[day]?.done).toEqual([0, 2]);
+  expect(() => coach.trackCoachTime(previous, day, 0, 5)).toThrow();
+  const helped = attempted(guided());
+  helped.training!.attempts = [];
+  helped.training!.help = { day, taskId: "en-order-study" };
+  for (const state of [
+    previous,
+    helped,
+    attempted(guided()),
+    coach.trackCoachTime(guided(), day, 0, 4),
+  ]) {
+    expect(coach.canChooseCoachDay(state, day)).toBe(false);
+    expect(() => coach.useGuidedDay(state, day)).toThrow();
+    expect(() => chooseCoachDay(state, day, true)).toThrow();
+  }
+});
+
+test("W04 reject damaged timers, out-of-order stage records and invalid attempt boundaries without corrupting existing data", () => {
+  const store = memory(),
+    first = coach.finishCoachStage(attempted(guided()), day, 0);
+  saveCoach(store, null, first);
+  for (const fields of [
+    { elapsed: [0] },
+    { elapsed: [0, 0, 5, 0, 0] },
+    { elapsed: [0, -1, 0, 0, 0] },
+    { elapsed: [301, 0, 0, 0, 0] },
+    { elapsed: [0, 1.5, 0, 0, 0] },
+    { boundaries: [] },
+    { boundaries: [0] },
+    { boundaries: [2] },
+    { done: [0, 1], boundaries: [1, 1] },
+    { done: [1] },
+    { plan: "regular30" },
+  ]) {
+    const next = {
+      ...first,
+      days: { [day]: { ...first.days[day], ...fields } },
+    } as CoachState;
+    expect(() => saveCoach(store, first, next)).toThrow();
+    expect(loadCoach(store, "en")).toEqual(first);
+  }
 });
 test("W04 refuses malformed adaptive evidence even when the previous preference is valid", () => {
   const store = memory();
@@ -234,4 +442,37 @@ test("W04 refuses malformed adaptive evidence even when the previous preference 
     ).toThrow();
     expect(loadCoach(store, "en")).toEqual(initial);
   }
+});
+test("W04 open conversation is ungraded and never measures response latency", () => {
+  const store = memory();
+  const initial = attempted(guided());
+  const event = {
+    ...initial.training!.attempts[0]!,
+    mode: "text" as const,
+    durationMs: null,
+    conversation: true as const,
+  };
+  initial.training!.attempts = [event];
+  saveCoach(store, null, initial);
+  for (const fields of [
+    { conversation: false },
+    { outcome: "match" },
+    { latencyMs: 1 },
+  ]) {
+    const changed = {
+      ...initial,
+      training: { ...initial.training, attempts: [{ ...event, ...fields }] },
+    } as CoachState;
+    expect(() => saveCoach(store, initial, changed)).toThrow();
+    expect(loadCoach(store, "en")).toEqual(initial);
+  }
+});
+
+test("W04 pin the selected duration at timer start before the first elapsed second", () => {
+  const s = coach.beginCoachStage(guided(), day, 0);
+  expect(coach.canChooseCoachDay(s, day)).toBe(false);
+  expect(coach.sessionProgress(s, day).total).toBe(0);
+  expect(coachDay({ ...s, prefs: { ...s.prefs, minutes: 30 } }, day).plan).toBe(
+    "guided45",
+  );
 });

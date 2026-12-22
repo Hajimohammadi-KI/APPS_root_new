@@ -16,6 +16,7 @@ const labels: Record<CoachPlan, [string, string]> = {
   start6: ["Day 6 · Revise a message", "Tag 6 · Eine Nachricht überarbeiten"],
   start7: ["Day 7 · Look back and plan", "Tag 7 · Rückblick und Planung"],
   regular10: ["A short session for today", "Heute eine kurze Einheit"],
+  guided45: ["Your 45-minute session", "Deine 45-Minuten-Einheit"],
   regular45: [
     "Independent practice and transfer",
     "Selbstständig üben und übertragen",

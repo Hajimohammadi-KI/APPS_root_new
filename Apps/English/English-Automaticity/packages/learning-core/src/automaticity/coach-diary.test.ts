@@ -2,6 +2,7 @@ import { test, expect } from "bun:test";
 import {
   createCoach,
   chooseCoachDay,
+  finishCoachStage,
   coachDay,
   setCoachStep,
 } from "./daily-coach";
@@ -25,7 +26,7 @@ const seed = createCoach("en", day, {
 });
 const tasks = coachBank.filter((t) => t.language === "en");
 test("W04 one attempt cannot turn an explanation or a tick into evidence", () => {
-  const marked = setCoachStep(seed, day, 0, true);
+  const marked = setCoachStep(chooseCoachDay(seed, day, true), day, 0, true);
   const report = coachReport(marked, day, tasks);
   expect(report.independent).toBe(0);
   expect(report.minutes).toBeNull();
@@ -205,4 +206,92 @@ test("W04 after all scenarios are familiar, do not claim new transfer or conceal
   }
   expect(coachReport(s, day, group).exhausted).toEqual(["order"]);
   expect(coachReport(seed, day, group).exhausted).toEqual([]);
+});
+
+test("W04 one guided session separates free speech from assessed practice and brings back today's actual errors", () => {
+  const take = (s: typeof seed, text: string) =>
+    train(s, day, tasks, currentQuestion(s, day, tasks).task.id, {
+      mode: "text",
+      text,
+      latencyMs: null,
+    });
+  const failed = finishCoachStage(take(seed, tasks[0]!.wrong), day, 0);
+  const grammar = currentQuestion(failed, day, tasks);
+  expect(grammar.phase).toBe("retry");
+  const spoken = finishCoachStage(take(failed, grammar.task.answer), day, 1);
+  const scenario = currentQuestion(spoken, day, tasks).task;
+  const first = take(spoken, scenario.answer);
+  expect(first.training?.attempts.at(-1)).toMatchObject({
+    conversation: true,
+    outcome: "unrated",
+    latencyMs: null,
+  });
+  expect(currentQuestion(first, day, tasks).task.id).toBe(scenario.id);
+  const second = take(first, scenario.wrong);
+  expect(coachReport(second, day, tasks)).toMatchObject({
+    independent: 1,
+    correct: 0,
+    unrated: 2,
+  });
+  expect(coachReport(second, day, tasks).skills).toEqual(
+    coachReport(spoken, day, tasks).skills,
+  );
+  const feedback = finishCoachStage(second, day, 2);
+  expect(currentQuestion(feedback, day, tasks)).toMatchObject({
+    phase: "retry",
+    task: { id: tasks[0]!.id },
+  });
+  const report = finishCoachStage(take(feedback, tasks[0]!.answer), day, 3);
+  expect(() => take(report, tasks[0]!.answer)).toThrow();
+  expect(() =>
+    take(finishCoachStage(report, day, 4), tasks[0]!.wrong),
+  ).toThrow();
+});
+test("W04 a short day offers speaking even without a single graded answer", () => {
+  const first = chooseCoachDay(seed, day, true);
+  const initial = train(first, day, tasks, tasks[0]!.id, {
+    mode: "speech",
+    durationMs: 5200,
+  });
+  const voice = finishCoachStage(initial, day, 0);
+  const task = currentQuestion(voice, day, tasks).task;
+  const spoken = train(voice, day, tasks, task.id, {
+    mode: "speech",
+    durationMs: 6100,
+  });
+  expect(coachReport(spoken, day, tasks)).toMatchObject({
+    recordingMs: 11300,
+    independent: 0,
+    unrated: 2,
+    errors: [],
+  });
+  expect(spoken.training?.attempts.at(-1)?.conversation).toBe(true);
+});
+
+test("W04 after a clean morning the feedback step tests transfer before a new skill, and a fresh error needs a retry", () => {
+  let s = seed;
+  const take = (success: boolean) => {
+    const { task } = currentQuestion(s, day, tasks);
+    s = train(s, day, tasks, task.id, {
+      mode: "text",
+      text: success ? task.answer : task.wrong,
+      latencyMs: null,
+    });
+  };
+  for (let i = 0; i < 3; i++) {
+    take(true);
+    s = finishCoachStage(s, day, i);
+  }
+  const next = currentQuestion(s, day, tasks);
+  expect(next.task.skill).toBe("order");
+  expect(next.phase).toBe("transfer");
+  expect(["study", "thesis"]).not.toContain(next.task.domain);
+  take(false);
+  expect(() => finishCoachStage(s, day, 3)).toThrow();
+  expect(currentQuestion(s, day, tasks)).toMatchObject({
+    task: { id: next.task.id },
+    phase: "retry",
+  });
+  take(true);
+  expect(() => finishCoachStage(s, day, 3)).not.toThrow();
 });

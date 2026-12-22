@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-22T14:53:54.036Z",
-  "version": "20.9.47",
-  "webRelease": "2026.12.22.1",
+  "publishedAt": "2026-12-22T15:19:42.911Z",
+  "version": "20.9.48",
+  "webRelease": "2026.12.22.2",
   "changes": [
+    "In 45 Minuten durch fünf Schritte gehen oder heute 10 Minuten üben.",
+    "Pausieren, fortsetzen, frei sprechen, Fehler erneut üben und sieben Tage vergleichen.",
     "Im Tagescoach Schritt für Schritt üben und Fehler gezielt wiederholen.",
-    "Lokal aufnehmen, Beispielsätze prüfen und einen persönlichen Lernbericht herunterladen.",
-    "Im Studio zwei Gutachten lokal mit der Aufnahme oder dem ursprünglichen Hinweis abgleichen.",
-    "C1- und C2-Texte mit Fragen zu einzelnen Sätzen und persischen Erklärungen ohne Note überarbeiten."
+    "Lokal aufnehmen, Beispielsätze prüfen und einen persönlichen Lernbericht herunterladen."
   ]
 }

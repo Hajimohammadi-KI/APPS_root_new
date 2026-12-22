@@ -418,8 +418,8 @@ export function LearningHome({
         <span>
           <strong>{language === "en" ? "Daily coach" : "Tagescoach"}</strong>
           {language === "en"
-            ? "Plan today’s session and review your cards"
-            : "Plane deine Einheit und wiederhole deine Karten"}
+            ? "Start or resume your session · 45 min or a short 10 min"
+            : "Einheit starten oder fortsetzen · 45 Min. oder kurz in 10 Min."}
         </span>
         <ChevronRight aria-hidden="true" />
       </a>

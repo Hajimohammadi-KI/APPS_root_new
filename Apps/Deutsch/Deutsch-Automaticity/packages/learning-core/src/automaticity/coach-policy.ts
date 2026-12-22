@@ -2,6 +2,7 @@ import type { CoachTask } from "./coach-bank";
 import { addDays } from "./daily-coach";
 
 export interface CoachAttempt {
+  conversation?: true;
   id: string;
   day: string;
   taskId: string;
@@ -128,7 +129,7 @@ function trials(
     seen = new Map<string, string>();
   const history: Trial[] = [];
   for (const a of attempts
-    .filter((a) => a.day <= today)
+    .filter((a) => a.day <= today && !a.conversation)
     .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))) {
     const task = byId.get(a.taskId);
     if (!task || ids.has(a.id) || !a.id) continue;

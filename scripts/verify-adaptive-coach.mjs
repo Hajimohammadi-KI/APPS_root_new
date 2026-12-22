@@ -49,7 +49,7 @@ async function run(base, language, width) {
     await expect(c).toBeVisible();
     await expect(p.locator("[data-coach-plan]")).toHaveAttribute(
       "data-coach-plan",
-      "regular45",
+      "guided45",
     );
     const en = language === "en";
     const good = en
@@ -88,9 +88,7 @@ async function run(base, language, width) {
     await shot("question");
     if (width === 390) {
       await c.locator("[data-short]").click();
-      await expect(
-        p.locator("[data-coach-plan] a[href='#coach-focus']"),
-      ).toHaveCount(3);
+      await expect(c.locator("[data-stage-minutes]")).toHaveCount(3);
       await expect(p.locator("[data-coach-plan]")).toHaveAttribute(
         "data-coach-plan",
         "regular10",
@@ -99,7 +97,11 @@ async function run(base, language, width) {
     await type.fill("Unfinished draft");
     await expect(c.locator("[data-voice-start]")).toBeDisabled();
     await expect(c.locator("[data-short]")).toBeDisabled();
-    await expect(p.locator("[data-coach-plan] button:enabled")).toHaveCount(0);
+    await expect(
+      p.locator(
+        "[data-coach-plan] button:enabled:not([data-run-clock]):not([data-pause-clock])",
+      ),
+    ).toHaveCount(0);
     await type.clear();
     if (width === 390) {
       await c.locator("[data-voice-start]").click();

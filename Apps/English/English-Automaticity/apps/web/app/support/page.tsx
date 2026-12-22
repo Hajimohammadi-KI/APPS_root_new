@@ -1,3 +1,5 @@
+import { AppUpdateNotice } from "@/features/components/app-update-notice";
+import { DeviceGuide } from "@/components/device-guide";
 import marker from "../../public/web-release.json";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -35,37 +37,16 @@ export default function SupportPage() {
             دانلود گزارش مشکل
           </a>
         </p>
+        <AppUpdateNotice />
         <SupportUsageGuide />
         <div id={contact ? "local-report" : undefined}>
           <ContactFeedback address={contact} release={marker.release} />
         </div>
 
         <div className="legal-grid">
-          <section className="legal-card">
-            <h2>Windows</h2>
-            <p>
-              Open this web app in Microsoft Edge and choose
-              <strong> Apps → Install English Automaticity</strong>.
-            </p>
-          </section>
-
-          <section className="legal-card">
-            <h2>Android</h2>
-            <p>
-              Open this web app in Chrome. In the browser menu, choose
-              <strong> Add to Home screen</strong> or{" "}
-              <strong>Install app</strong>
-              when offered.
-            </p>
-          </section>
-
-          <section className="legal-card">
-            <h2>iPhone and iPad</h2>
-            <p>
-              Open this web app in Safari and use
-              <strong> Share → Add to Home Screen</strong>.
-            </p>
-          </section>
+          <div className="col-span-full min-w-0">
+            <DeviceGuide language="en" />
+          </div>
 
           <section className="legal-card">
             <h2>Offline use</h2>

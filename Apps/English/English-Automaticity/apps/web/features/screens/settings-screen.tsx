@@ -93,6 +93,7 @@ export function SettingsScreen() {
   const { state, mutate, setOnlineFeedback } = useAppStore();
   const { settings } = state;
   const [installed, setInstalled] = React.useState(false);
+  const [awaitingFile, setAwaitingFile] = React.useState(false);
   const [exportStatus, setExportStatus] = React.useState("");
   const [importStatus, setImportStatus] = React.useState("");
   const [exporting, setExporting] = React.useState(false);
@@ -126,6 +127,24 @@ export function SettingsScreen() {
     );
     void persistentStorageStatus().then(setPersistence);
   }, []);
+
+  // Hydration inserts local settings above the export controls on narrow screens.
+  const backupReady = reminder !== null;
+  React.useEffect(() => {
+    if (!backupReady || window.location.hash !== "#backup") return;
+    const frame = window.requestAnimationFrame(() => {
+      const button = document.getElementById("backup");
+      if (
+        !button ||
+        (document.activeElement !== document.body &&
+          document.activeElement !== button)
+      )
+        return;
+      button.focus({ preventScroll: true });
+      button.scrollIntoView({ block: "center" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [backupReady]);
 
   function noteBackup() {
     const now = new Date();
@@ -238,8 +257,10 @@ export function SettingsScreen() {
     );
   }
 
-  /** True once a complete backup was saved or downloaded. */
-  async function exportData(): Promise<boolean> {
+  async function exportData(
+    forDeletion = false,
+  ): Promise<"failed" | "requested" | "saved"> {
+    setAwaitingFile(false);
     setExporting(true);
     setExportStatus("");
     let contents: string | null = null;
@@ -259,10 +280,14 @@ export function SettingsScreen() {
         setExportStatus(`Complete backup saved to "${directory.name}".`);
       } else {
         downloadBackup(contents);
-        setExportStatus(`Complete backup downloaded as "${BACKUP_FILE_NAME}".`);
+        setExportStatus(
+          `Download requested. Check Downloads or Files for "${BACKUP_FILE_NAME}".`,
+        );
+        setAwaitingFile(!forDeletion);
+        return "requested";
       }
       noteBackup();
-      return true;
+      return "saved";
     } catch (error) {
       if (
         contents !== null &&
@@ -271,25 +296,36 @@ export function SettingsScreen() {
       ) {
         downloadBackup(contents);
         setExportStatus(
-          "Folder access was unavailable. The complete backup was downloaded instead.",
+          "Folder access was unavailable. Check Downloads or Files for your backup.",
         );
-        noteBackup();
-        return true;
+        setAwaitingFile(!forDeletion);
+        return "requested";
       }
       setExportStatus(
         error instanceof Error ? error.message : "Backup export failed.",
       );
-      return false;
+      return "failed";
     } finally {
       setExporting(false);
     }
   }
 
+  function confirmBackup() {
+    setAwaitingFile(false);
+    noteBackup();
+    setExportStatus("You confirmed that the backup was saved.");
+  }
+
   async function selectFolderAndExport() {
     try {
       await chooseBackupDirectory();
-    } catch {
-      // A normal download remains available if the chooser is cancelled.
+    } catch (error) {
+      setExportStatus(
+        error instanceof DOMException && error.name === "AbortError"
+          ? "Folder selection cancelled. No backup was written."
+          : "Could not select the folder. No backup was written.",
+      );
+      return;
     }
     await exportData();
   }
@@ -682,8 +718,8 @@ export function SettingsScreen() {
               Install on your device
             </CardTitle>
             <CardDescription>
-              Open the guide for Windows, Android or iOS to add the app to your
-              desktop or home screen.
+              Open the guide for Mac, iPad, iPhone, Android or Windows to add
+              the app to your desktop or home screen.
             </CardDescription>
           </CardHeader>
           <CardContent className="settings-installation">
@@ -763,7 +799,7 @@ export function SettingsScreen() {
           <p className="settings-export-status" role="status">
             {reminder?.lastBackupAt
               ? `Last backup: ${new Date(reminder.lastBackupAt).toLocaleDateString()}.`
-              : "No backup has been exported from this browser yet."}
+              : "No saved backup confirmed in this browser yet."}
             {reminder?.overdue
               ? " Export a fresh backup; progress lives only on this device."
               : ""}
@@ -787,6 +823,16 @@ export function SettingsScreen() {
               </Button>
             ) : null}
           </p>
+          {awaitingFile ? (
+            <Button
+              type="button"
+              variant="outline"
+              data-confirm-backup=""
+              onClick={confirmBackup}
+            >
+              I saved the JSON file
+            </Button>
+          ) : null}
           {exportStatus ? (
             <p
               aria-live="polite"
@@ -810,7 +856,10 @@ export function SettingsScreen() {
       <StaffOnly>
         <ContentReviewLinkCard />
       </StaffOnly>
-      <DeleteAllDataCard onExport={exportData} />
+      <DeleteAllDataCard
+        onExport={() => exportData(true)}
+        onConfirm={confirmBackup}
+      />
     </div>
   );
 }

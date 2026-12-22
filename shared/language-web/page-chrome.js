@@ -1,4 +1,18 @@
-/* Presentation only. The navigation comes from navigation-config.js (generated
+// A first visit may start on a static lesson without the React app shell.
+if (
+  typeof navigator !== "undefined" &&
+  "serviceWorker" in navigator &&
+  window.isSecureContext &&
+  window.location.protocol === "https:"
+) {
+  void navigator.serviceWorker
+    .register("/sw.js", { scope: "/", updateViaCache: "none" })
+    .catch(() => {
+      // Leave the online lesson and its locally saved progress usable.
+      document.documentElement.dataset.offlineSetup = "unavailable";
+    });
+}
+/* The navigation comes from navigation-config.js (generated
    from shared/navigation-config.json); existing page controls are only moved so
    their handlers and stored state survive. */
 document.addEventListener("DOMContentLoaded", () => {

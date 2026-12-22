@@ -1,4 +1,6 @@
 "use client";
+import { DeviceGuide } from "@/components/device-guide";
+import { launchedAsApp as isStandalone } from "@/components/device-platform";
 
 import * as React from "react";
 import {
@@ -8,9 +10,6 @@ import {
   FolderCheck,
   FolderOpen,
   HardDrive,
-  Monitor,
-  Share2,
-  Smartphone,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -21,8 +20,7 @@ import {
   supportsBackupDirectoryPicker,
 } from "@/lib/backup-directory";
 
-type InstallPlatform = "windows" | "android" | "ios" | "other";
-
+export { isStandalone };
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
@@ -34,38 +32,13 @@ declare global {
   }
 }
 
-function detectPlatform(): InstallPlatform {
-  const userAgent = navigator.userAgent.toLowerCase();
-  const isIPadDesktopMode =
-    navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
-  if (/android/.test(userAgent)) return "android";
-  if (/iphone|ipad|ipod/.test(userAgent) || isIPadDesktopMode) return "ios";
-  if (/windows/.test(userAgent)) return "windows";
-  return "other";
-}
-
-export function isStandalone() {
-  return (
-    navigator.userAgent.includes("EnglishGrammarAutomaticityDesktop/") ||
-    window.matchMedia("(display-mode: standalone)").matches ||
-    ("standalone" in navigator &&
-      (navigator as Navigator & { standalone?: boolean }).standalone === true)
-  );
-}
-
-const platformLabels: Record<InstallPlatform, string> = {
-  android: "Android",
-  ios: "iPhone / iPad",
-  other: "This device",
-  windows: "Windows",
-};
-
 export function InstallAppControl() {
   const dialogRef = React.useRef<HTMLDialogElement>(null);
   const [installPrompt, setInstallPrompt] =
     React.useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = React.useState(false);
-  const [platform, setPlatform] = React.useState<InstallPlatform>("other");
+  const titleId = React.useId();
+  const folderId = React.useId();
   const [backupFolder, setBackupFolder] = React.useState<string | null>(null);
   const [folderPickerSupported, setFolderPickerSupported] =
     React.useState(false);
@@ -87,7 +60,6 @@ export function InstallAppControl() {
       setStatus("English Automaticity is installed and ready to launch.");
     };
 
-    setPlatform(detectPlatform());
     setFolderPickerSupported(supportsBackupDirectoryPicker());
     updateInstalledState();
     getBackupDirectory()
@@ -147,7 +119,7 @@ export function InstallAppControl() {
     const choice = await installPrompt.userChoice;
     if (choice.outcome === "accepted") {
       setStatus(
-        "Installation confirmed. The app now appears with your other apps.",
+        "Installation accepted. Follow the browser’s instructions to finish.",
       );
     } else {
       setStatus("Installation canceled. You can reopen the guide anytime.");
@@ -182,7 +154,7 @@ export function InstallAppControl() {
           className="install-guide-button"
           onClick={openGuide}
           size="icon"
-          title="Installation guide for Windows, Android, and iOS"
+          title="Installation guide for Mac, iPad, iPhone, Android and Windows"
           variant="ghost"
         >
           <CircleHelp aria-hidden className="size-4" />
@@ -190,7 +162,7 @@ export function InstallAppControl() {
       </div>
 
       <dialog
-        aria-labelledby="install-dialog-title"
+        aria-labelledby={titleId}
         className="install-dialog"
         ref={dialogRef}
       >
@@ -198,11 +170,8 @@ export function InstallAppControl() {
           <header className="install-dialog-header">
             <div>
               <Badge variant="success">Offline-capable PWA</Badge>
-              <h2 id="install-dialog-title">Install English Automaticity</h2>
-              <p>
-                Follow the steps for your browser. You can also choose a backup
-                folder for exported progress.
-              </p>
+              <h2 id={titleId}>Install English Automaticity</h2>
+              <p>Follow the steps for your browser.</p>
             </div>
             <form method="dialog">
               <Button
@@ -215,46 +184,42 @@ export function InstallAppControl() {
             </form>
           </header>
 
-          <section
-            aria-labelledby="install-setup-title"
-            className="install-setup-card"
-          >
-            <div className="install-setup-heading">
-              <span className="install-platform-icon">
-                <HardDrive aria-hidden className="size-5" />
-              </span>
-              <div>
-                <h3 id="install-setup-title">
-                  1. Choose a backup folder (optional)
-                </h3>
-                <p>
-                  Lessons and progress stay in private app storage. The chosen
-                  folder contains your readable exports.
-                </p>
-              </div>
-            </div>
-            <div className="install-folder-action">
-              <div className="install-folder-status">
-                {backupFolder ? (
-                  <FolderCheck aria-hidden className="size-5" />
-                ) : (
-                  <FolderOpen aria-hidden className="size-5" />
-                )}
-                <span>
-                  <strong>
-                    {backupFolder
-                      ? "Backup folder selected"
-                      : "No folder selected yet"}
-                  </strong>
-                  <small>
-                    {backupFolder ??
-                      (folderPickerSupported
-                        ? "You can change it later in Settings."
-                        : "The browser asks for a save location on each export.")}
-                  </small>
+          <DeviceGuide
+            language="en"
+            onOpenBackup={() => dialogRef.current?.close()}
+          />
+          {folderPickerSupported ? (
+            <section aria-labelledby={folderId} className="install-setup-card">
+              <div className="install-setup-heading">
+                <span className="install-platform-icon">
+                  <HardDrive aria-hidden className="size-5" />
                 </span>
+                <div>
+                  <h3 id={folderId}>Choose a backup folder (optional)</h3>
+                  <p>
+                    Lessons and progress stay in private app storage. The chosen
+                    folder contains your readable exports.
+                  </p>
+                </div>
               </div>
-              {folderPickerSupported ? (
+              <div className="install-folder-action">
+                <div className="install-folder-status">
+                  {backupFolder ? (
+                    <FolderCheck aria-hidden className="size-5" />
+                  ) : (
+                    <FolderOpen aria-hidden className="size-5" />
+                  )}
+                  <span>
+                    <strong>
+                      {backupFolder
+                        ? "Backup folder selected"
+                        : "No folder selected yet"}
+                    </strong>
+                    <small>
+                      {backupFolder ?? "You can change it later in Settings."}
+                    </small>
+                  </span>
+                </div>
                 <Button
                   disabled={choosingFolder}
                   onClick={selectBackupFolder}
@@ -267,92 +232,17 @@ export function InstallAppControl() {
                       ? "Change folder"
                       : "Choose folder"}
                 </Button>
-              ) : null}
-            </div>
-            <p className="install-location-note">
-              The operating system chooses the protected install location. A
-              website cannot change this system path.
-            </p>
-          </section>
-
-          <div className="install-step-heading">
-            <h3>2. Install on this device</h3>
-            <p>Your current device is highlighted below.</p>
-          </div>
-
-          <div className="install-platform-grid">
-            <article
-              className="install-platform-card"
-              data-current={platform === "windows"}
-            >
-              <span className="install-platform-icon">
-                <Monitor aria-hidden className="size-5" />
-              </span>
-              <div>
-                <div className="install-platform-title">
-                  <h3>Windows</h3>
-                  {platform === "windows" ? (
-                    <Badge>Current device</Badge>
-                  ) : null}
-                </div>
-                <ol>
-                  <li>
-                    {installPrompt
-                      ? "Click Install on this device below."
-                      : "Use the install icon in the address bar of Edge or Chrome."}
-                  </li>
-                  <li>Confirm Install in the browser dialog.</li>
-                  <li>Open the app from Start or pin it there.</li>
-                </ol>
               </div>
-            </article>
-
-            <article
-              className="install-platform-card"
-              data-current={platform === "android"}
-            >
-              <span className="install-platform-icon">
-                <Smartphone aria-hidden className="size-5" />
-              </span>
-              <div>
-                <div className="install-platform-title">
-                  <h3>Android</h3>
-                  {platform === "android" ? (
-                    <Badge>Current device</Badge>
-                  ) : null}
-                </div>
-                <ol>
-                  <li>Open the HTTPS address in Chrome.</li>
-                  <li>Tap Install app or open the browser menu.</li>
-                  <li>Select Install app and confirm.</li>
-                </ol>
-              </div>
-            </article>
-
-            <article
-              className="install-platform-card"
-              data-current={platform === "ios"}
-            >
-              <span className="install-platform-icon">
-                <Share2 aria-hidden className="size-5" />
-              </span>
-              <div>
-                <div className="install-platform-title">
-                  <h3>iPhone / iPad</h3>
-                  {platform === "ios" ? <Badge>Current device</Badge> : null}
-                </div>
-                <ol>
-                  <li>Open the HTTPS address in Safari.</li>
-                  <li>Tap Share, then Add to Home Screen.</li>
-                  <li>Tap Add and launch the new app.</li>
-                </ol>
-              </div>
-            </article>
-          </div>
+              <p className="install-location-note">
+                The operating system chooses the install location. A website
+                cannot change this system path.
+              </p>
+            </section>
+          ) : null}
 
           <div className="install-dialog-footer">
             <div aria-live="polite" role="status">
-              <strong>{platformLabels[platform]}:</strong> {status}
+              {status}
             </div>
             {installPrompt && !installed ? (
               <Button onClick={install}>
@@ -366,7 +256,7 @@ export function InstallAppControl() {
               </Badge>
             ) : (
               <span className="install-browser-hint">
-                Follow the highlighted instructions above.
+                You can also use this app in your browser.
               </span>
             )}
           </div>

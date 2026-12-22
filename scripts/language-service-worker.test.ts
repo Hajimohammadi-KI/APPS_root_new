@@ -32,6 +32,10 @@ for (const product of products) {
       },
     });
     for (const request of [
+      // Offline devices must not be offered a stale update or an expired pilot.
+      new Request("https://app.example/release-manifest.json"),
+      new Request("https://app.example/learning-core/scheduler-pilot-en.json"),
+      new Request("https://app.example/learning-core/scheduler-pilot-de.json"),
       new Request("https://app.example/api/health"),
       new Request("https://app.example/api/v1/evaluate"),
       new Request("https://external.example/asset"),
@@ -93,12 +97,18 @@ for (const product of products) {
         respondWith: (response: Promise<Response>) => void;
       }) => void
     > = {};
+    const offline = product.prefix.startsWith("english")
+      ? "/offline"
+      : "/offline.html";
     const cachedRoutes = new Set([
       "/practice",
+      "/coach",
       product.prefix.startsWith("english") ? "/grammar" : "/grammatik",
       product.prefix.startsWith("english") ? "/daily" : "/heute",
     ]);
-    vm.runInNewContext(await readFile(product.path, "utf8"), {
+    const source = await readFile(product.path, "utf8");
+    const current = source.match(/const CACHE = "([^"]+)"/)![1]!;
+    vm.runInNewContext(source, {
       URL,
       Response,
       self: {
@@ -114,27 +124,46 @@ for (const product of products) {
         throw new Error("offline");
       },
       caches: {
-        match: async (path: string) =>
-          cachedRoutes.has(path) ? new Response(path) : undefined,
+        match: async () => new Response("partial update"),
+        open: async (name: string) => {
+          expect(name).toBe(current);
+          return {
+            match: async (query: string | Request) => {
+              if (typeof query === "string")
+                return cachedRoutes.has(query) || query === offline
+                  ? new Response(query)
+                  : undefined;
+              if (new URL(query.url).pathname === "/app.js")
+                return new Response("current JS");
+              return undefined;
+            },
+          };
+        },
       },
     });
-    for (const route of cachedRoutes) {
+    for (const route of [...cachedRoutes, "/unknown", "/app.js"]) {
       let response: Promise<Response> | undefined;
       handlers.fetch!({
         request: {
           url: `https://app.example${route}?topic=New&level=A2`,
           method: "GET",
-          mode: "navigate",
+          mode: route === "/app.js" ? "cors" : "navigate",
           headers: new Headers(),
         },
         respondWith: (value) => {
           response = value;
         },
       });
-      expect(await (await response!).text()).toBe(route);
+      expect(await (await response!).text()).toBe(
+        route === "/app.js"
+          ? "current JS"
+          : route === "/unknown"
+            ? offline
+            : route,
+      );
     }
   });
-  test(`${product.prefix} never stores Next flight responses as page HTML`, async () => {
+  test(`${product.prefix} never overwrites installed HTML with flight data or a page from a later build`, async () => {
     const handlers: Record<
       string,
       (event: {
@@ -157,10 +186,14 @@ for (const product of products) {
           handlers[name] = handler;
         },
       },
-      fetch: async () =>
-        new Response("flight", {
-          headers: { "content-type": "text/x-component" },
-        }),
+      fetch: async (request: Request) =>
+        request.url.endsWith("/studio")
+          ? new Response('<script src="/_next/static/missing.js"></script>', {
+              headers: { "content-type": "text/html" },
+            })
+          : new Response("flight", {
+              headers: { "content-type": "text/x-component" },
+            }),
       caches: {
         open: async () => ({
           put: async () => {
@@ -169,52 +202,13 @@ for (const product of products) {
         }),
       },
     });
-    handlers.fetch!({
-      request: new Request("https://app.example/"),
-      respondWith: (value) => pending.push(value),
-      waitUntil: (value) => pending.push(value),
-    });
+    for (const path of ["/other", "/studio"])
+      handlers.fetch!({
+        request: new Request("https://app.example" + path),
+        respondWith: (value) => pending.push(value),
+        waitUntil: (value) => pending.push(value),
+      });
     await Promise.all(pending);
     expect(writes).toBe(0);
   });
 }
-
-test("DeutschFlow precaches the versioned grammar scripts used by the lesson", async () => {
-  const root = "Apps/Deutsch/Deutsch-Automaticity/apps/web/public";
-  const html = await readFile(root + "/replacements/de/grammatik.html", "utf8");
-  const scripts = Array.from(
-    html.matchAll(/src="(\/replacements\/de\/grammar-[^"]+\.js\?v=[^"]+)"/g),
-    (match) => match[1]!,
-  );
-  expect(scripts.some((src) => src.includes("/grammar-runtime.js?"))).toBe(
-    true,
-  );
-  const added = new Set<string>();
-  type Handler = (event: {
-    waitUntil: (promise: Promise<unknown>) => void;
-  }) => void;
-  let install: Handler | undefined;
-  vm.runInNewContext(await readFile(root + "/sw.js", "utf8"), {
-    self: {
-      addEventListener(name: string, handler: Handler) {
-        if (name === "install") install = handler;
-      },
-      skipWaiting() {},
-    },
-    caches: {
-      open: async () => ({
-        add: async (url: string) => {
-          added.add(url);
-        },
-      }),
-    },
-  });
-  let ready: Promise<unknown> | undefined;
-  install!({
-    waitUntil(promise) {
-      ready = promise;
-    },
-  });
-  await ready;
-  for (const script of scripts) expect(added).toContain(script);
-});

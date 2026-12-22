@@ -1,4 +1,5 @@
 "use client";
+import { requestBackupDownload } from "@/components/backup-download";
 
 const DATABASE_NAME = "grammar-automaticity-file-access";
 const DATABASE_VERSION = 1;
@@ -51,7 +52,9 @@ function openDatabase() {
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () =>
-      reject(request.error ?? new Error("The backup folder could not be opened."));
+      reject(
+        request.error ?? new Error("The backup folder could not be opened."),
+      );
   });
 }
 
@@ -137,11 +140,5 @@ export async function writeBackupToDirectory(
 }
 
 export function downloadBackup(contents: string) {
-  const blob = new Blob([contents], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = BACKUP_FILE_NAME;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  requestBackupDownload(contents, BACKUP_FILE_NAME);
 }

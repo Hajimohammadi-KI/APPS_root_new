@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-22T15:19:42.911Z",
+  "publishedAt": "2026-12-22T16:19:26.560Z",
   "version": "27.4.50",
-  "webRelease": "2026.12.22.2",
+  "webRelease": "2026.12.22.3",
   "changes": [
+    "Install on iPad, iPhone, Mac and Android with device-specific steps and a QR code.",
+    "Open Daily Coach offline after setup, use larger touch controls and transfer a private backup.",
     "Follow five guided steps in 45 minutes, or choose 10 minutes for today.",
-    "Pause and resume, speak freely, revisit mistakes and compare seven days of practice.",
-    "Practise one situation at a time in the Daily Coach and revisit past mistakes.",
-    "Record locally, check example sentences and download a personal study report."
+    "Pause and resume, speak freely, revisit mistakes and compare seven days of practice."
   ]
 }

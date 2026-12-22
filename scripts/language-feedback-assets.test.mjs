@@ -5,20 +5,59 @@ for (const app of [
   "English/English-Automaticity",
   "Deutsch/Deutsch-Automaticity",
 ]) {
-  test(`${app}: PWA installation caches the shared text dependency before offline grammar practice`, async () => {
+  const origin = "https://app.example";
+  const de = app.startsWith("Deutsch");
+  const pages = [
+    "/",
+    "/coach",
+    "/studio",
+    de ? "/einstellungen" : "/settings",
+    "/support",
+  ];
+  const chunkFor = (path) =>
+    "/_next/static/chunks/" + (path.slice(1) || "home") + ".js";
+
+  async function install(overrides = new Map(), cached = []) {
     const listeners = new Map();
-    const cached = [];
     const pending = [];
-    const origin = "https://app.example";
-    const coach =
-      '<link href="/_next/static/css/coach.css?b=1&amp;v=2" rel="stylesheet"><script src="/_next/static/chunks/coach.js"></script><script src="/_next/static/../../staff/not-public.js"></script><link href="/staff/private.css"><script src="https://outside.example/script.js"></script>';
+    const key = (url) => url.slice(origin.length);
+    async function fetchAsset(request) {
+      const file = key(request);
+      if (overrides.has(file)) return overrides.get(file);
+      const html =
+        '<link href="/_next/static/css/coach.css?b=1&amp;v=2" rel="stylesheet"><script src="' +
+        chunkFor(file) +
+        '"></script><script src="/_next/static/../../staff/not-public.js"></script><link href="/staff/private.css"><script src="https://outside.example/script.js"></script>';
+      const path = file.split("?")[0];
+      const types = {
+        js: "application/javascript",
+        css: "text/css",
+        json: "application/json",
+        svg: "image/svg+xml",
+        png: "image/png",
+        webmanifest: "application/manifest+json",
+      };
+      return new Response(pages.includes(file) ? html : "fixture", {
+        headers: {
+          "content-type": types[path.split(".").pop()] ?? "text/html",
+        },
+      });
+    }
+    async function put(req) {
+      cached.push(key(req));
+    }
     const source = readFileSync(
       new URL(`../Apps/${app}/apps/web/public/sw.js`, import.meta.url),
       "utf8",
     );
     runInNewContext(source, {
       URL,
-      Request,
+      fetch: async (url, options) => {
+        expect(new URL(url).origin).toBe(origin);
+        expect(options.credentials).toBe("omit");
+        expect(options.redirect).toBe("error");
+        return fetchAsset(url);
+      },
       self: {
         location: { origin },
         addEventListener: (type, listener) => listeners.set(type, listener),
@@ -26,30 +65,102 @@ for (const app of [
       },
       caches: {
         open: async () => ({
-          add: async (path) =>
-            cached.push(typeof path === "string" ? path : path.url),
-          addAll: async (paths) => cached.push(...paths),
-          match: async (path) =>
-            path === "/coach" && cached.includes(path)
-              ? new Response(coach, {
-                  headers: { "content-type": "text/html" },
-                })
-              : undefined,
+          put,
         }),
       },
     });
     listeners.get("install")({ waitUntil: (promise) => pending.push(promise) });
+    expect(pending.length).toBeGreaterThan(0);
     await Promise.all(pending);
+    return cached;
+  }
+  test(`${app}: PWA installation caches the shared text dependency before offline grammar practice`, async () => {
+    const cached = await install();
     expect(cached).toContain("/learning-core/text.js");
     expect(cached).toContain("/learning-core/task-guide.js");
     expect(cached).toContain("/learning-core/correction-feedback.css");
     expect(cached).toContain("/device-access/grammar-tutor.js");
-    expect(cached).toContain("/coach");
-    expect(cached.filter((asset) => asset.startsWith("https://"))).toEqual([
-      origin + "/_next/static/css/coach.css?b=1&v=2",
-      origin + "/_next/static/chunks/coach.js",
-    ]);
+    if (de) {
+      const html = readFileSync(
+        new URL(
+          `../Apps/${app}/apps/web/public/replacements/de/grammatik.html`,
+          import.meta.url,
+        ),
+        "utf8",
+      );
+      const scripts = Array.from(
+        html.matchAll(
+          /src="(\/replacements\/de\/grammar-[^"]+\.js\?v=[^"]+)"/g,
+        ),
+        (match) => match[1],
+      );
+      expect(scripts.some((src) => src.includes("/grammar-runtime.js?"))).toBe(
+        true,
+      );
+      for (const script of scripts) expect(cached).toContain(script);
+    }
   });
+  test(`${app}: cold launch caches all public page chunks once, never staff or unrelated scripts`, async () => {
+    const cached = await install();
+    expect(
+      cached.filter((asset) => asset.startsWith("/_next/")).sort(),
+    ).toEqual(
+      ["/_next/static/css/coach.css?b=1&v=2", ...pages.map(chunkFor)].sort(),
+    );
+    const lastChunk = Math.max(
+      ...pages.map((path) => cached.indexOf(chunkFor(path))),
+    );
+    for (const path of pages)
+      expect(cached.indexOf(path)).toBeGreaterThan(lastChunk);
+    for (const path of [
+      ...pages,
+      de ? "/heute" : "/daily",
+      "/icons/open-app.svg",
+      "/learning-core/adherence-shadow.js",
+      "/learning-core/forced-output-booster.js",
+    ])
+      expect(cached).toContain(path);
+    expect(cached).not.toContain("/assessment-benchmarks.html");
+    expect(cached).not.toContain("/roadmap.html");
+    expect(cached.some((path) => /staff|outside\.example/.test(path))).toBe(
+      false,
+    );
+  });
+  for (const [file, response] of [
+    [
+      "/studio",
+      new Response("private", {
+        headers: {
+          "content-type": "text/html",
+          "cache-control": "private, no-store",
+        },
+      }),
+    ],
+    ["/coach", new Response("unavailable", { status: 503 })],
+    ["/", new Response("empty", { headers: { "content-type": "text/html" } })],
+    [
+      chunkFor("/"),
+      new Response("login", { headers: { "content-type": "text/html" } }),
+    ],
+    [chunkFor("/studio"), new Response("missing", { status: 404 })],
+    [
+      de ? "/heute" : "/daily",
+      new Response("missing", { headers: { "content-type": "text/plain" } }),
+    ],
+    [
+      "/icons/open-app.svg",
+      new Response("missing", { headers: { "content-type": "text/html" } }),
+    ],
+  ]) {
+    test(`${app}: a broken or private ${file} cannot replace a working offline installation`, async () => {
+      const cached = [];
+      await expect(
+        install(new Map([[file, response]]), cached),
+      ).rejects.toThrow(file);
+      expect(cached).not.toContain(file);
+      for (const page of pages) expect(cached).not.toContain(page);
+    });
+  }
   test(`${app}: the grammar library loads shared question guidance`, () => {
     const file = app.startsWith("English")
       ? "en/grammar.html"

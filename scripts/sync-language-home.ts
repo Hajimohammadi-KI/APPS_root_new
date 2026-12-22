@@ -5,6 +5,10 @@ const targets = [
   "Apps/Deutsch/Deutsch-Automaticity/apps/web/src",
 ];
 const files = {
+  "device-platform.ts": "components/device-platform.ts",
+  "device-guide.tsx": "components/device-guide.tsx",
+  "device-guide.css": "components/device-guide.css",
+  "backup-download.ts": "components/backup-download.ts",
   "coach-session.tsx": "components/coach-session.tsx",
   "coach-session.css": "components/coach-session.css",
   "coach-conversation.tsx": "components/coach-conversation.tsx",

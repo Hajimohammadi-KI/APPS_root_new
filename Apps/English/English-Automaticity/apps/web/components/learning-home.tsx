@@ -1,4 +1,5 @@
 "use client";
+import { DeviceGuide } from "./device-guide";
 import { LearningSupport } from "./learning-support";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -423,6 +424,7 @@ export function LearningHome({
         </span>
         <ChevronRight aria-hidden="true" />
       </a>
+      <DeviceGuide language={language} support={support} surface="home" />
       <LearningSupport language={language} />
       {starting ? (
         <section

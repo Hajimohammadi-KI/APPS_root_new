@@ -105,6 +105,7 @@ describe("German primary learning-path entry points", () => {
         BookOpen: "BookOpen",
         CalendarDays: "CalendarDays",
         LearningSupport: "LearningSupport",
+        DeviceGuide: "DeviceGuide",
         Check: "Check",
         ChevronRight: "ChevronRight",
         Headphones: "Headphones",
@@ -126,6 +127,9 @@ describe("German primary learning-path entry points", () => {
         .href,
     ).toBe(selection.href);
     expect(JSON.stringify(tree)).toContain(selection.unit.title);
+    expect(
+      nodes(tree).find((node) => node.type === "DeviceGuide")?.props.language,
+    ).toBe("de");
     expect(
       nodes(tree).find((node) => node.type === "LearningSupport")?.props
         .language,

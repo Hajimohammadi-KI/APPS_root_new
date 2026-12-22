@@ -917,3 +917,67 @@ body.daily-workspace .control-accordion:has(#language-choices),
 .language-workspace .learning-control:has(#languageChoices) {
   display: none;
 }
+
+/* Full-screen web apps need room for the sensor housing and the Home indicator.
+   Put the insets outside the body so page-specific sidebar padding survives. */
+@media (any-pointer: coarse) {
+  html {
+    box-sizing: border-box;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+      env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    scroll-padding-block: calc(5rem + env(safe-area-inset-top, 0px))
+      calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+  html
+    body
+    :is(
+      .app-topbar,
+      .german-app-topbar,
+      .standalone-learning-header,
+      .topbar,
+      .calm-practice-topbar
+    ) {
+    top: env(safe-area-inset-top, 0px);
+  }
+  html
+    body
+    :is(
+      .standalone-learning-sidebar,
+      .calm-practice-sidebar,
+      .german-app-sidebar,
+      .app-sidebar,
+      #side,
+      #sidebar
+    ) {
+    padding-top: max(24px, env(safe-area-inset-top, 0px));
+    padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+  }
+
+  /* Keep Safari from zooming in as a field receives focus, including iPad split view. */
+  html
+    body
+    :is(
+      .conversation-page,
+      .language-workspace,
+      .support-language-guide,
+      .app-topbar,
+      .standalone-learning-header,
+      .german-app-topbar
+    )
+    :is(select, input[type="text"], textarea),
+  html
+    body
+    select:is(
+      [data-native-language-select],
+      .explanation-language-select,
+      #explanation-language-select
+    ) {
+    font-size: max(16px, 1rem);
+  }
+  html body :is(#previousBtn, #checkBtn, #nextBtn),
+  html body .conversation-page summary {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

@@ -301,7 +301,7 @@
 }
 .daily-coach .dc-history {
   padding-left: 20px;
-  max-height: 300px;
+  max-height: min(300px, 50svh);
   overflow: auto;
 }
 .daily-coach .dc-history li {
@@ -418,9 +418,8 @@
   margin: -6px;
 }
 .daily-coach .dc-index[data-expanded="true"] {
-  max-height: 320px;
+  max-height: min(320px, 50svh);
   overflow: auto;
-  overscroll-behavior: contain;
 }
 .daily-coach .dc-index h3 {
   font-size: 16px;
@@ -502,7 +501,7 @@
     grid-template-columns: 1fr;
   }
   .daily-coach .dc-index[data-expanded="true"] {
-    max-height: 260px;
+    max-height: min(260px, 50svh);
   }
   .daily-coach .dc-modes button {
     flex-grow: 1;

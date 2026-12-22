@@ -1,12 +1,17 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
-const CACHE = "deutschflow-web-2026.12.22.2";
+const CACHE = "deutschflow-web-2026.12.22.3";
+const APP_PAGES = ["/", "/coach", "/studio", "/einstellungen", "/support"];
 const CORE = [
+  ...APP_PAGES,
+  "/learning-core/adherence-shadow.js",
+  "/learning-core/forced-output-booster.js",
+  "/icons/open-app.svg",
   "/learning-core/text.js",
   "/learning-core/correction-feedback.css",
   "/device-access/grammar-tutor.js",
   "/learning-core/task-guide.js",
   "/local-transcription/worker.js",
-  "/replacements/de/grammar-runtime.js?v=2026.12.22.2",
+  "/replacements/de/grammar-runtime.js?v=2026.12.22.3",
   "/replacements/de/grammar-catalog.js?v=20261102-content-2",
   "/device-access/learning-path.js",
   "/device-access/grammar-drafts.js",
@@ -18,7 +23,6 @@ const CORE = [
   "/microphone-check.html",
   "/microphone-check.js",
   "/practice",
-  "/coach",
   "/learning-core/practice.js",
   "/learning-core/local-pronunciation-worker.js",
   "/learning-core/overview.js",
@@ -33,15 +37,12 @@ const CORE = [
   "/device-access/navigation-config.js",
   "/device-access/page-chrome.js",
   "/learning-core/curriculum-de.json",
-  "/",
   "/audio",
   "/fehler",
   "/heute",
-  "/studio",
   "/grammatik",
   "/wiederholungen",
   "/ressourcen",
-  "/einstellungen",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -51,14 +52,10 @@ const CORE = [
   "/icons/deutschflow.svg",
 ];
 
-// The first visit loads the app before the new worker controls any requests.
-// Fetch only the public, hashed scripts and styles used by the coach page.
-async function cacheCoachAssets(cache) {
-  const page = await cache.match("/coach");
-  if (!page?.ok || !page.headers.get("content-type")?.includes("text/html"))
-    return;
-  const html = await page.text();
-  const assets = new Set();
+// On a first launch no requests are controlled yet. Read the public HTML
+// for every install entry point, since each has different Next.js chunks.
+function pageAssets(html) {
+  const assets = [];
   for (const match of html.matchAll(
     /<(?:script|link)\b[^>]*?\s(?:src|href)=["'](\/_next\/static\/[^"'\s#]+?\.(?:js|css)(?:\?[^"'\s#]*)?)["']/giu,
   )) {
@@ -70,22 +67,70 @@ async function cacheCoachAssets(cache) {
       url.origin === self.location.origin &&
       url.pathname.startsWith("/_next/static/")
     )
-      assets.add(url.href);
+      assets.push(url.href);
   }
-  await Promise.allSettled(
-    [...assets].map((asset) =>
-      cache.add(new Request(asset, { credentials: "omit", redirect: "error" })),
-    ),
-  );
+  return assets;
+}
+
+function matchesPublicType(path, type) {
+  if (path.endsWith(".js"))
+    return type === "application/javascript" || type === "text/javascript";
+  if (path.endsWith(".css")) return type === "text/css";
+  if (path.endsWith(".svg")) return type === "image/svg+xml";
+  if (path.endsWith(".png")) return type === "image/png";
+  if (path.endsWith(".json")) return type === "application/json";
+  if (path.endsWith(".webmanifest"))
+    return type === "application/manifest+json" || type === "application/json";
+  return type === "text/html";
+}
+
+async function fetchPublicFile(path) {
+  const url = new URL(path, self.location.origin);
+  const response = await fetch(url.href, {
+    credentials: "omit",
+    redirect: "error",
+    cache: "reload",
+  });
+  const type = response.headers
+    .get("content-type")
+    ?.split(";")[0]
+    .trim()
+    .toLowerCase();
+  if (
+    response.status !== 200 ||
+    /private|no-store/iu.test(response.headers.get("cache-control") ?? "") ||
+    !matchesPublicType(url.pathname, type)
+  ) {
+    throw new Error(`Cannot install public asset ${url.pathname}`);
+  }
+  return { href: url.href, response, type };
+}
+
+// Reject an incomplete update so the active worker keeps its usable cache.
+async function installApp() {
+  const cache = await caches.open(CACHE);
+  const pages = new Map();
+  const chunks = new Set();
+  async function prepare(path) {
+    const { href, response, type } = await fetchPublicFile(path);
+    if (type !== "text/html") return cache.put(href, response);
+    if (APP_PAGES.includes(path)) {
+      const assets = pageAssets(await response.clone().text());
+      if (!assets.some((asset) => new URL(asset).pathname.endsWith(".js"))) {
+        throw new Error(`Missing scripts for ${path}`);
+      }
+      for (const asset of assets) chunks.add(asset);
+    }
+    pages.set(href, response);
+  }
+  await Promise.all(CORE.map(prepare));
+  await Promise.all([...chunks].map(prepare));
+  // An installed page is only usable after its scripts and styles are stored.
+  await Promise.all([...pages].map(([href, page]) => cache.put(href, page)));
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then(async (cache) => {
-      await Promise.allSettled(CORE.map((asset) => cache.add(asset)));
-      await cacheCoachAssets(cache);
-    }),
-  );
+  event.waitUntil(installApp());
   self.skipWaiting();
 });
 
@@ -133,6 +178,9 @@ self.addEventListener("fetch", (event) => {
   if (
     url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/") ||
+    // These optional checks require fresh data, even in an installed app.
+    url.pathname === "/release-manifest.json" ||
+    /^\/learning-core\/scheduler-pilot-(?:en|de)\.json$/u.test(url.pathname) ||
     url.pathname.startsWith("/local-transcription/models/") ||
     url.pathname.startsWith("/local-transcription/wasm/") ||
     url.searchParams.has("_rsc") ||
@@ -144,6 +192,8 @@ self.addEventListener("fetch", (event) => {
       .then((response) => {
         if (
           response.ok &&
+          // A newer page must only replace the installed shell with its own chunks.
+          !APP_PAGES.includes(url.pathname) &&
           !/private|no-store/iu.test(
             response.headers.get("cache-control") ?? "",
           ) &&
@@ -158,20 +208,16 @@ self.addEventListener("fetch", (event) => {
         return response;
       })
       .catch(async () => {
+        // A failed or pending install can have another cache on this origin.
+        const cache = await caches.open(CACHE);
+        const exact = await cache.match(event.request);
+        if (exact) return exact;
         // Lesson parameters select local content inside the same route shell.
         if (event.request.mode === "navigate") {
-          const page =
-            (await caches.match(event.request)) ??
-            (await caches.match(url.pathname));
+          const page = await cache.match(url.pathname);
           if (page) return page;
-        }
-        const cached = await caches.match(event.request);
-        if (cached) {
-          return cached;
-        }
-        if (event.request.mode === "navigate") {
           return (
-            (await caches.match("/offline.html")) ??
+            (await cache.match("/offline.html")) ??
             new Response("Offline", {
               status: 503,
               headers: { "content-type": "text/plain; charset=utf-8" },

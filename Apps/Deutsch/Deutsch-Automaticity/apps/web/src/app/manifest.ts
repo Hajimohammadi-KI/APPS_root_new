@@ -48,6 +48,14 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       {
+        name: "Tagescoach",
+        short_name: "Coach",
+        url: "/coach",
+        icons: [
+          { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+        ],
+      },
+      {
         name: "Heutiges Training",
         short_name: "Heute",
         description: "Die adaptive Automatik-Mission für heute öffnen",

@@ -50,6 +50,9 @@
   font-weight: 600;
   cursor: pointer;
 }
+.daily-coach :is(.ac-actions label, .ac-foot label) {
+  min-height: 44px;
+}
 .daily-coach .ac-panel input[type="checkbox"] {
   width: 19px;
   height: 19px;
@@ -207,8 +210,19 @@
   gap: 10px;
   padding-inline-start: 20px;
 }
+.daily-coach .ac-minutes label {
+  flex-wrap: wrap;
+}
 .daily-coach .ac-minutes input[type="number"] {
   width: 95px;
+  flex-shrink: 0;
+  min-height: 44px;
+  font-size: max(16px, 1rem);
+  color: var(--ink);
+  background: white;
+  border: 1px solid #819b96;
+  border-radius: 10px;
+  padding: 6px 8px;
 }
 .daily-coach .ac-help {
   font-size: 15px;

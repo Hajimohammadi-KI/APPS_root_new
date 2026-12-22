@@ -1,4 +1,7 @@
 "use client";
+import { DeviceGuide } from "@/components/device-guide";
+import { requestBackupDownload } from "@/components/backup-download";
+
 import { PersonalKey } from "@/features/settings/personal-key";
 import { personalAI } from "@automaticity/learning-core/personal-ai";
 import { LearningSupport } from "@/components/learning-support";
@@ -15,7 +18,6 @@ import {
   Gauge,
   MonitorDown,
   ShieldCheck,
-  Smartphone,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -80,7 +82,12 @@ const MEASUREMENT_FILE_NAME = "automaticity-messdaten-de.json";
 
 export function SettingsScreen() {
   const { installed } = usePwa();
+  const { state, hydrated, updateLearnerProfile, updateSettings } =
+    useLearnerState();
   useEffect(() => {
+    if (!hydrated) return;
+    if (window.location.hash === "#backup")
+      document.getElementById("backup")?.focus();
     const guide = document.getElementById("installationsschritte");
     if (
       !installed &&
@@ -90,9 +97,8 @@ export function SettingsScreen() {
       guide.open = true;
       guide.scrollIntoView({ block: "start" });
     }
-  }, [installed]);
-  const { state, hydrated, updateLearnerProfile, updateSettings } =
-    useLearnerState();
+  }, [installed, hydrated]);
+  const [awaitingFile, setAwaitingFile] = useState(false);
   const [exportStatus, setExportStatus] = useState("");
   const [importStatus, setImportStatus] = useState("");
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -237,8 +243,22 @@ export function SettingsScreen() {
     );
   }
 
-  /** True once a complete backup was downloaded. */
-  async function exportData(): Promise<boolean> {
+  function noteBackup() {
+    const now = new Date();
+    recordBackup(
+      window.localStorage,
+      STORAGE_RECOVERY_NAMESPACE,
+      now.toISOString(),
+    );
+    setReminder(
+      backupReminder(window.localStorage, STORAGE_RECOVERY_NAMESPACE, now),
+    );
+  }
+
+  async function exportData(
+    forDeletion = false,
+  ): Promise<"failed" | "requested" | "saved"> {
+    setAwaitingFile(false);
     setExportStatus("");
     try {
       const backup = await captureCompleteBackup(
@@ -247,37 +267,29 @@ export function SettingsScreen() {
         new Date().toISOString(),
         [["GrammarAutomaticityV11_de", JSON.stringify(state)]],
       );
-      const url = URL.createObjectURL(
-        new Blob([JSON.stringify(backup, null, 2)], {
-          type: "application/json",
-        }),
+      requestBackupDownload(
+        JSON.stringify(backup, null, 2),
+        `DeutschFlow-Lerndaten-${new Date().toISOString().slice(0, 10)}.json`,
       );
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `DeutschFlow-Lerndaten-${new Date().toISOString().slice(0, 10)}.json`;
-      anchor.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
       setExportStatus(
-        "Vollständige Sicherung mit Entwürfen, Nachweisen und Aufnahmen heruntergeladen.",
+        "Download angefordert. Prüfe, ob die JSON-Datei unter „Downloads“ oder in „Dateien“ gespeichert wurde.",
       );
-      const now = new Date();
-      recordBackup(
-        window.localStorage,
-        STORAGE_RECOVERY_NAMESPACE,
-        now.toISOString(),
-      );
-      setReminder(
-        backupReminder(window.localStorage, STORAGE_RECOVERY_NAMESPACE, now),
-      );
-      return true;
+      setAwaitingFile(!forDeletion);
+      return "requested";
     } catch (error) {
       setExportStatus(
         error instanceof Error
           ? error.message
           : "Die Sicherung ist fehlgeschlagen.",
       );
-      return false;
+      return "failed";
     }
+  }
+
+  function confirmBackup() {
+    setAwaitingFile(false);
+    noteBackup();
+    setExportStatus("Du hast das Speichern der Sicherung bestätigt.");
   }
 
   async function importData(event: ChangeEvent<HTMLInputElement>) {
@@ -592,23 +604,7 @@ export function SettingsScreen() {
               <summary className="cursor-pointer py-3 font-semibold">
                 Installationsschritte für alle Geräte
               </summary>
-              <div className="settings-device-grid">
-                <article>
-                  <MonitorDown aria-hidden="true" />
-                  <h3>Windows</h3>
-                  <p>Im Browser „App installieren“ wählen.</p>
-                </article>
-                <article>
-                  <Smartphone aria-hidden="true" />
-                  <h3>Android</h3>
-                  <p>Im Browsermenü „Zum Startbildschirm hinzufügen“ wählen.</p>
-                </article>
-                <article>
-                  <Smartphone aria-hidden="true" />
-                  <h3>iPhone &amp; iPad</h3>
-                  <p>Safari öffnen, Teilen und „Zum Home-Bildschirm“ wählen.</p>
-                </article>
-              </div>
+              <DeviceGuide language="de" />
             </details>
           </CardContent>
         </Card>
@@ -690,7 +686,7 @@ export function SettingsScreen() {
             <p className="text-sm text-muted-foreground" role="status">
               {reminder?.lastBackupAt
                 ? `Letzte Sicherung: ${new Date(reminder.lastBackupAt).toLocaleDateString("de-DE")}.`
-                : "Aus diesem Browser wurde noch keine Sicherung exportiert."}
+                : "In diesem Browser wurde noch keine Sicherung bestätigt."}
               {reminder?.overdue
                 ? " Exportiere eine frische Sicherung; der Fortschritt liegt nur auf diesem Gerät."
                 : ""}
@@ -714,6 +710,16 @@ export function SettingsScreen() {
                 </Button>
               ) : null}
             </p>
+            {awaitingFile ? (
+              <Button
+                type="button"
+                variant="outline"
+                data-confirm-backup=""
+                onClick={confirmBackup}
+              >
+                Ich habe die JSON-Datei gespeichert
+              </Button>
+            ) : null}
             {exportStatus ? (
               <p
                 aria-live="polite"
@@ -737,7 +743,10 @@ export function SettingsScreen() {
       <StaffOnly>
         <ContentReviewLinkCard />
       </StaffOnly>
-      <DeleteAllDataCard onExport={exportData} />
+      <DeleteAllDataCard
+        onExport={() => exportData(true)}
+        onConfirm={confirmBackup}
+      />
     </div>
   );
 }

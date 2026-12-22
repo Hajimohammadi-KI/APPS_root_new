@@ -94,7 +94,19 @@ export default function Home() {
 
   useEffect(() => {
     const entry = readStudioEntry(window.location.search);
-    if (!entry) return;
+    if (!entry) {
+      const requested = new URLSearchParams(window.location.search).get(
+        "resume",
+      );
+      if (
+        requested &&
+        conversationTopics.some(
+          (topic) => topic.path === path && topic.id === requested,
+        )
+      )
+        setTopicId(requested);
+      return;
+    }
     if (entry.kind === "integrated-skills") {
       setLevel(entry.level);
       if (entry.topicId) setTopicId(entry.topicId);
@@ -255,7 +267,7 @@ export default function Home() {
 
   return (
     <div className="conversation-page conversation-standalone">
-      <main className="studio-main">
+      <main className="studio-main" data-studio-topic={selected.id}>
         <header>
           <div>
             <h1>{text.title}</h1>

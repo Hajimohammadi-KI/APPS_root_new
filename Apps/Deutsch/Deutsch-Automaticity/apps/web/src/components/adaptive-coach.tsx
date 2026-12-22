@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   coachBank,
   coachDay,
+  coachDraftSlot,
   canChooseCoachDay,
   guidedSession,
   useGuidedDay as chooseGuidedDay,
@@ -65,17 +66,45 @@ function Exercise({
   const short = session.plan === "regular10";
   const timer = state.training?.timer ?? false;
   const help = state.training?.help;
-  const assisted = help?.day === day && help.taskId === task.id;
+  const [slot] = useState(() => {
+    try {
+      return coachDraftSlot(localStorage, state, day);
+    } catch {
+      return null;
+    }
+  });
+  const [problem, setProblem] = useState(!slot);
+  const restored = slot?.draft;
+  const assisted =
+    (help?.day === day && help.taskId === task.id) || !!restored?.assisted;
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [pasted, setPasted] = useState(false);
-  const [text, setText] = useState("");
+  const pasted = useRef(restored?.pasted ?? false);
+  const [text, setText] = useState(restored?.text ?? "");
+  function writeDraft(value: string, current = state, withHint = assisted) {
+    if (!slot) return;
+    try {
+      slot.write(current, value, pasted.current, withHint);
+      setProblem(false);
+    } catch {
+      setProblem(true);
+    }
+  }
+  function confirm(response: CoachResponse) {
+    if (!slot) return submit(response);
+    try {
+      return slot.confirm(() => submit(response));
+    } catch {
+      setProblem(true);
+      return false;
+    }
+  }
   useEffect(() => {
     onBusy(busy || Boolean(text));
     return () => onBusy(false);
   }, [busy, text, onBusy]);
-  const [ready, setReady] = useState(!timer || assisted);
-  const [started, setStarted] = useState(false);
+  const [ready, setReady] = useState(!timer || assisted || !!restored);
+  const [started, setStarted] = useState(timer && !!restored?.text);
   const start = useRef<number | null>(null);
   const latency = useRef<number | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -207,7 +236,7 @@ function Exercise({
               onBusy={setBusy}
               disabled={!!text}
               onSubmit={(durationMs, transcript) =>
-                submit(
+                confirm(
                   transcript.trim()
                     ? {
                         mode: "text",
@@ -224,11 +253,11 @@ function Exercise({
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!busy && text.trim())
-                  submit({
+                  confirm({
                     mode: "text",
                     text,
-                    pasted,
-                    latencyMs: latency.current,
+                    pasted: pasted.current || !!restored?.assisted,
+                    latencyMs: restored ? null : latency.current,
                   });
               }}
             >
@@ -247,15 +276,19 @@ function Exercise({
                 spellCheck={false}
                 autoCorrect="off"
                 autoCapitalize="off"
-                onPaste={() => setPasted(true)}
-                onDrop={() => setPasted(true)}
+                onPaste={() => {
+                  pasted.current = true;
+                }}
+                onDrop={() => {
+                  pasted.current = true;
+                }}
                 onChange={(e) => {
                   if (
                     ["insertFromPaste", "insertFromDrop"].includes(
                       (e.nativeEvent as InputEvent).inputType,
                     )
                   )
-                    setPasted(true);
+                    pasted.current = true;
                   if (start.current !== null) {
                     if (
                       (e.nativeEvent as InputEvent).inputType ===
@@ -265,9 +298,17 @@ function Exercise({
                       latency.current = performance.now() - start.current;
                     start.current = null;
                   }
+                  if (restored && !e.currentTarget.value) setStarted(false);
                   setText(e.currentTarget.value);
+                  writeDraft(e.currentTarget.value);
                 }}
               />
+              {problem ? (
+                <p role="alert" dir="rtl" lang="fa">
+                  ذخیرهٔ پیش‌نویس ممکن نشد. برای حفظ متن، آن را کپی کن و صفحه را
+                  دوباره باز کن.
+                </p>
+              ) : null}
               <div className="ac-actions">
                 <button
                   className="dc-main"
@@ -282,7 +323,11 @@ function Exercise({
                     data-hint=""
                     type="button"
                     disabled={busy}
-                    onClick={() => save(() => hint(state, day, task))}
+                    onClick={() => {
+                      const next = hint(state, day, task);
+                      if (save(() => next) && text)
+                        writeDraft(text, next, true);
+                    }}
                   >
                     {en ? "Hint" : "Hinweis"}
                   </button>
@@ -385,6 +430,10 @@ export function AdaptiveCoach({ state, day, save }: Props) {
           <CoachConversation
             task={decision.task}
             round={session.attempts.length}
+            source={{
+              state,
+              slot: () => coachDraftSlot(localStorage, state, day),
+            }}
             onBusy={setBlocked}
             onAnswer={submit}
           />
@@ -397,7 +446,7 @@ export function AdaptiveCoach({ state, day, save }: Props) {
         />
       ) : (
         <Exercise
-          key={`${decision.task.id}-${state.training?.attempts.length ?? 0}`}
+          key={`${day}-${session.plan.plan}-${session.progress.index}-${decision.task.id}-${decision.phase}-${state.training?.attempts.length ?? 0}`}
           state={state}
           day={day}
           save={save}

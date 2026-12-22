@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import {
   createCoach,
+  initialPlacementSkill,
   loadCoach,
   saveCoach,
   coachDay,
@@ -37,6 +38,7 @@ import {
   displayDay,
 } from "./coach-sections";
 import { AdaptiveCoach } from "./adaptive-coach";
+import { QuickPlacement } from "./placement";
 import "./daily-coach.css";
 
 const today = () => practiceDay(new Date().toISOString());
@@ -127,7 +129,12 @@ export function DailyCoach({ language }: { language: Language }) {
                     }
                   : state.days,
             }
-          : createCoach(language, day, prefs),
+          : createCoach(
+              language,
+              day,
+              prefs,
+              initialPlacementSkill(localStorage, language),
+            ),
       )
     ) {
       if (settings.current) settings.current.open = false;
@@ -184,6 +191,7 @@ export function DailyCoach({ language }: { language: Language }) {
           </button>
         ) : null}
       </header>
+      <QuickPlacement language={language} />
       {failed ? (
         <div ref={warning} className="dc-alert" role="alert" tabIndex={-1}>
           {t.problem}{" "}

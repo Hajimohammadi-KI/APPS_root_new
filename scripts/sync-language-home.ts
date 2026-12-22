@@ -6,6 +6,11 @@ const targets = [
 ];
 const files = {
   "device-platform.ts": "components/device-platform.ts",
+  "placement.tsx": "components/placement.tsx",
+  "placement.css": "components/placement.css",
+  "progress-sync.tsx": "components/progress-sync.tsx",
+  "progress-sync.css": "components/progress-sync.css",
+  "sync-runtime.tsx": "components/sync-runtime.tsx",
   "device-guide.tsx": "components/device-guide.tsx",
   "device-guide.css": "components/device-guide.css",
   "backup-download.ts": "components/backup-download.ts",

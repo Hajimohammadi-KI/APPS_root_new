@@ -27,7 +27,7 @@ export default function SupportPage() {
       </div>
 
       <PageHeader
-        description="Öffne diese Web-App auf Handy, Tablet oder Computer. Dein Fortschritt wird in jedem Browser auf jedem Gerät separat gespeichert."
+        description="Öffne diese Web-App auf Handy, Tablet oder Computer. Mit dem privaten Code auf der Startseite kannst du auf einem anderen Gerät weiterlernen."
         framed
         kicker="Schritt für Schritt lernen"
         title="Hilfe und Support"

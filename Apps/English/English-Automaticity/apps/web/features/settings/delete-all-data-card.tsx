@@ -82,7 +82,8 @@ export function DeleteAllDataCard({
         </CardTitle>
         <CardDescription>
           Removes your progress, answers, recordings, and settings of this app
-          from this device. The app keeps nothing on a server. Withdraw any
+          from this device. This disconnects this device. To delete the synced
+          copy, erase it in Sync before clearing local data. Withdraw any
           comment you sent first: its receipt is deleted too.
         </CardDescription>
       </CardHeader>

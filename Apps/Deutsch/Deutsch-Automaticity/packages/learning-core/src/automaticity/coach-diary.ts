@@ -78,6 +78,12 @@ export function currentQuestion(
       ? byId.get(first.taskId)?.skill
       : null;
   const pool = focus ? tasks.filter((t) => t.skill === focus) : tasks;
+  // Only the very first prompt can be seeded by the brief recognition check.
+  // Real production, retries and due reviews take precedence thereafter.
+  if (!attempts.length && s.placementSkill) {
+    const task = pool.find((t) => t.skill === s.placementSkill);
+    if (task) return { task, phase: "first", reason: "baseline" };
+  }
   const usual = selectCoachTask(pool, attempts, day);
   if (!session.guided || session.report) return usual;
   if (session.activity === "spontaneous") {

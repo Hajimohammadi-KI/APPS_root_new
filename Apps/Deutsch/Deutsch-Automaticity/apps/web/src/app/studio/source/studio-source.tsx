@@ -82,7 +82,19 @@ export default function Home() {
 
   useEffect(() => {
     const entry = readStudioEntry(window.location.search);
-    if (!entry) return;
+    if (!entry) {
+      const requested = new URLSearchParams(window.location.search).get(
+        "resume",
+      );
+      if (
+        requested &&
+        conversationTopics.some(
+          (topic) => topic.path === path && topic.id === requested,
+        )
+      )
+        setTopicId(requested);
+      return;
+    }
     setDailyActivity(entry.activity);
     setDailyReturn(entry.returnPath);
     if (entry.level) setLevel(entry.level);
@@ -232,7 +244,7 @@ export default function Home() {
           <a href="/lehrkraft">Lehrkraft-Studio</a> ergänzt werden.
         </p>
       </StaffOnly>
-      <div className="studio-main">
+      <div className="studio-main" data-studio-topic={selected.id}>
         <header>
           <div>
             <h1>{text.title}</h1>

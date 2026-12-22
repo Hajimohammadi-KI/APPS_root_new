@@ -1,3 +1,4 @@
+import { SyncRuntime } from "@/components/sync-runtime";
 import { SupportDisplay } from "@/components/learning-support";
 import { LearningRecoveryBoundary } from "@/features/settings/learning-recovery-boundary";
 import type { Metadata, Viewport } from "next";
@@ -68,6 +69,7 @@ export default function RootLayout({
         <LearningRecoveryBoundary>
           <Providers>
             <StaffAccessProvider language="de">
+              <SyncRuntime language="de" />
               <SupportDisplay language="de" />
               <StaffWorkspaceBar />
               <AppShell>{children}</AppShell>

@@ -1,0 +1,392 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import { ListChecks } from "lucide-react";
+import {
+  placementKey,
+  placementLink,
+  placementResult,
+  placementStep,
+  readPlacement,
+  savePlacement,
+  readSupportLanguage,
+  type Language,
+  type PlacementRound,
+  type PlacementState,
+  type SupportLanguage,
+} from "@automaticity/learning-core/automaticity";
+import "./placement.css";
+
+const words = {
+  en: {
+    title: "Quick level check",
+    note: "3–5 questions · No time limit",
+    start: "Start check",
+    later: "Later",
+    resume: "Resume check",
+    result: "View results",
+    again: "Try again",
+    close: "Close",
+    pause: "Pause",
+    prompt: "Choose the phrase that fits.",
+    step: "Question",
+    next: "Continue",
+    skip: "Not sure",
+    heading: "What to practise next",
+    score: "Correct choices",
+    unknown: "Not sure",
+    errors: "To review",
+    band: "Suggested practice range",
+    noBand: "Too little consistent evidence for a range.",
+    caution:
+      "This samples written grammar. It cannot certify your level or assess speaking.",
+    review: "Review the answers",
+    practice: "Practise this topic",
+    chosen: "Your choice",
+    answer: "Answer",
+    failed:
+      "Changes could not be saved. You can finish here and reload to see the stored check.",
+  },
+  de: {
+    title: "Kurzer Einstufungstest",
+    note: "3–5 Fragen · Ohne Zeitdruck",
+    start: "Test starten",
+    later: "Später",
+    resume: "Test fortsetzen",
+    result: "Ergebnis ansehen",
+    again: "Erneut testen",
+    close: "Schließen",
+    pause: "Pausieren",
+    prompt: "Wähle die passende Ergänzung.",
+    step: "Frage",
+    next: "Weiter",
+    skip: "Nicht sicher",
+    heading: "Dein nächstes Übungsthema",
+    score: "Richtig gewählt",
+    unknown: "Unsicher",
+    errors: "Zum Wiederholen",
+    band: "Empfohlener Übungsbereich",
+    noBand: "Noch zu wenige eindeutige Hinweise für eine Einstufung.",
+    caution:
+      "Die Stichprobe zur Grammatik bewertet weder dein Sprechen noch dein gesamtes Sprachniveau.",
+    review: "Antworten prüfen",
+    practice: "Dieses Thema üben",
+    chosen: "Deine Wahl",
+    answer: "Lösung",
+    failed:
+      "Speichern nicht möglich. Du kannst hier fortfahren. Nach dem Neuladen siehst du den gespeicherten Test.",
+  },
+  fa: {
+    title: "تعیین سطح کوتاه",
+    note: "۳ تا ۵ سؤال · بدون محدودیت زمانی",
+    start: "شروع آزمون",
+    later: "بعداً",
+    resume: "ادامهٔ آزمون",
+    result: "مشاهدهٔ نتیجه",
+    again: "آزمون دوباره",
+    close: "بستن",
+    pause: "مکث",
+    prompt: "گزینهٔ مناسب برای جای خالی را انتخاب کن.",
+    step: "سؤال",
+    next: "ادامه",
+    skip: "مطمئن نیستم",
+    heading: "موضوع پیشنهادی برای تمرین",
+    score: "انتخاب درست",
+    unknown: "نامطمئن",
+    errors: "نیاز به مرور",
+    band: "بازهٔ پیشنهادی تمرین",
+    noBand: "برای پیشنهاد بازهٔ سطح، پاسخ‌های روشن بیشتری لازم است.",
+    caution:
+      "این آزمون کوتاه فقط بخشی از گرامر نوشتاری را می‌سنجد. از آن نمی‌توان سطح گفتار یا سطح کلی زبان را تعیین کرد.",
+    review: "بررسی پاسخ‌ها",
+    practice: "تمرین همین موضوع",
+    chosen: "انتخاب تو",
+    answer: "پاسخ درست",
+    failed:
+      "ذخیره انجام نشد. می‌توانی اینجا تا پایان ادامه بدهی. با بازکردن دوبارهٔ صفحه، آزمون ذخیره‌شده را می‌بینی.",
+  },
+} as const;
+
+export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
+  const [state, setState] = useState<PlacementState>({ version: 1, language });
+  const [support, setSupport] = useState<SupportLanguage>(language);
+  const [failed, setFailed] = useState(false);
+  const [pick, setPick] = useState<number | null>();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const heading = useId();
+  const label = useId();
+
+  useEffect(() => {
+    const refresh = () => {
+      setSupport(readSupportLanguage(language));
+      if (dialog.current?.open) return;
+      try {
+        setState(readPlacement(localStorage, language));
+        setFailed(false);
+      } catch {
+        setFailed(true);
+      }
+    };
+    const changed = (e: StorageEvent) => {
+      if (!e.key || e.key === placementKey(language)) refresh();
+    };
+    refresh();
+    window.addEventListener("pageshow", refresh);
+    window.addEventListener("storage", changed);
+    window.addEventListener("automaticity:support-language", refresh);
+    return () => {
+      window.removeEventListener("pageshow", refresh);
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("automaticity:support-language", refresh);
+    };
+  }, [language]);
+  const t = words[support];
+  const question = state.pending
+    ? placementStep(language, state.pending)
+    : null;
+  const result =
+    !question && state.completed
+      ? placementResult(language, state.completed)
+      : null;
+  const entry = question ? t.resume : result ? t.result : t.start;
+  const number = (n: number) => n.toLocaleString(support);
+  function write(value: PlacementState) {
+    try {
+      if (!failed) savePlacement(localStorage, state, value);
+    } catch {
+      setFailed(true);
+    }
+    setState(value);
+  }
+  function focusQuestion() {
+    setPick(undefined);
+    requestAnimationFrame(() => {
+      if (!dialog.current?.open) return;
+      dialog.current.scrollTop = 0;
+      title.current?.focus({ preventScroll: true });
+    });
+  }
+  function start() {
+    const pending: PlacementRound = {
+      variant: state.completed?.variant === 0 ? 1 : 0,
+      answers: [],
+    };
+    write({ ...state, pending });
+    focusQuestion();
+  }
+  function open() {
+    if (!question && !result) start();
+    else focusQuestion();
+    dialog.current?.showModal();
+  }
+  function advance() {
+    if (!state.pending || pick === undefined) return;
+    const pending = {
+      ...state.pending,
+      answers: [...state.pending.answers, pick],
+    };
+    if (placementStep(language, pending)) write({ ...state, pending });
+    else write({ version: 1, language, completed: pending });
+    focusQuestion();
+  }
+  const compact = Boolean(state.later || state.completed || question);
+  return (
+    <section
+      className="qp"
+      data-placement=""
+      data-compact={compact}
+      lang={support}
+      dir={support === "fa" ? "rtl" : "ltr"}
+    >
+      <div className="qp-strip">
+        <div className="qp-name">
+          <ListChecks aria-hidden="true" />
+          <div>
+            <strong>{t.title}</strong>
+            {!compact ? <p>{t.note}</p> : null}
+          </div>
+        </div>
+        <div className="qp-buttons">
+          <button
+            type="button"
+            className={compact ? "" : "qp-main"}
+            data-placement-start=""
+            aria-haspopup="dialog"
+            onClick={open}
+          >
+            {entry}
+          </button>
+          {!compact ? (
+            <button
+              type="button"
+              className="qp-plain"
+              data-placement-later=""
+              onClick={() => write({ ...state, later: true })}
+            >
+              {t.later}
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {failed ? <p role="status">{t.failed}</p> : null}
+      <dialog className="qp-dialog" aria-labelledby={heading} ref={dialog}>
+        <header>
+          <h2 tabIndex={-1} ref={title} id={heading}>
+            {question && state.pending
+              ? `${t.step} ${number(state.pending.answers.length + 1)}`
+              : t.heading}
+          </h2>
+          <button
+            type="button"
+            className="qp-plain"
+            data-placement-close=""
+            onClick={() => dialog.current?.close()}
+          >
+            {question ? t.pause : t.close}
+          </button>
+        </header>
+        {failed ? <p role="status">{t.failed}</p> : null}
+        {question && state.pending ? (
+          <>
+            <p>{t.prompt}</p>
+            <p
+              id={label}
+              className="qp-question"
+              lang={language}
+              dir="ltr"
+              data-placement-question=""
+            >
+              {question.prompt}
+            </p>
+            <fieldset className="qp-answers" aria-labelledby={label}>
+              {question.options.map((text, i) => (
+                <button
+                  type="button"
+                  key={text}
+                  dir="ltr"
+                  lang={language}
+                  aria-pressed={pick === i}
+                  data-placement-option={i}
+                  onClick={() => setPick(i)}
+                >
+                  {text}
+                </button>
+              ))}
+              <button
+                type="button"
+                aria-pressed={pick === null}
+                data-placement-option="unsure"
+                onClick={() => setPick(null)}
+              >
+                {t.skip}
+              </button>
+            </fieldset>
+            <button
+              type="button"
+              className="qp-main"
+              data-placement-next=""
+              disabled={pick === undefined}
+              onClick={advance}
+            >
+              {t.next}
+            </button>
+          </>
+        ) : null}
+        {result ? (
+          <div data-placement-result="" className="qp-result">
+            <p className="qp-question" dir="ltr" lang={language}>
+              {result.focus.topic}
+            </p>
+            <p>
+              {result.band ? (
+                <>
+                  {t.band} <bdi dir="ltr">{result.band}</bdi>
+                </>
+              ) : (
+                t.noBand
+              )}
+            </p>
+            <p>
+              {result.graded ? (
+                <>
+                  {t.score}{" "}
+                  <bdi dir="ltr">
+                    {number(result.correct)} / {number(result.graded)}
+                  </bdi>{" "}
+                  ·{" "}
+                </>
+              ) : null}
+              {t.unknown} {number(result.unknown.length)}
+            </p>
+            <p>{t.caution}</p>
+            {result.errors.length ? (
+              <div>
+                <strong>{t.errors}</strong>
+                <ul>
+                  {result.errors.map(({ item }) => (
+                    <li key={item.prompt} lang={language} dir="ltr">
+                      <a href={placementLink(item)}>{item.topic}</a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <a
+              className="qp-main"
+              data-placement-practice=""
+              href={placementLink(result.focus)}
+            >
+              {t.practice}
+            </a>
+            <details>
+              <summary>{t.review}</summary>
+              {result.rows.map(({ item, pick: answer, hit }) => (
+                <div
+                  key={item.prompt}
+                  className="qp-review"
+                  data-placement-answer={
+                    answer === null ? "unknown" : hit ? "correct" : "error"
+                  }
+                >
+                  <p dir="ltr" lang={language}>
+                    {item.prompt}
+                  </p>
+                  <p>
+                    {t.chosen} ·{" "}
+                    {answer === null ? (
+                      t.skip
+                    ) : (
+                      <bdi dir="ltr" lang={language}>
+                        {item.options[answer]}
+                      </bdi>
+                    )}
+                  </p>
+                  <p>
+                    {t.answer} ·{" "}
+                    <strong>
+                      <bdi dir="ltr" lang={language}>
+                        {item.options[item.correct]}
+                      </bdi>
+                    </strong>
+                  </p>
+                  <p dir="ltr" lang={language}>
+                    {item.why}
+                  </p>
+                  {support === "fa" ? (
+                    <p dir="rtl" lang="fa">
+                      {item.whyFa}
+                    </p>
+                  ) : null}
+                </div>
+              ))}
+            </details>
+            <button type="button" data-placement-retry="" onClick={start}>
+              {t.again}
+            </button>
+          </div>
+        ) : null}
+      </dialog>
+    </section>
+  );
+}

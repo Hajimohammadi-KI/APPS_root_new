@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type {
   CoachResponse,
   CoachTask,
+  CoachState,
+  coachDraftSlot,
 } from "@automaticity/learning-core/automaticity";
 import { CoachVoice } from "./coach-voice";
 
@@ -143,11 +145,18 @@ const domains: readonly Domain[] = ["study", "thesis", "work", "life"];
 
 interface Props {
   task: CoachTask;
+  source?: { state: CoachState; slot: () => ReturnType<typeof coachDraftSlot> };
   round: number;
   onBusy: (busy: boolean) => void;
   onAnswer: (response: CoachResponse) => boolean;
 }
-export function CoachConversation({ task, round, onAnswer, onBusy }: Props) {
+export function CoachConversation({
+  task,
+  round,
+  onAnswer,
+  onBusy,
+  source,
+}: Props) {
   const turn = Math.max(0, Math.floor(round));
   const domain =
     domains[
@@ -186,6 +195,7 @@ export function CoachConversation({ task, round, onAnswer, onBusy }: Props) {
       <OpenResponse
         key={`${task.id}-${turn}`}
         language={language}
+        source={source}
         onAnswer={onAnswer}
         onBusy={onBusy}
       />
@@ -195,17 +205,42 @@ export function CoachConversation({ task, round, onAnswer, onBusy }: Props) {
 
 function OpenResponse({
   language,
+  source,
   onAnswer,
   onBusy,
-}: Pick<Props, "onAnswer" | "onBusy"> & { language: CoachTask["language"] }) {
+}: Pick<Props, "onAnswer" | "onBusy"> & {
+  language: CoachTask["language"];
+  source: Props["source"];
+}) {
   const en = language === "en";
-  const [draft, setDraft] = useState("");
+  const [slot] = useState(() => {
+    try {
+      return source?.slot();
+    } catch {
+      return null;
+    }
+  });
+  const [problem, setProblem] = useState(slot === null);
+  const [draft, setDraft] = useState(slot?.draft?.text ?? "");
+  const pasted = useRef(slot?.draft?.pasted ?? false);
+  function confirm(response: CoachResponse) {
+    if (!slot) return onAnswer(response);
+    try {
+      return slot.confirm(() => onAnswer(response));
+    } catch {
+      setProblem(true);
+      return false;
+    }
+  }
   const [recording, setRecording] = useState(false);
   const busy = useRef(onBusy);
   useEffect(() => {
     busy.current = onBusy;
   }, [onBusy]);
-  useEffect(() => () => busy.current(false), []);
+  useEffect(() => {
+    busy.current(Boolean(slot?.draft?.text));
+    return () => busy.current(false);
+  }, [slot]);
   return (
     <div className="ac-inputs">
       <CoachVoice
@@ -214,10 +249,10 @@ function OpenResponse({
         disabled={draft.length > 0}
         onBusy={(value) => {
           setRecording(value);
-          busy.current(value);
+          busy.current(value || !!draft);
         }}
         onSubmit={(durationMs, text) =>
-          onAnswer(
+          confirm(
             text.trim()
               ? {
                   mode: "text",
@@ -234,7 +269,14 @@ function OpenResponse({
         onSubmit={(event) => {
           event.preventDefault();
           if (recording || !draft.trim()) return;
-          if (onAnswer({ mode: "text", text: draft, latencyMs: null })) {
+          if (
+            confirm({
+              mode: "text",
+              text: draft,
+              pasted: pasted.current,
+              latencyMs: null,
+            })
+          ) {
             setDraft("");
             busy.current(false);
           }
@@ -254,12 +296,38 @@ function OpenResponse({
           autoCapitalize="off"
           value={draft}
           readOnly={recording}
+          onPaste={() => {
+            pasted.current = true;
+          }}
+          onDrop={() => {
+            pasted.current = true;
+          }}
           onChange={(event) => {
             const value = event.currentTarget.value;
+            if (
+              ["insertFromPaste", "insertFromDrop"].includes(
+                (event.nativeEvent as InputEvent).inputType,
+              )
+            )
+              pasted.current = true;
             setDraft(value);
             busy.current(value.length > 0);
+            if (source && slot) {
+              try {
+                slot.write(source.state, value, pasted.current, false);
+                setProblem(false);
+              } catch {
+                setProblem(true);
+              }
+            }
           }}
         />
+        {problem ? (
+          <p role="alert" dir="rtl" lang="fa">
+            ذخیرهٔ پیش‌نویس ممکن نشد. برای حفظ متن، آن را کپی کن و صفحه را
+            دوباره باز کن.
+          </p>
+        ) : null}
         <button
           className="dc-main"
           type="submit"

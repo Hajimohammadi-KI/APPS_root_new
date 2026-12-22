@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-22T16:19:26.560Z",
-  "version": "20.9.48",
-  "webRelease": "2026.12.22.3",
+  "publishedAt": "2026-12-22T17:46:53.295Z",
+  "version": "20.9.49",
+  "webRelease": "2026.12.22.4",
   "changes": [
+    "Mit einem privaten Code Geräte verbinden und Übungen mit deinem Lernstand fortsetzen.",
+    "Ein kurzer adaptiver Grammatikcheck hilft bei der Auswahl der ersten Übung.",
     "Installationshilfe und QR-Code für iPad, iPhone, Mac und Android.",
-    "Tagescoach nach Einrichtung offline öffnen, größere Bedienelemente nutzen und Sicherungen übertragen.",
-    "In 45 Minuten durch fünf Schritte gehen oder heute 10 Minuten üben.",
-    "Pausieren, fortsetzen, frei sprechen, Fehler erneut üben und sieben Tage vergleichen."
+    "Tagescoach nach Einrichtung offline öffnen, größere Bedienelemente nutzen und Sicherungen übertragen."
   ]
 }

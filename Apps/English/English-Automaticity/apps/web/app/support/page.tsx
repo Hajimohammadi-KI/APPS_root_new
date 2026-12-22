@@ -27,7 +27,8 @@ export default function SupportPage() {
           <h1>Help and support</h1>
           <p>
             Open this web app on your phone, tablet, or computer. Your progress
-            is saved separately in each browser on each device.
+            is saved in this browser. To continue on another device, use the
+            private sync code on the home page.
           </p>
         </header>
 

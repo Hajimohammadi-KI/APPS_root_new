@@ -39,11 +39,21 @@ export default function PrivacyPage() {
         <SectionBox title="Daten auf deinem Gerät">
           Fortschritt, Einstellungen, Antworten, Fehlerhistorie,
           Wiederholungsstatus und lokal aufgenommene Audiodateien werden im
-          Browser-Speicher oder in IndexedDB gespeichert. In dieser Version gibt
-          es keine Kontosynchronisierung. Das Löschen von App- oder
-          Website-Daten kann diese Inhalte entfernen.
+          Browser-Speicher oder in IndexedDB gespeichert. Das Löschen von App-
+          oder Website-Daten kann diese Inhalte entfernen.
         </SectionBox>
 
+        <SectionBox title="Freiwillige Synchronisierung">
+          Nach dem Verbinden verschlüsselt die App Lernfortschritt,
+          Einstufungsantworten, Lernziele und Textentwürfe auf dem Gerät. Die
+          verschlüsselte Kopie bleibt im privaten Vercel-Blob-Speicher, bis du
+          sie in der Synchronisierung löschst. Aufnahmen, persönliche
+          API-Schlüssel und der Verbindungscode bleiben auf dem Gerät. Wer den
+          Code kennt, kann die Kopie lesen, ändern und löschen. Bewahre ihn
+          sicher auf. Eine Wiederherstellung über ein Konto ist unmöglich.
+          Trennen, Einspielen einer Sicherung oder Löschen lokaler Daten trennt
+          nur dieses Gerät.
+        </SectionBox>
         <SectionBox title="Schreiben, Übersetzung und optionale Online-Prüfung">
           <p>
             Normale Schreibvorschläge entstehen auf deinem Gerät. Wenn du eine

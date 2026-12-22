@@ -1,5 +1,7 @@
 "use client";
+import { ProgressSync } from "./progress-sync";
 import { DeviceGuide } from "./device-guide";
+import { QuickPlacement } from "./placement";
 import { LearningSupport } from "./learning-support";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -355,6 +357,7 @@ export function LearningHome({
         </a>
       </header>
 
+      <QuickPlacement language={language} />
       <section className="lh-hero" aria-labelledby="lh-next-title">
         <div className="lh-city" aria-hidden="true" />
         <div className="lh-hero-copy">
@@ -424,6 +427,7 @@ export function LearningHome({
         </span>
         <ChevronRight aria-hidden="true" />
       </a>
+      <ProgressSync language={language} />
       <DeviceGuide language={language} support={support} surface="home" />
       <LearningSupport language={language} />
       {starting ? (

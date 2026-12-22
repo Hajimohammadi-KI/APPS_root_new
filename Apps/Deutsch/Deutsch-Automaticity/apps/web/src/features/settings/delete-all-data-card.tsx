@@ -84,8 +84,10 @@ export function DeleteAllDataCard({
         </CardTitle>
         <CardDescription>
           Entfernt Fortschritt, Antworten, Aufnahmen und Einstellungen dieser
-          App von diesem Gerät. Die App speichert nichts auf einem Server. Ziehe
-          gesendete Kommentare vorher zurück: Ihre Quittung wird mitgelöscht.
+          App von diesem Gerät. Dieses Gerät wird getrennt. Lösche die
+          synchronisierte Kopie bei Bedarf zuerst im Bereich „Synchronisierung“.
+          Ziehe gesendete Kommentare vorher zurück: Ihre Quittung wird
+          mitgelöscht.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">

@@ -1,5 +1,5 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
-const CACHE = "english-automaticity-web-2026.12.22.3";
+const CACHE = "english-automaticity-web-2026.12.22.4";
 const APP_PAGES = ["/", "/coach", "/studio", "/settings", "/support"];
 const PRECACHE = [
   ...APP_PAGES,
@@ -21,6 +21,7 @@ const PRECACHE = [
   "/microphone-check.js",
   "/practice",
   "/learning-core/practice.js",
+  "/learning-core/progress-sync.js",
   "/learning-core/local-pronunciation-worker.js",
   "/learning-core/overview.js",
   "/learning-core/practice.css",

@@ -1,4 +1,5 @@
 "use client";
+import { ProgressSync } from "@/components/progress-sync";
 import { DeviceGuide } from "@/components/device-guide";
 import { requestBackupDownload } from "@/components/backup-download";
 
@@ -584,6 +585,7 @@ export function SettingsScreen() {
         ) : null}
       </LearnerOnly>
 
+      <ProgressSync language="de" />
       {!installed && (
         <Card>
           <CardHeader>

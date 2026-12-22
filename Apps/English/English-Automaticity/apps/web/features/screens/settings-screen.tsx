@@ -1,4 +1,5 @@
 "use client";
+import { ProgressSync } from "@/components/progress-sync";
 import { PersonalKey } from "@/features/settings/personal-key";
 import { personalAI } from "@automaticity/learning-core/personal-ai";
 import { LearningSupport } from "@/components/learning-support";
@@ -710,6 +711,7 @@ export function SettingsScreen() {
         </CardContent>
       </Card>
 
+      <ProgressSync language="en" />
       {!installed && (
         <Card>
           <CardHeader>

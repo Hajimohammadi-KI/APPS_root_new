@@ -46,7 +46,7 @@ const instructions = {
       "Open the app from its icon while online before practising offline.",
     qr: "Scan with your phone or tablet. Only the public app address is in this code.",
     transfer:
-      "Each device keeps its own progress. A new app can also have separate data from Safari. Export a backup from the original app, then import it in the new one. Save a copy of any existing progress there first.",
+      "Use the private sync code on the home page to keep your progress up to date across devices. Without sync, each device keeps its own progress. A new app can also have separate data from Safari. Export a backup from the original app, then import it in the new one. Save a copy of any existing progress there first.",
     backup: "Open backup and import",
   },
   de: {
@@ -78,7 +78,7 @@ const instructions = {
       "Vor dem Offline-Üben die App einmal über das Symbol mit Internetzugang öffnen.",
     qr: "Mit dem Handy oder Tablet scannen. Der Code enthält nur die öffentliche App-Adresse.",
     transfer:
-      "Jedes Gerät speichert den Fortschritt separat. Auch Safari und die App können getrennte Daten haben. Zuerst eine Sicherung im bisherigen Programm exportieren und dann in der neuen App importieren. Vorher auch dort vorhandene Daten sichern.",
+      "Mit dem privaten Code auf der Startseite kannst du deinen Fortschritt automatisch abgleichen. Ohne Synchronisierung speichert jedes Gerät den Fortschritt separat. Auch Safari und die App können getrennte Daten haben. Zuerst eine Sicherung im bisherigen Programm exportieren und dann in der neuen App importieren. Vorher auch dort vorhandene Daten sichern.",
     backup: "Sicherung und Import öffnen",
   },
 };
@@ -162,10 +162,10 @@ export function DeviceGuide({
         <p>{t.transfer}</p>
         {support === "fa" ? (
           <p lang="fa" dir="rtl">
-            کد را با دوربین گوشی یا تبلت اسکن کن. فقط برنامه باز می‌شود. برای
-            انتقال پیشرفت، در دستگاه قبلی فایل پشتیبان بگیر و آن را در برنامهٔ
-            جدید وارد کن. اگر قبلاً در دستگاه جدید تمرین کرده‌ای، اول از آن هم
-            پشتیبان بگیر.
+            بارکد فقط برنامه را باز می‌کند. برای همگام‌سازی خودکار از کد خصوصی
+            صفحهٔ اصلی استفاده کن. برای انتقال پیشرفت، در دستگاه قبلی فایل
+            پشتیبان بگیر و آن را در برنامهٔ جدید وارد کن. اگر قبلاً در دستگاه
+            جدید تمرین کرده‌ای، اول از آن هم پشتیبان بگیر.
           </p>
         ) : null}
         <a

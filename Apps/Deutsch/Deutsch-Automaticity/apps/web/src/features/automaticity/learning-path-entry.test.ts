@@ -106,6 +106,8 @@ describe("German primary learning-path entry points", () => {
         CalendarDays: "CalendarDays",
         LearningSupport: "LearningSupport",
         DeviceGuide: "DeviceGuide",
+        ProgressSync: "ProgressSync",
+        QuickPlacement: "QuickPlacement",
         Check: "Check",
         ChevronRight: "ChevronRight",
         Headphones: "Headphones",

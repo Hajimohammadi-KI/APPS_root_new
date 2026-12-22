@@ -35,11 +35,23 @@ export default function PrivacyPage() {
             <p>
               Progress, settings, responses, error history, review status, and
               locally recorded audio are stored in browser storage or IndexedDB.
-              In this version, they are not synced with a user account. Removing
-              the app or clearing website data may delete them.
+              Removing the app or clearing website data may delete them.
             </p>
           </section>
 
+          <section className="legal-card">
+            <h2>Optional progress sync</h2>
+            <p>
+              After you connect devices, this app encrypts your progress,
+              diagnostic answers, coach goals and text drafts locally and stores
+              the encrypted copy in private Vercel Blob storage. Recordings,
+              personal API keys and the pairing code stay on the device. Anyone
+              with your code can read, replace or erase the copy. Keep it
+              private. There is no account recovery. The copy stays until you
+              delete it in Sync. Disconnecting, restoring a backup or clearing
+              local data disconnects this device and leaves that copy intact.
+            </p>
+          </section>
           <section className="legal-card">
             <h2>Writing, translation and optional online checks</h2>
             <p>

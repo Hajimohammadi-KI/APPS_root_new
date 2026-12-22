@@ -547,6 +547,10 @@ async function applySnapshot(
 }
 // Keys an app owns that backups made before 2026-11-02 did not include.
 const LATER_OWNED_KINDS = [
+  ["automaticity:v2:en:coach-draft"],
+  ["automaticity:v2:de:coach-draft"],
+  ["automaticity:v2:en:placement"],
+  ["automaticity:v2:de:placement"],
   ["automaticity:v2:en:daily-coach"],
   ["automaticity:v2:de:daily-coach"],
   ["automaticity:v2:en:learning-support"],
@@ -613,6 +617,7 @@ export async function deleteCompleteLearnerData(
     const key = persistence.storage.key(i);
     if (key && ownsStorageKey(key, language)) keys.push(key);
   }
+  persistence.storage.removeItem("study-pair:secret:v1:" + language);
   for (const key of keys) persistence.storage.removeItem(key);
   return { keys: keys.length, databases: names.length };
 }
@@ -704,6 +709,7 @@ export async function restoreCompleteBackup(
   await writeJournal(persistence.indexedDB, language, before);
   try {
     await applySnapshot(persistence, backup);
+    persistence.storage.removeItem("study-pair:secret:v1:" + language);
     await writeJournal(persistence.indexedDB, language, null);
   } catch (error) {
     try {

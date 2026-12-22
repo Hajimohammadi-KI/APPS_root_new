@@ -42,3 +42,5 @@ export { mountRecordingReview } from "./recording-review";
 export * from "./coach-policy";
 export * from "./coach-bank";
 export * from "./coach-diary";
+export * from "./placement";
+export * from "./coach-draft";

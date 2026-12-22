@@ -133,6 +133,7 @@ export interface CoachState {
   cards: RecallCard[];
   snapshots: Snapshot[];
   training?: CoachTraining;
+  placementSkill?: string;
   sentenceWins?: Record<string, string>;
   drafts?: { day: string; text: string }[];
 }
@@ -272,6 +273,8 @@ function validCoach(value: unknown, lang: Language): value is CoachState {
     !isRecord(value) ||
     value.version !== 1 ||
     (value.training !== undefined && !validTraining(value.training, lang)) ||
+    (value.placementSkill !== undefined &&
+      !validText(value.placementSkill, 64)) ||
     value.language !== lang ||
     !validPrefs(value.prefs) ||
     !validDay(value.started) ||
@@ -314,6 +317,7 @@ export function createCoach(
   language: Language,
   started: string,
   prefs: CoachPreferences,
+  placementSkill?: string,
 ): CoachState {
   if (!validDay(started) || !validPrefs(prefs) || prefs.deadline < started)
     throw Error("Invalid coach settings");
@@ -322,6 +326,7 @@ export function createCoach(
     language,
     started,
     prefs,
+    ...(placementSkill ? { placementSkill } : {}),
     days: {},
     cards: [],
     snapshots: [],

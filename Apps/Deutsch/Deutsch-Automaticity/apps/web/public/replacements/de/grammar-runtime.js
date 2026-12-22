@@ -523,7 +523,9 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
   // Match a German article and a singular predicate, not the English
   // demonstrative "these". This evidence only permits a local preview.
   const thesisSubject = (text) =>
-    /\b(?:[Dd]ie|[Ee]ine|[Dd]iese|[Jj]ede|[Ii]hre|[Ss]eine) These (?:gewinnt|verliert|ist|war|wird|bleibt|scheint|lautet|beruht|lässt|stützt|besagt|erklärt|gilt|widerspricht|erscheint|überzeugt|belegt|trifft|stellt|hat)\b/u.test(text);
+    /\b(?:[Dd]ie|[Ee]ine|[Dd]iese|[Jj]ede|[Ii]hre|[Ss]eine) These (?:gewinnt|verliert|ist|war|wird|bleibt|scheint|lautet|beruht|lässt|stützt|besagt|erklärt|gilt|widerspricht|erscheint|überzeugt|belegt|trifft|stellt|hat)\b/u.test(
+      text,
+    );
 
   // A sparse language detector can miss German clauses without common
   // function words. This evidence is only for a local, ungraded preview.
@@ -955,6 +957,8 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
             ],
           ];
     exerciseIndex = Math.max(0, Math.min(exerciseIndex, exercises.length - 1));
+    document.documentElement.dataset.syncUnit = String(selectedIndex);
+    document.documentElement.dataset.syncExercise = String(exerciseIndex);
     const exercise = exercises[exerciseIndex];
     const metadata = exerciseMetadata(exercise);
     const open = isOpenProduction(exercise);
@@ -1031,7 +1035,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       checkingOpenProduction || exerciseIndex === exercises.length - 1;
   };
 
-  const renderLesson = () => {
+  const renderLesson = (initialExercise = 0) => {
     const unit = currentUnit();
     if (!unit) return;
     const completed = completedFor(unit).length;
@@ -1062,7 +1066,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       </ol>
       <p>Oben im Abrufbereich stehen dir außerdem ${(unit.exercises || []).length || 1} geführte Aufgaben zu ${escapeHtml(unit.title)} zur Verfügung.</p>`;
     renderRule(unit);
-    exerciseIndex = 0;
+    exerciseIndex = initialExercise;
     renderExercise();
     renderCatalog();
     history.replaceState(
@@ -1661,6 +1665,20 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
           ? requestedLevelIndex
           : 0;
 
+    if (
+      !dailyContext &&
+      !requestedTopic &&
+      /^\d{1,4}$/u.test(params.get("unit") || "") &&
+      /^\d{1,3}$/u.test(params.get("exercise") || "")
+    ) {
+      const index = Number(params.get("unit")),
+        item = Number(params.get("exercise"));
+      if (units[index]?.exercises?.[item]) {
+        selectedIndex = index;
+        exerciseIndex = item;
+      }
+    }
+
     window.createLanguageDrawer($("#sidebar"), $("#menuBtn"), $("#scrim"));
     drafts = window.createGrammarDrafts({
       language: "de",
@@ -1758,7 +1776,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     });
 
     setupLearningControls();
-    renderLesson();
+    renderLesson(exerciseIndex);
   };
 
   if (document.readyState === "loading")

@@ -17,6 +17,15 @@ if (
    their handlers and stored state survive. */
 document.addEventListener("DOMContentLoaded", () => {
   const en = document.documentElement.lang !== "de";
+  try {
+    if (localStorage.getItem(`study-pair:secret:v1:${en ? "en" : "de"}`)) {
+      const bridge = document.createElement("script");
+      bridge.src = "/learning-core/progress-sync.js";
+      document.head.appendChild(bridge);
+    }
+  } catch {
+    // Storage can be disabled. Keep the lesson available without pairing.
+  }
   // Static practice, grammar and day plans share the same reading choices as the app.
   const key = en ? "grammar-automaticity:v27" : "GrammarAutomaticityV11_de";
   function applyReadingPreferences() {

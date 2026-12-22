@@ -203,6 +203,91 @@ function mergeLab(a: string, b: string, lang: Language) {
   });
 }
 
+type PersonalLog = NonNullable<CoachState["personal"]>;
+type PersonalCycle = PersonalLog["cycles"][string];
+
+// Each position is a particular held-out prompt. Two devices can complete
+// different follow-ups, but divergent answers cannot become extra attempts.
+function mergePersonalCycle(a: PersonalCycle, b: PersonalCycle) {
+  if (
+    a.skill !== b.skill ||
+    (a.endedAt !== undefined &&
+      b.endedAt !== undefined &&
+      a.endedAt !== b.endedAt)
+  )
+    return;
+  const result = { ...a };
+  if (b.endedAt !== undefined) result.endedAt = b.endedAt;
+  for (const name of ["pre", "post", "day7", "day30"] as const) {
+    const left = a[name],
+      right = b[name];
+    if (!right) continue;
+    if (left) {
+      for (let i = 0; i < Math.min(left.length, right.length); i++) {
+        if (
+          left[i]!.result !== right[i]!.result ||
+          left[i]!.at !== right[i]!.at
+        )
+          return;
+      }
+    }
+    if (!left || right.length > left.length) result[name] = right;
+  }
+  return result;
+}
+
+// A pre-feature client has no opinion on participation. Once present, a
+// learner's explicit opt-out or deferral requires a decision before replacement.
+// Null signals a conflict, undefined means neither diary has any checks.
+function mergePersonal(
+  first: PersonalLog | undefined,
+  other: PersonalLog | undefined,
+  decided: boolean,
+  collidedDays: ReadonlySet<string>,
+) {
+  if (!other) return first;
+  if (
+    first &&
+    !decided &&
+    (first.enabled !== other.enabled || first.deferred !== other.deferred)
+  )
+    return null;
+  const cycles = { ...first?.cycles };
+  for (const [date, cycle] of Object.entries(other.cycles)) {
+    const old = cycles[date];
+    // Choosing one training history cannot also import the rejected end
+    // time. Delayed observations for an identical end remain compatible.
+    if (collidedDays.has(date) && (!old || old.endedAt !== cycle.endedAt))
+      continue;
+    if (!old) cycles[date] = cycle;
+    else {
+      const merged = mergePersonalCycle(old, cycle);
+      if (!merged && !decided) return null;
+      // On an explicit conflict decision keep the chosen cycle intact,
+      // including its actual end time, and still retain all unrelated dates.
+      if (merged) cycles[date] = merged;
+    }
+  }
+  return { ...(first ?? other), cycles };
+}
+
+// A backup restored after pairing can be older than the last sync in either
+// direction. Only evidence that extends every saved prefix can bypass a merge.
+function preservesChecks(
+  incoming: PersonalLog | undefined,
+  previous: PersonalLog | undefined,
+) {
+  if (!previous) return true;
+  if (!incoming) return false;
+  return Object.entries(previous.cycles).every(([day, cycle]) => {
+    const next = incoming.cycles[day];
+    return (
+      next &&
+      JSON.stringify(mergePersonalCycle(next, cycle)) === JSON.stringify(next)
+    );
+  });
+}
+
 // The coach stores a whole diary under one key. An offline day is independent of
 // another day's progress, even when both were started from the same old copy.
 function mergeCoach(
@@ -349,6 +434,7 @@ function mergeCoach(
       )
     ) {
       if (!choice) return;
+      collidedDays.add(day);
       result.days[day] = l;
       continue;
     }
@@ -364,6 +450,14 @@ function mergeCoach(
         }
       : later;
   }
+  const personal = mergePersonal(
+    first.personal,
+    other.personal,
+    choice !== undefined,
+    collidedDays,
+  );
+  if (personal === null) return;
+  if (personal) result.personal = personal;
   // Append-only samples may share a prefix. Repeating the same sync must not
   // duplicate cards or turn conflicting ratings into a new recall success.
   function extension<T>(l: T[], r: T[]) {
@@ -460,6 +554,12 @@ function protectedChoice(
     if (!l || !r) return true;
     const answers = new Map(r.training?.attempts.map((v) => [v.id, v]));
     return (
+      // A stale device can upload an older diary even when this device made
+      // no edits. Route losses and replacements through the same safe merge.
+      (l.personal !== undefined &&
+        (l.personal.enabled !== r.personal?.enabled ||
+          l.personal.deferred !== r.personal?.deferred ||
+          !preservesChecks(r.personal, l.personal))) ||
       JSON.stringify(l.prefs) !== JSON.stringify(r.prefs) ||
       (!!l.training && l.training.timer !== r.training?.timer) ||
       Object.entries(l.training?.minutes ?? {}).some(
@@ -605,7 +705,18 @@ export async function planChanges(
           (a === undefined ? undefined : await checksum(a)) === old;
         const noRemoteChange =
           (b === undefined ? undefined : await checksum(b)) === old;
-        if (noRemoteChange) next = a;
+        // Treat a completely missing local diary like a stale backup.
+        // A paired device cannot turn lost storage into silent cloud erasure.
+        // Local opt-outs that preserve the observations still apply immediately.
+        const losesChecks =
+          noRemoteChange &&
+          k === coachKey(lang) &&
+          b !== undefined &&
+          !preservesChecks(
+            loadCoach({ getItem: () => a ?? null }, lang)?.personal,
+            loadCoach({ getItem: () => b }, lang)?.personal,
+          );
+        if (noRemoteChange && !losesChecks) next = a;
         else if (
           noLocalChange &&
           !(a && protectedChoice(k, lang, a, b ?? "", remote, local))

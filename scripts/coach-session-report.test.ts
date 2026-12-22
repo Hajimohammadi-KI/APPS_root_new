@@ -20,7 +20,9 @@ function render(language: "de" | "en") {
     import * as diary from "./shared/learning-core/src/automaticity/coach-diary";
     import * as bank from "./shared/learning-core/src/automaticity/coach-bank";
     import * as policy from "./shared/learning-core/src/automaticity/coach-policy";
-    mock.module("@automaticity/learning-core/automaticity",()=>({...daily,...diary,...bank,...policy}));
+    // The exported report now includes dated personal checks when the learner opts in.
+    import * as checks from "./shared/learning-core/src/automaticity/personal-check";
+    mock.module("@automaticity/learning-core/automaticity",()=>({...checks,...daily,...diary,...bank,...policy}));
     const {CoachProgress}=await import("./shared/language-home/coach-progress");
     const day="2027-01-02", start="2026-12-31", language="${language}";
     const today=daily.createCoach(language,day,{minutes:45,goal:"Short talk",deadline:"2027-02-01",time:"16:00",available:315,starter:false});

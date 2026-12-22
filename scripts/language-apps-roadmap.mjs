@@ -335,6 +335,33 @@ function checklistMarkup(data, lang) {
         : "";
     return `<li class="cl-row cl-proof" data-implementation="${id}">${check(label, status)}<div><small>${id} · ${t.both}</small><h3>${escape(label)}</h3><p>${escape(note)}</p>${urls}</div>${state(status)}</li>`;
   }
+  // Personal prompts can ship even while teacher validation remains open.
+  function personalTool() {
+    const progress = items.find((w) => w.id === "W32")?.personalCoach;
+    if (!progress) return "";
+    const live =
+      progress.status === "published" &&
+      data.changes.some(
+        (c) => c.ref === progress.release && c.state === "published",
+      );
+    const status = live
+      ? "published"
+      : progress.status === "published"
+        ? "tested"
+        : progress.status;
+    const title =
+      lang === "en"
+        ? "Personal checks in the 45-minute coach"
+        : "Persönliche Checks im 45-Minuten-Coach";
+    const note =
+      lang === "en"
+        ? "Two short writing prompts before and after practice, then on days 7 and 30. Personal results are saved separately from teacher reviews."
+        : "Zwei kurze Schreibaufgaben vor und nach dem Üben sowie nach 7 und 30 Tagen. Persönliche Ergebnisse und Gutachten bleiben getrennt.";
+    const links = live
+      ? `<div class="cl-links">${data.apps.map((app) => `<a href="${escape(app.url)}coach#personal-check">${escape(app.name)} ↗</a>`).join("")}</div>`
+      : "";
+    return `<li class="cl-row cl-proof" data-personal-tool="W32">${check(title, status)}<div><small>W32 · ${t.both}</small><h3>${title}</h3><p>${note}</p>${links}</div>${state(status)}</li>`;
+  }
   const batches = data.work.batches
     .map(
       (b) =>
@@ -354,7 +381,7 @@ function checklistMarkup(data, lang) {
  <div class="cl-meter"><strong>${published} / ${items.length}</strong> ${t.count}</div>
  <progress value="${published}" max="${items.length}" aria-label="${t.count}"></progress><p>${t.verified}</p></div>
  ${coachSection}
- <h2>${t.priorities}</h2><ul class="cl-lead">${implementation("W26")}${implementation("W32")}${priority("W29", t.grammar, t.grammarNote)}${priority("W04", t.coach, t.coachNote, true)}${icon ? priority("R86", icon.label[lang], icon.description[lang]) : ""}</ul>
+ <h2>${t.priorities}</h2><ul class="cl-lead">${personalTool()}${implementation("W26")}${implementation("W32")}${priority("W29", t.grammar, t.grammarNote)}${priority("W04", t.coach, t.coachNote, true)}${icon ? priority("R86", icon.label[lang], icon.description[lang]) : ""}</ul>
  <aside class="cl-note"><h3>${t.pending}</h3><p>${t.gates}</p><p>${t.policy}</p></aside>
  <h2>${t.log}</h2>${batches}
  ${goals.length ? `<h2>${t.research}</h2><ul class="cl-group">${goals.map(row).join("")}</ul>` : ""}</section>`;

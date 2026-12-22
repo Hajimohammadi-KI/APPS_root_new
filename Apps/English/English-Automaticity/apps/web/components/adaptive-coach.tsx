@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   coachBank,
   coachSentence,
+  personalPrompt,
   reviewedExample,
   coachDay,
   coachDraftSlot,
@@ -23,6 +24,7 @@ import { CoachConversation } from "./coach-conversation";
 import { CoachVoice } from "./coach-voice";
 import { CoachProgress } from "./coach-progress";
 import { CoachAnalysis, WritingAdvice, type Feedback } from "./coach-analysis";
+import { PersonalCheck } from "./personal-check";
 import "./adaptive-coach.css";
 
 interface Props {
@@ -386,6 +388,47 @@ export function AdaptiveCoach({ state, day, save }: Props) {
   const [blocked, setBlocked] = useState(false);
   const [running, setRunning] = useState(false);
   const session = guidedSession(state, day);
+  // A delayed check may become due while the coach is open. Recheck on return,
+  // but never interrupt a recording, live correction or unsaved training draft.
+  const [, refreshChecks] = useState(0);
+  useEffect(() => {
+    if (!state.personal?.enabled) return;
+    const wake = () => refreshChecks((n) => n + 1);
+    const interval = window.setInterval(wake, 30000);
+    window.addEventListener("focus", wake);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", wake);
+    };
+  }, [state.personal?.enabled]);
+  useEffect(() => {
+    if (window.location.hash === "#personal-check")
+      document
+        .getElementById("personal-check")
+        ?.scrollIntoView({ block: "start" });
+  }, []);
+  const now = Date.now();
+  // A clock refresh must not unmount an unfinished, still eligible response.
+  const [issued, setIssued] = useState<string>();
+  const presenting = blocked || !!feedback;
+  const question = presenting ? null : personalPrompt(state, day, now, issued);
+  const showChecks = session.plan.plan === "guided45" || !!state.personal;
+  // Keep the live exercise first on small screens. History must also follow it in keyboard order.
+  const historyBelow =
+    !question &&
+    state.personal?.enabled &&
+    state.personal.deferred !== day &&
+    !session.report;
+  const checks = showChecks ? (
+    <PersonalCheck
+      state={state}
+      day={day}
+      save={save}
+      question={question}
+      now={now}
+      busy={presenting}
+    />
+  ) : null;
   function proceed() {
     setInvalid(false);
     setFeedback(null);
@@ -432,6 +475,10 @@ export function AdaptiveCoach({ state, day, save }: Props) {
     <section
       className="dc-card ac-panel"
       id="coach-focus"
+      onFocusCapture={() => {
+        if (question?.phase === "pre" && question.index === 0)
+          setIssued(question.key);
+      }}
       tabIndex={-1}
       data-adaptive-coach=""
       data-quiet={quiet}
@@ -462,6 +509,7 @@ export function AdaptiveCoach({ state, day, save }: Props) {
             : state.prefs.goal}
         </span>
       </div>
+      {!historyBelow ? checks : null}
       {session.guided ? (
         <CoachSession
           state={state}
@@ -469,12 +517,17 @@ export function AdaptiveCoach({ state, day, save }: Props) {
           save={save}
           // Once submission succeeds, microphone cleanup may still report the old draft as busy.
           // Only a live editor can block navigation, never a saved feedback screen.
-          blocked={!feedback && (blocked || state.training?.help?.day === day)}
+          blocked={
+            !!question ||
+            (!feedback && (blocked || state.training?.help?.day === day))
+          }
           onAdvanced={proceed}
           onClock={setRunning}
         />
       ) : null}
-      {session.report ? null : session.activity === "spontaneous" ? (
+      {/* A quiz is the sole question until both responses are saved. Keep the existing clock and stage boundaries. */}
+      {question || session.report ? null : session.activity ===
+        "spontaneous" ? (
         feedback ? (
           <div className="ac-stack" data-free-review="">
             <h2>{en ? "Reflect on your answer" : "Kurz zurückblicken"}</h2>
@@ -536,13 +589,16 @@ export function AdaptiveCoach({ state, day, save }: Props) {
           یک جمله با دست‌کم دو واژهٔ متفاوت بنویس. پاسخت هنوز ثبت نشده است.
         </p>
       ) : null}
-      <CoachProgress
-        key={state.training?.attempts.length ?? 0}
-        finalStage={session.report}
-        day={day}
-        state={state}
-        save={save}
-      />
+      {historyBelow ? checks : null}
+      {!question ? (
+        <CoachProgress
+          key={state.training?.attempts.length ?? 0}
+          finalStage={session.report}
+          day={day}
+          state={state}
+          save={save}
+        />
+      ) : null}
     </section>
   );
 }

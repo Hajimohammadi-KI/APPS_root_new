@@ -1,5 +1,6 @@
 "use client";
 
+import { personalReportLines } from "./personal-check";
 import { useState } from "react";
 import {
   addDays,
@@ -363,6 +364,8 @@ function ReportBody({ state, day, save, finalStage }: Props) {
       `## ${review}`,
       schedule,
       ...skills.flatMap((s) => [summary(s), explanations[s.cause]]),
+      // Keep timed personal observations separate from the rolling practice totals.
+      ...personalReportLines(state, Date.now()),
     ]);
   }
   function scores(rows: string[][]) {

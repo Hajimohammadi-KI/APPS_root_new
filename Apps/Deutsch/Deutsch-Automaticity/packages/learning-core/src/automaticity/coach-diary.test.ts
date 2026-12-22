@@ -1,9 +1,11 @@
 import { test, expect } from "bun:test";
 import {
+  coachKey,
   createCoach,
   chooseCoachDay,
   finishCoachStage,
   coachDay,
+  loadCoach,
   setCoachStep,
 } from "./daily-coach";
 import {
@@ -15,6 +17,12 @@ import {
   currentQuestion,
 } from "./coach-diary";
 import { coachBank } from "./coach-bank";
+import {
+  answerPersonal,
+  personalPreference,
+  personalPrompt,
+} from "./personal-check";
+import { hashes, planChanges } from "../progress-state";
 const day = "2026-12-22";
 const seed = createCoach("en", day, {
   goal: "Present",
@@ -25,6 +33,103 @@ const seed = createCoach("en", day, {
   available: 300,
 });
 const tasks = coachBank.filter((t) => t.language === "en");
+// Yesterday's offline answers can arrive halfway through today's baseline.
+// A successful merge must not silently switch the skill being measured.
+for (const language of ["en", "de"] as const) {
+  const initial = personalPreference(
+    createCoach(language, day, seed.prefs),
+    true,
+  );
+  const tomorrow = "2026-12-23";
+  const now = Date.parse(tomorrow + "T12:00:00Z");
+  const pre = (s: typeof initial, time: number) => {
+    const next = personalPrompt(s, tomorrow, time)!;
+    expect(next).toMatchObject({ phase: "pre", skill: "order" });
+    return answerPersonal(
+      s,
+      tomorrow,
+      time,
+      next.key,
+      next.item.answers[0]!,
+      false,
+    );
+  };
+  const answer = (
+    s: typeof initial,
+    date: string,
+    correct: boolean,
+    bank = coachBank,
+  ) => {
+    const task = currentQuestion(s, date, bank).task;
+    return train(s, date, bank, task.id, {
+      mode: "text",
+      text: correct ? task.answer : task.wrong,
+      latencyMs: null,
+    });
+  };
+  test(
+    language +
+      " W32 preserves a started or completed baseline skill when another device syncs yesterday's answers",
+    async () => {
+      const key = coachKey(language);
+      const rows = (s: typeof initial) => new Map([[key, JSON.stringify(s)]]);
+      const base = await hashes(rows(initial));
+      const offline = answer(
+        answer(answer(initial, day, true), day, true),
+        day,
+        false,
+      );
+      expect(currentQuestion(offline, tomorrow, coachBank).task.skill).toBe(
+        "subordinate",
+      );
+      const first = pre(initial, now);
+      for (const local of [first, pre(first, now + 1)]) {
+        const merged = await planChanges(
+          rows(local),
+          rows(offline),
+          base,
+          language,
+        );
+        expect(merged.conflicts).toEqual([]);
+        let s = loadCoach({ getItem: () => merged.rows.get(key)! }, language)!;
+        expect(s.training?.attempts).toHaveLength(3);
+        expect(currentQuestion(s, tomorrow, coachBank).task.skill).toBe(
+          "order",
+        );
+        if (local === first) s = pre(s, now + 1);
+        const end = now + 40 * 60000;
+        for (let stage = 0; stage < 4; stage++) {
+          s = finishCoachStage(answer(s, tomorrow, true), tomorrow, stage, end);
+        }
+        expect(personalPrompt(s, tomorrow, end)).toMatchObject({
+          phase: "post",
+          skill: "order",
+        });
+      }
+    },
+  );
+  // A restricted task bank might lack the baseline target. Allow practice
+  // but never clock follow-ups for a different skill.
+  test(
+    language +
+      " W32 unrelated practice cannot generate a post-test or start follow-up timers",
+    () => {
+      let s = pre(pre(initial, now), now + 1);
+      const other = coachBank.filter((t) => t.skill === "subordinate");
+      const end = now + 40 * 60000;
+      for (let stage = 0; stage < 4; stage++) {
+        s = finishCoachStage(
+          answer(s, tomorrow, true, other),
+          tomorrow,
+          stage,
+          end,
+        );
+      }
+      expect(s.personal?.cycles[tomorrow]?.endedAt).toBeUndefined();
+      expect(personalPrompt(s, tomorrow, end)).toBeNull();
+    },
+  );
+}
 test("W04 one attempt cannot turn an explanation or a tick into evidence", () => {
   const marked = setCoachStep(chooseCoachDay(seed, day, true), day, 0, true);
   const report = coachReport(marked, day, tasks);

@@ -17,6 +17,9 @@ const files = {
   "coach-session.tsx": "components/coach-session.tsx",
   "coach-session.css": "components/coach-session.css",
   "coach-conversation.tsx": "components/coach-conversation.tsx",
+  // Deliver identical personal test controls and accessible layouts to both languages.
+  "personal-check.tsx": "components/personal-check.tsx",
+  "personal-check.css": "components/personal-check.css",
   "adaptive-coach.tsx": "components/adaptive-coach.tsx",
   "coach-analysis.tsx": "components/coach-analysis.tsx",
   "coach-progress.tsx": "components/coach-progress.tsx",

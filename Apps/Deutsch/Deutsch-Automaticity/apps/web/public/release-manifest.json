@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-22T22:02:04.935Z",
-  "version": "20.9.51",
-  "webRelease": "2026.12.22.6",
+  "publishedAt": "2026-12-22T22:40:08.776Z",
+  "version": "20.9.52",
+  "webRelease": "2026.12.22.7",
   "changes": [
+    "Zwei kurze Schreibaufgaben vor und nach dem 45-Minuten-Training.",
+    "Dieselbe Fähigkeit nach 7 und 30 Tagen prüfen und den Fortschritt automatisch festhalten.",
     "Aufnahmen mit Einwilligung und unabhängige Urteile lokal prüfen.",
-    "12 C1/C2-Beispiele herunterladen und Schreibtermine planen.",
-    "Unterbrochene Synchronisierung fortsetzen und Änderungen auf mehreren Geräten prüfen.",
-    "Passende Aufgaben nach dem Kurzcheck, eigene Formulierungen und lokale Grammatikhinweise."
+    "12 C1/C2-Beispiele herunterladen und Schreibtermine planen."
   ]
 }

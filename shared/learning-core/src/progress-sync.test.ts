@@ -298,6 +298,291 @@ for (const language of ["en", "de"] as const) {
   const firstDay = "2026-12-22",
     secondDay = "2026-12-23",
     seed = useGuidedDay(initial, firstDay);
+  // A personal check has its own clock and evidence. Ordinary coach attempts
+  // must neither manufacture a score nor erase test results during roaming.
+  type Log = NonNullable<typeof initial.personal>;
+  type Cycle = Log["cycles"][string];
+  const baselineAt = Date.parse(firstDay + "T10:00:00Z");
+  const endedAt = baselineAt + 45 * 60_000;
+  const dayMs = 86_400_000;
+  const pre: Cycle["pre"] = [
+    { at: baselineAt, result: "other" },
+    { at: baselineAt + 30_000, result: "match" },
+  ];
+  const tested: Cycle = {
+    skill: "order",
+    pre,
+    endedAt,
+    post: [{ at: endedAt + 60_000, result: "assisted" }],
+  };
+  const withLog = (
+    cycles: Log["cycles"],
+    options: Omit<Log, "cycles"> = { enabled: true },
+  ) => rows({ ...seed, personal: { ...options, cycles } });
+  const readLog = (data: Map<string, string>) =>
+    loadCoach({ getItem: () => data.get(key)! }, language)!.personal;
+  test(
+    language +
+      " W32 preserves test prefixes, separate training dates and elapsed follow-ups in either sync order",
+    async () => {
+      const next: Cycle = {
+        skill: "modal",
+        pre: [{ at: baselineAt + dayMs, result: "skip" }],
+      };
+      const earlier: Cycle = {
+        ...tested,
+        day7: [{ at: endedAt + 7 * dayMs, result: "match" }],
+      };
+      const later: Cycle = {
+        ...tested,
+        day30: [{ at: endedAt + 30 * dayMs, result: "other" }],
+      };
+      const a = withLog({ [firstDay]: earlier, [secondDay]: next }),
+        b = withLog({ [firstDay]: later });
+      const base = await hashes(withLog({ [firstDay]: tested }));
+      for (const [left, right] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        const merged = await planChanges(left, right, base, language);
+        expect(merged.conflicts).toEqual([]);
+        const stored = store();
+        writeChanges(stored, new Map(), merged.rows, language);
+        const portable = readRows(
+          [...collectProgress(stored, language)],
+          language,
+        );
+        expect(readLog(portable)?.cycles).toEqual({
+          [firstDay]: { ...earlier, ...later },
+          [secondDay]: next,
+        });
+        expect(
+          loadCoach(stored, language)!.training?.attempts ?? [],
+        ).toHaveLength(0);
+        expect(
+          (await planChanges(portable, right, base, language)).rows,
+        ).toEqual(portable);
+      }
+      // Completing a baseline on a second device is safe if all existing marks match.
+      const short = withLog({
+        [firstDay]: { skill: "order", pre: pre.slice(0, 1) },
+      });
+      const continued = await planChanges(
+        short,
+        b,
+        await hashes(rows(seed)),
+        language,
+      );
+      expect(continued.conflicts).toEqual([]);
+      expect(readLog(continued.rows)?.cycles[firstDay]).toEqual(later);
+    },
+  );
+  // Missing browser storage is not a request to delete the last synced
+  // answer. Only a paired device with a known prior copy should need review.
+  test(
+    language +
+      " W32 a missing paired diary conflicts in either direction and permits explicit recovery",
+    async () => {
+      const saved = withLog({
+        [firstDay]: { skill: "order", pre: pre.slice(0, 1) },
+      });
+      const empty = new Map<string, string>();
+      const base = await hashes(saved);
+      for (const [local, remote] of [
+        [empty, saved],
+        [saved, empty],
+      ] as const) {
+        expect(
+          (await planChanges(local, remote, base, language)).conflicts,
+        ).toContain(key);
+        for (const choice of ["local", "remote"] as const) {
+          const resolved = await planChanges(
+            local,
+            remote,
+            base,
+            language,
+            choice,
+          );
+          expect(resolved.conflicts).toEqual([]);
+          expect(resolved.rows).toEqual(choice === "local" ? local : remote);
+        }
+        const joining = await planChanges(local, remote, {}, language);
+        expect(joining.conflicts).toEqual([]);
+        expect(joining.rows).toEqual(saved);
+      }
+      // Erasing an explicitly reviewed account uses its own operation even
+      // when an ordinary sync is waiting on this missing-diary conflict.
+      const db = store(),
+        calls: string[] = [];
+      db.setItem(key, saved.get(key)!);
+      let payload = "";
+      const client = createProgressSync(language, {
+        db,
+        path: () => "/coach",
+        editing: () => false,
+        refresh: () => {},
+        send: async (_, body) => {
+          calls.push(body.action);
+          if (body.action === "create") payload = body.payload;
+          if (body.action === "delete") payload = "";
+          return { etag: "1", payload };
+        },
+      });
+      await client.create();
+      db.removeItem(key);
+      await client.sync();
+      expect(client.state().status).toBe("conflict");
+      expect(calls).toEqual(["create", "read"]);
+      await client.erase();
+      expect(calls).toEqual(["create", "read", "delete"]);
+      expect(client.state().connected).toBe(false);
+    },
+  );
+  test(
+    language +
+      " W32 a stale download never rolls back a saved check or opt-out",
+    async () => {
+      const local = withLog({ [firstDay]: tested });
+      const stale = withLog({ [firstDay]: { skill: "order", pre: [] } });
+      const base = await hashes(local);
+      for (const remote of [stale, rows(seed)]) {
+        const merged = await planChanges(local, remote, base, language);
+        expect(readLog(merged.rows)).toEqual(readLog(local));
+        // An older device backup can also be the only change after sync.
+        const upload = await planChanges(remote, local, base, language);
+        expect(readLog(upload.rows)).toEqual(readLog(local));
+      }
+      const optOut = withLog({ [firstDay]: tested }, { enabled: false });
+      const deferred = withLog(
+        { [firstDay]: tested },
+        { enabled: true, deferred: firstDay },
+      );
+      for (const saved of [optOut, deferred]) {
+        expect(
+          readLog((await planChanges(saved, local, base, language)).rows),
+        ).toEqual(readLog(saved));
+        const previous = await hashes(saved);
+        expect(
+          (await planChanges(saved, local, previous, language)).conflicts,
+        ).toContain(key);
+        expect(
+          readLog(
+            (await planChanges(saved, local, previous, language, "local")).rows,
+          ),
+        ).toEqual(readLog(saved));
+        expect(
+          readLog(
+            (await planChanges(saved, local, previous, language, "remote"))
+              .rows,
+          ),
+        ).toEqual(readLog(local));
+      }
+    },
+  );
+  // Rejecting a training branch also rejects its clock. A later follow-up
+  // should never be unlocked by a session the learner did not keep.
+  test(
+    language +
+      " W32 the rejected day's ending cannot attach to a different training history",
+    async () => {
+      const ongoing = { skill: "order", pre };
+      const local = rows({
+        ...answer(firstDay, false),
+        personal: { enabled: true, cycles: { [firstDay]: ongoing } },
+      });
+      const remote = rows({
+        ...answer(firstDay, true),
+        personal: { enabled: true, cycles: { [firstDay]: tested } },
+      });
+      const base = await hashes(rows(seed));
+      expect(
+        (await planChanges(local, remote, base, language)).conflicts,
+      ).toContain(key);
+      const result = await planChanges(local, remote, base, language, "local");
+      expect(readLog(result.rows)?.cycles[firstDay]).toEqual(ongoing);
+    },
+  );
+  test(
+    language +
+      " W32 a different skill, training end, verdict or timestamp cannot replace a recorded answer silently",
+    async () => {
+      const local = withLog({ [firstDay]: tested });
+      const next: Cycle = {
+        skill: "modal",
+        pre: [{ at: baselineAt + dayMs, result: "match" }],
+      };
+      for (const disputed of [
+        { ...tested, skill: "modal" },
+        { ...tested, endedAt: endedAt + 1 },
+        {
+          ...tested,
+          post: [{ at: endedAt + 60_000, result: "match" as const }],
+        },
+        {
+          ...tested,
+          post: [{ at: endedAt + 60_001, result: "assisted" as const }],
+        },
+      ]) {
+        const remote = withLog({ [firstDay]: disputed, [secondDay]: next });
+        for (const base of [{}, await hashes(local)]) {
+          expect(
+            (await planChanges(local, remote, base, language)).conflicts,
+          ).toContain(key);
+          for (const choice of ["local", "remote"] as const) {
+            const picked = await planChanges(
+              local,
+              remote,
+              base,
+              language,
+              choice,
+            );
+            expect(readLog(picked.rows)?.cycles).toEqual({
+              [firstDay]: choice === "local" ? tested : disputed,
+              [secondDay]: next,
+            });
+          }
+        }
+      }
+    },
+  );
+  test(
+    language +
+      " W32 conflicts preview the affected date and phase without exposing response text",
+    async () => {
+      const db = store();
+      db.setItem(key, withLog({ [firstDay]: tested }).get(key)!);
+      const competing = withLog({
+        [firstDay]: {
+          ...tested,
+          post: [{ at: endedAt + 60_000, result: "match" }],
+        },
+      });
+      const payload = await sealProgress(
+        await pairKeys(code, language),
+        JSON.stringify({
+          version: 1,
+          language,
+          route: "/coach",
+          rows: [...competing],
+        }),
+      );
+      const client = createProgressSync(language, {
+        db,
+        path: () => "/",
+        editing: () => false,
+        refresh: () => {},
+        send: async () => ({ etag: "1", payload }),
+      });
+      await client.join(code);
+      const diff = client.state().conflicts?.[0];
+      expect(diff?.local).toContain(firstDay);
+      expect(diff?.local).toContain(
+        language === "de" ? "Nachtest" : "Post-test",
+      );
+      expect(diff?.remote).toContain("1/1");
+      expect(diff?.local).not.toEqual(diff?.remote);
+    },
+  );
   const answer = (day: string, correct: boolean) => {
     const task = currentQuestion(seed, day, coachBank).task;
     return train(seed, day, coachBank, task.id, {

@@ -12,6 +12,7 @@ import {
 import {
   createCoach,
   initialPlacement,
+  personalPreference,
   loadCoach,
   saveCoach,
   coachDay,
@@ -114,7 +115,7 @@ export function DailyCoach({ language }: { language: Language }) {
       return false;
     }
   }
-  function configure(prefs: CoachPreferences) {
+  function configure(prefs: CoachPreferences, startChecks = false) {
     // Keep an existing learner's plan. Only a new plan inherits the completed check.
     const placement = state
       ? undefined
@@ -133,13 +134,24 @@ export function DailyCoach({ language }: { language: Language }) {
                     }
                   : state.days,
             }
-          : createCoach(
-              language,
-              day,
-              prefs,
-              placement?.skill,
-              placement?.band,
-            ),
+          : startChecks
+            ? personalPreference(
+                createCoach(
+                  language,
+                  day,
+                  prefs,
+                  placement?.skill,
+                  placement?.band,
+                ),
+                true,
+              )
+            : createCoach(
+                language,
+                day,
+                prefs,
+                placement?.skill,
+                placement?.band,
+              ),
       )
     ) {
       if (settings.current) settings.current.open = false;
@@ -391,7 +403,12 @@ export function DailyCoach({ language }: { language: Language }) {
           </details>
         </>
       ) : (
-        <section className="dc-card dc-onboard" aria-labelledby="dc-new">
+        // The personal-check link still requires explicit confirmation of a new daily plan.
+        <section
+          id="personal-check"
+          className="dc-card dc-onboard"
+          aria-labelledby="dc-new"
+        >
           <h2 id="dc-new">{t.planFirst}</h2>
           <p>{t.intro}</p>
           <CoachForm language={language} day={day} onSave={configure} />

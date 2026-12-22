@@ -1,3 +1,5 @@
+import { validPersonal, type PersonalLog } from "./personal-items";
+import { coachBank } from "./coach-bank";
 import type { CoachAttempt } from "./coach-policy";
 import { isRecord, type Language } from "./contracts";
 import type { LocalStore } from "./storage";
@@ -133,6 +135,8 @@ export interface CoachState {
   cards: RecallCard[];
   snapshots: Snapshot[];
   training?: CoachTraining;
+  // Include personal checks in existing per-language backup and sync, separate from mastery.
+  personal?: PersonalLog;
   placementSkill?: string;
   // Material preference, not a certificate. Null means the short check had too little evidence.
   practiceBand?: "A" | "B" | "C" | null;
@@ -291,6 +295,11 @@ function validCoach(value: unknown, lang: Language): value is CoachState {
   )
     return false;
   const start = value.started;
+  if (
+    value.personal !== undefined &&
+    !validPersonal(value.personal, lang, start)
+  )
+    return false;
   const attempts = value.training?.attempts ?? [];
   return (
     Object.entries(value.days).every(
@@ -583,6 +592,7 @@ export function finishCoachStage(
   state: CoachState,
   day: string,
   index: number,
+  at = Date.now(),
 ): CoachState {
   const { block, entry, stageStart } = currentStage(state, day, index);
   const attempts = state.training?.attempts ?? [];
@@ -596,6 +606,37 @@ export function finishCoachStage(
     needsCoachRetry(attempts.slice(stageStart).filter((a) => a.day === day))
   )
     throw Error("Retry the current error first");
+  // The actual transition from practice to report starts both delayed clocks.
+  // Unrelated exercises or open conversation cannot establish that the
+  // baseline skill was actually practised, even after a cross-device merge.
+  const log = state.personal;
+  const cycle = log?.cycles[day];
+  if (
+    block[0] === "revisePattern" &&
+    entry.plan === "guided45" &&
+    log?.enabled &&
+    cycle?.pre.length === 2 &&
+    cycle.endedAt === undefined &&
+    attempts.some(
+      (a) =>
+        a.day === day &&
+        !a.conversation &&
+        coachBank.some(
+          (task) =>
+            task.language === state.language &&
+            task.id === a.taskId &&
+            task.skill === cycle.skill,
+        ),
+    )
+  ) {
+    state = {
+      ...state,
+      personal: {
+        ...log,
+        cycles: { ...log.cycles, [day]: { ...cycle, endedAt: at } },
+      },
+    };
+  }
   return setDay(state, day, {
     ...entry,
     done: [...entry.done, index],

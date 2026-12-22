@@ -157,13 +157,94 @@ function acknowledgedBase(
   }
   return result;
 }
+// Show which personal check would be kept. Summarize only the differing
+// phases and their recorded outcomes, without exposing prompts or answers.
+function personalPreview(state: CoachState, other: CoachState | undefined) {
+  const de = state.language === "de";
+  const same = (a: unknown, b: unknown) =>
+    JSON.stringify(a) === JSON.stringify(b);
+  const values: string[] = [];
+  const personal = state.personal,
+    comparison = other?.personal;
+  if (!personal && !comparison) return values;
+  const enabled = de ? ["aus", "an"] : ["off", "on"];
+  if (
+    personal?.enabled !== comparison?.enabled ||
+    personal?.deferred !== comparison?.deferred
+  )
+    values.push(
+      [
+        de ? "Kurztests" : "Short checks",
+        personal ? enabled[Number(personal.enabled)] : "—",
+        personal?.deferred,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    );
+  const phases = de
+    ? { pre: "Vortest", post: "Nachtest", day7: "Tag 7", day30: "Tag 30" }
+    : { pre: "Pre-test", post: "Post-test", day7: "Day 7", day30: "Day 30" };
+  const labels = de
+    ? {
+        match: "Treffer",
+        other: "ungeprüft",
+        assisted: "mit Hilfe",
+        skip: "übersprungen",
+      }
+    : {
+        match: "match",
+        other: "unconfirmed",
+        assisted: "assisted",
+        skip: "skipped",
+      };
+  for (const date of new Set([
+    ...Object.keys(personal?.cycles ?? {}),
+    ...Object.keys(comparison?.cycles ?? {}),
+  ])) {
+    const here = personal?.cycles[date],
+      there = comparison?.cycles[date];
+    if (same(here, there)) continue;
+    const parts = [date, here?.skill ?? "—"];
+    if (here?.endedAt !== there?.endedAt)
+      parts.push(
+        (de ? "Ende " : "End ") +
+          (here?.endedAt === undefined
+            ? "—"
+            : new Date(here.endedAt).toISOString()),
+      );
+    for (const phase of ["pre", "post", "day7", "day30"] as const) {
+      const marks = here?.[phase],
+        compared = there?.[phase];
+      if (same(marks, compared)) continue;
+      if (!marks?.length) {
+        parts.push(phases[phase] + " —");
+        continue;
+      }
+      const count = marks.filter((m) => m.result === "match").length;
+      const entries = marks.map((mark, i) => {
+        const counterpart = compared?.[i];
+        const time =
+          counterpart && counterpart.at !== mark.at
+            ? " " + new Date(mark.at).toISOString()
+            : "";
+        return labels[mark.result] + time;
+      });
+      parts.push(
+        `${phases[phase]} ${count}/${marks.length} (${entries.join(", ")})`,
+      );
+    }
+    values.push(parts.join(" · "));
+  }
+  return values;
+}
+
 // The planned duration is unrelated to a learner's manual time correction.
 // Compare the affected days and grading evidence, never the full diary text.
 function coachPreview(state: CoachState, other: CoachState | undefined) {
   const de = state.language === "de";
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(a) === JSON.stringify(b);
-  const values: string[] = [];
+  const values = personalPreview(state, other);
   if (!same(state.prefs, other?.prefs)) {
     const p = state.prefs;
     values.push(

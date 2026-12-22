@@ -519,3 +519,34 @@ test("W04 eight coach criteria use their verified release, apart from the parent
     expect(lines.some((l) => l.startsWith("- [x]"))).toBe(tick > 0);
   }
 });
+
+// Mark the personal tool only when its own release is live, apart from the still-open research goal.
+test("W32 links directly to the four personal coach checks only after verification", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  const item = data.work.batches
+    .flatMap((b) => b.items)
+    .find((w) => w.id === "W32");
+  item.personalCoach = { release: data.release, status: "published" };
+  for (const state of ["local", "published"]) {
+    data.changes[0].state = state;
+    const html = renderRoadmap(data);
+    const matches = [
+      ...html.matchAll(/data-personal-tool="W32"[^>]*>\s*<input[^>]+>/gu),
+    ];
+    expect(matches.length).toBe(2);
+    expect(
+      matches.every(
+        (m) => m[0].includes(" checked") === (state === "published"),
+      ),
+    ).toBeTrue();
+    for (const app of data.apps)
+      expect(html.includes(app.url + "coach#personal-check")).toBe(
+        state === "published",
+      );
+  }
+});

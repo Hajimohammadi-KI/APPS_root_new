@@ -1,6 +1,6 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
-// Refresh offline teacher forms and their validation rules together to prevent mixed versions.
-const CACHE = "english-automaticity-web-2026.12.22.6";
+// Cache the personal checks and progress schema together so offline sessions can resume.
+const CACHE = "english-automaticity-web-2026.12.22.7";
 const APP_PAGES = ["/", "/coach", "/studio", "/settings", "/support"];
 const PRECACHE = [
   ...APP_PAGES,

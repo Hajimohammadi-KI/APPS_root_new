@@ -36,29 +36,57 @@ export function CoachForm({
   language: Language;
   day: string;
   prefs?: CoachPreferences | undefined;
-  onSave: (prefs: CoachPreferences) => void;
+  onSave: (prefs: CoachPreferences, startChecks?: boolean) => void;
 }) {
   const t = coachText[language];
   const [available, setAvailable] = useState(prefs?.available ?? 315);
   const [duration, setDuration] = useState(prefs?.minutes ?? 45);
+  // Read the entry link once. A plan preview cannot undo a choice already made here.
+  const [personal, setPersonal] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.location.hash === "#personal-check",
+  );
   const [starter, setStarter] = useState(prefs?.starter ?? false);
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    onSave({
-      goal: field(f, "goal"),
-      deadline: field(f, "deadline"),
-      time: field(f, "time"),
-      minutes: duration,
-      starter: f.has("starter"),
-      available,
-    });
+    onSave(
+      {
+        goal: field(f, "goal"),
+        deadline: field(f, "deadline"),
+        time: field(f, "time"),
+        minutes: duration,
+        starter: f.has("starter"),
+        available,
+      },
+      !prefs && duration === 45 && !starter && f.has("personal"),
+    );
   }
   return (
     <form data-coach-form onSubmit={submit} className="dc-form">
       {duration === 45 && !starter ? (
         <>
           <SessionPath language={language} />
+          {/* This optional first-use shortcut never replaces an existing learner choice. */}
+          {!prefs ? (
+            <label>
+              <input
+                type="checkbox"
+                name="personal"
+                checked={personal}
+                onChange={(event) => setPersonal(event.currentTarget.checked)}
+              />
+              <span>
+                {language === "en"
+                  ? "Personal checks · 2 short questions"
+                  : "Persönliche Checks · 2 kurze Fragen"}
+                <span lang="fa" dir="rtl" style={{ display: "block" }}>
+                  ثبت خودکار پیشرفت پیش و پس از تمرین و روزهای ۷ و ۳۰
+                </span>
+              </span>
+            </label>
+          ) : null}
           <p lang="fa" dir="rtl">
             هر بار یک سؤال. زمان‌سنج اختیاری است و برای روزهای شلوغ می‌توانی
             تمرین امروز را به ۱۰ دقیقه کوتاه کنی.

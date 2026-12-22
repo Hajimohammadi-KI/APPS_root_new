@@ -44,5 +44,13 @@ export * from "./coach-policy";
 export { buildCorrectionFeedback } from "../correction-feedback";
 export * from "./coach-bank";
 export * from "./coach-diary";
+// Both clients share one scoring and scheduling policy for the four personal checks.
+export * from "./personal-check";
+export type {
+  PersonalLog,
+  PersonalMark,
+  PersonalPhase,
+  PersonalCycle,
+} from "./personal-items";
 export * from "./placement";
 export * from "./coach-draft";

@@ -1,0 +1,150 @@
+/* Keep the prompt, a single writing field and the action together, even on a narrow phone. */
+.daily-coach .pc-box {
+  display: grid;
+  gap: 10px;
+  background: #f3f9f7;
+  color: var(--ink);
+  border: 1px solid #bfddd5;
+  border-radius: 16px;
+  padding: clamp(14px, 2.4vw, 22px);
+  overflow-wrap: anywhere;
+}
+.daily-coach .pc-box :is(form, .pc-record, .pc-question) {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.daily-coach .pc-box :is(.pc-invite, .pc-top, .pc-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.daily-coach .pc-invite > div {
+  flex: 1 1 24rem;
+}
+.daily-coach .pc-box strong {
+  font-weight: 725;
+  color: var(--sea);
+}
+.daily-coach .pc-box [dir="rtl"] {
+  font-size: 0.94rem;
+}
+.daily-coach .pc-top span {
+  font-variant-numeric: tabular-nums;
+  padding: 3px 12px;
+  border-radius: 20px;
+  background: #d9efe8;
+  color: #064c40;
+  font-weight: 700;
+}
+.daily-coach .pc-box .pc-question {
+  display: grid;
+  gap: 5px;
+  cursor: text;
+  padding: 14px;
+  font-size: clamp(18px, 2.4vw, 22px);
+  background: white;
+  border-inline-start: 4px solid var(--sea);
+  border-radius: 6px;
+}
+.daily-coach .pc-box .pc-question small {
+  color: var(--soft);
+  font-size: 16px;
+  font-weight: 500;
+}
+.daily-coach .pc-box input[data-personal-answer] {
+  width: 100%;
+  font: inherit;
+  font-size: 18px;
+  border: 1px solid #688e84;
+  background: white;
+  color: var(--ink);
+  padding: 12px;
+  border-radius: 10px;
+  min-height: 48px;
+}
+.daily-coach .pc-box .pc-help {
+  min-height: 44px;
+}
+.daily-coach .pc-box input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--sea);
+}
+.daily-coach .pc-box .pc-actions {
+  justify-content: flex-start;
+}
+.daily-coach .pc-box details {
+  border-top: 1px solid var(--rim);
+  padding-top: 2px;
+}
+.daily-coach .pc-box summary {
+  cursor: pointer;
+  color: var(--sea);
+  font-weight: 650;
+  min-height: 44px;
+  padding-block: 10px;
+}
+.daily-coach .pc-box .pc-record {
+  background: #fff;
+  margin-block: 12px;
+  border-radius: 10px;
+  padding: 14px;
+}
+.daily-coach .pc-box .pc-record h3 {
+  font-size: 1rem;
+}
+.daily-coach .pc-record dl > div {
+  display: grid;
+  grid-template-columns: minmax(5rem, 1fr) 2fr;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--rim);
+}
+.daily-coach .pc-record dt {
+  font-weight: 600;
+}
+.daily-coach .pc-record time {
+  display: block;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+.daily-coach .pc-box .pc-examples p + p {
+  margin-block-start: 6px;
+}
+@container coach (max-width:460px) {
+  .daily-coach .pc-box .pc-actions button,
+  .daily-coach .pc-invite button {
+    flex: 1 1 100%;
+  }
+}
+
+/* The host's label and primary button rules must not compress the cue or hide disabled text. */
+#personal-check label.pc-question {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 6px;
+  font-size: clamp(17px, 2.4vw, 22px);
+}
+#personal-check label.pc-question small {
+  font-size: 15px;
+}
+#personal-check button.dc-main:disabled {
+  background: #e6eeeb;
+  color: #455c68;
+  opacity: 1;
+}
+/* A short invitation keeps the regular answer field visible before opting in. */
+#personal-check:has(.pc-invite) {
+  padding: 10px 12px;
+}
+#personal-check .pc-invite {
+  gap: 6px;
+}
+#personal-check .pc-invite p[dir="rtl"] {
+  font-size: 14px;
+  line-height: 1.55;
+}

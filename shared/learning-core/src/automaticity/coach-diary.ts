@@ -75,11 +75,17 @@ export function currentQuestion(
   const first = today[0];
   const last = today.at(-1);
   const byId = new Map(tasks.map((t) => [t.id, t]));
+  // A sync can change the ranking after the first baseline answer. Honour
+  // that skill for the opening exercise, then let live attempts guide practice.
+  const baseline = s.personal?.enabled ? s.personal.cycles[day] : undefined;
   const focus =
     first && session.plan.plan === "regular10"
       ? byId.get(first.taskId)?.skill
-      : null;
-  const pool = focus ? tasks.filter((t) => t.skill === focus) : tasks;
+      : !first && session.plan.plan === "guided45" && baseline?.pre.length
+        ? baseline.skill
+        : null;
+  const focused = focus ? tasks.filter((t) => t.skill === focus) : tasks;
+  const pool = focused.length ? focused : tasks;
   // Only the very first prompt can be seeded by the brief recognition check.
   // Real production, retries and due reviews take precedence thereafter.
   if (!attempts.length && s.placementSkill) {

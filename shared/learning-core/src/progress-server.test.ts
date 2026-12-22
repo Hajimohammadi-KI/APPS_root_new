@@ -270,3 +270,47 @@ describe("private progress route", () => {
     expect((await send(28, 565000)).status).toBe(200);
   });
 });
+
+test("a stalled read is aborted and retried once within the client deadline", async () => {
+  const { store } = fixture();
+  let reads = 0,
+    stopped = false;
+  store.read = async (_path, signal) => {
+    if (++reads === 1)
+      return new Promise<null>((resolve) => {
+        setTimeout(() => resolve(null), 125);
+        signal?.addEventListener("abort", () => {
+          stopped = true;
+        });
+      });
+    return { etag: '"v1"', payload: cipher };
+  };
+  const res = await progressResponse(
+    req({ action: "read" }),
+    "en",
+    store,
+    Date.now(),
+    10,
+  );
+  expect(res.status).toBe(200);
+  expect(reads).toBe(2);
+  expect(stopped).toBe(true);
+  expect(await res.json()).toEqual({ etag: '"v1"', payload: cipher });
+}, 500);
+test("two stalled reads return 503 without creating a copy or assuming deletion", async () => {
+  const { store } = fixture();
+  let reads = 0;
+  store.read = async () => {
+    reads++;
+    return new Promise<null>((resolve) => setTimeout(() => resolve(null), 125));
+  };
+  const res = await progressResponse(
+    req({ action: "read" }),
+    "en",
+    store,
+    Date.now(),
+    10,
+  );
+  expect(res.status).toBe(503);
+  expect(reads).toBe(2);
+}, 500);

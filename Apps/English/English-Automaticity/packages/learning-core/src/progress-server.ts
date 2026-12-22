@@ -17,7 +17,7 @@ type Action =
   | { action: "delete"; etag: string };
 
 export interface ProgressStore {
-  read(path: string): Promise<Snapshot | null>;
+  read(path: string, signal?: AbortSignal): Promise<Snapshot | null>;
   put(path: string, payload: string, etag: string | null): Promise<string>;
   remove(path: string, etag: string): Promise<void>;
 }
@@ -59,22 +59,57 @@ async function boundedText(stream: ReadableStream<Uint8Array>, limit: number) {
   }
 }
 
+// A slow origin read can outlive the browser's 20 s deadline. Only reads
+// can be retried safely. Keep the second attempt independent of the first.
+class ReadTimeout extends Error {}
+async function readOnce(store: ProgressStore, path: string, timeout: number) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new ReadTimeout());
+      controller.abort();
+    }, timeout);
+  });
+  try {
+    return await Promise.race([store.read(path, controller.signal), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function readSnapshot(
+  store: ProgressStore,
+  path: string,
+  timeout: number,
+) {
+  try {
+    return await readOnce(store, path, timeout);
+  } catch (error) {
+    if (!(error instanceof ReadTimeout)) throw error;
+    return readOnce(store, path, timeout);
+  }
+}
+
 function blobStore(): ProgressStore | null {
   const token = process.env.BLOB_READ_WRITE_TOKEN;
   if (!token) return null;
   return {
-    async read(path) {
+    async read(path, signal) {
       const result = await get(path, {
         access: "private",
         token,
         useCache: false,
+        ...(signal ? { abortSignal: signal } : {}),
       });
       if (!result) return null;
       if (result.statusCode !== 200 || !result.stream) throw new Error();
       const payload = await boundedText(result.stream, maxPayload);
       const transfer = result.blob.etag;
       const metadata = transfer.startsWith("W/")
-        ? await head(path, { token })
+        ? await head(path, {
+            token,
+            ...(signal ? { abortSignal: signal } : {}),
+          })
         : null;
       return { payload, etag: resolveProgressEtag(transfer, metadata?.etag) };
     },
@@ -194,11 +229,13 @@ export async function progressResponse(
   language: Language,
   store: ProgressStore | null = blobStore(),
   now = Date.now(),
+  readTimeout = 6500,
 ): Promise<Response> {
   const origin = allowedOrigin(request, language);
   const headers = new Headers({
     "Cache-Control": "private, no-store",
     Vary: "Origin",
+    "X-Progress-Sync": "1.1",
     "X-Content-Type-Options": "nosniff",
   });
   const fail = (status: number) =>
@@ -238,7 +275,7 @@ export async function progressResponse(
   const path = `learning-sync/v1/${language}/${id}.bin`;
   try {
     if (data.action === "read") {
-      const value = await store.read(path);
+      const value = await readSnapshot(store, path, readTimeout);
       if (!value) return fail(404);
       if (!isPayload(value.payload) || !strongTag(value.etag)) return fail(503);
       return Response.json(

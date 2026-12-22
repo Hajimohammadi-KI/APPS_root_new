@@ -1,6 +1,7 @@
 // Narrow, advisory patterns for open drafts. The first capture is always
 // the editable span. Keep the surrounding evidence and the original draft.
 import type { Rule } from "./revision-patterns";
+import { academicObject, invertedModal } from "./local-writing-clauses";
 const duration = String.raw`(?:[1-9]\d?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)`;
 const jobs =
   "accountant|architect|artist|actor|engineer|electrician|assistant|author|editor|interpreter|doctor|driver|designer|dentist|teacher|nurse|student|journalist|lawyer|mechanic|musician|programmer|researcher|scientist|translator|waiter|waitress";
@@ -420,7 +421,9 @@ export const englishTransfer: Rule[] = [
   [
     new RegExp(
       question +
-        "((?:was|were|is|are|can|will|would|could) (?:I|he|she|it|you|they|we))(?= |$)",
+        // An explicit subject separates inverted modals from correct
+        // subject questions such as "what should be done".
+        "((?:was|were|is|are|can|will|would|could|should|might|must|may) (?:I|he|she|it|you|they|we))(?= |$)",
       "du",
     ),
     "indirect",
@@ -510,7 +513,11 @@ function useSein(s: string, m: RegExpExecArray) {
   return who === "Sie" ? (s === "hat" ? "ist" : "sind") : (auxiliary[who] ?? s);
 }
 const orderDe = "Im indirekten Fragesatz steht das finite Verb am Ende.";
-const embedded = String.raw`(?:wissen|weiß|weisst|weißt|wusste|wussten|wissen möchte|fragt sich|frage mich|fragen uns|fragte sich|fragte mich|fragten sich|fragt|frage|fragte|fragen|fragten|erklären|sagen|sag mir|sagt mir|bleibt|offen|davon ab)(?: nicht)?, (?:wo|wann|woher|wohin|wie|warum|weshalb|ob|inwiefern) `;
+// Keep the reporting phrase separate so object questions with "was" can
+// require a known infinitive without loosening the other question rules.
+const reporting = String.raw`(?:wissen|weiß|weisst|weißt|wusste|wussten|wissen möchte|fragt sich|frage mich|fragen uns|fragte sich|fragte mich|fragten sich|fragt|frage|fragte|fragen|fragten|erklären|sagen|sag mir|sagt mir|bleibt|offen|davon ab)(?: nicht)?, `;
+const embedded =
+  reporting + "(?:wo|wann|woher|wohin|wie|warum|weshalb|ob|inwiefern) ";
 const actor = String.raw`(?:ich|wir|er|sie|es|du|ihr|Sie|(?:die|der|das) [A-ZÄÖÜ][a-zäöüß]+)`;
 const indirectVerb = String.raw`(?:kann|will|soll|darf|muss|mag|möchte|können|wollen|sollen|dürfen|müssen|möchten|kannst|musst|darfst|willst|hat|hast|habe|haben|hatte|hatten|ist|bin|bist|sind|war|waren|wird|werden|könnte|würde|würden)`;
 // Only move an entire finite verb. Prefixes and multi-verb clusters need
@@ -776,6 +783,36 @@ export const germanTransfer: Rule[] = [
     "modalDe",
     "Nach dem Modalverb steht der Infinitiv ohne zu.",
     (s) => s.slice(3),
+  ],
+  // With two verbs, move the finite modal past the infinitive. Requiring
+  // a reporting phrase leaves independent "Was sollte ich machen?" alone.
+  [
+    new RegExp(
+      reporting +
+        "(?:was|wie|wann|wo|warum|weshalb|ob) ((?:" +
+        invertedModal +
+        ") (?:jetzt |noch |heute |morgen |zuerst |als Nächstes )?(?:tun|machen|sagen|fragen|schreiben|lesen|lernen|erklären|ändern|prüfen|überprüfen|analysieren|vergleichen|beachten|verwenden|wählen|beginnen|anfangen))$",
+      "du",
+    ),
+    "indirectDe",
+    orderDe,
+    finalVerb,
+  ],
+  // With "was" the question word itself can be the object. Only accept
+  // a separate accusative object after an adverbial question or "ob".
+  [
+    new RegExp(
+      reporting +
+        "(?:wie|wann|wo|warum|weshalb|ob) ((?:" +
+        invertedModal +
+        ") (?:" +
+        academicObject +
+        ") (?:erklären|analysieren|beschreiben|überprüfen|beantworten|vergleichen|lösen|formulieren|präsentieren|verwenden))$",
+      "du",
+    ),
+    "indirectDe",
+    orderDe,
+    finalVerb,
   ],
   [
     new RegExp(

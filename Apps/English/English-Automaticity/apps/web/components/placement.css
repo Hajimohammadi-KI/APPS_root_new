@@ -179,6 +179,25 @@ html body .qp .qp-review > p:first-child {
   font-weight: 700;
 }
 
+/* Preserve LTR writing even with Persian instructions and keep the field inside narrow mobile dialogs. */
+html body .qp .qp-probe label,
+html body .qp .qp-probe textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-block: 10px;
+  color: inherit;
+  text-align: start;
+  font: inherit;
+}
+html body .qp .qp-probe textarea {
+  padding: 10px;
+  background: white;
+  resize: vertical;
+  border: 1px solid #47736c;
+  border-radius: 12px;
+}
+
 html body .qp fieldset.qp-answers {
   border: 0;
   min-width: 0;

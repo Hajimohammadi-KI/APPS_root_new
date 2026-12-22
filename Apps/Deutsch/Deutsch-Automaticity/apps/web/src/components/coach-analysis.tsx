@@ -1,3 +1,8 @@
+import { useState, useMemo } from "react";
+import {
+  buildCorrectionFeedback,
+  coachSentence,
+} from "@automaticity/learning-core/automaticity";
 import type {
   CoachAttempt,
   CoachTask,
@@ -56,6 +61,103 @@ function NounNote({ noun: n }: { noun: NonNullable<CoachTask["noun"]> }) {
     </p>
   );
 }
+// Offer one bounded local suggestion after submission. A free rewrite is
+// private rehearsal, never an additional grade or an automatic correction.
+export function WritingAdvice({ feedback }: { feedback: Feedback }) {
+  const { task, attempt, response } = feedback;
+  const [retry, setRetry] = useState(false);
+  const [rewrite, setRewrite] = useState("");
+  const language = task.language;
+  const en = language === "en";
+  // A rewrite is private practice. Rechecking it on every keystroke would also disrupt typing.
+  const advice = useMemo(
+    () =>
+      response.mode === "text" && attempt.outcome === "unrated"
+        ? buildCorrectionFeedback({
+            language,
+            openWriting: true,
+            verdict: "not_assessed",
+            supportLanguage: "fa",
+            response: response.text,
+          })
+        : null,
+    [attempt.outcome, language, response],
+  );
+  // Clarification is a question, not a verdict. Do not invent a correction for ambiguous intent.
+  if (advice?.draftHint)
+    return (
+      <p data-writing-clarify="" lang="fa" dir="rtl">
+        {advice.draftHint}
+      </p>
+    );
+  if (
+    advice?.source !== "bounded" ||
+    !advice.correction ||
+    !advice.points.length ||
+    advice.meaningQuestion ||
+    advice.points.some((p) => p.checkName)
+  )
+    return null;
+  const style = advice.points.every((p) => p.kind === "style");
+  return (
+    <div
+      className="ac-prompt ac-stack"
+      data-writing-advice=""
+      lang={language}
+      dir="ltr"
+    >
+      <strong>
+        {style
+          ? en
+            ? "Optional wording"
+            : "Stilvorschlag"
+          : en
+            ? "Suggestion · no score"
+            : "Vorschlag · ohne Wertung"}
+      </strong>
+      {retry ? (
+        <>
+          <label>
+            {en ? "Rewrite from memory" : "Aus dem Gedächtnis neu formulieren"}
+            <textarea
+              data-writing-recall=""
+              value={rewrite}
+              maxLength={2000}
+              rows={2}
+              autoCorrect="off"
+              spellCheck={false}
+              onChange={(event) => setRewrite(event.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            disabled={!coachSentence(rewrite)}
+            onClick={() => setRetry(false)}
+          >
+            {en ? "Compare" : "Vergleichen"}
+          </button>
+        </>
+      ) : (
+        <>
+          {rewrite ? <p className="ac-quote">{rewrite}</p> : null}
+          <p className="ac-quote">{advice.correction}</p>
+          <p lang="fa" dir="rtl">
+            {advice.points[0]?.explanation}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setRewrite("");
+              setRetry(true);
+            }}
+          >
+            {en ? "Practise from memory" : "Aus dem Gedächtnis üben"}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
 export function CoachAnalysis({
   feedback,
   decision,
@@ -107,6 +209,7 @@ export function CoachAnalysis({
                 ? "For comparison only"
                 : "Nur zum Vergleich"}
       </h2>
+      <WritingAdvice feedback={feedback} />
       <div className="ac-pair">
         <div>
           <h3>{en ? "Your sentence" : "Dein Satz"}</h3>

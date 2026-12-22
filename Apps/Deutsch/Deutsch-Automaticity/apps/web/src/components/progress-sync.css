@@ -85,6 +85,18 @@
   background: #fff3df;
   color: #773300;
 }
+/* Long drafts must not push the confirmation controls off a phone screen. */
+.progress-sync .sync-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow: auto;
+  max-height: 40vh;
+  padding: 8px;
+  background: white;
+  color: #093b3a;
+  border-radius: 8px;
+}
 .progress-sync .sync-row {
   display: flex;
   flex-wrap: wrap;

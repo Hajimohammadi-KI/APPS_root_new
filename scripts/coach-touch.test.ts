@@ -36,3 +36,28 @@ test("W04 short landscape screens can scroll beyond the connector list and histo
     expect(rule.split("}")[0]).not.toContain("overscroll-behavior: contain");
   }
 });
+
+// The question and response must remain reachable above the timer on narrow screens.
+test("W04 mobile focus has a reversible preference and a reachable exercise", () => {
+  const ui = sheet("adaptive-coach.tsx");
+  expect(ui.includes("data-focus-toggle")).toBe(true);
+  expect(ui.includes("matchMedia")).toBe(true);
+  expect(ui.includes("coachSentence(response.text)")).toBe(true);
+  expect(
+    coach
+      .replace(/\s+/gu, " ")
+      .includes('.ac-panel[data-quiet="true"] .session-head'),
+  ).toBe(true);
+});
+
+// Compact mode must not remove settings or the legacy plans on a learner's phone.
+test("W04 mobile focus keeps settings and other plans available", () => {
+  expect(coach.includes(".ac-panel ~ *")).toBe(false);
+  expect(coach.includes(".dc-heading button")).toBe(false);
+});
+
+// A bounded suggestion can equal the bank answer, so both comparison panels must disappear during recall.
+test("W04 private recall hides the answer and original conversation text", () => {
+  expect(coach.includes(":has([data-writing-recall])")).toBe(true);
+  expect(coach.includes("[data-free-review]")).toBe(true);
+});

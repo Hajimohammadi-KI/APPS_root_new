@@ -233,7 +233,22 @@ function ReportBody({ state, day, save, finalStage }: Props) {
     "Article and ending exercises",
   );
   const start = `${t("Ausgangswert", "Baseline")} · ${baseline.day ?? "—"}`;
+  // The screen and downloaded report share observed denominators and active days.
+  const windows = ([7, 30] as const).map((days) => {
+    const span = days === 7 ? r.windows.week : r.windows.month;
+    return [
+      t(`Eigenständig · ${days} Tage`, `Independent · ${days} days`),
+      ratio(span) +
+        " · " +
+        span.days +
+        t(" Übungstage", " active days") +
+        " · " +
+        span.transfers +
+        t(" richtige Transfers", " correct transfers"),
+    ];
+  });
   const metrics = [
+    ...windows,
     [`${verbs} · 90 %`, ratio(week.verb)],
     [`${endings} · 85 %`, ratio(week.inflection)],
     [
@@ -410,8 +425,14 @@ function ReportBody({ state, day, save, finalStage }: Props) {
           <h4>{mistakes}</h4>
           <ol className="ac-skill-list">
             {r.errors.map(({ task, count }) => (
-              <li key={task.id}>
+              // Distinguish variants at the end, but never show a model while a retry is open.
+              <li key={`${task.id}-${task.wrong}`}>
                 {task.title} × {count}
+                {finalStage ? (
+                  <p lang={task.language} dir="ltr">
+                    <s>{task.wrong}</s> → {task.answer}
+                  </p>
+                ) : null}
               </li>
             ))}
           </ol>

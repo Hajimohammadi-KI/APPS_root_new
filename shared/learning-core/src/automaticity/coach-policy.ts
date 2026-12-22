@@ -3,6 +3,10 @@ import { addDays } from "./daily-coach";
 
 export interface CoachAttempt {
   conversation?: true;
+  // An append-only reviewed pair index keeps feedback consistent without persisting user text.
+  example?: number;
+  // A coarse cue allows resuming a relevant next question without saving the learner's words.
+  cue?: "uncertain" | "reason" | "compare" | "condition";
   id: string;
   day: string;
   taskId: string;
@@ -64,6 +68,103 @@ function matches(text: string, example: string) {
   );
 }
 
+// Review complete sentence pairs per task. Removing modifiers globally would
+// accept misplaced words and lose the learner's intended meaning in feedback.
+const reviewedForms: Record<
+  string,
+  readonly (readonly [string, string, string])[]
+> = {
+  "de-order-study": [
+    [
+      "Dann können wir jetzt den Fehler finden.",
+      "Dann wir können jetzt den Fehler finden.",
+      "بعد می‌توانیم همین حالا خطا را پیدا کنیم.",
+    ],
+    [
+      "Dann können wir den Fehler jetzt finden.",
+      "Dann wir können den Fehler jetzt finden.",
+      "بعد می‌توانیم همین حالا خطا را پیدا کنیم.",
+    ],
+    [
+      "Dann können wir den Fehler leichter finden.",
+      "Dann wir können den Fehler leichter finden.",
+      "بعد می‌توانیم خطا را آسان‌تر پیدا کنیم.",
+    ],
+  ],
+  "en-order-study": [
+    [
+      "Then we can now find the error.",
+      "Then we the error can find now.",
+      "بعد می‌توانیم همین حالا خطا را پیدا کنیم.",
+    ],
+    [
+      "Then we can find the error now.",
+      "Then we the error now can find.",
+      "بعد می‌توانیم همین حالا خطا را پیدا کنیم.",
+    ],
+    [
+      "Then we can find the error more easily.",
+      "Then we the error can find more easily.",
+      "بعد می‌توانیم خطا را آسان‌تر پیدا کنیم.",
+    ],
+  ],
+  "de-order-thesis": [
+    [
+      "Heute vergleiche ich die beiden Ergebnisse.",
+      "Heute ich vergleiche die beiden Ergebnisse.",
+      "امروز دو نتیجه را مقایسه می‌کنم.",
+    ],
+  ],
+  "en-order-thesis": [
+    [
+      "Today I am comparing both results.",
+      "Today I both results am comparing.",
+      "امروز هر دو نتیجه را مقایسه می‌کنم.",
+    ],
+  ],
+  "de-order-work": [
+    [
+      "Morgen schicke ich euch den Bericht.",
+      "Morgen ich schicke euch den Bericht.",
+      "فردا گزارش را برایتان می‌فرستم.",
+    ],
+  ],
+  "en-order-work": [
+    [
+      "Tomorrow I will send you the report.",
+      "Tomorrow I the report will send you.",
+      "فردا گزارش را برایتان می‌فرستم.",
+    ],
+  ],
+};
+export function reviewedExample(task: CoachTask, index?: number): CoachTask {
+  const pair =
+    index === undefined ? undefined : reviewedForms[task.id]?.[index];
+  if (!pair) return task;
+  const [answer, wrong, answerFa] = pair;
+  return {
+    ...task,
+    answer,
+    wrong,
+    answerFa,
+    wrongFa: "منظور احتمالی · " + answerFa,
+  };
+}
+export function coachExampleIndex(task: CoachTask, text: string) {
+  const value = clean(text);
+  const index = reviewedForms[task.id]?.findIndex(
+    ([right, wrong]) => matches(value, right) || matches(value, wrong),
+  );
+  if (
+    index === undefined ||
+    index < 0 ||
+    matches(value, task.wrong) ||
+    [task.answer, ...(task.variants ?? [])].some((a) => matches(value, a))
+  )
+    return undefined;
+  return index;
+}
+
 /** The bank can confirm the model or its explicit variants. Other
  * phrasings stay open. A recording alone cannot verify the spoken words. */
 export function assessCoach(
@@ -74,6 +175,7 @@ export function assessCoach(
   if (mode !== "text" || typeof text !== "string") return "unrated";
   const value = clean(text);
   if (!value) return "unrated";
+  task = reviewedExample(task, coachExampleIndex(task, value));
   const known = [task.answer, ...(task.variants ?? [])].some((a) =>
     matches(value, a),
   );
@@ -180,6 +282,8 @@ function summarize(task: CoachTask, history: Trial[], today: string) {
     domains: 0,
     cause: "unknown",
   };
+  // Share the exact unseen-context test with reports. Replayed prompts are not new transfers.
+  const transfers: string[] = [];
   const reviews = new Map<string, Review>();
   const days = new Set<string>(),
     domains = new Set<string>();
@@ -240,8 +344,10 @@ function summarize(task: CoachTask, history: Trial[], today: string) {
       !familiar &&
       domains.size &&
       !domains.has(example.domain)
-    )
+    ) {
       transferred = true;
+      transfers.push(a.id);
+    }
     if (a.phase === "review" && familiar && days.size && !days.has(a.day))
       delayed = true;
     days.add(a.day);
@@ -267,7 +373,7 @@ function summarize(task: CoachTask, history: Trial[], today: string) {
   const last = history.at(-1);
   const score =
     recentErrors * 3 + task.impact + (last?.event.outcome === "error" ? 4 : 0);
-  return { summary, history, dueId: due?.[0], score };
+  return { summary, history, transfers, dueId: due?.[0], score };
 }
 
 function analyze(
@@ -285,6 +391,22 @@ function analyze(
     summarize(g.task, g.history, today),
   );
   return { history, skills };
+}
+
+// Use a single pass so score denominators and transfer counts cannot disagree with the skill summary.
+export function coachEvidence(
+  tasks: readonly CoachTask[],
+  attempts: readonly CoachAttempt[],
+  today: string,
+) {
+  const { skills, history } = analyze(tasks, attempts, today);
+  return {
+    skills: skills.map((s) => s.summary),
+    transfers: new Set(skills.flatMap((s) => s.transfers)),
+    independent: new Set(
+      history.filter((t) => t.independent).map((t) => t.event.id),
+    ),
+  };
 }
 
 export function coachMemory(

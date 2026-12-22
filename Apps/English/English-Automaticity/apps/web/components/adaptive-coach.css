@@ -3,9 +3,10 @@
   margin-bottom: 20px;
   gap: 18px;
 }
-.daily-coach:has(.ac-panel[data-quiet="true"])
-  :is(.dc-heading button, .ac-panel ~ *) {
-  display: none;
+/* Compact focus must leave settings and previously chosen plans reachable. */
+.daily-coach .ac-panel[data-quiet="true"] {
+  max-width: 860px;
+  margin-inline: auto;
 }
 .daily-coach .ac-panel [dir="rtl"] {
   text-align: right;
@@ -71,8 +72,9 @@
   padding-bottom: 10px;
 }
 .daily-coach .ac-foot {
-  border-top: 1px solid var(--rim);
-  padding-top: 10px;
+  /* The focus preference now sits above the prompt, so the separator belongs below it. */
+  border-bottom: 1px solid var(--rim);
+  padding-bottom: 4px;
 }
 .daily-coach .ac-prompt {
   display: grid;
@@ -248,5 +250,94 @@
   }
   .daily-coach .ac-panel button {
     padding-inline: 12px;
+  }
+}
+
+/* Keep the response and local microphone next to the question on a phone.
+   The timer stays mounted below it so changing focus cannot reset elapsed time. */
+.daily-coach .ac-panel [data-writing-advice] label {
+  display: grid;
+  min-width: 0;
+}
+.daily-coach .ac-panel [data-writing-advice] {
+  border-inline-start: 3px solid var(--sea);
+  padding-inline-start: 12px;
+}
+.daily-coach .ac-panel #ac-validation {
+  color: #852d1f;
+  background: #fff3ec;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+@container coach (max-width:700px) {
+  .daily-coach .ac-panel[data-quiet="true"] {
+    gap: 10px;
+  }
+  .daily-coach
+    .ac-panel[data-quiet="true"]
+    .session-head:not([data-guided="complete"]):not(
+      [data-guided="dailyReport"]
+    ) {
+    order: 2;
+    border-block: 1px solid var(--rim);
+    padding-block: 14px;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] [data-report] {
+    order: 3;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] > .ac-intro {
+    padding-bottom: 4px;
+    gap: 4px;
+  }
+  .daily-coach
+    .ac-panel[data-quiet="true"]
+    :is(.ac-stack, .ac-inputs, .ac-voice, .dc-row) {
+    gap: 6px;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] .ac-prompt {
+    gap: 4px;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] .ac-voice {
+    padding: 10px;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] [dir="rtl"] {
+    line-height: 1.65;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] .ac-actions label {
+    font-size: 14px;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] .ac-foot span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 45%;
+  }
+}
+
+/* During recall, hide both occurrences of a possible answer, including the model in the regular analysis. */
+.daily-coach
+  [data-verdict]:has([data-writing-recall])
+  > :is(.ac-pair, [data-analysis]),
+.daily-coach [data-free-review]:has([data-writing-recall]) > .ac-quote {
+  display: none;
+}
+
+/* On a small screen, put the live response before optional timing controls.
+   Unsupported microphones should not push the only usable input off screen. */
+@container coach (max-width:700px) {
+  .daily-coach .ac-panel[data-quiet="true"] > .dc-row {
+    display: contents;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] > .dc-row > .ac-actions,
+  .daily-coach .ac-panel[data-quiet="true"] > .ac-intro,
+  .daily-coach .ac-panel[data-quiet="true"] [data-voice-state="unsupported"] {
+    order: 1;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] > .dc-row > .ac-actions {
+    padding-top: 8px;
+    border-top: 1px solid var(--rim);
+  }
+  .daily-coach .ac-panel[data-quiet="true"] > .ac-intro {
+    border-bottom: 0;
   }
 }

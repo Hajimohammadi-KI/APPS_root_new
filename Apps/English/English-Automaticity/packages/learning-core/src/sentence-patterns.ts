@@ -129,7 +129,13 @@ export const englishSentences: Rule[] = [
   ],
 ];
 
-const deReflexive = (s: string, m: RegExpExecArray) =>
+// Require a known topic after "für" to avoid turning the transitive form
+// (jemanden für etwas interessieren) into a claim about the speaker.
+const interestTopic =
+  "(?:Musik|Sport|Kunst|Politik|Geschichte|Mathematik|Literatur|Sprachen|Technik|Medizin|Fotografie|Informatik|Statistik|Datenanalyse|Sprachverarbeitung|Wissensgraphen|Algorithmen|maschinelles Lernen|künstliche Intelligenz|neuronale Netze|Machine Learning|Natural Language Processing)";
+// The subject starts each editable span, even when the verb form is
+// constrained separately for each person.
+const deReflexive = (s: string) =>
   s +
   " " +
   (
@@ -141,7 +147,7 @@ const deReflexive = (s: string, m: RegExpExecArray) =>
       Wir: "uns",
       Ihr: "euch",
     } as Record<string, string>
-  )[m[2]!];
+  )[s.split(" ")[0]!];
 const moveFirstToEnd = (phrase: string) => {
   const [verb, ...rest] = phrase.split(" ");
   return [...rest, verb].join(" ");
@@ -205,7 +211,12 @@ export const germanSentences: Rule[] = [
     "اگر منظورت به کسی فکر کردن است، از an همراه با ضمیر آکوزاتیو استفاده کن.",
   ],
   [
-    /^(?:Ich interessiere mich|Du interessierst dich|Wir interessieren uns|Er interessiert sich|Sie interessiert sich|Sie interessieren sich|Ihr interessiert euch) (Musik|Sport|Kunst|Politik|Geschichte|Mathematik|Literatur|Sprachen|Technik|Medizin|Fotografie)$/du,
+    new RegExp(
+      "^(?:Ich interessiere mich|Du interessierst dich|Wir interessieren uns|Er interessiert sich|Sie interessiert sich|Sie interessieren sich|Ihr interessiert euch) (" +
+        interestTopic +
+        ")$",
+      "du",
+    ),
     "interestObject",
     "Es heißt sich für etwas interessieren.",
     (s) => "für " + s,
@@ -251,7 +262,13 @@ export const germanSentences: Rule[] = [
     "برای دانستن یک واقعیت یا پاسخ یک پرسش، اینجا از wissen استفاده کن.",
   ],
   [
-    /^((Ich|Du|Er|Sie|Wir|Ihr) (?:interessiere|interessierst|interessiert|interessieren))(?= für (?:Musik|Sport|Kunst|Politik|Geschichte|Mathematik|Literatur|Sprachen|Technik|Medizin|Fotografie)$)/du,
+    // A reflexive pronoun alone cannot repair a mismatched subject and verb.
+    new RegExp(
+      "^(Ich interessiere|Du interessierst|(?:Er|Sie|Ihr) interessiert|(?:Wir|Sie) interessieren)(?= für " +
+        interestTopic +
+        "$)",
+      "du",
+    ),
     "interestSelf",
     "Sich interessieren verlangt ein Reflexivpronomen.",
     deReflexive,

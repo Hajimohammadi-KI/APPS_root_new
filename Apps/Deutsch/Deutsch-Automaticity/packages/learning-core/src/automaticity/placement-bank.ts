@@ -5,6 +5,9 @@ type Level = (typeof placementLevels)[number];
 export interface PlacementItem {
   level: Level;
   skill: string;
+  // Keep the new writing sample independent of the later coach answer.
+  taskId: string;
+  probe: { prompt: string; example: string };
   topic: string;
   prompt: string;
   options: readonly [string, string, string];
@@ -17,7 +20,8 @@ export interface PlacementItem {
 // completion among these choices. Retakes start with the other set.
 function item(
   level: Level,
-  skill: string,
+  taskId: string,
+  probe: PlacementItem["probe"],
   topic: string,
   prompt: string,
   options: PlacementItem["options"],
@@ -25,13 +29,32 @@ function item(
   why: string,
   whyFa: string,
 ): PlacementItem {
-  return { level, skill, topic, prompt, options, correct, why, whyFa };
+  // Derive the group from the canonical language-skill-domain ID so the two cannot drift.
+  const skill = taskId.split("-")[1]!;
+  return {
+    level,
+    taskId,
+    skill,
+    probe,
+    topic,
+    prompt,
+    options,
+    correct,
+    why,
+    whyFa,
+  };
 }
 export const placementBank: Record<Language, readonly PlacementItem[]> = {
   de: [
     item(
       "A1",
-      "article",
+      "de-article-study",
+      {
+        // Name the object without supplying the article the learner needs to recall.
+        prompt:
+          "Stelle „Heft“ als neuen Gegenstand vor. Beginne mit „Das ist“.",
+        example: "Das ist ein Heft.",
+      },
       "bestimmter und unbestimmter Artikel",
       "Das ist ___ Buch.",
       ["eine", "ein", "einen"],
@@ -41,7 +64,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "A1",
-      "modal",
+      // Begin with an everyday ability. The technical modal tasks remain available later.
+      "de-ability-study",
+      {
+        prompt: "Sag, dass du heute schwimmen kannst. Beginne mit „Ich“.",
+        example: "Ich kann heute schwimmen.",
+      },
       "Modalverb können",
       "Ich kann heute nicht ___.",
       ["komme", "kommt", "kommen"],
@@ -51,7 +79,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "A2",
-      "order",
+      "de-order-work",
+      {
+        prompt:
+          "Sag, dass du gestern gekocht hast. Setze „Gestern“ an den Anfang.",
+        example: "Gestern habe ich gekocht.",
+      },
       "Zeitangaben und Wortstellung",
       "Morgen ___ im Büro.",
       ["arbeite ich", "ich arbeite", "ich arbeiten"],
@@ -61,7 +94,11 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "A2",
-      "case",
+      "de-case-work",
+      {
+        prompt: "Sag, wem du hilfst. Es geht um den neuen Nachbarn.",
+        example: "Ich helfe dem neuen Nachbarn.",
+      },
       "Dativ",
       "Ich helfe ___ neuen Kollegen. (Singular)",
       ["den", "der", "dem"],
@@ -71,7 +108,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "B1",
-      "indirect",
+      "de-indirect-work",
+      {
+        prompt:
+          "Frag höflich nach der Abfahrtszeit des Busses. Beginne mit „Wissen Sie“.",
+        example: "Wissen Sie, wann der Bus abfährt?",
+      },
       "indirekte Fragen",
       "Weißt du, wann ___?",
       ["beginnt die Sitzung", "die Sitzung beginnt", "beginnen die Sitzung"],
@@ -81,7 +123,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "B1",
-      "relative",
+      "de-relative-life",
+      {
+        prompt:
+          "Stelle die Freundin vor, mit der du trainierst. Verwende einen Relativsatz mit „mit“.",
+        example: "Das ist die Freundin, mit der ich trainiere.",
+      },
       "Relativsätze Dativ",
       "Das ist die Kollegin, mit ___ ich arbeite.",
       ["der", "die", "den"],
@@ -91,7 +138,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "B2",
-      "preposition",
+      "de-preposition-thesis",
+      {
+        prompt:
+          "Wovon hängt der Preis ab? Nenne die Entfernung in einem vollständigen Satz.",
+        example: "Der Preis hängt von der Entfernung ab.",
+      },
       "Verben mit Präpositionen",
       "Die Entscheidung hängt ___ den Kosten ab.",
       ["über", "auf", "von"],
@@ -101,7 +153,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "B2",
-      "declension",
+      "de-declension-study",
+      {
+        prompt:
+          "Sag, dass du gerade einen Journalisten interviewst. Verwende „Journalist“ im Singular.",
+        example: "Ich interviewe gerade einen Journalisten.",
+      },
       "N-Deklination",
       "Wir interviewen genau einen ___.",
       ["Experte", "Experten", "Expertes"],
@@ -111,7 +168,13 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "C1",
-      "adjective",
+      "de-nominal-study",
+      {
+        prompt:
+          "Die Probe war erfolgreich. Beginne mit „Trotz“ und verwende „mehrere technische Probleme“ im Genitiv.",
+        example:
+          "Trotz mehrerer technischer Probleme war die Probe erfolgreich.",
+      },
       "Komplexe Nominalgruppen",
       "Trotz ___ Einwände blieb die Methode unverändert.",
       [
@@ -125,7 +188,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "C1",
-      "connector",
+      "de-fronting-study",
+      {
+        prompt:
+          "Der Fehler fiel mir nach drei langen Sitzungen auf. Beginne mit „Erst nach“.",
+        example: "Erst nach drei langen Sitzungen fiel mir der Fehler auf.",
+      },
       "Informationsstruktur und Vorfeld",
       "Erst nach sorgfältiger Prüfung aller Messwerte ___ den Fehler.",
       ["das Team bemerkte", "das Team bemerken", "bemerkte das Team"],
@@ -135,7 +203,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "C2",
-      "wording",
+      "de-idiom-study",
+      {
+        prompt:
+          "Die Jury lehnte den Plan entschieden ab. Formuliere das mit „Ablehnung“ und „stoßen“.",
+        example: "Der Plan stieß bei der Jury auf entschiedene Ablehnung.",
+      },
       "Idiomatizität und Kollokation",
       "Welches Verb ergänzt die feste Wendung? Der Vorschlag ___ auf einhellige Ablehnung.",
       ["erhob", "stieß", "räumte"],
@@ -145,7 +218,13 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "C2",
-      "subordinate",
+      "de-embedding-study",
+      {
+        prompt:
+          "Frage indirekt, ob die Ärztin heute kommen kann. Schiebe als Relativsatz ein, dass du ihr gestern geschrieben hast.",
+        example:
+          "Ich frage mich, ob die Ärztin, der ich gestern geschrieben habe, heute kommen kann.",
+      },
       "Komplexe Einbettung",
       "Fraglich ist, ob der Beirat, dem die Unterlagen erst gestern zugingen, ___.",
       [
@@ -161,7 +240,11 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
   en: [
     item(
       "A1",
-      "article",
+      "en-article-study",
+      {
+        prompt: "Introduce a new object you own. Use “I have” and “orange”.",
+        example: "I have an orange.",
+      },
       "Articles a/an/the",
       "She has ___ umbrella.",
       ["a", "an", "many"],
@@ -171,7 +254,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "A1",
-      "modal",
+      // Share the simple A1 target without replacing historical algorithm exercises.
+      "en-ability-study",
+      {
+        prompt: "Say that you are able to swim. Start with “I” and use “can”.",
+        example: "I can swim.",
+      },
       "Can/can’t",
       "I can ___ you after class.",
       ["helping", "to help", "help"],
@@ -181,7 +269,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "A2",
-      "case",
+      "en-case-study",
+      {
+        prompt:
+          "Your friend called you after school. Describe it from your perspective, starting with “My friend”.",
+        example: "My friend called me after school.",
+      },
       "Object pronouns",
       "My sister called ___ yesterday.",
       ["me", "I", "my"],
@@ -191,7 +284,11 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "A2",
-      "declension",
+      "en-quantity-study",
+      {
+        prompt: "Ask about the number of books we need for class.",
+        example: "How many books do we need for class?",
+      },
       "Much/many/a lot of",
       "How ___ tickets do we need?",
       ["much", "a lot of", "many"],
@@ -201,7 +298,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "B1",
-      "bracket",
+      "en-bracket-study",
+      {
+        prompt:
+          "Anna moved here in 2018 and still lives here. Describe this with “since”.",
+        example: "Anna has lived here since 2018.",
+      },
       "Present perfect",
       "She ___ here since 2020 and still lives here.",
       ["have lived", "has lived", "has live"],
@@ -211,7 +313,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "B1",
-      "relative",
+      "en-relative-study",
+      {
+        prompt:
+          "A runner won the race. She is my sister. Combine these facts with “who”.",
+        example: "The runner who won the race is my sister.",
+      },
       "Relative clauses",
       "The student ___ won the award works here.",
       ["who", "who she", "whose"],
@@ -221,7 +328,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "B2",
-      "indirect",
+      "en-reported-study",
+      {
+        prompt:
+          "Report “Where did you put my keys?” Begin with “She asked” and use the past perfect.",
+        example: "She asked where I had put her keys.",
+      },
       "Reported speech: questions",
       "He asked where ___ the file.",
       ["did I save", "had I saved", "I had saved"],
@@ -231,7 +343,11 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "B2",
-      "connector",
+      "en-negative-study",
+      {
+        prompt: "You have never seen such a storm. Put “Never before” first.",
+        example: "Never before have I seen such a storm.",
+      },
       "Inversion after negative adverbials",
       "Never before ___ such a clear explanation.",
       ["I have heard", "have I heard", "I heard have"],
@@ -241,7 +357,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "C1",
-      "relative",
+      "en-partitive-study",
+      {
+        prompt:
+          "Five trains arrived. Two were late. Combine the facts using “two of”.",
+        example: "Five trains, two of which were late, arrived.",
+      },
       "Complex relative clauses",
       "The six models, two of ___ failed, were tested again.",
       ["which", "them", "that"],
@@ -251,7 +372,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "C1",
-      "connector",
+      "en-counterfactual-study",
+      {
+        prompt:
+          "Rewrite “If we had left earlier, we would have caught the train” without “if”.",
+        example: "Had we left earlier, we would have caught the train.",
+      },
       "Inversion in conditionals",
       "___ the data been available, we would have checked the claim.",
       ["Would", "Did", "Had"],
@@ -261,7 +387,12 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "C2",
-      "wording",
+      "en-idiom-study",
+      {
+        prompt:
+          "Emphasise that accuracy matters using the idiom that begins “It goes”.",
+        example: "It goes without saying that accuracy matters.",
+      },
       "Idiomatic clause patterns",
       "It goes without ___ that the results need verification.",
       ["to say", "saying", "say"],
@@ -271,7 +402,13 @@ export const placementBank: Record<Language, readonly PlacementItem[]> = {
     ),
     item(
       "C2",
-      "subordinate",
+      "en-embedding-study",
+      {
+        prompt:
+          "Say it is unclear whether the board will vote today. Insert a relative clause about its new chair.",
+        example:
+          "It is unclear whether the board, whose chair is new, will vote today.",
+      },
       "Layered subordination",
       "What remains unclear is whether the committee, whose remit has changed, ___ the proposal.",
       ["will it endorse", "it will endorse", "will endorse"],

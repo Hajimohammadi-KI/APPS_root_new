@@ -1,4 +1,5 @@
 import type { Language } from "./contracts";
+import { placementTasks } from "./placement-tasks";
 export type CoachDomain = "study" | "thesis" | "work" | "life";
 
 export interface CoachTask {
@@ -2638,7 +2639,7 @@ const contexts: Context[] = [
   },
 ];
 
-export const coachBank: CoachTask[] = contexts.flatMap((context) => [
-  task(context, "de"),
-  task(context, "en"),
-]);
+// Keep the default order and all existing task IDs stable for returning learners.
+export const coachBank: CoachTask[] = contexts
+  .flatMap((context) => [task(context, "de"), task(context, "en")])
+  .concat(placementTasks);

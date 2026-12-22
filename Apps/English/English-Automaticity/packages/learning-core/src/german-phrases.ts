@@ -643,6 +643,23 @@ export function phraseIssues(text: string, support: Support): WritingIssue[] {
 // learner can choose a tense or a preposition before asking for another pass.
 export function draftPrompt(text: string, support: Support) {
   const i = languageIndex(support);
+  // A missing actor or an ambiguous intention cannot be reconstructed from a fragment.
+  if (
+    /^Dann kann (?:sucht|findet|macht|pr\u00FCft|erkl\u00E4rt)[.!?]?$/iu.test(
+      text,
+    )
+  )
+    return [
+      "\u0686\u0647 \u06A9\u0633\u06CC \u0627\u06CC\u0646 \u06A9\u0627\u0631 \u0631\u0627 \u0645\u06CC\u200C\u06A9\u0646\u062F\u061F \u0628\u0639\u062F \u0627\u0632 kann \u0641\u0627\u0639\u0644 \u0631\u0627 \u0628\u06CC\u0627\u0648\u0631 \u0648 \u0641\u0639\u0644 \u0627\u0635\u0644\u06CC \u0631\u0627 \u062F\u0631 \u067E\u0627\u06CC\u0627\u0646 \u0628\u0647 \u0634\u06A9\u0644 \u0645\u0635\u062F\u0631 \u0628\u0646\u0648\u06CC\u0633.",
+      "Who performs the action? Put the subject after kann and use the infinitive at the end.",
+      "Wer handelt? Nenne nach kann das Subjekt und verwende am Ende den Infinitiv.",
+    ][i];
+  if (/^Ich (?:muss|will|m\u00F6chte) dar\u00FCber denken[.!?]?$/iu.test(text))
+    return [
+      "\u0645\u0646\u0638\u0648\u0631\u062A \u0641\u06A9\u0631 \u06A9\u0631\u062F\u0646 \u0628\u06CC\u0634\u062A\u0631 \u0627\u0633\u062A \u06CC\u0627 \u0628\u06CC\u0627\u0646 \u0646\u0638\u0631\u061F \u0628\u0631\u0627\u06CC \u0628\u0631\u0631\u0633\u06CC \u06CC\u06A9 \u0645\u0648\u0636\u0648\u0639 \u0627\u0632 dar\u00FCber nachdenken \u0648 \u0628\u0631\u0627\u06CC \u067E\u0631\u0633\u06CC\u062F\u0646 \u0646\u0638\u0631 \u0627\u0632 Was denkst du dar\u00FCber? \u0627\u0633\u062A\u0641\u0627\u062F\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F.",
+      "Do you mean reflecting further or expressing an opinion? Compare dar\u00FCber nachdenken with Was denkst du dar\u00FCber?",
+      "Meinst du weiteres \u00DCberlegen oder eine Meinung? Vergleiche dar\u00FCber nachdenken mit Was denkst du dar\u00FCber?",
+    ][i];
   if (
     /\b(?:habe|hat|haben|hast) (?:\p{L}+ ){1,9}(?:gegessen|geschrieben|gelernt|gelesen|bekommen|gemacht) (?:habe|hat|haben|hast)(?:,|\.|$)/u.test(
       text,

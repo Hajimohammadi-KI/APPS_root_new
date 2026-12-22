@@ -220,9 +220,11 @@ export function CoachSession({
       <SessionPath language={state.language} short={short} current={index} />
       {plan.complete ? (
         <div data-session-finished="" role="status">
-          <h2>{en ? "Session complete" : "Einheit abgeschlossen"}</h2>
+          {/* Finishing steps does not prove that the planned duration or a skill target was reached. */}
+          <h2>{en ? "Steps complete" : "Schritte abgeschlossen"}</h2>
           <p dir="rtl" lang="fa">
-            مرحله‌های امروز تمام شد. نتیجه و مرور بعدی را در گزارش ببین.
+            مرحله‌ها تمام شدند. زمان برنامه هدف پیشنهادی است. زمان ثبت‌شده و
+            پاسخ‌های ارزیابی‌شده را در گزارش ببین.
           </p>
         </div>
       ) : (

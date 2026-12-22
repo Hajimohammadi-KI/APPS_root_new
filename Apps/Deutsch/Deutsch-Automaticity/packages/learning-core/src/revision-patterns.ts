@@ -3,8 +3,10 @@ import {
   englishQuestions,
   germanOrder,
   germanQuestions,
+  swapGermanPair,
 } from "./word-order";
 import { phraseIssues } from "./german-phrases";
+import { academicObject, conversationPartner } from "./local-writing-clauses";
 // Advisory patterns for an open draft only. These suggestions never enter
 // grading, a closed answer key, or the learner's saved response.
 import type { WritingIssue } from "./writing-rules";
@@ -70,11 +72,31 @@ const en: Rule[] = [
     "Discuss takes a direct object in this sentence.",
     (s) => s.slice(0, -6),
   ],
+  // Match a topic after the listener, since "explain me to them" is
+  // legitimate. Check agreement before recommending a complete sentence.
   [
-    /^(?:(?:He|She|They|We|I|You) (?:explained|explain|explains)|Please explain|Explain) ((?:me|us|them|him|her|you) the (?:(?:new|basic|old|main|first|second|last|next) )?(?:problem|procedure|plan|rule|situation|reason|process|task|result|method|idea|system|difference|decision|step|exercise|instruction)s?)$/du,
+    /^(?:(?:He|She) explain(?:ed|s)|(?:They|We|I|You) explain(?:ed)?|Please explain|Explain) ((?:me|us|them|him|her|you) the (?:(?:new|basic|old|main|first|second|last|next) )?(?:(?:problem|procedure|plan|rule|situation|reason|task|result|method|idea|system|difference|decision|step|exercise|instruction|algorithm|model|graph|dataset|experiment)s?|(?:process|approach)(?:es)?))$/du,
     "explain",
     "Use explain something to someone.",
     (s) => s.slice(s.indexOf(" ") + 1) + " to " + s.split(" ")[0],
+  ],
+  // Require a complete singular subject and an adverbial predicate. This
+  // excludes compound subjects and bare infinitives such as "I saw it work".
+  [
+    /^(?:The|This|That|Our|My|Your|Their) (?:(?:new|old|first|second|proposed|trained) )?(?:algorithm|model|method|system|approach|program|programme|function|tool|application|solution|classifier|network) (work|perform|run|scale|function|operate)(?= (?:very |quite |especially |reasonably )?(?:well|better|poorly|correctly|efficiently|reliably|slowly|quickly|as expected)(?: (?:on|with|for|in) (?:[a-z]+ ){0,3}[a-z]+)?$)/du,
+    "EN_SUBJECT_AGREEMENT",
+    "This subject is singular. Add -s to this verb in the simple present.",
+    (verb) => verb + "s",
+  ],
+  // Suggest ordinary past narration only for a finished event. Preserve
+  // British and American spelling and leave contrasts with today untouched.
+  [
+    /^(?:Yesterday(?: morning| afternoon| evening)?|Last (?:night|week|month|year)),? (?:I|we|you|they) (analy[sz]e|evaluate|compare|examine|measure|validate|collect|test|check|review|explain|discuss|present|record|study)(?= (?:the|my|our|these|those) (?:(?:new|old|first|last|experimental|initial|final|training|test) )?(?:data|results?|findings|graphs?|reports?|models?|methods?|algorithms?|datasets?|samples?|examples?|solutions?|experiments?|problems?|questions?|hypothesis|hypotheses)$)/du,
+    "finishedReport",
+    "For an ordinary report of a completed event, use the simple past. A deliberate narrative present can be kept.",
+    (verb) =>
+      verb === "study" ? "studied" : verb + (verb.endsWith("e") ? "d" : "ed"),
+    "برای گزارش معمول یک رویداد تمام‌شده از گذشتهٔ ساده استفاده کن. اگر عمداً با زمان حال روایت می‌کنی، می‌توانی همان شکل را نگه داری.",
   ],
   [
     /\b(?:differ|differs|differed) (to)(?= (?:each other|one another)(?: |$))/du,
@@ -203,6 +225,25 @@ const en: Rule[] = [
     () => "into account",
   ],
 ];
+// The same dative explanation applies to a present conversation and to a
+// completed one, but only the latter must end in a past participle.
+function conversationCase(prefix: string, suffix: string): Rule {
+  return [
+    new RegExp(
+      "^" +
+        prefix +
+        " (?:heute |gestern |schon )?mit (die)(?= " +
+        conversationPartner +
+        suffix +
+        "$)",
+      "du",
+    ),
+    "conversationDative",
+    "Mit verlangt den Dativ. Bei einem femininen Nomen im Singular wird die zu der.",
+    () => "der",
+    "حرف اضافهٔ mit داتیو می‌خواهد. حرف تعریف اسم مؤنث مفرد در اینجا از die به der تغییر می‌کند.",
+  ];
+}
 const de: Rule[] = [
   [
     /^(?:Ich freue mich|Wir freuen uns|Sie freut sich|Er freut sich) (auf)(?= (?:dich|euch|Sie|ihn|sie) (?:wieder )?zu (?:sehen|treffen|besuchen)$)/du,
@@ -212,6 +253,29 @@ const de: Rule[] = [
   ],
   ...germanTransfer,
   ...germanSentences,
+  // Only a known singular feminine partner in a conversation licenses
+  // "der" here. Plural nouns and ambiguous uses of "mit" need other forms.
+  conversationCase(
+    "(?:Ich habe|Du hast|(?:Er|Sie) hat|(?:Wir|Sie) haben|Ihr habt)",
+    " (?:gesprochen|telefoniert|diskutiert|gearbeitet|zusammengearbeitet)",
+  ),
+  conversationCase(
+    "(?:Ich (?:spreche|telefoniere|diskutiere|arbeite)|(?:Er|Sie) (?:spricht|telefoniert|diskutiert|arbeitet)|(?:Wir|Sie) (?:sprechen|telefonieren|diskutieren|arbeiten))",
+    "",
+  ),
+  // A finite modal and a complete object make the final -e a misplaced
+  // finite ending. Restrict the added -n to known infinitives.
+  [
+    new RegExp(
+      "^(?:(?:Ich|Er|Sie) (?:muss|kann|soll|darf|will|möchte|müsste|sollte|könnte)|(?:Wir|Sie) (?:müssen|können|sollen|dürfen|wollen|möchten|müssten|sollten|könnten)) (?:heute |morgen |noch |jetzt )?(?:" +
+        academicObject +
+        ") (?:genau |kurz |noch einmal )?(erkläre|beschreibe|begründe|analysiere|überprüfe|prüfe|vergleiche|zeige|präsentiere|teste|diskutiere|verstehe|verbessere|formuliere|untersuche|verwende|löse|bearbeite|beantworte)$",
+      "du",
+    ),
+    "DE_MODAL_BASE",
+    "Nach dem Modalverb steht das Vollverb hier im Infinitiv am Satzende.",
+    (verb) => (verb === "verbessere" ? "verbessern" : verb + "n"),
+  ],
   [
     /^(?:(?:Die|Der) [A-ZÄÖÜ][a-zäöüß]+|Er|Sie|Wir|Ich) (?:widerspreche|widersprechen|widersprach|widersprachen|widerspricht) (die)(?= (?:Aussage|Ansicht|Meinung|Schlussfolgerung|Annahme|Behauptung|These|Darstellung|Empfehlung|Auffassung|Vorschrift|Entscheidung|Interpretation|Theorie)$)/du,
     "widersprechen",
@@ -276,7 +340,7 @@ const de: Rule[] = [
     /^(?:(?:Obwohl|Weil|Wenn|Nachdem|Bevor|Sobald|Falls|Während|Als) [^,;:]{3,110}|(?:Wäre|Hätte|Wären|Hätten) [^,;:]{3,110}), ((?:wir|sie|ich|er|es|du|ihr) (?:gingen|fuhren|blieben|kamen|waren|hatten|haben|sind|müssen|mussten|sollten|konnten|wollten|werden|können|wollen|hätten|wären|würden|lernen|gehen|fahren|bleiben|kommen|arbeiten|machen|ging|kam|blieb|war|bin|ist|gehe|muss|werde|hat|habe|wird|hätte|wäre|würde|kann|kommt|geht|lernt|fährt|bleibt))(?= |$)/du,
     "fronted",
     "Der Nebensatz besetzt das Vorfeld. Danach folgt das finite Verb.",
-    (s) => {
+    (s, match) => {
       const [who, verb] = s.split(" ");
       if (!who || !verb) return s;
       if (
@@ -291,7 +355,9 @@ const de: Rule[] = [
       )
         return s;
       if (who !== "ich" && /^(?:bin|werde|gehe|habe)$/.test(verb)) return s;
-      return verb + " " + who;
+      // The overlapping word-order rule also protects object + infinitive.
+      // Use the same guard here so this fallback cannot undo its abstention.
+      return swapGermanPair(s, match);
     },
   ],
   [
@@ -534,6 +600,13 @@ export function revisionIssues(
         continue;
       const match = pattern.exec(clause);
       if (!match) continue;
+      // Another sentence can establish a deliberate narrative present.
+      // Keep tense suggestions limited to one independent report.
+      if (
+        ruleId === "finishedReport" &&
+        ![clause, clause + "."].includes(text.trim())
+      )
+        continue;
       const original = match[1]!,
         replacement = edit(original, match);
       if (!replacement || replacement === original) continue;

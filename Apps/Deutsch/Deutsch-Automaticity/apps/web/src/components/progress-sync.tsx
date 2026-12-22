@@ -14,6 +14,8 @@ const copy = {
     status: {
       off: "Off",
       busy: "Syncing…",
+      // Reloading after an interrupted upload must not imply a successful sync.
+      queued: "Saved here · waiting to sync",
       ready: "Connected",
       offline: "Offline · saved on this device",
       pending: "Changes waiting",
@@ -49,7 +51,23 @@ const copy = {
       "Another device has changes. Finish or save your work before loading them.",
     apply: "Load changes",
     conflict:
-      "Two devices changed the same progress. Back up your work before choosing a version.",
+      "Compare the differences before choosing. Both versions will be saved privately on this device.",
+    preview: "Compare changes",
+    here: "This device",
+    there: "Online",
+    absent: "Missing",
+    kinds: {
+      coach: "Daily coach",
+      draft: "Written draft",
+      setting: "Learning level",
+      practice: "Practice",
+    },
+    recovery: "Download both versions",
+    archive:
+      "The downloaded JSON contains private text. Keep it safe. Disconnecting or deleting the online copy removes this device’s recovery history.",
+    interrupted:
+      "Setup has not been confirmed. Select Sync now to retry with the same code.",
+    restart: "Start a new copy with a new code",
     local: "Keep this device’s changes",
     remote: "Use synced changes",
     unlink: "Disconnect this device",
@@ -57,6 +75,8 @@ const copy = {
       "Disconnecting keeps your local progress. Save the code first if you want to reconnect.",
     erase: "Delete online copy",
     confirm: {
+      unlink:
+        "Disconnect and remove local recovery history? Save the code and download any recovery copies before disconnecting.",
       local:
         "Replace the conflicting online changes with this device’s version?",
       remote:
@@ -72,6 +92,7 @@ const copy = {
     status: {
       off: "Aus",
       busy: "Abgleich läuft…",
+      queued: "Lokal gespeichert · Abgleich ausstehend",
       ready: "Verbunden",
       offline: "Offline · lokal gespeichert",
       pending: "Änderungen verfügbar",
@@ -107,7 +128,23 @@ const copy = {
       "Auf einem anderen Gerät gibt es Änderungen. Schließe deine Aufgabe ab oder speichere sie, bevor du die Änderungen lädst.",
     apply: "Änderungen laden",
     conflict:
-      "Zwei Geräte haben denselben Fortschritt geändert. Erstelle vor der Auswahl eine Sicherung.",
+      "Vergleiche die Änderungen vor der Auswahl. Beide Versionen werden auf diesem Gerät gesichert.",
+    preview: "Änderungen vergleichen",
+    here: "Dieses Gerät",
+    there: "Online",
+    absent: "Fehlt",
+    kinds: {
+      coach: "Tagescoach",
+      draft: "Textentwurf",
+      setting: "Sprachniveau",
+      practice: "Übung",
+    },
+    recovery: "Beide Versionen herunterladen",
+    archive:
+      "Die JSON-Datei enthält private Texte. Bewahre sie sicher auf. Beim Trennen oder Löschen der Online-Kopie werden die lokalen Sicherungen auf diesem Gerät entfernt.",
+    interrupted:
+      "Die Einrichtung ist noch nicht bestätigt. Starte den Abgleich erneut mit demselben Code.",
+    restart: "Neue Kopie mit neuem Code anlegen",
     local: "Diese Version behalten",
     remote: "Online-Version verwenden",
     unlink: "Dieses Gerät trennen",
@@ -115,6 +152,8 @@ const copy = {
       "Dein Fortschritt bleibt beim Trennen lokal erhalten. Bewahre den Code auf, um dich später erneut zu verbinden.",
     erase: "Online-Kopie löschen",
     confirm: {
+      unlink:
+        "Gerät trennen und lokale Sicherungen entfernen? Sichere den Code und lade vorhandene Sicherungen vorher herunter.",
       local:
         "Die abweichenden Online-Daten durch die Version dieses Geräts ersetzen?",
       remote:
@@ -147,11 +186,14 @@ export function ProgressSync({ language }: Readonly<{ language: Language }>) {
   const [decision, setDecision] = useState<Decision | null>(null);
   const [shown, setShown] = useState("");
   const [notice, setNotice] = useState("");
+  // Hide private comparisons whenever the app leaves the foreground.
+  const [comparing, setComparing] = useState(false);
 
   const conceal = useCallback(() => {
     if (input.current) input.current.value = "";
     setShown("");
     setNotice("");
+    setComparing(false);
     setDecision(null);
   }, []);
 
@@ -167,10 +209,14 @@ export function ProgressSync({ language }: Readonly<{ language: Language }>) {
     const refresh = () => {
       const current = bridge.state();
       setView({ ...current });
-      if (!current.connected) setShown("");
       if (current.connected && input.current) input.current.value = "";
     };
-    const unsubscribe = bridge.subscribe(refresh);
+    // A replacement pairing or a new revision invalidates the displayed
+    // code, draft preview and any destructive approval from the prior view.
+    const unsubscribe = bridge.subscribe(() => {
+      conceal();
+      refresh();
+    });
     refresh();
     const hide = () => {
       if (document.hidden) conceal();
@@ -188,7 +234,8 @@ export function ProgressSync({ language }: Readonly<{ language: Language }>) {
   const { connected, status, lastSync, resume } = view;
   const busy = status === "busy" || status === "unsupported";
   const conflict = status === "conflict";
-  const active = decision === "erase" || conflict ? decision : null;
+  const active =
+    decision === "erase" || decision === "unlink" || conflict ? decision : null;
   useEffect(() => {
     if (active) cancel.current?.focus();
   }, [active]);
@@ -228,6 +275,22 @@ export function ProgressSync({ language }: Readonly<{ language: Language }>) {
   function ask(choice: Decision) {
     conceal();
     setDecision(choice);
+  }
+
+  // Decrypt only on request and use a local download so recovery never needs a server.
+  async function download(api: Client) {
+    const data = await api.recovery();
+    const url = URL.createObjectURL(
+      new Blob([data], { type: "application/json" }),
+    );
+    try {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `progress-${language}-recovery.json`;
+      link.click();
+    } finally {
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
   }
 
   async function copyCode() {
@@ -329,6 +392,37 @@ export function ProgressSync({ language }: Readonly<{ language: Language }>) {
                   {t.last} · {new Date(lastSync).toLocaleString(language)}
                 </p>
               )}
+              {lastSync === null &&
+                ["queued", "error", "offline"].includes(status) && (
+                  <p>{t.interrupted}</p>
+                )}
+              {/* A missing copy may have been deliberately deleted on another device. */}
+              {view.enrolling && status === "missing" && (
+                <div className="sync-row">
+                  <button
+                    type="button"
+                    data-sync-restart=""
+                    onClick={() => void run((api) => api.create())}
+                  >
+                    {t.restart}
+                  </button>
+                </div>
+              )}
+              {view.recovery && (
+                <>
+                  <p>{t.archive}</p>
+                  <div className="sync-row">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      data-sync-recovery=""
+                      onClick={() => void run(download)}
+                    >
+                      {t.recovery}
+                    </button>
+                  </div>
+                </>
+              )}
               {active ? (
                 <div className="sync-choice">
                   <p role="alert">{t.confirm[active]}</p>
@@ -350,7 +444,9 @@ export function ProgressSync({ language }: Readonly<{ language: Language }>) {
                         void run((api) =>
                           active === "erase"
                             ? api.erase()
-                            : api.resolve(active),
+                            : active === "unlink"
+                              ? api.disconnect()
+                              : api.resolve(active),
                         )
                       }
                     >
@@ -363,6 +459,38 @@ export function ProgressSync({ language }: Readonly<{ language: Language }>) {
                   {conflict && (
                     <div className="sync-choice">
                       <p>{t.conflict}</p>
+                      {/* Give the learner evidence before either copy can be overwritten. */}
+                      {!!view.conflicts?.length && (
+                        <>
+                          <div className="sync-row">
+                            <button
+                              type="button"
+                              data-sync-preview=""
+                              aria-expanded={comparing}
+                              onClick={() => setComparing(!comparing)}
+                            >
+                              {t.preview} ({view.conflicts.length})
+                            </button>
+                          </div>
+                          {comparing && (
+                            <div className="sync-preview">
+                              {view.conflicts.map((item, i) => (
+                                <div key={i}>
+                                  <strong>{t.kinds[item.kind]}</strong>
+                                  <p>
+                                    {t.here} ·{" "}
+                                    <bdi>{item.local ?? t.absent}</bdi>
+                                  </p>
+                                  <p>
+                                    {t.there} ·{" "}
+                                    <bdi>{item.remote ?? t.absent}</bdi>
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      )}
                       <div className="sync-row">
                         <button
                           type="button"
@@ -442,21 +570,28 @@ export function ProgressSync({ language }: Readonly<{ language: Language }>) {
                       data-sync-unlink=""
                       disabled={status === "busy"}
                       onClick={() => {
+                        // Unlinking removes the encryption key for local recovery copies.
+                        if (view.recovery || lastSync === null) {
+                          ask("unlink");
+                          return;
+                        }
                         conceal();
                         client.current?.disconnect();
                       }}
                     >
                       {t.unlink}
                     </button>
-                    <button
-                      type="button"
-                      data-sync-erase=""
-                      className="sync-danger"
-                      disabled={busy}
-                      onClick={() => ask("erase")}
-                    >
-                      {t.erase}
-                    </button>
+                    {!view.enrolling && (
+                      <button
+                        type="button"
+                        data-sync-erase=""
+                        className="sync-danger"
+                        disabled={busy}
+                        onClick={() => ask("erase")}
+                      >
+                        {t.erase}
+                      </button>
+                    )}
                   </div>
                 </>
               )}

@@ -16,6 +16,8 @@ function panel(language: "en" | "de", status: string, resume = "/coach") {
   const slots: unknown[] = [];
   const field = { value: "", focus() {} };
   let pagehide: (() => void) | undefined;
+  // Simulate another tab replacing a paired account without any network.
+  let update: (() => void) | undefined;
   let index = 0;
   let mount: (() => void) | undefined;
   const script = new Bun.Transpiler({
@@ -63,11 +65,21 @@ function panel(language: "en" | "de", status: string, resume = "/coach") {
     progressSync: () => ({
       state: () => ({
         connected: status !== "off",
+        // Check the review and recovery controls without exposing real drafts.
+        conflicts:
+          status === "conflict"
+            ? [{ kind: "coach", local: "2", remote: "3" }]
+            : [],
+        recovery: status === "ready",
+        enrolling: status === "missing",
         status,
         lastSync: null,
         resume,
       }),
-      subscribe: () => () => {},
+      subscribe: (fn: () => void) => {
+        update = fn;
+        return () => {};
+      },
       code: () => {
         calls.push("reveal");
         return "a".repeat(32);
@@ -98,6 +110,11 @@ function panel(language: "en" | "de", status: string, resume = "/coach") {
     calls,
     get,
     field,
+    change(next: string) {
+      status = next;
+      update?.();
+      draw();
+    },
     background() {
       pagehide?.();
       draw();
@@ -111,6 +128,50 @@ function panel(language: "en" | "de", status: string, resume = "/coach") {
   };
 }
 for (const language of ["en", "de"] as const) {
+  // A confirmation and any displayed secret belong only to the reviewed account.
+  test(
+    language + " account refresh invalidates old decisions and comparisons",
+    () => {
+      for (const action of ["unlink", "erase"]) {
+        const ui = panel(language, "ready");
+        ui.click(action);
+        expect(ui.get("confirm")).toBeDefined();
+        ui.change("ready");
+        expect(ui.get("confirm")).toBeUndefined();
+      }
+      const ui = panel(language, "conflict");
+      ui.click("preview");
+      ui.change("ready");
+      ui.change("conflict");
+      expect(ui.get("preview")?.["aria-expanded"]).toBe(false);
+      ui.click("local");
+      ui.change("ready");
+      ui.change("conflict");
+      expect(ui.get("confirm")).toBeUndefined();
+      ui.click("reveal");
+      ui.change("ready");
+      expect(ui.get("code")).toBeUndefined();
+    },
+  );
+  // Replacing a missing enrollment must require a deliberate new action.
+  test(
+    language +
+      " missing setup offers a fresh code and forbids unverified deletion",
+    () => {
+      const ui = panel(language, "missing");
+      expect(ui.get("erase")).toBeUndefined();
+      ui.click("restart");
+      expect(ui.calls).toEqual(["create"]);
+    },
+  );
+  // The learner must see what differs and have access to both private versions afterwards.
+  test(
+    language + " shows a conflict preview and local recovery control",
+    () => {
+      expect(panel(language, "conflict").get("preview")).toBeDefined();
+      expect(panel(language, "ready").get("recovery")).toBeDefined();
+    },
+  );
   test(language + " sync remains off until an explicit choice", () => {
     const ui = panel(language, "off");
     expect(ui.get("input")?.type).toBe("password");

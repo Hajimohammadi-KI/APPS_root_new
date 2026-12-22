@@ -46,6 +46,18 @@ const front = [de.result, de.addition, de.contrastFront, de.sequence]
   .join("|");
 const prefield = String.raw`(?:am (?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Abend|Morgen|Nachmittag)|um (?:[01]?\d|2[0-3]) Uhr|in [A-ZÄÖÜ][a-zäöüß]{2,20}|im (?:Sommer|Herbst|Winter|Frühling)|nach (?:der Schule|dem Essen|dem Frühstück))`;
 const swap = (s: string) => s.split(" ").reverse().join(" ");
+export function swapGermanPair(pair: string, match: RegExpExecArray) {
+  // In "sie analysieren zu lassen", sie is an object and analysieren
+  // is an infinitive. Both V2 detectors must leave the entire group intact.
+  if (
+    /^[Ss]ie \p{L}+(?:en|ern|eln)$/u.test(pair) &&
+    /^(?: [\p{L}]+){0,5} zu [a-zäöüß]+(?:en|ern|eln)(?: |,|$)/u.test(
+      match.input.slice(match.indices![1]![1]),
+    )
+  )
+    return pair;
+  return swap(pair);
+}
 const w2 =
   "Das erste Satzglied belegt das Vorfeld. Das finite Verb folgt direkt dahinter.";
 const w2fa =
@@ -114,9 +126,67 @@ const subordinateIntro =
   ")|, (?:" +
   subs +
   ")) ";
-const subjectVerb = "(" + subj + " " + finite + ")(?= |,|$)";
+// Match the regular research verbs by person so a V2 suggestion never
+// moves an infinitive in front of "ich" as if it were already finite.
+const researchStem =
+  "(?:analysier|überprüf|prüf|vergleich|erklär|beschreib|untersuch|präsentier|diskutier|formulier|validier|evaluier|berechn|test)";
+const researchPair =
+  "(?:ich " + researchStem + "e|(?:wir|sie|Sie) " + researchStem + "en)";
+const subjectVerb =
+  "(" + subj + " " + finite + "|" + researchPair + ")(?= |,|$)";
+// Da, damit and seitdem can introduce independent statements. Require a
+// recognizable subject after them before inverting across a comma, since
+// "Damit ist ..." already has a finite verb in second position.
+const dependentStart =
+  "^(?!(?:Da|Damit|Seitdem) (?!(?:" +
+  subj +
+  "|man|der|die|das|ein|eine) ))(?:" +
+  initials(subs) +
+  ") [^,;:]{1,105}, ";
+// A noun can begin either a main or a dependent clause. Require both a
+// subordinator and agreement before moving a copula to the clause boundary.
+const singularSubject =
+  "(?:(?:die|eine) (?:Kante|Methode|Aussage|Annahme|Hypothese|Lösung|Antwort|Frage|Analyse|Verbindung|Aufgabe|Information)|(?:das|ein) (?:Modell|Ergebnis|Beispiel|Problem|Verfahren|System|Netzwerk)|(?:der|ein) (?:Graph|Algorithmus|Ansatz|Wert|Satz|Fehler)|das|es)";
+const pluralSubject =
+  "die (?:Daten|Ergebnisse|Kanten|Knoten|Methoden|Modelle|Informationen|Werte|Beispiele|Fragen|Antworten|Graphen|Algorithmen|Annahmen|Aussagen|Lösungen)";
+const predicateDe =
+  "(?:(?:nicht |noch nicht |sehr |zu |noch |bereits )?(?:richtig|falsch|korrekt|fehlerhaft|vollständig|unvollständig|zuverlässig|ungenau|genau|unklar|klar|wichtig|relevant|kompliziert|komplex|schwierig|einfach|sinnvoll|möglich|unmöglich|eindeutig|mehrdeutig|gültig|ungültig|konsistent|widersprüchlich|verfügbar|bekannt|neu|geeignet))";
+const nominalPredicate =
+  "(?:eine (?:Bachelorarbeit|Masterarbeit|Hausarbeit|Abschlussarbeit|Prüfung|Hypothese|Annahme|Frage|Methode|Aufgabe|Lösung)|ein (?:Beispiel|Experiment|Algorithmus|Modell|Problem|Fehler|Ergebnis|Test))";
+const moveCopula = (s: string) =>
+  s.slice(s.indexOf(" ") + 1) + " " + s.slice(0, s.indexOf(" "));
 const order = (s: string) => new RegExp(s, "du");
 export const germanOrder: Rule[] = [
+  // Keep the remaining sentence, punctuation and any following main
+  // clause outside the editable span. Never guess a missing continuation.
+  [
+    order(
+      subordinateIntro +
+        singularSubject +
+        " ((?:ist|war) (?:" +
+        predicateDe +
+        "|" +
+        nominalPredicate +
+        "))(?=, |$)",
+    ),
+    "writtenCopula",
+    "Im schriftlichen Standarddeutsch steht das finite Verb am Ende dieses Nebensatzes.",
+    moveCopula,
+    "در آلمانی معیار نوشتاری، فعل صرف‌شده را در انتهای همین جملهٔ وابسته بگذار.",
+  ],
+  [
+    order(
+      subordinateIntro +
+        pluralSubject +
+        " ((?:sind|waren) " +
+        predicateDe +
+        ")(?=, |$)",
+    ),
+    "writtenCopula",
+    "Im schriftlichen Standarddeutsch steht das finite Verb am Ende dieses Nebensatzes.",
+    moveCopula,
+    "در آلمانی معیار نوشتاری، فعل صرف‌شده را در انتهای همین جملهٔ وابسته بگذار.",
+  ],
   [
     order(
       "(?:^(?:" +
@@ -207,10 +277,10 @@ export const germanOrder: Rule[] = [
     "در پرفکت با فعل وجهی و یک مصدر دیگر، فعل کمکی صرف‌شده پیش از هر دو مصدر قرار می‌گیرد.",
   ],
   [
-    order("^(?:" + initials(subs) + ") [^,]{1,105}, " + subjectVerb),
+    order(dependentStart + subjectVerb),
     "afterDependent",
     "Der ganze Nebensatz besetzt das Vorfeld des Hauptsatzes.",
-    swap,
+    swapGermanPair,
     "تمام جملهٔ وابسته یک جایگاه است. بلافاصله بعد از ویرگول، فعل صرف‌شدهٔ جملهٔ اصلی را بیاور.",
   ],
   [
@@ -233,7 +303,7 @@ export const germanOrder: Rule[] = [
     ),
     "adverbOrder",
     w2,
-    swap,
+    swapGermanPair,
     w2fa,
   ],
   [
@@ -268,7 +338,7 @@ export const germanQuestions: Rule[] = [
     order("^(?!.*, )(?:" + initials(de.question) + ") " + subjectVerb),
     "directW",
     w2,
-    swap,
+    swapGermanPair,
     w2fa,
   ],
 ];

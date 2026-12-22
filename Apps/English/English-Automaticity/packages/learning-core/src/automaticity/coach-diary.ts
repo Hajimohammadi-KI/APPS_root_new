@@ -8,12 +8,14 @@ import {
 } from "./daily-coach";
 import {
   assessCoach,
+  coachExampleIndex,
+  reviewedExample,
   selectCoachTask,
-  coachMemory,
-  independentCoachAttemptIds,
+  coachEvidence,
   type CoachAttempt,
   type CoachDecision,
 } from "./coach-policy";
+import { prioritizePlacementBand } from "./placement";
 import type { CoachTask } from "./coach-bank";
 
 export type CoachResponse =
@@ -81,10 +83,18 @@ export function currentQuestion(
   // Only the very first prompt can be seeded by the brief recognition check.
   // Real production, retries and due reviews take precedence thereafter.
   if (!attempts.length && s.placementSkill) {
-    const task = pool.find((t) => t.skill === s.placementSkill);
+    // Prefer a precise diagnostic exercise, keeping earlier skill-only profiles usable.
+    const task =
+      pool.find((t) => t.id === s.placementSkill) ??
+      pool.find((t) => t.skill === s.placementSkill);
     if (task) return { task, phase: "first", reason: "baseline" };
   }
-  const usual = selectCoachTask(pool, attempts, day);
+  // Keep the first unseen prompts near the diagnostic result after a successful transfer.
+  const usual = selectCoachTask(
+    prioritizePlacementBand(pool, s.placementSkill, attempts, s.practiceBand),
+    attempts,
+    day,
+  );
   if (!session.guided || session.report) return usual;
   if (session.activity === "spontaneous") {
     const spoken = session.attempts.find((a) => a.conversation);
@@ -132,6 +142,59 @@ export function currentQuestion(
   }
   return usual;
 }
+// Reject obvious placeholders before they unlock the next stage. This is
+// an input check only: unfamiliar sentences remain ungraded and retryable.
+export function coachSentence(text: string) {
+  const words =
+    text
+      .normalize("NFC")
+      .toLowerCase()
+      .match(/\p{L}+/gu) ?? [];
+  return (
+    text.length <= 2000 &&
+    words.length >= 2 &&
+    new Set(words).size >= 2 &&
+    words.some((w) => w.length >= 2)
+  );
+}
+// Route a single follow-up by discourse cues, without inferring proficiency or storing transcripts.
+function conversationCue(
+  language: CoachState["language"],
+  text: string,
+): CoachAttempt["cue"] {
+  const de = language === "de";
+  // Avoid ambiguous standalone German words such as temporal als and the question particle denn.
+  const value = text.toLowerCase().replaceAll("\u2019", "'");
+  if (
+    (de
+      ? /\b(?:unsicher|nicht sicher|wei\u00DF nicht|weiss nicht|vielleicht)\b/u
+      : /\b(?:unsure|not sure|don't know|do not know|maybe)\b/u
+    ).test(value)
+  )
+    return "uncertain";
+  if (
+    (de
+      ? /\b(?:falls|wenn|sofern)\b/u
+      : /\b(?:if|unless|provided that)\b/u
+    ).test(value)
+  )
+    return "condition";
+  if (
+    (de
+      ? /\b(?:vergleich|besser als|schlechter als|wichtiger als|hingegen|dagegen)\b/u
+      : /\b(?:than|whereas|compared|unlike)\b/u
+    ).test(value)
+  )
+    return "compare";
+  if (
+    (de
+      ? /\b(?:weil|deshalb|deswegen)\b/u
+      : /\b(?:because|therefore|that's why)\b/u
+    ).test(value)
+  )
+    return "reason";
+  return undefined;
+}
 export function train(
   s: CoachState,
   day: string,
@@ -150,10 +213,7 @@ export function train(
     (attempts.at(-1)?.day ?? "") > day
   )
     throw Error("Expired question");
-  if (
-    response.mode === "text" &&
-    (!response.text.trim() || response.text.length > 2000)
-  )
+  if (response.mode === "text" && !coachSentence(response.text))
     throw Error("Empty or long response");
   const durationMs =
     response.mode === "speech" ? response.durationMs : response.transcribedMs;
@@ -169,8 +229,22 @@ export function train(
     (response.mode === "text" &&
       (response.pasted === true || durationMs !== undefined)) ||
     (help?.day === day && help.taskId === task.id);
+  const cue =
+    conversation && response.mode === "text"
+      ? conversationCue(s.language, response.text)
+      : undefined;
+  // Sequence numbers collide when two offline devices answer the same prompt.
+  const instance =
+    globalThis.crypto.randomUUID?.() ??
+    globalThis.crypto.getRandomValues(new Uint32Array(4)).join("-");
+  const example =
+    response.mode === "text" && !conversation
+      ? coachExampleIndex(task, response.text)
+      : undefined;
   const event: CoachAttempt = {
-    id: `${day}-${attempts.length + 1}`,
+    ...(example !== undefined ? { example } : {}),
+    ...(cue ? { cue } : {}),
+    id: `${day}-${attempts.length + 1}-${instance}`,
     day,
     phase,
     taskId,
@@ -215,8 +289,11 @@ export function coachReport(
   const records = book.attempts.filter(
     (a) => a.day <= day && byId.has(a.taskId),
   );
-  const independent = independentCoachAttemptIds(library, records, day);
-  const skills = coachMemory(library, records, day);
+  const { independent, skills, transfers } = coachEvidence(
+    library,
+    records,
+    day,
+  );
   const today = records.filter((a) => a.day === day);
   const scored = records.filter((a) => independent.has(a.id));
   const current = scored.filter((a) => a.day === day);
@@ -257,14 +334,25 @@ export function coachReport(
     return { matches: count, count: window.length };
   };
   const speech = today.filter((a) => a.durationMs !== null);
-  const written = today.filter((a) => !a.conversation);
+  // Unrated work counts as activity only, never as evidence of acquiring a phrase.
+  const exposed = (a: CoachAttempt) =>
+    !a.conversation && a.mode === "text" && a.outcome !== "unrated";
+  const written = today.filter(exposed);
+  // Calendar windows report actual independent attempts, not minutes or assumed proficiency.
+  const windowCounts = (rows: CoachAttempt[]) => ({
+    days: new Set(rows.map((a) => a.day)).size,
+    count: rows.length,
+    matches: rows.filter((a) => a.outcome === "match").length,
+    transfers: rows.filter((a) => transfers.has(a.id)).length,
+  });
+  const month = scored.filter((a) => a.day >= addDays(day, -29));
   const newWords = Array.from(
     new Set(
       written
         .filter(
           (a) =>
             !records.some(
-              (e) => !e.conversation && e.day < day && e.taskId === a.taskId,
+              (e) => exposed(e) && e.day < day && e.taskId === a.taskId,
             ),
         )
         .map(
@@ -277,16 +365,20 @@ export function coachReport(
         ),
     ),
   );
-  const errorCounts = new Map<CoachTask, number>();
+  // Count each reviewed error form separately so the report reproduces the same correction.
+  const errorCounts = new Map<string, { task: CoachTask; count: number }>();
   for (const a of today)
     if (a.outcome === "error") {
       const t = byId.get(a.taskId)!;
-      errorCounts.set(t, (errorCounts.get(t) ?? 0) + 1);
+      const key = t.id + "#" + (a.example ?? "");
+      errorCounts.set(key, {
+        task: reviewedExample(t, a.example),
+        count: (errorCounts.get(key)?.count ?? 0) + 1,
+      });
     }
-  const errors = [...errorCounts]
-    .sort(([a, x], [b, y]) => y - x || b.impact - a.impact)
-    .slice(0, 3)
-    .map(([task, count]) => ({ task, count }));
+  const errors = [...errorCounts.values()]
+    .sort((a, b) => b.count - a.count || b.task.impact - a.task.impact)
+    .slice(0, 3);
   const first = scored[0]?.day;
   const baseline = scored.filter((a) => a.day === first);
   return {
@@ -323,6 +415,7 @@ export function coachReport(
       ? Math.round(timings.reduce((a, b) => a + b, 0) / timings.length)
       : null,
     latencyCount: timings.length,
+    windows: { week: windowCounts(week), month: windowCounts(month) },
     week: {
       verb: ratio(week, "verb"),
       inflection: ratio(week, "inflection"),
@@ -334,6 +427,15 @@ export function coachReport(
       verb: ratio(baseline, "verb"),
       inflection: ratio(baseline, "inflection"),
     },
-    next: selectCoachTask(library, records, addDays(day, 1)).task.title,
+    next: selectCoachTask(
+      prioritizePlacementBand(
+        library,
+        s.placementSkill,
+        records,
+        s.practiceBand,
+      ),
+      records,
+      addDays(day, 1),
+    ).task.title,
   };
 }

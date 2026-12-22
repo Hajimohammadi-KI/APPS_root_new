@@ -2,10 +2,150 @@ import { test, expect } from "bun:test";
 import { createCoach } from "./daily-coach";
 import { currentQuestion, coachReport } from "./coach-diary";
 import { coachBank } from "./coach-bank";
+import { placementBank } from "./placement-bank";
 import { keysRemovedByRestore } from "./backup";
 import * as core from "./index";
 
 for (const language of ["en", "de"] as const) {
+  // The old A1 modal route started with an algorithm and name extraction.
+  test(
+    language +
+      " the A1 ability check opens with everyday can/können, including transfer",
+    () => {
+      const starter = placementBank[language][1]!;
+      const tasks = coachBank.filter(
+        (t) => t.language === language && t.skill === starter.skill,
+      );
+      expect(tasks.length).toBeGreaterThanOrEqual(2);
+      for (const task of tasks) {
+        expect(task.prompt).not.toMatch(/algorithm|ner\b|daten auswerten/i);
+        expect(task.answer).toMatch(language === "en" ? /\bcan\b/ : /\bkann\b/);
+      }
+    },
+  );
+  // A correct transfer used to send the next unseen task back to elementary word order.
+  test(
+    language +
+      " placement keeps new prompts in band without displacing due or repair work",
+    () => {
+      const tasks = coachBank.filter((t) => t.language === language);
+      const seed = language + "-idiom-study";
+      const day = "2026-12-22";
+      const history: core.CoachAttempt[] = [seed, language + "-idiom-work"].map(
+        (taskId, i) => ({
+          taskId,
+          day,
+          id: "sample-" + i,
+          mode: "text",
+          assisted: false,
+          phase: i ? "transfer" : "first",
+          outcome: "match",
+          latencyMs: null,
+          durationMs: null,
+        }),
+      );
+      const ranked = core.prioritizePlacementBand(tasks, seed, history);
+      const next = core.selectCoachTask(ranked, history, day);
+      expect(next.task.title).toMatch(/^C[12]/);
+      expect(next.task.skill).not.toBe("idiom");
+      expect(core.prioritizePlacementBand(tasks, undefined, history)).toBe(
+        tasks,
+      );
+      expect(core.prioritizePlacementBand(tasks, "article", history)).toBe(
+        tasks,
+      );
+      const miss: core.CoachAttempt = {
+        ...history[0]!,
+        taskId: language + "-order-study",
+        id: "gap",
+        outcome: "error",
+      };
+      for (const attempts of [
+        [...history, miss],
+        [{ ...miss, day: "2026-12-21" }, ...history],
+      ]) {
+        const expected = core.selectCoachTask(tasks, attempts, day);
+        expect(["repair", "due"]).toContain(expected.reason);
+        expect(
+          core.selectCoachTask(
+            core.prioritizePlacementBand(tasks, seed, attempts),
+            attempts,
+            day,
+          ),
+        ).toEqual(expected);
+      }
+    },
+  );
+  // A broad skill label used to send conditional inversion and C2 users to elementary word order.
+  test(
+    language +
+      " every placement topic has a concrete production target and an independent optional probe",
+    () => {
+      for (const item of placementBank[language]) {
+        const target = coachBank.find((t) => t.id === item.taskId);
+        expect(target?.language, item.topic).toBe(language);
+        expect(target?.skill, item.topic).toBe(item.skill);
+        expect(
+          coachBank.some(
+            (t) =>
+              t.language === language &&
+              t.skill === item.skill &&
+              t.domain !== target!.domain,
+          ),
+        ).toBe(true);
+        expect(item.probe.prompt).not.toContain(item.probe.example);
+        expect(item.probe.example).not.toBe(target!.answer);
+        expect(item.probe.example.length).toBeGreaterThan(10);
+      }
+      // Both successful test forms should start at an advanced production task without granting credit.
+      for (const variant of [0, 1] as const) {
+        const answers = variant ? [0, 1, 2, 2] : [1, 2, 0, 1];
+        const store = {
+          getItem: () =>
+            JSON.stringify({
+              version: 1,
+              language,
+              completed: { variant, answers },
+            }),
+        };
+        const id = core.initialPlacementSkill(store, language);
+        expect(id).toBe(
+          language + (variant ? "-embedding-study" : "-idiom-study"),
+        );
+        const day = "2026-12-22";
+        const seed = createCoach(
+          language,
+          day,
+          {
+            deadline: "2027-10-12",
+            goal: "Test",
+            time: "12:00",
+            available: 250,
+            starter: false,
+            minutes: 45,
+          },
+          id,
+        );
+        expect(currentQuestion(seed, day, coachBank).task.id).toBe(id);
+        expect(coachReport(seed, day, coachBank).independent).toBe(0);
+        // Exercise the diary wiring as well as the ordering helper. A successful
+        // new-context answer should lead to another advanced skill, not A1.
+        let state = seed;
+        const skills: string[] = [];
+        for (let i = 0; i < 4; i++) {
+          const { task } = currentQuestion(state, day, coachBank);
+          expect(task.title).toMatch(/^C[12]/);
+          skills.push(task.skill);
+          state = core.train(state, day, coachBank, task.id, {
+            mode: "text",
+            text: task.answer,
+            latencyMs: null,
+          });
+        }
+        expect(new Set(skills).size).toBe(2);
+      }
+    },
+  );
   test(
     language +
       " quick placement respects all routes and has at most five questions",
@@ -163,14 +303,17 @@ for (const language of ["en", "de"] as const) {
       };
       core.savePlacement(store, first, retry);
       expect(core.initialPlacementSkill(store, language)).toBe(
-        result.focus.skill,
+        result.focus.taskId,
       );
       const complete = {
         ...empty,
         completed: { variant: 1 as const, answers: [0, 1, 2, 2] },
       };
       core.savePlacement(store, retry, complete);
-      expect(core.initialPlacementSkill(store, language)).toBeUndefined();
+      // The completed retake replaces only the recommendation, never the active coach state.
+      expect(core.initialPlacementSkill(store, language)).toBe(
+        language + "-embedding-study",
+      );
       expect(core.readPlacement(store, language).pending).toBeUndefined();
     },
   );

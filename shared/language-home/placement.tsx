@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ListChecks } from "lucide-react";
 import {
+  coachSentence,
   placementKey,
   placementLink,
   placementResult,
@@ -17,6 +18,8 @@ import {
 } from "@automaticity/learning-core/automaticity";
 import "./placement.css";
 
+// A recognition score alone cannot demonstrate production. Offer one short,
+// explicitly ungraded sample in the learner's chosen support language.
 const words = {
   en: {
     title: "Quick level check",
@@ -41,6 +44,11 @@ const words = {
     caution:
       "This samples written grammar. It cannot certify your level or assess speaking.",
     review: "Review the answers",
+    probe: "Optional · Write one sentence in about 20–30 seconds",
+    private:
+      "No timer or score. Your draft stays on this page and is not saved.",
+    compare: "Compare with an example",
+    sample: "One possible answer",
     practice: "Practise this topic",
     chosen: "Your choice",
     answer: "Answer",
@@ -70,6 +78,11 @@ const words = {
     caution:
       "Die Stichprobe zur Grammatik bewertet weder dein Sprechen noch dein gesamtes Sprachniveau.",
     review: "Antworten prüfen",
+    probe: "Optional · Ein Satz in etwa 20–30 Sekunden",
+    private:
+      "Ohne Timer und Bewertung. Dein Entwurf bleibt auf dieser Seite und wird nicht gespeichert.",
+    compare: "Mit einem Beispiel vergleichen",
+    sample: "Eine mögliche Antwort",
     practice: "Dieses Thema üben",
     chosen: "Deine Wahl",
     answer: "Lösung",
@@ -99,6 +112,11 @@ const words = {
     caution:
       "این آزمون کوتاه فقط بخشی از گرامر نوشتاری را می‌سنجد. از آن نمی‌توان سطح گفتار یا سطح کلی زبان را تعیین کرد.",
     review: "بررسی پاسخ‌ها",
+    probe: "اختیاری · یک جمله در حدود ۲۰ تا ۳۰ ثانیه",
+    private:
+      "بدون زمان‌سنج و نمره. نوشته‌ات فقط در این صفحه می‌ماند و ذخیره نمی‌شود.",
+    compare: "مقایسه با یک نمونه",
+    sample: "یک پاسخ ممکن",
     practice: "تمرین همین موضوع",
     chosen: "انتخاب تو",
     answer: "پاسخ درست",
@@ -106,6 +124,67 @@ const words = {
       "ذخیره انجام نشد. می‌توانی اینجا تا پایان ادامه بدهی. با بازکردن دوبارهٔ صفحه، آزمون ذخیره‌شده را می‌بینی.",
   },
 } as const;
+
+// Keep the draft outside the synced placement schema. A different question
+// remounts this component, so old text cannot unlock the next model answer.
+function WritingProbe({
+  language,
+  support,
+  probe,
+}: Readonly<{
+  language: Language;
+  support: SupportLanguage;
+  probe: { prompt: string; example: string };
+}>) {
+  const [draft, setDraft] = useState("");
+  const [shown, setShown] = useState(false);
+  const t = words[support];
+  // Use the coach's minimum writing effort before revealing an example.
+  // This checks for placeholders only and never grades the learner's text.
+  const canCompare = coachSentence(draft);
+  return (
+    <details className="qp-probe">
+      <summary data-placement-probe-open="">{t.probe}</summary>
+      <p>{t.private}</p>
+      <label dir="ltr" lang={language}>
+        {probe.prompt}
+        <textarea
+          data-placement-probe=""
+          dir="ltr"
+          lang={language}
+          rows={3}
+          maxLength={500}
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.currentTarget.value);
+            setShown(false);
+          }}
+        />
+      </label>
+      <button
+        type="button"
+        data-placement-probe-compare=""
+        disabled={!canCompare}
+        onClick={() => setShown(true)}
+      >
+        {t.compare}
+      </button>
+      <div role="status">
+        {shown ? (
+          <>
+            <p>{t.sample}</p>
+            <p data-placement-probe-example="" dir="ltr" lang={language}>
+              {probe.example}
+            </p>
+          </>
+        ) : null}
+      </div>
+    </details>
+  );
+}
 
 export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
   const [state, setState] = useState<PlacementState>({ version: 1, language });
@@ -320,6 +399,13 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
               {t.unknown} {number(result.unknown.length)}
             </p>
             <p>{t.caution}</p>
+            {/* The optional production step stays separate from the scored choices and the practice link. */}
+            <WritingProbe
+              key={result.focus.taskId}
+              language={language}
+              support={support}
+              probe={result.focus.probe}
+            />
             {result.errors.length ? (
               <div>
                 <strong>{t.errors}</strong>

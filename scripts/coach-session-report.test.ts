@@ -25,6 +25,13 @@ function render(language: "de" | "en") {
     const day="2027-01-02", start="2026-12-31", language="${language}";
     const today=daily.createCoach(language,day,{minutes:45,goal:"Short talk",deadline:"2027-02-01",time:"16:00",available:315,starter:false});
     const render=(state,finalStage)=>renderToStaticMarkup(createElement(CoachProgress,{state,day,save:()=>false,finalStage}));
+    // Different confirmed wordings for the same task must remain distinguishable at the end.
+    const task=bank.coachBank.find(t=>t.language===language);
+    const wrong=language==="de"?"Dann wir können jetzt den Fehler finden.":"Then we the error can find now.";
+    const fail=(s,text)=>diary.train(s,day,bank.coachBank,task.id,{mode:"text",text,latencyMs:null});
+    const repeated=fail(fail(today,task.wrong),wrong);
+    const report=render(repeated,true);
+    if(!report.includes(wrong)||!report.includes(task.wrong)||render(repeated,false).includes(wrong))throw Error("Review variants missing or disclosed early");
     const first=render(today,true);
     const closed=render(today,false);
     if(!first.includes("data-download"))throw Error("Final report is closed on first render");

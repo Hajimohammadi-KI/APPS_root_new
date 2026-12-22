@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-22T17:46:53.295Z",
-  "version": "20.9.49",
-  "webRelease": "2026.12.22.4",
+  "publishedAt": "2026-12-22T21:19:34.482Z",
+  "version": "20.9.50",
+  "webRelease": "2026.12.22.5",
   "changes": [
+    "Unterbrochene Synchronisierung fortsetzen und Änderungen auf mehreren Geräten prüfen.",
+    "Passende Aufgaben nach dem Kurzcheck, eigene Formulierungen und lokale Grammatikhinweise.",
     "Mit einem privaten Code Geräte verbinden und Übungen mit deinem Lernstand fortsetzen.",
-    "Ein kurzer adaptiver Grammatikcheck hilft bei der Auswahl der ersten Übung.",
-    "Installationshilfe und QR-Code für iPad, iPhone, Mac und Android.",
-    "Tagescoach nach Einrichtung offline öffnen, größere Bedienelemente nutzen und Sicherungen übertragen."
+    "Ein kurzer adaptiver Grammatikcheck hilft bei der Auswahl der ersten Übung."
   ]
 }

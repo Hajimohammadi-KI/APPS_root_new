@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   coachBank,
+  coachSentence,
+  reviewedExample,
   coachDay,
   coachDraftSlot,
   canChooseCoachDay,
@@ -20,7 +22,7 @@ import { CoachSession } from "./coach-session";
 import { CoachConversation } from "./coach-conversation";
 import { CoachVoice } from "./coach-voice";
 import { CoachProgress } from "./coach-progress";
-import { CoachAnalysis, type Feedback } from "./coach-analysis";
+import { CoachAnalysis, WritingAdvice, type Feedback } from "./coach-analysis";
 import "./adaptive-coach.css";
 
 interface Props {
@@ -356,11 +358,36 @@ function Exercise({
 }
 export function AdaptiveCoach({ state, day, save }: Props) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  // Focus is device-specific. A saved preference always takes precedence over screen width.
+  const key = `coach-focus-mode:${state.language}`;
   const [quiet, setQuiet] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  useEffect(() => {
+    let choice: string | null = null;
+    try {
+      choice = localStorage.getItem(key);
+    } catch {
+      /* Focus still works if browser storage is unavailable. */
+    }
+    setQuiet(
+      choice === null
+        ? window.matchMedia("(max-width: 700px)").matches
+        : choice === "true",
+    );
+  }, [key]);
+  function changeFocus(value: boolean) {
+    setQuiet(value);
+    try {
+      localStorage.setItem(key, String(value));
+    } catch {
+      /* Keep the selection for this session only. */
+    }
+  }
   const [blocked, setBlocked] = useState(false);
   const [running, setRunning] = useState(false);
   const session = guidedSession(state, day);
   function proceed() {
+    setInvalid(false);
     setFeedback(null);
     setBlocked(false);
     focusExercise();
@@ -368,6 +395,17 @@ export function AdaptiveCoach({ state, day, save }: Props) {
   const decision = currentQuestion(state, day, coachBank);
   const en = state.language === "en";
   function submit(response: CoachResponse) {
+    // Reject a placeholder before draft confirmation so it stays editable instead of showing a storage error.
+    if (response.mode === "text" && !coachSentence(response.text)) {
+      setInvalid(true);
+      requestAnimationFrame(() =>
+        document
+          .getElementById("ac-validation")
+          ?.scrollIntoView({ block: "nearest" }),
+      );
+      return false;
+    }
+    setInvalid(false);
     const { task } = decision;
     let result: Feedback | null = null;
     if (
@@ -375,7 +413,12 @@ export function AdaptiveCoach({ state, day, save }: Props) {
         const change = train(state, day, coachBank, task.id, response);
         const attempt = change.training?.attempts.at(-1);
         if (!attempt) throw Error("Missing attempt");
-        result = { response, task, attempt };
+        // Render the verified wording that was scored, including optional modifiers.
+        result = {
+          response,
+          task: reviewedExample(task, attempt.example),
+          attempt,
+        };
         return change;
       })
     ) {
@@ -396,12 +439,37 @@ export function AdaptiveCoach({ state, day, save }: Props) {
       data-phase={decision.phase}
       aria-label={en ? "Daily exercise" : "Tagesübung"}
     >
+      <div className="ac-foot">
+        <label>
+          <input
+            type="checkbox"
+            data-focus-toggle=""
+            checked={quiet}
+            onChange={(e) => changeFocus(e.target.checked)}
+          />
+          {en ? "Focus mode" : "Fokusmodus"}
+        </label>
+        {/* Small screens show the current step while the full timeline is below the response. */}
+        <span dir="auto">
+          {quiet && session.guided && !session.report
+            ? (en ? "Step " : "Schritt ") +
+              (session.progress.index + 1) +
+              "/" +
+              session.plan.blocks.length +
+              " · " +
+              (session.plan.plan === "regular10" ? 10 : 45) +
+              " min"
+            : state.prefs.goal}
+        </span>
+      </div>
       {session.guided ? (
         <CoachSession
           state={state}
           day={day}
           save={save}
-          blocked={blocked || state.training?.help?.day === day}
+          // Once submission succeeds, microphone cleanup may still report the old draft as busy.
+          // Only a live editor can block navigation, never a saved feedback screen.
+          blocked={!feedback && (blocked || state.training?.help?.day === day)}
           onAdvanced={proceed}
           onClock={setRunning}
         />
@@ -413,6 +481,7 @@ export function AdaptiveCoach({ state, day, save }: Props) {
             {feedback.response.mode === "text" ? (
               <p className="ac-quote">{feedback.response.text}</p>
             ) : null}
+            <WritingAdvice feedback={feedback} />
             <p lang="fa" dir="rtl">
               این نوبت نمره ندارد. به جمله‌ای فکر کن که هنگام گفتنش مکث داشتی.
               همان الگو را در پاسخ بعدی به کار ببر.
@@ -430,6 +499,12 @@ export function AdaptiveCoach({ state, day, save }: Props) {
           <CoachConversation
             task={decision.task}
             round={session.attempts.length}
+            // Alternate clarification and scenario prompts if the same cue keeps recurring.
+            cue={
+              session.attempts.at(-2)?.cue === session.attempts.at(-1)?.cue
+                ? undefined
+                : session.attempts.at(-1)?.cue
+            }
             source={{
               state,
               slot: () => coachDraftSlot(localStorage, state, day),
@@ -456,17 +531,11 @@ export function AdaptiveCoach({ state, day, save }: Props) {
           running={running}
         />
       )}
-      <div className="ac-foot">
-        <label>
-          <input
-            type="checkbox"
-            checked={quiet}
-            onChange={(e) => setQuiet(e.target.checked)}
-          />
-          {en ? "Focus mode" : "Fokusmodus"}
-        </label>
-        <span dir="auto">{state.prefs.goal}</span>
-      </div>
+      {invalid ? (
+        <p id="ac-validation" role="alert" lang="fa" dir="rtl">
+          یک جمله با دست‌کم دو واژهٔ متفاوت بنویس. پاسخت هنوز ثبت نشده است.
+        </p>
+      ) : null}
       <CoachProgress
         key={state.training?.attempts.length ?? 0}
         finalStage={session.report}

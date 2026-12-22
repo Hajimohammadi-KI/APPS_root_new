@@ -134,6 +134,8 @@ export interface CoachState {
   snapshots: Snapshot[];
   training?: CoachTraining;
   placementSkill?: string;
+  // Material preference, not a certificate. Null means the short check had too little evidence.
+  practiceBand?: "A" | "B" | "C" | null;
   sentenceWins?: Record<string, string>;
   drafts?: { day: string; text: string }[];
 }
@@ -273,6 +275,11 @@ function validCoach(value: unknown, lang: Language): value is CoachState {
     !isRecord(value) ||
     value.version !== 1 ||
     (value.training !== undefined && !validTraining(value.training, lang)) ||
+    (value.practiceBand !== undefined &&
+      value.practiceBand !== null &&
+      value.practiceBand !== "A" &&
+      value.practiceBand !== "B" &&
+      value.practiceBand !== "C") ||
     (value.placementSkill !== undefined &&
       !validText(value.placementSkill, 64)) ||
     value.language !== lang ||
@@ -318,6 +325,7 @@ export function createCoach(
   started: string,
   prefs: CoachPreferences,
   placementSkill?: string,
+  practiceBand?: CoachState["practiceBand"],
 ): CoachState {
   if (!validDay(started) || !validPrefs(prefs) || prefs.deadline < started)
     throw Error("Invalid coach settings");
@@ -327,6 +335,7 @@ export function createCoach(
     started,
     prefs,
     ...(placementSkill ? { placementSkill } : {}),
+    ...(placementSkill && practiceBand !== undefined ? { practiceBand } : {}),
     days: {},
     cards: [],
     snapshots: [],
@@ -705,6 +714,20 @@ function validTraining(t: unknown, lang: Language): t is CoachTraining {
       !validText(a.id, 120) ||
       seen.has(a.id) ||
       typeof a.assisted !== "boolean" ||
+      // Only a small catalog index can be restored. An unknown pair falls back to the original task.
+      (a.example !== undefined &&
+        (a.mode !== "text" ||
+          a.conversation ||
+          typeof a.example !== "number" ||
+          !Number.isSafeInteger(a.example) ||
+          a.example < 0 ||
+          a.example > 255)) ||
+      // Only a conversation may carry a bounded follow-up cue through backup or sync.
+      (a.cue !== undefined &&
+        (!a.conversation ||
+          a.mode !== "text" ||
+          typeof a.cue !== "string" ||
+          !["uncertain", "reason", "compare", "condition"].includes(a.cue))) ||
       (a.conversation !== undefined &&
         (a.conversation !== true ||
           a.outcome !== "unrated" ||

@@ -239,15 +239,28 @@ export function freeWritingHints(
   const hint =
     language === "de"
       ? draftPrompt(response, support)
-      : /^Say (?:main purpose|leverage point|main point|goal|purpose|topic) of (?:this|the|our) (?:chat|discussion|meeting|conversation)[.!?]?$/iu.test(
-            response,
-          )
+      : // Ask for missing information without adding an actor or a topic to an open response.
+        /^Then can (?:finds|checks|explains|searches)[.!?]?$/iu.test(response)
         ? {
-            fa: "اگر قصدت پرسیدن است، از What is the …? استفاده کن. برای پرسیدن دربارهٔ نکته‌ای در یک گفت‌وگو، in this conversation هم کاربرد دارد.",
-            en: "If you mean to ask a question, try What is the …? For a point in a discussion you can add in this conversation.",
-            de: "Für eine Frage passt What is the …? Für einen Punkt im Gespräch kannst du in this conversation ergänzen.",
+            fa: "چه کسی این کار را می‌کند؟ قبل از can فاعل را مشخص کن و بعد از آن شکل پایهٔ فعل را بیاور.",
+            de: "Wer handelt? Setze das Subjekt vor can und danach die Grundform des Verbs.",
+            en: "Who performs the action? Add the subject before can and use the base form after it.",
           }[support]
-        : undefined;
+        : /^I (?:need to|must|want to) think about[.!?]?$/iu.test(response)
+          ? {
+              fa: "دربارهٔ چه چیزی فکر می‌کنی؟ موضوع را پس از about بیاور.",
+              de: "Worüber möchtest du nachdenken? Nenne das Thema nach about.",
+              en: "What are you thinking about? Add the topic after about.",
+            }[support]
+          : /^Say (?:main purpose|leverage point|main point|goal|purpose|topic) of (?:this|the|our) (?:chat|discussion|meeting|conversation)[.!?]?$/iu.test(
+                response,
+              )
+            ? {
+                fa: "اگر قصدت پرسیدن است، از What is the …? استفاده کن. برای پرسیدن دربارهٔ نکته‌ای در یک گفت‌وگو، in this conversation هم کاربرد دارد.",
+                en: "If you mean to ask a question, try What is the …? For a point in a discussion you can add in this conversation.",
+                de: "Für eine Frage passt What is the …? Für einen Punkt im Gespräch kannst du in this conversation ergänzen.",
+              }[support]
+            : undefined;
   if (hint)
     return {
       correction: null,
@@ -335,11 +348,21 @@ function ruleHints(
       return null;
     correction += response.slice(cursor, start) + replacement;
     cursor = end;
+    // Narrative present and conversational V2 after "weil"/"obwohl" can
+    // be intentional. Present the written alternative as register guidance.
+    const style =
+      ruleId === "finishedReport" ||
+      (ruleId === "writtenCopula" &&
+        /(?:^|, )(?:weil|obwohl) [^,;.!?\n]{1,65}$/iu.test(
+          response.slice(0, start),
+        ));
     points.push({
       original,
       corrected: replacement,
-      category:
-        support === "fa"
+      ...(style ? { kind: "style" as const } : {}),
+      category: style
+        ? { fa: "سبک نوشتاری", de: "Schreibstil", en: "Writing style" }[support]
+        : support === "fa"
           ? "دستور و نگارش"
           : support === "de"
             ? "Grammatik und Schreibung"

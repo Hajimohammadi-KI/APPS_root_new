@@ -21,7 +21,9 @@ function renderQuestions(language: "de" | "en") {
  for(const domain of ["study","thesis","work","life"]){
  const task=coachBank.find(t=>t.domain===domain && t.language==="${language}");
  const turns=Array.from({length:6},(_,round)=>renderToStaticMarkup(createElement(CoachConversation,{task,round,onAnswer:()=>false,onBusy:()=>{}})));
- rows.push({task,turns});
+ // Uncertainty deserves a clarification, not the next canned scenario.
+ const clarification=renderToStaticMarkup(createElement(CoachConversation,{task,round:1,cue:"uncertain",onAnswer:()=>false,onBusy:()=>{}}));
+ rows.push({task,turns,clarification});
  }
  console.log(JSON.stringify(rows));
  `,
@@ -49,6 +51,7 @@ function renderQuestions(language: "de" | "en") {
       chunk: string;
     };
     turns: string[];
+    clarification: string;
   }[];
 }
 for (const language of ["en", "de"] as const) {
@@ -58,7 +61,11 @@ for (const language of ["en", "de"] as const) {
     () => {
       const items = renderQuestions(language);
       const topics = new Set<string>();
-      for (const { turns, task } of items) {
+      for (const { turns, task, clarification } of items) {
+        expect(clarification).not.toBe(turns[1]);
+        expect(clarification).toContain(
+          language === "de" ? "klären" : "clarify",
+        );
         const questions = new Set<string>();
         for (const [round, html] of turns.entries()) {
           expect(html).toContain("data-conversation=");

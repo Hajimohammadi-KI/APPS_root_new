@@ -121,6 +121,26 @@ async function run(lang, origin, browser, profile) {
     );
     assert.deepEqual((await read("placement")).completed.answers, [0, 1, 0]);
     assert.deepEqual(await evidence(), initial);
+    // Independent writing must not reveal a model early or upload, grade or persist arbitrary text.
+    await field("probe-open").click();
+    await expect(field("probe-example")).toHaveCount(0);
+    await expect(field("probe-compare")).toBeDisabled();
+    await field("probe").fill("   ");
+    await expect(field("probe-compare")).toBeDisabled();
+    // A single placeholder must not reveal the writing model before retrieval.
+    for (const placeholder of ["x", "!!!", "one one"]) {
+      await field("probe").fill(placeholder);
+      await expect(field("probe-compare")).toBeDisabled();
+      await expect(field("probe-example")).toHaveCount(0);
+    }
+    await field("probe").fill("A private attempt");
+    await field("probe-compare").click();
+    await expect(field("probe-example")).toBeVisible();
+    assert.equal(
+      JSON.stringify(await read("placement")).includes("A private attempt"),
+      false,
+    );
+    assert.deepEqual(await evidence(), initial);
     const topic =
       lang === "en"
         ? "Articles a/an/the"
@@ -144,7 +164,8 @@ async function run(lang, origin, browser, profile) {
       page.locator("[data-adaptive-coach] [data-response]"),
     ).toBeVisible({ timeout });
     const coach = await read("daily-coach");
-    assert.equal(coach.placementSkill, "article");
+    // Confirm an exact first task rather than a broad skill that can change with bank order.
+    assert.equal(coach.placementSkill, lang + "-article-study");
     assert.equal(coach.training?.attempts?.length ?? 0, 0);
     const beforeRetry = await evidence();
     assert.equal(beforeRetry.level, initial.level);

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type {
+  CoachAttempt,
   CoachResponse,
   CoachTask,
   CoachState,
@@ -143,7 +144,32 @@ const scenarios: Record<Domain, Scenario> = {
 };
 const domains: readonly Domain[] = ["study", "thesis", "work", "life"];
 
+// Use a follow-up only within the current scenario. A new setting starts
+// with its own question, and repeated cues must not trap a learner in a loop.
+const followUps: Record<NonNullable<CoachAttempt["cue"]>, Turn> = {
+  uncertain: {
+    de: "Welche Information würdest du zuerst klären, um sicherer zu sein?",
+    en: "What information would you clarify first to feel more certain?",
+    fa: "برای اطمینان بیشتر اول کدام نکته را روشن می‌کنی؟",
+  },
+  reason: {
+    de: "Mit welchem Beispiel kannst du deine Begründung stützen?",
+    en: "What example would support your reasoning?",
+    fa: "با چه مثالی می‌توانی از دلیلت پشتیبانی کنی؟",
+  },
+  compare: {
+    de: "Welcher Unterschied ist für deine Entscheidung am wichtigsten?",
+    en: "Which difference matters most for your decision?",
+    fa: "کدام تفاوت برای تصمیمت مهم‌تر است؟",
+  },
+  condition: {
+    de: "Was würdest du tun, wenn diese Voraussetzung wegfiele?",
+    en: "What would you do if that condition no longer applied?",
+    fa: "اگر این شرط برقرار نبود چه می‌کردی؟",
+  },
+};
 interface Props {
+  cue?: CoachAttempt["cue"];
   task: CoachTask;
   source?: { state: CoachState; slot: () => ReturnType<typeof coachDraftSlot> };
   round: number;
@@ -153,6 +179,7 @@ interface Props {
 export function CoachConversation({
   task,
   round,
+  cue,
   onAnswer,
   onBusy,
   source,
@@ -163,7 +190,10 @@ export function CoachConversation({
       (domains.indexOf(task.domain) + Math.floor(turn / 5)) % domains.length
     ] ?? task.domain;
   const scenario = scenarios[domain];
-  const prompt = scenario.turns[turn % 5] ?? scenario.turns[0];
+  const prompt =
+    cue && turn % 5 !== 0
+      ? followUps[cue]
+      : (scenario.turns[turn % 5] ?? scenario.turns[0]);
   const language = task.language,
     en = language === "en";
   return (

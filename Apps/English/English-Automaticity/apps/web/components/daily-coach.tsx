@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import {
   createCoach,
-  initialPlacementSkill,
+  initialPlacement,
   loadCoach,
   saveCoach,
   coachDay,
@@ -115,6 +115,10 @@ export function DailyCoach({ language }: { language: Language }) {
     }
   }
   function configure(prefs: CoachPreferences) {
+    // Keep an existing learner's plan. Only a new plan inherits the completed check.
+    const placement = state
+      ? undefined
+      : initialPlacement(localStorage, language);
     if (
       save(() =>
         state
@@ -133,7 +137,8 @@ export function DailyCoach({ language }: { language: Language }) {
               language,
               day,
               prefs,
-              initialPlacementSkill(localStorage, language),
+              placement?.skill,
+              placement?.band,
             ),
       )
     ) {

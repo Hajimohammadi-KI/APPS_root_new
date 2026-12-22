@@ -8,9 +8,18 @@ import {
   hashes,
   resumeLink,
 } from "./progress-state";
-import { createCoach } from "./automaticity/daily-coach";
+import {
+  createCoach,
+  trackCoachTime,
+  finishCoachStage,
+  useGuidedDay,
+  loadCoach,
+} from "./automaticity/daily-coach";
 import { ownsStorageKey } from "./automaticity/storage";
-import { connectionKey } from "./progress-sync";
+import { connectionKey, SyncFailure } from "./progress-sync";
+import { coachBank } from "./automaticity/coach-bank";
+import { coachDraftSlot } from "./automaticity/coach-draft";
+import { currentQuestion, train } from "./automaticity/coach-diary";
 
 const code = "AbCdEfGhIjKlMnOpQrStUvWxYz012345";
 const pref = "automaticity:v2:de:",
@@ -257,6 +266,14 @@ test("pair, pull, work offline, resume, confirm a conflict at the reviewed revis
   expect(a.db.getItem(draft)).toBe(write("mac"));
   await a.client.resolve("remote");
   expect(a.db.getItem(draft)).toBe(write("phone2"));
+  // A mistaken confirmation must not make either version unrecoverable.
+  a.client.restore();
+  expect(a.client.state().recovery).toBe(true);
+  const saved = await a.client.recovery();
+  expect(saved).toContain("phone2");
+  expect(saved).toContain("mac");
+  expect(saved).not.toContain(a.client.code());
+  expect(a.db.getItem(connectionKey("de"))).not.toContain("phone2");
   a.client.disconnect();
   expect(a.client.code()).toBe("");
   expect(a.db.getItem(draft)).toBe(write("phone2"));
@@ -267,6 +284,576 @@ test("pair, pull, work offline, resume, confirm a conflict at the reviewed revis
   expect(payload).toEqual("");
   expect(b.client.code()).toBe("");
 });
+
+for (const language of ["en", "de"] as const) {
+  const key = "automaticity:v2:" + language + ":daily-coach";
+  const initial = createCoach(
+    language,
+    "2026-12-22",
+    JSON.parse(sample()).prefs,
+  );
+  const rows = (state: typeof initial) =>
+    new Map([[key, JSON.stringify(state)]]);
+  // Use the real question selector and draft identity rather than a synthetic draft.
+  const firstDay = "2026-12-22",
+    secondDay = "2026-12-23",
+    seed = useGuidedDay(initial, firstDay);
+  const answer = (day: string, correct: boolean) => {
+    const task = currentQuestion(seed, day, coachBank).task;
+    return train(seed, day, coachBank, task.id, {
+      mode: "text",
+      text: correct ? task.answer : task.wrong,
+      latencyMs: null,
+    });
+  };
+  test(
+    language +
+      " reopens a genuine active draft after merging another day's evidence",
+    async () => {
+      const db = store(),
+        a = answer(firstDay, true),
+        b = answer(secondDay, true);
+      db.setItem(key, JSON.stringify(b));
+      coachDraftSlot(db, b, secondDay).write(b, "unfinished work", true, true);
+      const merged = await planChanges(
+        rows(a),
+        collectProgress(db, language),
+        await hashes(rows(seed)),
+        language,
+      );
+      expect(merged.conflicts).toEqual([]);
+      for (const [k, v] of merged.rows) db.setItem(k, v);
+      const next = loadCoach(db, language)!;
+      expect(next.training?.attempts).toHaveLength(2);
+      expect(coachDraftSlot(db, next, secondDay).draft?.text).toBe(
+        "unfinished work",
+      );
+      // A changed question must not receive text intended for another prompt.
+      const original = store();
+      original.setItem(key, JSON.stringify(seed));
+      coachDraftSlot(original, seed, firstDay).write(
+        seed,
+        "old question",
+        false,
+        false,
+      );
+      const unsafe = await planChanges(
+        rows(a),
+        collectProgress(original, language),
+        await hashes(rows(seed)),
+        language,
+      );
+      expect(unsafe.conflicts).toContain(key);
+      expect(unsafe.conflicts).toContain(
+        "automaticity:v2:" + language + ":coach-draft",
+      );
+    },
+  );
+  // Opposite answers on the same prompt cannot depend on which device syncs first.
+  test(
+    language +
+      " incomparable evidence on the same prompt requires review in both orders",
+    async () => {
+      const good = rows(answer(firstDay, true)),
+        bad = rows(answer(firstDay, false));
+      const base = await hashes(rows(seed));
+      for (const [a, b] of [
+        [good, bad],
+        [bad, good],
+      ]) {
+        expect((await planChanges(a!, b!, base, language)).conflicts).toContain(
+          key,
+        );
+        const selected = await planChanges(a!, b!, base, language, "local");
+        expect(JSON.parse(selected.rows.get(key)!).training.attempts).toEqual(
+          JSON.parse(a!.get(key)!).training.attempts,
+        );
+      }
+    },
+  );
+  // The actual manual value, plan and timer can all differ from the default target.
+  test(
+    language + " previews the disputed day and actual coach options",
+    async () => {
+      const db = store(),
+        day = firstDay;
+      const state = (n: number) =>
+        JSON.stringify({
+          ...initial,
+          days: {
+            [day]: { plan: n === 7 ? "regular10" : "guided45", done: [] },
+          },
+          training: { attempts: [], timer: n === 7, minutes: { [day]: n } },
+        });
+      db.setItem(key, state(7));
+      const payload = await sealProgress(
+        await pairKeys(code, language),
+        JSON.stringify({
+          version: 1,
+          language,
+          route: "/coach",
+          rows: [[key, state(45)]],
+        }),
+      );
+      const client = createProgressSync(language, {
+        db,
+        path: () => "/",
+        editing: () => false,
+        refresh: () => {},
+        send: async () => ({ etag: "1", payload }),
+      });
+      await client.join(code);
+      const diff = client.state().conflicts?.[0];
+      expect(diff?.local).toContain("7 min");
+      expect(diff?.remote).toContain("45 min");
+      expect(diff?.local).toContain(day);
+      expect(diff?.local).toContain("10 min");
+      expect(diff?.local).toContain("Timer");
+    },
+  );
+  // An interrupted setup has never reviewed the new revision. Do not delete it.
+  test(
+    language + " unconfirmed pairing cannot erase unseen remote progress",
+    async () => {
+      const db = store(),
+        calls: string[] = [];
+      const client = createProgressSync(language, {
+        db,
+        path: () => "/",
+        editing: () => false,
+        refresh: () => {},
+        send: async (_, body) => {
+          calls.push(body.action);
+          if (body.action === "create") throw new TypeError("response lost");
+          return { etag: "newer" };
+        },
+      });
+      await client.create();
+      await client.erase();
+      expect(calls).not.toContain("delete");
+      expect(client.code()).toHaveLength(32);
+    },
+  );
+  // Storage events can arrive after a click. Check identity before the controller acts too.
+  test(
+    language + " stale tabs cannot erase or disconnect a newly paired account",
+    async () => {
+      const db = store(),
+        calls: string[] = [];
+      const device = () =>
+        createProgressSync(language, {
+          db,
+          path: () => "/",
+          editing: () => false,
+          refresh: () => {},
+          send: async (_, body) => {
+            calls.push(body.action);
+            return { etag: "1" };
+          },
+        });
+      const a = device();
+      await a.create();
+      const b = device(),
+        c = device();
+      a.disconnect();
+      await a.create();
+      const replacement = a.code();
+      // A stale tab must not reveal the next device code, read its exports or update its resume location.
+      const storageKey = connectionKey(language);
+      const archive = await sealProgress(
+        await pairKeys(replacement, language),
+        JSON.stringify({ name: "fresh-copy" }),
+      );
+      db.setItem(
+        storageKey,
+        JSON.stringify({
+          ...JSON.parse(db.getItem(storageKey)!),
+          archives: [archive],
+        }),
+      );
+      expect(await a.recovery()).toContain("fresh-copy");
+      expect(b.code()).toBe("");
+      await expect(b.recovery()).rejects.toThrow("no_recovery");
+      const original = db.getItem(storageKey);
+      db.setItem(key, JSON.stringify(seed));
+      b.remember();
+      expect(db.getItem(storageKey)).toBe(original);
+      await b.erase();
+      c.disconnect();
+      expect(calls).toEqual(["create", "create"]);
+      expect(a.code()).toBe(replacement);
+    },
+  );
+  // An older confirmation in another tab must not erase a later upload made with the same code.
+  test(
+    language + " same-account revisions invalidate a pending erase and unlink",
+    async () => {
+      const db = store(),
+        calls: string[] = [];
+      const device = () =>
+        createProgressSync(language, {
+          db,
+          path: () => "/",
+          editing: () => false,
+          refresh: () => {},
+          send: async (_, body) => {
+            calls.push(body.action);
+            return { etag: "1" };
+          },
+        });
+      const a = device();
+      await a.create();
+      const staleErase = device(),
+        staleUnlink = device();
+      const k = connectionKey(language);
+      const latest = JSON.stringify({
+        ...JSON.parse(db.getItem(k)!),
+        etag: "2",
+      });
+      db.setItem(k, latest);
+      await staleErase.erase();
+      staleUnlink.disconnect();
+      expect(calls).toEqual(["create"]);
+      expect(db.getItem(k)).toBe(latest);
+    },
+  );
+  // A shorter manual duration may be a deliberate correction of a larger figure.
+  test(language + " manual minutes respect the learner's choice", async () => {
+    const day = "2026-12-22";
+    const manual = (n: number) =>
+      rows({
+        ...initial,
+        training: { attempts: [], timer: false, minutes: { [day]: n } },
+      });
+    const left = manual(7),
+      right = manual(45),
+      base = await hashes(left);
+    expect(
+      (await planChanges(left, right, base, language)).conflicts,
+    ).toContain(key);
+    const decided = await planChanges(left, right, base, language, "local");
+    expect(JSON.parse(decided.rows.get(key)!).training.minutes[day]).toBe(7);
+  });
+  // A parallel retrieval answer must never unlock a conversation stage on another device.
+  test(
+    language +
+      " divergent same-day stages require review and retain the chosen stage boundary",
+    async () => {
+      const day = "2026-12-22";
+      const step = (state: typeof initial, id: string): typeof initial => {
+        const attempts = state.training?.attempts ?? [];
+        return {
+          ...state,
+          training: {
+            timer: false,
+            minutes: {},
+            attempts: [
+              ...attempts,
+              {
+                id,
+                day,
+                taskId: language + "-sample",
+                phase: "first",
+                mode: "text",
+                assisted: false,
+                latencyMs: null,
+                durationMs: null,
+                outcome: "error",
+              },
+            ],
+          },
+        };
+      };
+      const start = useGuidedDay(initial, day);
+      const completed = finishCoachStage(
+        step(start, day + "-1-" + crypto.randomUUID()),
+        day,
+        0,
+      );
+      const advanced = finishCoachStage(
+        step(completed, day + "-2-" + crypto.randomUUID()),
+        day,
+        1,
+      );
+      const parallel = step(start, day + "-1-" + crypto.randomUUID());
+      const result = await planChanges(
+        rows(advanced),
+        rows(parallel),
+        {},
+        language,
+      );
+      expect(result.conflicts).toContain(key);
+      for (const choice of ["local", "remote"] as const) {
+        const decided = await planChanges(
+          rows(advanced),
+          rows(parallel),
+          {},
+          language,
+          choice,
+        );
+        const restored = loadCoach(
+          { getItem: () => decided.rows.get(key)! },
+          language,
+        )!;
+        expect(restored.training?.attempts).toEqual(
+          (choice === "local" ? advanced : parallel).training?.attempts,
+        );
+        if (choice === "local")
+          expect(() => finishCoachStage(restored, day, 2)).toThrow();
+      }
+    },
+  );
+  // Two older devices could allocate the same ordinal while both were offline.
+  // Never silently change the assessment for such an ID.
+  test(
+    language +
+      " a colliding legacy answer requires review and distinct same-day attempts are retained",
+    async () => {
+      const day = "2026-12-22",
+        id = day + "-1";
+      const make = (
+        id: string,
+        outcome: "error" | "match",
+      ): typeof initial => ({
+        ...initial,
+        training: {
+          attempts: [
+            {
+              id,
+              day,
+              taskId: language + "-sample",
+              phase: "first",
+              mode: "text",
+              assisted: false,
+              latencyMs: null,
+              durationMs: null,
+              outcome,
+            },
+          ],
+          minutes: {},
+          timer: false,
+        },
+      });
+      const local = rows(make(id, "error")),
+        remote = rows(make(id, "match"));
+      const base = await hashes(rows(initial));
+      const reviewed = await planChanges(local, remote, base, language);
+      expect(reviewed.conflicts).toContain(key);
+      expect(reviewed.rows.get(key)).toBe(local.get(key));
+      const resolved = await planChanges(
+        local,
+        remote,
+        base,
+        language,
+        "local",
+      );
+      expect(
+        JSON.parse(resolved.rows.get(key)!).training.attempts[0].outcome,
+      ).toBe("error");
+      // Separate tasks at the same stage remain independent.
+      const independent = make(day + "-2", "match");
+      independent.training!.attempts[0]!.taskId = language + "-other";
+      const distinct = await planChanges(
+        local,
+        rows(independent),
+        base,
+        language,
+      );
+      expect(
+        JSON.parse(distinct.rows.get(key)!).training.attempts,
+      ).toHaveLength(2);
+    },
+  );
+  // A deliberate day plan is a preference even when the learner has not typed yet.
+  test(
+    language + " an explicit daily plan cannot change silently",
+    async () => {
+      const day = "2026-12-22";
+      const local = rows(useGuidedDay(initial, day)),
+        remote = rows({
+          ...initial,
+          days: { [day]: { plan: "regular10", done: [] } },
+        });
+      expect(
+        (await planChanges(local, remote, await hashes(local), language))
+          .conflicts,
+      ).toContain(key);
+    },
+  );
+  // Another device may already have deleted the copy. Never resurrect its old code.
+  test(
+    language +
+      " probes a failed setup before retry and never recreates a deleted established copy",
+    async () => {
+      const db = store(),
+        calls: string[] = [],
+        tokens = new Set<string>();
+      let read = 0;
+      const client = createProgressSync(language, {
+        db,
+        path: () => "/",
+        editing: () => false,
+        refresh: () => {},
+        send: async (token, body) => {
+          tokens.add(token);
+          calls.push(body.action);
+          if (body.action === "read") {
+            if (!read++) throw new TypeError("timeout");
+            throw new SyncFailure("missing");
+          }
+          if (calls.length === 1) throw new TypeError("timeout");
+          return { etag: "created" };
+        },
+      });
+      await client.create();
+      await client.sync();
+      expect(calls).toEqual(["create", "read"]);
+      await client.sync();
+      expect(client.state().status).toBe("missing");
+      expect(calls).toEqual(["create", "read", "read"]);
+      await client.create();
+      expect(client.state().status).toBe("ready");
+      await client.sync();
+      expect(client.state().status).toBe("missing");
+      expect(calls).toEqual([
+        "create",
+        "read",
+        "read",
+        "read",
+        "create",
+        "read",
+      ]);
+      expect(tokens.size).toBe(2);
+    },
+  );
+  // Stage boundaries index the full diary, so another day's inserted attempts must shift them.
+  test(
+    language +
+      " independent coach days retain time, evidence and completion boundaries",
+    async () => {
+      const branch = (day: string, id: string, n: number) => {
+        const state = trackCoachTime(useGuidedDay(initial, day), day, 0, n);
+        state.training = {
+          timer: false,
+          minutes: { [day]: 1 },
+          attempts: [
+            {
+              id,
+              day,
+              taskId: language + "-sample",
+              phase: "first",
+              outcome: "error",
+              mode: "text",
+              assisted: false,
+              durationMs: null,
+              latencyMs: null,
+            },
+          ],
+        };
+        return finishCoachStage(state, day, 0);
+      };
+      const a = branch("2026-12-22", "a", 121),
+        b = branch("2026-12-23", "b", 70);
+      const base = await hashes(rows(initial));
+      const result = await planChanges(rows(b), rows(a), base, language);
+      expect(result.conflicts).toEqual([]);
+      const merged = loadCoach(
+        { getItem: () => result.rows.get(key)! },
+        language,
+      )!;
+      expect(merged.days["2026-12-22"]?.elapsed?.[0]).toBe(121);
+      expect(merged.days["2026-12-23"]?.elapsed?.[0]).toBe(70);
+      expect(merged.training?.attempts.map((v) => v.outcome)).toEqual([
+        "error",
+        "error",
+      ]);
+      expect(merged.days["2026-12-23"]?.boundaries).toEqual([2]);
+      // Choosing conflicting settings must not also discard unrelated practice days.
+      b.prefs = { ...b.prefs, goal: "updated" };
+      expect(
+        (await planChanges(rows(a), rows(b), base, language)).conflicts,
+      ).toContain(key);
+      const decided = await planChanges(
+        rows(a),
+        rows(b),
+        base,
+        language,
+        "local",
+      );
+      expect(Object.keys(JSON.parse(decided.rows.get(key)!).days)).toHaveLength(
+        2,
+      );
+    },
+  );
+  // Simulate process loss after a server commit and a separate offline edit away from Home.
+  for (const interrupted of [true, false])
+    test(
+      language +
+        (interrupted
+          ? " interrupted pairing reuses the saved code"
+          : " remembers an offline Studio path"),
+      async () => {
+        const db = store(),
+          calls: string[] = [];
+        let path = "/coach",
+          payload = "",
+          offline = false;
+        db.setItem(key, JSON.stringify(initial));
+        const device = () =>
+          createProgressSync(language, {
+            db,
+            path: () => path,
+            editing: () => false,
+            refresh: () => {},
+            send: async (_, body) => {
+              if (offline) throw new TypeError("offline");
+              calls.push(body.action);
+              if (body.action === "create") {
+                payload = body.payload;
+                if (interrupted)
+                  throw new DOMException("timeout", "AbortError");
+              }
+              if (body.action === "write") payload = body.payload;
+              return { etag: "1", payload };
+            },
+          });
+        const first = device();
+        await first.create();
+        expect(first.code()).toHaveLength(32);
+        const next = device();
+        if (interrupted) {
+          expect(next.state().status).not.toBe("ready");
+          await next.create();
+          expect(next.code()).toBe(first.code());
+          expect(calls).toEqual(["create", "read"]);
+          return;
+        }
+        path = "/studio?resume=sample";
+        db.setItem(
+          "automaticity:v2:" + language + ":studio-draft:sample",
+          JSON.stringify({
+            version: 1,
+            language,
+            topicId: "sample",
+            transcript: "test",
+            reviewRequired: true,
+          }),
+        );
+        offline = true;
+        await next.sync();
+        offline = false;
+        path = "/";
+        const home = device();
+        await home.sync();
+        expect(home.state().resume).toBe("/studio?resume=sample");
+        expect(
+          JSON.parse(
+            await openProgress(await pairKeys(home.code(), language), payload),
+          ).route,
+        ).toBe("/studio?resume=sample");
+      },
+    );
+}
 test("a missing remote level never clears an explicit choice", async () => {
   const a = new Map([[pref + "level", "B1"]]);
   expect(
@@ -351,6 +938,37 @@ test("typing during an upload never conflicts with the acknowledged update", asy
   expect(client.state().status).toBe("ready");
   expect(i).toBe(3);
   expect(db.getItem(draft)).toBe(write("ab"));
+});
+// A response can disappear after a successful write. A subsequent local edit
+// is newer than that acknowledged payload, not a simultaneous remote change.
+test("reopening after a lost write response retains a newer draft without a false conflict", async () => {
+  const db = store();
+  let payload = "",
+    revision = 0;
+  const device = () =>
+    createProgressSync("de", {
+      db,
+      path: () => "/grammar",
+      editing: () => false,
+      refresh: () => {},
+      send: async (_, body) => {
+        if (body.action === "create" || body.action === "write") {
+          payload = body.payload;
+          if (++revision === 2) throw new TypeError("lost reply");
+        }
+        return { etag: String(revision), payload };
+      },
+    });
+  const first = device();
+  await first.create();
+  db.setItem(draft, write("first edit"));
+  await first.sync();
+  db.setItem(draft, write("second edit"));
+  const second = device();
+  await second.sync();
+  expect(second.state().status).toBe("ready");
+  expect(revision).toBe(3);
+  expect(db.getItem(draft)).toBe(write("second edit"));
 });
 test("resume links keep only a matching Studio draft topic, never external URLs", () => {
   const rows = new Map([

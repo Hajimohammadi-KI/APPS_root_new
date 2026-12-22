@@ -40,6 +40,8 @@ export * from "./scheduler-pilot";
 export { mountRecordingReview } from "./recording-review";
 
 export * from "./coach-policy";
+// Reuse the same bounded free-writing rules for coach and studio feedback.
+export { buildCorrectionFeedback } from "../correction-feedback";
 export * from "./coach-bank";
 export * from "./coach-diary";
 export * from "./placement";

@@ -1,4 +1,6 @@
 import { isRecord, type Language } from "./contracts";
+import type { CoachTask } from "./coach-bank";
+import type { CoachAttempt } from "./coach-policy";
 import {
   placementBank,
   placementLevels,
@@ -109,6 +111,49 @@ export function placementLink(item: PlacementItem) {
   );
 }
 
+// Placement may guide the next unseen construction, never override real
+// evidence. Leave every attempted skill in its original slots so ties among
+// reviews, repairs and transfer contexts keep their existing priority.
+export function prioritizePlacementBand(
+  tasks: readonly CoachTask[],
+  placementSkill: string | undefined,
+  attempts: readonly CoachAttempt[],
+  practiceBand?: "A" | "B" | "C" | null,
+): readonly CoachTask[] {
+  const seed = tasks.find((t) => t.id === placementSkill);
+  if (!seed) return tasks; // Legacy profiles stored broad skills with no level.
+  const items = placementBank[seed.language];
+  const focus = items.find((item) => item.taskId === seed.id);
+  // A single missed higher-level item must not move all subsequent tasks above the recommended range.
+  if (!focus || practiceBand === null) return tasks;
+  const attempted = new Set(
+    attempts.filter((a) => !a.conversation).map((a) => a.taskId),
+  );
+  const seen = new Set(
+    tasks.filter((t) => attempted.has(t.id)).map((t) => t.skill),
+  );
+  const band = items.filter(
+    (item) =>
+      item.level[0] === (practiceBand ?? focus.level[0]) &&
+      !seen.has(item.skill),
+  );
+  if (!band.length) return tasks;
+
+  // Prefer the exact subskill and level, then other prompts in the same band.
+  // Stable sorting preserves curriculum order among unrelated tasks.
+  const priority = new Map(
+    band.map((item) => [
+      item.taskId,
+      item === focus ? 0 : item.level === focus.level ? 1 : 2,
+    ]),
+  );
+  const unseen = tasks
+    .filter((t) => !seen.has(t.skill))
+    .sort((a, b) => (priority.get(a.id) ?? 3) - (priority.get(b.id) ?? 3));
+  let index = 0;
+  return tasks.map((t) => (seen.has(t.skill) ? t : unseen[index++]!));
+}
+
 function checkPlacement(value: unknown, language: Language): PlacementState {
   // This check also guards device sync. Keep only the recognised schema,
   // so an unexpected field cannot carry text into a progress snapshot.
@@ -169,7 +214,7 @@ export function savePlacement(
   store.setItem(key, bytes);
   if (store.getItem(key) !== bytes) throw Error("Placement not saved");
 }
-export function initialPlacementSkill(
+export function initialPlacement(
   store: Pick<LocalStore, "getItem">,
   language: Language,
 ) {
@@ -177,8 +222,22 @@ export function initialPlacementSkill(
     const completed = readPlacement(store, language).completed;
     if (!completed) return undefined;
     const result = placementResult(language, completed);
-    return result?.errors[0]?.item.skill ?? result?.unknown[0]?.item.skill;
+    // Even a perfect recognition round needs a level-appropriate production baseline.
+    // Preserve the concrete task and the suggested practice range independently.
+    if (!result) return undefined;
+    const letter = result.band?.[0];
+    const band: "A" | "B" | "C" | null =
+      letter === "A" || letter === "B" || letter === "C" ? letter : null;
+    return { skill: result.focus.taskId, band };
   } catch {
     return undefined;
   }
+}
+
+// Retain the original single-value API for older clients and backup checks.
+export function initialPlacementSkill(
+  store: Pick<LocalStore, "getItem">,
+  language: Language,
+) {
+  return initialPlacement(store, language)?.skill;
 }

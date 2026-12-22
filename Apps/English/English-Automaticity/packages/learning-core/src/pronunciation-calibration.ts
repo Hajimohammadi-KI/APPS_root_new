@@ -100,7 +100,8 @@ function validId(id: unknown): id is string {
 }
 
 export const minimumRecordings = 200;
-const minimumSpeakers = { correct: 60, error: 20 };
+// Intake and statistical analysis must report the same per-split speaker requirements.
+export const minimumSpeakers = { correct: 60, error: 20 } as const;
 export function checkCalibrationScope(config: CalibrationConfig) {
   if (
     typeof config.modelSha256 !== "string" ||

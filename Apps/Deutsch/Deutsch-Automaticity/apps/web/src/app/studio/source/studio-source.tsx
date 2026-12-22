@@ -391,7 +391,8 @@ export default function Home() {
 
             <SpeechPracticePanel
               textReady={!recorder.localTranscriptPending}
-              key={`speech:${selected.id}`}
+              /* Reset the recorder controls per topic without losing the review list. */
+              topicId={selected.id}
               practiceMode={practiceMode}
               transcript={recorder.transcript}
               evidence={recorder.recognitionEvidence}

@@ -7,11 +7,16 @@ export const verdicts = {
 } as const;
 export type ReviewKind = keyof typeof verdicts;
 
+// Keep the offline form and the importer in sync. Rejecting obvious fillers
+// prevents accidental empty reports but cannot verify someone's qualifications.
+export const reviewFiller =
+  /^(?:.{0,1}|(\p{L})\1+|\p{N}+|na|tbd|todo|placeholder|test|null|none|dummy|keine|نمونه)$/iu;
+
 function note(value: unknown) {
   return (
     typeof value === "string" &&
     value.length <= 800 &&
-    /[\p{L}\p{N}]/u.test(value)
+    !reviewFiller.test(value.replace(/[^\p{L}\p{N}]/gu, ""))
   );
 }
 function readRatings(raw: unknown) {
@@ -87,7 +92,11 @@ export function compareTeacherReviews(
     if (!second) throw Error("The responses concern different examples");
     const agreed =
       first === second && first !== "uncertain" && first !== "unusable";
-    return { id, first, second, agreed };
+    // Two reviewers may agree the advice needs revision or the audio raises
+    // a concern. Keep agreement counts separate from the follow-up queue.
+    const actionRequired =
+      !agreed || first !== (left.kind === "speech" ? "clear" : "useful");
+    return { id, first, second, agreed, actionRequired };
   });
   const agreed = rows.filter((r) => r.agreed).length;
   return {
@@ -96,6 +105,7 @@ export function compareTeacherReviews(
     rows,
     agreed,
     unresolved: rows.length - agreed,
+    actionRequired: rows.filter((row) => row.actionRequired).length,
     readyForProduction: false as const,
   };
 }

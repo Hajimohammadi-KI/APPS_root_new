@@ -30,6 +30,10 @@ const files = {
   "daily-coach.css": "components/daily-coach.css",
   "coach-sections.tsx": "components/coach-sections.tsx",
   "coach-copy.ts": "components/coach-copy.ts",
+  // Keep the pairing rules and consent workflow identical across both Studios.
+  "human-speech-review.tsx": "app/studio/source/human-speech-review.tsx",
+  "review-evidence.tsx": "app/studio/source/review-evidence.tsx",
+  "review-cohort.tsx": "app/studio/source/review-cohort.tsx",
   "review-returns.tsx": "app/studio/source/review-returns.tsx",
   "discourse-review.tsx": "app/studio/source/discourse-review.tsx",
   "learning-home.css": "app/styles/pages/learning-home.css",

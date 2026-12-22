@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { auditPacket } from "@automaticity/learning-core/speech";
 
+import { ReviewEvidence } from "./review-evidence";
 type Language = "en" | "de";
 type Report = Awaited<ReturnType<typeof auditPacket>>;
 const labels = {
@@ -71,7 +72,7 @@ const labels = {
     local:
       "خلاصه بدون صدا، متن، مشخصات و یادداشت داور ذخیره می‌شود. تطبیق فایل‌ها استقلال داوران را اثبات نمی‌کند و نمره نمی‌دهد.",
     agreement: "توافق داوران",
-    pending: "نیازمند بررسی",
+    pending: "اختلاف یا ابهام در نظرها",
     listen:
       "پیش از تغییر تلفظ، با معلم بررسی کن که کدام صدا یا تکیه نیاز به تمرین دارد.",
     ok: "هر دو داور عبارت هدف را در این ضبط واضح شنیدند.",
@@ -123,6 +124,19 @@ export function ReviewReturns({
   locale: "fa" | Language;
 }) {
   const t = labels[locale];
+  // A unanimous request for revision is still work, even without disagreement.
+  const actions =
+    locale === "fa"
+      ? "نیازمند اقدام"
+      : locale === "de"
+        ? "Handlungsbedarf"
+        : "Action required";
+  const standard =
+    locale === "fa"
+      ? "۱۲ نمونهٔ استاندارد"
+      : locale === "de"
+        ? "12 Standardbeispiele"
+        : "12 standard examples";
   const [files, setFiles] = useState<File[]>([]);
   const [report, setReport] = useState<Report | null>(null);
   const [status, setStatus] = useState<"idle" | "reading" | "failed">("idle");
@@ -194,96 +208,111 @@ export function ReviewReturns({
     }
   };
   return (
-    <details
-      data-review-pair=""
-      className="review-returns"
-      lang={locale}
-      dir={locale === "fa" ? "rtl" : "ltr"}
-      onToggle={(event) => {
-        if (!event.currentTarget.open) reset();
-      }}
-    >
-      <summary>{t.title}</summary>
-      <div className="rr-body">
-        <p>{t.intro}</p>
-        <div className="rr-pickerbar">
-          <label className="rr-picker">
-            {t.choose}
-            <input
-              type="file"
-              multiple
-              accept=".html,.json"
-              onChange={(event) => {
-                const added = Array.from(event.currentTarget.files ?? []);
-                event.currentTarget.value = "";
-                void select(added);
-              }}
-            />
-          </label>
-          <span role="status">
-            {status === "reading"
-              ? t.reading
-              : `${files.length} / 3 ${t.chosen}`}
-          </span>
-        </div>
-        {status === "failed" ? <p role="alert">{t.invalid}</p> : null}
-        {report ? (
-          <div
-            data-pair-report=""
-            data-kind={report.kind}
-            data-unresolved={report.unresolved}
-            aria-live="polite"
-          >
-            <strong>{report.kind === "speech" ? t.speech : t.discourse}</strong>
-            <p>
-              {t.agreement} {report.agreed} · {t.pending} {report.unresolved}
-            </p>
-            {report.levels
-              ? Object.entries(report.levels).map(([level, part]) =>
-                  part.reviewed ? (
-                    <p key={level} data-review-level={level}>
-                      <bdi>{level}</bdi>
-                      <span>{t.useful}</span>
-                      <bdi>
-                        {part.useful}/{part.reviewed}
-                      </bdi>
-                      <span>{t.misleading}</span>
-                      <bdi>{part.flagged}</bdi>
-                    </p>
-                  ) : null,
-                )
-              : null}
-            <ol>
-              {report.rows.map((row, index) => (
-                <li
-                  key={row.id}
-                  data-case-number={index + 1}
-                  data-flagged={row.flagged}
-                >
-                  <bdi dir="ltr">
-                    {index + 1}
-                    {row.level ? ` · ${row.level}` : ""}
-                  </bdi>
-                  <span>{describe(row)}</span>
-                </li>
-              ))}
-            </ol>
-            <p>{t.local}</p>
-            <button
-              type="button"
-              data-pair-download=""
-              onClick={() => download(report)}
-            >
-              {t.save}
-            </button>
+    <>
+      <ReviewEvidence language={language} locale={locale} />
+      <details
+        data-review-pair=""
+        className="review-returns"
+        lang={locale}
+        dir={locale === "fa" ? "rtl" : "ltr"}
+        onToggle={(event) => {
+          if (!event.currentTarget.open) reset();
+        }}
+      >
+        <summary>{t.title}</summary>
+        <div className="rr-body">
+          <p>{t.intro}</p>
+          <div className="rr-pickerbar">
+            <label className="rr-picker">
+              {t.choose}
+              <input
+                type="file"
+                multiple
+                accept=".html,.json"
+                onChange={(event) => {
+                  const added = Array.from(event.currentTarget.files ?? []);
+                  event.currentTarget.value = "";
+                  void select(added);
+                }}
+              />
+            </label>
+            <span role="status">
+              {status === "reading"
+                ? t.reading
+                : `${files.length} / 3 ${t.chosen}`}
+            </span>
           </div>
-        ) : null}
-        {files.length > 0 ? (
-          <button type="button" data-pair-clear="" onClick={reset}>
-            {t.clear}
-          </button>
-        ) : null}
-      </div>
-    </details>
+          {status === "failed" ? <p role="alert">{t.invalid}</p> : null}
+          {report ? (
+            <div
+              data-pair-report=""
+              data-standard={report.standardPacket}
+              data-action-required={report.actionRequired}
+              data-kind={report.kind}
+              data-unresolved={report.unresolved}
+              aria-live="polite"
+            >
+              <strong>
+                {report.kind === "speech" ? t.speech : t.discourse}
+              </strong>
+              <p>
+                {t.agreement} {report.agreed} · {t.pending} {report.unresolved}
+              </p>
+              <p>
+                {report.standardPacket ? standard + " · " : ""}
+                <strong>
+                  {actions} {report.actionRequired}
+                </strong>
+              </p>
+              {report.levels
+                ? Object.entries(report.levels).map(([level, part]) =>
+                    part.reviewed ? (
+                      <p key={level} data-review-level={level}>
+                        <bdi>{level}</bdi>
+                        <span>{t.useful}</span>
+                        <bdi>
+                          {part.useful}/{part.reviewed}
+                        </bdi>
+                        <span>{actions}</span>
+                        <bdi>{part.actionRequired}</bdi>
+                        <span>{t.misleading}</span>
+                        <bdi>{part.flagged}</bdi>
+                      </p>
+                    ) : null,
+                  )
+                : null}
+              <ol>
+                {report.rows.map((row, index) => (
+                  <li
+                    key={row.id}
+                    data-case-number={index + 1}
+                    data-flagged={row.flagged}
+                  >
+                    <bdi dir="ltr">
+                      {index + 1}
+                      {row.level ? ` · ${row.level}` : ""}
+                    </bdi>
+                    <span>{describe(row)}</span>
+                  </li>
+                ))}
+              </ol>
+              <p>{t.local}</p>
+              <button
+                type="button"
+                data-pair-download=""
+                onClick={() => download(report)}
+              >
+                {t.save}
+              </button>
+            </div>
+          ) : null}
+          {files.length > 0 ? (
+            <button type="button" data-pair-clear="" onClick={reset}>
+              {t.clear}
+            </button>
+          ) : null}
+        </div>
+      </details>
+    </>
   );
 }

@@ -563,3 +563,8 @@ export class RecognitionCollector {
     };
   }
 }
+
+// Share the offline validation and teacher forms with both browsers and the CLI.
+export * from "./review-intake";
+export { makeStandardReview } from "./standard-review";
+export { reviewDates } from "./review-calendar";

@@ -466,6 +466,13 @@ test("W26 and W32 distinguish deployed tools from independent validation in both
           ),
         ),
       ];
+      // A checked tool should land on the action, even on a small Studio screen.
+      const hash = item.id === "W26" ? "review-speech" : "review-writing";
+      for (const app of data.apps) {
+        expect(html.includes(app.url + "studio#" + hash)).toBe(tick);
+        if (item.id === "W32")
+          expect(html.includes(app.url + "studio#review-days")).toBe(tick);
+      }
       expect(tools.length).toBe(2);
       expect(tools.every((t) => t[0].includes(" checked") === tick)).toBe(true);
       expect(renderRoadmapMarkdown(data)).toContain("- [ ] " + item.id);

@@ -34,7 +34,13 @@ export function speechAudioSource(
     input.audioBase64.length === 0 ||
     input.audioBase64.length > 17000000 ||
     input.audioBase64.length % 4 !== 0 ||
-    !/^[A-Za-z0-9+/]*={0,2}$/u.test(input.audioBase64)
+    !/^[A-Za-z0-9+/]*={0,2}$/u.test(input.audioBase64) ||
+    // Recording identity uses the encoded bytes. Require zero unused bits so
+    // changing only the padding bits cannot turn one recording into two.
+    (input.audioBase64.endsWith("==")
+      ? !/[AQgw]/u.test(input.audioBase64.at(-3)!)
+      : input.audioBase64.endsWith("=") &&
+        !/[AEIMQUYcgkosw048]/u.test(input.audioBase64.at(-2)!))
   )
     return null;
   if (input.intendedWords.length > 500 || input.focus.length > 2000)

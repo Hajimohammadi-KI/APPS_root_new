@@ -92,8 +92,9 @@ async function renderReviewSheet(
  </article>`,
     )
     .join("");
+  // Explain why a filled-in field can still block the offline download.
   return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${digest}'; style-src 'unsafe-inline'; media-src data:; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>${sheetStyle}</style></head>
- <body data-required="${label("Please enter your response.", "Bitte antworte auf diese Frage.")}" data-saved="${label("Check Downloads for the JSON file. Return only that file to the person who requested the review.", "Prüfe den Download der JSON-Datei. Gib nur diese Datei an die anfragende Person zurück.")}">
+<body data-required="${label("Give a specific description instead of a placeholder.", "Mache eine konkrete Angabe statt eines Platzhalters.")}" data-saved="${label("Check Downloads for the JSON file. Return only that file to the person who requested the review.", "Prüfe den Download der JSON-Datei. Gib nur diese Datei an die anfragende Person zurück.")}">
  <main><header><small>${de ? "DeutschFlow" : "English Automaticity"} · ${label("Offline review", "Offline-Begutachtung")}</small><h1>${title}</h1>
  <p>${label("Work alone. Use a reviewer code and omit names and personal details. Nothing is sent or saved automatically. Keep this page open until you have downloaded your answers.", "Arbeite unabhängig. Verwende ein Kürzel und keine Namen oder persönlichen Angaben. Es wird nichts automatisch gesendet oder gespeichert. Lass die Seite bis zum Download geöffnet.")}</p>
  <p dir="rtl" lang="fa">هر داور جداگانه فرم را پر کند و فقط فایل پاسخ JSON را برگرداند. نمونهٔ اصلی همراه پاسخ ارسال نمی‌شود. اطلاعات شخصی ننویسید.</p>

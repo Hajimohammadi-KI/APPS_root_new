@@ -1,5 +1,10 @@
+import { reviewFiller } from "./review-results";
+
 // Fixed program only. Learner text and media never become JavaScript source.
+// Validate the text before download so reviewers can fix missing explanations
+// without having to reconstruct their answers after the files are returned.
 export const saveResponse = `"use strict";
+const filler = ${reviewFiller.toString()};
 const form = document.querySelector("form");
 const statusLine = document.querySelector("[role=status]");
 const footer=statusLine.parentElement;
@@ -40,7 +45,7 @@ form.addEventListener("submit", (event) => {
     }
   }
   for (const field of form.querySelectorAll("textarea, input[type=text]")) {
-    if (!/[\\p{L}\\p{N}]/u.test(field.value)) {
+    if (field.id !== "reviewer" && filler.test(field.value.replace(/[^\\p{L}\\p{N}]/gu, ""))) {
       field.setCustomValidity(document.body.dataset.required);
       field.reportValidity();
       return;

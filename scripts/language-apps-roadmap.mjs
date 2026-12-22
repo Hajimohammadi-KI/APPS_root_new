@@ -164,11 +164,11 @@ const checklistText = {
     tools: {
       W26: [
         "Check pronunciation reviews locally",
-        "Compare two independent responses with the original recording. A calibrated warning still requires at least 200 eligible recordings from Persian-speaking learners in each language and a validated model.",
+        "Check consent, the original recording and two independent judgments. Save the private index without the voices. A calibrated warning still requires at least 200 eligible recordings from Persian-speaking learners in each language and a validated model.",
       ],
       W32: [
         "Review C1 and C2 guidance sentence by sentence",
-        "Check reasoning, contrast and certainty in context. The comparison separates levels and flags advice that either reviewer finds misleading. Independent review is pending.",
+        "Give two teachers the same 12 examples. Compare their judgments and review every flagged or disputed suggestion. Schedule separate writing checks 7 and 30 days after training. Real results are still pending.",
       ],
     },
     priorities: "This release",
@@ -204,11 +204,11 @@ const checklistText = {
     tools: {
       W26: [
         "Aussprachegutachten lokal prüfen",
-        "Zwei Antworten mit der Originalaufnahme abgleichen. Für eine kalibrierte Warnung fehlen ein validiertes Modell und je Sprache mindestens 200 geeignete Aufnahmen von persischsprachigen Lernenden.",
+        "Einwilligung, Originalaufnahme und zwei unabhängige Urteile prüfen. Die private Liste enthält keine Tonaufnahmen. Für eine kalibrierte Warnung fehlen ein validiertes Modell und je Sprache mindestens 200 geeignete Aufnahmen von persischsprachigen Lernenden.",
       ],
       W32: [
         "Hinweise für C1 und C2 Satz für Satz prüfen",
-        "Begründung, Gegensatz und Sicherheit im Kontext prüfen. Der Vergleich trennt die Niveaus und zeigt Hinweise, die mindestens eine Lehrkraft für irreführend hält. Die unabhängige Prüfung steht aus.",
+        "Zwei Lehrkräfte prüfen dieselben 12 Beispiele. Alle beanstandeten oder strittigen Hinweise prüfen. Schreibproben 7 und 30 Tage nach dem Training planen. Echte Ergebnisse stehen noch aus.",
       ],
     },
     priorities: "Diese Version",
@@ -320,9 +320,18 @@ function checklistMarkup(data, lang) {
     const status = toolStatus(data, id);
     if (!status) return "";
     const [label, note] = t.tools[id];
+    // Only link released tools. An owner should not have to search the entire
+    // Studio to find a recording form, teacher packet, or the follow-up planner.
+    const destinations =
+      id === "W26"
+        ? [["review-speech", ""]]
+        : [
+            ["review-writing", "C1 / C2"],
+            ["review-days", lang === "de" ? "Tag 7 und 30" : "Days 7 and 30"],
+          ];
     const urls =
       status === "published"
-        ? `<div class="cl-links">${data.apps.map((app) => `<a href="${escape(app.url)}studio">${escape(app.name)} ↗</a>`).join("")}</div>`
+        ? `<div class="cl-links">${destinations.flatMap(([hash, caption]) => data.apps.map((app) => `<a href="${escape(app.url)}studio#${hash}">${escape(app.name)}${caption ? " · " + caption : ""} ↗</a>`)).join("")}</div>`
         : "";
     return `<li class="cl-row cl-proof" data-implementation="${id}">${check(label, status)}<div><small>${id} · ${t.both}</small><h3>${escape(label)}</h3><p>${escape(note)}</p>${urls}</div>${state(status)}</li>`;
   }

@@ -964,7 +964,8 @@ html .conversation-page .rr-body [data-review-level] {
   font-size: 0.95em;
 }
 html .conversation-page .rr-body [data-review-level] > bdi:first-child {
-  grid-row: 1 / 3;
+  /* Keep the level aligned with all three measures on narrow screens. */
+  grid-row: 1 / 4;
   font-weight: 700;
   color: #00564a;
 }
@@ -1011,4 +1012,108 @@ html .conversation-page [data-discourse-fa] {
 html .conversation-page [data-discourse-fa] ul {
   margin: 0 12px 12px;
   padding-inline-start: 1.5em;
+}
+
+/* Keep deep links below the sticky header and make long file controls fit on phones. */
+html .conversation-page :is(.review-returns, .speech-practice-disclosure) {
+  scroll-margin-top: 6rem;
+}
+#review-evidence [hidden] {
+  display: none !important;
+}
+#review-evidence .re-nav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-block-end: 1rem;
+}
+#review-evidence .re-nav button {
+  flex: 1 1 7rem;
+}
+#review-evidence .rr-body button:is([aria-pressed="true"], .re-primary) {
+  background: #00685b;
+  color: #fff;
+  border-color: #00685b;
+}
+#review-evidence .re-primary {
+  margin-block-end: 1rem;
+}
+#review-evidence details {
+  border-block-start: 1px solid #b8d2d1;
+  margin-block: 1rem;
+}
+#review-evidence details summary {
+  font-weight: 700;
+  cursor: pointer;
+  padding-block: 12px;
+}
+#review-evidence .re-progress {
+  border-inline-start: 4px solid #008276;
+  border-radius: 6px;
+  background: #edf8f6;
+  color: #123d49;
+  padding: 12px;
+  margin-block: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#review-evidence form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-block: 14px;
+  max-width: 38rem;
+}
+#review-evidence label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+}
+#review-evidence :is(select, input:not([type="checkbox"])) {
+  box-sizing: border-box;
+  font: inherit;
+  font-size: max(16px, 1em);
+  color: #123d49;
+  background: #fff;
+  border: 1px solid #739a99;
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  min-height: 44px;
+  border-radius: 8px;
+}
+#review-evidence .re-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+#review-evidence .re-check input {
+  height: 22px;
+  width: 22px;
+  flex: none;
+  accent-color: #00685b;
+}
+#review-evidence :is(input, summary, select):focus-visible {
+  outline: 3px solid #007f83;
+  outline-offset: 3px;
+}
+#review-evidence .re-row {
+  padding-block: 8px;
+  border-block-start: 1px solid #b8d2d1;
+}
+#review-evidence button:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+/* A busy intake freezes every control until the selected files are verified. */
+#review-evidence fieldset {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }

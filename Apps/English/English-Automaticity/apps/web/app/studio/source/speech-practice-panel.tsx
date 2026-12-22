@@ -22,19 +22,7 @@ import {
   type WaveformDescription,
   type RecognitionEvidence,
 } from "@automaticity/learning-core/speech";
-export function SpeechPracticePanel({
-  transcript,
-  evidence,
-  waveform,
-  language,
-  level,
-  voiceLocale,
-  audioUrl = null,
-  audioBlob = null,
-  textReady = true,
-  recordingBusy = false,
-  practiceMode = "guided",
-}: {
+type SpeechProps = {
   readonly transcript: string;
   readonly evidence: RecognitionEvidence | null;
   readonly waveform: WaveformDescription | null;
@@ -46,7 +34,50 @@ export function SpeechPracticePanel({
   readonly textReady?: boolean;
   readonly recordingBusy?: boolean;
   readonly practiceMode?: PracticeMode;
-}) {
+};
+
+// Keep the private draft at language scope. Only recording state belongs to a topic.
+export function SpeechPracticePanel({
+  topicId,
+  ...props
+}: SpeechProps & { readonly topicId?: string }) {
+  const { language } = props;
+  const [support, setSupport] = useState<SupportLanguage | null>(null);
+  useEffect(() => {
+    const refresh = () => setSupport(readSupportLanguage(language));
+    refresh();
+    window.addEventListener("storage", refresh);
+    window.addEventListener("automaticity:support-language", refresh);
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("automaticity:support-language", refresh);
+    };
+  }, [language]);
+  return (
+    <>
+      <TopicPractice key={topicId} {...props} support={support} />
+      <ReviewReturns
+        key={language}
+        language={language}
+        locale={support ?? language}
+      />
+    </>
+  );
+}
+function TopicPractice({
+  transcript,
+  evidence,
+  waveform,
+  language,
+  level,
+  voiceLocale,
+  audioUrl = null,
+  audioBlob = null,
+  textReady = true,
+  recordingBusy = false,
+  practiceMode = "guided",
+  support,
+}: SpeechProps & { readonly support: SupportLanguage | null }) {
   const [target, setTarget] = useState("");
   const [focus, setFocus] = useState("");
   const [playbackRate, setPlaybackRate] = useState(1);
@@ -57,7 +88,7 @@ export function SpeechPracticePanel({
   }, []);
   const panel = useRef<HTMLElement | null>(null);
   const disclosure = useRef<HTMLDetailsElement | null>(null);
-  const [support, setSupport] = useState<SupportLanguage | null>(null);
+
   const recordingReview = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const host = recordingReview.current,
@@ -81,16 +112,7 @@ export function SpeechPracticePanel({
     if (practiceMode === "pronunciation" && disclosure.current)
       disclosure.current.open = true;
   }, [practiceMode]);
-  useEffect(() => {
-    const refresh = () => setSupport(readSupportLanguage(language));
-    refresh();
-    window.addEventListener("storage", refresh);
-    window.addEventListener("automaticity:support-language", refresh);
-    return () => {
-      window.removeEventListener("storage", refresh);
-      window.removeEventListener("automaticity:support-language", refresh);
-    };
-  }, [language]);
+
   useEffect(
     () => () => {
       referenceRun.current++;
@@ -634,11 +656,6 @@ export function SpeechPracticePanel({
         </summary>
         {panelContents}
       </details>
-      <ReviewReturns
-        key={language}
-        language={language}
-        locale={support ?? language}
-      />
     </>
   );
 }

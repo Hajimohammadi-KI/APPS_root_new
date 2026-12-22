@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-22T21:19:34.482Z",
-  "version": "20.9.50",
-  "webRelease": "2026.12.22.5",
+  "publishedAt": "2026-12-22T22:02:04.935Z",
+  "version": "20.9.51",
+  "webRelease": "2026.12.22.6",
   "changes": [
+    "Aufnahmen mit Einwilligung und unabhängige Urteile lokal prüfen.",
+    "12 C1/C2-Beispiele herunterladen und Schreibtermine planen.",
     "Unterbrochene Synchronisierung fortsetzen und Änderungen auf mehreren Geräten prüfen.",
-    "Passende Aufgaben nach dem Kurzcheck, eigene Formulierungen und lokale Grammatikhinweise.",
-    "Mit einem privaten Code Geräte verbinden und Übungen mit deinem Lernstand fortsetzen.",
-    "Ein kurzer adaptiver Grammatikcheck hilft bei der Auswahl der ersten Übung."
+    "Passende Aufgaben nach dem Kurzcheck, eigene Formulierungen und lokale Grammatikhinweise."
   ]
 }

@@ -432,7 +432,8 @@ export default function Home() {
               textReady={
                 !recorder.draftPending && !recorder.transcriptReviewRequired
               }
-              key={`speech:${selected.id}`}
+              /* Reset the recorder controls per topic without losing the review list. */
+              topicId={selected.id}
               practiceMode={practiceMode}
               transcript={recorder.transcript}
               evidence={recorder.recognitionEvidence}

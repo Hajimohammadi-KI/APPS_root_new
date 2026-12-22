@@ -7,6 +7,8 @@ import {
   type ReviewKind,
 } from "./review-results";
 import { speechAudioSource, hasSpeechTarget } from "./speech-review-document";
+import { makePronunciationSheet } from "./review-sheet";
+import { isStandardReview, teacherForm } from "./standard-review";
 import {
   checkCalibrationScope,
   evaluatePronunciationCalibration,
@@ -46,6 +48,7 @@ async function inspectCase(
   body: string,
   id: string,
   scope: ReviewScope,
+  original: string,
 ): Promise<VerifiedCase> {
   const language = scope.language;
   if (scope.kind === "speech") {
@@ -82,6 +85,16 @@ async function inspectCase(
       )) !== id
     )
       throw Error("Changed speech case");
+    // A correct sample hash alone cannot detect swapped labels on the ballot.
+    const expected = await makePronunciationSheet({
+      language,
+      audioBase64,
+      audioMime: source[2]!,
+      intendedWords,
+      focus,
+    });
+    if (!expected || teacherForm(original) !== teacherForm(expected))
+      throw Error("Changed speech choices");
     return { id, audioId: await sha256(audioBase64) };
   }
   const fields =
@@ -91,7 +104,9 @@ async function inspectCase(
   if (!fields) throw Error("Missing level, text or guidance");
   const level = fields[1] as "C1" | "C2",
     text = unescapeNote(fields[2]!),
-    tip = unescapeNote(fields[3]!);
+    // Windows editors may save generated multi-line advice with CRLF.
+    // Keep the original learner text byte-for-byte for the case identity.
+    tip = unescapeNote(fields[3]!).replaceAll("\r\n", "\n");
   if (
     text.length > 20000 ||
     !tip ||
@@ -104,7 +119,9 @@ async function inspectCase(
   return { id, level };
 }
 
-async function checkPair(files: ReviewFiles, scope: ReviewScope) {
+// Intake needs the verified audio identity to deduplicate recordings. Keep
+// that identity out of the public, shareable comparison returned by auditPacket.
+export async function checkPair(files: ReviewFiles, scope: ReviewScope) {
   const { html, first, second } = files;
   if (
     typeof html !== "string" ||
@@ -133,7 +150,7 @@ async function checkPair(files: ReviewFiles, scope: ReviewScope) {
       end = a.indexOf("</article>");
     if (!/^[a-f0-9]{64}$/u.test(id) || a.slice(64, 66) !== '">' || end < 0)
       throw Error("Malformed review packet");
-    cases.push(await inspectCase(a.slice(66, end), id, scope));
+    cases.push(await inspectCase(a.slice(66, end), id, scope, html));
   }
   const result = compareTeacherReviews(first, second, {
     ...scope,
@@ -158,7 +175,14 @@ async function checkPair(files: ReviewFiles, scope: ReviewScope) {
 export async function auditPacket(files: ReviewFiles, scope: ReviewScope) {
   const { cases, result } = await checkPair(files, scope);
   const byId = new Map(result.rows.map((r) => [r.id, r]));
-  const counts = () => ({ reviewed: 0, useful: 0, flagged: 0, unresolved: 0 });
+  // Keep the action count per level so a C1 revision cannot hide in the C2 results.
+  const counts = () => ({
+    reviewed: 0,
+    useful: 0,
+    flagged: 0,
+    unresolved: 0,
+    actionRequired: 0,
+  });
   const levels =
     scope.kind === "discourse" ? { C1: counts(), C2: counts() } : null;
   const rows = cases.map(({ id, level }) => {
@@ -170,10 +194,17 @@ export async function auditPacket(files: ReviewFiles, scope: ReviewScope) {
       if (row.agreed && row.first === "useful") part.useful++;
       if (flagged) part.flagged++;
       if (!row.agreed) part.unresolved++;
+      if (row.actionRequired) part.actionRequired++;
     }
     return { ...row, level: level ?? null, flagged };
   });
-  return { ...result, rows, levels };
+  // Custom examples remain reviewable but cannot substitute for the current
+  // 12-case teaching packet, even when both sets have equal level totals.
+  const standardPacket =
+    scope.kind === "discourse" &&
+    cases.length === 12 &&
+    (await isStandardReview(scope.language, files.html));
+  return { ...result, rows, levels, standardPacket };
 }
 
 interface ResearchPair extends ReviewFiles {

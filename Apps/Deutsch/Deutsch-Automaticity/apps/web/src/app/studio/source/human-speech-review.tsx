@@ -6,6 +6,19 @@ import {
   hasSpeechTarget,
 } from "@automaticity/learning-core/speech";
 
+// Use the same non-identifying prefix as the returned JSON files so downloads
+// from different recordings stay paired without a browser's "(1)" suffix.
+function speechReviewFilename(
+  language: string,
+  html: string,
+  structured: boolean,
+) {
+  if (!structured) return language + "-pronunciation-human-review.html";
+  const id = /<article data-id="([a-f0-9]{12})/u.exec(html)?.[1];
+  if (!id) throw Error("Missing sample ID");
+  return language + "-speech-" + id + ".html";
+}
+
 export function HumanSpeechReview({
   audioBlob,
   intendedWords,
@@ -74,12 +87,13 @@ export function HumanSpeechReview({
         : makeSpeechReviewDocument(sample);
       if (current !== run.current) return;
       if (!html) throw Error("This audio format or note cannot be included.");
+      const filename = speechReviewFilename(language, html, structured);
       const file = URL.createObjectURL(
         new Blob([html], { type: "text/html;charset=utf-8" }),
       );
       const link = document.createElement("a");
       link.href = file;
-      link.download = `${language}-pronunciation-${structured ? "review-form" : "human-review"}.html`;
+      link.download = filename;
       if (current !== run.current) {
         URL.revokeObjectURL(file);
         return;

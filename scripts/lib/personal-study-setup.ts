@@ -64,6 +64,21 @@ const hash = (value: unknown): value is string =>
 const text = (value: unknown): value is string =>
   typeof value === "string" && !!value.trim() && value.length <= 500;
 const at = (value: string) => Date.parse(value);
+// Use the same explicit clock contract before a prompt is released and when its evidence is replayed.
+export const studyTimestamp = (value: unknown): value is string =>
+  typeof value === "string" &&
+  /^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:\d\d)$/.test(
+    value,
+  ) &&
+  Number.isFinite(at(value)) &&
+  new Date(value.slice(0, 10) + "T00:00:00Z").toISOString().slice(0, 10) ===
+    value.slice(0, 10);
+// Freeze only teacher identifiers that the independent marking workflow can accept.
+export const studyReviewerId = (value: unknown): value is string =>
+  typeof value === "string" &&
+  /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._@+-]{0,99}$/u.test(value);
+export const studyReviewerRole = (value: unknown): value is string =>
+  text(value) && value.length <= 100;
 const fingerprint = (value: string) =>
   value.normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("en");
 
@@ -90,9 +105,15 @@ export function personalStudyReadiness() {
   };
 }
 
-function parseDraft(value: unknown, now: string): PersonalStudyDraft {
+function parseDraft(
+  value: unknown,
+  now: string,
+  legacyRead = false,
+): PersonalStudyDraft {
+  // Reading status or withdrawing an older plan must remain possible after tightening evidence requirements.
+  const timestamp = legacyRead ? validDate : studyTimestamp;
   if (
-    !validDate(now) ||
+    !timestamp(now) ||
     !isRecord(value) ||
     value.schemaVersion !== 2 ||
     !uuid(value.id) ||
@@ -105,16 +126,16 @@ function parseDraft(value: unknown, now: string): PersonalStudyDraft {
     (value.modality !== undefined && value.modality !== "writing") ||
     !isRecord(value.consent) ||
     value.consent.purpose !== "personal_transfer_retention" ||
-    !validDate(value.consent.at) ||
+    !timestamp(value.consent.at) ||
     value.consent.withdrawnAt !== undefined ||
     at(value.consent.at) > at(now) ||
     !isRecord(value.training) ||
-    !validDate(value.training.startsAt) ||
-    !validDate(value.training.endsAt) ||
+    !timestamp(value.training.startsAt) ||
+    !timestamp(value.training.endsAt) ||
     at(value.training.startsAt) >= at(value.training.endsAt) ||
     !isRecord(value.teacher) ||
-    !text(value.teacher.reviewerId) ||
-    !text(value.teacher.role) ||
+    !(legacyRead ? text : studyReviewerId)(value.teacher.reviewerId) ||
+    !(legacyRead ? text : studyReviewerRole)(value.teacher.role) ||
     value.teacher.timingAttestationRequired !== true ||
     !Array.isArray(value.forms) ||
     value.forms.length !== 4
@@ -162,8 +183,8 @@ function parseDraft(value: unknown, now: string): PersonalStudyDraft {
     if (
       !isRecord(form) ||
       form.phase !== PERSONAL_STUDY_PHASES[index] ||
-      !validDate(form.opensAt) ||
-      !validDate(form.closesAt) ||
+      !timestamp(form.opensAt) ||
+      !timestamp(form.closesAt) ||
       at(form.opensAt) < previousEnd ||
       at(form.opensAt) >= at(form.closesAt) ||
       Object.keys(form).some(
@@ -308,7 +329,10 @@ async function validateBank(
   return selected;
 }
 
-function checkedFrozen(value: unknown): FrozenPersonalStudy {
+function checkedFrozen(
+  value: unknown,
+  legacyRead = false,
+): FrozenPersonalStudy {
   if (
     !isRecord(value) ||
     value.schemaVersion !== 1 ||
@@ -331,7 +355,7 @@ function checkedFrozen(value: unknown): FrozenPersonalStudy {
     privateCatalogSha256: _catalog,
     ...draft
   } = value.study;
-  parseDraft(draft, frozenAt);
+  parseDraft(draft, frozenAt, legacyRead);
   return value as unknown as FrozenPersonalStudy;
 }
 
@@ -380,7 +404,7 @@ export async function freezePersonalStudy(
 
 /** The shared public/export summary deliberately omits questions, answers, teacher names and consent identity. */
 export function personalStudyStatus(value: unknown) {
-  const frozen = checkedFrozen(value);
+  const frozen = checkedFrozen(value, true);
   return {
     schemaVersion: 1,
     studyId: frozen.study.id,
@@ -414,7 +438,8 @@ export function personalStudyStatus(value: unknown) {
   };
 }
 
-interface DeliveryContext {
+// Observations and reports must honor the same live consent and timeline as delivery.
+export interface DeliveryContext {
   currentConsent?: { active: true; checkedAt: string; participantKey: string };
   withdrawnAt?: string;
   lastObservedAt?: string;
@@ -424,13 +449,12 @@ interface DeliveryContext {
     kind: "practice" | "test" | "exposure";
   }[];
 }
-/** Teacher-only delivery: the status export stays separate and never includes future forms. This does not score responses. */
-export async function deliverPersonalStudyForm(
+/** Re-open the qualified private bank on every use so stale or withdrawn evidence cannot be counted. */
+export async function validatePersonalStudyContext(
   root: string,
   value: unknown,
   catalog: unknown,
   practice: readonly CurriculumPack[],
-  phase: PersonalStudyPhase,
   now: string,
   context: DeliveryContext = {},
 ) {
@@ -454,15 +478,15 @@ export async function deliverPersonalStudyForm(
     !isRecord(frozen) ||
     frozen.schemaVersion !== 1 ||
     !isRecord(frozen.study) ||
-    !validDate(now) ||
-    !validDate(frozen.study.frozenAt) ||
+    !studyTimestamp(now) ||
+    !studyTimestamp(frozen.study.frozenAt) ||
     at(now) < at(frozen.study.frozenAt) ||
     frozen.planSha256 !== sha256(JSON.stringify(frozen.study)) ||
     frozen.study.practiceSnapshotSha256 !== sha256(JSON.stringify(practice)) ||
     frozen.study.privateCatalogSha256 !== sha256(JSON.stringify(catalog)) ||
     context.withdrawnAt !== undefined ||
     (context.lastObservedAt !== undefined &&
-      (!validDate(context.lastObservedAt) ||
+      (!studyTimestamp(context.lastObservedAt) ||
         at(now) < at(context.lastObservedAt)))
   )
     throw Error("Frozen plan, snapshot, consent or clock does not match");
@@ -471,7 +495,7 @@ export async function deliverPersonalStudyForm(
     !isRecord(current) ||
     current.active !== true ||
     current.participantKey !== frozen.study.participantKey ||
-    !validDate(current.checkedAt) ||
+    !studyTimestamp(current.checkedAt) ||
     at(current.checkedAt) > at(now) ||
     at(now) - at(current.checkedAt) > 300_000 ||
     Object.keys(current).some(
@@ -491,15 +515,12 @@ export async function deliverPersonalStudyForm(
   } = frozen.study;
   const study = parseDraft(draft, frozenAt);
   const tasks = await validateBank(root, study, catalog, practice, now);
-  const form = study.forms.find((form) => form.phase === phase);
-  if (!form || at(now) < at(form.opensAt) || at(now) > at(form.closesAt))
-    throw Error("Only a due form inside its frozen window may be delivered");
   const activities = context.targetActivities ?? [];
   if (
     activities.some(
       (entry) =>
         !isRecord(entry) ||
-        !validDate(entry.at) ||
+        !studyTimestamp(entry.at) ||
         !text(entry.constructionId) ||
         typeof entry.kind !== "string" ||
         !["practice", "test", "exposure"].includes(entry.kind) ||
@@ -510,13 +531,30 @@ export async function deliverPersonalStudyForm(
     )
   )
     throw Error("Invalid target activity timeline");
+  return { frozen, study, tasks, activities };
+}
+
+/** Reconstruct the expected teacher form from qualified definitions instead of trusting edited local prompts. */
+export function expectedTeacherForm(
+  study: PersonalStudyDraft,
+  tasks: readonly PracticeTask[],
+  phase: PersonalStudyPhase,
+  now: string,
+  planSha256: string,
+  targetActivities: DeliveryContext["targetActivities"],
+  keepEarlierActivities = true,
+) {
+  const form = study.forms.find((form) => form.phase === phase);
+  if (!form || at(now) < at(form.opensAt) || at(now) > at(form.closesAt))
+    throw Error("Only a due form inside its frozen window may be delivered");
+  const activities = targetActivities ?? [];
   const due = form.tasks.map((reference) =>
     tasks.find((task) => task.id === reference.taskId)!,
   );
   return {
     schemaVersion: 1,
     studyId: study.id,
-    planSha256: frozen.planSha256,
+    planSha256,
     phase,
     deliveredAt: now,
     language: study.language,
@@ -560,12 +598,24 @@ export async function deliverPersonalStudyForm(
             ? new Date(last).toISOString()
             : null,
           interveningPracticeOrTests:
-            context.targetActivities === undefined
+            targetActivities === undefined
               ? null
               : intervening.filter((entry) => entry.kind !== "exposure").length,
           interveningActivities: intervening.map(
             ({ at, constructionId, kind }) => ({ at, constructionId, kind }),
           ),
+          // Actual training can finish early. Preserve coded events that could later fall inside the interval.
+          ...(keepEarlierActivities && phase !== "pre"
+            ? {
+                priorTargetActivities: relevant
+                  .filter((entry) => at(entry.at) < at(study.training.endsAt))
+                  .map(({ at, constructionId, kind }) => ({
+                    at,
+                    constructionId,
+                    kind,
+                  })),
+              }
+            : {}),
         };
       },
     ),
@@ -579,8 +629,42 @@ export async function deliverPersonalStudyForm(
   };
 }
 
+/** Teacher-only delivery: the status export stays separate and never includes future forms. This does not score responses. */
+export async function deliverPersonalStudyForm(
+  root: string,
+  value: unknown,
+  catalog: unknown,
+  practice: readonly CurriculumPack[],
+  phase: PersonalStudyPhase,
+  now: string,
+  context: DeliveryContext = {},
+) {
+  const qualified = await validatePersonalStudyContext(
+    root,
+    value,
+    catalog,
+    practice,
+    now,
+    context,
+  );
+  // Replay recorded training before exposing either delayed prompt. Load the observer lazily to avoid an initialization cycle.
+  if (phase === "day7" || phase === "day30") {
+    const { assertFollowUpDue } = await import("./personal-study-observations");
+    await assertFollowUpDue(root, qualified, phase, now);
+  }
+  const { frozen, study, tasks } = qualified;
+  return expectedTeacherForm(
+    study,
+    tasks,
+    phase,
+    now,
+    frozen.planSha256,
+    context.targetActivities,
+  );
+}
+
 /** Write only to the ignored private artifact area. Every version is immutable. */
-async function privateFolder(root: string): Promise<string> {
+export async function privateFolder(root: string): Promise<string> {
   let folder = await realpath(root);
   for (const segment of ["artifacts", "learning-study", "personal-plans"]) {
     folder = resolve(folder, segment);
@@ -627,7 +711,8 @@ async function readWithdrawal(
   }
 }
 
-async function rejectWithdrawal(
+// Recheck near the observation write, after any long-running catalog validation.
+export async function rejectWithdrawal(
   root: string,
   id: string,
   participantKey: string,
@@ -638,7 +723,7 @@ async function rejectWithdrawal(
 
 /** Owner status reads current withdrawal state; the pure frozen summary has no filesystem access. */
 export async function currentPersonalStudyStatus(root: string, value: unknown) {
-  const frozen = checkedFrozen(value);
+  const frozen = checkedFrozen(value, true);
   const summary = personalStudyStatus(frozen);
   const withdrawal = await readWithdrawal(
     root,
@@ -660,7 +745,7 @@ export async function withdrawPersonalStudy(
   value: unknown,
   now: string,
 ): Promise<string> {
-  const frozen = checkedFrozen(value);
+  const frozen = checkedFrozen(value, true);
   if (!validDate(now) || at(now) < at(frozen.study.frozenAt))
     throw Error("Invalid withdrawal time");
   const path = resolve(
@@ -714,7 +799,7 @@ export async function writePersonalStudyDelivery(
     !form ||
     delivery.studyId !== frozen.study.id ||
     delivery.planSha256 !== frozen.planSha256 ||
-    !validDate(delivery.deliveredAt) ||
+    !studyTimestamp(delivery.deliveredAt) ||
     at(delivery.deliveredAt) < at(form.opensAt) ||
     at(delivery.deliveredAt) > at(form.closesAt) ||
     delivery.tasks.length !== form.tasks.length ||

@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-22T21:19:34.482Z",
-  "version": "27.4.52",
-  "webRelease": "2026.12.22.5",
+  "publishedAt": "2026-12-22T22:02:04.935Z",
+  "version": "27.4.53",
+  "webRelease": "2026.12.22.6",
   "changes": [
+    "Organize consented recordings and independent teacher returns locally.",
+    "Download the 12 C1/C2 cases and schedule follow-up writing checks.",
     "Resume safely after interrupted sync and review conflicting device changes.",
-    "Practise your diagnostic focus with private rewrites and local grammar suggestions.",
-    "Connect your devices with a private code to sync progress and resume practice.",
-    "Try a short adaptive grammar check to choose your first exercise."
+    "Practise your diagnostic focus with private rewrites and local grammar suggestions."
   ]
 }

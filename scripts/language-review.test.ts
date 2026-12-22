@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { makePronunciationSheet } from "../shared/learning-core/src/review-sheet";
+import { makeStandardReview } from "../shared/learning-core/src/standard-review";
 
 test("W26 local audit binds the model and both responses without emitting private fields", async () => {
   const folder = await mkdtemp(join(tmpdir(), "cohort-test-"));
@@ -120,6 +121,11 @@ test("W32 each external review set has six original prompts per level, no preset
     ).toBe(0);
     for (const name of ["English", "German"]) {
       const html = await Bun.file(join(folder, name + "-C1-C2.html")).text();
+      // The offline form should be identical whichever export path teachers use.
+      const expected = await makeStandardReview(
+        name === "English" ? "en" : "de",
+      );
+      expect(html === expected).toBe(true);
       for (const level of ["C1", "C2"])
         expect(html.split(" · " + level + "</h2>").length - 1).toBe(6);
       expect(html.includes(" checked")).toBe(false);

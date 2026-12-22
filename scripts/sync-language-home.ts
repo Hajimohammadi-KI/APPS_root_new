@@ -5,6 +5,14 @@ const targets = [
   "Apps/Deutsch/Deutsch-Automaticity/apps/web/src",
 ];
 const files = {
+  "adaptive-coach.tsx": "components/adaptive-coach.tsx",
+  "coach-analysis.tsx": "components/coach-analysis.tsx",
+  "coach-progress.tsx": "components/coach-progress.tsx",
+  "adaptive-coach.css": "components/adaptive-coach.css",
+  "coach-voice.tsx": "components/coach-voice.tsx",
+  "coach-recorder.ts": "components/coach-recorder.ts",
+  "coach-reference.tsx": "components/coach-reference.tsx",
+  "coach-reference.css": "components/coach-reference.css",
   "daily-coach.tsx": "components/daily-coach.tsx",
   "sentence-practice.tsx": "components/sentence-practice.tsx",
   "daily-coach.css": "components/daily-coach.css",

@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { ownsStorageKey } from "./storage";
 import { keysRemovedByRestore } from "./backup";
 import {
+  type CoachState,
+  chooseCoachDay,
   coachKey,
   loadCoach,
   saveCoach,
@@ -199,4 +201,37 @@ test("W04 private writing retains revisions, original spacing, an older coach an
     saveCoach(store, first, appendCoachDraft(first, day, "stale tab")),
   ).toThrow();
   expect(loadCoach(store, "en")).toEqual(second);
+});
+
+test("W04 independent-first session reserves 28/8/4 plus 5 minutes reporting and offers one short goal", () => {
+  const current = createCoach("en", day, {
+    ...prefs,
+    minutes: 45,
+    starter: false,
+  });
+  expect(coachDay(current, day).blocks.map(([, n]) => n)).toEqual([
+    5, 8, 10, 5, 8, 4, 5,
+  ]);
+  expect(coachDay(chooseCoachDay(current, day, true), day).plan).toBe(
+    "regular10",
+  );
+  expect(coachDay(current, day).weekMinutes).toBe(0);
+});
+test("W04 refuses malformed adaptive evidence even when the previous preference is valid", () => {
+  const store = memory();
+  const initial = start();
+  saveCoach(store, null, initial);
+  for (const broken of [
+    { attempts: "bad" },
+    { attempts: [{ mode: "speech", outcome: "match" }] },
+    { attempts: [], timer: "yes" },
+  ]) {
+    expect(() =>
+      saveCoach(store, initial, {
+        ...initial,
+        training: broken,
+      } as unknown as CoachState),
+    ).toThrow();
+    expect(loadCoach(store, "en")).toEqual(initial);
+  }
 });

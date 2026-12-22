@@ -1,0 +1,359 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  coachBank,
+  coachDay,
+  chooseCoachDay,
+  currentQuestion,
+  hint,
+  timed,
+  train,
+  coachMemory,
+  type CoachState,
+  type CoachResponse,
+  type CoachDecision,
+} from "@automaticity/learning-core/automaticity";
+import { CoachVoice } from "./coach-voice";
+import { CoachProgress } from "./coach-progress";
+import { CoachAnalysis, type Feedback } from "./coach-analysis";
+import "./adaptive-coach.css";
+
+interface Props {
+  state: CoachState;
+  day: string;
+  save: (change: () => CoachState) => boolean;
+}
+function focusExercise() {
+  requestAnimationFrame(() => {
+    const section = document.getElementById("coach-focus");
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: "start" });
+  });
+}
+const prompts = {
+  baseline: "برای سنجش اولیه، بدون نگاه به جدول پاسخ بده.",
+  repair: "یک بار دیگر از حافظه بگو. این تکرار برای تمرین است.",
+  transfer: "همان ساختار را این بار در موقعیتی تازه به کار ببر.",
+  slow: "این بار با خیال راحت همان ساختار را در موقعیتی دیگر امتحان کن.",
+  due: "موعد مرور رسیده است. سعی کن بدون کمک پاسخ بدهی.",
+  weakness:
+    "این ساختار قبلاً دشوار بود. با یک کاربرد تازه دوباره آن را بررسی کنیم.",
+  diagnostic: "برای بررسی بهتر، همان ساختار را با مثال دیگری امتحان کن.",
+  next: "با یک جملهٔ کامل و بدون کمک پاسخ بده.",
+};
+function Exercise({
+  state,
+  day,
+  save,
+  decision,
+  submit,
+}: {
+  decision: CoachDecision;
+  submit: (value: CoachResponse) => boolean;
+} & Props) {
+  const { task, reason } = decision,
+    en = state.language === "en";
+  const session = coachDay(state, day);
+  const short = session.plan === "regular10";
+  const timer = state.training?.timer ?? false;
+  const help = state.training?.help;
+  const assisted = help?.day === day && help.taskId === task.id;
+  const [more, setMore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [pasted, setPasted] = useState(false);
+  const [text, setText] = useState("");
+  const [ready, setReady] = useState(!timer || assisted);
+  const [started, setStarted] = useState(false);
+  const start = useRef<number | null>(null);
+  const latency = useRef<number | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const memory = coachMemory(
+    coachBank.filter((t) => t.language === state.language),
+    state.training?.attempts ?? [],
+    day,
+  );
+  const due = memory.filter((m) => m.due && m.due <= day).length;
+  useEffect(() => {
+    function interrupt() {
+      start.current = null;
+      latency.current = null;
+    }
+    window.addEventListener("blur", interrupt);
+    document.addEventListener("visibilitychange", interrupt);
+    return () => {
+      window.removeEventListener("blur", interrupt);
+      document.removeEventListener("visibilitychange", interrupt);
+    };
+  }, []);
+  const domain = (
+    en
+      ? { study: "Studies", work: "Work", life: "Daily life", thesis: "Thesis" }
+      : {
+          study: "Studium",
+          work: "Beruf",
+          life: "Alltag",
+          thesis: "Bachelorarbeit",
+        }
+  )[task.domain];
+  const open = ready || !timer || assisted;
+  return (
+    <>
+      <div className="dc-row">
+        <span className="ac-kicker">
+          {domain} · {task.title}
+        </span>
+        <div className="ac-actions">
+          <label>
+            <input
+              type="checkbox"
+              data-timing=""
+              checked={timer}
+              disabled={busy || !!text || assisted}
+              onChange={(event) => {
+                const checked = event.currentTarget.checked;
+                if (save(() => timed(state, checked))) {
+                  setReady(open);
+                  setStarted(false);
+                  start.current = null;
+                  latency.current = null;
+                }
+              }}
+            />
+            {en ? "Time first key" : "Zeit bis zur ersten Taste"}
+          </label>
+          {!session.done.length ? (
+            <button
+              type="button"
+              data-short=""
+              disabled={busy || !!text || started || assisted}
+              onClick={() => save(() => chooseCoachDay(state, day, !short))}
+            >
+              {short
+                ? en
+                  ? "Full plan"
+                  : "Zum Tagesplan"
+                : en
+                  ? "10 min today"
+                  : "Heute 10 Min."}
+            </button>
+          ) : null}
+        </div>
+      </div>
+      <div className="ac-intro">
+        <span>
+          {day} · {en ? "Due" : "Fällig"} {due}
+        </span>
+        <p dir="rtl" lang="fa">
+          {prompts[reason]}
+        </p>
+      </div>
+      {timer && !started && !assisted ? (
+        <div className="ac-actions">
+          <button
+            data-clock-start=""
+            className="dc-main"
+            type="button"
+            onClick={() => {
+              setStarted(true);
+              setReady(true);
+              if (!open) start.current = performance.now();
+              requestAnimationFrame(() => box.current?.focus());
+            }}
+          >
+            {en ? "Start exercise" : "Übung starten"}
+          </button>
+          <p dir="rtl" lang="fa">
+            {open
+              ? "زمان‌سنج از پرسش بعدی فعال است."
+              : "زمان تا اولین کلید اختیاری است. با آرامش شروع کن."}
+          </p>
+        </div>
+      ) : null}
+      {open ? (
+        <>
+          <div className="ac-prompt">
+            <h2 id="ac-question">{task.prompt}</h2>
+            <p dir="rtl" lang="fa">
+              {task.promptFa}
+            </p>
+          </div>
+          <div className="ac-inputs">
+            <CoachVoice
+              language={state.language}
+              onBusy={setBusy}
+              disabled={!!text}
+              onSubmit={(durationMs, transcript) =>
+                submit(
+                  transcript.trim()
+                    ? {
+                        mode: "text",
+                        text: transcript,
+                        transcribedMs: durationMs,
+                        latencyMs: null,
+                      }
+                    : { mode: "speech", durationMs },
+                )
+              }
+            />
+            <form
+              className="ac-stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!busy && text.trim())
+                  submit({
+                    mode: "text",
+                    text,
+                    pasted,
+                    latencyMs: latency.current,
+                  });
+              }}
+            >
+              <label htmlFor="ac-response">
+                {en ? "Or write your sentence" : "Oder schreib deinen Satz"}
+              </label>
+              <textarea
+                data-response=""
+                ref={box}
+                id="ac-response"
+                aria-describedby="ac-question"
+                value={text}
+                readOnly={busy}
+                rows={3}
+                maxLength={2000}
+                spellCheck={false}
+                autoCorrect="off"
+                autoCapitalize="off"
+                onPaste={() => setPasted(true)}
+                onDrop={() => setPasted(true)}
+                onChange={(e) => {
+                  if (
+                    ["insertFromPaste", "insertFromDrop"].includes(
+                      (e.nativeEvent as InputEvent).inputType,
+                    )
+                  )
+                    setPasted(true);
+                  if (start.current !== null) {
+                    if (
+                      (e.nativeEvent as InputEvent).inputType ===
+                        "insertText" &&
+                      e.currentTarget.value.length === 1
+                    )
+                      latency.current = performance.now() - start.current;
+                    start.current = null;
+                  }
+                  setText(e.currentTarget.value);
+                }}
+              />
+              <div className="ac-actions">
+                <button
+                  className="dc-main"
+                  type="submit"
+                  data-send=""
+                  disabled={busy || !text.trim()}
+                >
+                  {en ? "Check answer" : "Antwort prüfen"}
+                </button>
+                {!assisted ? (
+                  <button
+                    data-hint=""
+                    type="button"
+                    disabled={busy}
+                    onClick={() => save(() => hint(state, day, task))}
+                  >
+                    {en ? "Hint" : "Hinweis"}
+                  </button>
+                ) : null}
+              </div>
+              {assisted ? (
+                <div data-assisted="" className="ac-stack">
+                  <p dir="rtl" lang="fa">
+                    {task.hintFa}
+                  </p>
+                  {more ? (
+                    <strong>{task.chunk}</strong>
+                  ) : (
+                    <button type="button" onClick={() => setMore(true)}>
+                      {en ? "Show phrase" : "Baustein zeigen"}
+                    </button>
+                  )}
+                </div>
+              ) : null}
+            </form>
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+}
+export function AdaptiveCoach({ state, day, save }: Props) {
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [quiet, setQuiet] = useState(false);
+  const decision = currentQuestion(state, day, coachBank);
+  const en = state.language === "en";
+  function submit(response: CoachResponse) {
+    const { task } = decision;
+    let result: Feedback | null = null;
+    if (
+      save(() => {
+        const change = train(state, day, coachBank, task.id, response);
+        const attempt = change.training?.attempts.at(-1);
+        if (!attempt) throw Error("Missing attempt");
+        result = { response, task, attempt };
+        return change;
+      })
+    ) {
+      setFeedback(result);
+      focusExercise();
+      return true;
+    }
+    return false;
+  }
+  return (
+    <section
+      className="dc-card ac-panel"
+      id="coach-focus"
+      tabIndex={-1}
+      data-adaptive-coach=""
+      data-quiet={quiet}
+      data-task={decision.task.id}
+      data-phase={decision.phase}
+      aria-label={en ? "Daily exercise" : "Tagesübung"}
+    >
+      {feedback ? (
+        <CoachAnalysis
+          feedback={feedback}
+          decision={decision}
+          onNext={() => {
+            setFeedback(null);
+            focusExercise();
+          }}
+        />
+      ) : (
+        <Exercise
+          key={`${decision.task.id}-${state.training?.attempts.length ?? 0}`}
+          state={state}
+          day={day}
+          save={save}
+          decision={decision}
+          submit={submit}
+        />
+      )}
+      <div className="ac-foot">
+        <label>
+          <input
+            type="checkbox"
+            checked={quiet}
+            onChange={(e) => setQuiet(e.target.checked)}
+          />
+          {en ? "Focus mode" : "Fokusmodus"}
+        </label>
+        <span dir="auto">{state.prefs.goal}</span>
+      </div>
+      <CoachProgress
+        key={state.training?.attempts.length ?? 0}
+        day={day}
+        state={state}
+        save={save}
+      />
+    </section>
+  );
+}

@@ -275,6 +275,21 @@ function toolStatus(data, id) {
     return "tested";
   return item.status;
 }
+function coachCriteria(data) {
+  const rows =
+    checklistEntries(data).find((w) => w.id === "W04")?.coachChecks ?? [];
+  return rows.map((row, i) => ({
+    ...row,
+    index: i + 1,
+    status:
+      row.status === "published" &&
+      !data.changes.some(
+        (c) => c.ref === row.release && c.state === "published",
+      )
+        ? "tested"
+        : row.status,
+  }));
+}
 function checklistMarkup(data, lang) {
   const t = checklistText[lang],
     items = checklistEntries(data);
@@ -317,6 +332,10 @@ function checklistMarkup(data, lang) {
         `<details class="cl-group"${b.items.some((i) => i.status !== "published") ? " open" : ""}><summary>${escape(b.label?.[lang] ?? b.title)} <span>${b.items.filter((i) => i.status === "published").length} / ${b.items.length}</span></summary><ul>${b.items.map(row).join("")}</ul></details>`,
     )
     .join("");
+  const criteria = coachCriteria(data);
+  const coachSection = criteria.length
+    ? `<h2>${t.coach} · ${criteria.filter((c) => c.status === "published").length} / ${criteria.length}</h2><ul class="cl-group">${criteria.map((c) => `<li class="cl-row" data-coach-check="${c.index}">${check(c[lang], c.status)}<div><small>W04 · ${c.index}</small>${escape(c[lang])}</div>${state(c.status)}</li>`).join("")}</ul>`
+    : "";
   const goals = labeledGoals(data);
   const icon = bookIcon(data);
   return `<section class="cl" lang="${lang}" id="checklist-${lang}" aria-labelledby="cl-title-${lang}">
@@ -325,6 +344,7 @@ function checklistMarkup(data, lang) {
  <div class="cl-release">${t.flag} · ${escape(data.release)} · <time>${escape(data.updated)}</time></div>
  <div class="cl-meter"><strong>${published} / ${items.length}</strong> ${t.count}</div>
  <progress value="${published}" max="${items.length}" aria-label="${t.count}"></progress><p>${t.verified}</p></div>
+ ${coachSection}
  <h2>${t.priorities}</h2><ul class="cl-lead">${implementation("W26")}${implementation("W32")}${priority("W29", t.grammar, t.grammarNote)}${priority("W04", t.coach, t.coachNote, true)}${icon ? priority("R86", icon.label[lang], icon.description[lang]) : ""}</ul>
  <aside class="cl-note"><h3>${t.pending}</h3><p>${t.gates}</p><p>${t.policy}</p></aside>
  <h2>${t.log}</h2>${batches}
@@ -337,6 +357,10 @@ function checklistMarkdown(data) {
   return [
     "# Release checklist / Checkliste zur Veröffentlichung",
     `${data.release} · ${data.updated}`,
+    ...coachCriteria(data).map(
+      (c) =>
+        `- [${c.status === "published" ? "x" : " "}] W04 · ${c.index}. ${c.en} / ${c.de}`,
+    ),
     ...["W26", "W32"]
       .filter((id) => toolStatus(data, id))
       .map(

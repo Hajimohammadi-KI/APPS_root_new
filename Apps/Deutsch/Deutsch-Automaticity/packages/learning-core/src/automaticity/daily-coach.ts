@@ -1,3 +1,4 @@
+import type { CoachAttempt } from "./coach-policy";
 import { isRecord, type Language } from "./contracts";
 import type { LocalStore } from "./storage";
 
@@ -40,9 +41,18 @@ export const coachBlocks = {
     ["reflect", 10],
   ],
   regular10: [
-    ["recall", 4],
-    ["listen", 4],
-    ["speak", 2],
+    ["retrieve", 4],
+    ["spontaneous", 4],
+    ["revisePattern", 2],
+  ],
+  regular45: [
+    ["retrieve", 5],
+    ["automate", 8],
+    ["spontaneous", 10],
+    ["transfer", 5],
+    ["revisePattern", 8],
+    ["studyRule", 4],
+    ["dailyReport", 5],
   ],
   regular30: [
     ["recall", 5],
@@ -88,7 +98,7 @@ export type CoachPreferences = {
   deadline: string;
   time: string;
   available: number;
-  minutes: 30 | 60 | 90;
+  minutes: 30 | 45 | 60 | 90;
   starter: boolean;
 };
 type RecallCard = {
@@ -107,6 +117,7 @@ export interface CoachState {
   days: Record<string, Entry>;
   cards: RecallCard[];
   snapshots: Snapshot[];
+  training?: CoachTraining;
   sentenceWins?: Record<string, string>;
   drafts?: { day: string; text: string }[];
 }
@@ -122,6 +133,7 @@ const starts = [
 ] as const;
 const routine: Record<CoachPreferences["minutes"], CoachPlan> = {
   30: "regular30",
+  45: "regular45",
   60: "regular60",
   90: "regular90",
 };
@@ -148,7 +160,7 @@ function validPrefs(p: unknown): p is CoachPreferences {
     /^(?:[01]\d|2[0-3]):[0-5]\d$/u.test(p.time) &&
     typeof p.starter === "boolean" &&
     typeof p.minutes === "number" &&
-    [30, 60, 90].includes(p.minutes) &&
+    [30, 45, 60, 90].includes(p.minutes) &&
     typeof p.available === "number" &&
     Number.isInteger(p.available) &&
     p.available >= 10 &&
@@ -195,6 +207,7 @@ function validCoach(value: unknown, lang: Language): value is CoachState {
   if (
     !isRecord(value) ||
     value.version !== 1 ||
+    (value.training !== undefined && !validTraining(value.training, lang)) ||
     value.language !== lang ||
     !validPrefs(value.prefs) ||
     !validDay(value.started) ||
@@ -290,7 +303,15 @@ export function coachDay(state: CoachState, day: string) {
       .filter((d) => d < day && state.days[d]!.done.length > 0)
       .sort()
       .at(-1) ?? state.started;
-  const gap = (Date.parse(day) - Date.parse(lastActivity)) / 86400000;
+  const lastTrial = state.training?.attempts
+    .filter((a) => a.day < day)
+    .at(-1)?.day;
+  const gap =
+    (Date.parse(day) -
+      Date.parse(
+        lastTrial && lastTrial > lastActivity ? lastTrial : lastActivity,
+      )) /
+    86400000;
   const comeback =
     gap >= 8
       ? "return1"
@@ -354,7 +375,8 @@ export function chooseCoachDay(
   short: boolean,
 ): CoachState {
   const { done, recommended } = coachDay(state, day);
-  if (done.length) throw Error("Already started");
+  if (done.length || state.training?.help?.day === day)
+    throw Error("Already started");
   return {
     ...state,
     days: {
@@ -427,4 +449,90 @@ export function appendCoachDraft(
   if (!validDay(day) || day < state.started || !validText(text, 4000))
     throw Error("Invalid writing entry");
   return { ...state, drafts: [...(state.drafts ?? []), { day, text }] };
+}
+
+export type CoachTraining = {
+  attempts: CoachAttempt[];
+  timer: boolean;
+  minutes: Record<string, number>;
+  help?: { day: string; taskId: string };
+};
+function validTraining(t: unknown, lang: Language): t is CoachTraining {
+  if (
+    !isRecord(t) ||
+    !Array.isArray(t.attempts) ||
+    !isRecord(t.minutes) ||
+    typeof t.timer !== "boolean"
+  )
+    return false;
+  const seen = new Set<string>();
+  const validTask = (id: unknown) =>
+    typeof id === "string" &&
+    id.startsWith(lang + "-") &&
+    /^[a-z0-9-]{4,100}$/u.test(id);
+  if (
+    t.help !== undefined &&
+    (!isRecord(t.help) || !validDay(t.help.day) || !validTask(t.help.taskId))
+  )
+    return false;
+  if (
+    !Object.entries(t.minutes).every(
+      ([d, n]) =>
+        validDay(d) &&
+        typeof n === "number" &&
+        Number.isInteger(n) &&
+        n > 0 &&
+        n <= 1440,
+    )
+  )
+    return false;
+  let previous = "";
+  for (const a of t.attempts) {
+    if (
+      !isRecord(a) ||
+      !validDay(a.day) ||
+      a.day < previous ||
+      !validTask(a.taskId) ||
+      typeof a.id !== "string" ||
+      !validText(a.id, 120) ||
+      seen.has(a.id) ||
+      typeof a.assisted !== "boolean" ||
+      typeof a.phase !== "string" ||
+      !["first", "retry", "transfer", "review", "diagnostic"].includes(
+        a.phase,
+      ) ||
+      typeof a.outcome !== "string" ||
+      !["match", "error", "unrated", "style"].includes(a.outcome)
+    )
+      return false;
+    if (a.mode === "speech") {
+      if (
+        a.outcome !== "unrated" ||
+        a.latencyMs !== null ||
+        typeof a.durationMs !== "number" ||
+        !Number.isSafeInteger(a.durationMs) ||
+        a.durationMs < 1 ||
+        a.durationMs > 3600000
+      )
+        return false;
+    } else if (
+      a.mode !== "text" ||
+      (a.durationMs !== null &&
+        (!a.assisted ||
+          typeof a.durationMs !== "number" ||
+          !Number.isSafeInteger(a.durationMs) ||
+          a.durationMs < 1 ||
+          a.durationMs > 3600000)) ||
+      (a.latencyMs !== null &&
+        (a.assisted ||
+          typeof a.latencyMs !== "number" ||
+          !Number.isSafeInteger(a.latencyMs) ||
+          a.latencyMs < 0 ||
+          a.latencyMs > 3600000))
+    )
+      return false;
+    seen.add(a.id);
+    previous = a.day;
+  }
+  return true;
 }

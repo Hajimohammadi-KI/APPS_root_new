@@ -39,7 +39,7 @@ export function CoachForm({
 }) {
   const t = coachText[language];
   const [available, setAvailable] = useState(prefs?.available ?? 200);
-  const [duration, setDuration] = useState(prefs?.minutes ?? 30);
+  const [duration, setDuration] = useState(prefs?.minutes ?? 45);
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -98,7 +98,7 @@ export function CoachForm({
               )
             }
           >
-            {[30, 60, 90].map((n) => (
+            {[30, 45, 60, 90].map((n) => (
               <option key={n} value={n}>
                 {n} min
               </option>
@@ -126,7 +126,7 @@ export function CoachForm({
           <input
             name="starter"
             type="checkbox"
-            defaultChecked={prefs?.starter ?? true}
+            defaultChecked={prefs?.starter ?? false}
           />
           {t.starter}
         </label>

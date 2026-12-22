@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-21T22:24:43.561Z",
-  "version": "20.9.46",
-  "webRelease": "2026.12.21.2",
+  "publishedAt": "2026-12-22T14:53:54.036Z",
+  "version": "20.9.47",
+  "webRelease": "2026.12.22.1",
   "changes": [
+    "Im Tagescoach Schritt für Schritt üben und Fehler gezielt wiederholen.",
+    "Lokal aufnehmen, Beispielsätze prüfen und einen persönlichen Lernbericht herunterladen.",
     "Im Studio zwei Gutachten lokal mit der Aufnahme oder dem ursprünglichen Hinweis abgleichen.",
-    "C1- und C2-Texte mit Fragen zu einzelnen Sätzen und persischen Erklärungen ohne Note überarbeiten.",
-    "Im Tagescoach zehn Satzbauthemen üben und Konnektoren nachschlagen.",
-    "Verbpositionen in Hauptsätzen, Nebensätzen und Fragen mit persischen Erklärungen vergleichen."
+    "C1- und C2-Texte mit Fragen zu einzelnen Sätzen und persischen Erklärungen ohne Note überarbeiten."
   ]
 }

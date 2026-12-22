@@ -15,7 +15,6 @@ import {
   saveCoach,
   coachDay,
   setCoachStep,
-  chooseCoachDay,
   practiceDay,
   watchDailyDashboard,
   watchLearningPath,
@@ -35,6 +34,7 @@ import {
   CoachForm,
   displayDay,
 } from "./coach-sections";
+import { AdaptiveCoach } from "./adaptive-coach";
 import "./daily-coach.css";
 
 const today = () => practiceDay(new Date().toISOString());
@@ -117,7 +117,7 @@ export function DailyCoach({ language }: { language: Language }) {
       )
     ) {
       if (settings.current) settings.current.open = false;
-      requestAnimationFrame(() => jumpTo("coach-today"));
+      requestAnimationFrame(() => jumpTo("coach-focus"));
     }
   }
   const session = state && day ? coachDay(state, day) : null;
@@ -182,6 +182,7 @@ export function DailyCoach({ language }: { language: Language }) {
       </span>
       {!day ? null : state && session ? (
         <>
+          <AdaptiveCoach key={day} state={state} day={day} save={save} />
           <div className="dc-columns">
             <section
               id="coach-today"
@@ -268,18 +269,6 @@ export function DailyCoach({ language }: { language: Language }) {
                   <Check aria-hidden="true" />
                   {t.complete}
                 </p>
-              ) : null}
-              {!session.done.length ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    save(() =>
-                      chooseCoachDay(state, day, session.plan !== "regular10"),
-                    )
-                  }
-                >
-                  {session.plan === "regular10" ? t.normal : t.quick}
-                </button>
               ) : null}
             </section>
             <aside className="dc-card dc-aside">

@@ -193,7 +193,7 @@ try {
                 : "Speak freely for two minutes",
             );
           await form.locator("[name=minutes]").selectOption("60");
-          if (width === 1280) await form.locator("[name=starter]").uncheck();
+          await form.locator("[name=starter]").setChecked(width === 390);
           await form.locator("[type=submit]").click();
           const tasks = page.locator("[data-coach-task]"),
             steps = tasks.getByRole("checkbox");

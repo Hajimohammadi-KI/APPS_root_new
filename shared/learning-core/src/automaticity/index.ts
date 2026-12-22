@@ -38,3 +38,7 @@ export * from "./transformer";
 export * from "./scheduler-pilot";
 
 export { mountRecordingReview } from "./recording-review";
+
+export * from "./coach-policy";
+export * from "./coach-bank";
+export * from "./coach-diary";

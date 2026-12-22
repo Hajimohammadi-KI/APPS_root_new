@@ -475,3 +475,40 @@ test("W26 and W32 distinguish deployed tools from independent validation in both
     }
   }
 });
+
+test("W04 eight coach criteria use their verified release, apart from the parent and research statuses", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  const checks = data.work.batches
+    .flatMap((b) => b.items)
+    .find((w) => w.id === "W04").coachChecks;
+  expect(checks).toHaveLength(8);
+  const change = data.changes.find((ch) => ch.ref === checks[0].release);
+  for (const [state, tick] of [
+    ["local", 0],
+    ["published", 7],
+  ]) {
+    change.state = state;
+    checks.forEach((v, i) => {
+      v.status = i === 7 ? "tested" : "published";
+    });
+    for (const language of ["en", "de"]) {
+      const html = renderRoadmap(data, language);
+      const rows = [
+        ...html.matchAll(/data-coach-check="[1-8]"[^>]*>\s*<input[^>]+>/gu),
+      ];
+      expect(rows.length).toBe(16);
+      expect(rows.filter((r) => r[0].includes(" checked"))).toHaveLength(
+        tick * 2,
+      );
+    }
+    const lines = renderRoadmapMarkdown(data)
+      .split("\n")
+      .filter((l) => l.includes("W04 · ") && l.includes(checks[0].en));
+    expect(lines.some((l) => l.startsWith("- [x]"))).toBe(tick > 0);
+  }
+});

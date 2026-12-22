@@ -16,6 +16,10 @@ const labels: Record<CoachPlan, [string, string]> = {
   start6: ["Day 6 · Revise a message", "Tag 6 · Eine Nachricht überarbeiten"],
   start7: ["Day 7 · Look back and plan", "Tag 7 · Rückblick und Planung"],
   regular10: ["A short session for today", "Heute eine kurze Einheit"],
+  regular45: [
+    "Independent practice and transfer",
+    "Selbstständig üben und übertragen",
+  ],
   regular30: ["Recall, listen and speak", "Wiederholen, hören und sprechen"],
   regular60: ["A balanced session", "Eine ausgewogene Einheit"],
   regular90: ["Focused practice with a break", "Intensiv üben mit Pause"],
@@ -36,6 +40,48 @@ export function planName(plan: CoachPlan, lang: Language) {
   return labels[plan][lang === "de" ? 1 : 0];
 }
 const actions: Record<CoachActivity, [string, string, string, string]> = {
+  retrieve: [
+    "Recall a previous difficulty without hints.",
+    "Eine frühere Schwierigkeit ohne Hilfe abrufen.",
+    "#coach-focus",
+    "#coach-focus",
+  ],
+  automate: [
+    "Build sentences with the target pattern.",
+    "Sätze mit der Zielstruktur bilden.",
+    "#coach-focus",
+    "#coach-focus",
+  ],
+  spontaneous: [
+    "Speak without a script before checking.",
+    "Vor dem Prüfen frei sprechen.",
+    "#coach-focus",
+    "#coach-focus",
+  ],
+  transfer: [
+    "Use the pattern in another situation.",
+    "Die Struktur in einer neuen Situation nutzen.",
+    "#coach-focus",
+    "#coach-focus",
+  ],
+  revisePattern: [
+    "Compare and retry from memory.",
+    "Vergleichen und aus dem Gedächtnis wiederholen.",
+    "#coach-focus",
+    "#coach-focus",
+  ],
+  studyRule: [
+    "After answering, check the relevant rule.",
+    "Nach der Antwort die passende Regel prüfen.",
+    "#coach-focus",
+    "#coach-focus",
+  ],
+  dailyReport: [
+    "Review today’s evidence and next dates.",
+    "Heutige Ergebnisse und nächste Termine prüfen.",
+    "#coach-report",
+    "#coach-report",
+  ],
   assess: [
     "Check four skills and save a short sample.",
     "Schätze die vier Fertigkeiten ein und speichere eine kurze Textprobe.",

@@ -1,0 +1,380 @@
+import type { CoachTask } from "./coach-bank";
+import { addDays } from "./daily-coach";
+
+export interface CoachAttempt {
+  id: string;
+  day: string;
+  taskId: string;
+  phase: "first" | "retry" | "transfer" | "review" | "diagnostic";
+  assisted: boolean;
+  outcome: "match" | "error" | "unrated" | "style";
+  mode: "text" | "speech";
+  latencyMs: number | null;
+  durationMs: number | null;
+}
+
+export interface CoachSkill {
+  skill: string;
+  title: string;
+  due: string | null;
+  stage: 0 | 1 | 2 | 3 | 4;
+  /** Denominator and numerator of unassisted, assessable text responses. */
+  independent: number;
+  matches: number;
+  /** All confirmed errors including unsuccessful repairs. */
+  errors: number;
+  domains: number;
+  /** A tentative explanation to probe with a different example. */
+  cause:
+    | "unknown"
+    | "knowledge"
+    | "retrieval"
+    | "fluency"
+    | "lexical"
+    | "transfer"
+    | "slip";
+}
+export interface CoachDecision {
+  task: CoachTask;
+  phase: CoachAttempt["phase"];
+  reason:
+    | "baseline"
+    | "due"
+    | "weakness"
+    | "repair"
+    | "transfer"
+    | "slow"
+    | "diagnostic"
+    | "next";
+}
+
+function clean(text: string) {
+  return text
+    .normalize("NFC")
+    .replace(/(\p{L})’(?=\p{L})/gu, "$1\u0027")
+    .trim()
+    .replace(/\s+/gu, " ");
+}
+function matches(text: string, example: string) {
+  const expected = clean(example);
+  return (
+    text === expected ||
+    (expected.endsWith(".") && text === expected.slice(0, -1))
+  );
+}
+
+/** The bank can confirm the model or its explicit variants. Other
+ * phrasings stay open. A recording alone cannot verify the spoken words. */
+export function assessCoach(
+  task: CoachTask,
+  text: string,
+  mode: CoachAttempt["mode"] = "text",
+): CoachAttempt["outcome"] {
+  if (mode !== "text" || typeof text !== "string") return "unrated";
+  const value = clean(text);
+  if (!value) return "unrated";
+  const known = [task.answer, ...(task.variants ?? [])].some((a) =>
+    matches(value, a),
+  );
+  const wrong = matches(value, task.wrong);
+  if (known && wrong) return "unrated";
+  if (known) return "match";
+  if (wrong) return task.errorType === "style" ? "style" : "error";
+  return "unrated";
+}
+
+// The first repair happens in the same session. Once it succeeds the dates
+// are day 1, 3, 7, 14 and 30. A late review never causes a catch-up pile.
+const gaps = [1, 2, 4, 7, 16, 30] as const;
+type Review = { due: string; step: number };
+function recordReview(
+  reviews: Map<string, Review>,
+  a: CoachAttempt,
+  independent: boolean,
+) {
+  const item = reviews.get(a.taskId);
+  if (a.outcome === "error") {
+    reviews.set(a.taskId, { due: a.day, step: 0 });
+    return;
+  }
+  // One routine recall per skill, plus an individual repair for each mistake.
+  if (!item && reviews.size) return;
+  if (item && (a.day < item.due || (item.step > 0 && !independent))) return;
+  // Hint-only successes get an initial probe tomorrow but cannot close a
+  // pending repair or move an existing review forward.
+  if (item && a.assisted) return;
+  const step = item?.step ?? 0;
+  reviews.set(a.taskId, {
+    due: addDays(a.day, gaps[step]!),
+    step: Math.min(step + 1, gaps.length - 1),
+  });
+}
+
+interface Trial {
+  task: CoachTask;
+  event: CoachAttempt;
+  independent: boolean;
+  familiar: boolean;
+  slow: boolean;
+}
+
+function trials(
+  tasks: readonly CoachTask[],
+  attempts: readonly CoachAttempt[],
+  today: string,
+) {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const ids = new Set<string>(),
+    seen = new Map<string, string>();
+  const history: Trial[] = [];
+  for (const a of attempts
+    .filter((a) => a.day <= today)
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))) {
+    const task = byId.get(a.taskId);
+    if (!task || ids.has(a.id) || !a.id) continue;
+    ids.add(a.id);
+    const last = seen.get(task.id);
+    seen.set(task.id, a.day);
+    const event: CoachAttempt =
+      a.mode === "text" ? a : { ...a, outcome: "unrated" };
+    const independent =
+      event.assisted === false &&
+      event.phase !== "retry" &&
+      last !== a.day &&
+      (event.outcome === "match" || event.outcome === "error");
+    const familiar = last !== undefined;
+    const slow =
+      independent &&
+      familiar &&
+      event.outcome === "match" &&
+      event.latencyMs !== null &&
+      Number.isFinite(event.latencyMs) &&
+      event.latencyMs >= 3000;
+    history.push({ task, event, independent, familiar, slow });
+  }
+  return history;
+}
+
+export function independentCoachAttemptIds(
+  tasks: readonly CoachTask[],
+  attempts: readonly CoachAttempt[],
+  today: string,
+) {
+  return new Set(
+    trials(tasks, attempts, today)
+      .filter((t) => t.independent)
+      .map((t) => t.event.id),
+  );
+}
+
+function summarize(task: CoachTask, history: Trial[], today: string) {
+  const summary: CoachSkill = {
+    skill: task.skill,
+    title: task.title,
+    due: null,
+    stage: 0,
+    independent: 0,
+    matches: 0,
+    errors: 0,
+    domains: 0,
+    cause: "unknown",
+  };
+  const reviews = new Map<string, Review>();
+  const days = new Set<string>(),
+    domains = new Set<string>();
+  const recentStart = addDays(today, -13);
+  const lastToday = new Map<string, CoachAttempt["outcome"]>();
+  let transferred = false,
+    delayed = false,
+    possibleSlip = false,
+    recentErrors = 0;
+  for (const {
+    event: a,
+    task: example,
+    independent,
+    slow,
+    familiar,
+  } of history) {
+    if (a.day === today) lastToday.set(a.taskId, a.outcome);
+    if (a.outcome !== "error" && a.outcome !== "match") continue;
+    if (independent) summary.independent++;
+    recordReview(reviews, a, independent);
+    if (a.outcome === "error") {
+      summary.errors++;
+      if (a.day >= recentStart) recentErrors++;
+      possibleSlip =
+        summary.stage >= 2 &&
+        a.phase !== "transfer" &&
+        example.errorType !== "word";
+      if (example.errorType === "word") summary.cause = "lexical";
+      else if (
+        a.phase === "transfer" &&
+        domains.size &&
+        !domains.has(example.domain)
+      )
+        summary.cause = "transfer";
+      else if (a.phase === "review" && summary.matches > 0)
+        summary.cause = "retrieval";
+      else if (summary.errors >= 2) summary.cause = "knowledge";
+      else summary.cause = "unknown";
+      summary.stage = 0;
+      days.clear();
+      domains.clear();
+      transferred = false;
+      delayed = false;
+      continue;
+    }
+    if (!independent) {
+      if (summary.stage === 0) summary.stage = 1;
+      if (possibleSlip && a.phase === "retry" && !a.assisted)
+        summary.cause = "slip";
+      else if (a.assisted && summary.cause === "unknown")
+        summary.cause = "retrieval";
+      possibleSlip = false;
+      continue;
+    }
+    summary.matches++;
+    if (
+      a.phase === "transfer" &&
+      !familiar &&
+      domains.size &&
+      !domains.has(example.domain)
+    )
+      transferred = true;
+    if (a.phase === "review" && familiar && days.size && !days.has(a.day))
+      delayed = true;
+    days.add(a.day);
+    domains.add(example.domain);
+    // A text check cannot establish effortless spontaneous use (stage 4).
+    summary.stage =
+      days.size < 2 ? 1 : transferred && delayed && domains.size >= 2 ? 3 : 2;
+    summary.cause = slow ? "fluency" : "unknown";
+    possibleSlip = false;
+  }
+  summary.domains = domains.size;
+  const outstanding = [...reviews].sort((a, b) =>
+    a[1].due.localeCompare(b[1].due),
+  );
+  summary.due = outstanding[0]?.[1].due ?? null;
+  // Keep due dates intact when an open answer cannot be assessed. Avoid
+  // immediately cycling back to the same inconclusive question today.
+  const due = outstanding.find(
+    ([id, review]) =>
+      review.due <= today &&
+      (!lastToday.has(id) || lastToday.get(id) === "error"),
+  );
+  const last = history.at(-1);
+  const score =
+    recentErrors * 3 + task.impact + (last?.event.outcome === "error" ? 4 : 0);
+  return { summary, history, dueId: due?.[0], score };
+}
+
+function analyze(
+  tasks: readonly CoachTask[],
+  attempts: readonly CoachAttempt[],
+  today: string,
+) {
+  const history = trials(tasks, attempts, today);
+  const groups = new Map<string, { task: CoachTask; history: Trial[] }>();
+  for (const t of tasks)
+    if (!groups.has(t.skill)) groups.set(t.skill, { task: t, history: [] });
+  for (const trial of history)
+    groups.get(trial.task.skill)!.history.push(trial);
+  const skills = Array.from(groups.values(), (g) =>
+    summarize(g.task, g.history, today),
+  );
+  return { history, skills };
+}
+
+export function coachMemory(
+  tasks: readonly CoachTask[],
+  attempts: readonly CoachAttempt[],
+  today: string,
+): CoachSkill[] {
+  return analyze(tasks, attempts, today).skills.map((s) => s.summary);
+}
+
+export function selectCoachTask(
+  tasks: readonly CoachTask[],
+  attempts: readonly CoachAttempt[],
+  today: string,
+): CoachDecision {
+  if (!tasks.length) throw Error("Empty coach bank");
+  const { history, skills } = analyze(tasks, attempts, today);
+  const last = history.at(-1);
+  if (!last) return { task: tasks[0]!, phase: "first", reason: "baseline" };
+  // Prefer an unseen context, then the least recently visited one.
+  const visits = new Map(history.map((h, index) => [h.task.id, index]));
+  const ordered = [...tasks].sort(
+    (a, b) => (visits.get(a.id) ?? -1) - (visits.get(b.id) ?? -1),
+  );
+  const { event, task } = last;
+  if (event.day === today) {
+    const alternatives = ordered.filter(
+      (t) => t.skill === task.skill && t.domain !== task.domain,
+    );
+    if (event.outcome === "error" && event.phase === "retry") {
+      // A second failure calls for a smaller probe, not the same loop.
+      const simpler = alternatives.sort(
+        (a, b) => a.answer.length - b.answer.length,
+      )[0];
+      if (simpler)
+        return { task: simpler, phase: "diagnostic", reason: "diagnostic" };
+    }
+    if (
+      event.outcome === "error" ||
+      (event.outcome === "match" && event.assisted && event.phase !== "retry")
+    ) {
+      return { task, phase: "retry", reason: "repair" };
+    }
+    const other = alternatives[0];
+    if (other) {
+      if (event.outcome === "match" && event.phase !== "transfer") {
+        return {
+          task: other,
+          phase: "transfer",
+          reason: last.slow ? "slow" : "transfer",
+        };
+      }
+      if (
+        (event.outcome === "unrated" || event.outcome === "style") &&
+        event.phase !== "diagnostic"
+      ) {
+        return { task: other, phase: "diagnostic", reason: "diagnostic" };
+      }
+    }
+  }
+  const ranked = [...skills].sort((a, b) => b.score - a.score);
+  const park =
+    event.day === today &&
+    event.phase === "diagnostic" &&
+    (event.outcome === "unrated" || event.outcome === "style");
+  const due = ranked.find(
+    (s) => s.dueId && (!park || s.summary.skill !== task.skill),
+  );
+  if (due) {
+    const review = tasks.find((t) => t.id === due.dueId)!;
+    return { task: review, phase: "review", reason: "due" };
+  }
+  const weak = ranked.find(
+    (s) =>
+      s.summary.errors > 0 &&
+      s.history.at(-1)?.event.day !== today &&
+      s.summary.stage < 2,
+  );
+  if (weak)
+    return {
+      task: ordered.find((t) => t.skill === weak.summary.skill)!,
+      phase: "first",
+      reason: "weakness",
+    };
+  const nextSkill = skills.find((s) => !s.history.length);
+  const fresh =
+    nextSkill && tasks.find((t) => t.skill === nextSkill.summary.skill);
+  const another = ordered.find((t) => t.skill !== task.skill);
+  return {
+    task: fresh ?? another ?? ordered[0]!,
+    phase: "first",
+    reason: "next",
+  };
+}

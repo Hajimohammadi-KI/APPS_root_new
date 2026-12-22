@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-21T22:24:43.561Z",
-  "version": "27.4.48",
-  "webRelease": "2026.12.21.2",
+  "publishedAt": "2026-12-22T14:53:54.036Z",
+  "version": "27.4.49",
+  "webRelease": "2026.12.22.1",
   "changes": [
+    "Practise one situation at a time in the Daily Coach and revisit past mistakes.",
+    "Record locally, check example sentences and download a personal study report.",
     "Compare two offline reviews with the original recording or guidance in Studio.",
-    "Explore sentence-level C1 and C2 prompts and Persian explanations without a grade.",
-    "Practise ten sentence-building topics and search connectors and word order in Daily coach.",
-    "Compare English questions, ordinary clauses and inversion with explanations in Persian."
+    "Explore sentence-level C1 and C2 prompts and Persian explanations without a grade."
   ]
 }

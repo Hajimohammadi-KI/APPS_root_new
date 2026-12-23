@@ -1,10 +1,10 @@
 {
-  "publishedAt": "2026-12-23T17:02:17.710Z",
-  "version": "20.9.55",
-  "webRelease": "2026.12.23.3",
+  "publishedAt": "2026-12-23T19:27:19.754Z",
+  "version": "20.9.56",
+  "webRelease": "2026.12.23.4",
   "changes": [
-    "Nach einer ungültigen Antwort bleibt der Fokus im Eingabefeld.",
-    "Bei widersprüchlichem Lernfortschritt wird vor dem Ersetzen nachgefragt.",
-    "Die Schreibchecks zeigen den tatsächlichen Abstand zum Training."
+    "Präzisere Hinweise bei Modalverben und fehlendem Subjekt.",
+    "Übung direkt fortsetzen und Geräte Schritt für Schritt verbinden.",
+    "Aufnahmen lokal auswerten und Schreibchecks mit dem eigenen Ausgangswert vergleichen."
   ]
 }

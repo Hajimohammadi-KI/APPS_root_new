@@ -1,3 +1,4 @@
+import { modalBases } from "./writing-patterns";
 // Advisory patterns for ungraded writing only. The noun, verb and complement
 // must agree on one reading. Movement inside a place can still be dative.
 import type { WritingIssue } from "./writing-rules";
@@ -644,15 +645,20 @@ export function phraseIssues(text: string, support: Support): WritingIssue[] {
 export function draftPrompt(text: string, support: Support) {
   const i = languageIndex(support);
   // A missing actor or an ambiguous intention cannot be reconstructed from a fragment.
-  if (
-    /^Dann kann (?:sucht|findet|macht|pr\u00FCft|erkl\u00E4rt)[.!?]?$/iu.test(
-      text,
-    )
-  )
+  // Explain the verb form while leaving the missing subject to the learner.
+  const fragment = /^Dann kann ([a-zäöüß]+)[.!?]?$/iu.exec(text.trim());
+  const base = fragment && modalBases.de.get(fragment[1]!.toLowerCase());
+  if (base)
     return [
-      "\u0686\u0647 \u06A9\u0633\u06CC \u0627\u06CC\u0646 \u06A9\u0627\u0631 \u0631\u0627 \u0645\u06CC\u200C\u06A9\u0646\u062F\u061F \u0628\u0639\u062F \u0627\u0632 kann \u0641\u0627\u0639\u0644 \u0631\u0627 \u0628\u06CC\u0627\u0648\u0631 \u0648 \u0641\u0639\u0644 \u0627\u0635\u0644\u06CC \u0631\u0627 \u062F\u0631 \u067E\u0627\u06CC\u0627\u0646 \u0628\u0647 \u0634\u06A9\u0644 \u0645\u0635\u062F\u0631 \u0628\u0646\u0648\u06CC\u0633.",
-      "Who performs the action? Put the subject after kann and use the infinitive at the end.",
-      "Wer handelt? Nenne nach kann das Subjekt und verwende am Ende den Infinitiv.",
+      "چه کسی این کار را می‌کند؟ بعد از kann فاعل را بیاور و در پایان مصدر «" +
+        base +
+        "» را بنویس.",
+      "Who performs the action? Add the subject after kann and use " +
+        base +
+        " at the end.",
+      "Wer handelt? Nenne nach kann das Subjekt und verwende am Ende den Infinitiv " +
+        base +
+        ".",
     ][i];
   if (/^Ich (?:muss|will|m\u00F6chte) dar\u00FCber denken[.!?]?$/iu.test(text))
     return [

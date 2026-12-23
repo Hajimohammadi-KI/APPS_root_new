@@ -47,7 +47,7 @@ const copy = {
       "Recall earlier learning before moving on to something new.",
     pausedDescription: "Open your plan and resume whenever you are ready.",
     backup: "My saved responses",
-    local: "Your progress stays on this device.",
+    local: "Saved on this device. Sync is optional.",
     today: "Today, at a glance",
     activityNote: "These numbers show practice activity, not language mastery.",
     daily: "Daily response goal",
@@ -108,7 +108,7 @@ const copy = {
     pausedDescription:
       "Öffne deinen Plan und setze ihn fort, sobald du bereit bist.",
     backup: "Meine gespeicherten Antworten",
-    local: "Dein Fortschritt bleibt auf diesem Gerät.",
+    local: "Auf diesem Gerät gespeichert. Abgleich ist optional.",
     today: "Heute auf einen Blick",
     activityNote:
       "Diese Zahlen zeigen Übungsaktivität, keine Sprachbeherrschung.",
@@ -318,7 +318,8 @@ export function LearningHome({
     daily.streak === 0 &&
     daily.week.every((day) => day.count === 0);
   const displayName = name.trim();
-  const welcome = firstVisit ? t.welcomeNew : t.welcome;
+  // Avoid flashing a returning-learner greeting before local history is available.
+  const welcome = !ready || firstVisit ? t.welcomeNew : t.welcome;
   const priority = daily?.paused
     ? "paused"
     : usable && daily.repairs > 0
@@ -352,13 +353,20 @@ export function LearningHome({
     review: guide.recall,
     start: resuming ? guide.resumeNote : starting ? guide.intro : guide.again,
   }[priority];
-  const action = resuming
-    ? guide.draft
-    : priority === "start"
-      ? starting
-        ? guide.start
-        : guide.continue
-      : guide[priority];
+  const action =
+    !ready && !resuming && priority === "start"
+      ? support === "fa"
+        ? "باز کردن تمرین"
+        : support === "de"
+          ? "Übung öffnen"
+          : "Open practice"
+      : resuming
+        ? guide.draft
+        : priority === "start"
+          ? starting
+            ? guide.start
+            : guide.continue
+          : guide[priority];
   const maximum = Math.max(
     1,
     ...((usable && daily?.week.map((day) => day.count)) || []),
@@ -447,17 +455,45 @@ export function LearningHome({
                   : "Your plan for today is ready."
               : reason}
           </p>
-          <a
-            className="lh-primary"
-            data-learning-path-primary
-            data-resume-coach={toCoach ? coach : undefined}
-            href={toCoach ? "/coach" : mainHref}
-            lang={support}
-            dir={direction}
-          >
-            {toCoach ? coachAction : action}
-            <ArrowRight aria-hidden="true" />
-          </a>
+          {/* Keep the alternative reachable as a text link, without a second full-width task. */}
+          <div className="lh-actions">
+            <a
+              className="lh-primary"
+              data-learning-path-primary
+              data-resume-coach={toCoach ? coach : undefined}
+              href={toCoach ? "/coach" : mainHref}
+              lang={support}
+              dir={direction}
+            >
+              {toCoach ? coachAction : action}
+              <ArrowRight aria-hidden="true" />
+            </a>
+            <a
+              className="lh-coach-link"
+              href={toCoach ? mainHref : "/coach"}
+              lang={support}
+              dir={direction}
+            >
+              {toCoach ? (
+                <BookOpen aria-hidden="true" />
+              ) : (
+                <CalendarDays aria-hidden="true" />
+              )}
+              <span>
+                {toCoach
+                  ? support === "fa"
+                    ? "تمرین جداگانه"
+                    : support === "de"
+                      ? "Einzelübung"
+                      : "Single exercise"
+                  : support === "fa"
+                    ? "مربی روزانه · ۴۵ یا ۱۰ دقیقه"
+                    : support === "de"
+                      ? "Tagescoach · 45 oder 10 Min."
+                      : "Daily coach · 45 or 10 min"}
+              </span>
+            </a>
+          </div>
           {nextStep?.optionalDraftHref ? (
             <p lang={support} dir={direction}>
               <a
@@ -485,36 +521,35 @@ export function LearningHome({
         </div>
       </section>
 
+      {/* A conflict or interrupted sync must remain visible even below a long lesson. */}
+      <a
+        className="lh-sync-attention"
+        href="#progress-sync"
+        lang={support}
+        dir={direction}
+        onClick={() => {
+          // Selecting the same fragment twice does not trigger a hashchange event.
+          const panel = document.querySelector<HTMLDetailsElement>(
+            "#progress-sync details",
+          );
+          if (panel) {
+            panel.open = true;
+            panel
+              .querySelector<HTMLElement>("summary")
+              ?.focus({ preventScroll: true });
+          }
+        }}
+      >
+        {support === "fa"
+          ? "بررسی وضعیت همگام‌سازی"
+          : support === "de"
+            ? "Abgleich prüfen"
+            : "Check sync status"}
+      </a>
       <QuickPlacement language={language} />
-      {toCoach ? (
-        <a className="lh-coach-link" href={mainHref}>
-          <BookOpen aria-hidden="true" />
-          <span>{nextStep?.unit.title ?? t.grammar}</span>
-          <ChevronRight aria-hidden="true" />
-        </a>
-      ) : (
-        <a className="lh-coach-link" href="/coach">
-          <CalendarDays aria-hidden="true" />
-          <span>
-            <strong>{language === "en" ? "Daily coach" : "Tagescoach"}</strong>
-            {language === "en"
-              ? "Start or resume your session · 45 min or a short 10 min"
-              : "Einheit starten oder fortsetzen · 45 Min. oder kurz in 10 Min."}
-          </span>
-          <ChevronRight aria-hidden="true" />
-        </a>
-      )}
-      <ProgressSync language={language} />
-      <DeviceGuide language={language} support={support} surface="home" />
-      <LearningSupport language={language} />
       {starting ? (
-        <section
-          className="lh-first-steps"
-          lang={support}
-          dir={direction}
-          aria-labelledby="lh-first-title"
-        >
-          <h2 id="lh-first-title">{guide.how}</h2>
+        <details className="lh-first-steps" lang={support} dir={direction}>
+          <summary>{guide.how}</summary>
           <ol>
             {guide.steps.map((step, i) => (
               <li key={step}>
@@ -525,7 +560,7 @@ export function LearningHome({
               </li>
             ))}
           </ol>
-        </section>
+        </details>
       ) : null}
       <section className="lh-today" aria-labelledby="lh-today-title">
         <div className="lh-section-heading">
@@ -631,6 +666,23 @@ export function LearningHome({
         </div>
       </section>
 
+      {/* Group setup after the learning actions. Existing deep links and short routes stay visible. */}
+      <section
+        data-home-tools=""
+        className="lh-tools"
+        aria-labelledby="lh-tools-heading"
+      >
+        <h2 id="lh-tools-heading" lang={support} dir={direction}>
+          {support === "fa"
+            ? "دستگاه‌ها و تنظیمات تمرین"
+            : support === "de"
+              ? "Geräte und Lernhilfen"
+              : "Devices and learning tools"}
+        </h2>
+        <ProgressSync language={language} support={support} />
+        <DeviceGuide language={language} support={support} surface="home" />
+        <LearningSupport language={language} />
+      </section>
       <div className="lh-bottom-grid">
         <section className="lh-week" aria-labelledby="lh-week-title">
           <details key={firstVisit ? "empty" : "history"} open={!firstVisit}>

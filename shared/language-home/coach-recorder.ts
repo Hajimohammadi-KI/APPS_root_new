@@ -2,6 +2,77 @@ export type CaptureState =
   | { status: "idle" | "requesting" | "recording" | "finishing" | "error" }
   | { status: "ready"; durationMs: number; url: string };
 
+// These fields describe microphone energy, never word timing, language or fluency.
+export type SoundTiming = {
+  decodedMs: number;
+  activeMs: number;
+  onsetMs: number | null;
+  gaps: number;
+};
+
+// Codecs pad short recordings. Reject a truncated take before preview so the
+// learner sees the same measurement the history is allowed to include.
+export function durationMatches(decodedMs: number, elapsedMs: number) {
+  return (
+    Number.isSafeInteger(elapsedMs) &&
+    elapsedMs > 0 &&
+    Math.abs(decodedMs - elapsedMs) <= 500
+  );
+}
+
+// Measure only full 20 ms frames. Six consecutive frames above the amplitude
+// floor filter isolated clicks. Count quiet gaps only BETWEEN sustained runs.
+export function measureSound(
+  samples: Float32Array,
+  rate: number,
+  elapsedMs?: number,
+): SoundTiming | null {
+  if (!Number.isSafeInteger(rate) || rate < 8000 || rate > 192000) return null;
+  const frame = Math.round(rate / 50);
+  const frames = Math.floor(samples.length / frame);
+  if (frames < 6 || frames > 9100) return null;
+  const ms = (n: number) => Math.round((n * frame * 1000) / rate);
+  if (elapsedMs !== undefined && !durationMatches(ms(frames), elapsedMs))
+    return null;
+  let start = -1,
+    quietFrames = 0,
+    hasQuietGap = false,
+    active = 0,
+    gaps = 0,
+    run = 0;
+  for (let i = 0; i <= frames; i++) {
+    let energy = 0;
+    if (i < frames) {
+      for (let j = i * frame; j < (i + 1) * frame; j++) {
+        const x = samples[j]!;
+        energy += x * x;
+      }
+      if (!Number.isFinite(energy)) return null;
+    }
+    if (energy / frame >= 0.015 ** 2) {
+      // Short bursts are too brief to count as sustained sound, but they
+      // interrupt silence and must reset the continuous quiet-frame count.
+      quietFrames = 0;
+      run++;
+      continue;
+    }
+    if (run >= 6) {
+      if (start < 0) start = i - run;
+      if (hasQuietGap) gaps++;
+      hasQuietGap = false;
+      active += run;
+    }
+    run = 0;
+    if (start >= 0 && ++quietFrames >= 30) hasQuietGap = true;
+  }
+  return {
+    decodedMs: ms(frames),
+    onsetMs: start < 0 ? null : ms(start),
+    activeMs: ms(active),
+    gaps,
+  };
+}
+
 interface AudioDevice {
   request(): Promise<MediaStream>;
   open(stream: MediaStream): MediaRecorder;
@@ -38,6 +109,7 @@ export class CoachRecorder {
   private recorder: MediaRecorder | null = null;
   private startedAt = 0;
   private durationMs = 0;
+  private take: Blob | null = null;
   private timeout: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -55,6 +127,7 @@ export class CoachRecorder {
   }
   dispose() {
     this.generation++;
+    this.take = null;
     clearTimeout(this.timeout);
     if (this.state.status === "ready") this.audio.release(this.state.url);
     this.state = { status: "idle" };
@@ -112,6 +185,7 @@ export class CoachRecorder {
           const blob = new Blob(chunks, {
             type: recorder.mimeType || chunks[0]?.type || "",
           });
+          this.take = blob;
           this.show({
             status: "ready",
             url: this.audio.url(blob),
@@ -149,6 +223,32 @@ export class CoachRecorder {
       this.releaseStream();
     } catch {
       this.fail();
+    }
+  }
+  // Decode the current take only on request, without fetching a URL or
+  // persisting the recording. Unsupported codecs must leave playback usable.
+  isCurrent(state: CaptureState) {
+    return this.state === state;
+  }
+  async inspect(): Promise<SoundTiming | null> {
+    const blob = this.take;
+    if (
+      !blob ||
+      this.state.status !== "ready" ||
+      typeof OfflineAudioContext !== "function"
+    )
+      return null;
+    try {
+      const context = new OfflineAudioContext(1, 1, 16000);
+      const audio = await context.decodeAudioData(await blob.arrayBuffer());
+      if (blob !== this.take) return null;
+      return measureSound(
+        audio.getChannelData(0),
+        audio.sampleRate,
+        this.state.durationMs,
+      );
+    } catch {
+      return null;
     }
   }
   submit() {

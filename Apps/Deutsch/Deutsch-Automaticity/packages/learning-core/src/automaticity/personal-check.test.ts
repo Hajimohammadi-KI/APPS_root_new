@@ -13,6 +13,7 @@ import { currentQuestion, train } from "./coach-diary";
 import { coachBank } from "./coach-bank";
 import {
   personalPrompt,
+  personalEvidence,
   answerPersonal,
   personalProgress,
   personalPreference,
@@ -38,6 +39,105 @@ function enabled(language: "en" | "de") {
   );
 }
 const ask = (s: CoachState, t: number) => personalPrompt(s, dayOf(t), t);
+
+for (const language of ["en", "de"] as const) {
+  test(
+    language +
+      " W32 measures only comparable pairs and keeps later returns separate",
+    () => {
+      const state = enabled(language);
+      const cycles = state.personal!.cycles;
+      const at = (
+        offset: number,
+        result: "match" | "other" | "skip" | "assisted",
+      ) => ({
+        at: start + offset * day,
+        result,
+      });
+      cycles[today] = {
+        skill: "order",
+        pre: [at(0, "match"), at(0, "other")],
+        endedAt: start,
+        post: [at(0, "match"), at(0, "match")],
+        day7: [at(7, "match"), at(8, "other")],
+        day30: [at(30, "other"), at(30, "other")],
+      };
+      cycles[dayOf(start + day)] = {
+        skill: "modal",
+        pre: [at(1, "match"), at(1, "match")],
+        endedAt: start + day,
+        post: [at(1, "skip"), at(1, "assisted")],
+        day7: [at(8, "match"), at(8, "other")],
+        day30: [at(31, "match")],
+      };
+      cycles[dayOf(start + 2 * day)] = {
+        skill: "order",
+        pre: [at(2, "assisted"), at(2, "match")],
+        endedAt: start + 2 * day,
+        post: [at(2, "match"), at(2, "match")],
+        day30: [at(32, "match"), at(32, "match")],
+      };
+      const before = JSON.stringify(state);
+      const { counts } = personalEvidence(state, start + 33 * day);
+      expect(counts).toMatchObject({
+        sessions: 3,
+        independentBaselines: 2,
+        matches: 13,
+        independent: 18,
+        unverified: 5,
+        skipped: 1,
+        assisted: 2,
+        incomplete: 2,
+      });
+      // Day 7 and day 30 come from different sessions. They must use their own baselines.
+      expect(counts.post).toEqual({
+        pairs: 1,
+        baseline: 1,
+        matches: 2,
+        attemptsPerStage: 2,
+        latePairs: 0,
+      });
+      expect(counts.day7).toEqual({
+        pairs: 1,
+        baseline: 2,
+        matches: 1,
+        attemptsPerStage: 2,
+        latePairs: 1,
+      });
+      expect(counts.day30).toEqual({
+        pairs: 1,
+        baseline: 1,
+        matches: 0,
+        attemptsPerStage: 2,
+        latePairs: 0,
+      });
+      expect(JSON.stringify(counts)).not.toMatch(
+        /order|modal|2026|Interview|response|prompt|answer/i,
+      );
+      expect(JSON.stringify(state)).toBe(before);
+    },
+  );
+  test(
+    language +
+      " W32 excludes unrelated, future and skipped answers from comparison totals",
+    () => {
+      const base = practice(
+        submit(submit(enabled(language), start), start + 1),
+      );
+      const paused = submit(submit(base, end, "skip"), end + 1, "assisted");
+      const evidence = personalEvidence(paused, end + 2).counts;
+      expect(evidence.independent).toBe(2);
+      expect(evidence.incomplete).toBe(0);
+      expect(evidence.day7.attemptsPerStage).toBe(0);
+      expect(evidence.day30.pairs).toBe(0);
+      expect(evidence.post.pairs).toBe(0);
+      expect(personalEvidence(paused, end + 7 * day).counts.incomplete).toBe(1);
+      expect(
+        personalEvidence(enabled(language), start).counts.independent,
+      ).toBe(0);
+    },
+  );
+}
 function submit(
   s: CoachState,
   t: number,
@@ -267,6 +367,33 @@ for (const lang of ["en", "de"] as const) {
       expect(
         personalProgress(week, today, end + 13 * day).day30.elapsedDays,
       ).toBeNull();
+    },
+  );
+}
+
+for (const lang of ["en", "de"] as const) {
+  test(
+    lang +
+      " W32 restored future responses are not observations on this device yet",
+    () => {
+      const base = practice(submit(submit(enabled(lang), start), start + 1));
+      const post = submit(submit(base, end + 1), end + 2);
+      const week = submit(submit(post, end + 7 * day), end + 7 * day + 1);
+      const future = submit(submit(week, end + 30 * day), end + 30 * day + 1);
+      const before = JSON.stringify(future);
+      const view = personalEvidence(future, end + 10);
+      expect(view.counts.independent).toBe(4);
+      expect(view.counts.day7.pairs).toBe(0);
+      expect(view.counts.day30.pairs).toBe(0);
+      expect(view.reports[0]?.day30.recordedAt).toBeNull();
+      expect(personalEvidence(future, end + 7 * day).counts.independent).toBe(
+        5,
+      );
+      expect(personalEvidence(future, end + 31 * day).counts.day30.pairs).toBe(
+        1,
+      );
+      expect(personalEvidence(future, start - 1).counts.sessions).toBe(0);
+      expect(JSON.stringify(future)).toBe(before);
     },
   );
 }

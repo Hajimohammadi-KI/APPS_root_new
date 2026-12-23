@@ -22,7 +22,34 @@ const participles: Readonly<Record<string, string>> = {
   knew: "known",
   drank: "drunk",
 };
+// Use one finite lexicon for incomplete drafts and for exact corrections.
+export const modalBases = {
+  en: new Map(
+    Object.entries({
+      finds: "find",
+      checks: "check",
+      explains: "explain",
+      searches: "search",
+    }),
+  ),
+  de: new Map(
+    Object.entries({
+      sucht: "suchen",
+      findet: "finden",
+      macht: "machen",
+      prüft: "prüfen",
+      erklärt: "erklären",
+    }),
+  ),
+};
 const english: Rule[] = [
+  // A pronoun and an actual modal distinguish the verb from nouns like "can checks".
+  [
+    /^(?:(?:Then|Now|Today) (?:I|we|you|he|she|they|it)|I|We|You|He|She|They|It) (?:can|could|must|should|will|would|may|might) (?:not )?([a-z]+)(?= |$)/u,
+    "EN_MODAL_BASE",
+    "Use the base form of the verb after a modal.",
+    (word) => modalBases.en.get(word),
+  ],
   [
     /^(?:I|We|They|You) (goes|comes|works|speaks|wants|plays|lives|needs|enjoys|likes|studies|watches|teaches|learns|writes|drinks|eats|tries|takes|sleeps|knows|makes|looks|uses|runs|thinks|believes)(?= |$)/u,
     "EN_BASE_AGREEMENT",
@@ -149,6 +176,14 @@ const english: Rule[] = [
   ],
 ];
 const german: Rule[] = [
+  // A final finite verb is only replaceable inside this complete, single-clause
+  // modal frame. Do not infer the actor or rewrite a nested relative clause.
+  [
+    /^(?:(?:Dann|Jetzt|Heute|Morgen|Danach|Deshalb) (?:(?:kann|muss|will|darf|soll|möchte) (?:ich|er|sie|es)|(?:können|müssen|wollen|dürfen|sollen|möchten) (?:wir|sie|Sie)|(?:kannst|musst|willst|darfst|sollst|möchtest) du)|(?:Ich|Er|Sie|Es) (?:kann|muss|will|darf|soll|möchte)|(?:Wir|Sie) (?:können|müssen|wollen|dürfen|sollen|möchten)|Du (?:kannst|musst|willst|darfst|sollst|möchtest)) (?:jetzt |noch |heute |nicht )?(?:(?:den Fehler|eine Lösung|die Lösung|das Problem|die Kante|das Ergebnis|die Daten|den Text|die Aufgabe|das Modell|es|das) )?(?:noch einmal |genauer )?([a-zäöüß]+)$/u,
+    "DE_MODAL_BASE",
+    "Nach dem Modalverb steht das Vollverb hier im Infinitiv am Satzende.",
+    (word) => modalBases.de.get(word),
+  ],
   [
     /^Wir (bin|bist|ist|seid|hat|hast|habe|habt|geht|kommt|wohnt|arbeitet|lernt|macht|spielt)(?= |$)/u,
     "DE_PERSON",

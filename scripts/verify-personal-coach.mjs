@@ -1,6 +1,7 @@
 // node scripts/verify-personal-coach.mjs <English URL> <German URL>
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 
 const { chromium, webkit, devices, expect } = createRequire(
@@ -251,6 +252,45 @@ async function run(browser, options, lang, origin, profile) {
       await history.locator(":scope > summary").click();
     const report = history.locator("[data-personal-cycle]");
     await expect(report).toHaveCount(1);
+    // Paired baselines and follow-ups must describe exactly what was typed.
+    // Exercise the real download and reject any unexpected private fields.
+    const overview = history.locator("[data-personal-evidence]");
+    await expect(overview).toContainText("7/8");
+    for (const phase of phases.slice(1)) {
+      await expect(
+        overview.locator('[data-personal-pair="' + phase + '"]'),
+      ).toContainText("1/2 → 2/2");
+    }
+    const downloaded = page.waitForEvent("download");
+    await overview.locator("[data-personal-export]").click();
+    const data = JSON.parse(
+      await readFile(await (await downloaded).path(), "utf8"),
+    );
+    const comparison = {
+      pairs: 1,
+      baseline: 1,
+      matches: 2,
+      attemptsPerStage: 2,
+      latePairs: 0,
+    };
+    assert.deepEqual(data, {
+      version: 1,
+      language: lang,
+      measure: "personal-writing-target-matches",
+      counts: {
+        sessions: 1,
+        independentBaselines: 1,
+        independent: 8,
+        matches: 7,
+        unverified: 1,
+        skipped: 0,
+        assisted: 0,
+        incomplete: 0,
+        post: comparison,
+        day7: comparison,
+        day30: comparison,
+      },
+    });
     // The target label and actual elapsed interval should both be visible.
     for (const days of [7, 30]) {
       await expect(

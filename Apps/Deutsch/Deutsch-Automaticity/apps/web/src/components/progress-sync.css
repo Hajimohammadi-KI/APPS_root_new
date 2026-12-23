@@ -189,3 +189,37 @@
     flex-basis: 100%;
   }
 }
+
+/* Separate setup actions by device so an existing code and new enrollment never look interchangeable. */
+.progress-sync .sync-step {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(12px, 3cqi, 18px);
+  background: white;
+  border: 1px solid #cfe2df;
+  border-radius: 12px;
+}
+.progress-sync .sync-step strong {
+  color: #075248;
+  font-size: 1.04rem;
+}
+.progress-sync .sync-files {
+  border-block-start: 1px solid #cfe2df;
+  display: grid;
+  gap: 6px;
+  padding-block-start: 8px;
+}
+.progress-sync .sync-files a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-inline-end: 6px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: #075248;
+}
+.progress-sync .sync-files span {
+  color: #395654;
+}

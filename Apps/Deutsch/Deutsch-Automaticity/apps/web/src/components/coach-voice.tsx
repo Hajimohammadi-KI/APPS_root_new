@@ -3,6 +3,7 @@ import {
   canRecordVoice,
   CoachRecorder,
   type CaptureState,
+  type SoundTiming,
 } from "./coach-recorder";
 
 const copy = {
@@ -68,12 +69,18 @@ interface VoiceProps {
   purpose?: "conversation";
   disabled?: boolean;
   language: "de" | "en";
-  onSubmit: (durationMs: number, transcript: string) => boolean;
+  onSubmit: (
+    durationMs: number,
+    transcript: string,
+    sound: SoundTiming | null,
+  ) => boolean;
+  allowSoundTiming?: boolean;
   onBusy: (busy: boolean) => void;
 }
 
 export function CoachVoice({
   purpose,
+  allowSoundTiming,
   language,
   onSubmit,
   onBusy,
@@ -83,6 +90,9 @@ export function CoachVoice({
   const [supported, setSupported] = useState<boolean | null>(null);
   const [state, setState] = useState<CaptureState>({ status: "idle" });
   const [transcript, setTranscript] = useState("");
+  const [timing, setTiming] = useState<
+    SoundTiming | "busy" | "unavailable" | null
+  >(null);
   const error = useAnswerError();
   const busy = useRef(onBusy);
   const recorder = useRef<CoachRecorder | null>(null);
@@ -95,6 +105,7 @@ export function CoachVoice({
     if (!available) return;
     const flow = new CoachRecorder((next) => {
       setState(next);
+      if (next.status !== "ready") setTiming(null);
       if (next.status === "idle") setTranscript("");
       busy.current(next.status !== "idle" && next.status !== "error");
     });
@@ -115,6 +126,18 @@ export function CoachVoice({
   }, []);
   if (supported === null) return null;
   const ready = state.status === "ready";
+  // Keep the requested inspection visible until it completes. Switching to
+  // a transcript or submitting early would silently drop a pending result.
+  const inspecting = timing === "busy";
+  async function inspect() {
+    const flow = recorder.current;
+    if (!flow) return;
+    setTiming("busy");
+    const result = await flow.inspect();
+    // Discarding a take while decoding must not attach old timing to its replacement.
+    if (recorder.current === flow && flow.isCurrent(state))
+      setTiming(result ?? "unavailable");
+  }
   return (
     <section
       aria-label={t.label}
@@ -139,6 +162,37 @@ export function CoachVoice({
           onError={() => recorder.current?.fail()}
         />
       ) : null}
+      {ready && allowSoundTiming && !transcript.trim() ? (
+        <div className="ac-stack">
+          <button
+            type="button"
+            data-inspect-sound=""
+            onClick={() => void inspect()}
+            disabled={timing === "busy"}
+          >
+            {language === "en"
+              ? "Estimate sound and quiet gaps on this device"
+              : "Ton und stille Abschnitte lokal schätzen"}
+          </button>
+          <p role="status" data-sound-result="" lang="fa" dir="rtl">
+            {timing === "busy"
+              ? "در حال بررسی صدا…"
+              : timing === "unavailable"
+                ? "بررسی صدا در این مرورگر ممکن نشد. هنوز می‌توانی ضبطت را گوش کنی."
+                : timing
+                  ? timing.onsetMs === null
+                    ? "صدای پیوسته شناسایی نشد. میکروفن را بررسی کن و دوباره ضبط کن."
+                    : `صدای قابل تشخیص ${(timing.activeMs / 1000).toFixed(2)} ثانیه از ${(timing.decodedMs / 1000).toFixed(2)} ثانیه · اولین صدا ${(timing.onsetMs / 1000).toFixed(2)} ثانیه پس از شروع ضبط · فاصله‌های آرام حداقل ۰٫۶ ثانیه‌ای ${timing.gaps}`
+                  : "این بررسی اختیاری است. با تأیید گفتار بدون متن، فقط اعداد روی این دستگاه می‌مانند."}
+          </p>
+          {timing && typeof timing === "object" ? (
+            <small lang="fa" dir="rtl">
+              صدای محیط هم ممکن است حساب شود. زمان شروع پاسخ به سؤال، روانی و
+              تلفظ سنجیده نمی‌شوند.
+            </small>
+          ) : null}
+        </div>
+      ) : null}
       <p lang="fa" dir="rtl">
         {/* Optional transcripts receive text feedback only. Never imply that audio was evaluated. */}
         {!supported || state.status === "error"
@@ -160,6 +214,7 @@ export function CoachVoice({
             id="ac-transcript"
             {...error.attributes}
             data-transcript=""
+            readOnly={inspecting}
             spellCheck={false}
             autoCorrect="off"
             maxLength={2000}
@@ -195,8 +250,17 @@ export function CoachVoice({
             <button
               type="button"
               data-voice-submit=""
+              disabled={inspecting}
               onClick={() => {
-                if (onSubmit(state.durationMs, transcript))
+                if (
+                  onSubmit(
+                    state.durationMs,
+                    transcript,
+                    !transcript.trim() && typeof timing === "object"
+                      ? timing
+                      : null,
+                  )
+                )
                   recorder.current?.submit();
               }}
             >

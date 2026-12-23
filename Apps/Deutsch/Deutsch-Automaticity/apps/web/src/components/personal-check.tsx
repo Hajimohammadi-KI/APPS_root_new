@@ -3,6 +3,7 @@ import { useState, useRef } from "react";
 import {
   completedFollowUp,
   answerPersonal,
+  personalEvidence,
   personalProgress,
   personalTitle,
   personalPreference,
@@ -14,6 +15,7 @@ import {
   type PersonalPrompt,
   type PersonalPhase,
 } from "@automaticity/learning-core/automaticity";
+import { requestBackupDownload } from "./backup-download";
 import "./personal-check.css";
 
 interface Props {
@@ -41,6 +43,8 @@ const labels = {
   },
 };
 const phases: PersonalPhase[] = ["pre", "post", "day7", "day30"];
+const comparisons = ["post", "day7", "day30"] as const;
+type Counts = ReturnType<typeof personalEvidence>["counts"];
 // Reuse two formatters across long histories and clock refreshes.
 const clocks = {
   en: new Intl.DateTimeFormat("en-GB", {
@@ -65,9 +69,16 @@ function summary(row: Summary, en: boolean, now: number) {
         : "Fällig"
       : time(row.at, en ? "en" : "de");
   }
-  const parts = [
-    row.matches + " / " + row.answered + " " + (en ? "matched" : "bestätigt"),
-  ];
+  // A skipped or assisted response must not depress the measured match rate.
+  const parts = row.independent
+    ? [
+        row.matches +
+          " / " +
+          row.independent +
+          " " +
+          (en ? "matched independently" : "ohne Hilfe nach Muster"),
+      ]
+    : [];
   // Use the same observed interval in the downloaded report and in the history.
   if (row.elapsedDays) {
     const { first, last } = row.elapsedDays;
@@ -96,22 +107,70 @@ function summary(row: Summary, en: boolean, now: number) {
     );
   return parts.join(" · ");
 }
+// Display each comparison against its own starting sample. These paired counts
+// describe target matches, without treating unfamiliar forms as learner errors.
+function pairedResult(row: Counts["post"], en: boolean) {
+  if (!row.pairs)
+    return en ? "No comparable pair yet" : "Noch kein vergleichbares Paar";
+  const n = row.attemptsPerStage;
+  return (
+    row.baseline +
+    "/" +
+    n +
+    " → " +
+    row.matches +
+    "/" +
+    n +
+    " · " +
+    (en ? "Sessions " : "Einheiten ") +
+    row.pairs
+  );
+}
+function overviewLines(counts: Counts, en: boolean) {
+  const response = counts.independent
+    ? counts.matches +
+      "/" +
+      counts.independent +
+      (en
+        ? " independent answers matched the target"
+        : " selbstständige Antworten entsprechen dem Muster")
+    : en
+      ? "No independent answers yet"
+      : "Noch keine selbstständigen Antworten";
+  const exceptions = en
+    ? `Unverified ${counts.unverified} · Skipped ${counts.skipped} · Assisted ${counts.assisted}`
+    : `Ungeprüft ${counts.unverified} · Ausgelassen ${counts.skipped} · Mit Hilfe ${counts.assisted}`;
+  const later = counts.day7.latePairs + counts.day30.latePairs;
+  const coverage = en
+    ? `Independent baselines ${counts.independentBaselines}/${counts.sessions} · Incomplete stages ${counts.incomplete} · Late pairs ${later}`
+    : `Selbstständige Ausgangstests ${counts.independentBaselines}/${counts.sessions} · Offene Phasen ${counts.incomplete} · Späte Paare ${later}`;
+  return { response, exceptions, coverage };
+}
 // Use the same observed counts for the on-screen history and saved daily report.
 // Neither the original response nor the answer key is part of the report.
 export function personalReportLines(state: CoachState, now: number) {
   const lang = state.language;
-  const dates = Object.keys(state.personal?.cycles ?? {})
-    .sort()
-    .reverse();
-  if (!dates.length) return [];
+  const { counts, reports } = personalEvidence(state, now);
+  if (!reports.length) return [];
+  const en = lang === "en";
+  const overview = overviewLines(counts, en);
   return [
     lang === "en"
       ? "## Personal writing checks"
       : "## Persönliche Schreibchecks",
-    ...dates.flatMap((origin) => {
-      const progress = personalProgress(state, origin, now);
+    overview.response,
+    overview.exceptions,
+    overview.coverage,
+    en
+      ? "Before → follow-up in the same sessions. Late pairs are listed separately in the history. Other answers may be valid. Language proficiency and training effects require separate assessment."
+      : "Vorher → Folgecheck derselben Einheiten. Späte Paare stehen separat im Verlauf. Andere Antworten können richtig sein. Sprachniveau und Trainingseffekt müssen getrennt geprüft werden.",
+    ...comparisons.map(
+      (phase) =>
+        "- " + labels[lang][phase] + " · " + pairedResult(counts[phase], en),
+    ),
+    ...reports.flatMap((progress) => {
       return [
-        "### " + origin + " · " + personalTitle(state, progress.skill),
+        "### " + progress.origin + " · " + personalTitle(state, progress.skill),
         ...phases.map((name) => {
           const row = progress[name];
           return (
@@ -130,41 +189,79 @@ export function personalReportLines(state: CoachState, now: number) {
 }
 
 function History({ state, now }: { state: CoachState; now: number }) {
-  const origins = Object.keys(state.personal?.cycles ?? {})
-    .sort()
-    .reverse();
-  if (!origins.length) return null;
+  const [failed, setFailed] = useState(false);
+  const { counts, reports } = personalEvidence(state, now);
+  if (!reports.length) return null;
   const lang = state.language,
     en = lang === "en";
-  // A skipped pair is never an independent comparison. Do not penalize a learner
-  // for future checks, especially the 30-day observation, before they are due.
-  const rows = origins.flatMap((origin) => {
-    const report = personalProgress(state, origin, now);
-    return phases.map((name) => report[name]);
-  });
-  const unfinished = rows.filter(
-    (row) => !row.complete && (row.missed || row.answered > 0),
-  ).length;
-  const skipped = rows.filter((row) => row.skipped > 0).length;
-  const paired = rows.filter((row) => row.change !== null).length;
+  const overview = overviewLines(counts, en);
+  function download() {
+    try {
+      // Share only aggregate observations. The daily report can include personal goals.
+      requestBackupDownload(
+        JSON.stringify(
+          {
+            version: 1,
+            language: lang,
+            measure: "personal-writing-target-matches",
+            counts,
+          },
+          null,
+          2,
+        ),
+        "writing-checks-" + lang + ".json",
+      );
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }
   return (
     <details data-personal-history="">
       <summary>
-        {en ? "My progress" : "Mein Fortschritt"} · {origins.length}
+        {en ? "My progress" : "Mein Fortschritt"} · {counts.sessions}
       </summary>
-      <p dir="rtl" lang="fa">
-        <span data-personal-incomplete="">
-          مرحله‌های ناتمام یا ازدست‌رفته · {unfinished} | دارای سؤال ردشده ·{" "}
-          {skipped} | مقایسهٔ مستقل با شروع · {paired}
-        </span>
-        <br />
-        عددها تعداد پاسخ‌های مطابق الگو از کل سؤال‌های ثبت‌شده‌اند. پاسخ متفاوت
-        ممکن است درست باشد. تغییر نسبت به شروع فقط برای دو پاسخ مستقل در هر دو
-        مرحله نشان داده می‌شود. تمرین‌های بین آزمون‌ها هم می‌توانند بر نتیجه اثر
-        بگذارند.
-      </p>
-      {origins.map((origin) => {
-        const info = personalProgress(state, origin, now);
+      <section
+        className="pc-record"
+        data-personal-evidence=""
+        dir="ltr"
+        lang={lang}
+      >
+        <h3>{en ? "Before → follow-up" : "Vorher → Folgecheck"}</h3>
+        <p>
+          <strong>{overview.response}</strong>
+        </p>
+        <dl>
+          {comparisons.map((phase) => (
+            <div key={phase} data-personal-pair={phase}>
+              <dt>{labels[lang][phase]}</dt>
+              <dd>{pairedResult(counts[phase], en)}</dd>
+            </div>
+          ))}
+        </dl>
+        <p>{overview.exceptions}</p>
+        <p data-personal-incomplete="">{overview.coverage}</p>
+        <p lang="fa" dir="rtl">
+          هر ردیف، تعداد پاسخ‌های مطابق الگو را در شروع و پیگیری همان جلسه‌ها
+          نشان می‌دهد. فقط دو پاسخ مستقل در هر مرحله مقایسه می‌شوند. پیگیری
+          دیرتر از روز هدف در سابقهٔ پایین می‌ماند. پاسخ متفاوت ممکن است درست
+          باشد. این آمار سطح زبان یا اثر قطعی آموزش را تعیین نمی‌کند.
+        </p>
+        <div className="pc-actions">
+          <button type="button" onClick={download} data-personal-export="">
+            {en ? "Download counts only" : "Nur Zahlen herunterladen"} (.json)
+          </button>
+        </div>
+        {failed ? (
+          <p role="alert">
+            {en
+              ? "Could not download. Check file permissions."
+              : "Download fehlgeschlagen. Prüfe die Dateiberechtigungen."}
+          </p>
+        ) : null}
+      </section>
+      {reports.map((info) => {
+        const origin = info.origin;
         return (
           <section
             key={origin}

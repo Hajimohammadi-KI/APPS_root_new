@@ -13,9 +13,11 @@ import {
 } from "@automaticity/learning-core/automaticity";
 import { WritingAdvice, type Feedback } from "./coach-analysis";
 import { CoachConversation } from "./coach-conversation";
+import type { SoundTiming } from "./coach-recorder";
 import {
   clearMarks,
   readMark,
+  soundSummary,
   transferDays,
   transferTurn,
   writeMark,
@@ -90,6 +92,7 @@ export function CoachTransfer({
   onAnswer,
 }: Props) {
   const [recall, setRecall] = useState<Recall | null>(null);
+  const [sound, setSound] = useState<SoundTiming | null>(null);
   const { attempts } = guidedSession(state, day);
   const history = state.training?.attempts ?? [];
   // Re-render feedback against the prompt just submitted, never the next prompt.
@@ -109,7 +112,13 @@ export function CoachTransfer({
         round={round}
         source={{ state, slot: () => coachDraftSlot(localStorage, state, day) }}
         onBusy={onBusy}
-        onAnswer={onAnswer}
+        onAnswer={(response, measurement) => {
+          // Associate the optional local timing only with the accepted audio take.
+          const saved = onAnswer(response);
+          if (saved)
+            setSound(response.mode === "speech" ? (measurement ?? null) : null);
+          return saved;
+        }}
       />
     );
   return (
@@ -117,8 +126,10 @@ export function CoachTransfer({
       key={feedback.attempt.id}
       feedback={feedback}
       turn={turn}
+      sound={sound}
       recall={recall && before.at(-1)?.id === recall.attemptId ? recall : null}
       proceed={() => {
+        setSound(null);
         setRecall(turn.step === "first" ? recallTarget(feedback) : null);
         onNext();
       }}
@@ -129,11 +140,13 @@ export function CoachTransfer({
 const storageWarning =
   "یادداشت این تمرین روی این دستگاه در دسترس نیست. می‌توانی تمرین را ادامه بدهی.";
 function TransferReview({
+  sound,
   feedback,
   turn,
   recall,
   proceed,
 }: {
+  sound: SoundTiming | null;
   feedback: Feedback;
   turn: Turn;
   recall: Recall | null;
@@ -167,6 +180,7 @@ function TransferReview({
         step,
         comparison,
         unscripted: value,
+        ...(value && sound ? { sound } : {}),
       });
       setProblem(false);
       setUnscripted(value);
@@ -235,7 +249,16 @@ function TransferReview({
         <WritingAdvice feedback={feedback} />
       ) : null}
       <p className="ac-quote">{task.rule}</p>
-      {step !== "retry" && attempt.mode === "speech" && !attempt.assisted ? (
+      {sound?.onsetMs === null ? (
+        <p lang="fa" dir="rtl">
+          زمان ضبط ثبت شد. صدای پیوسته شناسایی نشد، پس این ضبط در مقایسهٔ گفتار
+          قرار نمی‌گیرد.
+        </p>
+      ) : null}
+      {step !== "retry" &&
+      attempt.mode === "speech" &&
+      !attempt.assisted &&
+      sound?.onsetMs !== null ? (
         <div className="ac-actions">
           <label>
             <input
@@ -278,6 +301,9 @@ export function TransferTrend({ state }: { state: CoachState }) {
       return null;
     }
   }, [training?.attempts, language, refresh]);
+  // Compare only the two latest days with measurements in the same phase.
+  const measured =
+    days?.filter((d) => d.measuredTransfers.length).slice(0, 2) ?? [];
   function clear() {
     try {
       clearMarks(localStorage, language, training?.attempts ?? []);
@@ -302,7 +328,8 @@ export function TransferTrend({ state }: { state: CoachState }) {
       </summary>
       <p lang="fa" dir="rtl">
         فقط در این دستگاه. نمونه‌های گفتار بدون متن با تأیید خودت ثبت می‌شوند.
-        مدت ضبط شامل سکوت است. سرعت و مکث‌ها اندازه‌گیری نشده‌اند.
+        مدت ضبط شامل سکوت است. بررسی اختیاری فقط شدت صدا را می‌سنجد و ممکن است
+        نویز را هم حساب کند. روانی، تلفظ و سرعت پاسخ به سؤال سنجیده نمی‌شوند.
       </p>
       {failed || !days ? (
         <p lang="fa" dir="rtl" role="alert">
@@ -314,9 +341,29 @@ export function TransferTrend({ state }: { state: CoachState }) {
           هنوز یادداشتی برای مقایسهٔ جلسه‌ها نیست.
         </p>
       ) : null}
+      {measured.length ? (
+        <div data-sound-trend="" lang="fa" dir="rtl">
+          <strong>مقایسهٔ ضبط‌های انتقال بدون متن · میانهٔ هر روز</strong>
+          {measured.map((d) => (
+            <SoundRow key={d.day} label={d.day} samples={d.measuredTransfers} />
+          ))}
+          {measured.length === 1 ? (
+            <p>
+              برای مقایسه، در روز دیگری هم چرخه را کامل کن و در موقعیت تازه از
+              بررسی صدا استفاده کن.
+            </p>
+          ) : (
+            <p>
+              بلندتر بودن ضبط یا کوتاه‌تر بودن فاصلهٔ آرام به‌تنهایی نشانهٔ
+              پیشرفت نیست.
+            </p>
+          )}
+        </div>
+      ) : null}
       {days?.slice(0, 7).map((d) => (
         <div key={d.day} className="ac-prompt" data-transfer-day={d.day}>
           <strong>{d.day}</strong>
+          <SoundRow label="میانهٔ پاسخ نخست" samples={d.measuredFirst} />
           <p lang="fa" dir="rtl">
             نمونهٔ گفتار مستقل {d.samples} · از این تعداد در موقعیت تازه{" "}
             {d.spokenTransfers}
@@ -364,5 +411,24 @@ export function TransferTrend({ state }: { state: CoachState }) {
         </div>
       ) : null}
     </details>
+  );
+}
+
+function SoundRow({
+  label,
+  samples,
+}: {
+  label: string;
+  samples: SoundTiming[];
+}) {
+  const stats = soundSummary(samples);
+  if (!stats) return null;
+  return (
+    <p lang="fa" dir="rtl" data-sound-day="">
+      <bdi>{label}</bdi> · {stats.count} ضبط · صدای قابل تشخیص{" "}
+      {(stats.activeMs / 1000).toFixed(2)} ثانیه · اولین صدا{" "}
+      {(stats.onsetMs / 1000).toFixed(2)} ثانیه پس از شروع ضبط · فاصله‌های آرام
+      حداقل ۰٫۶ ثانیه‌ای {stats.gaps}
+    </p>
   );
 }

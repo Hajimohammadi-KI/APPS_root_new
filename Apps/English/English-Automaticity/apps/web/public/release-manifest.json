@@ -1,10 +1,10 @@
 {
-  "publishedAt": "2026-12-23T17:02:17.710Z",
-  "version": "27.4.57",
-  "webRelease": "2026.12.23.3",
+  "publishedAt": "2026-12-23T19:27:19.754Z",
+  "version": "27.4.58",
+  "webRelease": "2026.12.23.4",
   "changes": [
-    "Keyboard focus returns to the answer field after an invalid entry.",
-    "Review conflicting practice history before replacing progress.",
-    "See the actual interval between practice and each follow-up."
+    "Keep time expressions intact and get specific help with modal verbs.",
+    "Resume practice and connect devices step by step.",
+    "Review sound intervals locally and compare follow-up checks with your own baseline."
   ]
 }

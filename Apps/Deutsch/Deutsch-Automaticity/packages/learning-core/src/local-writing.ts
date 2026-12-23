@@ -113,27 +113,46 @@ const governed = new Map(
     rely: ["of", "on"],
   }),
 );
-// An adjective's usual complement does not determine the preposition in
-// a separate expression of time or reason. Stop at a clause boundary.
-function possibleAdjunct(word: string, following: string): boolean {
-  const phrase = following.trimStart().split(/[,;:.!?\n]/u, 1)[0]!;
-  // A bounded noun phrase can supply its own reason, regardless of the adjective.
-  if (word === "for" && /^(?:[\p{L}’-]+\s+){0,3}reasons?\b/iu.test(phrase))
-    return true;
-  if (word === "on" && /^and\s+off\b/iu.test(phrase)) return true;
-  if (word === "for")
-    return /^(?:(?:a|an|the|half|almost|nearly|over|more|less|than|only|just|very|so|first|last|second|third|short|brief|long|little|few|many|some|several|couple|of|one|two|three|four|five|six|seven|eight|nine|ten|personal|professional|good|various|\d+)\s+){0,4}(?:while|moments?|seconds?|minutes?|hours?|days?|weeks?|months?|years?|decades?|times?|ages|reasons?|good|ever|long)\b/iu.test(
-      phrase,
+// An adjective does not by itself establish the role of the next phrase.
+// Require positive evidence for a topic instead of trying to enumerate every
+// duration, reason and circumstance in which "for" or "on" is correct.
+function supportedComplement(
+  left: string,
+  word: string,
+  following: string,
+): boolean {
+  const phrase = following
+    .trimStart()
+    .split(/[,;:!?\n]|\.(?!\d)/u, 1)[0]!
+    .trimEnd();
+  if (left === "interested" || left === "capable") {
+    // Only a bounded object or activity is actionable. A time expression
+    // following a known topic (the project next year) belongs to its own span.
+    if (
+      left === "interested" &&
+      /^(?:(?:the|a|an|this|that|your|our|my)\s+)?(?:projects?|courses?|positions?|programmes?|programs?|jobs?|offers?|opportunit(?:y|ies)|research|topic|subject|music|art|sports?|football|history|science|computer science|technology|mathematics|maths?|physics|photography|literature|languages?|English|German|programming|machine learning|linguistics|politics|economics|data science|architecture)(?=$|\s+(?:this|last|next|every|these|today|yesterday|now)\b)/iu.test(
+        phrase,
+      )
+    )
+      return true;
+    // "On reading the report" can mean "when I read the report". A gerund
+    // alone cannot justify changing a temporal clause into a topic.
+    if (word === "on") return false;
+    // Require an explicit object before suggesting an activity after "for".
+    return (
+      /^(?:learning|studying|speaking|reading|writing|playing|visiting|joining|buying|attending|taking|building|using|improving|working|travelling|traveling|teaching|solving|completing|developing|understanding)\s+(?:[\p{L}’-]+\s+){0,5}[\p{L}’-]+$/iu.test(
+        phrase,
+      ) &&
+      !/\b(?:reasons?|purposes?|days?|weeks?|months?|years?|hours?|sake|behalf|terms|occasions?)\b/iu.test(
+        phrase,
+      )
     );
-  if (word === "on")
-    return /^(?:(?:a|the|my|his|her|our|their|this|that|each|every|both|first|second|third|last|next|several|many|some)\s+){0,3}(?:day|birthday|visit|occasion|arrival|return|hearing|seeing|learning|behalf|account|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b/iu.test(
-      phrase,
-    );
+  }
   if (word === "from")
-    return /^(?:(?:the|an?|that|this|my|his|her|our|their|very|early|young|first)\s+){0,3}(?:start|beginning|outset|moment|day|time|age|childhood|birth|then|now|today|yesterday|tomorrow|\d+)\b/iu.test(
+    return !/^(?:(?:the|an?|that|this|my|his|her|our|their|very|early|young|first)\s+){0,3}(?:start|beginning|outset|moment|day|time|age|childhood|birth|then|now|today|yesterday|tomorrow|\d+)\b/iu.test(
       phrase,
     );
-  return false;
+  return true;
 }
 
 function grammatical(
@@ -181,7 +200,7 @@ function grammatical(
       wrong?.split(" ").includes(word) &&
       replacement &&
       !/^(?:with|on)$/.test(next) &&
-      !possibleAdjunct(word, following) &&
+      supportedComplement(left, word, following) &&
       score(replacement) > 0.84
     )
       return { replacement, kind: "preposition" };

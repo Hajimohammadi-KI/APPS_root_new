@@ -54,7 +54,9 @@ export function personalProgress(
   const count = (marks: PersonalMark[], result: PersonalMark["result"]) =>
     marks.filter((m) => m.result === result).length;
   function phase(name: PersonalPhase) {
-    const marks = cycle![name] ?? [];
+    // Clock skew after restore can put a saved response in the future.
+    // Exclude it from this snapshot without changing the learner's history.
+    const marks = (cycle![name] ?? []).filter((mark) => mark.at <= now);
     const matches = count(marks, "match"),
       other = count(marks, "other");
     const complete = marks.length === 2;
@@ -64,7 +66,9 @@ export function personalProgress(
     // Count verified target matches. A novel completion is not proof of an error.
     // A skipped or assisted response must not be used to calculate improvement.
     const change =
-      name !== "pre" && comparable(marks) && comparable(cycle!.pre)
+      name !== "pre" &&
+      comparable(marks) &&
+      comparable(cycle!.pre.filter((mark) => mark.at <= now))
         ? matches - count(cycle!.pre, "match")
         : null;
     const at =
@@ -90,6 +94,8 @@ export function personalProgress(
       elapsedDays,
       name,
       matches,
+      // Skipping a prompt or using help does not provide an independent answer.
+      independent: matches + other,
       other,
       assisted: count(marks, "assisted"),
       skipped: count(marks, "skip"),
@@ -119,6 +125,67 @@ export function personalProgress(
           ? day30.at
           : null,
   };
+}
+// Compare the same sessions on both sides of each interval. A learner may
+// return on day 7 for a different set of topics than on day 30.
+export function personalEvidence(state: CoachState, now: number) {
+  const cycles = state.personal?.cycles ?? {};
+  const reports = Object.keys(cycles)
+    .filter((origin) => cycles[origin]!.pre.some((mark) => mark.at <= now))
+    .sort()
+    .reverse()
+    .map((origin) => personalProgress(state, origin, now));
+  const rows = reports.flatMap((report) =>
+    personalPhases.map((phase) => report[phase]),
+  );
+  const count = (
+    field: "matches" | "other" | "assisted" | "skipped" | "independent",
+  ) => rows.reduce((total, row) => total + row[field], 0);
+  function compare(phase: Exclude<PersonalPhase, "pre">) {
+    let pairs = 0,
+      baseline = 0,
+      matches = 0,
+      latePairs = 0;
+    for (const report of reports) {
+      const current = report[phase];
+      if (current.change === null) continue;
+      // A late pair still belongs in the dated history. Keep it out of the
+      // target-day count, including when only the second answer arrived late.
+      if (
+        current.elapsedDays &&
+        current.elapsedDays.last > (phase === "day7" ? 7 : 30)
+      ) {
+        latePairs++;
+        continue;
+      }
+      pairs++;
+      baseline += report.pre.matches;
+      matches += current.matches;
+    }
+    return { pairs, baseline, matches, attemptsPerStage: pairs * 2, latePairs };
+  }
+  // Only this aggregate is suitable for the optional counts-only download.
+  // No new learner state, timestamps, skill identifiers or prompts are stored.
+  const counts = {
+    sessions: reports.length,
+    independentBaselines: reports.filter(
+      (report) => report.pre.independent === 2,
+    ).length,
+    matches: count("matches"),
+    independent: count("independent"),
+    unverified: count("other"),
+    skipped: count("skipped"),
+    assisted: count("assisted"),
+    incomplete: rows.filter(
+      (row) =>
+        !row.complete &&
+        (row.missed || row.answered > 0 || (row.at !== null && row.at <= now)),
+    ).length,
+    post: compare("post"),
+    day7: compare("day7"),
+    day30: compare("day30"),
+  };
+  return { counts, reports };
 }
 export type PersonalPrompt = {
   origin: string;

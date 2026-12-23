@@ -324,7 +324,17 @@ function localGrammarAssessment(
 function mergeMatches(matches: LanguageToolMatch[]) {
   const seen = new Set<string>();
   return matches.filter((match) => {
-    const key = `${match.rule?.id ?? "unknown"}:${match.offset}:${match.length}:${match.message}`;
+    // A provider and the offline rules can describe the very same edit in
+    // different words. Count it once, retaining the first provider's evidence.
+    // Keep diagnostics without replacements distinct and preserve disagreement.
+    const key = JSON.stringify([
+      issueType(match),
+      match.offset,
+      match.length,
+      match.replacements.length
+        ? match.replacements.map((item) => item.value)
+        : [null, match.rule?.id, match.message],
+    ]);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

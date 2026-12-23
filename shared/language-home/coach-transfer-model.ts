@@ -2,6 +2,7 @@ import type {
   CoachAttempt,
   CoachTask,
 } from "@automaticity/learning-core/automaticity";
+import { durationMatches, type SoundTiming } from "./coach-recorder";
 
 type Domain = CoachTask["domain"];
 type Language = CoachTask["language"];
@@ -289,7 +290,28 @@ export type Mark = {
   step: Step;
   unscripted: boolean;
   comparison: "same" | "different" | "match" | "error" | "unrated";
+  sound?: SoundTiming;
 };
+// Keep only bounded numeric summaries. Old notes and unreadable measurements
+// have no timing evidence, and a missing measurement never means zero sound.
+function timing(value: unknown): SoundTiming | null {
+  if (!value || typeof value !== "object") return null;
+  const { decodedMs, activeMs, onsetMs, gaps } = value as SoundTiming;
+  if (
+    ![decodedMs, activeMs, gaps].every(Number.isSafeInteger) ||
+    decodedMs < 120 ||
+    decodedMs > 182000 ||
+    // Each gap must lie between two runs of at least six 20 ms frames.
+    activeMs < (gaps + 1) * 120 ||
+    onsetMs === null ||
+    !Number.isSafeInteger(onsetMs) ||
+    onsetMs < 0 ||
+    gaps < 0 ||
+    onsetMs + activeMs + gaps * 600 > decodedMs
+  )
+    return null;
+  return { decodedMs, activeMs, onsetMs, gaps };
+}
 const key = (language: Language, id: string) =>
   `coach-transfer:v1:${language}:${id}`;
 // Only a small annotation of an existing attempt lives on this device. The
@@ -301,9 +323,15 @@ export function writeMark(
   mark: Mark,
 ) {
   const { step, unscripted, comparison } = mark;
+  const sound = unscripted && step !== "retry" ? timing(mark.sound) : null;
   store.setItem(
     key(language, id),
-    JSON.stringify({ step, unscripted, comparison }),
+    JSON.stringify({
+      step,
+      unscripted,
+      comparison,
+      ...(sound ? { sound } : {}),
+    }),
   );
 }
 export function readMark(
@@ -329,7 +357,14 @@ export function readMark(
       m.comparison !== "unrated")
   )
     throw Error("Invalid transfer note");
-  return { step: m.step, unscripted: m.unscripted, comparison: m.comparison };
+  const sound =
+    m.unscripted && m.step !== "retry" && "sound" in m ? timing(m.sound) : null;
+  return {
+    step: m.step,
+    unscripted: m.unscripted,
+    comparison: m.comparison,
+    ...(sound ? { sound } : {}),
+  };
 }
 export function clearMarks(
   store: Pick<Storage, "removeItem">,
@@ -352,6 +387,8 @@ function emptyDay(day: string) {
     compared: 0,
     recalled: 0,
     checked: 0,
+    measuredFirst: [] as SoundTiming[],
+    measuredTransfers: [] as SoundTiming[],
   };
 }
 export function transferDays(
@@ -382,6 +419,11 @@ export function transferDays(
     days.set(a.day, day);
     const linked: boolean =
       pending !== null && pending.day === a.day && pending.taskId === a.taskId;
+    const completeTransfer =
+      m.step === "transfer" &&
+      linked &&
+      pending?.step === "retry" &&
+      day.unfinished > 0;
     if (m.step === "first") {
       day.unfinished++;
       pending = { day: a.day, taskId: a.taskId, step: "first" };
@@ -429,7 +471,32 @@ export function transferDays(
       day.samples++;
       day.recordedMs += a.durationMs;
       if (m.step === "transfer") day.spokenTransfers++;
+      // Require a linked first answer and retry. A detached recording or
+      // mismatched duration cannot establish evidence for the transfer prompt.
+      if (m.sound && durationMatches(m.sound.decodedMs, a.durationMs)) {
+        if (completeTransfer) day.measuredTransfers.push(m.sound);
+        else if (m.step === "first") day.measuredFirst.push(m.sound);
+      }
     }
   }
   return [...days.values()].sort((a, b) => b.day.localeCompare(a.day));
+}
+
+// Compare the median per recording, not the daily total. More attempts alone
+// must not look like a change in the length of one independent response.
+export function soundSummary(samples: readonly SoundTiming[]) {
+  if (!samples.length) return null;
+  const median = (values: number[]) => {
+    const sorted = values.sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2
+      ? sorted[middle]!
+      : (sorted[middle - 1]! + sorted[middle]!) / 2;
+  };
+  return {
+    count: samples.length,
+    activeMs: median(samples.map((t) => t.activeMs)),
+    onsetMs: median(samples.map((t) => t.onsetMs!)),
+    gaps: median(samples.map((t) => t.gaps)),
+  };
 }

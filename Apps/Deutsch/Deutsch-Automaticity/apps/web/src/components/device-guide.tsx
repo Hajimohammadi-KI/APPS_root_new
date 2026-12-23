@@ -136,7 +136,7 @@ export function DeviceGuide({
   onOpenBackup?: () => void;
   support?: Language | "fa";
 }>) {
-  const [device, setDevice] = useState<InstallPlatform>("other");
+  const [device, setDevice] = useState<InstallPlatform>();
   const [selected, setSelected] = useState<InstallPlatform>();
   const [installed, setInstalled] = useState(false);
   const [copied, setCopied] = useState<"copied" | "manual" | null>(null);
@@ -145,17 +145,38 @@ export function DeviceGuide({
   // expose the same anchor, so a link works even when opened outside the app.
   useEffect(() => {
     const reveal = () => {
-      if (window.location.hash !== "#install") return;
+      // The report lives only on Home, even when opened from device settings.
+      const report =
+        window.location.hash === "#device-report" && surface === "home";
+      if (!report && window.location.hash !== "#install") return;
+      if (report && !device) return;
       const target = guideRef.current?.closest("#install");
       if (!target || target.closest("dialog:not([open])")) return;
       const details = target.closest("details");
       if (details) details.open = true;
+      if (report) {
+        const observations = target.querySelector<HTMLDetailsElement>(
+          "[data-device-check]",
+        );
+        if (observations) {
+          observations.open = true;
+          observations
+            .querySelector<HTMLElement>("summary")
+            ?.focus({ preventScroll: true });
+          observations.scrollIntoView({ block: "start" });
+          return;
+        }
+      }
       target.scrollIntoView({ block: "start" });
     };
     reveal();
     window.addEventListener("hashchange", reveal);
-    return () => window.removeEventListener("hashchange", reveal);
-  }, []);
+    window.addEventListener("automaticity:device-report", reveal);
+    return () => {
+      window.removeEventListener("hashchange", reveal);
+      window.removeEventListener("automaticity:device-report", reveal);
+    };
+  }, [surface, device]);
   useEffect(() => {
     const sync = () => {
       setDevice(devicePlatform(navigator));
@@ -166,7 +187,7 @@ export function DeviceGuide({
     mode.addEventListener("change", sync);
     return () => mode.removeEventListener("change", sync);
   }, []);
-  const choice = selected ?? device;
+  const choice = selected ?? device ?? "other";
   const t = instructions[support === "fa" ? language : (support ?? language)];
   const fa = support === "fa";
   const actions = fa ? persian : t;
@@ -227,7 +248,9 @@ export function DeviceGuide({
               setSelected(e.currentTarget.value as InstallPlatform)
             }
           >
-            {device === "other" ? <option value="other">—</option> : null}
+            {!device || device === "other" ? (
+              <option value="other">—</option>
+            ) : null}
             {Object.entries(names).map(([id, name]) => (
               <option key={id} value={id}>
                 {name}
@@ -308,13 +331,15 @@ export function DeviceGuide({
           <ChevronDown aria-hidden="true" />
         </summary>
         {guide}
-        {/* Reset local observations when device detection resolves after hydration. */}
-        <DeviceCheck
-          key={language + ":" + device}
-          language={language}
-          device={device}
-          installed={installed}
-        />
+        {/* A temporary “other” form would lose keyboard focus and unsaved choices during hydration. */}
+        {device ? (
+          <DeviceCheck
+            key={language + ":" + device}
+            language={language}
+            device={device}
+            installed={installed}
+          />
+        ) : null}
       </details>
       <a
         className="device-roadmap"

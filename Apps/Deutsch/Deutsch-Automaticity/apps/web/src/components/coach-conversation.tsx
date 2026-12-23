@@ -8,6 +8,7 @@ import type {
 } from "@automaticity/learning-core/automaticity";
 import { CoachVoice, useAnswerError } from "./coach-voice";
 import type { transferTurn } from "./coach-transfer-model";
+import type { SoundTiming } from "./coach-recorder";
 
 type Domain = CoachTask["domain"];
 type Turn = { de: string; en: string; fa: string };
@@ -177,7 +178,7 @@ interface Props {
   source?: { state: CoachState; slot: () => ReturnType<typeof coachDraftSlot> };
   round: number;
   onBusy: (busy: boolean) => void;
-  onAnswer: (response: CoachResponse) => boolean;
+  onAnswer: (response: CoachResponse, sound?: SoundTiming | null) => boolean;
 }
 export function CoachConversation({
   sequence,
@@ -271,6 +272,7 @@ export function CoachConversation({
       ) : null}
       <OpenResponse
         key={`${task.id}-${turn}`}
+        allowSoundTiming={Boolean(sequence && sequence.step !== "retry")}
         language={language}
         source={source}
         onAnswer={onAnswer}
@@ -281,12 +283,14 @@ export function CoachConversation({
 }
 
 function OpenResponse({
+  allowSoundTiming,
   language,
   source,
   onAnswer,
   onBusy,
 }: Pick<Props, "onAnswer" | "onBusy"> & {
   language: CoachTask["language"];
+  allowSoundTiming: boolean;
   source: Props["source"];
 }) {
   const en = language === "en";
@@ -304,10 +308,11 @@ function OpenResponse({
     slot?.differentPrompt ? "" : (slot?.draft?.text ?? ""),
   );
   const pasted = useRef(slot?.draft?.pasted ?? false);
-  function confirm(response: CoachResponse) {
-    if (!slot) return onAnswer(response);
+  // Keep sound summaries separate from answers and their synced drafts.
+  function confirm(response: CoachResponse, sound: SoundTiming | null = null) {
+    if (!slot) return onAnswer(response, sound);
     try {
-      return slot.confirm(() => onAnswer(response));
+      return slot.confirm(() => onAnswer(response, sound));
     } catch {
       setProblem(true);
       return false;
@@ -369,12 +374,13 @@ function OpenResponse({
       <CoachVoice
         language={language}
         purpose="conversation"
+        allowSoundTiming={allowSoundTiming}
         disabled={draft.length > 0}
         onBusy={(value) => {
           setRecording(value);
           busy.current(value || !!draft);
         }}
-        onSubmit={(durationMs, text) =>
+        onSubmit={(durationMs, text, sound) =>
           confirm(
             text.trim()
               ? {
@@ -384,6 +390,7 @@ function OpenResponse({
                   latencyMs: null,
                 }
               : { mode: "speech", durationMs },
+            sound,
           )
         }
       />

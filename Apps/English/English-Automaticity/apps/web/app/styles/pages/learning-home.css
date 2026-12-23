@@ -1,27 +1,69 @@
-/* Home is a read-only view of the existing daily plan. */
-.learning-home a.lh-coach-link {
+/* Keep one high-contrast action even on small touch screens. */
+.learning-home .lh-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  min-height: 64px;
-  margin-block: 14px;
-  padding: 12px 18px;
-  border-radius: 15px;
-  background: #edf7f2;
-  border: 1px solid #c9ded4;
-  color: #144f47;
-  font-size: 15px;
+  gap: 4px 18px;
+  margin-block-start: 18px;
+}
+.learning-home .lh-actions a.lh-primary {
+  margin-block-start: 0;
+}
+.learning-home a.lh-coach-link,
+.learning-home a.lh-sync-attention {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  color: #075248;
+  font-weight: 650;
+  font-size: max(15px, 0.93rem);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .learning-home .lh-coach-link span {
-  flex: 1;
   min-width: 0;
 }
-.learning-home .lh-coach-link strong {
-  display: block;
-  font-size: 17px;
+.learning-home a.lh-sync-attention {
+  display: none;
 }
-.learning-home .lh-coach-link:hover {
-  background: #e3f2ea;
+.learning-home:has(
+    .progress-sync:is(
+      [data-status="pending"],
+      [data-status="conflict"],
+      [data-status="missing"],
+      [data-status="invalid"],
+      [data-status="error"],
+      [data-status="limit"],
+      [data-status="queued"],
+      [data-status="offline"]
+    )
+  )
+  a.lh-sync-attention {
+  display: inline-flex;
+  color: #81400f;
+}
+.learning-home .lh-tools {
+  margin-block: 24px;
+}
+.learning-home .lh-tools h2 {
+  font-size: 1.13rem;
+  text-align: start;
+}
+.learning-home .lh-tools :is(#install, #progress-sync) {
+  scroll-margin-top: 6rem;
+}
+html body .learning-home .qp .qp-strip {
+  margin-top: 12px;
+  background: white;
+}
+html body .learning-home .qp .qp-strip button.qp-main {
+  background: #edf7f2;
+  color: #075f54;
+  border-color: #94bfb4;
+}
+html body .learning-home .qp .qp-strip button.qp-main:hover {
+  background: #dcefe9;
 }
 :is(.german-app-main, .app-content):has(> .learning-home) {
   padding: clamp(20px, 2.4vw, 36px) clamp(18px, 3.25vw, 52px) 40px !important;
@@ -235,7 +277,7 @@
 .learning-home a.lh-primary:hover {
   background: #034e49;
 }
-.lh-primary + p a {
+.lh-actions + p a {
   display: inline-flex;
   align-items: center;
   text-decoration: underline;
@@ -787,21 +829,25 @@ html[data-low-stimulation="true"] .lh-city {
   line-height: 1.6;
 }
 .lh-first-steps {
-  padding: clamp(16px, 2.4cqi, 28px);
+  padding: 4px 16px;
   margin-top: 18px;
   border: 1px solid var(--edge);
   border-radius: 18px;
   background: #fffefa;
 }
-.lh-first-steps h2,
+.lh-first-steps summary,
 .lh-week summary h2 {
   font-size: max(18px, 1.08rem);
   line-height: 1.55;
 }
-.lh-first-steps h2 {
+.lh-first-steps summary {
   text-align: start;
+  min-height: 46px;
+  padding-block: 9px;
+  font-weight: 650;
 }
 .lh-first-steps ol {
+  margin-block-end: 14px;
   list-style: none;
   padding: 0;
   display: grid;

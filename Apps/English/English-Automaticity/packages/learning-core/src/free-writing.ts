@@ -1,3 +1,4 @@
+import { modalBases } from "./writing-patterns";
 import { adjacentSwap } from "./spelling-swaps";
 import { isTeachingPair } from "./spelling-context";
 import { draftPrompt, phrasePractice } from "./german-phrases";
@@ -236,15 +237,27 @@ export function freeWritingHints(
     return null;
   if (isTeachingPair(response))
     return language === "de" ? contrastSpelling(response, support) : null;
+  // A verb cue can be precise even when the actor is ambiguous.
+  const fragment =
+    language === "en" && /^Then can ([a-z]+)[.!?]?$/iu.exec(response.trim());
+  const base = fragment && modalBases.en.get(fragment[1]!.toLowerCase());
   const hint =
     language === "de"
       ? draftPrompt(response, support)
-      : // Ask for missing information without adding an actor or a topic to an open response.
-        /^Then can (?:finds|checks|explains|searches)[.!?]?$/iu.test(response)
+      : base
         ? {
-            fa: "چه کسی این کار را می‌کند؟ قبل از can فاعل را مشخص کن و بعد از آن شکل پایهٔ فعل را بیاور.",
-            de: "Wer handelt? Setze das Subjekt vor can und danach die Grundform des Verbs.",
-            en: "Who performs the action? Add the subject before can and use the base form after it.",
+            fa:
+              "چه کسی این کار را می‌کند؟ پیش از can فاعل را بیاور و پس از آن شکل پایهٔ «" +
+              base +
+              "» را بنویس.",
+            de:
+              "Wer handelt? Setze das Subjekt vor can und danach die Grundform " +
+              base +
+              ".",
+            en:
+              "Who performs the action? Add the subject before can and use " +
+              base +
+              " after it.",
           }[support]
         : /^I (?:need to|must|want to) think about[.!?]?$/iu.test(response)
           ? {

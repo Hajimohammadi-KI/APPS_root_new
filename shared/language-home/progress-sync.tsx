@@ -28,8 +28,23 @@ const copy = {
     },
     privacy:
       "When you connect, the app automatically syncs progress and written drafts. It encrypts them on your device before storing them on a private server. Sync excludes recordings and API keys.",
-    setup:
-      "Start on the device with your progress. Show the code and enter it in this same app on each other device. Set up each language separately.",
+    source: "1 · Device with your progress",
+    setup: "Start once here. When connected, choose Show my code.",
+    other: "2 · Other device",
+    enter:
+      "Already have a code? Enter it here in the same language app. Each language needs its own code.",
+    verify: "3 · Check both devices",
+    verifyNote:
+      "Wait for Connected and check the last sync time on both devices before resuming.",
+    guide:
+      "On another device, enter your code in this same app. Start sync only once per language.",
+    wrongAction:
+      "Use Connect with code or clear the field to start a separate copy.",
+    backup: "Download a backup",
+    backupNote: "A private file for restoring saved progress.",
+    report: "Device test report",
+    reportNote:
+      "Only the checks you choose. This file cannot restore progress.",
     secret:
       "Keep a private copy. Anyone with the code can read, change or delete your synced progress.",
     create: "Start sync on this device",
@@ -105,8 +120,24 @@ const copy = {
     },
     privacy:
       "Nach dem Verbinden gleicht die App Fortschritt und Textentwürfe automatisch ab. Sie verschlüsselt die Daten auf deinem Gerät und speichert sie auf einem privaten Server. Aufnahmen und API-Schlüssel sind vom Abgleich ausgenommen.",
+    source: "1 · Gerät mit Lernstand",
     setup:
-      "Beginne auf dem Gerät mit deinem Fortschritt. Zeige den Code an und gib ihn in derselben App auf jedem weiteren Gerät ein. Richte jede Sprache separat ein.",
+      "Nur einmal hier starten. Nach dem Verbinden auf „Meinen Code anzeigen“ tippen.",
+    other: "2 · Weiteres Gerät",
+    enter:
+      "Schon einen Code? Hier in derselben Sprach-App eingeben. Jede Sprache hat ihren eigenen Code.",
+    verify: "3 · Beide Geräte prüfen",
+    verifyNote:
+      "Vor dem Weiterüben auf beiden Geräten auf „Verbunden“ warten und den letzten Abgleich prüfen.",
+    guide:
+      "Gib den Code auf dem anderen Gerät in derselben App ein. Starte den Abgleich nur einmal je Sprache.",
+    wrongAction:
+      "Wähle „Mit Code verbinden“ oder leere das Feld, um eine getrennte Kopie zu starten.",
+    backup: "Sicherung herunterladen",
+    backupNote: "Private Datei zum Wiederherstellen des Lernstands.",
+    report: "Gerätetest",
+    reportNote:
+      "Nur deine Beobachtungen. Damit lässt sich kein Lernstand wiederherstellen.",
     secret:
       "Bewahre den Code sicher auf. Wer ihn kennt, kann deinen synchronisierten Fortschritt lesen, ändern oder löschen.",
     create: "Abgleich hier starten",
@@ -177,8 +208,15 @@ const initial: SyncState = {
   lastSync: null,
 };
 
-export function ProgressSync({ language }: Readonly<{ language: Language }>) {
+export function ProgressSync({
+  language,
+  support,
+}: Readonly<{ language: Language; support?: "de" | "en" | "fa" }>) {
+  const fa = support === "fa";
   const t = copy[language];
+  const wrongAction = fa
+    ? "برای اتصال، دکمهٔ زیر کد را بزن. برای شروع جداگانه ابتدا کد را پاک کن."
+    : t.wrongAction;
   const client = useRef<Client | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -198,12 +236,22 @@ export function ProgressSync({ language }: Readonly<{ language: Language }>) {
   }, []);
 
   useEffect(() => {
-    if (window.location?.hash === "#progress-sync") {
+    // A same-page shortcut must open the panel after hydration as well as on arrival.
+    const revealPanel = () => {
+      if (window.location?.hash !== "#progress-sync") return;
       const panel = document.querySelector<HTMLDetailsElement>(
         "#progress-sync details",
       );
-      if (panel) panel.open = true;
-    }
+      if (panel) {
+        panel.open = true;
+        panel
+          .querySelector<HTMLElement>("summary")
+          ?.focus({ preventScroll: true });
+        panel.parentElement?.scrollIntoView({ block: "start" });
+      }
+    };
+    revealPanel();
+    window.addEventListener("hashchange", revealPanel);
     const bridge = progressSync(language);
     client.current = bridge;
     const refresh = () => {
@@ -224,6 +272,7 @@ export function ProgressSync({ language }: Readonly<{ language: Language }>) {
     document.addEventListener("visibilitychange", hide);
     window.addEventListener("pagehide", conceal);
     return () => {
+      window.removeEventListener("hashchange", revealPanel);
       unsubscribe();
       client.current = null;
       document.removeEventListener("visibilitychange", hide);
@@ -255,6 +304,16 @@ export function ProgressSync({ language }: Readonly<{ language: Language }>) {
     } catch {
       setNotice(t.status.error);
     }
+  }
+
+  function create() {
+    // A pasted code signals an existing pairing. Never replace that intent with a new copy.
+    if (input.current?.value.trim()) {
+      setNotice(wrongAction);
+      input.current.focus();
+      return;
+    }
+    void run((api) => api.create());
   }
 
   function join() {
@@ -326,67 +385,113 @@ export function ProgressSync({ language }: Readonly<{ language: Language }>) {
           <ChevronDown aria-hidden="true" />
         </summary>
         <div className="sync-body">
-          <p>{t.privacy}</p>
-          <p lang="fa" dir="rtl">
-            برای هر زبان، از دستگاهی که پیشرفتت روی آن است شروع کن. کد را در
-            همان برنامه روی دستگاه‌های دیگر وارد کن. پیشرفت و پیش‌نویس‌ها
-            رمزگذاری و خودکار همگام می‌شوند. کد را خصوصی نگه دار.
+          {/* Keep the privacy boundary visible before either action. */}
+          <p lang={fa ? "fa" : language} dir={fa ? "rtl" : "ltr"}>
+            {fa
+              ? "پیشرفت و پیش‌نویس‌ها پس از اتصال، رمزگذاری و خودکار روی سرور ذخیره می‌شوند. صدا و کلیدهای API منتقل نمی‌شوند."
+              : t.privacy}
           </p>
-          <p className="sync-warning">{t.secret}</p>
+          <p
+            className="sync-warning"
+            lang={fa ? "fa" : language}
+            dir={fa ? "rtl" : "ltr"}
+          >
+            {fa
+              ? "کد را خصوصی نگه دار. هرکس آن را داشته باشد می‌تواند پیشرفت همگام‌شده را بخواند، تغییر دهد یا پاک کند."
+              : t.secret}
+          </p>
           {status === "missing" && <p>{t.missing}</p>}
           {status === "invalid" && <p>{t.invalid}</p>}
           {!connected ? (
             <>
-              <p>{t.setup}</p>
-              <div className="sync-row">
-                <button
-                  type="button"
-                  className="sync-primary"
-                  disabled={busy}
-                  data-sync-create=""
-                  onClick={() => void run((api) => api.create())}
-                >
-                  {t.create}
-                </button>
-              </div>
-              <div className="sync-row">
-                <label>
-                  {t.input}
-                  <input
-                    ref={input}
-                    data-sync-input=""
-                    type="password"
-                    aria-invalid={notice === t.invalid}
-                    onInput={() => setNotice("")}
-                    dir="ltr"
+              <div className="sync-step" data-sync-step="source">
+                <strong lang={fa ? "fa" : language} dir={fa ? "rtl" : "ltr"}>
+                  {fa ? "۱ · دستگاهی که پیشرفتت روی آن است" : t.source}
+                </strong>
+                <p lang={fa ? "fa" : language} dir={fa ? "rtl" : "ltr"}>
+                  {fa
+                    ? "فقط روی این دستگاه شروع کن. پس از اتصال، نمایش کد را بزن."
+                    : t.setup}
+                </p>
+                <div className="sync-row">
+                  <button
+                    type="button"
+                    className="sync-primary"
                     disabled={busy}
-                    autoComplete="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    autoCorrect="off"
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "Enter" &&
-                        !event.nativeEvent.isComposing
-                      ) {
-                        event.preventDefault();
-                        join();
-                      }
-                    }}
-                  />
-                </label>
-                <button
-                  type="button"
-                  data-sync-join=""
-                  disabled={busy}
-                  onClick={join}
-                >
-                  {t.join}
-                </button>
+                    data-sync-create=""
+                    onClick={create}
+                  >
+                    {t.create}
+                  </button>
+                </div>
+              </div>
+              <div className="sync-step" data-sync-step="join">
+                <strong lang={fa ? "fa" : language} dir={fa ? "rtl" : "ltr"}>
+                  {fa ? "۲ · دستگاه دوم" : t.other}
+                </strong>
+                <p lang={fa ? "fa" : language} dir={fa ? "rtl" : "ltr"}>
+                  {fa
+                    ? "اگر کد داری، آن را در همین برنامه وارد کن. کد آلمانی و انگلیسی جداست."
+                    : t.enter}
+                </p>
+                <div className="sync-row">
+                  <label>
+                    {t.input}
+                    <input
+                      ref={input}
+                      data-sync-input=""
+                      type="password"
+                      aria-invalid={notice === t.invalid}
+                      aria-describedby="sync-feedback"
+                      onInput={() => setNotice("")}
+                      dir="ltr"
+                      disabled={busy}
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      autoCorrect="off"
+                      onKeyDown={(event) => {
+                        if (
+                          event.key === "Enter" &&
+                          !event.nativeEvent.isComposing
+                        ) {
+                          event.preventDefault();
+                          join();
+                        }
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    data-sync-join=""
+                    disabled={busy}
+                    onClick={join}
+                  >
+                    {t.join}
+                  </button>
+                </div>
               </div>
             </>
           ) : (
             <>
+              <div
+                className="sync-step"
+                data-sync-step="verify"
+                lang={fa ? "fa" : language}
+                dir={fa ? "rtl" : "ltr"}
+              >
+                <strong>{fa ? "۳ · بررسی هر دو دستگاه" : t.verify}</strong>
+                <p>
+                  {fa
+                    ? "در دستگاه دیگر، کد را در همین برنامه وارد کن. برای هر زبان فقط یک بار اتصال را بساز."
+                    : t.guide}
+                </p>
+                <p>
+                  {fa
+                    ? "پیش از ادامه، وضعیت اتصال و زمان آخرین همگام‌سازی را در هر دو دستگاه بررسی کن."
+                    : t.verifyNote}
+                </p>
+              </div>
               {lastSync !== null && (
                 <p>
                   {t.last} · {new Date(lastSync).toLocaleString(language)}
@@ -597,7 +702,59 @@ export function ProgressSync({ language }: Readonly<{ language: Language }>) {
               )}
             </>
           )}
-          <p role="status">{notice || t.status[status]}</p>
+          <p
+            role="status"
+            id="sync-feedback"
+            data-sync-guard=""
+            dir="auto"
+            lang={fa && notice === wrongAction ? "fa" : language}
+          >
+            {notice || t.status[status]}
+          </p>
+          {/* A test report contains observations only. Keep the actual backup route distinct. */}
+          <div
+            className="sync-files"
+            lang={fa ? "fa" : language}
+            dir={fa ? "rtl" : "ltr"}
+          >
+            <p>
+              <a
+                onClick={conceal}
+                href={
+                  language === "en"
+                    ? "/settings#backup"
+                    : "/einstellungen#backup"
+                }
+              >
+                {fa ? "دریافت پشتیبان" : t.backup}
+              </a>{" "}
+              <span>
+                {fa
+                  ? "فایل خصوصی برای بازیابی پیشرفت ذخیره‌شده."
+                  : t.backupNote}
+              </span>
+            </p>
+            <p>
+              <a
+                href="/#device-report"
+                onClick={() => {
+                  conceal();
+                  // A second visit to the same fragment does not raise hashchange.
+                  if (window.location.hash === "#device-report")
+                    window.dispatchEvent(
+                      new Event("automaticity:device-report"),
+                    );
+                }}
+              >
+                {fa ? "گزارش آزمایش دستگاه" : t.report}
+              </a>{" "}
+              <span>
+                {fa
+                  ? "فقط نتیجهٔ آزمایش‌ها را نگه می‌دارد. با آن نمی‌شود پیشرفت را بازیابی کرد."
+                  : t.reportNote}
+              </span>
+            </p>
+          </div>
         </div>
       </details>
       {canResume && resume && (

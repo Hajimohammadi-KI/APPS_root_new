@@ -1,4 +1,8 @@
 import { modalBases } from "./writing-patterns";
+import {
+  conversationAdvice,
+  compatibleQuestionEdit,
+} from "./conversation-grammar";
 import { adjacentSwap } from "./spelling-swaps";
 import { isTeachingPair } from "./spelling-context";
 import { draftPrompt, phrasePractice } from "./german-phrases";
@@ -217,6 +221,21 @@ export function freeWritingHints(
   support: "fa" | "en" | "de",
   intendedMeaningFa = "",
 ) {
+  const hints = draftHints(response, language, support, intendedMeaningFa);
+  // An older word-order rule can fix one slot while leaving a broken verb
+  // phrase. Apply the same full-clause check to all proposed rewrites.
+  return hints?.correction &&
+    !compatibleQuestionEdit(response, hints.correction)
+    ? null
+    : hints;
+}
+
+function draftHints(
+  response: string,
+  language: "en" | "de",
+  support: "fa" | "en" | "de",
+  intendedMeaningFa = "",
+) {
   // Do not edit quoted examples, links, identifiers, mixed scripts or a
   // truncated draft. The practice task alone is never a reference answer.
   if (
@@ -237,6 +256,10 @@ export function freeWritingHints(
     return null;
   if (isTeachingPair(response))
     return language === "de" ? contrastSpelling(response, support) : null;
+  // Direct questions and indirect requests can express the same intent.
+  // Check their structure before any generic rule rearranges the words.
+  const question = conversationAdvice(response, language, support);
+  if (question !== undefined) return question;
   // A verb cue can be precise even when the actor is ambiguous.
   const fragment =
     language === "en" && /^Then can ([a-z]+)[.!?]?$/iu.exec(response.trim());

@@ -11,7 +11,7 @@ const bases = process.argv.slice(2);
 assert.equal(bases.length, 2);
 // The anonymous browser profile is disposable. Only the synthetic microphone is
 // enabled, and no response or recording may leave the test browser.
-async function exercise(browser, base, de, voice) {
+async function exercise(browser, base, de, voice, questions = false) {
   const context = await browser.newContext({
     serviceWorkers: "block",
     viewport: { width: voice ? 390 : 820, height: 970 },
@@ -47,6 +47,15 @@ async function exercise(browser, base, de, voice) {
       await coach.locator("[data-conversation-response]").fill(text);
       await coach.locator("[data-conversation-send]").click();
     }
+    // Keep audio-only coverage separate from a learner's optional transcription.
+    async function record(transcript = "") {
+      await coach.locator("[data-voice-start]").click();
+      await expect(coach.locator("[data-voice-stop]")).toBeVisible();
+      await page.waitForTimeout(650);
+      await coach.locator("[data-voice-stop]").click();
+      if (transcript) await coach.locator("[data-transcript]").fill(transcript);
+      await coach.locator("[data-voice-submit]").click();
+    }
     const answer1 = de
       ? "Dann können wir jetzt den Fehler finden."
       : "Then we can now find the error.";
@@ -58,6 +67,55 @@ async function exercise(browser, base, de, voice) {
     await write(answer1);
     const question = coach.locator("[data-conversation]");
     await expect(question).toHaveAttribute("data-turn", "first");
+    if (questions) {
+      // The same word order can be wrong inside a request and correct on its own.
+      // A manually supplied transcript can receive grammar advice but no voice score.
+      const request = de
+        ? "Kannst du mir sagen, wo ist der Bahnhof?"
+        : "Could you tell me where is the station?";
+      const expected = de
+        ? "Kannst du mir sagen, wo der Bahnhof ist?"
+        : "Could you tell me where the station is?";
+      const direct = de ? "Wo ist der Bahnhof?" : "Where is the station?";
+      await expect(question).not.toContainText(expected);
+      if (voice) await record(request);
+      else await answer(request);
+      const first = coach.locator("[data-turn-review=first]");
+      await expect(first).toHaveAttribute("data-comparison", "unrated");
+      await expect(first).toContainText(request);
+      await expect(first.locator("[data-no-script]")).toHaveCount(0);
+      await expect(first.locator("[data-writing-advice]")).toContainText(
+        expected,
+      );
+      await next.click();
+      await expect(question).toHaveAttribute("data-turn", "retry");
+      await expect(coach).not.toContainText(expected);
+      await answer(direct);
+      const retry = coach.locator("[data-turn-review=retry]");
+      await expect(retry).toHaveAttribute("data-comparison", "different");
+      await expect(retry.locator("[data-writing-advice]")).toHaveCount(0);
+      await next.click();
+      await expect(question).toHaveAttribute("data-turn", "transfer");
+      // Reordering alone would leave the subject and verb in conflict. Both a
+      // safe repair and withholding the suggestion are reasonable outcomes.
+      await answer(
+        de
+          ? "Ich weiß nicht, wann kommt wir."
+          : "Do you know where is they going?",
+      );
+      const transfer = coach.locator("[data-turn-review=transfer]");
+      await expect(transfer).toHaveAttribute("data-comparison", "unrated");
+      await expect(transfer).not.toContainText(
+        de ? "wir kommt" : "they is going",
+      );
+      assert.deepEqual(errors, []);
+      console.log(
+        de ? "de" : "en",
+        voice ? "manual transcript" : "typed questions",
+        "request, direct alternative and agreement guard passed",
+      );
+      return;
+    }
     const initial = await question.getAttribute("data-domain");
     const original = de
       ? "Ich weiß nicht, was sollte ich machen."
@@ -83,11 +141,7 @@ async function exercise(browser, base, de, voice) {
     await expect(question).toHaveAttribute("data-turn", "transfer");
     assert.notEqual(await question.getAttribute("data-domain"), initial);
     if (voice) {
-      await coach.locator("[data-voice-start]").click();
-      await expect(coach.locator("[data-voice-stop]")).toBeVisible();
-      await page.waitForTimeout(650);
-      await coach.locator("[data-voice-stop]").click();
-      await coach.locator("[data-voice-submit]").click();
+      await record();
       await expect(coach.locator("[data-no-script]")).not.toBeChecked();
       await coach.locator("[data-no-script]").check();
       await expect(
@@ -151,9 +205,14 @@ for (const voice of [false, true]) {
       })
     : await webkit.launch();
   try {
-    await Promise.all(
-      bases.map((base, index) => exercise(browser, base, index === 1, voice)),
-    );
+    // Isolate each scenario so a previous turn cannot supply the recall target.
+    for (const questions of [false, true]) {
+      await Promise.all(
+        bases.map((base, index) =>
+          exercise(browser, base, index === 1, voice, questions),
+        ),
+      );
+    }
   } finally {
     await browser.close();
   }

@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-23T21:07:38.128Z",
-  "version": "27.4.60",
-  "webRelease": "2026.12.23.6",
+  "publishedAt": "2026-12-23T21:31:11.170Z",
+  "version": "27.4.61",
+  "webRelease": "2026.12.23.7",
   "changes": [
-    "Distinguish a planned activity from the moment interest began.",
-    "Recheck grammar and meaning against matched examples."
+    "Check word order and verb form together in conversational requests and replies.",
+    "Withhold conflicting suggestions on typed transcripts."
   ]
 }

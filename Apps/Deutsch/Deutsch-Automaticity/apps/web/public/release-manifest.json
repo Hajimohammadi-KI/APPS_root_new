@@ -1,9 +1,9 @@
 {
-  "publishedAt": "2026-12-23T21:07:38.128Z",
-  "version": "20.9.58",
-  "webRelease": "2026.12.23.6",
+  "publishedAt": "2026-12-23T21:31:11.170Z",
+  "version": "20.9.59",
+  "webRelease": "2026.12.23.7",
   "changes": [
-    "Interesse an einem Thema und Zeitangaben im Satz unterscheiden.",
-    "Korrekturen für typische Lern- und Studieninhalte geprüft."
+    "Wortstellung und Verbform bei Fragen und Antworten im Gespräch gemeinsam prüfen.",
+    "Widersprüchliche Hinweise im Transkript zurückhalten."
   ]
 }

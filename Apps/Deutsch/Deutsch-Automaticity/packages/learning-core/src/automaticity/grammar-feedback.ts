@@ -1,4 +1,6 @@
 import { isRecord, type AssessmentEvent, type AttemptEvent } from "./contracts";
+import { compatibleQuestionEdit } from "../conversation-grammar";
+import { resolveWritingEdits } from "../writing-conflicts";
 
 export interface GrammarIssue {
   message: string;
@@ -18,6 +20,37 @@ export interface GrammarFeedback {
 const boundedText = (value: unknown, max: number): value is string =>
   typeof value === "string" && value.length <= max;
 
+// A repeated word can be at a valid offset in a different draft. Check the
+// surrounding excerpt too, allowing the provider's end-of-excerpt ellipses.
+function matchesContext(
+  context: unknown,
+  original: string,
+  offset: number,
+  length: number,
+): boolean {
+  if (context === undefined) return true;
+  if (!isRecord(context) || !boundedText(context.text, 10000)) return false;
+  const start = context.offset;
+  if (
+    typeof start !== "number" ||
+    !Number.isSafeInteger(start) ||
+    start < 0 ||
+    context.length !== length ||
+    start + length > context.text.length
+  )
+    return false;
+  const left = context.text.slice(0, start).replace(/^(?:\.\.\.|…)/u, "");
+  const right = context.text
+    .slice(start + length)
+    .replace(/(?:\.\.\.|…)$/u, "");
+  return (
+    original.slice(offset, offset + length) ===
+      context.text.slice(start, start + length) &&
+    original.slice(0, offset).endsWith(left) &&
+    original.slice(offset + length).startsWith(right)
+  );
+}
+
 /** Missing/malformed upstream data must never look like a clean grammar check. */
 export function parseGrammarProvider(
   raw: unknown,
@@ -26,7 +59,11 @@ export function parseGrammarProvider(
   if (
     !isRecord(raw) ||
     !Array.isArray(raw.matches) ||
-    raw.matches.length > 1000
+    raw.matches.length > 1000 ||
+    (raw.warnings !== undefined &&
+      (!isRecord(raw.warnings) ||
+        (raw.warnings.incompleteResults !== undefined &&
+          raw.warnings.incompleteResults !== false)))
   )
     throw new Error("Invalid grammar provider response");
   const issues: GrammarIssue[] = raw.matches.map((item: unknown) => {
@@ -38,17 +75,27 @@ export function parseGrammarProvider(
       (item.offset as number) < 0 ||
       (item.length as number) < 0 ||
       (item.offset as number) + (item.length as number) > original.length ||
+      !matchesContext(
+        item.context,
+        original,
+        item.offset as number,
+        item.length as number,
+      ) ||
       !Array.isArray(item.replacements) ||
       item.replacements.length > 1000
     )
       throw new Error("Invalid grammar issue");
-    const replacements = item.replacements
-      .map((replacement: unknown) => {
-        if (!isRecord(replacement) || !boundedText(replacement.value, 10000))
-          throw new Error("Invalid grammar replacement");
-        return replacement.value;
-      })
-      .slice(0, 3);
+    // Validate all candidates before deciding uniqueness. Truncating first
+    // can hide a competing reading and turn a guess into a memorized error.
+    const replacements = Array.from(
+      new Set(
+        item.replacements.map((replacement: unknown) => {
+          if (!isRecord(replacement) || !boundedText(replacement.value, 10000))
+            throw new Error("Invalid grammar replacement");
+          return replacement.value;
+        }),
+      ),
+    );
     const rule = isRecord(item.rule) ? item.rule : {};
     const category = isRecord(rule.category) ? rule.category : {};
     return {
@@ -60,27 +107,32 @@ export function parseGrammarProvider(
       category: boundedText(category.name, 500) ? category.name : "Language",
     };
   });
-  let corrected = original,
-    boundary = original.length + 1;
-  for (const issue of [...issues].sort((a, b) => b.offset - a.offset)) {
-    if (
-      !issue.replacements.length ||
-      issue.offset + issue.length > boundary ||
-      issue.offset === boundary
-    )
-      continue;
-    corrected =
-      corrected.slice(0, issue.offset) +
-      issue.replacements[0]! +
-      corrected.slice(issue.offset + issue.length);
-    boundary = issue.offset;
-  }
+  const { groups, corrected } = resolveWritingEdits(
+    original,
+    issues.map(({ offset, length, replacements }) => ({
+      start: offset,
+      end: offset + length,
+      replacement: replacements.length === 1 ? replacements[0]! : null,
+    })),
+  );
+  // Studio stores each issue as a mistake. Keep one representative for each
+  // agreed outcome and withhold disputed messages as well as their edits.
+  const agreed = groups
+    .filter((group) => group.status === "agreed")
+    .map((group) => issues[group.indices[0]!]!);
+  // A conflict must not render as "no suggestions". Even independent edits
+  // can combine to produce an invalid question, so check the merged sentence.
+  if (
+    issues.length &&
+    (!agreed.length || !compatibleQuestionEdit(original, corrected))
+  )
+    throw new Error("Unresolved grammar suggestions");
   return {
     original,
     corrected,
     provider: "LanguageTool",
     checkedAt: new Date().toISOString(),
-    issues,
+    issues: agreed,
   };
 }
 
@@ -101,6 +153,7 @@ export function parseGrammarFeedback(
     throw new Error("Grammar feedback does not match the saved response");
   const checked = parseGrammarProvider(
     {
+      warnings: raw.warnings,
       matches: raw.issues.map((item: unknown) => {
         if (!isRecord(item) || !Array.isArray(item.replacements))
           throw new Error("Invalid grammar feedback");

@@ -130,12 +130,28 @@ function History({ state, now }: { state: CoachState; now: number }) {
   if (!origins.length) return null;
   const lang = state.language,
     en = lang === "en";
+  // A skipped pair is never an independent comparison. Do not penalize a learner
+  // for future checks, especially the 30-day observation, before they are due.
+  const rows = origins.flatMap((origin) => {
+    const report = personalProgress(state, origin, now);
+    return phases.map((name) => report[name]);
+  });
+  const unfinished = rows.filter(
+    (row) => !row.complete && (row.missed || row.answered > 0),
+  ).length;
+  const skipped = rows.filter((row) => row.skipped > 0).length;
+  const paired = rows.filter((row) => row.change !== null).length;
   return (
     <details data-personal-history="">
       <summary>
         {en ? "My progress" : "Mein Fortschritt"} · {origins.length}
       </summary>
       <p dir="rtl" lang="fa">
+        <span data-personal-incomplete="">
+          مرحله‌های ناتمام یا ازدست‌رفته · {unfinished} | دارای سؤال ردشده ·{" "}
+          {skipped} | مقایسهٔ مستقل با شروع · {paired}
+        </span>
+        <br />
         عددها تعداد پاسخ‌های مطابق الگو از کل سؤال‌های ثبت‌شده‌اند. پاسخ متفاوت
         ممکن است درست باشد. تغییر نسبت به شروع فقط برای دو پاسخ مستقل در هر دو
         مرحله نشان داده می‌شود. تمرین‌های بین آزمون‌ها هم می‌توانند بر نتیجه اثر

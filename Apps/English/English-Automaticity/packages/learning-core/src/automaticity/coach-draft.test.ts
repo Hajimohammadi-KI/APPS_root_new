@@ -57,6 +57,25 @@ for (const language of ["en", "de"] as const) {
           ),
         ).toThrow();
       const current = store.getItem(key)!;
+      expect(JSON.parse(current).sequence).toBe("recall-v1");
+      // A five-turn draft is recoverable, but it no longer belongs to the new question.
+      const legacy = JSON.parse(current);
+      delete legacy.sequence;
+      store.setItem(key, JSON.stringify(legacy));
+      expect(core.coachDraftSlot(store, state, day).draft).toMatchObject({
+        text: "A thought…",
+      });
+      expect(core.coachDraftSlot(store, state, day).differentPrompt).toBeTrue();
+      expect(() =>
+        core.readCoachDraft(
+          JSON.stringify({ ...legacy, sequence: "invalid" }),
+          language,
+        ),
+      ).toThrow();
+      store.setItem(key, current);
+      expect(
+        core.coachDraftSlot(store, state, day).differentPrompt,
+      ).toBeFalse();
       store.setItem(key, JSON.stringify({ ...fresh.draft, round: 1 }));
       expect(core.coachDraftSlot(store, state, day).draft).toBeNull();
       store.setItem(key, current);

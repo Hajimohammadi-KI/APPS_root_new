@@ -966,10 +966,13 @@ export function predictLocalEdits(
     const before: string = previousFixed
       ? (out.slice(-128) + response.slice(cursor, start)).slice(-128)
       : response.slice(Math.max(0, start - 128), start);
+    // A surname after an academic title can resemble another surname.
+    // Preserve the separate, uncertainty-labelled comparison after Herrn.
     if (
       /^\p{Lu}/u.test(original) &&
-      ((left === "." &&
-        /^(?:mr|mrs|ms|dr|prof|fr)$/u.test(lower[i - 2] ?? "")) ||
+      (/^(?:doktor|doktorin|doctor|professorin|prof)$/u.test(left) ||
+        (left === "." &&
+          /^(?:mr|mrs|ms|dr|prof|fr)$/u.test(lower[i - 2] ?? "")) ||
         /^(?:name|nachname|surname)$/u.test(lower[i - 2] ?? ""))
     )
       continue;

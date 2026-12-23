@@ -7,6 +7,7 @@ import type {
   coachDraftSlot,
 } from "@automaticity/learning-core/automaticity";
 import { CoachVoice } from "./coach-voice";
+import type { transferTurn } from "./coach-transfer-model";
 
 type Domain = CoachTask["domain"];
 type Turn = { de: string; en: string; fa: string };
@@ -169,6 +170,8 @@ const followUps: Record<NonNullable<CoachAttempt["cue"]>, Turn> = {
   },
 };
 interface Props {
+  // The guided sequence reuses the same draft and microphone as free conversation.
+  sequence?: ReturnType<typeof transferTurn>;
   cue?: CoachAttempt["cue"];
   task: CoachTask;
   source?: { state: CoachState; slot: () => ReturnType<typeof coachDraftSlot> };
@@ -177,6 +180,7 @@ interface Props {
   onAnswer: (response: CoachResponse) => boolean;
 }
 export function CoachConversation({
+  sequence,
   task,
   round,
   cue,
@@ -186,20 +190,43 @@ export function CoachConversation({
 }: Props) {
   const turn = Math.max(0, Math.floor(round));
   const domain =
+    sequence?.domain ??
     domains[
       (domains.indexOf(task.domain) + Math.floor(turn / 5)) % domains.length
-    ] ?? task.domain;
+    ] ??
+    task.domain;
   const scenario = scenarios[domain];
   const prompt =
-    cue && turn % 5 !== 0
+    sequence?.prompt ??
+    (cue && turn % 5 !== 0
       ? followUps[cue]
-      : (scenario.turns[turn % 5] ?? scenario.turns[0]);
+      : (scenario.turns[turn % 5] ?? scenario.turns[0]));
   const language = task.language,
     en = language === "en";
+  const label = en
+    ? { study: "Studies", thesis: "Thesis", work: "Work", life: "Daily life" }
+    : {
+        study: "Studium",
+        thesis: "Bachelorarbeit",
+        work: "Beruf",
+        life: "Alltag",
+      };
+  const stage = en
+    ? {
+        first: "1/3 · Free response",
+        retry: "2/3 · From memory",
+        transfer: "3/3 · New setting",
+      }
+    : {
+        first: "1/3 · Frei sprechen",
+        retry: "2/3 · Aus dem Gedächtnis",
+        transfer: "3/3 · Neue Situation",
+      };
   return (
     <section
       className="ac-stack"
       data-conversation=""
+      data-turn={sequence?.step}
       data-domain={domain}
       lang={language}
       dir="ltr"
@@ -207,7 +234,9 @@ export function CoachConversation({
     >
       <div className="ac-intro">
         <span className="ac-kicker">
-          {scenario[language]} · {(turn % 5) + 1}/5
+          {sequence
+            ? `${label[domain]} · ${stage[sequence.step]}`
+            : `${scenario[language]} · ${(turn % 5) + 1}/5`}
         </span>
         <span>{task.title}</span>
       </div>
@@ -218,10 +247,25 @@ export function CoachConversation({
         </p>
       </div>
       <p>
-        {en
-          ? "Aim for two minutes of free speech. Try the pattern once. The recorder stops after three minutes. No grade."
-          : "Ziel sind zwei Minuten freies Sprechen. Nutze das Muster einmal. Die Aufnahme stoppt nach drei Minuten. Ohne Bewertung."}
+        {sequence?.step === "retry"
+          ? en
+            ? "Rephrase one sentence without looking back."
+            : "Formuliere einen Satz neu, ohne nachzusehen."
+          : sequence?.step === "transfer"
+            ? en
+              ? "Use the same pattern independently in this setting."
+              : "Nutze dasselbe Muster jetzt selbstständig in dieser Situation."
+            : en
+              ? "Aim for two minutes of free speech. Try the pattern once. The recorder stops after three minutes. No grade."
+              : "Ziel sind zwei Minuten freies Sprechen. Nutze das Muster einmal. Die Aufnahme stoppt nach drei Minuten. Ohne Bewertung."}
       </p>
+      {sequence?.step === "first" ? (
+        <small lang="fa" dir="rtl">
+          بدون متن آماده پاسخ بده. مرحله، نتیجهٔ مقایسه و تأیید اختیاری‌ات
+          دربارهٔ گفتار بدون متن در یادداشت محلی می‌ماند. در گزارش پایانی
+          می‌توانی این یادداشت‌ها را پاک کنی.
+        </small>
+      ) : null}
       <OpenResponse
         key={`${task.id}-${turn}`}
         language={language}
@@ -251,7 +295,10 @@ function OpenResponse({
     }
   });
   const [problem, setProblem] = useState(slot === null);
-  const [draft, setDraft] = useState(slot?.draft?.text ?? "");
+  const [recover, setRecover] = useState(!!slot?.differentPrompt);
+  const [draft, setDraft] = useState(
+    slot?.differentPrompt ? "" : (slot?.draft?.text ?? ""),
+  );
   const pasted = useRef(slot?.draft?.pasted ?? false);
   function confirm(response: CoachResponse) {
     if (!slot) return onAnswer(response);
@@ -271,6 +318,48 @@ function OpenResponse({
     busy.current(Boolean(slot?.draft?.text));
     return () => busy.current(false);
   }, [slot]);
+  // A pre-upgrade draft answered a different question. Let the learner recover
+  // it explicitly and treat reuse as assistance, never a new unaided response.
+  if (recover && slot?.draft && source) {
+    function resolveDraft(text: string) {
+      if (!slot || !source) return;
+      try {
+        slot.write(source.state, text, Boolean(text), false);
+        pasted.current = Boolean(text);
+        setDraft(text);
+        busy.current(Boolean(text));
+        setRecover(false);
+        setProblem(false);
+      } catch {
+        setProblem(true);
+      }
+    }
+    return (
+      <section data-recover-turn="" className="ac-stack">
+        <p lang="fa" dir="rtl">
+          این پیش‌نویس از سؤال نسخهٔ قبلی مانده است. اگر آن را برای سؤال جدید
+          استفاده کنی، پاسخ کمکی محسوب می‌شود. در صورت نیاز پیش از حذف، آن را
+          کپی کن.
+        </p>
+        <p className="ac-quote" dir="auto">
+          {slot.draft.text}
+        </p>
+        <div className="ac-actions">
+          <button type="button" onClick={() => resolveDraft(slot.draft!.text)}>
+            {en ? "Reuse this draft" : "Entwurf übernehmen"}
+          </button>
+          <button type="button" onClick={() => resolveDraft("")}>
+            {en ? "Discard and start fresh" : "Verwerfen und neu beginnen"}
+          </button>
+        </div>
+        {problem ? (
+          <p role="alert" lang="fa" dir="rtl">
+            ذخیره ممکن نشد. متن را کپی کن و صفحه را دوباره باز کن.
+          </p>
+        ) : null}
+      </section>
+    );
+  }
   return (
     <div className="ac-inputs">
       <CoachVoice

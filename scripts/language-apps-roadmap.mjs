@@ -495,6 +495,8 @@ function reviewAreas(data) {
   for (const { id, review: r } of areas) {
     if (
       // Order is localized as a number before it appears in the link list.
+      // A quality goal must never replace a measured result or the original estimate.
+      (r.target !== undefined && (r.target !== 10 || !r.criteria?.trim())) ||
       !Number.isSafeInteger(r.order) ||
       r.order < 1 ||
       !/^[a-z][a-z-]+$/.test(r.anchor) ||
@@ -564,6 +566,7 @@ function reviewMarkdown(data) {
         (p) =>
           `- [${p.done ? "x" : " "}] ${p.fix} (${p.ref}) ${p.done ? p.when + " · " + p.proof : "در انتظار تأیید هر دو برنامه"}`,
       ),
+      ...(a.target ? ["هدف ۱۰ از ۱۰ · " + a.criteria] : []),
       ...a.gaps.map((g) => "- [ ] " + g),
     ]),
   ];
@@ -581,6 +584,7 @@ function privateReview(data) {
      (
        a,
      ) => `<details data-score="${escape(a.score)}"><summary>${escape(a.label)} · <bdi dir="ltr">${escape(a.score)}/10</bdi> · ${faCount(a.results.filter((x) => x.done).length)} تأییدشده · ${faCount(a.gaps.length + a.results.filter((x) => !x.done).length)} باز</summary>
+ ${a.target ? `<p>هدف ۱۰ از ۱۰ · ${escape(a.criteria)}</p>` : ""}
  <p>${escape(a.issue)}</p><p><bdi dir="ltr">${[a.id, ...a.related].map(escape).join(" · ")}</bdi></p>
  <ul>${a.results.map((p) => `<li><input type="checkbox" disabled aria-label="${escape(p.fix)}" ${p.done ? "checked" : ""}> ${escape(p.fix)} <bdi>${escape(p.ref)}</bdi> · ${p.done ? escape(p.when) + " · " + escape(p.proof) : "در انتظار تأیید هر دو برنامه"}</li>`).join("")}
  ${a.gaps.map((g) => `<li><input type="checkbox" disabled aria-label="${escape(g)}"> ${escape(g)}</li>`).join("")}</ul></details>`,
@@ -602,6 +606,7 @@ function publicArea(a, lang) {
  <header><span class="number">${faCount(a.order)}</span><div><h2>${escape(a.label)}</h2><span class="kicker" dir="ltr" lang="${lang}">${escape(a[lang] ?? a.label)}</span></div>
  <span class="priority">${reviewPriority(a.order)}</span></header>
  <p class="issue">${escape(a.issue)}</p>
+ ${a.target ? `<p data-goal="10"><strong>هدف ۱۰ از ۱۰</strong> · ${escape(a.criteria)}</p>` : ""}
  ${marked.length ? `<section class="delivered"><h3>اصلاحات تأییدشده <span>${faCount(marked.length)}</span></h3><ul>${marked.map((p) => entry(p.fix, p)).join("")}</ul></section>` : ""}
  ${remaining ? `<section class="pending"><h3>کارهای باز <span>${faCount(remaining)}</span></h3><ul>${pending.map((p) => entry(p.fix, null, true)).join("")}${a.gaps.map((g) => entry(g)).join("")}</ul></section>` : ""}
  <footer>${link ? `<a href="${link[0]}">${link[1]} <span aria-hidden="true">←</span></a>` : ""}<a href="#overview">فهرست معیارها ↑</a></footer>

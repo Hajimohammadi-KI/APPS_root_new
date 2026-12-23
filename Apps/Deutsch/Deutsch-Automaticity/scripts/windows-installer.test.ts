@@ -271,10 +271,100 @@ describe("Windows installation roadmap", () => {
     expect(setupConfig.accentSoftColor).toBe("#E7F6EF");
   });
 
-  test("launches the app and closes setup after a successful operation", () => {
-    expect(setupSource).toMatch(
-      /if \(Environment\.GetEnvironmentVariable\(Product\.EnvironmentPrefix \+ "_NO_LAUNCH"\) != "1"\)\s*\{\s*Installer\.Launch\(\);\s*if \(selectedOperation == SetupOperation\.Install && openDeepLCheckBox\.IsChecked == true\)\s*BrowserHelpers\.OpenDeepLBrowserExtensionPage\(\);\s*Close\(\);\s*\}/,
+  test("a clean first launch installs without the action picker or a companion ZIP", () => {
+    // An EXE often arrives without the other items in the release directory.
+    expect(
+      buildScript.includes('"/resource:$payloadZip,Application.zip"'),
+    ).toBe(true);
+    expect(
+      buildScript.includes(
+        "'__PAYLOAD_SHA256__' = Get-Sha256Hex -LiteralPath $payloadZip",
+      ),
+    ).toBe(true);
+    expect(
+      setupSource.includes('GetManifestResourceStream("Application.zip")'),
+    ).toBe(true);
+    expect(setupSource.includes("File.OpenRead(payloadFile)")).toBe(false);
+    expect(
+      setupSource.includes("args.Length == 0 && !Product.IsInstalled"),
+    ).toBe(true);
+    expect(setupSource.includes("!Directory.Exists(Product.InstallRoot)")).toBe(
+      true,
     );
+    expect(
+      setupSource.includes("OperationPicker.Show(window, preferredOperation)"),
+    ).toBe(true);
+    expect(setupSource.includes("hash.ComputeHash(stream)")).toBe(true);
+    expect(setupSource.includes("Product.PayloadSha256")).toBe(true);
+    expect(setupSource.includes("دوباره دانلود")).toBe(true);
+  });
+
+  test("installed repair and removal run outside the locked program directory", () => {
+    // The registered quiet command must also take the safe relaunch path.
+    expect(
+      setupSource.includes(
+        "silentUpdate || silentRepair || silentUninstall || performUninstall",
+      ),
+    ).toBe(true);
+    expect(setupSource.includes("TryRelaunchMaintenance(")).toBe(true);
+    expect(setupSource.includes("Guid.TryParseExact")).toBe(true);
+    expect(setupSource.includes("CleanupTemporaryCopy()")).toBe(true);
+    expect(setupSource.includes("MoveFileDelayUntilReboot")).toBe(false);
+  });
+
+  test("a failed directory swap never discards the original backup", () => {
+    // Recursive delete can partially succeed, leaving an unusable source behind.
+    expect(setupSource.includes("TryDeleteDirectory(destination);")).toBe(
+      false,
+    );
+    expect(setupSource.includes("DeleteDirectoryWithRetry(source);")).toBe(
+      false,
+    );
+    expect(
+      setupSource.includes(
+        "MoveDirectoryWithRetry(backup, Product.InstallRoot)",
+      ),
+    ).toBe(true);
+  });
+
+  test("a long user profile must not make the staged archive exceed legacy path limits", () => {
+    // The English desktop bundle reproduced this on a nested isolated user profile.
+    expect(
+      setupSource.includes(
+        'AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling", false)',
+      ),
+    ).toBe(true);
+    expect(
+      setupSource.includes(
+        'AppContext.SetSwitch("Switch.System.IO.BlockLongPaths", false)',
+      ),
+    ).toBe(true);
+    expect(setupSource.includes("PathTooLongException")).toBe(true);
+    expect(setupSource.includes('Product.ProductId + ".installing-"')).toBe(
+      false,
+    );
+  });
+
+  test("keeps the setup clock visible until the first desktop window appears", () => {
+    // A successful process spawn is not proof that the learner can see the app.
+    const action = setupSource.slice(
+      setupSource.indexOf("internal async Task InstallAsync()"),
+      setupSource.indexOf("private async Task UninstallAsync()"),
+    );
+    expect(action.includes('Product.EnvironmentPrefix + "_NO_LAUNCH"')).toBe(
+      true,
+    );
+    const launch = action.indexOf(
+      "await Installer.LaunchAndWaitForWindowAsync()",
+    );
+    expect(launch).toBeGreaterThan(action.indexOf("ReportProgress(98,"));
+    expect(action.indexOf("SetBusy(false)", launch)).toBeGreaterThan(launch);
+    expect(action.indexOf("Close();", launch)).toBeGreaterThan(launch);
+    expect(setupSource.includes("DispatcherTimer")).toBe(true);
+    expect(setupSource.includes("elapsed.Elapsed")).toBe(true);
+    expect(setupSource.includes("process.MainWindowHandle")).toBe(true);
+    expect(setupSource.includes("IsWindowVisible(")).toBe(true);
+    expect(setupSource.includes("TimeoutException")).toBe(true);
   });
 
   test("offers DeepL as an optional official browser helper", () => {

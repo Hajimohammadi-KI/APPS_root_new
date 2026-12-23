@@ -270,6 +270,42 @@ export function independentCoachAttemptIds(
   );
 }
 
+// Use one rolling window for the explanation and the scheduler. A speech transcript
+// is a different observation and must not silently lower writing difficulty.
+function evidence(history: Trial[], today: string) {
+  const start = addDays(today, -13);
+  const recent = history.filter((t) => t.event.day >= start);
+  const written = recent.filter(
+    (t) => t.event.mode === "text" && t.event.durationMs === null,
+  );
+  const retest = written
+    .filter((t) => t.independent && t.familiar && t.event.phase === "review")
+    .at(-1)?.event;
+  return {
+    written: written.length,
+    spoken: recent.filter((t) => t.event.durationMs !== null).length,
+    errors: written.filter((t) => t.event.outcome === "error").length,
+    ease:
+      written.slice(-4).filter((t) => t.event.outcome === "error").length >= 2,
+    latestError: written.at(-1)?.event.outcome === "error",
+    retest,
+  };
+}
+export function priorityEvidence(
+  tasks: readonly CoachTask[],
+  attempts: readonly CoachAttempt[],
+  today: string,
+  skill: string,
+) {
+  return evidence(
+    trials(
+      tasks.filter((t) => t.skill === skill),
+      attempts,
+      today,
+    ),
+    today,
+  );
+}
 function summarize(task: CoachTask, history: Trial[], today: string) {
   const summary: CoachSkill = {
     skill: task.skill,
@@ -287,12 +323,11 @@ function summarize(task: CoachTask, history: Trial[], today: string) {
   const reviews = new Map<string, Review>();
   const days = new Set<string>(),
     domains = new Set<string>();
-  const recentStart = addDays(today, -13);
+
   const lastToday = new Map<string, CoachAttempt["outcome"]>();
   let transferred = false,
     delayed = false,
-    possibleSlip = false,
-    recentErrors = 0;
+    possibleSlip = false;
   for (const {
     event: a,
     task: example,
@@ -306,7 +341,7 @@ function summarize(task: CoachTask, history: Trial[], today: string) {
     recordReview(reviews, a, independent);
     if (a.outcome === "error") {
       summary.errors++;
-      if (a.day >= recentStart) recentErrors++;
+
       possibleSlip =
         summary.stage >= 2 &&
         a.phase !== "transfer" &&
@@ -370,10 +405,14 @@ function summarize(task: CoachTask, history: Trial[], today: string) {
       review.due <= today &&
       (!lastToday.has(id) || lastToday.get(id) === "error"),
   );
-  const last = history.at(-1);
+  const stats = evidence(history, today);
+  const retest = stats.retest;
   const score =
-    recentErrors * 3 + task.impact + (last?.event.outcome === "error" ? 4 : 0);
-  return { summary, history, transfers, dueId: due?.[0], score };
+    stats.errors * 3 +
+    task.impact +
+    (stats.latestError ? 4 : 0) +
+    (retest?.outcome === "error" ? 4 : retest?.outcome === "match" ? -2 : 0);
+  return { summary, history, transfers, dueId: due?.[0], score, stats };
 }
 
 function analyze(
@@ -421,6 +460,7 @@ export function selectCoachTask(
   tasks: readonly CoachTask[],
   attempts: readonly CoachAttempt[],
   today: string,
+  light = false,
 ): CoachDecision {
   if (!tasks.length) throw Error("Empty coach bank");
   const { history, skills } = analyze(tasks, attempts, today);
@@ -450,7 +490,18 @@ export function selectCoachTask(
     ) {
       return { task, phase: "retry", reason: "repair" };
     }
-    const other = alternatives[0];
+    // When the learner asks for a lighter day, reduce sentence length within the same
+    // skill and novelty band. Repeated errors also warrant a smaller step after repair.
+    const recent = skills.find((row) => row.summary.skill === task.skill);
+    const ease = light || recent?.stats.ease;
+    const unseen = alternatives.filter((t) => !visits.has(t.id));
+    const other =
+      ease && unseen.length
+        ? unseen.sort(
+            (a, b) =>
+              a.answer.split(/\s+/u).length - b.answer.split(/\s+/u).length,
+          )[0]
+        : alternatives[0];
     if (other) {
       if (event.outcome === "match" && event.phase !== "transfer") {
         return {

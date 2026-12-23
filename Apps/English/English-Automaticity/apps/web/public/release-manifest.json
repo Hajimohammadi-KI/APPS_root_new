@@ -1,11 +1,10 @@
 {
-  "publishedAt": "2026-12-23T10:01:53.185Z",
-  "version": "27.4.55",
-  "webRelease": "2026.12.23.1",
+  "publishedAt": "2026-12-23T16:20:08.035Z",
+  "version": "27.4.56",
+  "webRelease": "2026.12.23.2",
   "changes": [
-    "View verified changes and open work for both courses.",
-    "Open installation help and personal checks directly from a shared link.",
-    "Try two personal writing prompts before and after a 45-minute lesson.",
-    "Review the same skill on days 7 and 30 with automatic progress tracking."
+    "Resume today’s session directly from the home screen.",
+    "Respond freely, recall your correction and practise in a new situation.",
+    "See timed activities, quality goals and incomplete checks separately."
   ]
 }

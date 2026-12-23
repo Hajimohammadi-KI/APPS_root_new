@@ -615,7 +615,14 @@ export async function deleteCompleteLearnerData(
   const keys: string[] = [];
   for (let i = 0; i < persistence.storage.length; i++) {
     const key = persistence.storage.key(i);
-    if (key && ownsStorageKey(key, language)) keys.push(key);
+    // These optional device-only notes stay out of exports and sync, but erasure
+    // must also remove orphaned notes for attempts no longer in the diary.
+    if (
+      key &&
+      (ownsStorageKey(key, language) ||
+        key.startsWith("coach-transfer:v1:" + language + ":"))
+    )
+      keys.push(key);
   }
   persistence.storage.removeItem("study-pair:secret:v1:" + language);
   for (const key of keys) persistence.storage.removeItem(key);

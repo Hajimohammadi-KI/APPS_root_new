@@ -2,6 +2,7 @@ import { test, expect } from "bun:test";
 import type { CoachTask } from "./coach-bank";
 import { addDays } from "./daily-coach";
 import {
+  priorityEvidence,
   assessCoach,
   coachMemory,
   independentCoachAttemptIds,
@@ -365,5 +366,52 @@ test("W04 unknown questions, contradictory rubrics and absent transfer domains n
     matches: 0,
     errors: 0,
     due: null,
+  });
+});
+
+test("R25 a failed independent retest outranks an isolated slip even on a higher impact skill", () => {
+  const history = [
+    event("5", "match", 0),
+    event("5", "error", 1, "review"),
+    event("1", "error", 1),
+  ];
+  expect(next(history, 2).task.id).toBe("5");
+  expect(
+    next(
+      history.map((a) => (a.phase === "review" ? { ...a, assisted: true } : a)),
+      2,
+    ).task.id,
+  ).toBe("1");
+});
+test("R25 short transfer picks the lighter unseen prompt, never a repeated prompt or a less urgent task", () => {
+  const bank = tasks.map((a) =>
+    a.id === "2"
+      ? { ...a, answer: "Ich gehe heute mit jemandem in das Kino." }
+      : a,
+  );
+  expect(selectCoachTask(bank, [event("1")], date(), true).task.id).toBe("3");
+  expect(
+    selectCoachTask(bank, [event("1", "error")], date(), true).task.id,
+  ).toBe("1");
+  expect(
+    selectCoachTask(bank, [event("3", "match", -1), event("1")], date(), true)
+      .task.id,
+  ).toBe("4");
+});
+
+test("R25 speech drafts and stale retests cannot lower written difficulty or count as failed retests", () => {
+  const mixed = [
+    event("1", "match", -18),
+    event("1", "error", -17, "review"),
+    event("2", "error", -2, "first", { durationMs: 1400, assisted: true }),
+    event("3", "error", -1, "first", { durationMs: 600, assisted: true }),
+    event("4", "match"),
+  ];
+  expect(priorityEvidence(tasks, mixed, start, "V2")).toMatchObject({
+    spoken: 2,
+    errors: 0,
+    written: 1,
+    retest: undefined,
+    ease: false,
   });
 });

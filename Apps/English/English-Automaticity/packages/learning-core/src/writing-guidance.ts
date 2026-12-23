@@ -22,6 +22,33 @@ function notes(support: Support) {
 type Note = ReturnType<typeof notes>;
 
 function english(s: string, n: Note) {
+  // The text alone cannot tell us which person provided the item.
+  // Show both directions without asserting that the author meant one.
+  if (
+    /^(?:I|We|They) borrowed (?:a|the) (?:book|laptop|pen|bike|car|tablet|phone) (?:to|from) (?:my|our|their|a) (?:sister|brother|friend|colleague|classmate|teacher|neighbor|neighbour)[.!]?$/u.test(
+      s,
+    )
+  )
+    return n(
+      "meaning",
+      "borrow something from someone · lend something to someone",
+      "چه کسی وسیله را گرفته است؟ برای قرض گرفتن از borrow … from و برای قرض دادن از lend … to استفاده کن.",
+      "Who received the item? The borrower receives it and the lender gives it temporarily.",
+      "Wer bekommt den Gegenstand? Mit borrow leihst du ihn dir aus, mit lend gibst du ihn weiter.",
+    );
+  // A polite imperative is already valid. Offer a softer option only as style.
+  const fileRequest =
+    /^Please send (me|us) ((?:the|your) (?:file|report|document|link|results))\.?$/u.exec(
+      s,
+    );
+  if (fileRequest)
+    return n(
+      "style",
+      "Could you please send " + fileRequest[1] + " " + fileRequest[2] + "?",
+      "جملهٔ تو درست است. برای لحنی ملایم‌تر می‌توانی درخواست را به شکل پرسش بیان کنی.",
+      "Your request is correct. A question can sound a little softer.",
+      "Deine Bitte ist korrekt. Als Frage kann sie etwas zurückhaltender klingen.",
+    );
   if (
     /^(?:I (?:sit|sat|am sitting|sit down)|(?:She|He) (?:sits|sat|is sitting)|(?:They|We) (?:sat|sit|are sitting)) on (?:the|a) table[.!]?$/u.test(
       s,
@@ -559,6 +586,36 @@ export function usageNote(
     return /\p{Script=Arabic}/u.test(s) ? undefined : english(s, n);
   const fragment = germanFragments(s, n);
   if (fragment || /\p{Script=Arabic}/u.test(s)) return fragment;
+  // Preserve the original dative pronoun. The note illustrates the
+  // difference without turning a valid loan or request into an error.
+  if (
+    /^Ich leihe (?:mir|dir|ihm|ihr) (?:ein Buch|einen Stift|ein Fahrrad|einen Laptop|ein Auto)\.?$/u.test(
+      s,
+    )
+  )
+    return n(
+      "meaning",
+      "Ich leihe mir ein Buch. · Ich leihe dir ein Buch.",
+      "در جملهٔ اول من کتاب را قرض می‌گیرم. در جملهٔ دوم من آن را به تو قرض می‌دهم.",
+      "In the first sentence I borrow a book. In the second I lend you a book.",
+      "Im ersten Satz bekomme ich das Buch. Im zweiten bekommst du es von mir.",
+    );
+  const fileRequest =
+    /^Schicken Sie (mir|uns) bitte (die Datei|den Bericht|das Dokument|den Link|die Ergebnisse)\.?$/u.exec(
+      s,
+    );
+  if (fileRequest)
+    return n(
+      "style",
+      "Könnten Sie " +
+        fileRequest[1] +
+        " bitte " +
+        fileRequest[2] +
+        " schicken?",
+      "درخواستت درست است. برای لحن ملایم‌تر می‌توانی با Könnten Sie پرسش بسازی.",
+      "Your request is correct. Könnten Sie makes it a little softer.",
+      "Deine Bitte ist korrekt. Mit Könnten Sie klingt sie etwas zurückhaltender.",
+    );
 
   if (/\b(?:viel|lange) geschlafen\. Es ist jetzt [\d:]+ Uhr\.?$/u.test(s))
     return n(

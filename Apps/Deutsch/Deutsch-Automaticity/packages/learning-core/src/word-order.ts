@@ -132,8 +132,20 @@ const researchStem =
   "(?:analysier|überprüf|prüf|vergleich|erklär|beschreib|untersuch|präsentier|diskutier|formulier|validier|evaluier|berechn|test)";
 const researchPair =
   "(?:ich " + researchStem + "e|(?:wir|sie|Sie) " + researchStem + "en)";
+// The final particle identifies a separable research verb. Keep it in
+// place and invert only the subject and its already inflected verb.
+const splitResearch =
+  "(?:ich werte|wir werten)(?= (?:sie|die Daten|die Ergebnisse|die Antworten) aus$)|(?:ich reiche|wir reichen)(?= (?:ihn|sie|den Antrag|die Arbeit|den Bericht|die Bewerbung) ein$)";
 const subjectVerb =
-  "(" + subj + " " + finite + "|" + researchPair + ")(?= |,|$)";
+  "(" +
+  subj +
+  " " +
+  finite +
+  "|" +
+  researchPair +
+  "|" +
+  splitResearch +
+  ")(?= |,|$)";
 // Da, damit and seitdem can introduce independent statements. Require a
 // recognizable subject after them before inverting across a comma, since
 // "Damit ist ..." already has a finite verb in second position.
@@ -157,6 +169,18 @@ const moveCopula = (s: string) =>
   s.slice(s.indexOf(" ") + 1) + " " + s.slice(0, s.indexOf(" "));
 const order = (s: string) => new RegExp(s, "du");
 export const germanOrder: Rule[] = [
+  // A fronted adverb or clause can leave the position correct but the
+  // person ending wrong. Only edit explicitly plural, separable frames.
+  [
+    order(
+      "(?:" +
+        dependentStart +
+        "|^(?:Dann|Anschließend|Deshalb|Danach|Zuerst) )((?:reiche|reichst|reicht)(?= wir (?:den Antrag|die Arbeit|den Bericht|die Bewerbung) ein$)|(?:werte|wertest|wertet)(?= wir (?:sie|die Daten|die Ergebnisse|die Antworten) aus$))",
+    ),
+    "DE_PERSON",
+    "Auch nach dem Verb verlangt wir die erste Person Plural.",
+    (s) => (s.startsWith("reich") ? "reichen" : "werten"),
+  ],
   // Keep the remaining sentence, punctuation and any following main
   // clause outside the editable span. Never guess a missing continuation.
   [
@@ -445,7 +469,42 @@ const event =
 const pastMotion =
   "(?:stayed|went|came|left|called|arrived|worked|walked|drove|returned)";
 const normalClause = "(?:" + be + "|" + pastMotion + ") " + person;
+const academicTime =
+  "^(?:Not until|Only when|Only after) (?:the (?:data|results|figures|samples) were (?:available|ready|complete)|the (?:review|analysis|report|experiment) was (?:complete|finished|ready)),? ";
+const academicTail =
+  " (?:the|our|my|their) (?:data|results|model|models|report|paper|findings|application|analysis)$";
 export const englishOrder: Rule[] = [
+  // Invert the main clause only. "Only the results ..." has a focused
+  // subject and is not one of these complete fronted time clauses.
+  [
+    order(
+      academicTime +
+        "((?:we|they|you|I|he|she) (?:could|would))(?= (?:test|submit|publish|check|review|analyse|analyze|share|compare|finish)" +
+        academicTail +
+        ")",
+    ),
+    "academicInversion",
+    "After this fronted time clause, put the modal before the subject of the main clause.",
+    swap,
+    "وقتی این عبارت زمانیِ محدودکننده را اول جمله می‌آوری، فقط در جملهٔ اصلی فعل وجهی را پیش از فاعل بگذار.",
+  ],
+  [
+    order(
+      academicTime +
+        "(?:could|would) (?:we|they|you|I|he|she) (tested|submitted|published|checked|reviewed|analysed|analyzed|shared|compared|finished)(?=" +
+        academicTail +
+        ")",
+    ),
+    "EN_MODAL_BASE",
+    "An inverted modal still takes the base form of the verb.",
+    (s) =>
+      s === "submitted"
+        ? "submit"
+        : s.replace(
+            /(?:ed)$/u,
+            /^(?:analysed|analyzed|shared|compared)$/u.test(s) ? "e" : "",
+          ),
+  ],
   [
     order(
       "^Not until (?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|last week|yesterday|then) " +

@@ -27,6 +27,7 @@ function identity(state: CoachState, day: string) {
   };
 }
 type Draft = ReturnType<typeof identity> & {
+  sequence?: "recall-v1";
   text: string;
   assisted: boolean;
   pasted: boolean;
@@ -67,13 +68,14 @@ export function readCoachDraft(raw: string, language: Language): Draft {
     coachBlocks[d.plan][d.stage]?.[0] === "spontaneous";
   if (
     conversation
-      ? Object.keys(d).length !== 13 ||
+      ? (d.sequence !== undefined && d.sequence !== "recall-v1") ||
+        Object.keys(d).length !== (d.sequence === undefined ? 13 : 14) ||
         typeof d.round !== "number" ||
         !Number.isSafeInteger(d.round) ||
         d.round < 0 ||
         d.round > d.attempts ||
         d.assisted
-      : Object.keys(d).length !== 12
+      : d.sequence !== undefined || Object.keys(d).length !== 12
   )
     throw Error("Invalid coach turn");
   return d as Draft;
@@ -100,6 +102,11 @@ export function coachDraftSlot(
   }
   return {
     draft,
+    // Preserve legacy drafts through backup and sync but require the learner to
+    // decide whether the text belongs to the new three-turn prompt.
+    differentPrompt: Boolean(
+      draft?.text && draft.round !== undefined && !draft.sequence,
+    ),
     write(
       current: CoachState,
       text: string,
@@ -114,6 +121,7 @@ export function coachDraftSlot(
         throw Error("Coach changed");
       const bytes = JSON.stringify({
         ...id,
+        ...(id.round === undefined ? {} : { sequence: "recall-v1" }),
         text,
         pasted,
         assisted,

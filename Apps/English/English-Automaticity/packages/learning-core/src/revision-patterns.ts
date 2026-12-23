@@ -33,9 +33,148 @@ const joinedAdverbs = new Set([
   "Similarly",
   "Ultimately",
 ]);
+// These bounded phrases keep a verb repair inside an indirect question
+// and prevent the same rewrite in a direct question or imperative.
+const eventQuestion =
+  "^(?:(?:Could|Can) you tell (?:me|us)|Do you know|I wonder|(?:I|We) do(?: not|n['’]t) know) when ";
+const eventNoun =
+  "the (?:lecture|seminar|conference|class|exam|workshop|course|meeting|interview)";
+const componentSubject =
+  "^(?:The|This|Our|My) (?:report|course|book|thesis|paper|program|programme|model|dataset)";
+const componentCount =
+  "(?:two|three|four|five|six|seven|eight|nine|ten|several)";
+const componentNoun =
+  "(?:section|chapter|part|module|element|component|stage|unit|step|table)";
 const en: Rule[] = [
   ...englishTransfer,
   ...englishSentences,
+  // A reporting phrase is essential here. A direct "When does ...?"
+  // takes exactly the order that needs changing inside this question.
+  [
+    new RegExp(
+      eventQuestion +
+        "((?:does|did|will) " +
+        eventNoun +
+        " (?:begin|start|end|finish))$",
+      "du",
+    ),
+    "embeddedEvent",
+    "Inside this indirect question, put the event before its verb and keep the original tense.",
+    (s) => {
+      const [auxiliary, ...tail] = s.split(" ");
+      const verb = tail.pop()!;
+      const ending =
+        auxiliary === "will"
+          ? "will " + verb
+          : auxiliary === "did"
+            ? verb === "begin"
+              ? "began"
+              : verb + "ed"
+            : verb + (verb === "finish" ? "es" : "s");
+      return [...tail, ending].join(" ");
+    },
+    "در این پرسش غیرمستقیم، رویداد را پیش از فعل بیاور. زمان فعل را حفظ کن.",
+  ],
+  [
+    new RegExp(eventQuestion + eventNoun + " (begin|start|end|finish)$", "du"),
+    "eventPresent",
+    "The event is singular. Add the third-person ending in the simple present.",
+    (s) => s + (s === "finish" ? "es" : "s"),
+    "رویداد مفرد است. در زمان حال ساده، فعل پایانهٔ سوم‌شخص مفرد می‌گیرد.",
+  ],
+  [
+    new RegExp(
+      eventQuestion + eventNoun + " will (begins|starts|ends|finishes)$",
+      "du",
+    ),
+    "EN_MODAL_BASE",
+    "Use the base form after will.",
+    (s) => s.replace(/(?:es|s)$/u, ""),
+    "پس از will شکل پایهٔ فعل می‌آید.",
+  ],
+  [
+    new RegExp(
+      componentSubject +
+        " consists (from)(?= " +
+        componentCount +
+        " " +
+        componentNoun +
+        "s$)",
+      "du",
+    ),
+    "constituents",
+    "Use consist of to list the parts of a whole.",
+    () => "of",
+    "برای نام بردن از اجزای یک مجموعه، پس از consist حرف اضافهٔ of می‌آید.",
+  ],
+  [
+    new RegExp(
+      componentSubject +
+        " (consist)(?= of " +
+        componentCount +
+        " " +
+        componentNoun +
+        "s$)",
+      "du",
+    ),
+    "componentPresent",
+    "With this singular subject use consists.",
+    () => "consists",
+    "فاعل جمله مفرد است و فعل consist پسوند s می‌گیرد.",
+  ],
+  [
+    new RegExp(
+      componentSubject +
+        " consists of " +
+        componentCount +
+        " (" +
+        componentNoun +
+        ")$",
+      "du",
+    ),
+    "componentCount",
+    "These countable nouns need a plural after numbers greater than one.",
+    (s) => s + "s",
+    "در شمارش بیش از یک مورد، این اسم قابل شمارش را به شکل جمع بنویس.",
+  ],
+  // Keep the determiner and the count noun together in these corrections.
+  [
+    /^Each of (?:the|these|our) (?:models|algorithms|methods|systems|tools|applications|networks) (?:produces|requires|uses|needs|includes|contains|generates|returns) a (results|predictions|parameters|steps|values|scores)$/du,
+    "aSingular",
+    "After a, use a singular countable noun.",
+    (s) => s.slice(0, -1),
+    "پس از a اسم قابل شمارش مفرد می‌آید.",
+  ],
+  [
+    /^Each (of)(?= (?:models|algorithms|methods|systems|tools|applications|networks) (?:produces|requires|uses|needs|includes|contains|generates|returns) (?:a result|a prediction|different results|different inputs|training|data|more data|less memory|more memory|a parameter|multiple steps)$)/du,
+    "eachOfGroup",
+    "Use each of the with this group, or each followed by a singular noun.",
+    () => "of the",
+    "برای اشاره به اعضای گروه، each of the با اسم جمع می‌آید. راه دیگر each با اسم مفرد است.",
+  ],
+  [
+    /^(?:I|We|He|She|They|You) (lended)(?= (?:a|the) (?:book|laptop|pen|bike|car|tablet|phone) to (?:my|our|their|his|her|your|a) (?:sister|brother|friend|colleague|classmate|teacher|neighbor|neighbour)$)/du,
+    "irregularLoan",
+    "The past tense of lend is lent.",
+    () => "lent",
+    "شکل گذشتهٔ بی‌قاعدهٔ lend، فعل lent است.",
+  ],
+  [
+    /^Each of (?:the|these|our) (?:models|algorithms|methods|systems|tools|applications|networks) (produce|require|use|need|include|contain|generate|return)(?= (?:a result|a prediction|different results|different inputs|training|data|more data|less memory|more memory|a parameter|multiple steps)$)/du,
+    "eachOf",
+    "Each is the singular subject. The plural noun after of does not determine the verb ending.",
+    (s) => s + "s",
+    "هستهٔ فاعل each مفرد است. در زمان حال ساده، فعل با each هماهنگ می‌شود، حتی اگر اسم پس از of جمع باشد.",
+  ],
+  // Limit capitalization to city names in explicit location phrases.
+  // Words like may and nice have ordinary lowercase readings.
+  [
+    /^(?:(?:I|We|They|You) (?:live|study|work|studied|lived|worked)|(?:He|She) (?:lives|studies|works)) in (bamberg|munich|hamburg|frankfurt|paris|heidelberg|nuremberg|cologne|dresden|leipzig)$/du,
+    "cityName",
+    "Capitalize the city name after in.",
+    (s) => s[0]!.toUpperCase() + s.slice(1),
+    "در این جمله نام شهر با حرف بزرگ شروع می‌شود.",
+  ],
   [
     /^(?:(?:I|You|We|They) (?=have )|(?:She|He) (?=has ))((?:have|has) (?:seen|met|visited|called|eaten|bought|taken|finished|watched|read|written))(?= (?:him|her|you|us|them|it|breakfast|lunch|dinner|a (?:book|letter|ticket)|the (?:report|film|book|train|bus|doctor|museum|movie)|my (?:friend|sister|mother|father|brother|homework)) (?:yesterday(?: morning| afternoon| evening)?|last (?:night|week|month|year))$)/du,
     "finishedPast",
@@ -245,6 +384,57 @@ function conversationCase(prefix: string, suffix: string): Rule {
   ];
 }
 const de: Rule[] = [
+  // Require the final particle of teilnehmen. Without teil, an can
+  // express motion toward a place and an accusative may be appropriate.
+  [
+    /^(?:Ich nehme|Wir nehmen|Du nimmst|Er nimmt|Sie nimmt|Sie nehmen) an (eine[nm]?)(?= (?:Konferenz|Tagung|Prüfung|Sitzung|Besprechung|Veranstaltung|Schulung|Studie) teil$)/du,
+    "eventDative",
+    "Bei der Teilnahme an einer Veranstaltung steht nach an der Dativ.",
+    () => "einer",
+    "برای شرکت در یک رویداد، teilnehmen با an و داتیو می‌آید. حرف تعریف را با جنس اسم هماهنگ کن.",
+  ],
+  [
+    /^(?:Ich nehme|Wir nehmen|Du nimmst|Er nimmt|Sie nimmt|Sie nehmen) an (eine[nr]?)(?= (?:Kurs|Deutschkurs|Workshop|Wettbewerb|Kongress|Test|Vortrag) teil$)/du,
+    "eventDative",
+    "Bei der Teilnahme an einer Veranstaltung steht nach an der Dativ.",
+    () => "einem",
+    "برای شرکت در یک رویداد، teilnehmen با an و داتیو می‌آید. حرف تعریف را با جنس اسم هماهنگ کن.",
+  ],
+  // A complete, already inflected determiner tells us which ending
+  // the adjective needs. Leave bare adjectives and plurals alone.
+  [
+    /^(?:Ich arbeite|Wir arbeiten|Er arbeitet|Sie arbeitet|Sie arbeiten) mit (?:einem (?=[a-zäöüß]+ (?:Datensatz|Modell|Programm|System|Verfahren|Algorithmus|Netzwerk|Ansatz)$)|einer (?=[a-zäöüß]+ (?:Methode|Tabelle|Datenbank|Datei|Hypothese|Version|Anwendung)$))((?:klein|groß|neu|alt|einfach|komplex|bekannt|unbekannt|öffentlich|aktuell|modern|bewährt)(?:es|er|em|e)?)(?= )/du,
+    "dativeAdjective",
+    "Nach mit einem oder mit einer endet das Adjektiv hier auf -en.",
+    (s) => s.replace(/(?:es|er|em|e)$/u, "") + "en",
+    "بعد از mit einem یا mit einer، صفتِ پیش از این اسم در حالت داتیو به en ختم می‌شود.",
+  ],
+  [
+    /^Ich (weiß)(?= (?:(?:meine|die|diese) (?:Kollegin|Professorin|Lehrerin|Nachbarin|Betreuerin)|(?:den|meinen|diesen) (?:Professor|Lehrer|Nachbarn|Kollegen|Betreuer)|ihn|dich) seit (?:zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn) (?:Jahren|Monaten|Wochen)$)/du,
+    "acquaintance",
+    "Für die Bekanntschaft mit einer Person verwendest du kennen.",
+    () => "kenne",
+    "در این جمله از آشنایی با یک شخص حرف می‌زنی. برای چنین آشنایی‌ای kennen به کار می‌رود.",
+  ],
+  [
+    /^Ich (kennen|kennst|kennt)(?= (?:den|meinen|diesen) (?:Professor|Lehrer|Nachbarn|Kollegen|Betreuer) seit (?:zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn) (?:Jahren|Monaten|Wochen)$)/du,
+    "DE_ICH_FORM",
+    "Mit ich steht kenne in der ersten Person Singular.",
+    () => "kenne",
+  ],
+  [
+    /^Wir (studiert|studiere|studierst)(?= in (?:Bamberg|München|Hamburg|Frankfurt|Paris|Heidelberg|Nürnberg|Köln|Dresden|Leipzig|Berlin)$)/du,
+    "DE_PERSON",
+    "Mit wir steht studieren in der ersten Person Plural.",
+    () => "studieren",
+  ],
+  [
+    /^(?:(?:Ich (?:wohne|lebe|arbeite|studiere)|Wir (?:wohnen|leben|arbeiten|studieren)) in|(?:Ich komme|Wir kommen) aus|(?:Ich fahre|Wir fahren) nach) (bamberg|münchen|hamburg|frankfurt|paris|heidelberg|nürnberg|köln|dresden|leipzig|berlin)$/du,
+    "cityName",
+    "Schreibe den Ortsnamen groß.",
+    (s) => s[0]!.toUpperCase() + s.slice(1),
+    "در این جمله نام شهر با حرف بزرگ شروع می‌شود.",
+  ],
   [
     /^(?:Ich freue mich|Wir freuen uns|Sie freut sich|Er freut sich) (auf)(?= (?:dich|euch|Sie|ihn|sie) (?:wieder )?zu (?:sehen|treffen|besuchen)$)/du,
     "anticipateClause",

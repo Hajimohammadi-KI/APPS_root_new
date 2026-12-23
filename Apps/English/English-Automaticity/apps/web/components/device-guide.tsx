@@ -1,5 +1,6 @@
 "use client";
 
+import { DeviceCheck } from "./device-check";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Copy, MonitorSmartphone } from "lucide-react";
 import {
@@ -37,7 +38,7 @@ const instructions = {
     windows: [
       "Open this page in Edge or Chrome.",
       "Use the install icon in the address bar if available and confirm. If it is missing, bookmark the page and keep practising in the browser.",
-      "For the separate Windows installer, extract the entire ZIP first. Keep the setup EXE beside its matching .payload.zip file.",
+      "For the new standalone Windows installer, open the setup EXE. For older ZIP packages, extract all files and keep the matching .payload.zip alongside the EXE.",
     ],
     other: ["Choose your device above or continue in this browser."],
     title: "Install or open on another device",
@@ -77,7 +78,7 @@ const instructions = {
     windows: [
       "Diese Seite in Edge oder Chrome öffnen.",
       "Falls angeboten, auf das Installationssymbol in der Adressleiste klicken und bestätigen. Sonst die Seite als Lesezeichen speichern und im Browser üben.",
-      "Für das separate Windows-Programm zuerst das ganze ZIP entpacken. Die Setup-EXE und die passende .payload.zip müssen im selben Ordner bleiben.",
+      "Für das neue eigenständige Windows-Programm die Setup-EXE öffnen. Bei älteren Paketen zuerst das ganze ZIP entpacken. Die Setup-EXE und die passende .payload.zip müssen im selben Ordner bleiben.",
     ],
     other: ["Oben ein Gerät wählen oder im Browser weiterlernen."],
     title: "Installieren oder auf einem anderen Gerät öffnen",
@@ -118,7 +119,7 @@ const helpFa: Record<InstallPlatform, string> = {
   iphone: appleHint,
   mac: "در مک با سونوما ۱۴ یا جدیدتر، نشانی را در سافاری باز کن و از منوی فایل «افزودن به داک» را بزن.",
   windows:
-    "در اج یا کروم از آیکون نصب استفاده کن. اگر نبود، صفحه را نشانک بگذار. اگر بستهٔ ویندوز را داری، همهٔ فایل‌ها را استخراج کن و فایل نصب را کنار بستهٔ همراهش نگه دار.",
+    "در اج یا کروم از آیکون نصب استفاده کن. اگر نبود، صفحه را نشانک بگذار. در نسخهٔ مستقل جدید فقط فایل نصب را باز کن. اگر بستهٔ فشردهٔ قبلی ویندوز را داری، همهٔ فایل‌ها را استخراج کن و فایل نصب را کنار بستهٔ همراهش نگه دار.",
   android:
     "در کروم از منوی سه‌نقطه «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را بزن.",
   other: "برای دیدن مراحل نصب، دستگاهت را انتخاب کن.",
@@ -307,6 +308,11 @@ export function DeviceGuide({
           <ChevronDown aria-hidden="true" />
         </summary>
         {guide}
+        <DeviceCheck
+          language={language}
+          device={device}
+          installed={installed}
+        />
       </details>
       <a
         className="device-roadmap"

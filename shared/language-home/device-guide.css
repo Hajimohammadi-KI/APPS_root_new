@@ -216,3 +216,47 @@
 html body #backup {
   scroll-margin-top: 7rem;
 }
+
+/* Let long Persian instructions wrap on split-screen iPads without shrinking the picker. */
+.device-check {
+  border-block-start: 1px solid #d5e5e3;
+  padding: 12px 18px;
+  font-size: 1rem;
+  line-height: 1.9;
+}
+.device-check label,
+.device-check summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: 48px;
+  padding: 0.55rem 0;
+}
+.device-check label {
+  border-block-start: 1px solid #d5e5e3;
+}
+.device-check select,
+.device-check button {
+  font: inherit;
+  min-height: 46px;
+  max-width: 100%;
+  border: 1px solid #397772;
+  border-radius: 10px;
+  padding: 0.25rem 0.7rem;
+  background: white;
+  color: #174e4b;
+}
+.device-check button:enabled {
+  color: white;
+  background: #005e53;
+  cursor: pointer;
+}
+.device-check button:disabled {
+  opacity: 0.65;
+}
+.device-check :focus-visible {
+  outline: 3px solid #006969;
+  outline-offset: 3px;
+}

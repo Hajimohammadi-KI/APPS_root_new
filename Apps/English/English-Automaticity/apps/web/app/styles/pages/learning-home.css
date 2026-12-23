@@ -884,3 +884,20 @@ html[data-low-stimulation="true"] .lh-city {
     max-width: none;
   }
 }
+
+/* Keep the secondary routes easy to reopen with keyboard or touch. */
+.lh-more > summary {
+  cursor: pointer;
+  min-height: 48px;
+  line-height: 1.55;
+  padding-block: 12px;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+.lh-more > p {
+  margin-bottom: 1rem;
+}
+.lh-more > summary:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}

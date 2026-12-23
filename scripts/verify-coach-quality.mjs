@@ -94,7 +94,12 @@ async function exercise(type, base, language) {
       de ? "was ich machen sollte" : "what I should do",
     );
     await suggestion.locator("button").click();
-    await expect(coach.locator("[data-free-review] > .ac-quote")).toBeHidden();
+    // The response and its rule are separate quotations. Neither may leak during recall.
+    const prompts = coach.locator("[data-free-review] > .ac-quote");
+    await expect(prompts).toHaveCount(2);
+    await expect(
+      coach.locator("[data-free-review] > .ac-quote:visible"),
+    ).toHaveCount(0);
     await suggestion
       .locator("textarea")
       .fill(

@@ -15,16 +15,17 @@ import {
   hint,
   timed,
   train,
+  priorityEvidence,
   coachMemory,
   type CoachState,
   type CoachResponse,
   type CoachDecision,
 } from "@automaticity/learning-core/automaticity";
 import { CoachSession } from "./coach-session";
-import { CoachConversation } from "./coach-conversation";
+import { CoachTransfer, TransferTrend } from "./coach-transfer";
 import { CoachVoice } from "./coach-voice";
 import { CoachProgress } from "./coach-progress";
-import { CoachAnalysis, WritingAdvice, type Feedback } from "./coach-analysis";
+import { CoachAnalysis, type Feedback } from "./coach-analysis";
 import { PersonalCheck } from "./personal-check";
 import "./adaptive-coach.css";
 
@@ -151,6 +152,13 @@ function Exercise({
         }
   )[task.domain];
   const open = ready || !timer || assisted;
+  // A transcript can be checked as text but must never increase the count of unaided written responses.
+  const { written, errors, spoken, retest } = priorityEvidence(
+    coachBank,
+    state.training?.attempts ?? [],
+    day,
+    task.skill,
+  );
   return (
     <>
       <div className="dc-row">
@@ -214,6 +222,32 @@ function Exercise({
         <p dir="rtl" lang="fa">
           {prompts[reason]}
         </p>
+        <details data-why-task="" lang="fa" dir="rtl">
+          <summary>چرا این تمرین؟</summary>
+          <p>
+            هدف فعلی · <bdi>{task.title}</bdi> · اثر بر مکالمه در طراحی تمرین{" "}
+            {task.impact} از ۳
+          </p>
+          <p>
+            در ۱۴ روز اخیر، خطای قطعی در {written} پاسخ نوشتاری این مهارت ·{" "}
+            {errors} | نمونهٔ صوتی ثبت‌شده · {spoken} (بدون نمرهٔ تلفظ)
+          </p>
+          <p>
+            آخرین مرور مستقل در این ۱۴ روز ·{" "}
+            {retest
+              ? retest.outcome === "error"
+                ? "نیاز به تمرین"
+                : "مطابق الگو"
+              : "هنوز ارزیابی نشده"}
+          </p>
+          <p>
+            {short
+              ? "برنامهٔ کوتاه فقط روی یک مهارت متمرکز است. برای انتقال، در صورت امکان جملهٔ کوتاه‌تری انتخاب می‌شود."
+              : canChooseCoachDay(state, day)
+                ? "اگر خسته‌ای، امروز ۱۰ دقیقه را انتخاب کن. برنامهٔ روزهای بعد تغییر نمی‌کند."
+                : "پس از تکرار خطا، در صورت امکان موقعیت ساده‌تری پیشنهاد می‌شود."}
+          </p>
+        </details>
       </div>
       {timer && !started && !assisted ? (
         <div className="ac-actions">
@@ -522,6 +556,16 @@ export function AdaptiveCoach({ state, day, save }: Props) {
       tabIndex={-1}
       data-adaptive-coach=""
       data-quiet={quiet}
+      // Time only the visible kind of work; a report or check is not independent production.
+      data-effort-screen={
+        question || session.report
+          ? "other"
+          : feedback ||
+              decision.phase === "retry" ||
+              state.training?.help?.day === day
+            ? "feedback"
+            : "production"
+      }
       data-task={decision.task.id}
       data-phase={decision.phase}
       aria-label={en ? "Daily exercise" : "Tagesübung"}
@@ -568,44 +612,15 @@ export function AdaptiveCoach({ state, day, save }: Props) {
       {/* A quiz is the sole question until both responses are saved. Keep the existing clock and stage boundaries. */}
       {question || session.report ? null : session.activity ===
         "spontaneous" ? (
-        feedback ? (
-          <div className="ac-stack" data-free-review="">
-            <h2>{en ? "Reflect on your answer" : "Kurz zurückblicken"}</h2>
-            {feedback.response.mode === "text" ? (
-              <p className="ac-quote">{feedback.response.text}</p>
-            ) : null}
-            <WritingAdvice feedback={feedback} />
-            <p lang="fa" dir="rtl">
-              این نوبت نمره ندارد. به جمله‌ای فکر کن که هنگام گفتنش مکث داشتی.
-              همان الگو را در پاسخ بعدی به کار ببر.
-            </p>
-            <button
-              type="button"
-              className="dc-main"
-              data-next=""
-              onClick={proceed}
-            >
-              {en ? "Continue the conversation" : "Gespräch fortsetzen"}
-            </button>
-          </div>
-        ) : (
-          <CoachConversation
-            task={decision.task}
-            round={session.attempts.length}
-            // Alternate clarification and scenario prompts if the same cue keeps recurring.
-            cue={
-              session.attempts.at(-2)?.cue === session.attempts.at(-1)?.cue
-                ? undefined
-                : session.attempts.at(-1)?.cue
-            }
-            source={{
-              state,
-              slot: () => coachDraftSlot(localStorage, state, day),
-            }}
-            onBusy={setBlocked}
-            onAnswer={submit}
-          />
-        )
+        <CoachTransfer
+          state={state}
+          day={day}
+          task={decision.task}
+          feedback={feedback}
+          onNext={proceed}
+          onBusy={setBlocked}
+          onAnswer={submit}
+        />
       ) : feedback ? (
         <CoachAnalysis
           feedback={feedback}
@@ -631,6 +646,7 @@ export function AdaptiveCoach({ state, day, save }: Props) {
         </p>
       ) : null}
       {historyBelow ? checks : null}
+      {session.report && !question ? <TransferTrend state={state} /> : null}
       {!question ? (
         <CoachProgress
           key={state.training?.attempts.length ?? 0}

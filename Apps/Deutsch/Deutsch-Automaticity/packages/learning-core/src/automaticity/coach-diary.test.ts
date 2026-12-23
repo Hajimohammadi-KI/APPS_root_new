@@ -1,5 +1,7 @@
 import { test, expect } from "bun:test";
 import {
+  coachEffort,
+  trackCoachTime,
   coachKey,
   createCoach,
   chooseCoachDay,
@@ -399,4 +401,27 @@ test("W04 after a clean morning the feedback step tests transfer before a new sk
   });
   take(true);
   expect(() => finishCoachStage(s, day, 3)).not.toThrow();
+});
+
+test("R14 same-day concurrent timing sources are not summed or misattributed", async () => {
+  for (const lang of ["en", "de"] as const) {
+    const start = { ...seed, language: lang };
+    const key = coachKey(lang);
+    const rows = (s: typeof start) => new Map([[key, JSON.stringify(s)]]);
+    const base = await hashes(rows(start));
+    const a = trackCoachTime(start, day, 0, 9, [7, 2, 0]);
+    const b = trackCoachTime(start, day, 0, 9, [5, 1, 3]);
+    const c = trackCoachTime(start, day, 0, 11, [6, 2, 3]);
+    for (const [left, right, splits] of [
+      [a, b, [5, 1, 0]],
+      [b, a, [5, 1, 0]],
+      [a, c, [6, 2, 3]],
+      [c, a, [6, 2, 3]],
+    ] as const) {
+      const result = await planChanges(rows(left), rows(right), base, lang);
+      expect(result.conflicts).toEqual([]);
+      const merged = loadCoach({ getItem: () => result.rows.get(key)! }, lang)!;
+      expect(coachEffort(merged, day).seconds).toEqual([...splits]);
+    }
+  }
 });

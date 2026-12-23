@@ -518,6 +518,12 @@ const orderDe = "Im indirekten Fragesatz steht das finite Verb am Ende.";
 const reporting = String.raw`(?:wissen|weiß|weisst|weißt|wusste|wussten|wissen möchte|fragt sich|frage mich|fragen uns|fragte sich|fragte mich|fragten sich|fragt|frage|fragte|fragen|fragten|erklären|sagen|sag mir|sagt mir|bleibt|offen|davon ab)(?: nicht)?, `;
 const embedded =
   reporting + "(?:wo|wann|woher|wohin|wie|warum|weshalb|ob|inwiefern) ";
+// Share the object and infinitive constraint for both kinds of misplaced
+// modal. Only the finite verb moves in an otherwise complete embedded clause.
+const modalAcademicTail =
+  " (?:" +
+  academicObject +
+  ") (?:erklären|analysieren|beschreiben|überprüfen|beantworten|vergleichen|lösen|formulieren|präsentieren|verwenden|auswerten|veröffentlichen|abgeben|einreichen|speichern|hochladen)";
 const actor = String.raw`(?:ich|wir|er|sie|es|du|ihr|Sie|(?:die|der|das) [A-ZÄÖÜ][a-zäöüß]+)`;
 const indirectVerb = String.raw`(?:kann|will|soll|darf|muss|mag|möchte|können|wollen|sollen|dürfen|müssen|möchten|kannst|musst|darfst|willst|hat|hast|habe|haben|hatte|hatten|ist|bin|bist|sind|war|waren|wird|werden|könnte|würde|würden)`;
 // Only move an entire finite verb. Prefixes and multi-verb clusters need
@@ -805,9 +811,21 @@ export const germanTransfer: Rule[] = [
       reporting +
         "(?:wie|wann|wo|warum|weshalb|ob) ((?:" +
         invertedModal +
-        ") (?:" +
-        academicObject +
-        ") (?:erklären|analysieren|beschreiben|überprüfen|beantworten|vergleichen|lösen|formulieren|präsentieren|verwenden))$",
+        ")" +
+        modalAcademicTail +
+        ")$",
+      "du",
+    ),
+    "indirectDe",
+    orderDe,
+    finalVerb,
+  ],
+  [
+    new RegExp(
+      embedded +
+        "(?:ich (?=(?:muss|kann|darf|soll) )|wir (?=(?:müssen|können|dürfen|sollen) ))((?:muss|kann|darf|soll|müssen|können|dürfen|sollen)" +
+        modalAcademicTail +
+        ")$",
       "du",
     ),
     "indirectDe",

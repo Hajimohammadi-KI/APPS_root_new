@@ -476,3 +476,37 @@ test("W04 pin the selected duration at timer start before the first elapsed seco
     "guided45",
   );
 });
+
+test("W04 counts visible timed activities separately and keeps older unclassified timer data honest", () => {
+  const base = createCoach("en", day, {
+    ...prefs,
+    minutes: 45,
+    starter: false,
+  });
+  const old = coach.trackCoachTime(base, day, 0, 10);
+  expect(coach.coachEffort(old, day)).toEqual({
+    seconds: [0, 0, 0],
+    unclassified: 10,
+    measured: 0,
+  });
+  const timed = coach.trackCoachTime(old, day, 0, 10, [7, 2, 1]);
+  expect(coach.coachEffort(timed, day)).toEqual({
+    seconds: [7, 2, 1],
+    unclassified: 10,
+    measured: 10,
+  });
+  expect(
+    coach.coachEffort(
+      coach.trackCoachTime(timed, day, 0, 281, [281, 0, 0]),
+      day,
+    ),
+  ).toEqual({ seconds: [287, 2, 1], unclassified: 10, measured: 290 });
+  expect(() => coach.trackCoachTime(old, day, 0, 1, [3, 0, 0])).toThrow();
+  expect(() => coach.trackCoachTime(old, day, 0, 1, [-1, 1, 1])).toThrow();
+  const store = memory();
+  saveCoach(store, null, timed);
+  expect(loadCoach(store, "en")).toEqual(timed);
+  const forged = structuredClone(timed);
+  forged.days[day]!.effort![0] = [23, 0, 0];
+  expect(() => saveCoach(store, timed, forged)).toThrow();
+});

@@ -5,6 +5,8 @@ const targets = [
   "Apps/Deutsch/Deutsch-Automaticity/apps/web/src",
 ];
 const files = {
+  // Bundle the same voluntary device check in both courses.
+  "device-check.tsx": "components/device-check.tsx",
   "device-platform.ts": "components/device-platform.ts",
   "placement.tsx": "components/placement.tsx",
   "placement.css": "components/placement.css",
@@ -17,6 +19,9 @@ const files = {
   "coach-session.tsx": "components/coach-session.tsx",
   "coach-session.css": "components/coach-session.css",
   "coach-conversation.tsx": "components/coach-conversation.tsx",
+  // Keep the blind retry, transfer prompts and recording summaries identical on both deployments.
+  "coach-transfer.tsx": "components/coach-transfer.tsx",
+  "coach-transfer-model.ts": "components/coach-transfer-model.ts",
   // Deliver identical personal test controls and accessible layouts to both languages.
   "personal-check.tsx": "components/personal-check.tsx",
   "personal-check.css": "components/personal-check.css",

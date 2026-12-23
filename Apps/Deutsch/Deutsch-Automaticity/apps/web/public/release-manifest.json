@@ -1,11 +1,10 @@
 {
-  "publishedAt": "2026-12-23T10:01:53.185Z",
-  "version": "20.9.53",
-  "webRelease": "2026.12.23.1",
+  "publishedAt": "2026-12-23T16:20:08.035Z",
+  "version": "20.9.54",
+  "webRelease": "2026.12.23.2",
   "changes": [
-    "Geprüfte Änderungen und offene Aufgaben beider Kurse ansehen.",
-    "Installationshilfe und persönliche Tests direkt per Link öffnen.",
-    "Zwei kurze Schreibaufgaben vor und nach dem 45-Minuten-Training.",
-    "Dieselbe Fähigkeit nach 7 und 30 Tagen prüfen und den Fortschritt automatisch festhalten."
+    "Eine angefangene Einheit direkt auf der Startseite fortsetzen.",
+    "Frei antworten, aus dem Gedächtnis wiederholen und in einer neuen Situation üben.",
+    "Zeitanteile, Lernziele und noch offene Prüfungen getrennt sehen."
   ]
 }

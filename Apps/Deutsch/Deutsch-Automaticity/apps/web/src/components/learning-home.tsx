@@ -5,6 +5,10 @@ import { QuickPlacement } from "./placement";
 import { LearningSupport } from "./learning-support";
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  loadCoach,
+  coachDraftSlot,
+  coachDay,
+  practiceDay,
   readSupportLanguage,
   type SupportLanguage,
 } from "@automaticity/learning-core/automaticity";
@@ -257,6 +261,44 @@ export function LearningHome({
       for (const name of events) window.removeEventListener(name, sync);
     };
   }, [language]);
+
+  // A configured coach is today's default only when no paused exercise, draft or due repair takes precedence.
+  const [coach, setCoach] = useState<"start" | "resume" | null>(null);
+  useEffect(() => {
+    function refresh() {
+      try {
+        const profile = loadCoach(localStorage, language);
+        const day = practiceDay(new Date().toISOString());
+        if (
+          !profile ||
+          profile.started > day ||
+          coachDay(profile, day).complete
+        ) {
+          setCoach(null);
+          return;
+        }
+        const ongoing =
+          profile.days[day] ||
+          profile.training?.attempts.some((a) => a.day === day) ||
+          profile.personal?.cycles[day] ||
+          coachDraftSlot(localStorage, profile, day).draft?.text;
+        setCoach(ongoing ? "resume" : "start");
+      } catch {
+        // Leave the normal practice route usable when the coach cannot be read.
+        setCoach(null);
+      }
+    }
+    refresh();
+    const events = [
+      "pageshow",
+      "focus",
+      "storage",
+      "automaticity:progress-restored",
+    ];
+    events.forEach((name) => window.addEventListener(name, refresh));
+    return () =>
+      events.forEach((name) => window.removeEventListener(name, refresh));
+  }, [language]);
   const guide = guidance[support];
   const direction = support === "fa" ? "rtl" : "ltr";
   const usable = daily !== null && daily.percentage !== null;
@@ -286,6 +328,24 @@ export function LearningHome({
         : "start";
   const resuming = priority === "start" && nextStep?.source === "draft";
   const starting = firstVisit && priority === "start" && !resuming;
+  const toCoach =
+    (coach === "start" || coach === "resume") &&
+    priority === "start" &&
+    !resuming &&
+    !nextStep?.optionalDraftHref;
+  const coachTitle = language === "en" ? "Daily coach" : "Tagescoach";
+  const coachAction =
+    support === "fa"
+      ? coach === "resume"
+        ? "ادامهٔ تمرین امروز"
+        : "شروع تمرین امروز"
+      : support === "de"
+        ? coach === "resume"
+          ? "Heute weiterüben"
+          : "Heute starten"
+        : coach === "resume"
+          ? "Resume today’s session"
+          : "Start today’s session";
   const reason = {
     paused: guide.pause,
     repair: guide.repairNote,
@@ -357,7 +417,6 @@ export function LearningHome({
         </a>
       </header>
 
-      <QuickPlacement language={language} />
       <section className="lh-hero" aria-labelledby="lh-next-title">
         <div className="lh-city" aria-hidden="true" />
         <div className="lh-hero-copy">
@@ -366,7 +425,9 @@ export function LearningHome({
             {t.next}
           </p>
           <h2 id="lh-next-title">
-            {priority === "start" && nextStep ? (
+            {toCoach ? (
+              coachTitle
+            ) : priority === "start" && nextStep ? (
               <span data-learning-path-focus>{nextStep.unit.title}</span>
             ) : (
               t[priority]
@@ -378,16 +439,23 @@ export function LearningHome({
             </p>
           ) : null}
           <p className="lh-description" lang={support} dir={direction}>
-            {reason}
+            {toCoach
+              ? support === "fa"
+                ? "برنامهٔ امروز با تنظیمات خودت آماده است."
+                : support === "de"
+                  ? "Dein persönlicher Tagesplan ist bereit."
+                  : "Your plan for today is ready."
+              : reason}
           </p>
           <a
             className="lh-primary"
             data-learning-path-primary
-            href={mainHref}
+            data-resume-coach={toCoach ? coach : undefined}
+            href={toCoach ? "/coach" : mainHref}
             lang={support}
             dir={direction}
           >
-            {action}
+            {toCoach ? coachAction : action}
             <ArrowRight aria-hidden="true" />
           </a>
           {nextStep?.optionalDraftHref ? (
@@ -417,16 +485,25 @@ export function LearningHome({
         </div>
       </section>
 
-      <a className="lh-coach-link" href="/coach">
-        <CalendarDays aria-hidden="true" />
-        <span>
-          <strong>{language === "en" ? "Daily coach" : "Tagescoach"}</strong>
-          {language === "en"
-            ? "Start or resume your session · 45 min or a short 10 min"
-            : "Einheit starten oder fortsetzen · 45 Min. oder kurz in 10 Min."}
-        </span>
-        <ChevronRight aria-hidden="true" />
-      </a>
+      <QuickPlacement language={language} />
+      {toCoach ? (
+        <a className="lh-coach-link" href={mainHref}>
+          <BookOpen aria-hidden="true" />
+          <span>{nextStep?.unit.title ?? t.grammar}</span>
+          <ChevronRight aria-hidden="true" />
+        </a>
+      ) : (
+        <a className="lh-coach-link" href="/coach">
+          <CalendarDays aria-hidden="true" />
+          <span>
+            <strong>{language === "en" ? "Daily coach" : "Tagescoach"}</strong>
+            {language === "en"
+              ? "Start or resume your session · 45 min or a short 10 min"
+              : "Einheit starten oder fortsetzen · 45 Min. oder kurz in 10 Min."}
+          </span>
+          <ChevronRight aria-hidden="true" />
+        </a>
+      )}
       <ProgressSync language={language} />
       <DeviceGuide language={language} support={support} surface="home" />
       <LearningSupport language={language} />
@@ -600,24 +677,25 @@ export function LearningHome({
           </details>
         </section>
         <section className="lh-explore" aria-labelledby="lh-explore-title">
-          <div className="lh-section-heading">
-            <h2 id="lh-explore-title">{t.explore}</h2>
+          {/* Keep optional routes one tap away without competing with the main action. */}
+          <details className="lh-more">
+            <summary id="lh-explore-title">{t.explore}</summary>
             <p>{t.exploreNote}</p>
-          </div>
-          <div className="lh-course-list">
-            {courses.map(({ title, description, href, icon: Icon }) => (
-              <a key={title} href={href}>
-                <span className="lh-course-icon">
-                  <Icon aria-hidden="true" />
-                </span>
-                <span>
-                  <strong>{title}</strong>
-                  <span>{description}</span>
-                </span>
-                <ArrowRight aria-hidden="true" />
-              </a>
-            ))}
-          </div>
+            <div className="lh-course-list">
+              {courses.map(({ title, description, href, icon: Icon }) => (
+                <a key={title} href={href}>
+                  <span className="lh-course-icon">
+                    <Icon aria-hidden="true" />
+                  </span>
+                  <span>
+                    <strong>{title}</strong>
+                    <span>{description}</span>
+                  </span>
+                  <ArrowRight aria-hidden="true" />
+                </a>
+              ))}
+            </div>
+          </details>
         </section>
       </div>
 

@@ -440,9 +440,27 @@ function mergeCoach(
     }
     // Both timers can contain the same earlier seconds. Never double count them.
     const elapsed = l.elapsed ?? r.elapsed;
+    // Attribute each stage to the same timer as its high-water mark. If the clocks tie
+    // but disagree on activity, preserve only their common evidence, never add them.
+    const effort =
+      (l.effort || r.effort) &&
+      elapsed?.map((_, i): [number, number, number] => {
+        const a = l.elapsed?.[i] ?? 0,
+          b = r.elapsed?.[i] ?? 0;
+        const x = l.effort?.[i],
+          y = r.effort?.[i];
+        if (a !== b) return (a > b ? x : y) ?? [0, 0, 0];
+        if (!x || !y) return x ?? y ?? [0, 0, 0];
+        return [
+          Math.min(x[0], y[0]),
+          Math.min(x[1], y[1]),
+          Math.min(x[2], y[2]),
+        ];
+      });
     result.days[day] = elapsed
       ? {
           ...later,
+          ...(effort ? { effort } : {}),
           elapsed: elapsed.map((_, i) =>
             Math.max(l.elapsed?.[i] ?? 0, r.elapsed?.[i] ?? 0),
           ),

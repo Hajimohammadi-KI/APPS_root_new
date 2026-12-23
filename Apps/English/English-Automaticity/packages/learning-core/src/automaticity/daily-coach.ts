@@ -118,7 +118,16 @@ type RecallCard = {
   due: string | null;
 };
 type Snapshot = { day: string; ratings: number[]; sample: string };
+// Each stage partitions observed timer seconds by answer, feedback, and rule screen.
+// Older diaries deliberately have no partition, so we never infer time from planned minutes.
+export type EffortSeconds = [number, number, number];
+const validEffort = (value: unknown, limit: number): value is EffortSeconds =>
+  Array.isArray(value) &&
+  value.length === 3 &&
+  value.every((n) => Number.isSafeInteger(n) && n >= 0) &&
+  value[0] + value[1] + value[2] <= limit;
 type Entry = {
+  effort?: EffortSeconds[];
   plan: CoachPlan;
   done: number[];
   resumePlan?: CoachPlan;
@@ -218,6 +227,14 @@ function validEntry(
       typeof resumePlan !== "string" ||
       resumePlan === "regular10" ||
       !Object.hasOwn(coachBlocks, resumePlan))
+  )
+    return false;
+  if (
+    v.effort !== undefined &&
+    (!Array.isArray(elapsed) ||
+      !Array.isArray(v.effort) ||
+      v.effort.length !== blocks.length ||
+      !v.effort.every((part, i) => validEffort(part, elapsed[i])))
   )
     return false;
   if (elapsed === undefined && boundaries === undefined)
@@ -578,15 +595,47 @@ export function trackCoachTime(
   day: string,
   index: number,
   secondsToAdd: number,
+  part?: EffortSeconds,
 ): CoachState {
   if (!Number.isSafeInteger(secondsToAdd) || secondsToAdd <= 0)
     throw Error("Invalid coach time");
   const { block, entry } = currentStage(state, day, index);
+  if (part) {
+    if (!validEffort(part, secondsToAdd)) throw Error("Invalid coach activity");
+    const effort: EffortSeconds[] =
+      entry.effort?.slice() ?? entry.elapsed.map(() => [0, 0, 0]);
+    const old = effort[index]!;
+    const left = block[1] * 60 - entry.elapsed[index]!;
+    // A crossing tick can overrun the cap. Classify only the seconds we can attribute safely.
+    if (secondsToAdd <= left || part.some((n) => n === secondsToAdd)) {
+      effort[index] = [
+        old[0] + Math.min(left, part[0]),
+        old[1] + Math.min(left, part[1]),
+        old[2] + Math.min(left, part[2]),
+      ];
+    }
+    entry.effort = effort;
+  }
   entry.elapsed[index] = Math.min(
     block[1] * 60,
     entry.elapsed[index]! + secondsToAdd,
   );
   return setDay(state, day, entry);
+}
+
+export function coachEffort(state: CoachState, day: string) {
+  const seconds: EffortSeconds = [0, 0, 0];
+  for (const row of state.days[day]?.effort ?? []) {
+    seconds[0] += row[0];
+    seconds[1] += row[1];
+    seconds[2] += row[2];
+  }
+  const measured = sumSeconds(seconds);
+  return {
+    seconds,
+    measured,
+    unclassified: sumSeconds(state.days[day]?.elapsed ?? []) - measured,
+  };
 }
 export function finishCoachStage(
   state: CoachState,

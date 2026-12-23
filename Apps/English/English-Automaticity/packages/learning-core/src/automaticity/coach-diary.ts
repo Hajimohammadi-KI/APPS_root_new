@@ -100,6 +100,8 @@ export function currentQuestion(
     prioritizePlacementBand(pool, s.placementSkill, attempts, s.practiceBand),
     attempts,
     day,
+    // The short-day decision applies only today and does not change level or preferences.
+    session.plan.plan === "regular10",
   );
   if (!session.guided || session.report) return usual;
   if (session.activity === "spontaneous") {

@@ -7,6 +7,8 @@ import {
   guidedSession,
   finishCoachStage,
   trackCoachTime,
+  coachEffort,
+  type EffortSeconds,
   type CoachState,
   type Language,
 } from "@automaticity/learning-core/automaticity";
@@ -105,6 +107,42 @@ export function CoachSession({
   const [running, setRunning] = useState(false);
   const [pending, setPending] = useState(0);
   const since = useRef<number | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  const observed = useRef<EffortSeconds>([0, 0, 0]);
+  const sampled = useRef(0);
+  const effort = coachEffort(state, day);
+  // Sample whole seconds on the visible screen. A delayed or suspended tab cannot
+  // retroactively turn a long stall into a measured answer or study interval.
+  function sample(elapsed: number) {
+    if (elapsed <= sampled.current) return;
+    const frame = panel.current?.closest<HTMLElement>("[data-effort-screen]");
+    const mode = frame?.dataset.effortScreen;
+    if (
+      elapsed - sampled.current === 1 &&
+      mode &&
+      mode !== "other" &&
+      !(
+        frame?.querySelector("[data-clock-start]") &&
+        !frame.querySelector("#ac-question")
+      ) &&
+      !frame?.querySelector("[data-recover-turn]") &&
+      !document.hidden
+    ) {
+      const rule = frame?.querySelector("[data-analysis][open]");
+      const reviewing =
+        mode === "feedback" || frame?.querySelector('[data-turn="retry"]');
+      const bucket = rule ? 2 : reviewing ? 1 : 0;
+      observed.current[bucket]++;
+    }
+    sampled.current = elapsed;
+  }
+  function consume(elapsed: number) {
+    sample(elapsed);
+    const part = observed.current;
+    observed.current = [0, 0, 0];
+    sampled.current = 0;
+    return part;
+  }
   const activeSeconds = seconds[index] ?? 0;
   const remaining = Math.max(0, length - activeSeconds - pending);
   const latest = useRef({ state, save, onClock });
@@ -125,6 +163,7 @@ export function CoachSession({
       const elapsed = delta();
       const { state: stored, save: commit, onClock: notify } = latest.current;
       const recorded = guidedSession(stored, day).progress.seconds[index] ?? 0;
+      sample(elapsed);
       const timedOut = recorded + elapsed >= length;
       if (!stop && !timedOut && elapsed < 5) {
         setPending(elapsed);
@@ -132,7 +171,9 @@ export function CoachSession({
       }
       let ok = true;
       if (elapsed > 0) {
-        ok = commit(() => trackCoachTime(stored, day, index, elapsed));
+        ok = commit(() =>
+          trackCoachTime(stored, day, index, elapsed, consume(elapsed)),
+        );
         if (since.current !== null) since.current += elapsed * 1000;
       }
       setPending(0);
@@ -160,7 +201,10 @@ export function CoachSession({
   function toggle() {
     if (running) {
       const elapsed = delta();
-      if (elapsed > 0) save(() => trackCoachTime(state, day, index, elapsed));
+      if (elapsed > 0)
+        save(() =>
+          trackCoachTime(state, day, index, elapsed, consume(elapsed)),
+        );
       since.current = null;
       setPending(0);
       setRunning(false);
@@ -183,7 +227,9 @@ export function CoachSession({
     const elapsed = delta();
     const ok = save(() => {
       const tracked =
-        elapsed > 0 ? trackCoachTime(state, day, index, elapsed) : state;
+        elapsed > 0
+          ? trackCoachTime(state, day, index, elapsed, consume(elapsed))
+          : state;
       return finishCoachStage(tracked, day, index);
     });
     since.current = null;
@@ -196,6 +242,7 @@ export function CoachSession({
   const step = stageCopy(activity ?? "retrieve");
   return (
     <section
+      ref={panel}
       className="session-head"
       data-guided={plan.complete ? "complete" : activity}
       data-coach-plan={plan.plan}
@@ -275,11 +322,15 @@ export function CoachSession({
               disabled={!canAdvance}
               onClick={advance}
             >
-              {next
-                ? (en ? "Next · " : "Weiter · ") + stageCopy(next)[en ? 0 : 1]
-                : en
-                  ? "Finish session"
-                  : "Einheit abschließen"}
+              {activity === "spontaneous" && attempts.length % 3 !== 0
+                ? en
+                  ? "Leave this sequence unfinished"
+                  : "Folge unvollständig beenden"
+                : next
+                  ? (en ? "Next · " : "Weiter · ") + stageCopy(next)[en ? 0 : 1]
+                  : en
+                    ? "Finish session"
+                    : "Einheit abschließen"}
               <ArrowRight aria-hidden="true" />
             </button>
           </div>
@@ -305,6 +356,38 @@ export function CoachSession({
           </small>
         </>
       )}
+      <details data-effort="" lang="fa" dir="rtl">
+        <summary>زمان واقعی تمرین امروز</summary>
+        <p>
+          با شروع زمان‌سنج، مدت نمایش هر بخش ثبت می‌شود. این زمان نشان نمی‌دهد
+          که تمام مدت صحبت کرده‌ای. هدف پیشنهادی برای تولید، بازخورد و قواعد
+          به‌ترتیب ۷۰، ۲۰ و ۱۰ درصد است.
+        </p>
+        {effort.measured ? (
+          <ul>
+            {["تولید مستقل", "بازخورد و تکرار", "قاعده و تحلیل"].map(
+              (label, i) => (
+                <li key={label}>
+                  {label} · <bdi dir="ltr">{clock(effort.seconds[i] ?? 0)}</bdi>{" "}
+                  ·{" "}
+                  {Math.round(
+                    ((effort.seconds[i] ?? 0) * 100) / effort.measured,
+                  )}
+                  ٪
+                </li>
+              ),
+            )}
+          </ul>
+        ) : (
+          <p>هنوز زمانی برای این سه بخش ثبت نشده است.</p>
+        )}
+        {effort.unclassified ? (
+          <p>
+            زمان گزارش، آزمون یا نامشخص، خارج از درصدها ·{" "}
+            <bdi>{clock(effort.unclassified)}</bdi>
+          </p>
+        ) : null}
+      </details>
     </section>
   );
 }

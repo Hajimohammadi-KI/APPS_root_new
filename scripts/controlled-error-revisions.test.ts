@@ -16,6 +16,7 @@ import {
   type PracticeTask,
 } from "../shared/learning-core/src/automaticity/curriculum";
 import { applyControlledErrorRevisions } from "./lib/controlled-error-revisions";
+import { beforeAcceptedAlternatives } from "./lib/historical-grammar-fixture";
 
 test("both Grammar Labs carry the same definite errors and never accept an unknown response", () => {
   for (const spec of CONTROLLED_ERROR_FORMS) {
@@ -64,9 +65,23 @@ for (const language of ["en", "de"] as const) {
     language === "en"
       ? "English/English-Automaticity"
       : "Deutsch/Deutsch-Automaticity";
-  const pack = (await Bun.file(
+  const shipped = (await Bun.file(
     `Apps/${app}/apps/web/public/learning-core/curriculum-${language}.json`,
   ).json()) as CurriculumPack;
+  test(`${language}: never reactivate a superseded error task in a later pack`, () => {
+    expect(() => applyControlledErrorRevisions(shipped)).toThrow(
+      "Changed controlled-error replacement",
+    );
+    const changed = structuredClone(shipped);
+    const successor = changed.units
+      .flatMap((unit) => unit.tasks)
+      .find((task) => task.id.includes(".reported-202611153."))!;
+    successor.acceptedAnswers.push("Unreviewed alternative");
+    expect(() => beforeAcceptedAlternatives(changed)).toThrow(
+      "Historical grammar replay",
+    );
+  });
+  const pack = beforeAcceptedAlternatives(shipped);
   const specs = CONTROLLED_ERROR_FORMS.filter(
     (row) => row.language === language,
   );

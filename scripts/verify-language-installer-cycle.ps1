@@ -23,7 +23,10 @@ param(
 
   # Use the ordinary desktop launch path when redirected Windows stream handles
   # interfere with Electron startup. The HTTP and payload checks are identical.
-  [switch]$DirectStartup
+  [switch]$DirectStartup,
+
+  # Opt in only on a Windows desktop session with UI Automation available.
+  [switch]$MeasureFirstWindow
 )
 
 Set-StrictMode -Version Latest
@@ -45,6 +48,40 @@ function Invoke-SetupAction {
   if ($process.ExitCode -ne 0) {
     throw "Installer action '$Action' exited with code $($process.ExitCode)."
   }
+}
+
+function Invoke-InstalledMaintenance {
+  param([ValidateSet('repair','uninstall')][string]$Action)
+  # Older EXEs require the external companion ZIP. New maintenance must work
+  # from the exact installed path referenced in the Windows uninstall entry.
+  if ($setupArchive.source -ne 'embedded') {
+    Invoke-SetupAction -Action $Action
+    return
+  }
+  $manager = Join-Path $installRoot ([string]$sourceConfiguration.setupFile)
+  if ((Get-FileHash -LiteralPath $manager -Algorithm SHA256).Hash -ne $report.setupSha256) {
+    throw 'The installed maintenance executable differs from the verified setup.'
+  }
+  $scratch = Join-Path $evidenceRoot "temporary & $Action"
+  [IO.Directory]::CreateDirectory($scratch) | Out-Null
+  # A second GUID-shaped file must survive cleanup of the maintenance child.
+  $decoy = Join-Path $scratch ($sourceConfiguration.productId + '-Setup-' + [Guid]::NewGuid().ToString('N') + '.exe')
+  [IO.File]::WriteAllText($decoy, 'synthetic marker')
+  $oldTmp = $env:TMP
+  $oldTemp = $env:TEMP
+  try {
+    $env:TMP = $scratch
+    $env:TEMP = $scratch
+    Invoke-SetupAction -Action $Action -Executable $manager
+  } finally {
+    $env:TMP = $oldTmp
+    $env:TEMP = $oldTemp
+  }
+  if ([IO.File]::ReadAllText($decoy) -ne 'synthetic marker' -or
+      @(Get-ChildItem -LiteralPath $scratch -Filter '*.exe' -File).Count -ne 1) {
+    throw "Installed $Action did not clean up exactly the intended temporary file."
+  }
+  $report.installedMaintenance += $Action
 }
 
 function Wait-ForHttpContracts {
@@ -149,6 +186,58 @@ function Stop-IsolatedProductProcesses {
   }
 }
 
+function Measure-FirstWindowStartup {
+  # Exercise the actual no-argument WPF launch in the same disposable profile.
+  # Observe visible UI through accessibility properties, never the learner's data.
+  if (Test-Path -LiteralPath $installRoot) { throw 'First launch requires an empty installation path.' }
+  Add-Type -AssemblyName UIAutomationClient
+  Add-Type -AssemblyName UIAutomationTypes
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  $firstTick = $null
+  $lastTick = $null
+  $waitingTick = $null
+  $windowSeen = $false
+  $setup = $null
+  $prefix = [string]$profile.Prefix
+  $main = Join-Path $installRoot ([string]$profile.MainExecutable)
+  $selector = [Windows.Automation.PropertyCondition]::new(
+    [Windows.Automation.AutomationElement]::AutomationIdProperty, 'ProgressText')
+  try {
+    [Environment]::SetEnvironmentVariable(($prefix + '_NO_LAUNCH'), $null, 'Process')
+    $setup = Start-Process -FilePath $script:ResolvedSetupPath -WindowStyle Hidden -PassThru
+    do {
+      Start-Sleep -Milliseconds 250
+      $setup.Refresh()
+      if (-not $setup.HasExited -and $setup.MainWindowHandle -ne [IntPtr]::Zero) {
+        try {
+          $shell = [Windows.Automation.AutomationElement]::FromHandle($setup.MainWindowHandle)
+          $label = $shell.FindFirst([Windows.Automation.TreeScope]::Descendants, $selector)
+          if ($null -ne $label -and -not $label.Current.IsOffscreen) {
+            $line = $label.Current.Name
+            if ($line -match '^(\d{2}:\d{2}:\d{2})') {
+              if ($null -eq $firstTick) { $firstTick = $Matches[1] }
+              $lastTick = $Matches[1]
+              if ($line -match 'Opening the first window|Erstes Fenster') { $waitingTick = $lastTick }
+            }
+          }
+        } catch [Windows.Automation.ElementNotAvailableException] {
+          # The setup closes when the application window becomes visible.
+        }
+      }
+      $windowSeen = @(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($main)) -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -eq $main -and $_.MainWindowHandle -ne [IntPtr]::Zero }).Count -gt 0
+    } until ($setup.HasExited -or $clock.Elapsed.TotalSeconds -gt $StartupTimeoutSeconds + 90)
+    if (-not $setup.HasExited -or $setup.ExitCode -ne 0) { throw 'The first-run setup did not close successfully.' }
+    if (-not $windowSeen) { throw 'No application window was visible after setup.' }
+    if ($firstTick -eq $lastTick -or !$waitingTick) { throw 'The visible setup clock did not advance through desktop startup.' }
+    return @{ firstTick=$firstTick; lastTick=$lastTick; openingWindow=$waitingTick; elapsedMs=$clock.ElapsedMilliseconds; windowSeen=$windowSeen }
+  } finally {
+    [Environment]::SetEnvironmentVariable(($prefix + '_NO_LAUNCH'), '1', 'Process')
+    if ($null -ne $setup -and -not $setup.HasExited) { $setup.Kill() }
+    Stop-IsolatedProductProcesses -InstallRoot $installRoot
+  }
+}
+
 $profiles = @{
   English = @{
     Prefix = 'ENGLISH_GRAMMAR'
@@ -185,10 +274,30 @@ $script:ResolvedSetupPath = [IO.Path]::GetFullPath($SetupPath)
 if (-not (Test-Path -LiteralPath $script:ResolvedSetupPath -PathType Leaf)) {
   throw "Setup executable not found: $script:ResolvedSetupPath"
 }
-$payloadPath = [IO.Path]::ChangeExtension($script:ResolvedSetupPath, '.payload.zip')
-if (-not (Test-Path -LiteralPath $payloadPath -PathType Leaf)) {
-  throw "Companion payload not found: $payloadPath"
+function Get-SetupArchive {
+  param([Parameter(Mandatory = $true)][string]$Path)
+  # Test the archive actually consumed by the EXE, including when a legacy
+  # update channel also publishes a ZIP next to the self-contained setup.
+  $sidecar = [IO.Path]::ChangeExtension($Path, '.payload.zip')
+  $hasSidecar = Test-Path -LiteralPath $sidecar -PathType Leaf
+  $assembly = if ($PSVersionTable.PSEdition -eq 'Desktop') {
+    [Reflection.Assembly]::ReflectionOnlyLoadFrom($Path)
+  } else {
+    [Reflection.Assembly]::LoadFile($Path)
+  }
+  $stream = $assembly.GetManifestResourceStream('Application.zip')
+  if ($stream) {
+    try { $hash = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash }
+    finally { $stream.Dispose() }
+    if ($hasSidecar -and (Get-FileHash -LiteralPath $sidecar -Algorithm SHA256).Hash -ne $hash) {
+      throw "Update payload differs from the embedded archive: $sidecar"
+    }
+    return @{ hash = $hash; source = 'embedded'; oneFile = (-not $hasSidecar) }
+  }
+  if (-not $hasSidecar) { throw "Legacy setup has no companion payload: $sidecar" }
+  return @{ hash = (Get-FileHash -LiteralPath $sidecar -Algorithm SHA256).Hash; source = 'sidecar'; oneFile = $false }
 }
+$setupArchive = Get-SetupArchive -Path $script:ResolvedSetupPath
 
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 $sourceConfiguration = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $workspaceRoot $profile.Configuration) | ConvertFrom-Json
@@ -225,10 +334,8 @@ foreach ($endpoint in @([Uri]$profile.WebUrl, [Uri]$profile.ApiUrl)) {
 $resolvedPreviousSetup = $null
 if (-not [string]::IsNullOrWhiteSpace($PreviousSetupPath)) {
   $resolvedPreviousSetup = [IO.Path]::GetFullPath($PreviousSetupPath)
-  if (-not (Test-Path -LiteralPath $resolvedPreviousSetup -PathType Leaf) -or
-      -not (Test-Path -LiteralPath ([IO.Path]::ChangeExtension($resolvedPreviousSetup, '.payload.zip')) -PathType Leaf)) {
-    throw 'Previous setup and its companion payload must both exist.'
-  }
+  if (-not (Test-Path -LiteralPath $resolvedPreviousSetup -PathType Leaf)) { throw 'Previous setup is missing.' }
+  $null = Get-SetupArchive -Path $resolvedPreviousSetup
 }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $evidenceRoot = Join-Path $workspaceRoot "artifacts\installer-cycle\$Product-$stamp-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
@@ -258,7 +365,11 @@ $report = [ordered]@{
   upgrade = 'not-run'
   setupPath = $script:ResolvedSetupPath
   setupSha256 = (Get-FileHash -LiteralPath $script:ResolvedSetupPath -Algorithm SHA256).Hash
-  payloadSha256 = (Get-FileHash -LiteralPath $payloadPath -Algorithm SHA256).Hash
+  payloadSha256 = $setupArchive.hash
+  payloadSource = $setupArchive.source
+  standaloneWithoutSidecar = $setupArchive.oneFile
+  firstWindow = 'not-run'
+  installedMaintenance = @()
   signature = (Get-AuthenticodeSignature -FilePath $script:ResolvedSetupPath).Status.ToString()
   evidenceRoot = $evidenceRoot
   install = 'not-run'
@@ -296,6 +407,12 @@ try {
     $report.upgrade = 'verified'
     Invoke-SetupAction -Action 'uninstall'
     if (Test-Path -LiteralPath $installRoot) { throw 'Upgrade test left the isolated installation root behind.' }
+  }
+  if ($MeasureFirstWindow) {
+    if (-not $setupArchive.oneFile) { throw 'Copy the EXE alone into a clean folder to measure first launch.' }
+    $report.firstWindow = Measure-FirstWindowStartup
+    Invoke-SetupAction -Action 'uninstall'
+    if (Test-Path -LiteralPath $installRoot) { throw 'First launch left an isolated installation behind.' }
   }
   Invoke-SetupAction -Action 'install'
   $mainExecutable = Join-Path $installRoot ([string]$profile.MainExecutable)
@@ -410,7 +527,7 @@ try {
     [IO.File]::WriteAllText($repairPath, 'corrupted-for-repair-check', [Text.UTF8Encoding]::new($false))
   }
   [IO.File]::WriteAllText($versionPath, 'corrupted-for-repair-check', [Text.UTF8Encoding]::new($false))
-  Invoke-SetupAction -Action 'repair'
+  Invoke-InstalledMaintenance -Action 'repair'
   if ((Get-Content -Raw -LiteralPath $versionPath).Trim() -ne $releaseVersion) {
     throw 'Repair did not restore the version marker.'
   }
@@ -422,7 +539,7 @@ try {
   $report.repairedPayloadFiles = @($repairHashes.Keys | Sort-Object)
   $report.repair = 'verified'
 
-  Invoke-SetupAction -Action 'uninstall'
+  Invoke-InstalledMaintenance -Action 'uninstall'
   if (Test-Path -LiteralPath $installRoot) {
     throw 'Uninstall left the isolated installation root behind.'
   }

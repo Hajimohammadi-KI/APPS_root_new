@@ -124,3 +124,14 @@ test("an older backup keeps round selections even when it contains other newer k
     ),
   ).toEqual([round]);
 });
+
+test("erasure removes orphaned speech annotations for this language only, never exporting them", async () => {
+  const storage = memoryStorage([
+    ["coach-transfer:v1:en:old", "{}"],
+    ["coach-transfer:v1:de:stay", "{}"],
+  ]);
+  const { factory } = fakeIndexedDB();
+  expect(ownsStorageKey("coach-transfer:v1:en:old", "en")).toBeFalse();
+  await deleteCompleteLearnerData({ storage, indexedDB: factory }, "en");
+  expect(storage.keys()).toEqual(["coach-transfer:v1:de:stay"]);
+});

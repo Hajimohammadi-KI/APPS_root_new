@@ -49,7 +49,12 @@ if ((language === "en" || language === "de") && prompt) {
       "writing",
       source,
     );
-    const brief = !/[\u0600-\u06ff]/u.test(text) && cue.length <= 72;
+    // A generic paraphrase repeats the prompt. Leave it inside the disclosure so the
+    // collapsed summary is a short, recognizable control on small screens.
+    const brief =
+      !cue.startsWith("با توجه به موقعیت سؤال،") &&
+      !/[\u0600-\u06ff]/u.test(text) &&
+      cue.length <= 72;
     heading.textContent = brief ? cue : "راهنمای پاسخ";
     heading.style.cssText =
       "cursor:pointer;font-weight:700;min-height:44px;align-content:center";

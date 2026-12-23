@@ -2,12 +2,23 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { extname, resolve } from "node:path";
 const root = resolve(import.meta.dirname, "..");
 const require = createRequire(
   resolve(root, "Apps/English/English-Automaticity/package.json"),
 );
 const { chromium, expect } = require("@playwright/test");
+// The worker validates the MIME type of each cached asset. Serve the
+// shipped public files with the same types that the two sites return.
+const contentTypes = new Map([
+  [".js", "text/javascript"],
+  [".css", "text/css"],
+  [".json", "application/json"],
+  [".webmanifest", "application/manifest+json"],
+  [".svg", "image/svg+xml"],
+  [".png", "image/png"],
+  [".html", "text/html"],
+]);
 const output = resolve(
   root,
   `artifacts/practice-offline/${new Date().toISOString().replace(/[:.]/g, "-")}`,
@@ -28,24 +39,10 @@ try {
         : "Apps/Deutsch/Deutsch-Automaticity";
     const server = createServer(async (req, res) => {
       const path = new URL(req.url, "http://localhost").pathname;
-      const mapped =
-        path === "/sw.js"
-          ? `${app}/apps/web/public/sw.js`
-          : path.startsWith("/learning-core/")
-            ? `${app}/apps/web/public${path}`
-            : path === "/practice"
-              ? `shared/learning-core/browser/practice-${language}.html`
-              : null;
       try {
         res.setHeader(
           "Content-Type",
-          path.endsWith(".js")
-            ? "text/javascript"
-            : path.endsWith(".json")
-              ? "application/json"
-              : path.endsWith(".css")
-                ? "text/css"
-                : "text/html",
+          contentTypes.get(extname(path)) ?? "text/html",
         );
         if (path === "/coach") {
           res.end(
@@ -63,11 +60,30 @@ try {
           res.end("#coach { color: rgb(1, 2, 3) }");
           return;
         }
-        res.end(
-          mapped
-            ? await readFile(resolve(root, mapped))
-            : "<!doctype html><html><body>Unrelated offline fixture</body></html>",
-        );
+        // These Next.js routes have no file in public. Each entry page must
+        // reference a real script before the worker can finish its install.
+        if (path === "/manifest.webmanifest") {
+          res.end(JSON.stringify({ name: "Offline practice", start_url: "/" }));
+        } else if (path === "/_next/static/chunks/shell.js") {
+          res.end("document.documentElement.dataset.ready = 'true';");
+        } else if (path === "/practice") {
+          res.end(
+            await readFile(
+              resolve(
+                root,
+                `shared/learning-core/browser/practice-${language}.html`,
+              ),
+            ),
+          );
+        } else if (!extname(path)) {
+          res.end(
+            '<!doctype html><main>Practice fixture</main><script src="/_next/static/chunks/shell.js"></script>',
+          );
+        } else {
+          res.end(
+            await readFile(resolve(root, app, "apps/web/public", "." + path)),
+          );
+        }
       } catch {
         res.statusCode = 404;
         res.end();
@@ -86,10 +102,11 @@ try {
       await page
         .locator("#practice-response")
         .fill("Synthetic offline task draft");
-      await page.evaluate(async () => {
-        await navigator.serviceWorker.ready;
-      });
-      await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+      // An incomplete install can leave serviceWorker.ready pending forever.
+      // Bound the wait and proceed only after the actual page is controlled.
+      await page.waitForFunction(
+        () => navigator.serviceWorker.controller?.state === "activated",
+      );
       await page.waitForFunction(
         async (language) =>
           !!(await caches.match(`/learning-core/curriculum-${language}.json`)),

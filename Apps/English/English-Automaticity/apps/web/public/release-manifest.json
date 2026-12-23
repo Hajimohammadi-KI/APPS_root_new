@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-23T22:00:45.269Z",
-  "version": "27.4.62",
-  "webRelease": "2026.12.23.8",
+  "publishedAt": "2026-12-23T22:23:35.906Z",
+  "version": "27.4.63",
+  "webRelease": "2026.12.23.9",
   "changes": [
+    "Check the verb with research terms such as knowledge graph and language models.",
     "Check how the subject, verb and object fit together.",
     "Practise with examples from study, research, work and daily life.",
     "Guard against changes of speaker or negation in supported sentences."

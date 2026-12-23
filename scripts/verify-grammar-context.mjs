@@ -13,6 +13,11 @@ const samples = [
       "My supervisor can review the thesis.",
     ],
     ["The model detect the conflict.", "The model detects the conflict."],
+    [
+      "The knowledge graph show the conflict.",
+      "The knowledge graph shows the conflict.",
+    ],
+    ["The knowledge graphs show the conflict.", null],
     ["My supervisor read the thesis.", null],
     ["I was interested for a whole week, but then I lost interest.", null],
     ["I was interested for a couple of long summer days.", null],
@@ -58,6 +63,11 @@ const samples = [
       "Ich kann den Algorithmus erklären.",
     ],
     ["Das Modell erkennen den Konflikt.", "Das Modell erkennt den Konflikt."],
+    [
+      "Das Sprachmodell finden den Fehler.",
+      "Das Sprachmodell findet den Fehler.",
+    ],
+    ["Die Entitäten erkennt das Sprachmodell.", null],
     ["Die Ergebnisse erklärt der Professor.", null],
     ["Wir müssen die Daten evaluieren.", null],
     ["Dann kann er sagen, wer den Fehler sucht.", null],
@@ -155,7 +165,7 @@ for (const [type, device] of [
             else await expect(proposed).toHaveCount(0);
             if (
               correction &&
-              /^(?:My supervisor|The model|Das Modell|Ich kann der)/u.test(
+              /^(?:My supervisor|The model|The knowledge graph|Das Modell|Das Sprachmodell|Ich kann der)/u.test(
                 draft,
               )
             ) {

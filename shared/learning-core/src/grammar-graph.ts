@@ -289,7 +289,8 @@ function extract(unit: Unit, lang: Lang): GrammarClause | undefined {
     objectFirstReading =
       possibleFrontedObject &&
       germanArticle(article, gender, "nom") === article &&
-      (form !== article || required !== head ||
+      (form !== article ||
+        required !== head ||
         !persons.includes(gender === "p" ? 3 : 2)) &&
       (modal ?? predicate).forms[gender === "p" ? 3 : 2] ===
         folded(finite.surface);

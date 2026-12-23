@@ -75,15 +75,26 @@ async function exercise(browser, base, de, voice, scenario) {
     await write(answer1);
     const question = coach.locator("[data-conversation]");
     await expect(question).toHaveAttribute("data-turn", "first");
-    if (scenario === "graph") {
+    if (scenario === "graph" || scenario === "terms") {
       // An example can explain a correction, but must never teach the
       // answer before submission or become the target of blind recall.
-      const request = de
-        ? "Kannst du den Algorithmus erklärst?"
-        : "Can you explains the algorithm?";
-      const correction = de
-        ? "Kannst du den Algorithmus erklären?"
-        : "Can you explain the algorithm?";
+      // Technical subjects exercise agreement with the full noun phrase in
+      // both the text editor and a learner-confirmed transcript.
+      const technical = scenario === "terms";
+      const request = technical
+        ? de
+          ? "Die Sprachmodelle erkennt die Entitäten."
+          : "The knowledge graph show the conflict."
+        : de
+          ? "Kannst du den Algorithmus erklärst?"
+          : "Can you explains the algorithm?";
+      const correction = technical
+        ? de
+          ? "Die Sprachmodelle erkennen die Entitäten."
+          : "The knowledge graph shows the conflict."
+        : de
+          ? "Kannst du den Algorithmus erklären?"
+          : "Can you explain the algorithm?";
       const graph = coach.locator("[data-writing-graph]");
       await expect(graph).toHaveCount(0);
       if (voice) await record(request);
@@ -111,6 +122,10 @@ async function exercise(browser, base, de, voice, scenario) {
       ).toHaveText(/\p{Script=Arabic}/u);
       const relation = graph.locator("[data-writing-relation]").first();
       await expect(relation).toBeVisible();
+      if (technical)
+        await expect(relation.locator("bdi").first()).toHaveText(
+          de ? "Die Sprachmodelle" : "The knowledge graph",
+        );
       await expect(relation.locator("bdi[dir=ltr]")).toHaveCount(2);
       await expect(relation.locator("[dir=rtl][lang=fa]")).toHaveText(
         /\p{Script=Arabic}/u,
@@ -142,7 +157,8 @@ async function exercise(browser, base, de, voice, scenario) {
       console.log(
         de ? "de" : "en",
         voice ? "manual transcript" : "typed",
-        "graph, bilingual example and blind recall passed",
+        scenario,
+        "bilingual example and blind recall passed",
       );
       return;
     }
@@ -285,7 +301,7 @@ for (const voice of [false, true]) {
     : await webkit.launch();
   try {
     // Isolate each scenario so a previous turn cannot supply the recall target.
-    for (const scenario of ["graph", "transfer", "questions"]) {
+    for (const scenario of ["graph", "terms", "transfer", "questions"]) {
       await Promise.all(
         bases.map((base, index) =>
           exercise(browser, base, index === 1, voice, scenario),

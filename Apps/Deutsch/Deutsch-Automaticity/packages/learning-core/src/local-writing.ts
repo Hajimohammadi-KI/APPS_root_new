@@ -1,3 +1,4 @@
+import { germanInterestRole, supportedComplement } from "./preposition-roles";
 import {
   hasContrast,
   contrastInContext,
@@ -113,48 +114,6 @@ const governed = new Map(
     rely: ["of", "on"],
   }),
 );
-// An adjective does not by itself establish the role of the next phrase.
-// Require positive evidence for a topic instead of trying to enumerate every
-// duration, reason and circumstance in which "for" or "on" is correct.
-function supportedComplement(
-  left: string,
-  word: string,
-  following: string,
-): boolean {
-  const phrase = following
-    .trimStart()
-    .split(/[,;:!?\n]|\.(?!\d)/u, 1)[0]!
-    .trimEnd();
-  if (left === "interested" || left === "capable") {
-    // Only a bounded object or activity is actionable. A time expression
-    // following a known topic (the project next year) belongs to its own span.
-    if (
-      left === "interested" &&
-      /^(?:(?:the|a|an|this|that|your|our|my)\s+)?(?:projects?|courses?|positions?|programmes?|programs?|jobs?|offers?|opportunit(?:y|ies)|research|topic|subject|music|art|sports?|football|history|science|computer science|technology|mathematics|maths?|physics|photography|literature|languages?|English|German|programming|machine learning|linguistics|politics|economics|data science|architecture)(?=$|\s+(?:this|last|next|every|these|today|yesterday|now)\b)/iu.test(
-        phrase,
-      )
-    )
-      return true;
-    // "On reading the report" can mean "when I read the report". A gerund
-    // alone cannot justify changing a temporal clause into a topic.
-    if (word === "on") return false;
-    // Require an explicit object before suggesting an activity after "for".
-    return (
-      /^(?:learning|studying|speaking|reading|writing|playing|visiting|joining|buying|attending|taking|building|using|improving|working|travelling|traveling|teaching|solving|completing|developing|understanding)\s+(?:[\p{L}’-]+\s+){0,5}[\p{L}’-]+$/iu.test(
-        phrase,
-      ) &&
-      !/\b(?:reasons?|purposes?|days?|weeks?|months?|years?|hours?|sake|behalf|terms|occasions?)\b/iu.test(
-        phrase,
-      )
-    );
-  }
-  if (word === "from")
-    return !/^(?:(?:the|an?|that|this|my|his|her|our|their|very|early|young|first)\s+){0,3}(?:start|beginning|outset|moment|day|time|age|childhood|birth|then|now|today|yesterday|tomorrow|\d+)\b/iu.test(
-      phrase,
-    );
-  return true;
-}
-
 function grammatical(
   lex: Lexicon,
   lang: WritingLanguage,
@@ -272,6 +231,7 @@ function grammatical(
   }
   if (
     word === "an" &&
+    germanInterestRole(following) === "topic" &&
     /^(?:interessiere|interessiert|interessieren|interessierst)$/u.test(prev) &&
     /^(mich|dich|sich|uns|euch)$/.test(left) &&
     lex.association(lex.id(left), lex.id("für")) >= 5 &&

@@ -25,6 +25,43 @@ function match(
 }
 
 describe("applyCorrections", () => {
+  test("protected time spans and ambiguous choices must share the browser's preview policy", () => {
+    const text = "I was afraid from dawn to dusk. The dog went hom.";
+    const uncertain = {
+      ...match(text.indexOf("hom"), 3, "home"),
+      replacements: [{ value: "home" }, { value: "him" }],
+    };
+    expect(
+      applyCorrections(text, [match(text.indexOf("from"), 4, "of"), uncertain]),
+    ).toBe(text);
+    expect(applyCorrections("In 2020 we moved.", [match(6, 1, "1")])).toBe(
+      "In 2020 we moved.",
+    );
+  });
+  test("a stale source snippet is never a replacement authority", () => {
+    const text = "I can read it.";
+    expect(
+      applyCorrections(text, [
+        {
+          ...match(6, 4, "write"),
+          context: { text: "I can type it.", offset: 6, length: 4 },
+        },
+      ]),
+    ).toBe(text);
+  });
+  test("an alternatives list is not a decision, but agreement and independent edits stay usable", () => {
+    const choice = {
+      ...match(6, 4, "record"),
+      replacements: [{ value: "record" }, { value: "write" }],
+    };
+    const same = {
+      ...match(11, 3, "it"),
+      replacements: [{ value: "it" }, { value: "it" }],
+    };
+    expect(applyCorrections("I can read itt.", [choice, same])).toBe(
+      "I can read it.",
+    );
+  });
   test("applies multiple LanguageTool replacements without offset drift", () => {
     const text = "She don't likes it.";
     const corrected = applyCorrections(text, [
@@ -132,6 +169,15 @@ describe("assessment provider boundary", () => {
   });
 
   const malformed: Array<[string, unknown]> = [
+    // A provider can return an empty matches list before finishing its checks.
+    [
+      "partial evaluation",
+      { matches: [], warnings: { incompleteResults: true } },
+    ],
+    [
+      "malformed completion flag",
+      { matches: [], warnings: { incompleteResults: "false" } },
+    ],
     ["missing matches", {}],
     ["null matches", { matches: null }],
     ["non-array matches", { matches: {} }],

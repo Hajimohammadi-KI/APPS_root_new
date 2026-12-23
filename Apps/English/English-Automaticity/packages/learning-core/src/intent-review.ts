@@ -6,6 +6,7 @@ import {
   type Frame,
   type Language,
 } from "./intent-frames";
+import { reviewEventTime, mentionsEventTime } from "./intent-time";
 
 export type MeaningKind =
   | "roles"
@@ -239,6 +240,9 @@ function amount(s: string, col: number) {
   return matches.length === 1 ? matches[0] : undefined;
 }
 function quantity(fa: string, s: string, lang: Language, add: Alert) {
+  // Event dates and lengths need aligned subjects and matching time roles.
+  // If that evidence is missing, a raw number mismatch is not a fallback.
+  if (mentionsEventTime(fa, s)) return;
   // Compare integer percentages only when both sides specify a percentage.
   // Leave ratios, deltas in percentage points and mixed units alone.
   const share = /درصد|[%٪]/u.test(fa);
@@ -1146,7 +1150,19 @@ export function reviewIntentFeedback(
       ...(alternative && alternative !== evidence ? { alternative } : {}),
     });
   };
-  for (const [i, p] of plans.entries()) checkOne(p, answers[i]!, language, add);
+  // Reordered episodes cannot safely be aligned by sentence index.
+  for (const [i, p] of plans.entries()) {
+    const answer = answers[i]!;
+    if (mentionsEventTime(p, answer)) {
+      const event = reviewEventTime(p, answer, language, amount);
+      if (plans.length === 1 && event.status === "conflict")
+        add(event.kind, event.note, event.evidence);
+      // Do not turn "did not start until" or an unidentified second episode
+      // into a polarity or action warning after the event check abstained.
+      if (event.status !== "unrelated") continue;
+    }
+    checkOne(p, answer, language, add);
+  }
   if (issues.length) return { meaningIssues: issues };
   for (const [i, p] of plans.entries()) {
     const question = clarification(p, answers[i]!, language);

@@ -64,6 +64,10 @@ const contextSchema = z
 
 /** پاسخ بالادستی را پالایش و پیشنهادهای بدون مقدار را حذف می‌کند؛ کنترل بازه و هم‌پوشانی بعداً روی متن دقیق اجرا می‌شود. */
 const languageToolResponseSchema = z.object({
+  // An empty match list is inconclusive when the provider stopped early.
+  warnings: z
+    .object({ incompleteResults: z.literal(false).optional() })
+    .optional(),
   matches: z.array(
     z.object({
       message: z.string(),

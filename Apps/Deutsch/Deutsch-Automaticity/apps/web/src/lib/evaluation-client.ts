@@ -63,6 +63,8 @@ function offlineEvaluation(
         {
           matches: [],
           online: false,
+          // An interrupted online check is not a deliberate local practice session.
+          incomplete: request.allowOnlineFeedback,
           networkError: reason,
         },
         request.taskPrompt,
@@ -97,10 +99,19 @@ export async function requestEvaluation(
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
-    return applySpellingAccommodation(
-      evaluationResponseSchema.parse(await response.json()),
-      request,
-    );
+    // The API trims the submitted answer. A valid response for a prior
+    // draft still cannot grade the current attempt or change its review date.
+    const result = evaluationResponseSchema.parse(await response.json());
+    if (
+      result.original !== request.text.trim() ||
+      (!result.online && result.accuracyScore !== null)
+    ) {
+      return offlineEvaluation(
+        request,
+        "Keine vollständige Prüfung für diese Antwort.",
+      );
+    }
+    return applySpellingAccommodation(result, request);
   } catch (error) {
     return offlineEvaluation(
       request,

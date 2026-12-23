@@ -1,3 +1,4 @@
+import { germanInterestRole } from "./preposition-roles";
 // Narrow, advisory patterns for open drafts. The first capture is always
 // the editable span. Keep the surrounding evidence and the original draft.
 import type { Rule } from "./revision-patterns";
@@ -770,7 +771,10 @@ export const germanTransfer: Rule[] = [
     /^(?:Ich interessiere mich|Er interessiert sich|Sie interessiert sich|Wir interessieren uns|Sie interessieren sich|Du interessierst dich) (an)(?= (?:[a-zäöüß]+(?:e|en|es) )?[A-ZÄÖÜ])/du,
     "interest",
     "Es heißt sich für etwas interessieren.",
-    () => "für",
+    (word, match) =>
+      germanInterestRole(match.input.slice(match.indices![1]![1])) === "topic"
+        ? "für"
+        : word,
   ],
   [
     /\bmit (meine|deine|seine|ihre|unsere|eure)(?= (?:Mutter|Schwester|Frau|Tochter|Familie|Tante|Freundin|Kollegin|Nachbarin|Lehrerin|Chefin)(?: |$))/du,

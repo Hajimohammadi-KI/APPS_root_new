@@ -1,10 +1,10 @@
 {
-  "publishedAt": "2026-12-23T19:27:19.754Z",
-  "version": "20.9.56",
-  "webRelease": "2026.12.23.4",
+  "publishedAt": "2026-12-23T20:49:11.134Z",
+  "version": "20.9.57",
+  "webRelease": "2026.12.23.5",
   "changes": [
-    "Präzisere Hinweise bei Modalverben und fehlendem Subjekt.",
-    "Übung direkt fortsetzen und Geräte Schritt für Schritt verbinden.",
-    "Aufnahmen lokal auswerten und Schreibchecks mit dem eigenen Ausgangswert vergleichen."
+    "Widersprüchliche Korrekturvorschläge werden zurückgehalten.",
+    "Zeitangaben und Themen werden im Kontext unterschieden.",
+    "Beginn, Ende und Dauer im freien Text mit der eigenen persischen Absicht vergleichen."
   ]
 }

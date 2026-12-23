@@ -1,3 +1,4 @@
+import { interestTopic } from "./preposition-roles";
 // Advisory open-writing edits only. Capture 1 is the editable span. Keep
 // evidence such as the object and the end of the clause outside that span.
 import type { Rule } from "./revision-patterns";
@@ -129,10 +130,6 @@ export const englishSentences: Rule[] = [
   ],
 ];
 
-// Require a known topic after "für" to avoid turning the transitive form
-// (jemanden für etwas interessieren) into a claim about the speaker.
-const interestTopic =
-  "(?:Musik|Sport|Kunst|Politik|Geschichte|Mathematik|Literatur|Sprachen|Technik|Medizin|Fotografie|Informatik|Statistik|Datenanalyse|Sprachverarbeitung|Wissensgraphen|Algorithmen|maschinelles Lernen|künstliche Intelligenz|neuronale Netze|Machine Learning|Natural Language Processing)";
 // The subject starts each editable span, even when the verb form is
 // constrained separately for each person.
 const deReflexive = (s: string) =>

@@ -14,7 +14,6 @@ import {
 import { grammarUnits } from "@grammar/content";
 import type { EvaluationResponse } from "@grammar/contracts";
 import {
-  analyzeClosedAnswer,
   getTodayKey,
   reviewModeLabels,
   REVIEW_INTERVAL_DAYS,
@@ -49,6 +48,7 @@ import {
 import { useLearnerState } from "@/features/learner-state/learner-state-provider";
 import { requestEvaluation } from "@/lib/evaluation-client";
 import { API_BASE_URL } from "@/lib/api-config";
+import { reviewDecision } from "./review-decision";
 
 const REVIEW_CENTER_LOADED_AT = Date.now();
 
@@ -138,6 +138,8 @@ export function ReviewCenter() {
       grammarUnits.find((unit) => unit.level === "A2")!;
     setLoading(true);
     setMessage("");
+    // Hide the previous correction while the current answer is being checked.
+    setReport(null);
     try {
       const result = await requestEvaluation({
         allowOnlineFeedback: state.learner.allowOnlineAI,
@@ -152,20 +154,26 @@ export function ReviewCenter() {
         taskPrompt: `Rufe die gespeicherte Korrektur zu „${selected.topic}“ ohne Nachsehen ab.`,
         spellingAffectsMastery: state.settings.spellingAffectsMastery,
       });
-      if (selected.sourceType === "error_item" && selected.sourceId) {
-        recordErrorRepairHelp(selected.sourceId);
-      }
       setReport(result);
-      const closed = analyzeClosedAnswer(answer, selected.corrected);
-      if (result.accuracyScore === null && closed.correct !== true) {
+      // Stop before speech, help flags, evidence writes and scheduling.
+      // A separate spelling edit may coexist with a disputed grammar edit.
+      const decision = reviewDecision(answer, selected.corrected, result);
+      if (!decision) {
+        const reason = result.issues.find(
+          (issue) =>
+            issue.type === "Prüfung offen" || issue.type === "Sprache unklar",
+        )?.message;
         setMessage(
-          result.issues[0]?.message ??
-            "Die Antwort wurde noch nicht bewertet. Das Wiederholungsintervall bleibt unverändert.",
+          (reason ?? "Die Antwort wurde noch nicht bewertet.") +
+            " Das Wiederholungsintervall bleibt unverändert.",
         );
         return;
       }
+      if (selected.sourceType === "error_item" && selected.sourceId) {
+        recordErrorRepairHelp(selected.sourceId);
+      }
       speak(result.corrected);
-      const exact = closed.correct === true;
+      const { exact, confidenceScore } = decision;
       const mode: MasteryMode =
         selected.reviewMode === "repair"
           ? "repair"
@@ -224,11 +232,9 @@ export function ReviewCenter() {
         );
       } else {
         const confidence =
-          (result.accuracyScore ?? 100) >= 95 &&
-          (!timedActive || secondsLeft >= 3)
+          confidenceScore >= 95 && (!timedActive || secondsLeft >= 3)
             ? "easy"
-            : (result.accuracyScore ?? 100) < 85 ||
-                (timedActive && secondsLeft <= 0)
+            : confidenceScore < 85 || (timedActive && secondsLeft <= 0)
               ? "hard"
               : "good";
         completeReview(selected.id, true, confidence);
@@ -409,7 +415,8 @@ export function ReviewCenter() {
                           ? "Offline richtig abgerufen"
                           : "Noch prüfen"}
                     </strong>
-                    {report.changed && (
+                    {/* A partial edit does not certify the full sentence. */}
+                    {report.accuracyScore !== null && report.changed && (
                       <p className="mt-1">Korrigiert: {report.corrected}</p>
                     )}
                   </div>

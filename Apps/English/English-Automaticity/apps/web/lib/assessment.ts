@@ -1,5 +1,8 @@
 import type { GrammarUnit, GrammarResource } from "@grammar/content";
-import { writingIssues } from "@automaticity/learning-core/writing-rules";
+import {
+  resolveWritingEdits,
+  writingIssues,
+} from "@automaticity/learning-core/writing-rules";
 import { detectTextLanguage } from "@automaticity/learning-core/text";
 import type { ErrorClass, Settings } from "@/features/store/app-store";
 import { wordCount } from "@/lib/utils";
@@ -18,6 +21,8 @@ export interface LanguageToolMatch {
 
 export interface Evaluation {
   original: string;
+  // Provider availability and agreement describe different evidence.
+  unresolved: boolean;
   corrected: string;
   changed: boolean;
   online: boolean;
@@ -49,7 +54,7 @@ export interface Evaluation {
     links?: GrammarResource[];
   };
   links: GrammarResource[];
-  accuracyScore: number;
+  accuracyScore: number | null;
   correctionReview: {
     learnerSentence: string;
     correctedSentence: string;
@@ -69,9 +74,9 @@ export interface Evaluation {
     partB: {
       pronunciation_score: number | null;
       pronunciation_feedback: string;
-      word_choice_score: number;
+      word_choice_score: number | null;
       word_choice_feedback: string;
-      grammar_score: number;
+      grammar_score: number | null;
       grammar_feedback: string;
       overall_comment: string;
       next_step: string;
@@ -168,6 +173,24 @@ function validMatch(
   return true;
 }
 
+function asEdit(match: LanguageToolMatch) {
+  const { offset, length, replacements, context } = match;
+  const values = new Set(replacements.map((row) => row.value));
+  return {
+    start: offset,
+    end: offset + length,
+    replacement: values.size === 1 ? (replacements[0]?.value ?? null) : null,
+    ...(context
+      ? {
+          original: context.text.slice(
+            context.offset,
+            context.offset + context.length,
+          ),
+        }
+      : {}),
+  };
+}
+
 function parseAssessmentResponse(
   payload: unknown,
   text: string,
@@ -179,6 +202,11 @@ function parseAssessmentResponse(
     typeof payload.corrected !== "string" ||
     typeof payload.changed !== "boolean" ||
     payload.online !== true ||
+    // Validate completion even for deployments using a different gateway.
+    (payload.warnings !== undefined &&
+      (!isRecord(payload.warnings) ||
+        (payload.warnings.incompleteResults !== undefined &&
+          payload.warnings.incompleteResults !== false))) ||
     !Array.isArray(payload.matches) ||
     !payload.matches.every((match): match is LanguageToolMatch =>
       validMatch(match, text.length),
@@ -199,24 +227,38 @@ function parseAssessmentResponse(
       throw invalid();
     previous = current;
   }
-  const corrected = edits.toReversed().reduce((value, match) => {
-    const replacement = match.replacements[0];
-    if (!replacement) throw invalid();
-    return (
-      value.slice(0, match.offset) +
-      replacement.value +
-      value.slice(match.offset + match.length)
-    );
-  }, text);
+  // Cached gateways may preview the first alternative or just unambiguous
+  // edits. Validate their exact outputs but always rebuild the safe preview.
+  const legacy = (uniqueOnly: boolean) =>
+    edits.toReversed().reduce((value, match) => {
+      if (uniqueOnly) {
+        const { start, end, replacement, original } = asEdit(match);
+        if (
+          replacement === null ||
+          (original !== undefined && original !== text.slice(start, end))
+        )
+          return value;
+      }
+      const replacement = match.replacements[0];
+      if (!replacement) throw invalid();
+      return (
+        value.slice(0, match.offset) +
+        replacement.value +
+        value.slice(match.offset + match.length)
+      );
+    }, text);
+  const { corrected } = resolveWritingEdits(text, edits.map(asEdit));
   if (
-    payload.corrected !== corrected ||
-    payload.changed !== (corrected !== text)
+    (payload.corrected !== corrected &&
+      payload.corrected !== legacy(true) &&
+      payload.corrected !== legacy(false)) ||
+    payload.changed !== (payload.corrected !== text)
   )
     throw invalid();
   return {
     original: text,
     corrected,
-    changed: payload.changed,
+    changed: corrected !== text,
     online: true,
     matches,
   };
@@ -228,10 +270,23 @@ const OFFLINE_RULES: Array<[RegExp, string]> = [
   [/\bmore better\b/gi, "better"],
 ];
 
-function offlineCorrect(text: string) {
-  return OFFLINE_RULES.reduce(
-    (value, [pattern, replacement]) => value.replace(pattern, replacement),
-    text,
+function offlineMatches(text: string): LanguageToolMatch[] {
+  // Capture offsets on the original draft so an offline fallback cannot
+  // silently overwrite another grammar rule for the same phrase.
+  return OFFLINE_RULES.flatMap(([pattern, replacement]) =>
+    Array.from(text.matchAll(pattern), (match) => ({
+      offset: match.index,
+      length: match[0].length,
+      message: "Review this expression.",
+      replacements: [
+        {
+          value: /^[A-Z]/.test(match[0])
+            ? replacement.charAt(0).toUpperCase() + replacement.slice(1)
+            : replacement,
+        },
+      ],
+      rule: { id: "LOCAL_EXPRESSION" },
+    })),
   );
 }
 
@@ -261,7 +316,6 @@ function localGrammarAssessment(
         category: { id: "GRAMMAR", name: "Grammar" },
       },
     });
-  let corrected = text;
   const malformedPresentPerfect = text.match(
     /\b(i|you|we|they|he|she|it)\s+(have|has)\s+not\s+still\s+(?:an?\s+)?activity\s+same\s+([a-z]+)\s+tried\b/i,
   );
@@ -274,7 +328,6 @@ function localGrammarAssessment(
     const subject =
       rawSubject.slice(0, 1).toUpperCase() + rawSubject.slice(1).toLowerCase();
     const replacement = `${subject} still ${rawAuxiliary.toLowerCase()} not tried the same ${rawActivity.toLowerCase()} activity`;
-    corrected = `${text.slice(0, malformedPresentPerfect.index)}${replacement}${text.slice(malformedPresentPerfect.index + source.length)}`;
     matches.push({
       message:
         'Use "subject + still + have/has + not + past participle" and put "same" before the noun.',
@@ -318,27 +371,150 @@ function localGrammarAssessment(
     });
   }
 
-  return { corrected, matches };
+  return matches;
 }
 
-function mergeMatches(matches: LanguageToolMatch[]) {
-  const seen = new Set<string>();
-  return matches.filter((match) => {
-    // A provider and the offline rules can describe the very same edit in
-    // different words. Count it once, retaining the first provider's evidence.
-    // Keep diagnostics without replacements distinct and preserve disagreement.
-    const key = JSON.stringify([
-      issueType(match),
-      match.offset,
-      match.length,
-      match.replacements.length
-        ? match.replacements.map((item) => item.value)
-        : [null, match.rule?.id, match.message],
-    ]);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+// Indices come only from the shared resolver or our own approved list.
+// Never silently drop a blocking diagnostic on an internal index mismatch.
+function matchAt(matches: LanguageToolMatch[], index: number | undefined) {
+  const match = index === undefined ? undefined : matches[index];
+  if (!match) throw new RangeError("Invalid writing evidence index");
+  return match;
+}
+
+function undecided(
+  text: string,
+  start: number,
+  end: number,
+  message: string,
+): LanguageToolMatch {
+  return {
+    offset: start,
+    length: end - start,
+    context: { text: text.slice(start, end), offset: 0, length: end - start },
+    replacements: [],
+    message,
+    rule: { id: "UNRESOLVED_WRITING_EDIT", category: { id: "GRAMMAR" } },
+  };
+}
+
+// A replacement can create an error in a neighbouring word. Compare against
+// the same source intervals after accounting for earlier changes in length.
+function checkedPreview(
+  text: string,
+  local: LanguageToolMatch[],
+  matches: LanguageToolMatch[],
+  approved: number[],
+) {
+  let retained = approved;
+  for (let pass = 0; pass < 2 && retained.length; pass++) {
+    const edits = retained.map((index) => ({
+      ...asEdit(matchAt(matches, index)),
+      index,
+    }));
+    const { corrected } = resolveWritingEdits(text, edits);
+    let delta = 0;
+    const projected = edits.map(({ start, end, replacement, index }) => {
+      const from = start + delta;
+      const to = from + (replacement?.length ?? end - start);
+      delta = to - end;
+      return { from, to, delta, index };
+    });
+    const rejected = new Set<number>();
+    for (const issue of writingIssues(corrected, "en")) {
+      const overlap = projected.filter(
+        ({ from, to }) => from < issue.end && to > issue.start,
+      );
+      if (!overlap.length) {
+        const shift =
+          projected.findLast(({ to }) => to <= issue.start)?.delta ?? 0;
+        if (
+          local.some(
+            (m) =>
+              m.rule?.id === issue.ruleId &&
+              m.offset === issue.start - shift &&
+              m.length === issue.original.length,
+          )
+        )
+          continue;
+      }
+      // Remove only the implicated proposals. A second failed preview or
+      // a conflict with unknown origin cannot be safely repaired by guessing.
+      for (const row of pass === 0 && overlap.length ? overlap : projected)
+        rejected.add(row.index);
+    }
+    if (!rejected.size) return corrected;
+    for (const i of rejected) {
+      const { offset, length } = matchAt(matches, i);
+      matches[i] = undecided(
+        text,
+        offset,
+        offset + length,
+        "This change would introduce another grammar issue. Review the sentence in context.",
+      );
+    }
+    retained = retained.filter((i) => !rejected.has(i));
+  }
+  return text;
+}
+
+function mergeMatches(
+  text: string,
+  provider: LanguageToolMatch[],
+  local: LanguageToolMatch[],
+) {
+  const observations = [...provider, ...local];
+  const edits = observations.map(asEdit);
+  const { groups } = resolveWritingEdits(text, edits);
+  const matches: LanguageToolMatch[] = [];
+  const approved: number[] = [];
+  let unresolved = false;
+  for (const { start, end, status, indices } of groups) {
+    const first = matchAt(observations, indices[0]);
+    if (status === "agreed") {
+      // A matching spelling label must never downgrade a grammar error if
+      // the learner has excluded spelling from mastery.
+      const blocking = indices.find(
+        (i) => issueType(matchAt(observations, i)) === "Grammar",
+      );
+      matches.push(
+        blocking === undefined ? first : matchAt(observations, blocking),
+      );
+      // Standalone local hints have always been advisory. Do not turn them
+      // into full automatic rewrites when resolving provider conflicts.
+      const editable = indices.find(
+        (i) =>
+          i < provider.length ||
+          matchAt(observations, i).rule?.id ===
+            "LOCAL_PRESENT_PERFECT_WORD_ORDER",
+      );
+      if (editable !== undefined) approved.push(matches.length - 1);
+      // Independent hints remain useful, but a sentence containing an
+      // unresolved local issue must never be replayed as the model answer.
+      else unresolved = true;
+    } else if (indices.length === 1 && !first.replacements.length) {
+      // A diagnostic with no requested edit can still give specific guidance.
+      unresolved = true;
+      matches.push(first);
+    } else {
+      unresolved = true;
+      matches.push(
+        undecided(
+          text,
+          start,
+          end,
+          status === "conflict"
+            ? "The checks disagree on this passage. Review it in context."
+            : "No single change is supported for this passage. Check the intended meaning.",
+        ),
+      );
+    }
+  }
+  const corrected = checkedPreview(text, local, matches, approved);
+  unresolved ||= approved.some(
+    (i) => matchAt(matches, i).replacements.length === 0,
+  );
+  return { matches, corrected, changed: corrected !== text, unresolved };
 }
 
 const RELEVANCE_STOP_WORDS = new Set([
@@ -449,7 +625,7 @@ function buildConversationFeedback(
   required: number,
   relevant: boolean,
   inputMode: "written" | "spoken",
-) {
+): Evaluation["conversationFeedback"] {
   const pronunciation: string[] = [];
   const wordChoice: string[] = [];
   const grammarFeedback: string[] = [];
@@ -593,7 +769,8 @@ function buildCorrectionReview(
   corrected: string,
   issue: LanguageToolMatch | undefined,
 ) {
-  if (!issue && original === corrected) return null;
+  // A diagnostic alone does not establish a corrected sentence.
+  if (original === corrected) return null;
   const mistakeType = mapMistakeType(issue);
   const location = issue?.context?.text?.trim();
   const message = issue?.message?.trim();
@@ -606,9 +783,7 @@ function buildCorrectionReview(
     learnerSentence: original,
     correctedSentence: corrected,
     mistakeType,
-    explanation: location
-      ? `The mistake is in "${location}". This is a ${mistakeType} issue. ${reason} The corrected version is right because it follows the correct grammar pattern for this meaning.`
-      : `This is a ${mistakeType} issue. ${reason} The corrected version is right because it uses the correct grammar pattern for the intended meaning.`,
+    explanation: location ? `Check "${location}". ${reason}` : reason,
   };
 }
 
@@ -707,13 +882,12 @@ export async function evaluateResponse(
       throw new Error(`Assessment API returned ${response.status}`);
     correction = parseAssessmentResponse(await response.json(), text);
   } catch (error) {
-    const corrected = offlineCorrect(text);
     correction = {
       original: text,
-      corrected,
-      changed: corrected !== text,
+      corrected: text,
+      changed: false,
       online: false,
-      matches: [],
+      matches: offlineMatches(text),
       error:
         error instanceof Error
           ? settings.onlineFeedback
@@ -725,21 +899,16 @@ export async function evaluateResponse(
     clearTimeout(timeout);
   }
 
-  const localAssessment = localGrammarAssessment(text, options.grammar);
-  const combinedMatches = mergeMatches([
-    ...correction.matches,
-    ...localAssessment.matches,
-  ]);
-  correction = {
-    ...correction,
-    corrected:
-      localAssessment.corrected !== text
-        ? localAssessment.corrected
-        : correction.corrected,
-    changed:
-      localAssessment.corrected !== text || correction.corrected !== text,
-    matches: combinedMatches,
-  };
+  const resolution = mergeMatches(
+    text,
+    correction.matches,
+    localGrammarAssessment(text, options.grammar),
+  );
+  // Preserve deliberate offline practice. An unsuccessful online request
+  // cannot supply reliable marks or praise for a response.
+  const unavailable = settings.onlineFeedback && !correction.online;
+  const unresolved = resolution.unresolved || unavailable;
+  correction = { ...correction, ...resolution };
 
   const signals =
     options.patterns && options.patterns.length > 0
@@ -773,7 +942,12 @@ export async function evaluateResponse(
     grammarIssues.length === 0 &&
     (!settings.spellingAffectsMastery || spelling.length === 0) &&
     (correction.online || !correction.changed);
-  const pass = knownLanguageIssues && targetSatisfied && complete && relevant;
+  const pass =
+    !unresolved &&
+    knownLanguageIssues &&
+    targetSatisfied &&
+    complete &&
+    relevant;
   const masteryEligible = correction.online && pass;
   const issuePenalty = Math.min(
     80,
@@ -803,11 +977,26 @@ export async function evaluateResponse(
     relevant,
     inputMode,
   );
-  const correctionReview = buildCorrectionReview(
-    correction.original,
-    correction.corrected,
-    correction.matches[0],
-  );
+  // Do not praise the grammar or present a partial rewrite as a model answer.
+  if (unresolved) {
+    const reason = unavailable
+      ? "The online check did not finish. Save your draft and try again."
+      : "A complete correction is unavailable. Review the marked wording in context.";
+    conversationFeedback.wordChoice = [reason];
+    conversationFeedback.grammar = [reason];
+    conversationFeedback.partB.word_choice_score = null;
+    conversationFeedback.partB.grammar_score = null;
+    conversationFeedback.partB.word_choice_feedback = reason;
+    conversationFeedback.partB.grammar_feedback = reason;
+    conversationFeedback.partB.overall_comment = reason;
+  }
+  const correctionReview = unresolved
+    ? null
+    : buildCorrectionReview(
+        correction.original,
+        correction.corrected,
+        correction.matches[0],
+      );
   const targetReason = targetSatisfied
     ? `${options.grammar.title} was found ${targetUses} time${targetUses === 1 ? "" : "s"}.`
     : /present perfect/i.test(options.grammar.title)
@@ -820,11 +1009,15 @@ export async function evaluateResponse(
     spelling:
       spelling.length > 0
         ? spelling.map((issue) => issue.message).join(" ")
-        : "No spelling issue was detected by the available checker.",
+        : unresolved
+          ? "Spelling was not assessed."
+          : "No spelling issue was detected by the available checker.",
     grammar:
       grammarIssues.length > 0
         ? grammarIssues.map((issue) => issue.message).join(" ")
-        : "No grammar issue was detected by the available checker.",
+        : unresolved
+          ? "Grammar was not assessed."
+          : "No grammar issue was detected by the available checker.",
     target: targetReason,
     complete: complete
       ? `The response meets the minimum length (${words} words, ${sentences} sentence${sentences === 1 ? "" : "s"}). This does not mean that its meaning or grammar is correct.`
@@ -844,6 +1037,7 @@ export async function evaluateResponse(
 
   return {
     ...correction,
+    unresolved,
     pass,
     masteryEligible,
     spelling,
@@ -859,7 +1053,7 @@ export async function evaluateResponse(
     sentences,
     grammar: options.grammar,
     links: options.grammar.links ?? [],
-    accuracyScore,
+    accuracyScore: unresolved ? null : accuracyScore,
     correctionReview,
     conversationFeedback,
   };

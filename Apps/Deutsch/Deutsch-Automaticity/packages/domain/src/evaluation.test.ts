@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import {
   analyzeClosedAnswer,
+  applyLanguageToolMatches,
   detectAnswerLanguage,
   evaluateAnswer,
   getTaskIssues,
@@ -13,6 +14,208 @@ const perfekt = {
   rule: "haben oder sein + Partizip II",
   examples: ["Ich bin nach Berlin gefahren."],
 } as const;
+
+describe("R35: German edits share the original answer as their reference", () => {
+  const grammar = {
+    title: "Modalverben",
+    rule: "Infinitiv",
+    examples: ["Ich kann den Fehler suchen."],
+  };
+  const text = "Ich kann den Fehler sucht.";
+  const edit = (value: string, offset = 20, length = 5) => ({
+    offset,
+    length,
+    replacements: [{ value }],
+  });
+  const run = (matches: Parameters<typeof applyLanguageToolMatches>[1]) =>
+    evaluateAnswer(text, grammar, "free", { online: true, matches });
+
+  it("does not promote either side of a conflict to a correction or a grade", () => {
+    const report = run([{ ...edit("suchte"), message: "Schreibe suchte!" }]);
+    expect(report).toMatchObject({
+      original: text,
+      corrected: text,
+      changed: false,
+      verified: false,
+      ok: false,
+      practiceReady: false,
+      accuracyScore: null,
+      matches: [],
+    });
+    expect(report.issues).toHaveLength(1);
+    expect(report.issues[0]?.message).toContain("widersprechen");
+    expect(report.issues[0]?.suggestion).toBeUndefined();
+    expect(JSON.stringify(report.issues)).not.toContain("suchte");
+    expect(JSON.stringify(report.issues)).not.toContain("suchen");
+  });
+  it("withholds the edit if the provider cited an earlier answer", () => {
+    const current = "Ich kann den Fehler suchen.";
+    for (const context of [
+      { text: "Ich kann den Fehler finden.", offset: 20, length: 6 },
+      { text: "suchen", offset: 1, length: 6 },
+      { text: "suchen", offset: 0 },
+      { text: "finden" },
+    ]) {
+      const result = evaluateAnswer(current, grammar, "free", {
+        online: true,
+        matches: [{ ...edit("suchte", 20, 6), context }],
+      });
+      expect(result.corrected).toBe(current);
+      expect(result.verified).toBe(false);
+      expect(result.accuracyScore).toBeNull();
+    }
+    expect(
+      run([
+        {
+          ...edit("suchen"),
+          context: { text: "Fehler sucht.", offset: 7, length: 5 },
+        },
+      ]).corrected,
+    ).toBe(current);
+  });
+  it("rejects a lone suggestion that introduces a local modal error", () => {
+    const original = "Ich kann den Fehler suchen.";
+    const result = evaluateAnswer(original, grammar, "free", {
+      online: true,
+      matches: [edit("sucht", 20, 6)],
+    });
+    expect(result.corrected).toBe(original);
+    expect(result.matches).toEqual([]);
+    expect(result.verified).toBe(false);
+    expect(result.accuracyScore).toBeNull();
+  });
+  it("never downgrades an incomplete or disputed short answer to a simple language hint", () => {
+    for (const provider of [
+      { online: false, matches: [], incomplete: true },
+      { online: true, matches: [edit("Hof", 0, 5), edit("Hotels", 0, 5)] },
+    ]) {
+      const result = evaluateAnswer("Hotel", grammar, "review", provider);
+      expect(result.accuracyScore).toBeNull();
+      expect(result.issues[0]?.type).toBe("Prüfung offen");
+    }
+  });
+  it("keeps a safe edit without transplanting its old error into another sentence", () => {
+    const source = "Ich kann den Fehler sucht. Ich kann den Fehler suchen.";
+    const report = evaluateAnswer(source, grammar, "free", {
+      online: true,
+      matches: [edit("sucht", source.indexOf("suchen"), 6)],
+    });
+    expect(report.corrected).toBe(
+      "Ich kann den Fehler suchen. Ich kann den Fehler suchen.",
+    );
+    expect(report.verified).toBe(false);
+    expect(report.accuracyScore).toBeNull();
+    expect(report.matches).toEqual([]);
+  });
+  it("counts agreement once even if two providers selected different spans", () => {
+    const local = run([]);
+    for (const match of [edit("suchen"), edit("Fehler suchen", 13, 12)]) {
+      const report = run([match, match]);
+      expect(report.corrected).toBe("Ich kann den Fehler suchen.");
+      expect(report.issues).toEqual(local.issues);
+      expect(report.matches.length).toBeLessThanOrEqual(1);
+      expect(report.accuracyScore).toBe(local.accuracyScore);
+      expect(report.ok).toBe(false);
+    }
+  });
+  it("keeps disjoint changes and suppresses conflicting raw suggestions", () => {
+    const spelling = edit("heute", 36, 6);
+    const report = evaluateAnswer(
+      text + " Ich habe heutte Zeit.",
+      grammar,
+      "free",
+      { online: true, matches: [edit("suchte"), edit("suchen"), spelling] },
+    );
+    expect(report.corrected).toBe(text + " Ich habe heute Zeit.");
+    expect(report.matches).toEqual([spelling]);
+    expect(report.issues).toHaveLength(2);
+    expect(report.verified).toBe(false);
+    expect(report.accuracyScore).toBeNull();
+  });
+  it("never applies a stale provider suggestion while offline", () => {
+    const report = evaluateAnswer(text, grammar, "free", {
+      online: false,
+      matches: [edit("suchte")],
+    });
+    expect(report.verified).toBe(false);
+    expect(report.corrected).toBe("Ich kann den Fehler suchen.");
+    expect(report.matches).toHaveLength(0);
+    expect(report.issues).toHaveLength(1);
+  });
+  it("does not convert a missing match list into an empty, successful check", () => {
+    const report = evaluateAnswer(
+      "Ich kann den Fehler finden.",
+      grammar,
+      "free",
+      {
+        online: true,
+        // Simulate an untyped response crossing the runtime boundary.
+        matches: null as unknown as Parameters<
+          typeof applyLanguageToolMatches
+        >[1],
+      },
+    );
+    expect(report.verified).toBe(false);
+    expect(report.ok).toBe(false);
+    expect(report.accuracyScore).toBeNull();
+    expect(report.practiceReady).toBe(false);
+  });
+  it("resolves shuffled replacements and duplicate spans without offset drift", () => {
+    const source = "Ich geht heutte.";
+    const earlier = edit("gehe", 4, 4);
+    const later = edit("heute", 9, 6);
+    expect(applyLanguageToolMatches(source, [later, earlier, later])).toBe(
+      "Ich gehe heute.",
+    );
+    expect(
+      applyLanguageToolMatches(text, [edit("suchen"), edit("suchte")]),
+    ).toBe(text);
+  });
+  it("keeps the original if alternatives disagree, a match is stale or no edit is known", () => {
+    for (const match of [
+      {
+        offset: 20,
+        length: 5,
+        replacements: [{ value: "suchen" }, { value: "suchte" }],
+      },
+      { offset: 20, length: 5 },
+      edit("X", -1),
+      edit("X", 100),
+      edit("X", 1.3),
+    ]) {
+      const report = evaluateAnswer(
+        "Ich kann den Fehler finden.",
+        grammar,
+        "free",
+        { online: true, matches: [match] },
+      );
+      expect(report.corrected).toBe(report.original);
+      expect(report.issues[0]?.suggestion).toBeUndefined();
+      expect(report.verified).toBe(false);
+      expect(report.accuracyScore).toBeNull();
+      expect(report.practiceReady).toBe(false);
+    }
+  });
+  it("keeps a disputed auxiliary out of the target fallback and counts its offline evidence once", () => {
+    const report = evaluateAnswer(
+      "Ich habe nach Berlin gegangen.",
+      perfekt,
+      "free",
+      { online: true, matches: [edit("wurde", 4, 4)] },
+    );
+    expect(report.corrected).toBe(report.original);
+    expect(report.issues).toHaveLength(1);
+    expect(report.issues[0]?.suggestion).toBeUndefined();
+    expect(report.targetHit).toBe(false);
+    expect(report.ok).toBe(false);
+    const offline = evaluateAnswer("Ich habe gegangen.", perfekt, "free", {
+      online: false,
+      matches: [],
+    });
+    expect(offline.corrected).toBe("Ich bin gegangen.");
+    expect(offline.issues.filter((issue) => issue.suggestion)).toHaveLength(1);
+  });
+});
 
 describe("answer language and orthography boundaries", () => {
   it("W09 punctuation and Persian digits do not turn German letters into another script", () => {

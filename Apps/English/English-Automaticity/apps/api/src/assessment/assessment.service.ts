@@ -10,35 +10,47 @@ import type {
   LanguageToolMatch,
 } from "./assessment.contract";
 import { parseLanguageToolResponse } from "./assessment.contract";
+// This Nest entry is emitted as Node16 CommonJS. Bun loads and bundles the
+// workspace's ESM TypeScript via a static require in both API launch modes.
+const {
+  resolveWritingEdits,
+}: {
+  resolveWritingEdits: (
+    text: string,
+    edits: readonly {
+      start: number;
+      end: number;
+      replacement: string | null;
+      original?: string;
+    }[],
+  ) => { corrected: string };
+} = require("@automaticity/learning-core/writing-rules");
 
-/** پیشنهادهای اعتبارسنجی‌شده را از انتهای متن به ابتدا اعمال می‌کند تا مکان‌های UTF-16 ثابت بمانند؛ خروجی متن پیشنهادی تازه است و ورودی بازنویسی نمی‌شود. ورودی‌ها: text، matches. */
+// Preview only unique, supported source edits. Use the same time and context
+// checks as the browser so evidence survives the API round trip unchanged.
 export function applyCorrections(
   text: string,
   matches: LanguageToolMatch[],
 ): string {
-  return parseLanguageToolResponse({ matches }, text)
-    .filter(
-      /** در applyCorrections، فقط اعضای مطابق شرط این مرحله انتخاب می‌شوند؛ خروجی زیرمجموعهٔ ورودی است و عضو تازه ساخته نمی‌شود. ورودی‌ها: match. */
-      (match) => match.replacements[0]?.value !== undefined,
-    )
-    .toSorted(
-      /** در applyCorrections، مقایسهٔ عددی یک ترتیب تازه می‌سازد و آرایهٔ ورودی تغییر نمی‌کند. ورودی‌ها: a، b. */
-      (a, b) => b.offset - a.offset,
-    )
-    .reduce(
-      /** در applyCorrections، انباشت از مقدار آغازین مشخص پیش می‌رود؛ سهم هر عضو فقط در نتیجهٔ محاسبه اعمال می‌شود. ورودی‌ها: corrected، match. */
-      (corrected, match) => {
-        const replacement = match.replacements[0]?.value;
-        /* نبود جایگزین معتبر نباید متن را حذف یا ویرایش فرضی ایجاد کند؛ متن فعلی حفظ می‌شود. */
-        if (replacement === undefined) return corrected;
-        return (
-          corrected.slice(0, match.offset) +
-          replacement +
-          corrected.slice(match.offset + match.length)
-        );
-      },
-      text,
-    );
+  const edits = parseLanguageToolResponse({ matches }, text)
+    .filter((match) => match.replacements.length > 0)
+    .map(({ offset, length, context, replacements }) => ({
+      start: offset,
+      end: offset + length,
+      replacement:
+        new Set(replacements.map((row) => row.value)).size === 1
+          ? (replacements[0]?.value ?? null)
+          : null,
+      ...(context
+        ? {
+            original: context.text.slice(
+              context.offset,
+              context.offset + context.length,
+            ),
+          }
+        : {}),
+    }));
+  return resolveWritingEdits(text, edits).corrected;
 }
 
 /** کلاس مرز API، مسئولیت درخواست/سرویس را از منطق دامنه جدا می‌کند؛ ساخت نمونه دادهٔ زبان‌آموز را تغییر نمی‌دهد. */

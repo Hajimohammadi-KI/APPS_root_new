@@ -2,12 +2,16 @@
 import { Injectable } from '@nestjs/common';
 
 import type { EvaluationRequest, EvaluationResponse } from '@grammar/contracts';
-import { evaluationResponseSchema } from '@grammar/contracts';
+import {
+  evaluationResponseSchema,
+  languageToolMatchSchema,
+} from '@grammar/contracts';
 import { evaluateAnswer, type LanguageToolMatch } from '@grammar/domain';
 
 /** ساختار «LanguageToolPayload» ارتباط تایپی مصرف‌کننده‌های این ماژول را مشخص می‌کند؛ این تعریف به‌تنهایی اعتبارسنجی زمان اجرا یا ذخیرهٔ داده انجام نمی‌دهد. */
 interface LanguageToolPayload {
   readonly matches?: readonly LanguageToolMatch[];
+  readonly warnings?: { readonly incompleteResults?: boolean };
 }
 
 /** کلاس مرز API، مسئولیت درخواست/سرویس را از منطق دامنه جدا می‌کند؛ ساخت نمونه دادهٔ زبان‌آموز را تغییر نمی‌دهد. */
@@ -39,13 +43,40 @@ export class EvaluationService {
       }
 
       const payload = (await response.json()) as LanguageToolPayload;
+      // Only an explicit, well-formed list represents a completed check.
+      // Treat a missing list as provider failure, never as zero mistakes.
+      if (
+        !payload?.matches ||
+        (payload.warnings !== undefined &&
+          (!payload.warnings ||
+            typeof payload.warnings !== 'object' ||
+            Array.isArray(payload.warnings) ||
+            (payload.warnings.incompleteResults !== undefined &&
+              payload.warnings.incompleteResults !== false))) ||
+        !languageToolMatchSchema.array().safeParse(payload.matches).success
+      ) {
+        return evaluationResponseSchema.parse(
+          evaluateAnswer(
+            input.text,
+            input.grammar,
+            input.kind,
+            {
+              matches: [],
+              online: false,
+              incomplete: true,
+              networkError: 'Unvollständige Antwort der Sprachprüfung.',
+            },
+            input.taskPrompt,
+          ),
+        );
+      }
       return evaluationResponseSchema.parse(
         evaluateAnswer(
           input.text,
           input.grammar,
           input.kind,
           {
-            matches: payload.matches ?? [],
+            matches: payload.matches,
             online: true,
           },
           input.taskPrompt,
@@ -61,6 +92,8 @@ export class EvaluationService {
           {
             matches: [],
             online: false,
+            // A truncated response cannot establish a clean online review.
+            incomplete: true,
             networkError:
               error instanceof Error
                 ? error.message

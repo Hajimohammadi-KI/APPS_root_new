@@ -10,6 +10,26 @@ const samples = [
   [
     ["I was interested for a whole week, but then I lost interest.", null],
     ["I was interested for a couple of long summer days.", null],
+    ["I was afraid from dawn to dusk.", null],
+    ["I am proud from the bottom of my heart.", null],
+    ["She is afraid from spiders.", "She is afraid of spiders."],
+    [
+      "The project started in 2021.",
+      null,
+      null,
+      "پروژه در سال ۲۰۲۰ شروع شد.",
+      "سال شروع",
+      "2021",
+    ],
+    ["The course began in 2021.", null, null, "پروژه در سال ۲۰۲۰ شروع شد."],
+    [
+      "The meeting lasted three hours.",
+      null,
+      null,
+      "جلسه دو ساعت طول کشید.",
+      "مدت",
+      "three hours",
+    ],
     ["Then can finds.", null, "find"],
     ["Then he can finds.", "Then he can find."],
     [
@@ -20,6 +40,26 @@ const samples = [
   [
     ["Wir müssen die Daten evaluieren.", null],
     ["Dann kann er sagen, wer den Fehler sucht.", null],
+    ["Ich interessiere mich an Wochenenden für Musik.", null],
+    ["Er interessiert sich an freien Tagen für Geschichte.", null],
+    ["Ich interessiere mich an Musik.", "Ich interessiere mich für Musik."],
+    [
+      "Das Projekt begann im Jahr 2021.",
+      null,
+      null,
+      "پروژه در سال ۲۰۲۰ شروع شد.",
+      "سال شروع",
+      "2021",
+    ],
+    ["Der Kurs begann 2021.", null, null, "پروژه در سال ۲۰۲۰ شروع شد."],
+    [
+      "Die Sitzung dauerte drei Stunden.",
+      null,
+      null,
+      "جلسه دو ساعت طول کشید.",
+      "مدت",
+      "drei Stunden",
+    ],
     ["Dann kann sucht.", null, "suchen"],
     ["Dann kann er sucht.", "Dann kann er suchen."],
     [
@@ -39,7 +79,9 @@ for (const [type, device] of [
     await Promise.all(
       bases.map(async (base, i) => {
         const lang = i ? "de" : "en";
-        for (const [draft, correction, cue] of samples[i]) {
+        for (const [draft, correction, cue, plan, label, evidence] of samples[
+          i
+        ]) {
           const ctx = await browser.newContext({
             ...device,
             serviceWorkers: "block",
@@ -66,6 +108,7 @@ for (const [type, device] of [
             );
             assert.equal(r.status(), 200);
             const editor = p.locator("#practice-response");
+            if (plan) await p.locator("#practice-meaning").fill(plan);
             await editor.fill(draft);
             await p.locator(".task-panel form button[type=submit]").click();
             await expect(editor).toBeDisabled({ timeout: 15000 });
@@ -78,6 +121,23 @@ for (const [type, device] of [
             if (correction)
               await expect(proposed.first()).toHaveText(correction);
             else await expect(proposed).toHaveCount(0);
+            // A mismatch belongs to meaning review, outside the grammar verdict.
+            // No date or duration may be silently substituted for the learner.
+            if (plan) {
+              const notes = p.locator("[data-meaning-kind]");
+              await expect(notes).toHaveCount(label ? 1 : 0);
+              if (label) {
+                await expect(notes).toHaveAttribute(
+                  "data-meaning-kind",
+                  "time",
+                );
+                await expect(notes).toContainText(label);
+                await expect(notes.locator(".meaning-evidence")).toHaveText(
+                  evidence,
+                );
+                await expect(notes.locator(".meaning-option")).toHaveCount(0);
+              }
+            }
             assert.deepEqual(errors, []);
             console.log(lang, type.name(), draft, "passed");
           } finally {

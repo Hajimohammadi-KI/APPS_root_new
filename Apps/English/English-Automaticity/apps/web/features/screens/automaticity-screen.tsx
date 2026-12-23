@@ -175,8 +175,13 @@ export function AutomaticityScreen({
     sourceText: string,
   ) {
     mutate((draft) => {
+      // A review requires a known repair. An undecided passage cannot create
+      // a review card or increment an older error's recurrence counter.
       for (const issue of analysis.issues.filter(
-        (row) => row.code !== "unfinished_sentence",
+        (row) =>
+          row.code !== "unfinished_sentence" &&
+          row.corrected.trim() &&
+          row.original !== row.corrected,
       )) {
         const errorClass =
           issue.code === "auxiliary_agreement"

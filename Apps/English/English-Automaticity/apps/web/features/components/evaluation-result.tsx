@@ -8,8 +8,12 @@ import { Notice } from "@/components/ui/notice";
 import type { Evaluation } from "@/lib/assessment";
 import { issueType } from "@/lib/assessment";
 import { speak } from "@/lib/speech";
+import { AssessmentSummary } from "./assessment-summary";
 
 export function EvaluationResult({ evaluation }: { evaluation: Evaluation }) {
+  // The full review includes scores and a model recording. Neither is
+  // justified while the checkers disagree on what the sentence should say.
+  if (evaluation.unresolved) return <AssessmentSummary result={evaluation} />;
   const issues = [...evaluation.spelling, ...evaluation.grammarIssues];
   const checks = [
     {
@@ -131,16 +135,20 @@ export function EvaluationResult({ evaluation }: { evaluation: Evaluation }) {
         <Notice className="mt-3" tone="warning">
           <p className="font-semibold">Correction review:</p>
           <p>
-            <strong>Learner sentence:</strong> {evaluation.correctionReview.learnerSentence}
+            <strong>Learner sentence:</strong>{" "}
+            {evaluation.correctionReview.learnerSentence}
           </p>
           <p>
-            <strong>Corrected sentence:</strong> {evaluation.correctionReview.correctedSentence}
+            <strong>Corrected sentence:</strong>{" "}
+            {evaluation.correctionReview.correctedSentence}
           </p>
           <p>
-            <strong>Mistake type:</strong> {evaluation.correctionReview.mistakeType}
+            <strong>Mistake type:</strong>{" "}
+            {evaluation.correctionReview.mistakeType}
           </p>
           <p>
-            <strong>Explanation:</strong> {evaluation.correctionReview.explanation}
+            <strong>Explanation:</strong>{" "}
+            {evaluation.correctionReview.explanation}
           </p>
         </Notice>
       ) : null}
@@ -157,9 +165,11 @@ export function EvaluationResult({ evaluation }: { evaluation: Evaluation }) {
         <div>
           <p className="font-semibold">Pronunciation:</p>
           <ul className="list-disc pl-5">
-            {evaluation.conversationFeedback.pronunciation.map((line, index) => (
-              <li key={`pronunciation-${index}`}>{line}</li>
-            ))}
+            {evaluation.conversationFeedback.pronunciation.map(
+              (line, index) => (
+                <li key={`pronunciation-${index}`}>{line}</li>
+              ),
+            )}
           </ul>
         </div>
         <div>

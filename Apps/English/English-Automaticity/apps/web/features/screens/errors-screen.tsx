@@ -280,9 +280,13 @@ export function ErrorsScreen() {
                         grammarTitle: selected.grammarTitle,
                         mode: "repair",
                         inputText: repair,
-                        correctedText: result.corrected,
-                        targetHit: result.complete,
-                        accuracyScore: result.accuracyScore,
+                        // Keep the draft, but never save a disputed rewrite as a repaired answer.
+                        correctedText: result.unresolved
+                          ? ""
+                          : result.corrected,
+                        targetHit: !result.unresolved && result.complete,
+                        // This legacy attempt field is numeric even for unverified drafts.
+                        accuracyScore: result.accuracyScore ?? 0,
                         fluencyScore: 0,
                         latencyMs: null,
                         passed: result.masteryEligible && checks.every(Boolean),

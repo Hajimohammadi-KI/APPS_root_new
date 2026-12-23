@@ -35,12 +35,22 @@ export async function assessLessonOutput(
       ? analyzePresentPerfect(text)
       : null;
   const issues: AutomaticityAnalysis["issues"] = [
-    ...(local?.issues ?? []),
+    // The local analyzer also runs the agreement rule. Do not reintroduce
+    // an edit already merged or withheld by the joint assessment.
+    ...(local?.issues.filter((issue) => issue.code !== "auxiliary_agreement") ??
+      []),
     ...evaluation.matches.map((match) => ({
-      code: "language_error" as const,
+      code:
+        match.rule?.id === "EN_SUBJECT_AGREEMENT"
+          ? ("auxiliary_agreement" as const)
+          : ("language_error" as const),
       message: match.message,
-      original: match.context?.text ?? evaluation.original,
-      corrected: match.replacements[0]?.value ?? evaluation.corrected,
+      original: evaluation.original.slice(
+        match.offset,
+        match.offset + match.length,
+      ),
+      // An unknown replacement is not an instruction to learn the draft.
+      corrected: match.replacements[0]?.value ?? "",
     })),
   ];
   if (
@@ -62,16 +72,31 @@ export async function assessLessonOutput(
       corrected: grammar.examples.join(" "),
     });
   }
+  // A length reminder or a target example is a prompt, never evidence of
+  // how to rewrite a disputed draft. This includes Present Perfect prompts.
+  if (evaluation.unresolved) {
+    for (const issue of issues) {
+      if (
+        issue.code === "missing_target" ||
+        issue.code === "unfinished_sentence"
+      )
+        issue.corrected = "";
+    }
+  }
   const targetHit = evaluation.pass && (local?.targetHit ?? true);
   return {
     sentenceCount: evaluation.sentences,
     wordCount: evaluation.words,
     targetUses: local?.targetUses ?? evaluation.targetUses,
-    score: Math.min(evaluation.accuracyScore, local?.score ?? 100),
+    // The existing attempt schema requires a number. Unverified attempts
+    // are excluded from mastery and the UI displays "Unassessed".
+    score: Math.min(evaluation.accuracyScore ?? 0, local?.score ?? 100),
     targetHit,
     issues,
-    verified: evaluation.online,
+    verified: evaluation.online && !evaluation.unresolved,
     masteryEligible: evaluation.masteryEligible && targetHit,
-    corrected: evaluation.corrected,
+    // Partial edits remain in the individual hints, never in answer history.
+    corrected:
+      evaluation.unresolved && issues.length ? "" : evaluation.corrected,
   };
 }

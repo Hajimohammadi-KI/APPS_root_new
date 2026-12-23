@@ -68,6 +68,12 @@ function summary(row: Summary, en: boolean, now: number) {
   const parts = [
     row.matches + " / " + row.answered + " " + (en ? "matched" : "bestätigt"),
   ];
+  // Use the same observed interval in the downloaded report and in the history.
+  if (row.elapsedDays) {
+    const { first, last } = row.elapsedDays;
+    const days = first === last ? String(first) : first + "–" + last;
+    parts.push(en ? "after " + days + " days" : "nach " + days + " Tagen");
+  }
   if (row.other) parts.push(row.other + (en ? " unverified" : " ungeprüft"));
   if (row.assisted)
     parts.push(row.assisted + (en ? " assisted" : " mit Hilfe"));

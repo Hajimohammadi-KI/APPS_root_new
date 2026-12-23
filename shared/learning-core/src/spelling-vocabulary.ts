@@ -92,6 +92,10 @@ const protectedForms = {
   ),
 };
 export function keepSpelling(lex: Lexicon, lang: WritingLanguage, w: string) {
+  // The conversation corpus favours "evakuieren". A one-key substitution
+  // would change the meaning of the coach's academic verb "evaluieren".
+  if (lang === "de" && /^evaluier(?:e|st|t|en|te|test|ten|tet)?$/u.test(w))
+    return true;
   // Corpus membership includes occasional misspellings.
   if (
     (lang === "de" && w === "fahhrad") ||

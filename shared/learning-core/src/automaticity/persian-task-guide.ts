@@ -1,6 +1,7 @@
 import type { Language, Modality, Stage } from "./contracts";
 import { cyclePromptGuide } from "./cycle-prompt-guide";
 import { c2TransferGuidance } from "./c2-transfer-guidance";
+import { productionScene } from "./production-scenes";
 
 const stageLabels: Record<Stage, string> = {
   notice: "الگو را پیدا کن",
@@ -69,6 +70,15 @@ export function persianTaskSteps(
       "جزئیات را خودت انتخاب کن و خود جمله را بساز. توضیح دستور زبان لازم نیست.",
       submit,
     ];
+  // Old drafts retain their original instructions, even in the same lesson.
+  if (stage === "produce" && taskId?.startsWith(language + ".c.")) {
+    const scene = productionScene(
+      taskId.split(".").slice(0, 3).join("."),
+      modality,
+    );
+    if (scene && taskId === scene.id && scene.prompt === prompt)
+      return [scene.fa, submit];
+  }
   const authored = cyclePromptGuide(language, stage, prompt);
   if (authored) return [...authored, submit];
   const c2 =

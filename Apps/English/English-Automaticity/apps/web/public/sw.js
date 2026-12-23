@@ -1,6 +1,6 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
 // Cache public improvements with the app while keeping the staff archive private.
-const CACHE = "english-automaticity-web-2026.12.23.2";
+const CACHE = "english-automaticity-web-2026.12.23.3";
 const APP_PAGES = ["/", "/coach", "/studio", "/settings", "/support"];
 const PRECACHE = [
   ...APP_PAGES,

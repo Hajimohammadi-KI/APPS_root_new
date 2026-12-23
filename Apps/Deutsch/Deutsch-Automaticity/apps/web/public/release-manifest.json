@@ -1,10 +1,10 @@
 {
-  "publishedAt": "2026-12-23T16:20:08.035Z",
-  "version": "20.9.54",
-  "webRelease": "2026.12.23.2",
+  "publishedAt": "2026-12-23T17:02:17.710Z",
+  "version": "20.9.55",
+  "webRelease": "2026.12.23.3",
   "changes": [
-    "Eine angefangene Einheit direkt auf der Startseite fortsetzen.",
-    "Frei antworten, aus dem Gedächtnis wiederholen und in einer neuen Situation üben.",
-    "Zeitanteile, Lernziele und noch offene Prüfungen getrennt sehen."
+    "Nach einer ungültigen Antwort bleibt der Fokus im Eingabefeld.",
+    "Bei widersprüchlichem Lernfortschritt wird vor dem Ersetzen nachgefragt.",
+    "Die Schreibchecks zeigen den tatsächlichen Abstand zum Training."
   ]
 }

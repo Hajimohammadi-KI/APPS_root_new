@@ -194,7 +194,8 @@ export function CoachAnalysis({
           : "Nächste Übung";
   return (
     <div data-verdict={outcome} className="ac-stack">
-      <h2>
+      {/* Announce the verdict before the learner navigates the correction details. */}
+      <h2 data-coach-heading="" tabIndex={-1}>
         {error
           ? category
           : match

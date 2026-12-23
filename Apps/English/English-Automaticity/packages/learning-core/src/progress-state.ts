@@ -1,4 +1,5 @@
 import { coachDraftSlot, readCoachDraft } from "./automaticity/coach-draft";
+import { coachBank } from "./automaticity/coach-bank";
 import {
   isRecord,
   parseAutomaticityEvent,
@@ -288,6 +289,82 @@ function preservesChecks(
   });
 }
 
+// One unchanged hash does not prove that the other device advanced. A delayed
+// write or partial loss of browser storage can roll back an entire diary.
+// Only skip the normal merge when saved evidence still belongs to the same
+// attempts and stages. Manual checkboxes and corrected minutes remain editable.
+function preservesDiary(next: CoachState | null, old: CoachState) {
+  if (!next || !preservesChecks(next.personal, old.personal)) return false;
+  const prefixMatches = <T>(before: T[] = [], after: T[] = []) =>
+    before.every((v, i) => JSON.stringify(v) === JSON.stringify(after[i]));
+  if (
+    (old.placementSkill !== undefined &&
+      next.placementSkill !== old.placementSkill) ||
+    (old.practiceBand !== undefined &&
+      next.practiceBand !== old.practiceBand) ||
+    (old.training && !next.training) ||
+    Object.keys(old.training?.minutes ?? {}).some(
+      (day) => next.training?.minutes[day] === undefined,
+    ) ||
+    !prefixMatches(old.training?.attempts, next.training?.attempts) ||
+    !prefixMatches(old.snapshots, next.snapshots) ||
+    !prefixMatches(old.drafts, next.drafts) ||
+    Object.entries(old.sentenceWins ?? {}).some(
+      ([id, day]) => (next.sentenceWins?.[id] ?? "") < day,
+    )
+  )
+    return false;
+  // A hint disappears after submission. A stale copy that never saw it must
+  // not silently convert a supported response into an independent one.
+  const help = old.training?.help;
+  if (help) {
+    const pending = next.training?.help;
+    const submitted = next.training?.attempts[old.training!.attempts.length];
+    if (
+      submitted?.day === help.day &&
+      submitted.taskId === help.taskId &&
+      !submitted.assisted
+    )
+      return false;
+    if (
+      !submitted &&
+      (!pending ||
+        pending.day < help.day ||
+        (pending.day === help.day && pending.taskId !== help.taskId))
+    )
+      return false;
+  }
+  // A rating can reset a card's stage, but its next due date always advances.
+  for (const [i, card] of old.cards.entries()) {
+    const updated = next.cards[i];
+    if (
+      !updated ||
+      card.cue !== updated.cue ||
+      card.answer !== updated.answer ||
+      (updated.due !== null && (card.due === null || updated.due < card.due)) ||
+      (updated.due === card.due && updated.stage !== card.stage)
+    )
+      return false;
+  }
+  return Object.entries(old.days).every(([day, entry]) => {
+    const updated = next.days[day];
+    if (!updated) return false;
+    if (!entry.elapsed) return true;
+    return (
+      entry.plan === updated.plan &&
+      prefixMatches(entry.boundaries, updated.boundaries) &&
+      entry.elapsed.every(
+        (seconds, i) =>
+          (updated.elapsed?.[i] ?? -1) >= seconds &&
+          (entry.effort?.[i]?.every(
+            (part, j) => (updated.effort?.[i]?.[j] ?? 0) >= part,
+          ) ??
+            true),
+      )
+    );
+  });
+}
+
 // The coach stores a whole diary under one key. An offline day is independent of
 // another day's progress, even when both were started from the same old copy.
 function mergeCoach(
@@ -295,6 +372,7 @@ function mergeCoach(
   b: string,
   lang: Language,
   choice?: "local" | "remote",
+  unchanged?: "local" | "remote",
 ) {
   const left = loadCoach({ getItem: () => a }, lang)!;
   const right = loadCoach({ getItem: () => b }, lang)!;
@@ -345,6 +423,14 @@ function mergeCoach(
   );
   for (const item of y?.attempts ?? []) {
     if (!seen.has(item.id) && localTasks.has(item.day + "/" + item.taskId))
+      collidedDays.add(item.day);
+    // Choosing the still-open hinted question rejects the other device's
+    // answer for it. Merging that answer would immediately undo the choice.
+    if (
+      !seen.has(item.id) &&
+      x?.help?.day === item.day &&
+      x.help.taskId === item.taskId
+    )
       collidedDays.add(item.day);
   }
   function ends(state: CoachState, day: string) {
@@ -449,6 +535,18 @@ function mergeCoach(
           b = r.elapsed?.[i] ?? 0;
         const x = l.effort?.[i],
           y = r.effort?.[i];
+        // A stale timer can report a larger total but omit or roll back one
+        // activity. Retain the last synced split as a whole. Combining parts
+        // from different clocks could double-count the same second.
+        if (unchanged) {
+          const [previous, incoming] =
+            unchanged === (choice ?? "local") ? [x, y] : [y, x];
+          if (
+            previous &&
+            (!incoming || previous.some((n, j) => n > incoming[j]!))
+          )
+            return previous;
+        }
         if (a !== b) return (a > b ? x : y) ?? [0, 0, 0];
         if (!x || !y) return x ?? y ?? [0, 0, 0];
         return [
@@ -567,17 +665,12 @@ function protectedChoice(
     if (!b) return true;
     const l = loadCoach({ getItem: () => a }, lang),
       r = loadCoach({ getItem: () => b }, lang);
-    // The timer and each started day's plan are learner choices too. An
-    // established answer ID must remain immutable even on a one-way download.
+    // The timer and each started day's plan are learner choices too.
     if (!l || !r) return true;
-    const answers = new Map(r.training?.attempts.map((v) => [v.id, v]));
     return (
-      // A stale device can upload an older diary even when this device made
-      // no edits. Route losses and replacements through the same safe merge.
       (l.personal !== undefined &&
         (l.personal.enabled !== r.personal?.enabled ||
-          l.personal.deferred !== r.personal?.deferred ||
-          !preservesChecks(r.personal, l.personal))) ||
+          l.personal.deferred !== r.personal?.deferred)) ||
       JSON.stringify(l.prefs) !== JSON.stringify(r.prefs) ||
       (!!l.training && l.training.timer !== r.training?.timer) ||
       Object.entries(l.training?.minutes ?? {}).some(
@@ -587,9 +680,6 @@ function protectedChoice(
         ([day, item]) =>
           item.plan !== r.days[day]?.plan ||
           item.resumePlan !== r.days[day]?.resumePlan,
-      ) ||
-      l.training?.attempts.some(
-        (v) => JSON.stringify(v) !== JSON.stringify(answers.get(v.id)),
       )
     );
   }
@@ -609,8 +699,9 @@ function alignCoachDraft(
 ) {
   const diary = coachKey(lang),
     key = prefix(lang) + "coach-draft";
-  const draft = rows.get(key);
-  if (!draft && !local.has(key) && !remote.has(key)) return;
+  const plannedDraft = rows.get(key);
+  const draft = plannedDraft ?? local.get(key) ?? remote.get(key);
+  if (!draft) return;
   const review = () => {
     // Archive both related rows together. Choosing a side must never attach
     // an incompatible draft to another question or silently remove its text.
@@ -628,17 +719,62 @@ function alignCoachDraft(
     review();
     return;
   }
-  if (!draft || local.get(diary) === remote.get(diary)) return;
+  if (plannedDraft && local.get(diary) === remote.get(diary)) return;
+  if (
+    !plannedDraft &&
+    choice &&
+    !(choice === "local" ? local : remote).has(key)
+  )
+    return;
   const merged = loadCoach({ getItem: () => rows.get(diary) ?? null }, lang);
   if (!merged) {
     review();
     return;
   }
   const saved = readCoachDraft(draft, lang);
-  const sameDay = (s: CoachState) =>
-    JSON.stringify(
-      s.training?.attempts.filter((t) => t.day === saved.day) ?? [],
+  if (!plannedDraft && !saved.text) return;
+  // The speaking sequence rotates scenarios across days. Its third turn
+  // also skips previously used tasks for this skill. A matching task ID and
+  // round alone cannot establish that the draft answers the same question.
+  const speaking = saved.sequence === "recall-v1";
+  const transfer =
+    speaking && saved.round !== undefined && saved.round % 3 === 2;
+  const skill = transfer
+    ? coachBank.find((t) => t.id === saved.taskId)?.skill
+    : undefined;
+  const candidates = new Set(
+    transfer
+      ? coachBank
+          .filter((t) => t.language === lang && t.skill === skill)
+          .map((t) => t.id)
+      : [],
+  );
+  const promptHistory = (s: CoachState) => {
+    const history = s.training?.attempts ?? [];
+    const today = history.filter((t) => t.day === saved.day);
+    if (!speaking) return JSON.stringify(today);
+    if (transfer) {
+      // The closed prompt depends on which alternatives have already been used.
+      const seen = history.filter(
+        (t) => t.conversation || candidates.has(t.taskId),
+      );
+      return JSON.stringify([today, seen]);
+    }
+    // An older retry need not interrupt today's first turn. Only the initial
+    // scenario and the number of cycles started by prior days affect rotation.
+    const counts = new Map<string, number>();
+    for (const t of history) {
+      if (t.conversation && t.day !== saved.day)
+        counts.set(t.day, (counts.get(t.day) ?? 0) + 1);
+    }
+    const cycles = [...counts.values()].reduce(
+      (sum, n) => sum + Math.ceil(n / 3),
+      0,
     );
+    const first = history.find((t) => t.conversation)?.taskId ?? saved.taskId;
+    return JSON.stringify([today, first, cycles]);
+  };
+  const mergedHistory = promptHistory(merged);
   // Reuse the editor's exact task, phase, plan, stage and round checks in a
   // read-only slot. No new answer or assessment is generated during sync.
   function matches(state: CoachState, raw: string) {
@@ -659,12 +795,22 @@ function alignCoachDraft(
       { getItem: () => source.get(diary) ?? null },
       lang,
     );
-    if (
-      !original ||
-      sameDay(original) !== sameDay(merged) ||
-      !matches(original, draft)
-    )
-      continue;
+    if (!original || !matches(original, draft)) continue;
+    if (!plannedDraft) {
+      // The editor stores an explicit empty string when the learner clears
+      // the text. A missing row alone cannot prove submission. Look for an
+      // answer to this exact task after the draft's original day history.
+      const before =
+        original.training?.attempts.filter((a) => a.day === saved.day) ?? [];
+      const after =
+        merged.training?.attempts.filter((a) => a.day === saved.day) ?? [];
+      if (
+        after[before.length]?.taskId === saved.taskId &&
+        before.every((attempt, i) => after[i]?.id === attempt.id)
+      )
+        return;
+    }
+    if (promptHistory(original) !== mergedHistory) continue;
     const rebased = JSON.stringify({
       ...saved,
       attempts: merged.training?.attempts.length ?? 0,
@@ -723,26 +869,34 @@ export async function planChanges(
           (a === undefined ? undefined : await checksum(a)) === old;
         const noRemoteChange =
           (b === undefined ? undefined : await checksum(b)) === old;
-        // Treat a completely missing local diary like a stale backup.
-        // A paired device cannot turn lost storage into silent cloud erasure.
-        // Local opt-outs that preserve the observations still apply immediately.
-        const losesChecks =
-          noRemoteChange &&
+        const unchanged = noRemoteChange
+          ? "remote"
+          : noLocalChange
+            ? "local"
+            : undefined;
+        const prior =
+          unchanged === "remote" ? b : unchanged === "local" ? a : undefined;
+        // Apply the same evidence check to stale uploads and downloads.
+        const losesHistory =
           k === coachKey(lang) &&
-          b !== undefined &&
-          !preservesChecks(
-            loadCoach({ getItem: () => a ?? null }, lang)?.personal,
-            loadCoach({ getItem: () => b }, lang)?.personal,
+          prior !== undefined &&
+          !preservesDiary(
+            loadCoach(
+              { getItem: () => (noRemoteChange ? a : b) ?? null },
+              lang,
+            ),
+            loadCoach({ getItem: () => prior }, lang)!,
           );
-        if (noRemoteChange && !losesChecks) next = a;
+        if (noRemoteChange && !losesHistory) next = a;
         else if (
           noLocalChange &&
+          !losesHistory &&
           !(a && protectedChoice(k, lang, a, b ?? "", remote, local))
         )
           next = b;
         else if (k === coachKey(lang) && a && b) {
           // Resolve only the overlapping portion of the diary, keeping independent days.
-          const combined = mergeCoach(a, b, lang, choice);
+          const combined = mergeCoach(a, b, lang, choice, unchanged);
           if (combined === undefined) conflicts.push(k);
           else next = combined;
         } else if (choice) next = choice === "remote" ? b : a;

@@ -247,3 +247,31 @@ test("W26 reports the actual remaining evidence separately by speaker split and 
   expect(result.recordingCoverage.missing).toBe(194);
   expect(result.readyForProduction).toBeFalse();
 });
+
+for (const language of ["en", "de"] as const) {
+  test(
+    language +
+      " W26 refuses to echo private invitation links into a shareable calibration report",
+    () => {
+      const data = rows().map((row) => ({ ...row, language }));
+      for (const suffix of [
+        "?signature=private",
+        "#token",
+        "/\nprivate",
+        "?user=private#token",
+      ]) {
+        expect(() =>
+          evaluatePronunciationCalibration(data, {
+            ...config,
+            language,
+            sourceUrl: config.sourceUrl + suffix,
+          }),
+        ).toThrow();
+      }
+      expect(
+        evaluatePronunciationCalibration(data, { ...config, language })
+          .readyForProduction,
+      ).toBeFalse();
+    },
+  );
+}

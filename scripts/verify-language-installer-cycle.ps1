@@ -7,7 +7,7 @@ param(
   [string]$SetupPath,
 
   # Optional previous artifact exercises a real version upgrade without
-  # launching the previous executable or using the normal learner profile.
+  # touching the normal learner profile. Only the browser probe launches both versions.
   [string]$PreviousSetupPath,
 
   [string]$ExpectedVersion,
@@ -26,7 +26,8 @@ param(
   [switch]$DirectStartup,
 
   # Opt in only on a Windows desktop session with UI Automation available.
-  [switch]$MeasureFirstWindow
+  [switch]$MeasureFirstWindow,
+  [switch]$VerifyBrowserData
 )
 
 Set-StrictMode -Version Latest
@@ -222,6 +223,11 @@ function Measure-FirstWindowStartup {
           }
         } catch [Windows.Automation.ElementNotAvailableException] {
           # The setup closes when the application window becomes visible.
+        } catch [System.Runtime.InteropServices.COMException] {
+          # UIA may lose the closing window mid-query. Never waive the clock or HWND checks.
+          if ($_.Exception.HResult -ne 0x8000FFFF) { throw }
+          $setup.Refresh()
+          if (-not $setup.HasExited -and $setup.MainWindowHandle -ne [IntPtr]::Zero) { throw }
         }
       }
       $windowSeen = @(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($main)) -ErrorAction SilentlyContinue |
@@ -356,6 +362,17 @@ $prefix = [string]$profile.Prefix
 [Environment]::SetEnvironmentVariable("${prefix}_NO_LAUNCH", '1', 'Process')
 [Environment]::SetEnvironmentVariable("${prefix}_DISABLE_UPDATE_CHECK", '1', 'Process')
 
+if ($VerifyBrowserData -and !$resolvedPreviousSetup) { throw 'Browser retention requires an earlier setup.' }
+
+function Invoke-BrowserProgress {
+  param([ValidateSet('seed','read')][string]$Phase)
+  # Run both versions with the same temporary Chromium profile and no shortcuts.
+  try {
+    & node (Join-Path $PSScriptRoot 'verify-windows-progress.mjs') $Product $Phase | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Browser progress check failed during $Phase." }
+  } finally { Stop-IsolatedProductProcesses -InstallRoot $installRoot }
+}
+
 $report = [ordered]@{
   product = $Product
   version = $releaseVersion
@@ -401,9 +418,15 @@ try {
     $report.previousVersion = (Get-Content -Raw -LiteralPath $previousVersionPath).Trim()
     if ($report.previousVersion -eq $releaseVersion) { throw 'Previous artifact must have a different version for the upgrade check.' }
     $report.previousInstall = 'verified'
+    if ($VerifyBrowserData) { Invoke-BrowserProgress -Phase 'seed' }
     Invoke-SetupAction -Action 'update'
     if ((Get-Content -Raw -LiteralPath $previousVersionPath).Trim() -ne $releaseVersion) { throw 'Upgrade did not write the expected version.' }
     if ((Get-FileHash -LiteralPath $learnerDataPath -Algorithm SHA256).Hash -ne $learnerDataHash) { throw 'Upgrade changed the preservation marker.' }
+    if ($VerifyBrowserData) {
+      Invoke-BrowserProgress -Phase 'read'
+      $report.browserDataRestore = 'verified'
+      $report.preservationScope = 'Installed Electron upgrade: synthetic coach draft, preferences and IndexedDB sentinel. File marker through uninstall.'
+    }
     $report.upgrade = 'verified'
     Invoke-SetupAction -Action 'uninstall'
     if (Test-Path -LiteralPath $installRoot) { throw 'Upgrade test left the isolated installation root behind.' }

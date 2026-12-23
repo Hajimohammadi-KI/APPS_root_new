@@ -80,6 +80,26 @@ const perfect = new Map(
     did: "done",
   }),
 );
+function inPersonalName(before: string): boolean {
+  // Only continue through capitalized name components, initials and academic
+  // suffixes. A later occurrence in a different context needs its own review.
+  let prefix = before.trimEnd();
+  for (let count = 0; count <= 3; count++) {
+    if (
+      /(?:^|[\s,(])(?:herrn?|frau|fr\.|dr\.?|prof\.?|professor(?:in)?|doktor(?:in)?|kolleg(?:e|in)|freund(?:in)?|familie|liebe[rn]?|hallo|hei(?:ß|ss)[et]|(?:nachname|name) (?:ist|lautet)|m(?:r|rs|s)\.?|miss|sir|doctor|dear|hello|called|named|friend|teacher|coach|(?:surname|name)(?: is|['’]s))$/iu.test(
+        prefix,
+      )
+    )
+      return true;
+    const component =
+      /\s+(?:\p{Lu}[\p{L}\p{M}'’-]*|\p{Lu}\.|med\.|von|van|de|der)$/u.exec(
+        prefix,
+      );
+    if (!component) break;
+    prefix = prefix.slice(0, component.index);
+  }
+  return false;
+}
 const governed = new Map(
   Object.entries({
     interested: ["on for", "in"],
@@ -93,6 +113,29 @@ const governed = new Map(
     rely: ["of", "on"],
   }),
 );
+// An adjective's usual complement does not determine the preposition in
+// a separate expression of time or reason. Stop at a clause boundary.
+function possibleAdjunct(word: string, following: string): boolean {
+  const phrase = following.trimStart().split(/[,;:.!?\n]/u, 1)[0]!;
+  // A bounded noun phrase can supply its own reason, regardless of the adjective.
+  if (word === "for" && /^(?:[\p{L}’-]+\s+){0,3}reasons?\b/iu.test(phrase))
+    return true;
+  if (word === "on" && /^and\s+off\b/iu.test(phrase)) return true;
+  if (word === "for")
+    return /^(?:(?:a|an|the|half|almost|nearly|over|more|less|than|only|just|very|so|first|last|second|third|short|brief|long|little|few|many|some|several|couple|of|one|two|three|four|five|six|seven|eight|nine|ten|personal|professional|good|various|\d+)\s+){0,4}(?:while|moments?|seconds?|minutes?|hours?|days?|weeks?|months?|years?|decades?|times?|ages|reasons?|good|ever|long)\b/iu.test(
+      phrase,
+    );
+  if (word === "on")
+    return /^(?:(?:a|the|my|his|her|our|their|this|that|each|every|both|first|second|third|last|next|several|many|some)\s+){0,3}(?:day|birthday|visit|occasion|arrival|return|hearing|seeing|learning|behalf|account|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b/iu.test(
+      phrase,
+    );
+  if (word === "from")
+    return /^(?:(?:the|an?|that|this|my|his|her|our|their|very|early|young|first)\s+){0,3}(?:start|beginning|outset|moment|day|time|age|childhood|birth|then|now|today|yesterday|tomorrow|\d+)\b/iu.test(
+      phrase,
+    );
+  return false;
+}
+
 function grammatical(
   lex: Lexicon,
   lang: WritingLanguage,
@@ -100,6 +143,7 @@ function grammatical(
   word: string,
   right: string,
   after: string,
+  following: string,
 ): Choice | null {
   const left = before.at(-1) ?? "",
     next = right.toLowerCase(),
@@ -137,12 +181,7 @@ function grammatical(
       wrong?.split(" ").includes(word) &&
       replacement &&
       !/^(?:with|on)$/.test(next) &&
-      !(
-        left === "interested" &&
-        /^(?:behalf|account|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/.test(
-          next,
-        )
-      ) &&
+      !possibleAdjunct(word, following) &&
       score(replacement) > 0.84
     )
       return { replacement, kind: "preposition" };
@@ -966,11 +1005,13 @@ export function predictLocalEdits(
     const before: string = previousFixed
       ? (out.slice(-128) + response.slice(cursor, start)).slice(-128)
       : response.slice(Math.max(0, start - 128), start);
-    // A surname after an academic title can resemble another surname.
-    // Preserve the separate, uncertainty-labelled comparison after Herrn.
+    // A personal name may include a given name, initials or several titles.
+    // Use the original context so a mistyped title still gets the existing
+    // uncertainty-labelled comparison, and stop at ordinary sentence words.
     if (
       /^\p{Lu}/u.test(original) &&
-      (/^(?:doktor|doktorin|doctor|professorin|prof)$/u.test(left) ||
+      (inPersonalName(response.slice(Math.max(0, start - 128), start)) ||
+        /^(?:doktor|doktorin|doctor|professorin|prof)$/u.test(left) ||
         (left === "." &&
           /^(?:mr|mrs|ms|dr|prof|fr)$/u.test(lower[i - 2] ?? "")) ||
         /^(?:name|nachname|surname)$/u.test(lower[i - 2] ?? ""))
@@ -1006,6 +1047,7 @@ export function predictLocalEdits(
               original,
               /^\p{L}/u.test(right) ? right : "",
               lower[i + 2] ?? "",
+              response.slice(end, end + 128),
             ) ??
             spell(
               lex,

@@ -620,7 +620,9 @@ export async function deleteCompleteLearnerData(
     if (
       key &&
       (ownsStorageKey(key, language) ||
-        key.startsWith("coach-transfer:v1:" + language + ":"))
+        key.startsWith("coach-transfer:v1:" + language + ":") ||
+        // Device checks must be erasable without making them portable evidence.
+        key.startsWith("device-check:v1:" + language + ":"))
     )
       keys.push(key);
   }

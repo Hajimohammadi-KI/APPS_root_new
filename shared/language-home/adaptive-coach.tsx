@@ -23,7 +23,12 @@ import {
 } from "@automaticity/learning-core/automaticity";
 import { CoachSession } from "./coach-session";
 import { CoachTransfer, TransferTrend } from "./coach-transfer";
-import { CoachVoice } from "./coach-voice";
+import {
+  AnswerErrorContext,
+  CoachVoice,
+  useAnswerError,
+  type AnswerError,
+} from "./coach-voice";
 import { CoachProgress } from "./coach-progress";
 import { CoachAnalysis, type Feedback } from "./coach-analysis";
 import { PersonalCheck } from "./personal-check";
@@ -42,8 +47,15 @@ function focusExercise() {
     const active = document.activeElement;
     if (active && active !== document.body && active !== previous) return;
     const section = document.getElementById("coach-focus");
-    section?.focus({ preventScroll: true });
-    section?.scrollIntoView({ block: "start" });
+    // Announce the changed task or verdict instead of replaying the entire session panel.
+    const target =
+      section?.querySelector<HTMLElement>(
+        '.ac-inputs textarea[aria-invalid="true"]',
+      ) ??
+      section?.querySelector<HTMLElement>("[data-coach-heading]") ??
+      section;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "start" });
   });
 }
 const prompts = {
@@ -94,6 +106,7 @@ function Exercise({
   const [busy, setBusy] = useState(false);
   const pasted = useRef(restored?.pasted ?? false);
   const [text, setText] = useState(restored?.text ?? "");
+  const error = useAnswerError("ac-question");
   function writeDraft(value: string, current = state, withHint = assisted) {
     if (!slot) return;
     try {
@@ -274,7 +287,9 @@ function Exercise({
       {open ? (
         <>
           <div className="ac-prompt">
-            <h2 id="ac-question">{task.prompt}</h2>
+            <h2 id="ac-question" data-coach-heading="" tabIndex={-1}>
+              {task.prompt}
+            </h2>
             <p dir="rtl" lang="fa">
               {task.promptFa}
             </p>
@@ -317,7 +332,7 @@ function Exercise({
                 data-response=""
                 ref={box}
                 id="ac-response"
-                aria-describedby="ac-question"
+                {...error.attributes}
                 value={text}
                 readOnly={busy}
                 rows={3}
@@ -352,6 +367,7 @@ function Exercise({
                   writeDraft(e.currentTarget.value);
                 }}
               />
+              {error.message}
               {problem ? (
                 <p role="alert" dir="rtl" lang="fa">
                   ذخیرهٔ پیش‌نویس ممکن نشد. برای حفظ متن، آن را کپی کن و صفحه را
@@ -408,7 +424,7 @@ export function AdaptiveCoach({ state, day, save }: Props) {
   // Focus is device-specific. A saved preference always takes precedence over screen width.
   const key = `coach-focus-mode:${state.language}`;
   const [quiet, setQuiet] = useState(false);
-  const [invalid, setInvalid] = useState(false);
+  const [invalid, setInvalid] = useState<AnswerError>(null);
   useEffect(() => {
     let choice: string | null = null;
     try {
@@ -504,7 +520,7 @@ export function AdaptiveCoach({ state, day, save }: Props) {
     />
   ) : null;
   function proceed() {
-    setInvalid(false);
+    setInvalid(null);
     setFeedback(null);
     setBlocked(false);
     focusExercise();
@@ -514,15 +530,13 @@ export function AdaptiveCoach({ state, day, save }: Props) {
   function submit(response: CoachResponse) {
     // Reject a placeholder before draft confirmation so it stays editable instead of showing a storage error.
     if (response.mode === "text" && !coachSentence(response.text)) {
-      setInvalid(true);
-      requestAnimationFrame(() =>
-        document
-          .getElementById("ac-validation")
-          ?.scrollIntoView({ block: "nearest" }),
+      setInvalid(
+        response.transcribedMs === undefined ? "written" : "transcript",
       );
+      focusExercise();
       return false;
     }
-    setInvalid(false);
+    setInvalid(null);
     const { task } = decision;
     let result: Feedback | null = null;
     if (
@@ -549,6 +563,20 @@ export function AdaptiveCoach({ state, day, save }: Props) {
     <section
       className="dc-card ac-panel"
       id="coach-focus"
+      // Wait until the controlled editor has consumed the keystroke. A capture-phase
+      // render can put the old draft back before the input handler reads the new value.
+      onChange={(event) => {
+        if (invalid && event.target instanceof HTMLTextAreaElement)
+          setInvalid(null);
+      }}
+      onClickCapture={(event) => {
+        if (
+          invalid === "transcript" &&
+          event.target instanceof Element &&
+          event.target.closest("[data-voice-discard]")
+        )
+          setInvalid(null);
+      }}
       onFocusCapture={() => {
         if (question?.phase === "pre" && question.index === 0)
           setIssued(question.key);
@@ -610,41 +638,38 @@ export function AdaptiveCoach({ state, day, save }: Props) {
         />
       ) : null}
       {/* A quiz is the sole question until both responses are saved. Keep the existing clock and stage boundaries. */}
-      {question || session.report ? null : session.activity ===
-        "spontaneous" ? (
-        <CoachTransfer
-          state={state}
-          day={day}
-          task={decision.task}
-          feedback={feedback}
-          onNext={proceed}
-          onBusy={setBlocked}
-          onAnswer={submit}
-        />
-      ) : feedback ? (
-        <CoachAnalysis
-          feedback={feedback}
-          decision={decision}
-          onNext={proceed}
-        />
-      ) : (
-        <Exercise
-          key={`${day}-${session.plan.plan}-${session.progress.index}-${decision.task.id}-${decision.phase}-${state.training?.attempts.length ?? 0}`}
-          state={state}
-          day={day}
-          save={save}
-          decision={decision}
-          submit={submit}
-          onBusy={setBlocked}
-          running={running}
-          linkedPlan={linkedPlan}
-        />
-      )}
-      {invalid ? (
-        <p id="ac-validation" role="alert" lang="fa" dir="rtl">
-          یک جمله با دست‌کم دو واژهٔ متفاوت بنویس. پاسخت هنوز ثبت نشده است.
-        </p>
-      ) : null}
+      <AnswerErrorContext.Provider value={invalid}>
+        {question || session.report ? null : session.activity ===
+          "spontaneous" ? (
+          <CoachTransfer
+            state={state}
+            day={day}
+            task={decision.task}
+            feedback={feedback}
+            onNext={proceed}
+            onBusy={setBlocked}
+            onAnswer={submit}
+          />
+        ) : feedback ? (
+          <CoachAnalysis
+            feedback={feedback}
+            decision={decision}
+            onNext={proceed}
+          />
+        ) : (
+          <Exercise
+            key={`${day}-${session.plan.plan}-${session.progress.index}-${decision.task.id}-${decision.phase}-${state.training?.attempts.length ?? 0}`}
+            state={state}
+            day={day}
+            save={save}
+            decision={decision}
+            submit={submit}
+            onBusy={setBlocked}
+            running={running}
+            linkedPlan={linkedPlan}
+          />
+        )}
+      </AnswerErrorContext.Provider>
       {historyBelow ? checks : null}
       {session.report && !question ? <TransferTrend state={state} /> : null}
       {!question ? (

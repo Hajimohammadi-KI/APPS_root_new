@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   canRecordVoice,
   CoachRecorder,
@@ -41,6 +41,29 @@ const copy = {
   },
 };
 
+// A recording can leave a read-only writing box beside its editable transcript.
+// Describe the error only on the editor that supplied the rejected text.
+export type AnswerError = "written" | "transcript" | null;
+export const AnswerErrorContext = createContext<AnswerError>(null);
+
+export function useAnswerError(question?: string) {
+  const invalid =
+    useContext(AnswerErrorContext) === (question ? "written" : "transcript");
+  return {
+    attributes: {
+      "aria-invalid": invalid || undefined,
+      "aria-describedby": invalid
+        ? [question, "ac-validation"].filter(Boolean).join(" ")
+        : question,
+    },
+    message: invalid ? (
+      <p id="ac-validation" role="alert" lang="fa" dir="rtl">
+        یک جمله با دست‌کم دو واژهٔ متفاوت بنویس. پاسخت هنوز ثبت نشده است.
+      </p>
+    ) : null,
+  };
+}
+
 interface VoiceProps {
   purpose?: "conversation";
   disabled?: boolean;
@@ -60,6 +83,7 @@ export function CoachVoice({
   const [supported, setSupported] = useState<boolean | null>(null);
   const [state, setState] = useState<CaptureState>({ status: "idle" });
   const [transcript, setTranscript] = useState("");
+  const error = useAnswerError();
   const busy = useRef(onBusy);
   const recorder = useRef<CoachRecorder | null>(null);
   useEffect(() => {
@@ -134,6 +158,7 @@ export function CoachVoice({
           </label>
           <textarea
             id="ac-transcript"
+            {...error.attributes}
             data-transcript=""
             spellCheck={false}
             autoCorrect="off"
@@ -142,6 +167,7 @@ export function CoachVoice({
             value={transcript}
             onChange={(e) => setTranscript(e.currentTarget.value)}
           />
+          {error.message}
         </>
       ) : null}
       {supported ? (

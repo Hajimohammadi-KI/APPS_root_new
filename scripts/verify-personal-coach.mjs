@@ -251,6 +251,14 @@ async function run(browser, options, lang, origin, profile) {
       await history.locator(":scope > summary").click();
     const report = history.locator("[data-personal-cycle]");
     await expect(report).toHaveCount(1);
+    // The target label and actual elapsed interval should both be visible.
+    for (const days of [7, 30]) {
+      await expect(
+        report.locator('[data-personal-summary="day' + days + '"]'),
+      ).toContainText(
+        new RegExp("(after " + days + " days|nach " + days + " Tagen)"),
+      );
+    }
     for (const phase of phases) {
       await expect(
         report.locator(`[data-personal-summary="${phase}"]`),

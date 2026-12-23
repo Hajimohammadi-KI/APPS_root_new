@@ -6,6 +6,7 @@ const targets = [
 ];
 const files = {
   // Bundle the same voluntary device check in both courses.
+  "device-check-model.ts": "components/device-check-model.ts",
   "device-check.tsx": "components/device-check.tsx",
   "device-platform.ts": "components/device-platform.ts",
   "placement.tsx": "components/placement.tsx",

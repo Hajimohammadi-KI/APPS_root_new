@@ -260,3 +260,10 @@ html body #backup {
   outline: 3px solid #006969;
   outline-offset: 3px;
 }
+
+/* Keep the optional local actions reachable at narrow widths and high zoom. */
+.device-check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}

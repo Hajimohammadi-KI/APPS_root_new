@@ -3320,3 +3320,90 @@ test("W29 do not turn an animal into a room, a walk in water into a wait or a co
     "Ich sehe drei Kühe auf der Weide.",
   );
 });
+
+test("R35 preserve names beyond the first token of an introduction or title", () => {
+  for (const [language, draft] of [
+    ["de", "Ich heiße Anna Wihle."],
+    ["de", "Mein Name ist Hans Wihle."],
+    ["de", "Ich spreche mit Herrn Max Wihle."],
+    ["de", "Frau Dr. med. Wihle kommt."],
+    ["de", "Meine Kollegin Wiliam ist da."],
+    ["en", "My name is George Lodon."],
+    ["en", "My name’s Lodon."],
+    ["en", "This is Ms. A. Lodon."],
+    ["en", "Dear James Greman, thank you."],
+    ["en", "My friend Lodon is here."],
+    ["en", "Professor John Lodon called."],
+  ] as const) {
+    const feedback = check(language, draft);
+    expect(feedback.correction, draft).toBeNull();
+    expect(feedback.verdict).toBe("not_assessed");
+  }
+  // The same word can be an unrelated city later in the same response.
+  expect(check("en", "Dr Jane Lodon lives in Lodon.").correction).toBe(
+    "Dr Jane Lodon lives in London.",
+  );
+  expect(
+    check("de", "Ich habe mit Frau Anna Wihle gesprohcen.").correction,
+  ).toBe("Ich habe mit Frau Anna Wihle gesprochen.");
+});
+
+test("R35 preserve evaluation in academic German while repairing verb placement", () => {
+  for (const draft of [
+    "Wir müssen die Daten evaluieren.",
+    "Wir evaluieren das Modell.",
+    "Er evaluiert das Modell.",
+    "Die Daten sollen evaluiert werden.",
+    "Wir müssen das Gebiet evakuieren.",
+  ])
+    expect(check("de", draft).correction, draft).toBeNull();
+  expect(check("de", "Dann wir evaluieren das Modell.").correction).toBe(
+    "Dann evaluieren wir das Modell.",
+  );
+});
+
+test("R35 a time or reason adjunct is not an adjective's prepositional object", () => {
+  for (const draft of [
+    "I was interested for half an hour.",
+    "She was interested for almost a year.",
+    "I was interested for more than a year.",
+    "I was interested for no particular reason.",
+    "I was interested for financial reasons.",
+    "I was interested on and off.",
+    "I was interested on both occasions.",
+    "I was interested for the first time.",
+    "She was interested for three weeks.",
+    "He seemed interested for a moment.",
+    "I was interested for a few minutes.",
+    "They were interested for a long time.",
+    "I am interested for personal reasons.",
+    "You are interested for good reason.",
+    "I was interested on the first day.",
+    "I was interested on my first visit.",
+    "He was afraid from the start.",
+    "He was afraid from the very beginning.",
+    "He was afraid from the moment he arrived.",
+    "He was afraid from day one.",
+    "I was afraid from childhood.",
+    "I was afraid from then on.",
+    "I was afraid from that moment on.",
+    "I was afraid from a young age.",
+    "I was interested on my birthday.",
+    "She seemed interested for only a few moments.",
+  ])
+    expect(check("en", draft).correction, draft).toBeNull();
+  expect(check("en", "I am interested for the project.").correction).toBe(
+    "I am interested in the project.",
+  );
+  expect(check("en", "He was afraid from the dog.").correction).toBe(
+    "He was afraid of the dog.",
+  );
+  // A later adjunct must not hide a genuine complement error.
+  expect(
+    check("en", "I am interested for the project this year.").correction,
+  ).toBe("I am interested in the project this year.");
+  expect(
+    check("en", "My sister is interested on photography these days.")
+      .correction,
+  ).toBe("My sister is interested in photography these days.");
+});

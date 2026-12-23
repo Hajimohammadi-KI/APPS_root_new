@@ -1,5 +1,16 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { requestBackupDownload } from "./backup-download";
+import {
+  deviceKey,
+  InvalidCheck,
+  readCheck,
+  storeCheck,
+  clearCheck,
+  pairIds,
+  devices,
+  type Result,
+  type SavedCheck,
+} from "./device-check-model";
 import type { InstallPlatform } from "./device-platform";
 
 // Record only explicit observations. A standalone window cannot prove a second launch,
@@ -39,8 +50,7 @@ const checks = [
     "فقط با دادهٔ آزمایشی و در یک نمایهٔ خالی، نسخهٔ پشتیبان را بازیابی و پاسخ‌ها را مقایسه کن.",
   ],
 ] as const;
-type Result = "not-tested" | "observed" | "problem";
-const devices = ["iPad", "iPhone", "Mac", "Windows", "Android"] as const;
+
 export function DeviceCheck({
   language,
   device,
@@ -53,12 +63,71 @@ export function DeviceCheck({
   const [peer, setPeer] = useState("");
   const [answers, setAnswers] = useState<Record<string, Result>>({});
   const [failed, setFailed] = useState(false);
+  const key = deviceKey(language, device);
+  const [snapshot, setSnapshot] = useState<SavedCheck | null>(null);
+  const summary = useRef<HTMLElement>(null);
+  const [invalid, setInvalid] = useState<InvalidCheck | null>(null);
+  const [message, setMessage] = useState("");
+  useEffect(() => {
+    try {
+      const previous = readCheck(window.localStorage, key);
+      if (previous) {
+        setPeer(previous.peer);
+        setAnswers(previous.answers);
+        setSnapshot(previous);
+        setMessage(
+          "مشاهده‌های ذخیره‌شده باز شدند. بازگشت روز بعد را فقط پس از آزمایش خودت ثبت کن.",
+        );
+      }
+    } catch (e) {
+      if (e instanceof InvalidCheck) setInvalid(e);
+      setMessage(
+        "خواندن گزارش ممکن نیست. همچنان می‌توانی گزارش تازه را دانلود کنی.",
+      );
+    }
+  }, [key]);
+  function save() {
+    try {
+      // Persistence is explicit so a shared tablet stays private by default.
+      setSnapshot(
+        storeCheck(window.localStorage, key, snapshot, { peer, answers }),
+      );
+      setMessage(
+        "روی همین دستگاه ذخیره شد. برای ثبت تغییرات بعدی دوباره ذخیره کن.",
+      );
+    } catch {
+      setMessage(
+        "ذخیره انجام نشد. ممکن است گزارش در پنجرهٔ دیگری تغییر کرده باشد یا حافظه در دسترس نباشد. ابتدا گزارش را دانلود کن.",
+      );
+    }
+  }
+  function forget() {
+    if (!snapshot && !invalid) return;
+    try {
+      if (invalid) {
+        invalid.clear();
+        setInvalid(null);
+      } else if (snapshot) {
+        clearCheck(window.localStorage, key, snapshot);
+        setSnapshot(null);
+        setAnswers({});
+        setPeer("");
+      }
+      // The erase action disappears, so preserve keyboard navigation at the panel heading.
+      summary.current?.focus();
+      setMessage("گزارش این دستگاه پاک شد.");
+    } catch {
+      setMessage(
+        "گزارش پاک نشد. صفحه را دوباره باز کن و نسخهٔ ذخیره‌شده را بررسی کن.",
+      );
+    }
+  }
   const observations = checks.map(([id]) => ({
     id,
     result: answers[id] ?? "not-tested",
   }));
   const count = observations.filter((a) => a.result !== "not-tested").length;
-  const linkChecks = new Set(["send", "return", "offline", "conflict"]);
+  const linkChecks = new Set(pairIds);
   function download() {
     try {
       // Keep the report anonymous and separate from sync and learner backups.
@@ -86,12 +155,12 @@ export function DeviceCheck({
   }
   return (
     <details className="device-check" data-device-check="" lang="fa" dir="rtl">
-      <summary>ثبت آزمایش دستگاه و همگام‌سازی · اختیاری</summary>
+      <summary ref={summary}>ثبت آزمایش دستگاه و همگام‌سازی · اختیاری</summary>
       <p>
         فقط مواردی را که خودت امتحان کرده‌ای ثبت کن. برای آزمون انتقال و بازیابی
-        از دادهٔ واقعی استفاده نکن. هیچ اطلاعاتی ارسال نمی‌شود. نتیجه‌ها فقط تا
-        بستن یا بارگذاری دوبارهٔ صفحه می‌مانند. پس از آزمایش به اینجا برگرد و
-        گزارش را ذخیره کن.
+        از دادهٔ واقعی استفاده نکن. هیچ اطلاعاتی ارسال نمی‌شود. نتیجه‌ها فقط با
+        انتخاب خودت روی همین دستگاه ذخیره می‌شوند. نسخهٔ ذخیره‌شده در اولین
+        بازدید پس از ۷ روز پاک می‌شود.
       </p>
       <p>حالت فعلی این پنجره · {installed ? "برنامهٔ مستقل" : "مرورگر"}</p>
       <label>
@@ -101,6 +170,7 @@ export function DeviceCheck({
           value={peer}
           onChange={(e) => {
             // A report for a different pair must not inherit previous transfer results.
+            setMessage("تغییرات ذخیره نشده‌اند.");
             setPeer(e.target.value);
             setAnswers((old) =>
               Object.fromEntries(
@@ -123,6 +193,7 @@ export function DeviceCheck({
               value={answers[id] ?? "not-tested"}
               data-observation={id}
               onChange={(e) => {
+                setMessage("تغییرات ذخیره نشده‌اند.");
                 const value = e.target.value as Result;
                 setAnswers((old) => ({ ...old, [id]: value }));
               }}
@@ -134,14 +205,36 @@ export function DeviceCheck({
           </label>
         ),
       )}
-      <button
-        type="button"
-        data-device-report=""
-        disabled={!count}
-        onClick={download}
-      >
-        دریافت گزارش محلی ({count})
-      </button>
+      <div className="device-check-actions">
+        <button
+          type="button"
+          data-save-observations=""
+          onClick={save}
+          disabled={!count || Boolean(invalid)}
+        >
+          ذخیره روی این دستگاه
+        </button>
+        {snapshot || invalid ? (
+          <button type="button" data-forget-observations="" onClick={forget}>
+            {invalid ? "پاک کردن گزارش ناخوانا" : "پاک کردن گزارش این دستگاه"}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          data-device-report=""
+          disabled={!count}
+          onClick={download}
+        >
+          دریافت گزارش محلی ({count})
+        </button>
+      </div>
+      {snapshot ? (
+        <p>
+          آخرین ذخیرهٔ محلی ·{" "}
+          {new Date(snapshot.savedAt).toLocaleDateString("fa-IR")}
+        </p>
+      ) : null}
+      <p role="status">{message}</p>
       {failed ? (
         <p role="alert">
           دریافت گزارش انجام نشد. اجازهٔ ذخیرهٔ فایل را بررسی کن.

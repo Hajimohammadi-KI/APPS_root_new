@@ -5,6 +5,7 @@ import {
   keysRemovedByRestore,
 } from "./backup";
 import { ownsStorageKey, type LocalStore } from "./storage";
+import { collectProgress } from "../progress-state";
 
 const memoryStorage = (
   entries: [string, string][],
@@ -135,3 +136,28 @@ test("erasure removes orphaned speech annotations for this language only, never 
   await deleteCompleteLearnerData({ storage, indexedDB: factory }, "en");
   expect(storage.keys()).toEqual(["coach-transfer:v1:de:stay"]);
 });
+
+// A check on one browser says nothing about another installation.
+for (const language of ["en", "de"] as const) {
+  test(
+    language +
+      " device checks are local, excluded from backup and sync, and erased with learner data",
+    async () => {
+      const own = "device-check:v1:" + language + ":launch";
+      const other =
+        "device-check:v1:" + (language === "en" ? "de" : "en") + ":launch";
+      const storage = memoryStorage([
+        [own, "true"],
+        [other, "true"],
+      ]);
+      expect(ownsStorageKey(own, language)).toBeFalse();
+      expect(collectProgress(storage, language).has(own)).toBeFalse();
+      const { factory } = fakeIndexedDB();
+      await deleteCompleteLearnerData(
+        { storage, indexedDB: factory },
+        language,
+      );
+      expect(storage.keys()).toEqual([other]);
+    },
+  );
+}

@@ -78,7 +78,16 @@ export function personalProgress(
         : name === "day7" &&
           end !== undefined &&
           now >= end + 30 * personalDayMs);
+    // Scheduled labels describe a target. A pair may arrive days late or straddle two days.
+    const elapsedDays =
+      end !== undefined && (name === "day7" || name === "day30") && marks.length
+        ? {
+            first: Math.floor((marks[0]!.at - end) / personalDayMs),
+            last: Math.floor((marks.at(-1)!.at - end) / personalDayMs),
+          }
+        : null;
     return {
+      elapsedDays,
       name,
       matches,
       other,

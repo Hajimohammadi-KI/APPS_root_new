@@ -113,6 +113,9 @@ export function checkCalibrationScope(config: CalibrationConfig) {
   if (
     typeof config.sourceUrl !== "string" ||
     !/^https:\/\/[^/\s]+/u.test(config.sourceUrl) ||
+    // Published research summaries echo this URL. A private query, token fragment
+    // or an invisible line break must never be copied into an exported report.
+    /[?#\s\p{Cc}\p{Cf}]/u.test(config.sourceUrl) ||
     !URL.canParse(config.sourceUrl) ||
     new URL(config.sourceUrl).username ||
     new URL(config.sourceUrl).password ||

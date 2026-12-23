@@ -99,6 +99,38 @@ for (const [browserType, profile] of [
             1,
           );
           assert.equal(result.observations[0].result, "problem");
+          // Voluntary persistence has to survive a new visit without inventing a next-day result.
+          const localKey = () =>
+            p.evaluate(() =>
+              Object.keys(localStorage).filter((k) =>
+                k.startsWith("device-check:v1:"),
+              ),
+            );
+          assert.deepEqual(await localKey(), []);
+          await panel.locator("[data-save-observations]").click();
+          await expect(
+            panel.locator("[data-forget-observations]"),
+          ).toBeVisible();
+          assert.equal((await localKey()).length, 1);
+          // Reopening the same hash can be a same-document navigation in Chromium.
+          const reload = await p.reload({ waitUntil: "networkidle" });
+          assert.equal(reload?.status(), 200);
+          if (!(await p.locator("#install").evaluate((d) => d.open)))
+            await p.locator("#install > summary").click();
+          if (!(await panel.evaluate((d) => d.open)))
+            await panel.locator("summary").click();
+          await expect(panel.locator("[data-observation=launch]")).toHaveValue(
+            "problem",
+          );
+          await expect(
+            panel.locator("[data-observation=tomorrow]"),
+          ).toHaveValue("not-tested");
+          await expect(panel.locator("[data-peer]")).toHaveValue("Windows");
+          await fit();
+          await panel.locator("[data-forget-observations]").click();
+          await expect(panel.locator("summary")).toBeFocused();
+          await expect(report).toBeDisabled();
+          assert.deepEqual(await localKey(), []);
           await navigate("/coach");
           await p.locator("[data-coach-form] [type=submit]").click();
           const saved = () =>

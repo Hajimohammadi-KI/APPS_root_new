@@ -9,7 +9,11 @@ import {
   resumeLink,
 } from "./progress-state";
 import {
+  addRecall,
+  appendCoachDraft,
   createCoach,
+  recordSnapshot,
+  rateRecall,
   trackCoachTime,
   finishCoachStage,
   useGuidedDay,
@@ -19,7 +23,12 @@ import { ownsStorageKey } from "./automaticity/storage";
 import { connectionKey, SyncFailure } from "./progress-sync";
 import { coachBank } from "./automaticity/coach-bank";
 import { coachDraftSlot } from "./automaticity/coach-draft";
-import { currentQuestion, train } from "./automaticity/coach-diary";
+import {
+  currentQuestion,
+  hint,
+  timed,
+  train,
+} from "./automaticity/coach-diary";
 
 const code = "AbCdEfGhIjKlMnOpQrStUvWxYz012345";
 const pref = "automaticity:v2:de:",
@@ -591,6 +600,370 @@ for (const language of ["en", "de"] as const) {
       latencyMs: null,
     });
   };
+  // A delayed write can roll back a paired diary without changing its last
+  // sync hashes. No actual learner account or browser data is involved here.
+  test(
+    language +
+      " R14 stale backups cannot erase a guided answer or completed stage",
+    async () => {
+      const saved = finishCoachStage(answer(firstDay, false), firstDay, 0);
+      const base = await hashes(rows(saved));
+      for (const [left, right] of [
+        [seed, saved],
+        [saved, seed],
+      ] as const) {
+        const result = await planChanges(
+          rows(left),
+          rows(right),
+          base,
+          language,
+        );
+        expect(result.conflicts).toEqual([]);
+        const next = loadCoach(
+          { getItem: () => result.rows.get(key)! },
+          language,
+        )!;
+        expect(next.training?.attempts).toEqual(saved.training?.attempts!);
+        expect(next.days[firstDay]?.boundaries).toEqual([1]);
+      }
+      expect(
+        (await planChanges(new Map(), rows(saved), base, language)).conflicts,
+      ).toContain(key);
+    },
+  );
+  test(
+    language +
+      " R14 a restored diary retains written samples and cards without blocking a real rating",
+    async () => {
+      const saved = addRecall(
+        appendCoachDraft(
+          recordSnapshot(seed, firstDay, [0, 1, 1, 2], "baseline"),
+          firstDay,
+          "my sample",
+        ),
+        firstDay,
+        "cue",
+        "answer",
+      );
+      const base = await hashes(rows(saved));
+      for (const [left, right] of [
+        [seed, saved],
+        [saved, seed],
+      ] as const) {
+        const result = await planChanges(
+          rows(left),
+          rows(right),
+          base,
+          language,
+        );
+        expect(result.conflicts).toEqual([]);
+        expect(
+          loadCoach({ getItem: () => result.rows.get(key)! }, language),
+        ).toEqual(saved);
+      }
+      const rated = rateRecall(saved, secondDay, 0, "easy");
+      const updated = await planChanges(
+        rows(saved),
+        rows(rated),
+        base,
+        language,
+      );
+      expect(updated.conflicts).toEqual([]);
+      expect(updated.rows).toEqual(rows(rated));
+      const rollback = await planChanges(
+        rows(saved),
+        rows(rated),
+        await hashes(rows(rated)),
+        language,
+      );
+      expect(rollback.conflicts).toContain(key);
+    },
+  );
+  test(
+    language +
+      " R14 a rollback cannot silently delete the paired device's unfinished answer",
+    async () => {
+      const saved = answer(firstDay, false);
+      const db = store();
+      db.setItem(key, JSON.stringify(saved));
+      coachDraftSlot(db, saved, firstDay).write(
+        saved,
+        "unfinished answer",
+        false,
+        false,
+      );
+      const current = collectProgress(db, language),
+        stale = rows(seed);
+      const base = await hashes(current);
+      const draftKey = "automaticity:v2:" + language + ":coach-draft";
+      for (const [left, right] of [
+        [stale, current],
+        [current, stale],
+      ] as const) {
+        const result = await planChanges(left, right, base, language);
+        expect(result.conflicts).toEqual([]);
+        expect(result.rows.get(draftKey)).toBe(current.get(draftKey));
+      }
+      // A real submission advances the diary and legitimately clears the old draft.
+      const task = currentQuestion(saved, firstDay, coachBank).task;
+      const submitted = train(saved, firstDay, coachBank, task.id, {
+        mode: "text",
+        text: task.answer,
+        latencyMs: null,
+      });
+      const result = await planChanges(
+        current,
+        rows(submitted),
+        base,
+        language,
+      );
+      expect(result.conflicts).toEqual([]);
+      expect(result.rows.has(draftKey)).toBe(false);
+    },
+  );
+  test(
+    language + " R14 a lost draft key is not a submission or an explicit edit",
+    async () => {
+      const saved = answer(firstDay, false);
+      const db = store();
+      db.setItem(key, JSON.stringify(saved));
+      const slot = coachDraftSlot(db, saved, firstDay);
+      slot.write(saved, "unfinished answer", false, false);
+      const current = collectProgress(db, language);
+      const base = await hashes(current);
+      const draftKey = "automaticity:v2:" + language + ":coach-draft";
+      // An interrupted device can still report timer ticks after losing the text.
+      for (const partial of [
+        rows(saved),
+        rows(trackCoachTime(saved, firstDay, 0, 4)),
+      ]) {
+        for (const [left, right] of [
+          [current, partial],
+          [partial, current],
+        ] as const) {
+          const result = await planChanges(left, right, base, language);
+          expect(result.conflicts).toEqual([]);
+          expect(result.rows.get(draftKey)).toBe(current.get(draftKey));
+        }
+      }
+      // Clearing text through the editor creates a real, empty draft.
+      slot.write(saved, "", false, false);
+      const cleared = collectProgress(db, language);
+      for (const [left, right] of [
+        [current, cleared],
+        [cleared, current],
+      ] as const) {
+        const result = await planChanges(left, right, base, language);
+        expect(result.conflicts).toEqual([]);
+        expect(result.rows.get(draftKey)).toBe(cleared.get(draftKey));
+      }
+    },
+  );
+  test(
+    language +
+      " R14 an equal or longer timer with a regressed activity split cannot erase measured effort",
+    async () => {
+      const saved = trackCoachTime(seed, firstDay, 0, 18, [12, 4, 2]);
+      const base = await hashes(rows(saved));
+      for (const seconds of [18, 24]) {
+        for (const split of [
+          [1, 0, 0],
+          [13, 3, 2],
+        ] as [number, number, number][]) {
+          const stale = trackCoachTime(seed, firstDay, 0, seconds, split);
+          for (const [left, right] of [
+            [stale, saved],
+            [saved, stale],
+          ] as const) {
+            const result = await planChanges(
+              rows(left),
+              rows(right),
+              base,
+              language,
+            );
+            expect(result.conflicts).toEqual([]);
+            const next = loadCoach(
+              { getItem: () => result.rows.get(key)! },
+              language,
+            )!;
+            expect(next.days[firstDay]?.elapsed?.[0]).toBe(seconds);
+            expect(next.days[firstDay]?.effort).toEqual(
+              saved.days[firstDay]?.effort!,
+            );
+          }
+        }
+      }
+    },
+  );
+  test(
+    language +
+      " R14 one-sided timer rollback retains measured seconds in both directions",
+    async () => {
+      const saved = trackCoachTime(seed, firstDay, 0, 18, [12, 4, 2]);
+      const base = await hashes(rows(saved));
+      // Older versions tracked a total without classifying time by activity.
+      for (const seconds of [8, 18, 24]) {
+        const stale = trackCoachTime(seed, firstDay, 0, seconds);
+        for (const [left, right] of [
+          [stale, saved],
+          [saved, stale],
+        ] as const) {
+          const result = await planChanges(
+            rows(left),
+            rows(right),
+            base,
+            language,
+          );
+          expect(result.conflicts).toEqual([]);
+          const next = loadCoach(
+            { getItem: () => result.rows.get(key)! },
+            language,
+          )!;
+          expect(next.days[firstDay]?.elapsed?.[0]).toBe(Math.max(18, seconds));
+          expect(next.days[firstDay]?.effort).toEqual(
+            saved.days[firstDay]?.effort!,
+          );
+        }
+      }
+    },
+  );
+  test(
+    language +
+      " R14 stale writes retain manual time without preventing a local correction",
+    async () => {
+      const saved = {
+        ...seed,
+        training: { attempts: [], timer: true, minutes: { [firstDay]: 11 } },
+      };
+      const base = await hashes(rows(saved));
+      const corrected = {
+        ...seed,
+        training: { attempts: [], timer: false, minutes: { [firstDay]: 6 } },
+      };
+      const newer = await planChanges(
+        rows(corrected),
+        rows(saved),
+        base,
+        language,
+      );
+      expect(newer.conflicts).toEqual([]);
+      expect(newer.rows).toEqual(rows(corrected));
+      const stale = await planChanges(rows(seed), rows(saved), base, language);
+      expect(stale.conflicts).toEqual([]);
+      expect(
+        loadCoach({ getItem: () => stale.rows.get(key)! }, language)?.training,
+      ).toEqual(saved.training);
+    },
+  );
+  test(
+    language +
+      " R14 stale edits cannot erase placement or turn a hinted answer into independent evidence",
+    async () => {
+      const task = currentQuestion(seed, firstDay, coachBank).task;
+      const placed = {
+        ...seed,
+        placementSkill: task.id,
+        practiceBand: "B" as const,
+      };
+      const before = timed(seed, false);
+      const helped = hint(before, firstDay, task);
+      for (const [saved, older] of [
+        [placed, seed],
+        [helped, before],
+        [helped, answer(firstDay, true)],
+      ] as const) {
+        const base = await hashes(rows(saved));
+        for (const [left, right] of [
+          [saved, older],
+          [older, saved],
+        ] as const) {
+          expect(
+            (await planChanges(rows(left), rows(right), base, language))
+              .conflicts,
+          ).toContain(key);
+        }
+      }
+      // A real answer after a hint is safe to sync because its event is assisted.
+      const done = train(helped, firstDay, coachBank, task.id, {
+        mode: "text",
+        text: task.answer,
+        latencyMs: null,
+      });
+      expect(done.training?.attempts[0]?.assisted).toBe(true);
+      const result = await planChanges(
+        rows(helped),
+        rows(done),
+        await hashes(rows(helped)),
+        language,
+      );
+      expect(result.conflicts).toEqual([]);
+      expect(result.rows).toEqual(rows(done));
+      const stale = rows(answer(firstDay, true));
+      const kept = await planChanges(
+        rows(helped),
+        stale,
+        await hashes(rows(helped)),
+        language,
+        "local",
+      );
+      expect(
+        loadCoach({ getItem: () => kept.rows.get(key)! }, language)?.training,
+      ).toEqual(helped.training!);
+    },
+  );
+  test(
+    language +
+      " R14 an earlier speaking turn cannot retarget a later unfinished scenario",
+    async () => {
+      const take = (state: typeof seed, day: string) => {
+        const task = currentQuestion(state, day, coachBank).task;
+        return train(state, day, coachBank, task.id, {
+          mode: "text",
+          text: task.answer,
+          latencyMs: null,
+        });
+      };
+      const speaking = (state: typeof seed, day: string) => {
+        const retrieval = finishCoachStage(take(state, day), day, 0);
+        return finishCoachStage(take(retrieval, day), day, 1);
+      };
+      const first = take(speaking(seed, firstDay), firstDay);
+      const second = speaking(first, secondDay);
+      const db = store();
+      db.setItem(key, JSON.stringify(second));
+      coachDraftSlot(db, second, secondDay).write(
+        second,
+        "unfinished scenario",
+        false,
+        false,
+      );
+      const retry = take(first, firstDay);
+      const current = collectProgress(db, language);
+      const base = await hashes(rows(first));
+      // Another retry within the existing cycle keeps the same scenario.
+      // Starting a second cycle shifts this draft from a client to a bus trip.
+      const safe = await planChanges(rows(retry), current, base, language);
+      expect(safe.conflicts).toEqual([]);
+      for (const [k, v] of safe.rows) db.setItem(k, v);
+      expect(
+        coachDraftSlot(db, loadCoach(db, language)!, secondDay).draft?.text,
+      ).toBe("unfinished scenario");
+      const previous = rows(take(take(retry, firstDay), firstDay));
+      const draftKey = "automaticity:v2:" + language + ":coach-draft";
+      for (const [left, right, side] of [
+        [previous, current, "remote"],
+        [current, previous, "local"],
+      ] as const) {
+        const result = await planChanges(left, right, base, language);
+        expect(result.conflicts).toContain(key);
+        expect(result.conflicts).toContain(draftKey);
+        const resolved = await planChanges(left, right, base, language, side);
+        expect(resolved.conflicts).toEqual([]);
+        expect(resolved.rows.get(key)).toBe(current.get(key));
+        expect(resolved.rows.get(draftKey)).toBe(current.get(draftKey));
+      }
+    },
+  );
   test(
     language +
       " reopens a genuine active draft after merging another day's evidence",

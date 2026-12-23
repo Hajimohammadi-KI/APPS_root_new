@@ -1,6 +1,6 @@
 {
   "language": "en",
-  "contentVersion": "2026-11-15.3",
+  "contentVersion": "2026-12-23.1",
   "units": [
     {
       "id": "en.c.001",
@@ -2363,19 +2363,7 @@
     "status": "awaiting_human_evidence",
     "contentReviewedTasks": 0,
     "evaluatorApprovedTasks": 0,
-    "missingExpandedScopeFiles": [
-      "docs/grammar-scope/english-specifications.psv",
-      "docs/grammar-scope/german-specifications.psv",
-      "docs/grammar-scope/additions.psv",
-      "docs/grammar-scope/family-audit.psv",
-      "docs/grammar-scope/references.json",
-      "docs/grammar-scope/relationships.json",
-      "docs/grammar-scope/task-policy.json",
-      "docs/grammar-scope/transformation-examples.json",
-      "docs/grammar-scope/protected-material.json",
-      "docs/grammar-scope/baseline-lessons.json",
-      "docs/grammar-scope/inventory.json"
-    ],
+    "missingExpandedScopeFiles": [],
     "selectedCycleReviewLinks": [
       {
         "unitId": "en.c.001",

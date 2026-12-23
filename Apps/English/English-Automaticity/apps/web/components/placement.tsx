@@ -192,6 +192,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
   const [failed, setFailed] = useState(false);
   const [pick, setPick] = useState<number | null>();
   const dialog = useRef<HTMLDialogElement>(null);
+  const entryButton = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const heading = useId();
   const label = useId();
@@ -291,6 +292,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
             type="button"
             className={compact ? "" : "qp-main"}
             data-placement-start=""
+            ref={entryButton}
             aria-haspopup="dialog"
             onClick={open}
           >
@@ -301,7 +303,11 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
               type="button"
               className="qp-plain"
               data-placement-later=""
-              onClick={() => write({ ...state, later: true })}
+              onClick={() => {
+                // Later disappears when the strip contracts. Preserve keyboard position.
+                entryButton.current?.focus();
+                write({ ...state, later: true });
+              }}
             >
               {t.later}
             </button>

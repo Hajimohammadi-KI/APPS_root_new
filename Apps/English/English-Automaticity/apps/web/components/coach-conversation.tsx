@@ -6,7 +6,7 @@ import type {
   CoachState,
   coachDraftSlot,
 } from "@automaticity/learning-core/automaticity";
-import { CoachVoice } from "./coach-voice";
+import { CoachVoice, useAnswerError } from "./coach-voice";
 import type { transferTurn } from "./coach-transfer-model";
 
 type Domain = CoachTask["domain"];
@@ -241,7 +241,10 @@ export function CoachConversation({
         <span>{task.title}</span>
       </div>
       <div className="ac-prompt">
-        <h2 id="conversation-question">{prompt[language]}</h2>
+        {/* Give keyboard users a stable starting point for the new scenario. */}
+        <h2 id="conversation-question" data-coach-heading="" tabIndex={-1}>
+          {prompt[language]}
+        </h2>
         <p lang="fa" dir="rtl">
           {prompt.fa}
         </p>
@@ -296,6 +299,7 @@ function OpenResponse({
   });
   const [problem, setProblem] = useState(slot === null);
   const [recover, setRecover] = useState(!!slot?.differentPrompt);
+  const error = useAnswerError("conversation-question");
   const [draft, setDraft] = useState(
     slot?.differentPrompt ? "" : (slot?.draft?.text ?? ""),
   );
@@ -407,7 +411,7 @@ function OpenResponse({
         <textarea
           data-conversation-response=""
           id="conversation-response"
-          aria-describedby="conversation-question"
+          {...error.attributes}
           rows={4}
           maxLength={2000}
           spellCheck={false}
@@ -441,6 +445,7 @@ function OpenResponse({
             }
           }}
         />
+        {error.message}
         {problem ? (
           <p role="alert" dir="rtl" lang="fa">
             ذخیرهٔ پیش‌نویس ممکن نشد. برای حفظ متن، آن را کپی کن و صفحه را

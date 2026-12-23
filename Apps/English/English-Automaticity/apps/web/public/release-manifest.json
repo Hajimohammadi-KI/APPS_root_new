@@ -1,10 +1,10 @@
 {
-  "publishedAt": "2026-12-23T16:20:08.035Z",
-  "version": "27.4.56",
-  "webRelease": "2026.12.23.2",
+  "publishedAt": "2026-12-23T17:02:17.710Z",
+  "version": "27.4.57",
+  "webRelease": "2026.12.23.3",
   "changes": [
-    "Resume today’s session directly from the home screen.",
-    "Respond freely, recall your correction and practise in a new situation.",
-    "See timed activities, quality goals and incomplete checks separately."
+    "Keyboard focus returns to the answer field after an invalid entry.",
+    "Review conflicting practice history before replacing progress.",
+    "See the actual interval between practice and each follow-up."
   ]
 }

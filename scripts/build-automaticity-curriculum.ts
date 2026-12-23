@@ -20,6 +20,7 @@ import { reviseSingleGapTasks } from "./lib/single-gap-revisions";
 import { reviseC2Transfers } from "./lib/c2-transfer-revisions";
 import { reviseAcceptedAlternatives } from "./lib/accepted-alternative-revisions";
 import { reviseReportedAlternatives } from "./lib/accepted-alternative-expansion";
+import { reviseProductionScenes } from "./lib/production-revisions";
 import { validateGeneratedPractice } from "./lib/grammar-scope";
 import { readProtectedMaterial } from "./lib/grammar-scope-files";
 
@@ -77,12 +78,15 @@ for (const [language, app] of [
     console.log(
       `${language}: decision #${row.issue} not applied: ${row.reason}`,
     );
-  const pack = reviseReportedAlternatives(
-    reviseAcceptedAlternatives(
-      reviseC2Transfers(
-        reviseSingleGapTasks(
-          revisePromptClarity(
-            applyLearningCycles(applyControlledErrorRevisions(applied.pack)),
+  // Apply the new open scenes after the existing versioned corrections.
+  const pack = reviseProductionScenes(
+    reviseReportedAlternatives(
+      reviseAcceptedAlternatives(
+        reviseC2Transfers(
+          reviseSingleGapTasks(
+            revisePromptClarity(
+              applyLearningCycles(applyControlledErrorRevisions(applied.pack)),
+            ),
           ),
         ),
       ),

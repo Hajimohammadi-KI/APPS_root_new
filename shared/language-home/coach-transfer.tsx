@@ -211,7 +211,10 @@ function TransferReview({
       lang={language}
       dir="ltr"
     >
-      <h2>{en ? "Reflect on your answer" : "Kurz zurückblicken"}</h2>
+      {/* Replace the removed submit control with the new review heading in reading order. */}
+      <h2 data-coach-heading="" tabIndex={-1}>
+        {en ? "Reflect on your answer" : "Kurz zurückblicken"}
+      </h2>
       {response.mode === "text" ? (
         <p className="ac-quote">{response.text}</p>
       ) : null}

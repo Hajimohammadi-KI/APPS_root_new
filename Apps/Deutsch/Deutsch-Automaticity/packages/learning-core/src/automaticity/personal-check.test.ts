@@ -251,3 +251,22 @@ test("keep a valid pre in progress across a due boundary, without inventing post
   expect(ask(two, start + 2)?.phase).toBe("day7");
   expect(personalProgress(two, today, start + day).post.missed).toBeFalse();
 });
+
+for (const lang of ["en", "de"] as const) {
+  test(
+    lang + " W32 reports actual elapsed days for late and split follow-ups",
+    () => {
+      const base = practice(submit(submit(enabled(lang), start), start + 1));
+      const week = submit(base, end + 12 * day);
+      const range = submit(week, end + 13 * day);
+      const full = submit(submit(range, end + 39 * day), end + 39 * day + 1);
+      const measured = personalProgress(full, today, end + 40 * day);
+      expect(measured.day7.elapsedDays).toEqual({ first: 12, last: 13 });
+      expect(measured.day30.elapsedDays).toEqual({ first: 39, last: 39 });
+      expect(measured.pre.elapsedDays).toBeNull();
+      expect(
+        personalProgress(week, today, end + 13 * day).day30.elapsedDays,
+      ).toBeNull();
+    },
+  );
+}

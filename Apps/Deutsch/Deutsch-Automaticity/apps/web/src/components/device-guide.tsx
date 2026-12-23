@@ -308,7 +308,9 @@ export function DeviceGuide({
           <ChevronDown aria-hidden="true" />
         </summary>
         {guide}
+        {/* Reset local observations when device detection resolves after hydration. */}
         <DeviceCheck
+          key={language + ":" + device}
           language={language}
           device={device}
           installed={installed}

@@ -81,6 +81,11 @@
 .daily-coach button.dc-main:hover {
   background: #064c40;
 }
+/* Keep the newly focused question or feedback visible below sticky navigation. */
+.daily-coach [data-coach-heading] {
+  scroll-margin-block: 100px 32px;
+}
+.daily-coach [data-coach-heading]:focus-visible,
 .daily-coach :is(input, textarea, select, button, summary, a):focus-visible,
 .daily-coach :is(section, details):focus-visible {
   outline: 3px solid #2b59b4;

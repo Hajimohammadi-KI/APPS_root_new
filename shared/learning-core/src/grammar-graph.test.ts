@@ -142,6 +142,42 @@ const review = (response: string, language: "en" | "de") =>
     openWriting: true,
     supportLanguage: "fa",
   });
+
+// Keep the full technical term as evidence. The head determines number,
+// including when the same phrase is the object of a different predicate.
+for (const [lang, draft, corrected, subject] of [
+  ["en", "The knowledge graph show the conflict.", "The knowledge graph shows the conflict.", "The knowledge graph"],
+  ["en", "The knowledge graphs shows the conflict.", "The knowledge graphs show the conflict.", "The knowledge graphs"],
+  ["en", "The language model detect the conflict.", "The language model detects the conflict.", "The language model"],
+  ["en", "The classifier find the error.", "The classifier finds the error.", "The classifier"],
+  ["en", "The program compare the sources.", "The program compares the sources.", "The program"],
+  ["en", "The parser identify the entity.", "The parser identifies the entity.", "The parser"],
+  ["en", "The research question describe the problem.", "The research question describes the problem.", "The research question"],
+  ["en", "My supervisor review the research questions.", "My supervisor reviews the research questions.", "My supervisor"],
+  ["en", "The language models identifies entities.", "The language models identify entities.", "The language models"],
+  ["en", "Could you compares the language models?", "Could you compare the language models?", "you"],
+  ["de", "Das Sprachmodell finden den Fehler.", "Das Sprachmodell findet den Fehler.", "Das Sprachmodell"],
+  ["de", "Die Sprachmodelle erkennt die Entitäten.", "Die Sprachmodelle erkennen die Entitäten.", "Die Sprachmodelle"],
+  ["de", "Der Klassifikator erkennen die Entität.", "Der Klassifikator erkennt die Entität.", "Der Klassifikator"],
+  ["de", "Die Parser erkennt die Fehler.", "Die Parser erkennen die Fehler.", "Die Parser"],
+  ["de", "Die Programme erkennt die Konflikte.", "Die Programme erkennen die Konflikte.", "Die Programme"],
+  ["de", "Die Forschungsfragen beschreibt den Ansatz.", "Die Forschungsfragen beschreiben den Ansatz.", "Die Forschungsfragen"],
+] as const) {
+  test("technical noun phrase: " + draft, () => {
+    const report = review(draft, lang);
+    expect(report.verdict).toBe("not_assessed");
+    expect(report.correction).toBe(corrected);
+    expect(grammarGraph(draft, lang)[0]?.nodes.find(n => n.role === "subject")?.surface).toBe(subject);
+    expect(review(corrected, lang).correction).toBeNull();
+  });
+}
+test("do not guess a technical compound or silently swap its head", () => {
+  for (const draft of ["The language model and the parser identify entities.", "The language model outputs identify the problem.", "The research team review the results.", "The knowledge graph data show conflicts."]) {
+    expect(review(draft,"en").correction).toBeNull();
+  }
+  expect(compatibleGrammarEdit("The language model detect the conflict.","The knowledge graph detects the conflict.","en")).toBe(false);
+  expect(review("Die Entitäten erkennt das Sprachmodell.", "de").correction).toBeNull();
+});
 for (const language of ["en", "de"] as const) {
   describe(language + " graph evidence in free writing", () => {
     for (const [draft, expected] of repairs[language])

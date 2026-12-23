@@ -6,6 +6,7 @@ import {
   nominal,
   pluralReading,
   subjectPerson,
+  technicalTerm,
   verbs,
   type Lang,
 } from "./grammar-lexicon";
@@ -175,6 +176,9 @@ function extract(unit: Unit, lang: Lang): GrammarClause | undefined {
   let actorEnd = actorAt + 1;
   let possibleFrontedObject = false;
   if (!persons) {
+    // Include a recognised modifier in the subject span while checking
+    // agreement against the head. Never skip an arbitrary intervening word.
+    if (!de && technicalTerm(key(actorEnd), key(actorEnd + 1))) actorEnd++;
     const noun = body[actorEnd]?.text;
     if (!noun) return;
     const title = key(actorAt);
@@ -279,11 +283,14 @@ function extract(unit: Unit, lang: Lang): GrammarClause | undefined {
       return;
     const form = germanArticle(article, gender, personObject ? "dat" : "acc");
     if (!form) return;
-    // Both noun phrases may admit a subject reading. Number agreement
-    // with the second one is positive evidence for object-first V2.
+    // Both noun phrases may admit a subject reading. A reversed reading
+    // matters if it changes the required number or case. Two plural phrases
+    // with identical nominative/accusative forms require the same verb either way.
     objectFirstReading =
       possibleFrontedObject &&
       germanArticle(article, gender, "nom") === article &&
+      (form !== article || required !== head ||
+        !persons.includes(gender === "p" ? 3 : 2)) &&
       (modal ?? predicate).forms[gender === "p" ? 3 : 2] ===
         folded(finite.surface);
     demanded = form + " " + required;
@@ -297,16 +304,17 @@ function extract(unit: Unit, lang: Lang): GrammarClause | undefined {
         ))
     )
       return;
-    const bare = extras.length === 1;
+    // Subject and object readings must accept the same technical terms,
+    // otherwise a change of topic could escape the correction guard.
+    const term = extras.length > 1 && technicalTerm(extras.at(-2)!.text, head);
+    const bare = extras.length === (term ? 2 : 1);
     if (bare && noun !== "p") return;
     if (
       !bare &&
-      !/^(?:the|my|our|your|their|his|her|a|an) (?:knowledge )?[a-z]+$/u.test(
-        obj,
-      )
+      (extras.length !== (term ? 3 : 2) ||
+        !/^(?:the|my|our|your|their|his|her|a|an) /u.test(obj))
     )
       return;
-    if (extras.length === 3 && !/knowledge graphs?$/u.test(obj)) return;
     if (
       /^(?:a|an) /u.test(obj) &&
       (noun === "p" ||

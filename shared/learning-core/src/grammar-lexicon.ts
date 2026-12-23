@@ -107,17 +107,17 @@ export const subjectPerson = (word: string, lang: Lang) =>
   pronouns[lang].get(word);
 
 const deNouns = {
-  m: "Algorithmus Konflikt Text Bericht Ansatz Fehler Betreuer Professor Kollege Graph Wissensgraph Datensatz Plan Entwurf Termin Antrag Vortrag",
-  f: "Methode Frage Arbeit Bachelorarbeit Abschlussarbeit Forschungsfrage Lösung Analyse Hypothese Statistik Präsentation Datei Kante Regel Prüfung Vorlesung Betreuerin Professorin Kollegin Nachricht Aufgabe Quelle Beziehung Relation Entscheidung",
-  n: "Modell Ergebnis Experiment Projekt Problem Beispiel System Verfahren Dokument Datum Programm Thema Seminar Treffen",
-  p: "Modelle Ergebnisse Konflikte Daten Methoden Quellen Beziehungen Kanten Regeln Fragen Algorithmen Datensätze Probleme Beispiele Aufgaben Texte Dokumente Graphen Wissensgraphen",
+  m: "Algorithmus Konflikt Text Bericht Ansatz Fehler Betreuer Professor Kollege Graph Wissensgraph Datensatz Plan Entwurf Termin Antrag Vortrag Parser Klassifikator",
+  f: "Methode Frage Arbeit Bachelorarbeit Abschlussarbeit Forschungsfrage Lösung Analyse Hypothese Statistik Präsentation Datei Kante Regel Prüfung Vorlesung Betreuerin Professorin Kollegin Nachricht Aufgabe Quelle Beziehung Relation Entscheidung Entität",
+  n: "Modell Ergebnis Experiment Projekt Problem Beispiel System Verfahren Dokument Datum Programm Thema Seminar Treffen Sprachmodell",
+  p: "Modelle Ergebnisse Konflikte Daten Methoden Quellen Beziehungen Kanten Regeln Fragen Algorithmen Datensätze Probleme Beispiele Aufgaben Texte Dokumente Graphen Wissensgraphen Sprachmodelle Programme Klassifikatoren Entitäten Forschungsfragen Relationen",
 };
 export type Gender = keyof typeof deNouns;
 // Invariant plurals are identified by their determiner. Treating every
 // occurrence as singular would silently change the learner's meaning.
 export function pluralReading(noun: string, article: string) {
   return (
-    /^(?:Fehler|Betreuer|Verfahren|Treffen)$/u.test(noun) &&
+    /^(?:Fehler|Betreuer|Verfahren|Treffen|Parser)$/u.test(noun) &&
     germanArticle(article, "p", "nom") === article
   );
 }
@@ -126,7 +126,7 @@ for (const gender of Object.keys(deNouns) as Gender[]) {
   for (const noun of deNouns[gender].split(" ")) german.set(noun, gender);
 }
 const english = new Map<string, Gender>();
-for (const word of "algorithm model result conflict graph report supervisor thesis method example study student source dataset system decision question exam lecture assignment problem issue presentation experiment paper document file project message proposal plan chapter professor colleague theory hypothesis text rule date relation edge node degree manager team".split(
+for (const word of "algorithm model result conflict graph report supervisor thesis method example study student source dataset system decision question exam lecture assignment problem issue presentation experiment paper document file project message proposal plan chapter professor colleague theory hypothesis text rule date relation edge node degree manager team program parser classifier entity error".split(
   " ",
 )) {
   english.set(word, "n");
@@ -139,6 +139,13 @@ for (const word of "algorithm model result conflict graph report supervisor thes
 }
 // Avoid guessing the number of English data or the reading of a collective.
 english.set("data", "p");
+// Only known modifier/head pairs form a single referent. The modifier is
+// invariant, so "knowledge graphs" takes its number from "graphs".
+export function technicalTerm(modifier: string, head: string) {
+  return /^(?:knowledge graphs?|language models?|research questions?)$/iu.test(
+    modifier + " " + head,
+  );
+}
 export function nominal(noun: string, lang: Lang) {
   return lang === "de" ? german.get(noun) : english.get(noun.toLowerCase());
 }

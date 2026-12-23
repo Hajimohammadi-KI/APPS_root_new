@@ -116,6 +116,8 @@ for (const app of [
       ...pages,
       de ? "/heute" : "/daily",
       "/icons/open-app.svg",
+      // The public review must survive an offline return without caching the staff archive.
+      "/improvements.html",
       "/learning-core/adherence-shadow.js",
       "/learning-core/forced-output-booster.js",
     ])

@@ -103,7 +103,29 @@ async function exercise(type, base, language) {
           : "I don't know what I should do.",
       );
     await suggestion.locator("button").click();
+    // Reproduce a fast learner focusing the new answer before the scheduled
+    // scroll runs. The coach must not steal focus or lose the first keystroke.
+    await page.evaluate(() => {
+      const area = document.querySelector("[data-adaptive-coach]");
+      const observer = new MutationObserver(() => {
+        const input = area.querySelector("[data-response]");
+        if (!input) return;
+        observer.disconnect();
+        input.focus();
+      });
+      observer.observe(area, { childList: true, subtree: true });
+    });
     await advance.click();
+    await expect(box).toBeVisible();
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => resolve(true)),
+          ),
+        ),
+    );
+    await expect(box).toBeFocused({ timeout: 1500 });
     await send(
       de ? "Dann knnen wir den Fehler finden." : "Then we can find the eror.",
     );

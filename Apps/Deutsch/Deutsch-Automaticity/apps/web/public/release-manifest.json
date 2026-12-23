@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-22T22:40:08.776Z",
-  "version": "20.9.52",
-  "webRelease": "2026.12.22.7",
+  "publishedAt": "2026-12-23T10:01:53.185Z",
+  "version": "20.9.53",
+  "webRelease": "2026.12.23.1",
   "changes": [
+    "Geprüfte Änderungen und offene Aufgaben beider Kurse ansehen.",
+    "Installationshilfe und persönliche Tests direkt per Link öffnen.",
     "Zwei kurze Schreibaufgaben vor und nach dem 45-Minuten-Training.",
-    "Dieselbe Fähigkeit nach 7 und 30 Tagen prüfen und den Fortschritt automatisch festhalten.",
-    "Aufnahmen mit Einwilligung und unabhängige Urteile lokal prüfen.",
-    "12 C1/C2-Beispiele herunterladen und Schreibtermine planen."
+    "Dieselbe Fähigkeit nach 7 und 30 Tagen prüfen und den Fortschritt automatisch festhalten."
   ]
 }

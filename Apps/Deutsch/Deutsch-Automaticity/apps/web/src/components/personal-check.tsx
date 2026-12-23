@@ -6,6 +6,7 @@ import {
   personalProgress,
   personalTitle,
   personalPreference,
+  useGuidedDay as chooseGuidedDay,
   postponePersonal,
   resumePersonal,
   personalExamples,
@@ -22,6 +23,7 @@ interface Props {
   question: PersonalPrompt | null;
   now: number;
   busy?: boolean;
+  entry?: "choose" | "started" | null;
 }
 type Summary = ReturnType<typeof personalProgress>[PersonalPhase];
 const labels = {
@@ -315,6 +317,7 @@ export function PersonalCheck({
   now,
   save,
   busy = false,
+  entry = null,
 }: Props) {
   const en = state.language === "en",
     log = state.personal;
@@ -340,13 +343,15 @@ export function PersonalCheck({
         row.at !== null,
     )
     .sort((a, b) => (a.row.at ?? 0) - (b.row.at ?? 0))[0];
-  const toggle = (enabled: boolean) => {
-    if (save(() => personalPreference(state, enabled)))
-      requestAnimationFrame(() =>
-        document
-          .getElementById("personal-check")
-          ?.scrollIntoView({ block: "start" }),
-      );
+  // Keep the keyboard and viewport on the linked panel when the next action
+  // replaces a button. Choosing a day plan is separate from opting in.
+  const update = (change: () => CoachState) => {
+    if (save(change))
+      requestAnimationFrame(() => {
+        const panel = document.getElementById("personal-check");
+        panel?.focus({ preventScroll: true });
+        panel?.scrollIntoView({ block: "start" });
+      });
   };
   return (
     <section
@@ -356,6 +361,38 @@ export function PersonalCheck({
       tabIndex={-1}
       aria-label={title}
     >
+      {entry ? (
+        <div className="pc-invite">
+          {entry === "started" ? (
+            <p data-personal-started="" role="status" dir="rtl" lang="fa">
+              تمرین امروز شروع شده است. برای پیش‌آزمون، فردا پیش از شروع تمرین
+              برنامهٔ ۴۵ دقیقه‌ای را انتخاب کن. تمرین امروزت را ادامه بده.
+            </p>
+          ) : (
+            <>
+              <div>
+                <p dir="rtl" lang="fa">
+                  پیش‌آزمون در برنامهٔ ۴۵ دقیقه‌ای است. فقط برنامهٔ امروز تغییر
+                  می‌کند.
+                </p>
+                {busy ? (
+                  <p role="status" dir="rtl" lang="fa">
+                    هنگام پاسخ‌دادن یا اجرای زمان‌سنج، برنامه تغییر نمی‌کند.
+                  </p>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                data-personal-plan=""
+                onClick={() => update(() => chooseGuidedDay(state, day))}
+              >
+                {en ? "45 min today" : "Heute 45 Min."}
+              </button>
+            </>
+          )}
+        </div>
+      ) : null}
       {question ? (
         <Question
           key={question.key}
@@ -365,23 +402,25 @@ export function PersonalCheck({
           save={save}
         />
       ) : !log?.enabled ? (
-        <div className="pc-invite">
-          {/* Leave room for the first practice field on small phones. */}
-          <div>
-            <p dir="rtl" lang="fa">
-              هر بار ۲ سؤال کوتاه، پیش و پس از تمرین و روزهای ۷ و ۳۰. فقط نتیجه
-              و زمان ثبت می‌شود.
-            </p>
+        entry ? null : (
+          <div className="pc-invite">
+            {/* Leave room for the first practice field on small phones. */}
+            <div>
+              <p dir="rtl" lang="fa">
+                هر بار ۲ سؤال کوتاه، پیش و پس از تمرین و روزهای ۷ و ۳۰. فقط
+                نتیجه و زمان ثبت می‌شود.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              data-personal-enable=""
+              onClick={() => update(() => personalPreference(state, true))}
+            >
+              {en ? "Enable personal checks" : "Meine Checks aktivieren"}
+            </button>
           </div>
-          <button
-            type="button"
-            disabled={busy}
-            data-personal-enable=""
-            onClick={() => toggle(true)}
-          >
-            {en ? "Enable personal checks" : "Meine Checks aktivieren"}
-          </button>
-        </div>
+        )
       ) : (
         <>
           <div className="pc-top">
@@ -430,7 +469,7 @@ export function PersonalCheck({
                 آزمون پیگیری امروز ثبت شد. تمرین عادی را ادامه بده. اگر پیگیری
                 دیگری مانده باشد، در روز بعد نمایش داده می‌شود.
               </p>
-            ) : !log.cycles[day] ? (
+            ) : !log.cycles[day] && !entry ? (
               <p dir="rtl" lang="fa">
                 آزمون‌های شخصی فعال‌اند. پیش‌آزمون در شروع جلسهٔ ۴۵ دقیقه‌ای
                 برای مهارتی که هنوز در چرخهٔ پیگیری نیست باز می‌شود.
@@ -462,7 +501,7 @@ export function PersonalCheck({
           </p>
           <button
             type="button"
-            onClick={() => toggle(false)}
+            onClick={() => update(() => personalPreference(state, false))}
             data-personal-disable=""
           >
             {en ? "Turn off checks" : "Checks ausschalten"}

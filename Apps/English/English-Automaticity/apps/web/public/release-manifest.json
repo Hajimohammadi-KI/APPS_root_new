@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-22T22:40:08.776Z",
-  "version": "27.4.54",
-  "webRelease": "2026.12.22.7",
+  "publishedAt": "2026-12-23T10:01:53.185Z",
+  "version": "27.4.55",
+  "webRelease": "2026.12.23.1",
   "changes": [
+    "View verified changes and open work for both courses.",
+    "Open installation help and personal checks directly from a shared link.",
     "Try two personal writing prompts before and after a 45-minute lesson.",
-    "Review the same skill on days 7 and 30 with automatic progress tracking.",
-    "Organize consented recordings and independent teacher returns locally.",
-    "Download the 12 C1/C2 cases and schedule follow-up writing checks."
+    "Review the same skill on days 7 and 30 with automatic progress tracking."
   ]
 }

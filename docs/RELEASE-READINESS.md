@@ -14,18 +14,33 @@ Pick a release id `YYYY.MM.DD.N` and set it in each app's
 notes, and history for this deployment before generating or building. Keep
 new changes at `tested` until the canonical release marker is confirmed;
 previously verified changes can retain `published`. Then regenerate all
-three roadmap pages and the Markdown copy:
+five HTML views and the Markdown copy.
 
 ```powershell
 bun scripts/language-apps-roadmap.mjs
 bun scripts/language-apps-roadmap.mjs --check
 ```
 
-`--check` compares all four outputs byte for byte with the JSON and never
+`--check` compares all six outputs byte for byte with the JSON and never
 writes files. It fails with the stale or missing paths and the regeneration
 command. Each app's build runs `--check --app=en` or `--check --app=de`, which
-checks only that app's public roadmap page. App selection is available only
+checks that app's restricted archive and public improvements page. App selection is available only
 for checks; generation always updates every output.
+
+### Keep the review and checklist in sync
+
+Use the existing W or R id. Keep the original estimate in its private
+`review.score` field. The two learner views show only the approved
+labels, problems, changes, proof and remaining work. Keep names, test accounts,
+paths and operational notes out of those fields. Update the existing
+`review.gaps` when a fix ships. Attach the public wording to the release's
+`proofs` array with the owning `area` id, `fix` and `proof`. Keep related
+open issues visible. Each reference keeps its original app scope.
+
+After testing both canonical deployments, add the actual ISO verification
+dates under `verified.en` and `verified.de` and mark the release published.
+The public check mark depends on both confirmations. The developer archive
+at `/roadmap.html` must stay protected even when the learner view is cached.
 
 ## 2. Verify locally
 
@@ -81,9 +96,14 @@ alias alone does not establish publication.
 Only after confirming the release marker set the roadmap item to `published`
 and record the confirmation in its history. Finalize these notes together,
 regenerate and check all outputs, and redeploy both projects to publish the
-updated roadmap. Verify both markers and hosted roadmap pages again. Do not
-append another history line after this final regeneration unless it will be
-included in another deployment; that causes the hosted copy to lag again.
+updated roadmap. Verify both markers and hosted roadmap pages again.
+Check anonymous access to both `/improvements.html` pages against the local
+output with the following command.
+
+    node scripts/verify-improvements.mjs https://english-grammar-automaticity-pwa.vercel.app https://deutschflow-grammar.vercel.app
+
+Only append another history line if it will be included in another deployment.
+This keeps the hosted copy current.
 
 If deployment access is unavailable, finish the local work, keep the item at
 `tested`, and record the exact outstanding publication and verification steps.

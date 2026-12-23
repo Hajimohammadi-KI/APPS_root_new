@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   coachBank,
   coachSentence,
+  completedFollowUp,
   personalPrompt,
   reviewedExample,
   coachDay,
@@ -33,7 +34,12 @@ interface Props {
   save: (change: () => CoachState) => boolean;
 }
 function focusExercise() {
+  const previous = document.activeElement;
   requestAnimationFrame(() => {
+    // A fast tap or keyboard navigation can reach the new answer before this frame.
+    // Keep that choice and the first keystroke instead of moving focus back to the panel.
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== previous) return;
     const section = document.getElementById("coach-focus");
     section?.focus({ preventScroll: true });
     section?.scrollIntoView({ block: "start" });
@@ -58,10 +64,12 @@ function Exercise({
   submit,
   onBusy,
   running,
+  linkedPlan,
 }: {
   decision: CoachDecision;
   onBusy: (value: boolean) => void;
   running: boolean;
+  linkedPlan: boolean;
   submit: (value: CoachResponse) => boolean;
 } & Props) {
   const { task, reason } = decision,
@@ -103,12 +111,14 @@ function Exercise({
       return false;
     }
   }
-  useEffect(() => {
-    onBusy(busy || Boolean(text));
-    return () => onBusy(false);
-  }, [busy, text, onBusy]);
   const [ready, setReady] = useState(!timer || assisted || !!restored);
   const [started, setStarted] = useState(timer && !!restored?.text);
+  const entryLocked = linkedPlan && (started || assisted);
+  useEffect(() => {
+    // The link's plan button must respect the same first-key timer and draft locks as this editor.
+    onBusy(busy || Boolean(text) || entryLocked);
+    return () => onBusy(false);
+  }, [busy, text, onBusy, entryLocked]);
   const start = useRef<number | null>(null);
   const latency = useRef<number | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -166,7 +176,8 @@ function Exercise({
             />
             {en ? "Time first key" : "Zeit bis zur ersten Taste"}
           </label>
-          {canChooseCoachDay(state, day) &&
+          {!linkedPlan &&
+          canChooseCoachDay(state, day) &&
           session.plan !== "guided45" &&
           !short ? (
             <button
@@ -401,18 +412,40 @@ export function AdaptiveCoach({ state, day, save }: Props) {
       window.removeEventListener("focus", wake);
     };
   }, [state.personal?.enabled]);
+  // A returning learner may have a shorter plan and no check history. Opening
+  // the link must reveal a destination without changing the saved plan.
+  const [checkLink, setCheckLink] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.location.hash === "#personal-check",
+  );
   useEffect(() => {
-    if (window.location.hash === "#personal-check")
+    const update = () =>
+      setCheckLink(window.location.hash === "#personal-check");
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  useEffect(() => {
+    if (checkLink)
       document
         .getElementById("personal-check")
         ?.scrollIntoView({ block: "start" });
-  }, []);
+  }, [checkLink]);
   const now = Date.now();
   // A clock refresh must not unmount an unfinished, still eligible response.
   const [issued, setIssued] = useState<string>();
   const presenting = blocked || !!feedback;
   const question = presenting ? null : personalPrompt(state, day, now, issued);
-  const showChecks = session.plan.plan === "guided45" || !!state.personal;
+  // Delayed and deferred checks are independent of duration. Leave their
+  // usual controls in place, including the ordinary plan selector.
+  const linkedPlan =
+    checkLink &&
+    session.plan.plan !== "guided45" &&
+    !question &&
+    state.personal?.deferred !== day &&
+    !completedFollowUp(state, day);
+  const showChecks =
+    checkLink || session.plan.plan === "guided45" || !!state.personal;
   // Keep the live exercise first on small screens. History must also follow it in keyboard order.
   const historyBelow =
     !question &&
@@ -426,7 +459,14 @@ export function AdaptiveCoach({ state, day, save }: Props) {
       save={save}
       question={question}
       now={now}
-      busy={presenting}
+      busy={presenting || (linkedPlan && running)}
+      entry={
+        linkedPlan
+          ? canChooseCoachDay(state, day)
+            ? "choose"
+            : "started"
+          : null
+      }
     />
   ) : null;
   function proceed() {
@@ -582,6 +622,7 @@ export function AdaptiveCoach({ state, day, save }: Props) {
           submit={submit}
           onBusy={setBlocked}
           running={running}
+          linkedPlan={linkedPlan}
         />
       )}
       {invalid ? (

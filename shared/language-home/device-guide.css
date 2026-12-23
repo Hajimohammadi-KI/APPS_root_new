@@ -1,3 +1,29 @@
+/* Keep the roadmap reachable even when installation help is collapsed. */
+.device-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 16px;
+  min-width: 0;
+}
+.device-links > .device-panel {
+  flex: 1 1 22rem;
+}
+.device-links > .device-panel[open] {
+  flex-basis: 100%;
+}
+.device-links > a.device-roadmap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline-start: auto;
+  min-height: 48px;
+  padding-inline: 8px;
+  color: #005e53;
+  font-weight: 650;
+  text-underline-offset: 4px;
+  text-decoration: underline;
+}
 .device-panel {
   background: #fff;
   color: #093b3a;
@@ -33,6 +59,7 @@
   transform: rotate(180deg);
 }
 .device-guide {
+  scroll-margin-top: 6rem;
   background: #f6faf9;
   color: #183e45;
   border-radius: 14px;
@@ -49,6 +76,58 @@
 }
 .device-guide > * {
   min-width: 0;
+}
+/* A learner using the same tablet cannot easily scan their own QR code. */
+.device-guide .device-direct,
+.device-guide a.device-fixes {
+  grid-column: 1/-1;
+}
+.device-guide .device-direct {
+  border-bottom: 1px solid #cbdfdc;
+  padding-bottom: 14px;
+}
+.device-guide .device-direct[dir="rtl"] {
+  text-align: right;
+  line-height: 1.95;
+}
+.device-guide .device-address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 10px;
+}
+.device-guide .device-address bdi {
+  min-width: 0;
+  flex: 1 1 25rem;
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 1rem;
+  border: 1px solid #b9d1cc;
+  border-radius: 9px;
+  background: #fff;
+  -webkit-user-select: all;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.device-guide .device-address button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  padding: 8px 14px;
+  min-height: 44px;
+  background: #005d50;
+  color: #fff;
+  border: 0;
+  border-radius: 10px;
+}
+.device-guide .device-direct [role="status"]:not(:empty) {
+  margin-top: 8px;
+  font-weight: 600;
 }
 .device-guide label {
   display: flex;
@@ -129,7 +208,8 @@
   padding-top: 12px;
 }
 .device-panel > summary:focus-visible,
-.device-guide :is(select, a):focus-visible {
+.device-links > .device-roadmap:focus-visible,
+.device-guide :is(select, a, button):focus-visible {
   outline: 3px solid #005e53;
   outline-offset: 3px;
 }

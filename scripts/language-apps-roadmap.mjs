@@ -427,7 +427,7 @@ function checklistMarkdown(data) {
     "---",
   ];
 }
-const checklistStyle = `body{background:#f5f6f2}
+const checklistStyle = `.qa-jump,.qa-sites a{display:inline-block;background:#e3f3eb;padding:10px 14px;border-radius:12px;margin:0 10px 12px 0;color:#075147}.qa{padding:18px;background:white;border:1px solid #c4d6ce;border-radius:16px;margin:20px auto}.qa summary{cursor:pointer;min-height:46px;color:#174e4c;padding:10px 0;border-top:1px solid #dce5e1}.qa li{list-style:none;margin:8px 0}.qa ul{padding:0 8px}.qa input{accent-color:#05604e;opacity:1}body{background:#f5f6f2}
 .cl,.cl-switch{font-family:system-ui,"Segoe UI",sans-serif;line-height:1.55;color:#163742}
 .cl{display:none}
 #list-en:checked ~ #checklist-en,#list-de:checked ~ #checklist-de{display:block}
@@ -478,15 +478,269 @@ function languageOptions(locale) {
     )
     .join("");
 }
+
+// Attach the review to existing W/R entries. Each release owns its evidence,
+// so a later publication cannot turn an older, unverified claim into a tick.
+function reviewAreas(data) {
+  const sources = [
+    ...data.items,
+    ...(data.work?.batches ?? []).flatMap((b) => b.items),
+  ];
+  const areas = sources
+    .filter((x) => x.review)
+    .sort((a, b) => a.review.order - b.review.order);
+  const known = new Set(sources.map((x) => x.id));
+  const results = new Map(areas.map((x) => [x.id, []]));
+  const anchors = new Set();
+  for (const { id, review: r } of areas) {
+    if (
+      // Order is localized as a number before it appears in the link list.
+      !Number.isSafeInteger(r.order) ||
+      r.order < 1 ||
+      !/^[a-z][a-z-]+$/.test(r.anchor) ||
+      anchors.has(r.anchor) ||
+      !r.related.every((k) => known.has(k))
+    )
+      throw Error("Invalid review mapping " + id);
+    anchors.add(r.anchor);
+  }
+  for (const entry of data.changes ?? []) {
+    for (const p of entry.proofs ?? []) {
+      if (
+        !results.has(p.area) ||
+        !p.fix?.trim() ||
+        !p.proof?.trim() ||
+        !/^\d{4}\.\d{2}\.\d{2}\.\d+$/.test(entry.ref)
+      )
+        throw Error("Incomplete proof in " + entry.ref);
+      const dates = ["de", "en"].map((lang) => p.verified?.[lang]);
+      const done =
+        entry.state === "published" &&
+        dates.every(
+          (day) =>
+            /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+            day >= entry.date &&
+            day <= data.updated &&
+            Number.isFinite(Date.parse(day)) &&
+            new Date(day).toISOString().slice(0, 10) === day,
+        );
+      results.get(p.area).push({
+        ref: entry.ref,
+        done,
+        when: done ? dates.sort()[1] : null,
+        fix: p.fix,
+        proof: p.proof,
+      });
+    }
+  }
+  return areas.map(({ id, review }) => ({
+    id,
+    ...review,
+    results: results.get(id),
+  }));
+}
+const faCount = (n) => n.toLocaleString("fa-IR");
+const reviewPriority = (n) =>
+  n <= 3 ? "اولویت اول" : n <= 7 ? "اولویت دوم" : "پیش از عرضه";
+const reviewLinks = {
+  install: ["/#install", "راهنمای نصب روی این دستگاه"],
+  ease: ["/", "صفحهٔ شروع"],
+  coach: ["/coach#personal-check", "آزمون شخصی مربی"],
+  adapt: ["/coach", "مربی روزانه"],
+  retention: ["/coach#personal-check", "پیگیری روزهای ۷ و ۳۰"],
+  speech: ["/studio#review-speech", "فرم بازبینی تلفظ"],
+  pilot: ["/support#local-report", "گزارش پشتیبانی"],
+};
+function reviewMarkdown(data) {
+  const areas = reviewAreas(data);
+  if (!areas.length) return [];
+  return [
+    "## معیارهای نقد و نتیجهٔ اصلاحات",
+    "نمره‌های اولیه از ۱۰، برآورد کیفی پیش از این اصلاحات هستند. تیک‌ها فقط به تغییرات تأییدشدهٔ هر دو برنامه تعلق دارند.",
+    ...areas.flatMap((a) => [
+      `### ${a.order}. ${a.label} · ${a.score}/10 · ${a.id}`,
+      a.issue,
+      ...a.results.map(
+        (p) =>
+          `- [${p.done ? "x" : " "}] ${p.fix} (${p.ref}) ${p.done ? p.when + " · " + p.proof : "در انتظار تأیید هر دو برنامه"}`,
+      ),
+      ...a.gaps.map((g) => "- [ ] " + g),
+    ]),
+  ];
+}
+// Private scores stay with the developer checklist. Public output below has a
+// separate allow-list and cannot serialize a handoff, learner profile or staff URL.
+function privateReview(data) {
+  const areas = reviewAreas(data);
+  if (!areas.length) return "";
+  return `<section class="qa" id="quality" lang="fa" dir="rtl"><h2>ده معیار نقد و نتیجهٔ اصلاحات</h2>
+ <p>این نمره‌ها برآورد اولیه از ۱۰ هستند. با انتشار قابلیت‌ها نمرهٔ جدیدی محاسبه نمی‌شود. تیک فقط برای اصلاحی است که در هر دو برنامه بررسی شده است.</p>
+ <p class="qa-sites">${["de", "en"].map((l) => `<a href="${l === "de" ? "https://deutschflow-grammar.vercel.app/" : "https://english-grammar-automaticity-pwa.vercel.app/"}improvements.html">نمای عمومی ${l === "de" ? "آلمانی" : "انگلیسی"}</a>`).join(" ")}</p>
+ ${areas
+   .map(
+     (
+       a,
+     ) => `<details data-score="${escape(a.score)}"><summary>${escape(a.label)} · <bdi dir="ltr">${escape(a.score)}/10</bdi> · ${faCount(a.results.filter((x) => x.done).length)} تأییدشده · ${faCount(a.gaps.length + a.results.filter((x) => !x.done).length)} باز</summary>
+ <p>${escape(a.issue)}</p><p><bdi dir="ltr">${[a.id, ...a.related].map(escape).join(" · ")}</bdi></p>
+ <ul>${a.results.map((p) => `<li><input type="checkbox" disabled aria-label="${escape(p.fix)}" ${p.done ? "checked" : ""}> ${escape(p.fix)} <bdi>${escape(p.ref)}</bdi> · ${p.done ? escape(p.when) + " · " + escape(p.proof) : "در انتظار تأیید هر دو برنامه"}</li>`).join("")}
+ ${a.gaps.map((g) => `<li><input type="checkbox" disabled aria-label="${escape(g)}"> ${escape(g)}</li>`).join("")}</ul></details>`,
+   )
+   .join("")}</section>`;
+}
+function publicArea(a, lang) {
+  const link = reviewLinks[a.anchor];
+  const marked = a.results.filter((p) => p.done);
+  const pending = a.results.filter((p) => !p.done);
+  const entry = (
+    text,
+    proof = null,
+    waiting = false,
+  ) => `<li data-done="${!!proof}"><span class="mark" aria-hidden="true">${proof ? "✓" : ""}</span><div><span class="sr">${proof ? "تأییدشده" : "باز"} </span>${escape(text)}
+ ${proof ? `<small>بررسی هر دو برنامه · <bdi dir="ltr">${escape(proof.when)}</bdi> · نسخهٔ <bdi dir="ltr">${escape(proof.ref)}</bdi></small><p class="proof">${escape(proof.proof)}</p>` : waiting ? "<small>در انتظار تأیید هر دو برنامه</small>" : ""}</div></li>`;
+  const remaining = pending.length + a.gaps.length;
+  return `<article id="${a.anchor}" data-area="${escape(a.id)}" tabindex="-1">
+ <header><span class="number">${faCount(a.order)}</span><div><h2>${escape(a.label)}</h2><span class="kicker" dir="ltr" lang="${lang}">${escape(a[lang] ?? a.label)}</span></div>
+ <span class="priority">${reviewPriority(a.order)}</span></header>
+ <p class="issue">${escape(a.issue)}</p>
+ ${marked.length ? `<section class="delivered"><h3>اصلاحات تأییدشده <span>${faCount(marked.length)}</span></h3><ul>${marked.map((p) => entry(p.fix, p)).join("")}</ul></section>` : ""}
+ ${remaining ? `<section class="pending"><h3>کارهای باز <span>${faCount(remaining)}</span></h3><ul>${pending.map((p) => entry(p.fix, null, true)).join("")}${a.gaps.map((g) => entry(g)).join("")}</ul></section>` : ""}
+ <footer>${link ? `<a href="${link[0]}">${link[1]} <span aria-hidden="true">←</span></a>` : ""}<a href="#overview">فهرست معیارها ↑</a></footer>
+ </article>`;
+}
+
+// Preserve the scope of earlier work. A language-specific change belongs only
+// to that app and doesn't add to the count of verified cross-app fixes.
+function publicReferences(data) {
+  const entries = [
+    ...(data.work?.batches ?? []).flatMap((b) => b.items),
+    ...data.items,
+  ].filter((e) => e.publicLabel);
+  if (!entries.length) return "";
+  const groups = [
+    ["W", "تمرین و ارزیابی"],
+    ["R", "سابقهٔ بهبود برنامه‌ها"],
+  ];
+  return `<aside class="refs" id="references"><h2>چک‌لیست‌های مرتبط</h2><p>این شناسه‌ها به سوابق قبلی برمی‌گردند. تعدادشان در آمار بالای صفحه جمع نشده است.</p>
+ ${groups
+   .map(([prefix, title]) => {
+     const rows = entries
+       .filter((e) => e.id.startsWith(prefix))
+       .sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+     const total = rows.length;
+     const shipped = rows.filter((e) => e.status === "published").length;
+     return `<details><summary>${title} · ${faCount(shipped)} از ${faCount(total)} منتشر شده</summary>
+ <ul>${rows
+   .map((e) => {
+     const scope =
+       e.app === "en"
+         ? "انگلیسی"
+         : e.app === "de"
+           ? "آلمانی"
+           : e.app === "both"
+             ? "هر دو"
+             : "";
+     const title = scope ? e.publicLabel + " (" + scope + ")" : e.publicLabel;
+     return `<li data-ref="${escape(e.id)}" data-status="${escape(e.status)}"><bdi>${escape(e.id)}</bdi><span>${escape(title)}</span><b>${e.status === "published" ? "✓ " : ""}${escape(labels[e.status] ?? labels.todo)}</b></li>`;
+   })
+   .join("")}</ul></details>`;
+   })
+   .join("")}</aside>`;
+}
+function learnerReview(data, lang) {
+  const areas = reviewAreas(data);
+  const confirmed = areas
+    .flatMap((a) => a.results)
+    .filter((p) => p.done).length;
+  const open = areas.reduce(
+    (n, a) => n + a.gaps.length + a.results.filter((p) => !p.done).length,
+    0,
+  );
+  const de = lang === "de";
+  const title = de ? "DeutschFlow" : "English Automaticity";
+  return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>رودمپ اصلاحات · ${title}</title><style>${reviewCSS}</style></head>
+ <body><main id="overview">
+ <nav><a href="/"><span aria-hidden="true">→</span> بازگشت به برنامه</a><bdi class="brand" dir="ltr">${title}</bdi></nav>
+ <div class="top"><div class="edition"><span>پایلوت رایگان</span><bdi dir="ltr">${escape(data.updated)} · v${escape(data.release)}</bdi></div>
+ <h1>رودمپ اصلاحات</h1>
+ <p>برای هر دو برنامهٔ آلمانی و انگلیسی. فقط اصلاحی تیک می‌خورد که در هر دو برنامه تأیید شده باشد.</p>
+ <div class="counts"><span><strong>${faCount(confirmed)}</strong> اصلاح تأییدشده</span><span><strong>${faCount(open)}</strong> کار باز</span></div></div>
+ <details class="index"><summary>رفتن به یکی از ${faCount(areas.length)} معیار</summary><div>${areas.map((a) => `<a href="#${a.anchor}">${faCount(a.order)}. ${escape(a.label)}</a>`).join("")}<a href="#references">همهٔ شناسه‌ها و سوابق</a></div></details>
+ <div class="board">
+ ${[
+   ["all", "همه"],
+   ["open", "کارهای باز"],
+   ["done", "اصلاح‌شده‌ها"],
+ ]
+   .map(
+     ([key, title]) =>
+       `<input class="sr" type="radio" name="show" id="show-${key}" ${key === "all" ? "checked" : ""}><label for="show-${key}">${title}</label>`,
+   )
+   .join("")}
+ ${areas.map((a) => publicArea(a, lang)).join("")}</div>
+ ${publicReferences(data)}
+ <p class="note">تعداد تیک‌ها درصد آمادگی برای فروش یا میزان پیشرفت زبان‌آموز نیست. در حالت آفلاین، آخرین نسخهٔ ذخیره‌شده را می‌بینید.</p>
+ </main></body></html>`;
+}
+
+const reviewCSS = `*{box-sizing:border-box}html{scroll-padding-top:12px}body{margin:0;background:#f3f6f2;color:#193746;font:16px/1.9 Tahoma,Arial,sans-serif;overflow-wrap:anywhere}
+main{width:min(100%,850px);margin:auto;padding:12px clamp(12px,3vw,26px) 36px}
+a{color:#006457;text-decoration-thickness:1px;text-underline-offset:4px;display:inline-flex;align-items:center;gap:8px;min-height:44px}
+a:focus-visible,summary:focus-visible,input:focus-visible+label,article:focus-visible{outline:3px solid #7356bd;outline-offset:3px}
+nav,.edition,header,footer,.counts,.counts span,h3{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+nav,.edition,footer{justify-content:space-between}
+nav{margin:0 4px 12px;font-size:14px}
+.brand,.kicker,.edition bdi,small bdi{font-family:system-ui,sans-serif}
+.brand{font-size:17px;font-weight:700;color:#0a544b}
+.top{background:#083f3c;color:white;border-radius:22px;padding:clamp(18px,4vw,32px)}
+.edition{font-size:13px;color:#ceeee5}
+.edition span{border-radius:8px;background:#155953;color:#e0fff3;padding:3px 12px}
+h1,h2,h3,p,ul{margin:0}
+h1{font-size:clamp(26px,4vw,35px);margin:10px 0 2px;line-height:1.55}
+.top p{max-width:60ch;color:#e0f6f3}
+.counts{margin-top:17px;padding-top:12px;border-top:1px solid #428077;gap:10px 30px}
+.counts span{font-size:14px;gap:7px}.counts strong{font-size:25px;line-height:1.3;color:#98f1cf}.counts span+span strong{color:#ffdc95}
+.index{margin:14px 0}.index summary{padding:9px 14px;cursor:pointer;background:#e2eee8;border-radius:12px;color:#0e584e;font-weight:700}
+.index>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));padding:10px}
+.index a{padding:5px 10px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
+label{cursor:pointer;display:inline-flex;align-items:center;min-height:44px;padding:6px clamp(9px,2.2vw,20px);border:1px solid #c2d4d0;margin:3px 0 3px 3px;border-radius:24px;color:#254852;font-size:14px;background:white}
+input:checked+label{background:#076354;color:white;border-color:#076354}
+#show-open:checked~article .delivered,#show-done:checked~article .pending{display:none}
+#show-open:checked~article:not(:has(.pending)):not(:target),#show-done:checked~article:not(:has(.delivered)):not(:target){display:none}
+article{border:1px solid #d5e0dc;background:white;border-radius:18px;padding:clamp(15px,3.8vw,28px);margin:16px 0}
+article:target{border-color:#08816c;box-shadow:0 0 0 2px #bde1d6}
+header{gap:8px 13px}.number{background:#def4eb;border-radius:12px;font-weight:bold;color:#085849;min-width:44px;line-height:44px;text-align:center;font-size:20px}
+header>div{flex:1;min-width:min(100%,150px)}
+h2{font-size:clamp(19px,3vw,23px);line-height:1.55}
+.kicker{font-size:14px;color:#4f6970;display:block;text-align:right}
+.priority{font-size:13px;color:#64471c;background:#fff2d6;padding:3px 10px;border-radius:8px}
+.issue{margin:14px 0;color:#3e565f}
+section{padding:14px 0 3px;border-top:1px solid #e1ebe7}
+h3{font-size:16px;color:#096353}h3 span{color:inherit;background:#e2f5ee;padding:0 8px;line-height:24px;border-radius:8px;font-size:14px}
+.pending h3{color:#80500e}.pending h3 span{background:#fff1d2}
+ul{list-style:none;padding:0}
+li{margin:10px 0;display:flex;gap:10px;align-items:flex-start}
+.mark{min-width:20px;height:20px;margin-top:5px;border:2px solid #8e754a;border-radius:6px;text-align:center;font:bold 16px/16px Arial,sans-serif;color:white}
+.delivered .mark{border-color:#006c5b;background:#006c5b}
+small{display:block;color:#126557;font-size:13px;margin:6px 0 3px}
+.proof,.note{color:#46606a;font-size:14px}
+footer{padding-top:7px;border-top:1px solid #e1ebe7}footer a{font-size:14px}
+footer a:last-child{margin-inline-start:auto;color:#405c66}
+.refs{padding:18px;border:1px solid #d5e0dc;border-radius:16px;background:#fff;margin:16px 0}.refs p{color:#46606a;font-size:14px}.refs summary{padding:12px 0;color:#006457;cursor:pointer}.refs details{border-top:1px solid #dce5e1;margin-top:8px}.refs li{font-size:14px;display:grid;grid-template-columns:47px 1fr auto;border-top:1px solid #e4ede9;padding-top:10px}.refs bdi{font:600 14px/1.9 system-ui}.refs b{color:#80500e;font:13px/2 Tahoma,Arial,sans-serif}.refs li[data-status=published] b{color:#006457}@media(max-width:480px){.refs li{grid-template-columns:42px 1fr;gap:3px}.refs b{grid-column:2}body{font-size:15px}.counts{gap:6px 15px}.counts strong{font-size:22px}header{gap:7px}.number{min-width:35px;line-height:38px}.priority{font-size:12px;padding:3px 7px}.top p{font-size:14px}small{line-height:1.85}label{font-size:13px}nav{gap:0 6px}.brand{font-size:15px}}
+@media print{nav,.index,.board>label,footer{display:none}.board article section{display:block!important}article{break-inside:avoid}.top,.counts strong,.top p{color:#193746!important}}`;
 export function renderRoadmap(data, language = "en") {
   const hasList = Boolean(data.work?.batches?.length);
   const locale = language === "de" ? "de" : "en";
+  const review = privateReview(data);
   const top = hasList
-    ? languageOptions(locale) +
+    ? (review
+        ? '<a class="qa-jump" href="#quality" lang="fa" dir="rtl">نمره‌های اولیه و پیگیری اصلاحات ↓</a>'
+        : "") +
+      languageOptions(locale) +
       checklistMarkup(data, "en") +
       checklistMarkup(data, "de") +
+      review +
       '<details class="cl-archive" lang="fa" dir="rtl"><summary>سوابق فارسی، مدارک آزمون و راهنمای نصب</summary>'
-    : "";
+    : review;
 
   const complete = data.items.filter((item) =>
     ["tested", "published"].includes(item.status),
@@ -504,6 +758,7 @@ export function renderRoadmap(data, language = "en") {
 
 export function renderRoadmapMarkdown(data) {
   return [
+    ...reviewMarkdown(data),
     ...checklistMarkdown(data),
     "# رودمپ نقد و اصلاح اپ‌های زبان",
     `به‌روزرسانی: ${data.updated} · نسخه: ${data.release}`,
@@ -598,6 +853,18 @@ export async function synchronizeRoadmap({
           ],
         ]
       : [[destinations[app === "en" ? 1 : 2], html]];
+  // Only serve the public projection for sources that explicitly opt into the review.
+  if (reviewAreas(data).length) {
+    for (const lang of app ? [app] : ["en", "de"]) {
+      outputs.push([
+        destinations[lang === "en" ? 1 : 2].replace(
+          "/roadmap.html",
+          "/improvements.html",
+        ),
+        learnerReview(data, lang),
+      ]);
+    }
+  }
   if (check) {
     const stale = [];
     for (const [destination, content] of outputs) {

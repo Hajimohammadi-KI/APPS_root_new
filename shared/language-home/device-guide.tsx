@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronDown, MonitorSmartphone } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Copy, MonitorSmartphone } from "lucide-react";
 import {
   devicePlatform,
   launchedAsApp,
@@ -36,7 +36,8 @@ const instructions = {
     ],
     windows: [
       "Open this page in Edge or Chrome.",
-      "Use the install icon in the address bar if available and confirm.",
+      "Use the install icon in the address bar if available and confirm. If it is missing, bookmark the page and keep practising in the browser.",
+      "For the separate Windows installer, extract the entire ZIP first. Keep the setup EXE beside its matching .payload.zip file.",
     ],
     other: ["Choose your device above or continue in this browser."],
     title: "Install or open on another device",
@@ -48,6 +49,13 @@ const instructions = {
     transfer:
       "Use the private sync code on the home page to keep your progress up to date across devices. Without sync, each device keeps its own progress. A new app can also have separate data from Safari. Export a backup from the original app, then import it in the new one. Save a copy of any existing progress there first.",
     backup: "Open backup and import",
+    sameDevice:
+      "Using this device? Copy the address into your browser. You can practise before installing.",
+    copy: "Copy address",
+    copied: "Public address copied.",
+    manual: "Select the address above and use Copy in the menu.",
+    fixes: "Installation fixes and progress",
+    roadmap: "App improvements",
   },
   de: {
     iphone: [
@@ -68,7 +76,8 @@ const instructions = {
     ],
     windows: [
       "Diese Seite in Edge oder Chrome öffnen.",
-      "Falls angeboten, auf das Installationssymbol in der Adressleiste klicken und bestätigen.",
+      "Falls angeboten, auf das Installationssymbol in der Adressleiste klicken und bestätigen. Sonst die Seite als Lesezeichen speichern und im Browser üben.",
+      "Für das separate Windows-Programm zuerst das ganze ZIP entpacken. Die Setup-EXE und die passende .payload.zip müssen im selben Ordner bleiben.",
     ],
     other: ["Oben ein Gerät wählen oder im Browser weiterlernen."],
     title: "Installieren oder auf einem anderen Gerät öffnen",
@@ -80,9 +89,40 @@ const instructions = {
     transfer:
       "Mit dem privaten Code auf der Startseite kannst du deinen Fortschritt automatisch abgleichen. Ohne Synchronisierung speichert jedes Gerät den Fortschritt separat. Auch Safari und die App können getrennte Daten haben. Zuerst eine Sicherung im bisherigen Programm exportieren und dann in der neuen App importieren. Vorher auch dort vorhandene Daten sichern.",
     backup: "Sicherung und Import öffnen",
+    sameDevice:
+      "Auf diesem Gerät? Die Adresse in den Browser kopieren. Du kannst direkt ohne Installation üben.",
+    copy: "Adresse kopieren",
+    copied: "Öffentliche Adresse kopiert.",
+    manual: "Die Adresse oben markieren und im Menü „Kopieren“ wählen.",
+    fixes: "Installationsprobleme und Fortschritt",
+    roadmap: "Verbesserungen im Überblick",
   },
 };
 type Language = keyof typeof instructions;
+
+// Keep action labels in the selected support language, but menu names in the
+// original guide stay recognizable when the OS itself uses German or English.
+const persian = {
+  sameDevice:
+    "اگر داخل چت هستی، این نشانی را در مرورگر همین دستگاه باز کن. برای تمرین به نصب یا اسکن کد نیازی نداری.",
+  copy: "کپی نشانی",
+  copied: "نشانی عمومی کپی شد.",
+  manual: "نشانی بالا را انتخاب کن و از منو گزینهٔ کپی را بزن.",
+  fixes: "پیگیری رفع مشکل نصب",
+  roadmap: "رودمپ اصلاحات",
+};
+const appleHint =
+  "نشانی را در سافاری باز کن. از منوی اشتراک‌گذاری، «افزودن به صفحهٔ اصلی» را بزن. اگر لازم بود «بیشتر» را باز کن. در صورت نمایش، «باز کردن به‌عنوان برنامهٔ وب» را روشن و «افزودن» را انتخاب کن.";
+const helpFa: Record<InstallPlatform, string> = {
+  ipad: appleHint,
+  iphone: appleHint,
+  mac: "در مک با سونوما ۱۴ یا جدیدتر، نشانی را در سافاری باز کن و از منوی فایل «افزودن به داک» را بزن.",
+  windows:
+    "در اج یا کروم از آیکون نصب استفاده کن. اگر نبود، صفحه را نشانک بگذار. اگر بستهٔ ویندوز را داری، همهٔ فایل‌ها را استخراج کن و فایل نصب را کنار بستهٔ همراهش نگه دار.",
+  android:
+    "در کروم از منوی سه‌نقطه «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را بزن.",
+  other: "برای دیدن مراحل نصب، دستگاهت را انتخاب کن.",
+};
 
 export function DeviceGuide({
   language,
@@ -98,6 +138,23 @@ export function DeviceGuide({
   const [device, setDevice] = useState<InstallPlatform>("other");
   const [selected, setSelected] = useState<InstallPlatform>();
   const [installed, setInstalled] = useState(false);
+  const [copied, setCopied] = useState<"copied" | "manual" | null>(null);
+  const guideRef = useRef<HTMLDivElement>(null);
+  // A fragment scroll alone leaves the home accordion closed. Support pages
+  // expose the same anchor, so a link works even when opened outside the app.
+  useEffect(() => {
+    const reveal = () => {
+      if (window.location.hash !== "#install") return;
+      const target = guideRef.current?.closest("#install");
+      if (!target || target.closest("dialog:not([open])")) return;
+      const details = target.closest("details");
+      if (details) details.open = true;
+      target.scrollIntoView({ block: "start" });
+    };
+    reveal();
+    window.addEventListener("hashchange", reveal);
+    return () => window.removeEventListener("hashchange", reveal);
+  }, []);
   useEffect(() => {
     const sync = () => {
       setDevice(devicePlatform(navigator));
@@ -110,20 +167,59 @@ export function DeviceGuide({
   }, []);
   const choice = selected ?? device;
   const t = instructions[support === "fa" ? language : (support ?? language)];
+  const fa = support === "fa";
+  const actions = fa ? persian : t;
   const url =
     language === "en"
       ? "https://english-grammar-automaticity-pwa.vercel.app/"
       : "https://deutschflow-grammar.vercel.app/";
+  // Copy only the canonical site, never the current location, a private sync
+  // code or any clipboard contents. Embedded browsers can deny clipboard access.
+  async function copyAddress() {
+    setCopied(null);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied("copied");
+    } catch {
+      setCopied("manual");
+    }
+  }
   const guide = (
     <div
+      ref={guideRef}
+      // The shell's backup-aware dialog mounts first and must not steal the page fragment.
+      id={surface === "inline" && !onOpenBackup ? "install" : undefined}
       className="device-guide"
       data-platform={choice}
       lang={support === "fa" ? language : (support ?? language)}
       dir="ltr"
     >
+      <div
+        className="device-direct"
+        lang={fa ? "fa" : undefined}
+        dir={fa ? "rtl" : "ltr"}
+      >
+        <p>{actions.sameDevice}</p>
+        <div className="device-address">
+          <bdi dir="ltr" translate="no">
+            {url}
+          </bdi>
+          <button type="button" data-copy-address="" onClick={copyAddress}>
+            <Copy aria-hidden="true" size={17} />
+            {actions.copy}
+          </button>
+        </div>
+        <div role="status">{copied && actions[copied]}</div>
+      </div>
       <div>
         <label>
-          {t.device}
+          {fa ? (
+            <span lang="fa" dir="rtl">
+              انتخاب دستگاه
+            </span>
+          ) : (
+            t.device
+          )}
           <select
             value={choice}
             onChange={(e) =>
@@ -142,11 +238,18 @@ export function DeviceGuide({
           {device === choice && installed ? (
             <p>{t.installed}</p>
           ) : (
-            <ol>
-              {t[choice].map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
+            <>
+              {fa || !support ? (
+                <p lang="fa" dir="rtl">
+                  {helpFa[choice]}
+                </p>
+              ) : null}
+              <ol>
+                {t[choice].map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            </>
           )}
         </div>
         <p>{t.online}</p>
@@ -158,16 +261,25 @@ export function DeviceGuide({
         </a>
         <figcaption>{t.qr}</figcaption>
       </figure>
+      <a
+        className="device-fixes"
+        href="/improvements.html#install"
+        lang={fa ? "fa" : undefined}
+        dir={fa ? "rtl" : "ltr"}
+      >
+        {actions.fixes}
+      </a>
       <div className="device-transfer">
-        <p>{t.transfer}</p>
-        {support === "fa" ? (
+        {fa ? (
           <p lang="fa" dir="rtl">
-            بارکد فقط برنامه را باز می‌کند. برای همگام‌سازی خودکار از کد خصوصی
-            صفحهٔ اصلی استفاده کن. برای انتقال پیشرفت، در دستگاه قبلی فایل
-            پشتیبان بگیر و آن را در برنامهٔ جدید وارد کن. اگر قبلاً در دستگاه
-            جدید تمرین کرده‌ای، اول از آن هم پشتیبان بگیر.
+            نصب یا اسکن کد، پیشرفت را منتقل نمی‌کند. برای همگام‌سازی از کد خصوصی
+            صفحهٔ اصلی استفاده کن. سافاری و برنامه ممکن است سابقهٔ جداگانه داشته
+            باشند. برای انتقال دستی، اول از هر دو پشتیبان بگیر و سپس فایل دستگاه
+            قبلی را در برنامهٔ جدید وارد کن.
           </p>
-        ) : null}
+        ) : (
+          <p>{t.transfer}</p>
+        )}
         <a
           onClick={onOpenBackup}
           href={
@@ -180,14 +292,31 @@ export function DeviceGuide({
     </div>
   );
   return surface === "home" ? (
-    <details className="device-panel" id="install">
-      <summary>
-        <MonitorSmartphone aria-hidden="true" />
-        <span>{t.title}</span>
-        <ChevronDown aria-hidden="true" />
-      </summary>
-      {guide}
-    </details>
+    // Let learners follow all fixes without first guessing which accordion to open.
+    <div className="device-links">
+      <details className="device-panel" id="install">
+        <summary>
+          <MonitorSmartphone aria-hidden="true" />
+          {fa ? (
+            <span lang="fa" dir="rtl">
+              نصب روی این دستگاه یا دستگاه دیگر
+            </span>
+          ) : (
+            <span>{t.title}</span>
+          )}
+          <ChevronDown aria-hidden="true" />
+        </summary>
+        {guide}
+      </details>
+      <a
+        className="device-roadmap"
+        href="/improvements.html"
+        lang={support ?? language}
+        dir={fa ? "rtl" : "ltr"}
+      >
+        {actions.roadmap}
+      </a>
+    </div>
   ) : (
     guide
   );

@@ -550,3 +550,147 @@ test("W32 links directly to the four personal coach checks only after verificati
       );
   }
 });
+
+// The public view must never inherit staff notes, paths or unchecked claims.
+test("a learner can follow the same review on either site without staff access", async () => {
+  const root = await makeRoot();
+  const data = fixture();
+  data.items[0].review = {
+    order: 1,
+    anchor: "install",
+    label: "نصب",
+    score: 3,
+    issue: "دسترسی",
+    gaps: ["بررسی روی دستگاه واقعی"],
+    related: [],
+  };
+  data.changes = [
+    {
+      date: data.updated,
+      ref: data.release,
+      title: "SECRET TITLE",
+      detail: "STAFF ONLY",
+      state: "local",
+      proofs: [
+        {
+          area: "R87",
+          fix: "<i>راهنما</i>",
+          proof: "بررسی لینک",
+          verified: { en: data.updated, de: data.updated },
+        },
+      ],
+    },
+  ];
+  data.handoff = { prompt: "PRIVATE HANDOFF" };
+  await saveSource(root, data);
+  const pages = outputs
+    .slice(1, 3)
+    .map((p) => p.replace("/roadmap.html", "/improvements.html"));
+  const rendered = await synchronizeRoadmap({ root });
+  for (const p of pages) {
+    expect(rendered).toContain(p);
+    const html = await readFile(resolve(root, p), "utf8");
+    expect(html).toContain('id="install"');
+    expect(html).toContain("&lt;i&gt;راهنما&lt;/i&gt;");
+    expect(html).not.toMatch(
+      /PRIVATE HANDOFF|STAFF ONLY|SECRET TITLE|<script|<i>|data-score=|Stale files|Check\s*<\//,
+    );
+    expect(html).not.toContain('data-done="true"');
+  }
+  // The last verified fix may leave a criterion with no remaining gaps.
+  data.items[0].review.gaps = [];
+  data.changes[0].state = "published";
+  await saveSource(root, data);
+  await synchronizeRoadmap({ root });
+  const p = resolve(root, pages[0]);
+  expect(await readFile(p, "utf8")).toContain('data-done="true"');
+  expect(renderRoadmap(data)).toContain('data-score="3"');
+  expect(renderRoadmapMarkdown(data)).toContain("- [x] <i>راهنما</i>");
+  expect(await readFile(p, "utf8")).not.toContain('class="pending"');
+  const badOrder = structuredClone(data);
+  badOrder.items[0].review.order = "<i>not a number</i>";
+  expect(() => renderRoadmap(badOrder)).toThrow("Invalid review mapping");
+  delete data.changes[0].proofs[0].verified.de;
+  await saveSource(root, data);
+  await synchronizeRoadmap({ root });
+  expect(await readFile(p, "utf8")).not.toContain('data-done="true"');
+  await writeFile(p, "stale");
+  await expect(
+    synchronizeRoadmap({ root, app: "en", check: true }),
+  ).rejects.toThrow("improvements.html");
+  await synchronizeRoadmap({ root, app: "de", check: true });
+});
+
+test("ten review areas keep their original ratings private and separate open work from released fixes", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  const areas = [
+    ...data.items,
+    ...data.work.batches.flatMap((b) => b.items),
+  ].filter((x) => x.review);
+  expect(areas).toHaveLength(10);
+  expect(areas.map((x) => x.review.score).sort((a, b) => a - b)).toEqual([
+    3, 4, 5.5, 6, 6.5, 7, 7, 7.5, 8, 8.5,
+  ]);
+  expect(new Set(areas.map((x) => x.review.anchor)).size).toBe(10);
+  for (const a of areas) {
+    expect(a.review.gaps.every((gap) => gap.trim().length > 0)).toBe(true);
+    expect(
+      data.changes.some((c) => c.proofs?.some((p) => p.area === a.id)),
+    ).toBe(true);
+  }
+  const rows = renderRoadmap(data);
+  expect(rows).toContain('id="quality"');
+  expect(rows).toContain("improvements.html");
+  expect(rows).toContain("W26");
+  expect(rows).toContain("W32");
+});
+
+// Every existing reference remains discoverable; internal titles stay private.
+test("a public release shows only approved reference names, with the original scope and status", async () => {
+  const root = await makeRoot();
+  const data = fixture();
+  data.items[0].review = {
+    order: 1,
+    anchor: "install",
+    label: "نصب",
+    score: 3,
+    issue: "آغاز",
+    gaps: [],
+    related: [],
+  };
+  data.items[0].publicLabel = "نمونهٔ قابل نمایش";
+  data.items[0].title = "internal-only note";
+  data.work = {
+    batches: [
+      {
+        title: "Archive",
+        items: [
+          {
+            id: "W03",
+            status: "published",
+            app: "en",
+            publicLabel: "دامنهٔ انگلیسی",
+            title: "hidden note",
+            detail: "STAFF",
+            label: { en: "label", de: "label" },
+          },
+        ],
+      },
+    ],
+  };
+  await saveSource(root, data);
+  await synchronizeRoadmap({ root });
+  const html = await readFile(
+    resolve(root, outputs[1].replace("/roadmap.html", "/improvements.html")),
+    "utf8",
+  );
+  expect(html).toContain('data-ref="R87" data-status="tested"');
+  expect(html).toContain('data-ref="W03" data-status="published"');
+  expect(html).toContain("دامنهٔ انگلیسی");
+  expect(html).not.toMatch(/internal-only note|hidden note|STAFF/);
+});

@@ -1,12 +1,13 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
-// Cache the personal checks and progress schema together so offline sessions can resume.
-const CACHE = "english-automaticity-web-2026.12.22.7";
+// Cache public improvements with the app while keeping the staff archive private.
+const CACHE = "english-automaticity-web-2026.12.23.1";
 const APP_PAGES = ["/", "/coach", "/studio", "/settings", "/support"];
 const PRECACHE = [
   ...APP_PAGES,
   "/learning-core/adherence-shadow.js",
   "/learning-core/forced-output-booster.js",
   "/icons/open-app.svg",
+  "/improvements.html",
   "/learning-core/text.js",
   "/learning-core/correction-feedback.css",
   "/device-access/grammar-tutor.js",

@@ -57,3 +57,12 @@ test("The direct Windows installation opens one EXE and older ZIPs remain explai
   expect(data.install.at(-1).steps[0]).toContain("فقط فایل نصب");
   expect(data.install.at(-1).steps[0]).toContain("بسته‌های قدیمی");
 });
+
+test("public areas without pending issues have no empty indented markers", () => {
+  for (const a of ["Deutsch/Deutsch", "English/English"])
+    expect(
+      /[ \t]+$/m.test(
+        source("Apps/" + a + "-Automaticity/apps/web/public/improvements.html"),
+      ),
+    ).toBeFalse();
+});

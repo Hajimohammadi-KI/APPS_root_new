@@ -601,14 +601,15 @@ function publicArea(a, lang) {
     waiting = false,
   ) => `<li data-done="${!!proof}"><span class="mark" aria-hidden="true">${proof ? "✓" : ""}</span><div><span class="sr">${proof ? "تأییدشده" : "باز"} </span>${escape(text)}
  ${proof ? `<small>بررسی هر دو برنامه · <bdi dir="ltr">${escape(proof.when)}</bdi> · نسخهٔ <bdi dir="ltr">${escape(proof.ref)}</bdi></small><p class="proof">${escape(proof.proof)}</p>` : waiting ? "<small>در انتظار تأیید هر دو برنامه</small>" : ""}</div></li>`;
+  // Empty sections must leave no whitespace-only markers when a category closes.
   const remaining = pending.length + a.gaps.length;
   return `<article id="${a.anchor}" data-area="${escape(a.id)}" tabindex="-1">
  <header><span class="number">${faCount(a.order)}</span><div><h2>${escape(a.label)}</h2><span class="kicker" dir="ltr" lang="${lang}">${escape(a[lang] ?? a.label)}</span></div>
  <span class="priority">${reviewPriority(a.order)}</span></header>
  <p class="issue">${escape(a.issue)}</p>
  ${a.target ? `<p data-goal="10"><strong>هدف ۱۰ از ۱۰</strong> · ${escape(a.criteria)}</p>` : ""}
- ${marked.length ? `<section class="delivered"><h3>اصلاحات تأییدشده <span>${faCount(marked.length)}</span></h3><ul>${marked.map((p) => entry(p.fix, p)).join("")}</ul></section>` : ""}
- ${remaining ? `<section class="pending"><h3>کارهای باز <span>${faCount(remaining)}</span></h3><ul>${pending.map((p) => entry(p.fix, null, true)).join("")}${a.gaps.map((g) => entry(g)).join("")}</ul></section>` : ""}
+${marked.length ? `<section class="delivered"><h3>اصلاحات تأییدشده <span>${faCount(marked.length)}</span></h3><ul>${marked.map((p) => entry(p.fix, p)).join("")}</ul></section>` : ""}
+${remaining ? `<section class="pending"><h3>کارهای باز <span>${faCount(remaining)}</span></h3><ul>${pending.map((p) => entry(p.fix, null, true)).join("")}${a.gaps.map((g) => entry(g)).join("")}</ul></section>` : ""}
  <footer>${link ? `<a href="${link[0]}">${link[1]} <span aria-hidden="true">←</span></a>` : ""}<a href="#overview">فهرست معیارها ↑</a></footer>
  </article>`;
 }

@@ -30,6 +30,15 @@ const samples = [
       "مدت",
       "three hours",
     ],
+    [
+      "We are interested on visiting Portugal.",
+      "We are interested in visiting Portugal.",
+    ],
+    [
+      "I am interested on learning how to cook.",
+      "I am interested in learning how to cook.",
+    ],
+    ["We became interested on visiting Portugal.", null],
     ["Then can finds.", null, "find"],
     ["Then he can finds.", "Then he can find."],
     [
@@ -59,6 +68,15 @@ const samples = [
       "جلسه دو ساعت طول کشید.",
       "مدت",
       "drei Stunden",
+    ],
+    [
+      "Sie interessiert sich an moderne Architektur.",
+      "Sie interessiert sich für moderne Architektur.",
+    ],
+    ["Sie interessiert sich an freien Tagen für moderne Architektur.", null],
+    [
+      "Ich interessiere mich an Biologie.",
+      "Ich interessiere mich für Biologie.",
     ],
     ["Dann kann sucht.", null, "suchen"],
     ["Dann kann er sucht.", "Dann kann er suchen."],

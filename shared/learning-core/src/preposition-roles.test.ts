@@ -103,3 +103,40 @@ test("A provider cannot hide a change of time under a capitalization fix", () =>
     expect(check(capitalized).corrected).toBe(capitalized);
   }
 });
+
+test("An explicit field of interest is still correctable when time modifiers are guarded", () => {
+  for (const [language, statement, word, swap] of [
+    ["de", "Sie interessiert sich an moderne Architektur.", "an", "für"],
+    ["de", "Wir interessieren uns an Architektur.", "an", "für"],
+    ["de", "Ich interessiere mich an Biologie.", "an", "für"],
+    ["en", "We are interested on visiting Portugal.", "on", "in"],
+    ["en", "I am interested on learning how to cook.", "on", "in"],
+    ["en", "We are interested on learning how to swim.", "on", "in"],
+    ["en", "I am interested on visiting Berlin.", "on", "in"],
+  ] as const) {
+    const expected = statement.replace(" " + word + " ", " " + swap + " ");
+    const report = review(language, statement);
+    expect(report.correction, statement).toBe(expected);
+    expect(report.verdict).toBe("not_assessed");
+    expect(review(language, expected).correction).toBeNull();
+    const start = statement.indexOf(" " + word + " ") + 1;
+    expect(
+      resolveWritingEdits(statement, [
+        { start, end: start + word.length, replacement: swap },
+      ]).corrected,
+    ).toBe(expected);
+  }
+});
+test("A place, a competing topic or a past encounter is not proof of an intended activity", () => {
+  for (const [language, statement] of [
+    ["de", "Sie interessiert sich an freien Tagen für moderne Architektur."],
+    ["de", "Ich interessiere mich an der Hochschule für Biologie."],
+    ["en", "We became interested on visiting Portugal."],
+    ["en", "I became interested on learning how to cook."],
+    ["en", "I was interested on visiting Berlin."],
+    ["en", "I am interested on learning that the job is available."],
+    ["en", "I am interested on visiting days."],
+  ] as const) {
+    expect(review(language, statement).correction, statement).toBeNull();
+  }
+});

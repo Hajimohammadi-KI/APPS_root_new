@@ -122,6 +122,7 @@ function grammatical(
   right: string,
   after: string,
   following: string,
+  lead: string,
 ): Choice | null {
   const left = before.at(-1) ?? "",
     next = right.toLowerCase(),
@@ -159,7 +160,7 @@ function grammatical(
       wrong?.split(" ").includes(word) &&
       replacement &&
       !/^(?:with|on)$/.test(next) &&
-      supportedComplement(left, word, following) &&
+      supportedComplement(left, word, following, lead) &&
       score(replacement) > 0.84
     )
       return { replacement, kind: "preposition" };
@@ -1027,6 +1028,7 @@ export function predictLocalEdits(
               /^\p{L}/u.test(right) ? right : "",
               lower[i + 2] ?? "",
               response.slice(end, end + 128),
+              before,
             ) ??
             spell(
               lex,

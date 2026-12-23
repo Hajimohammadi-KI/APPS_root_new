@@ -4,7 +4,7 @@
 // Require a known topic after "für" to avoid turning the transitive form
 // (jemanden für etwas interessieren) into a claim about the speaker.
 export const interestTopic =
-  "(?:Musik|Sport|Kunst|Politik|Geschichte|Mathematik|Literatur|Sprachen|Technik|Medizin|Fotografie|Informatik|Statistik|Datenanalyse|Sprachverarbeitung|Wissensgraphen|Algorithmen|maschinelles Lernen|künstliche Intelligenz|neuronale Netze|Machine Learning|Natural Language Processing)";
+  "(?:Musik|Sport|Kunst|Architektur|Biologie|Chemie|Physik|Astronomie|Psychologie|Wirtschaft|Politik|Geschichte|Mathematik|Literatur|Sprachen|Technik|Medizin|Fotografie|Informatik|Statistik|Datenanalyse|Sprachverarbeitung|Wissensgraphen|Algorithmen|maschinelles Lernen|künstliche Intelligenz|neuronale Netze|Machine Learning|Natural Language Processing)";
 
 const germanTopic = new RegExp(
   "^(?:(?:moderne|klassische|deutsche|zeitgenössische|neue) )?" +
@@ -64,8 +64,20 @@ export function supportedComplement(
   left: string,
   word: string,
   following: string,
+  lead = "",
 ) {
   const phrase = phraseOf(following);
+  // In a direct first-person statement of present interest, these two
+  // activity frames name a goal. A past reaction to an event stays ambiguous.
+  if (
+    left === "interested" &&
+    word === "on" &&
+    /(?:^|[.!?]\s+)(?:I am|We are) interested\s*$/iu.test(lead) &&
+    /^(?:visiting [A-Z][\p{L}’-]{2,30}|learning how to [a-z]{2,24})$/u.test(
+      phrase,
+    )
+  )
+    return true;
   if (word !== "from") return englishTopic(left, word, phrase);
   // 'from ... to ...' and 'from that point on' locate an event in time.
   // Unknown causes, idioms and places cannot establish an object of fear/pride.
@@ -123,7 +135,7 @@ export function protectedPreposition(
       ((word === "from" && (governor === "proud" || governor === "afraid")) ||
         ((word === "on" || word === "for") &&
           (governor === "interested" || governor === "capable"))) &&
-      !supportedComplement(governor, word, tail)
+      !supportedComplement(governor, word, tail, source.slice(0, offset))
     )
       return true;
   }

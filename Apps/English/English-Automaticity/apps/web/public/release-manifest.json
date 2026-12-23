@@ -1,10 +1,9 @@
 {
-  "publishedAt": "2026-12-23T20:49:11.134Z",
-  "version": "27.4.59",
-  "webRelease": "2026.12.23.5",
+  "publishedAt": "2026-12-23T21:07:38.128Z",
+  "version": "27.4.60",
+  "webRelease": "2026.12.23.6",
   "changes": [
-    "Conflicting edits are held back for review.",
-    "Keep time expressions separate from topics.",
-    "Compare start years, end years and durations with your Persian meaning in free writing."
+    "Distinguish a planned activity from the moment interest began.",
+    "Recheck grammar and meaning against matched examples."
   ]
 }

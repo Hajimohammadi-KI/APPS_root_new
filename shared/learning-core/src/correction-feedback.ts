@@ -30,6 +30,8 @@ export interface CorrectionFeedbackInput {
   readonly feedback?: string;
   readonly points?: readonly CorrectionPoint[];
   readonly openWriting?: boolean;
+  /** Existing task context only affects examples, never grammar or grading. */
+  readonly domain?: "study" | "thesis" | "work" | "life";
   readonly comparison?: readonly AnswerEdit[];
   readonly reminders?: readonly string[];
   readonly nextExercise?: string;
@@ -50,6 +52,8 @@ export interface CorrectionFeedback {
   readonly reminders: readonly string[];
   readonly nextExercise: string;
   readonly example?: string;
+  readonly exampleMeaningFa?: string;
+  readonly graphRelations?: readonly {from:string;to:string;rule:string}[];
   readonly offlineModel?: boolean;
   readonly draftHint?: string;
   readonly usageNote?: UsageNote;

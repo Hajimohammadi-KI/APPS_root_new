@@ -11,7 +11,7 @@ const bases = process.argv.slice(2);
 assert.equal(bases.length, 2);
 // The anonymous browser profile is disposable. Only the synthetic microphone is
 // enabled, and no response or recording may leave the test browser.
-async function exercise(browser, base, de, voice, questions = false) {
+async function exercise(browser, base, de, voice, scenario) {
   const context = await browser.newContext({
     serviceWorkers: "block",
     viewport: { width: voice ? 390 : 820, height: 970 },
@@ -67,7 +67,61 @@ async function exercise(browser, base, de, voice, questions = false) {
     await write(answer1);
     const question = coach.locator("[data-conversation]");
     await expect(question).toHaveAttribute("data-turn", "first");
-    if (questions) {
+    if (scenario === "graph") {
+      // An example can explain a correction, but must never teach the
+      // answer before submission or become the target of blind recall.
+      const request = de
+        ? "Kannst du den Algorithmus erklärst?"
+        : "Can you explains the algorithm?";
+      const correction = de
+        ? "Kannst du den Algorithmus erklären?"
+        : "Can you explain the algorithm?";
+      const graph = coach.locator("[data-writing-graph]");
+      await expect(graph).toHaveCount(0);
+      if (voice) await record(request);
+      else await answer(request);
+      const first = coach.locator("[data-turn-review=first]");
+      await expect(first).toHaveAttribute("data-comparison", "unrated");
+      const advice = first.locator("[data-writing-advice]");
+      await expect(advice).toContainText(correction);
+      const summary = graph.locator("summary");
+      await expect(summary).toBeVisible();
+      const example = graph.locator("[data-writing-example]");
+      await expect(example).toBeHidden();
+      await summary.click();
+      await expect(example).toBeVisible();
+      await expect(example).toHaveAttribute("dir", "ltr");
+      await expect(example).toHaveAttribute("lang", de ? "de" : "en");
+      const sample = (await example.textContent()).trim();
+      assert.ok(sample.length > 10);
+      assert.notEqual(sample, correction);
+      await expect(graph.locator("[data-writing-meaning][dir=rtl][lang=fa]")).toHaveText(/\p{Script=Arabic}/u);
+      await expect(graph.locator("[data-writing-transfer][dir=rtl][lang=fa]")).toHaveText(/\p{Script=Arabic}/u);
+      const relation = graph.locator("[data-writing-relation]").first();
+      await expect(relation).toBeVisible();
+      await expect(relation.locator("bdi[dir=ltr]")).toHaveCount(2);
+      await expect(relation.locator("[dir=rtl][lang=fa]")).toHaveText(/\p{Script=Arabic}/u);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      await advice.locator("[data-writing-practise]").click();
+      await expect(graph).toHaveCount(0);
+      await expect(coach).not.toContainText(sample);
+      await expect(coach).not.toContainText(correction);
+      await advice.locator("[data-writing-recall]").fill(correction);
+      await advice.locator("button").click();
+      await expect(summary).toBeVisible();
+      await next.click();
+      await expect(question).toHaveAttribute("data-turn", "retry");
+      await expect(graph).toHaveCount(0);
+      await expect(coach).not.toContainText(sample);
+      await expect(coach).not.toContainText(correction);
+      await answer(correction);
+      await expect(coach.locator("[data-turn-review=retry]")).toHaveAttribute("data-comparison", "same");
+      await expect(graph).toHaveCount(0);
+      assert.deepEqual(errors, []);
+      console.log(de ? "de" : "en", voice ? "manual transcript" : "typed", "graph, bilingual example and blind recall passed");
+      return;
+    }
+    if (scenario === "questions") {
       // The same word order can be wrong inside a request and correct on its own.
       // A manually supplied transcript can receive grammar advice but no voice score.
       const request = de
@@ -206,10 +260,10 @@ for (const voice of [false, true]) {
     : await webkit.launch();
   try {
     // Isolate each scenario so a previous turn cannot supply the recall target.
-    for (const questions of [false, true]) {
+    for (const scenario of ["graph", "transfer", "questions"]) {
       await Promise.all(
         bases.map((base, index) =>
-          exercise(browser, base, index === 1, voice, questions),
+          exercise(browser, base, index === 1, voice, scenario),
         ),
       );
     }

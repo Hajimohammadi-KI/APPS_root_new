@@ -63,7 +63,13 @@ function NounNote({ noun: n }: { noun: NonNullable<CoachTask["noun"]> }) {
 }
 // Offer one bounded local suggestion after submission. A free rewrite is
 // private rehearsal, never an additional grade or an automatic correction.
-export function WritingAdvice({ feedback }: { feedback: Feedback }) {
+export function WritingAdvice({
+  feedback,
+  domain = feedback.task.domain,
+}: {
+  feedback: Feedback;
+  domain?: CoachTask["domain"];
+}) {
   const { task, attempt, response } = feedback;
   const [retry, setRetry] = useState(false);
   const [rewrite, setRewrite] = useState("");
@@ -75,13 +81,16 @@ export function WritingAdvice({ feedback }: { feedback: Feedback }) {
       response.mode === "text" && attempt.outcome === "unrated"
         ? buildCorrectionFeedback({
             language,
+            // The current setting helps select a familiar example without
+            // reading personal goals or changing the learner's profile.
+            domain,
             openWriting: true,
             verdict: "not_assessed",
             supportLanguage: "fa",
             response: response.text,
           })
         : null,
-    [attempt.outcome, language, response],
+    [attempt.outcome, domain, language, response],
   );
   // Clarification is a question, not a verdict. Do not invent a correction for ambiguous intent.
   if (advice?.draftHint)
@@ -144,8 +153,47 @@ export function WritingAdvice({ feedback }: { feedback: Feedback }) {
           <p lang="fa" dir="rtl">
             {advice.points[0]?.explanation}
           </p>
+          {/* Keep optional evidence and the fresh example off the screen
+              and out of the accessibility tree during unaided recall. */}
+          {advice.example && advice.exampleMeaningFa ? (
+            <details data-writing-graph="">
+              <summary lang="fa" dir="rtl">
+                نمونهٔ مشابه و تمرین تازه
+              </summary>
+              <div className="ac-stack">
+                {advice.graphRelations?.map(({ from, to, rule }) => (
+                  <div
+                    key={JSON.stringify([from, to, rule])}
+                    data-writing-relation=""
+                  >
+                    <p lang={language} dir="ltr">
+                      <bdi dir="ltr">{from}</bdi> → <bdi dir="ltr">{to}</bdi>
+                    </p>
+                    <p lang="fa" dir="rtl">
+                      {rule}
+                    </p>
+                  </div>
+                ))}
+                <p
+                  className="ac-quote"
+                  data-writing-example=""
+                  lang={language}
+                  dir="ltr"
+                >
+                  {advice.example}
+                </p>
+                <p data-writing-meaning="" lang="fa" dir="rtl">
+                  {advice.exampleMeaningFa}
+                </p>
+                <p data-writing-transfer="" lang="fa" dir="rtl">
+                  <strong>نوبت تو</strong> · {advice.nextExercise}
+                </p>
+              </div>
+            </details>
+          ) : null}
           <button
             type="button"
+            data-writing-practise=""
             onClick={() => {
               setRewrite("");
               setRetry(true);

@@ -1,9 +1,10 @@
 {
-  "publishedAt": "2026-12-23T21:31:11.170Z",
-  "version": "27.4.61",
-  "webRelease": "2026.12.23.7",
+  "publishedAt": "2026-12-23T22:00:45.269Z",
+  "version": "27.4.62",
+  "webRelease": "2026.12.23.8",
   "changes": [
-    "Check word order and verb form together in conversational requests and replies.",
-    "Withhold conflicting suggestions on typed transcripts."
+    "Check how the subject, verb and object fit together.",
+    "Practise with examples from study, research, work and daily life.",
+    "Guard against changes of speaker or negation in supported sentences."
   ]
 }

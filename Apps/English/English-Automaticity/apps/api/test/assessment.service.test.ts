@@ -103,12 +103,13 @@ describe("assessment provider boundary", () => {
   const input = { text, language: "en-US" as const };
 
   test("preserves submitted whitespace and its correction offsets", async () => {
-    const original = "  I can explain it.  ";
+    // Test offsets with a real capitalization repair, without changing who spoke.
+    const original = "  i can explain it.  ";
     const request = assessmentRequestSchema.parse({ text: original });
-    upstream({ matches: [match(2, 1, "We")] });
+    upstream({ matches: [match(2, 1, "I")] });
     const result = await new AssessmentService().assess(request);
     expect(result.original).toBe(original);
-    expect(result.corrected).toBe("  We can explain it.  ");
+    expect(result.corrected).toBe("  I can explain it.  ");
     expect(assessmentRequestSchema.safeParse({ text: " \n " }).success).toBe(
       false,
     );
@@ -143,11 +144,12 @@ describe("assessment provider boundary", () => {
   });
 
   test("accepts documented rule/context fields and ignores additional provider metadata", async () => {
+    const text = "i can explain it.";
     upstream({
       software: { name: "LanguageTool", apiVersion: 1 },
       matches: [
         {
-          ...match(0, 1, "We"),
+          ...match(0, 1, "I"),
           shortMessage: "",
           sentence: text,
           context: { text, offset: 0, length: 1 },
@@ -162,8 +164,8 @@ describe("assessment provider boundary", () => {
         },
       ],
     });
-    const result = await new AssessmentService().assess(input);
-    expect(result.corrected).toBe("We can explain it.");
+    const result = await new AssessmentService().assess({ ...input, text });
+    expect(result.corrected).toBe("I can explain it.");
     expect(result.matches[0]?.context?.text).toBe(text);
     expect(result.matches[0]?.rule?.category).toEqual({});
   });
@@ -232,11 +234,12 @@ describe("assessment provider boundary", () => {
   }
 
   test("supports deletion, boundary insertion and adjacent edits", async () => {
+    const text = "i  can explain it";
     upstream({
-      matches: [match(0, 1, "We"), match(1, 1, ""), match(text.length, 0, "!")],
+      matches: [match(0, 1, "I"), match(1, 1, ""), match(text.length, 0, "!")],
     });
-    const result = await new AssessmentService().assess(input);
-    expect(result.corrected).toBe("Wecan explain it.!");
+    const result = await new AssessmentService().assess({ ...input, text });
+    expect(result.corrected).toBe("I can explain it!");
     expect(result.changed).toBe(true);
   });
 
@@ -245,7 +248,16 @@ describe("assessment provider boundary", () => {
     upstream({ matches: [diagnostic, match(0, 1, "We")] });
     const result = await new AssessmentService().assess(input);
     expect(result.matches).toHaveLength(2);
-    expect(result.corrected).toBe("We can explain it.");
+    expect(result.corrected).toBe(text);
+    expect(result.matches.every((m) => !m.replacements.length)).toBe(true);
+  });
+
+  test("a suggestion to change the speaker is not delivered as a diagnostic replacement", async () => {
+    upstream({ matches: [match(0, 1, "We")] });
+    const result = await new AssessmentService().assess(input);
+    expect(result.corrected).toBe(text);
+    expect(result.changed).toBe(false);
+    expect(result.matches[0]?.replacements).toEqual([]);
   });
 
   test("rejects invalid JSON as an invalid upstream response", async () => {

@@ -167,10 +167,11 @@
           normalize(value.correctedSentence) !==
             normalize(value.correctedGerman)) ||
         !window.AutomaticityText?.compatibleTutorEdits?.(
-          submitted,
+          context.response,
           revised,
           value.errors || [],
           context.language,
+          value.verdict === "correct",
         )
       )
         return null;

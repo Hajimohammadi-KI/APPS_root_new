@@ -284,6 +284,7 @@ export function parseTutorCorrection(
       correctedSentence,
       value.errors,
       submission.language,
+      value.verdict === "correct",
     )
   )
     return null;

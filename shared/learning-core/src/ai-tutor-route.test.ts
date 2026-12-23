@@ -76,6 +76,26 @@ function request(overrides: Record<string, unknown> = {}) {
 }
 
 describe("AI tutor connection and five-part correction", () => {
+  it("rejects a provider pass when the learner's own graph still conflicts", async () => {
+    const learnerInput = "Can you explains the algorithm?";
+    const answer = JSON.stringify({
+      ...report,
+      verdict: "correct",
+      errors: [],
+      issueTypes: [],
+      correctedSentence: learnerInput,
+      correctedGerman: learnerInput,
+    });
+    const response = await handleTutorFeedback(
+      request({ learnerInput }),
+      options({
+        language: "en",
+        fetcher: (async () => Response.json({ answer })) as typeof fetch,
+      }),
+    );
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ reason: "invalid_response" });
+  });
   it("checks the sentence, legacy alias and each inline suggestion against the submitted meaning", async () => {
     for (const [language, learnerInput, altered, fragment, replacement] of [
       [

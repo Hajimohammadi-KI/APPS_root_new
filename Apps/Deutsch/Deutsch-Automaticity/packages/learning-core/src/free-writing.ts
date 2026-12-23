@@ -1,4 +1,7 @@
 import { modalBases } from "./writing-patterns";
+import { graphAdvice } from "./grammar-graph-feedback";
+import { compatibleGrammarEdit } from "./grammar-graph";
+import type { GraphContext } from "./grammar-examples";
 import {
   conversationAdvice,
   compatibleQuestionEdit,
@@ -220,12 +223,23 @@ export function freeWritingHints(
   language: "en" | "de",
   support: "fa" | "en" | "de",
   intendedMeaningFa = "",
+  domain?: GraphContext,
 ) {
-  const hints = draftHints(response, language, support, intendedMeaningFa);
+  const hints = draftHints(
+    response,
+    language,
+    support,
+    intendedMeaningFa,
+    domain,
+  );
   // An older word-order rule can fix one slot while leaving a broken verb
   // phrase. Apply the same full-clause check to all proposed rewrites.
   return hints?.correction &&
-    !compatibleQuestionEdit(response, hints.correction)
+    // A fully parsed and rechecked graph supplies the missing complement
+    // that the narrower conversational fallback cannot identify.
+    ((!("graphRelations" in hints) &&
+      !compatibleQuestionEdit(response, hints.correction)) ||
+      !compatibleGrammarEdit(response, hints.correction, language))
     ? null
     : hints;
 }
@@ -235,6 +249,7 @@ function draftHints(
   language: "en" | "de",
   support: "fa" | "en" | "de",
   intendedMeaningFa = "",
+  domain?: GraphContext,
 ) {
   // Do not edit quoted examples, links, identifiers, mixed scripts or a
   // truncated draft. The practice task alone is never a reference answer.
@@ -256,6 +271,10 @@ function draftHints(
     return null;
   if (isTeachingPair(response))
     return language === "de" ? contrastSpelling(response, support) : null;
+  // Resolve the complete local dependency chain before a narrower pattern
+  // can rearrange a verb in isolation or propose a different participant.
+  const graph = graphAdvice(response, language, support, domain);
+  if (graph !== undefined) return graph;
   // Direct questions and indirect requests can express the same intent.
   // Check their structure before any generic rule rearranges the words.
   const question = conversationAdvice(response, language, support);

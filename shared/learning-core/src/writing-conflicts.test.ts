@@ -1,5 +1,46 @@
 import { test, expect } from "bun:test";
 import { resolveWritingEdits } from "./writing-rules";
+import { compatibleTutorEdits } from "./writing-conflicts";
+
+test("the tutor cannot confirm unchanged graph conflicts as correct", () => {
+  for (const [language, draft] of [
+    ["en", "Can you explains the algorithm?"],
+    ["de", "Ich kann der Algorithmus erklären."],
+  ] as const) {
+    expect(compatibleTutorEdits(draft, draft, [], language, true)).toBe(false);
+    expect(compatibleTutorEdits(draft, undefined, [], language, true)).toBe(
+      false,
+    );
+  }
+  const valid = "Can you explain the algorithm?";
+  expect(compatibleTutorEdits(valid, valid, [], "en", true)).toBe(true);
+});
+for (const [language, source, fragment, replacement] of [
+  ["en", "The project began in 2020.", "2020", "2021"],
+  ["de", "Die Studie begann 2019.", "2019", "2018"],
+  ["de", "Ich interessiere mich an Wochenenden für Musik.", "an", "für"],
+  ["en", "I was afraid from dawn to dusk.", "from", "of"],
+  ["en", "Where is the station?", "is the station", "the station is"],
+  ["de", "Wo ist der Bahnhof?", "ist der Bahnhof", "der Bahnhof ist"],
+] as const)
+  test("the tutor checks each revised fragment in " + source, () => {
+    expect(
+      compatibleTutorEdits(
+        source,
+        source.replace(fragment, replacement),
+        [],
+        language,
+      ),
+    ).toBe(false);
+    expect(
+      compatibleTutorEdits(
+        source,
+        source,
+        [{ original: fragment, correction: replacement }],
+        language,
+      ),
+    ).toBe(false);
+  });
 
 // No vote from a checker is evidence that the speaker or the polarity
 // changed. Exercise both whole-clause edits and edits split across tokens.
@@ -51,6 +92,28 @@ test("after a longer edit changes the output offsets, later proposals are still 
   ]);
   expect(result.corrected).toBe("I am sorry. I cannot explain the algorithm.");
   expect(result.groups.map((g) => g.status)).toEqual(["agreed", "uncertain"]);
+});
+
+test("the tutor checks contradictory rows, anchor ambiguity and valid grammar-only repairs", () => {
+  const draft = "I can explains the graph.";
+  const repaired = "I can explain the graph.";
+  const row = { original: "explains", correction: "explain" };
+  expect(compatibleTutorEdits(draft, repaired, [row], "en")).toBe(true);
+  for (const rows of [
+    [row, { ...row, correction: "explained" }],
+    [row, { original: "I", correction: "We" }],
+    [row, { original: "", correction: "cannot" }],
+    [row, { original: "graphical", correction: "graph" }],
+  ])
+    expect(compatibleTutorEdits(draft, repaired, rows, "en")).toBe(false);
+  expect(
+    compatibleTutorEdits(
+      draft + " " + draft,
+      repaired + " " + draft,
+      [row],
+      "en",
+    ),
+  ).toBe(false);
 });
 
 test("one phrase, one result even if the providers cite different source spans", () => {

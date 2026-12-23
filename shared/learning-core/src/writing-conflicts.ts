@@ -1,5 +1,29 @@
 import { protectedPreposition } from "./preposition-roles";
-import { compatibleGrammarEdit } from "./grammar-graph";
+import { compatibleGrammarEdit, grammarGraph } from "./grammar-graph";
+import { compatibleQuestionEdit } from "./conversation-grammar";
+
+// Model summaries carry no offsets. Recover the smallest changed interval
+// in the original so the provider and the tutor share the same protections.
+function changesProtectedPhrase(source: string, target: string) {
+  let start = 0,
+    end = source.length,
+    limit = target.length;
+  while (start < end && start < limit && source[start] === target[start])
+    start++;
+  while (
+    end > start &&
+    limit > start &&
+    source[end - 1] === target[limit - 1]
+  ) {
+    end--;
+    limit--;
+  }
+  const replacement = target.slice(start, limit);
+  return (
+    changesYear(source, start, end, replacement) ||
+    protectedPreposition(source, start, end, replacement)
+  );
+}
 
 // An AI summary and its error rows are separate suggestions in the UI.
 // Check each quoted replacement in the learner's own sentence: checking
@@ -9,13 +33,40 @@ export function compatibleTutorEdits(
   corrected: string | undefined,
   changes: readonly { original: string; correction: string }[],
   language: "en" | "de",
+  assertsCorrect = false,
 ): boolean {
   const normalize = (s: string) =>
-    s.normalize("NFC").trim().replace(/\s+/gu, " ");
+    s
+      .normalize("NFC")
+      .trim()
+      .replace(/[^\S\r\n]+/gu, " ");
   const source = normalize(original);
   const target = corrected === undefined ? undefined : normalize(corrected);
-  if (target !== undefined && !compatibleGrammarEdit(source, target, language))
+  const graph = grammarGraph(source, language);
+  // An unchanged sentence is still unsafe to label correct if the graph
+  // found a conflict or multiple unresolved readings.
+  if (assertsCorrect && graph.some((clause) => clause.status !== "compatible"))
     return false;
+  const safe = (candidate: string) => {
+    if (candidate === source) return true;
+    if (
+      changesProtectedPhrase(source, candidate) ||
+      !compatibleGrammarEdit(source, candidate, language)
+    )
+      return false;
+    if (compatibleQuestionEdit(source, candidate)) return true;
+    // The full graph can support a repair beyond the older question rules.
+    // Never let one supported clause approve edits in a neighboring sentence.
+    const body = candidate.replace(/[.!?]$/u, "");
+    const clause = graph[0];
+    return (
+      graph.length === 1 &&
+      clause?.status === "conflict" &&
+      clause.revision === body &&
+      !/[.!?;\r\n]/u.test(source.replace(/[.!?]$/u, ""))
+    );
+  };
+  if (target !== undefined && !safe(target)) return false;
   const seen = new Map<string, string>();
   for (const change of changes) {
     const fragment = normalize(change.original);
@@ -37,8 +88,7 @@ export function compatibleTutorEdits(
       source.slice(0, start) +
       replacement +
       source.slice(start + fragment.length);
-    if (!compatibleGrammarEdit(source, normalize(candidate), language))
-      return false;
+    if (!safe(normalize(candidate))) return false;
   }
   return true;
 }

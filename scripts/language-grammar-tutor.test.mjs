@@ -43,7 +43,7 @@ function setup(entries = [], responses = []) {
     },
     AbortSignal,
   });
-  return { tutor: window.languageGrammarTutor, calls };
+  return { tutor: window.languageGrammarTutor, calls, window };
 }
 const request = {
   language: "de",
@@ -102,6 +102,30 @@ test("a grammatical rewrite cannot replace the speaker or reverse the meaning in
       ).toBe("invalid_response");
     }
   }
+});
+test("the graph still checks an explicit pass when no local rewrite is displayed", async () => {
+  const response = "Can you explains the algorithm?";
+  const evaluation = {
+    verdict: "correct",
+    targetUsed: true,
+    complete: true,
+    correctedSentence: response,
+    feedbackPoints: [{ type: "grammar", message: "ok" }],
+    issueTypes: [],
+    errors: [],
+  };
+  const { tutor, window } = setup(
+    [],
+    [{ connected: true }, { text: JSON.stringify(evaluation) }],
+  );
+  // A stale local presentation layer need not have supplied a rewrite.
+  window.AutomaticityText.buildCorrectionFeedback = () => ({
+    correction: null,
+  });
+  expect(
+    (await tutor.request({ ...request, language: "en", response }, true))
+      .reason,
+  ).toBe("invalid_response");
 });
 test("new learners can opt in to personal feedback, explicit disabled choices stay disabled", async () => {
   expect(setup().tutor.allowed("de")).toBe(true);

@@ -23,7 +23,10 @@ const {
       replacement: string | null;
       original?: string;
     }[],
-  ) => { corrected: string };
+  ) => {
+    corrected: string;
+    groups: readonly { status: string; indices: readonly number[] }[];
+  };
 } = require("@automaticity/learning-core/writing-rules");
 
 // Preview only unique, supported source edits. Use the same time and context
@@ -32,8 +35,16 @@ export function applyCorrections(
   text: string,
   matches: LanguageToolMatch[],
 ): string {
-  const edits = parseLanguageToolResponse({ matches }, text)
-    .filter((match) => match.replacements.length > 0)
+  return reviewMatches(text, parseLanguageToolResponse({ matches }, text))
+    .corrected;
+}
+
+function reviewMatches(text: string, matches: LanguageToolMatch[]) {
+  // Keep the original match indices so a suppressed edit cannot leak
+  // through an API consumer displaying the diagnostic instead of the preview.
+  const active = matches.flatMap((m, i) => (m.replacements.length ? [i] : []));
+  const edits = active
+    .map((i) => matches[i]!)
     .map(({ offset, length, context, replacements }) => ({
       start: offset,
       end: offset + length,
@@ -50,7 +61,20 @@ export function applyCorrections(
           }
         : {}),
     }));
-  return resolveWritingEdits(text, edits).corrected;
+  const { corrected, groups } = resolveWritingEdits(text, edits);
+  const withheld = new Set(
+    groups
+      .filter((g) => g.status !== "agreed")
+      .flatMap((g) => g.indices.map((i) => active[i]!)),
+  );
+  return {
+    corrected,
+    matches: matches.map((m, i) =>
+      withheld.has(i)
+        ? { ...m, message: "Review this phrase in context.", replacements: [] }
+        : m,
+    ),
+  };
 }
 
 /** کلاس مرز API، مسئولیت درخواست/سرویس را از منطق دامنه جدا می‌کند؛ ساخت نمونه دادهٔ زبان‌آموز را تغییر نمی‌دهد. */
@@ -98,14 +122,17 @@ export class AssessmentService {
           "LanguageTool returned an invalid assessment response.",
         );
       }
-      const corrected = applyCorrections(input.text, matches);
+      const { corrected, matches: reviewed } = reviewMatches(
+        input.text,
+        matches,
+      );
 
       return {
         original: input.text,
         corrected,
         changed: corrected !== input.text,
         online: true,
-        matches,
+        matches: reviewed,
       };
     } catch (error) {
       /* شکست عملیات با معنی خطا یا مسیر محافظه‌کارانهٔ موجود منتقل می‌شود؛ دادهٔ ناموفق نتیجهٔ موفق ساختگی نمی‌سازد. */

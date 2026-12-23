@@ -8,6 +8,12 @@ const bases = process.argv.slice(2);
 assert.equal(bases.length, 2);
 const samples = [
   [
+    [
+      "My supervisor can reviews the thesis.",
+      "My supervisor can review the thesis.",
+    ],
+    ["The model detect the conflict.", "The model detects the conflict."],
+    ["My supervisor read the thesis.", null],
     ["I was interested for a whole week, but then I lost interest.", null],
     ["I was interested for a couple of long summer days.", null],
     ["I was afraid from dawn to dusk.", null],
@@ -47,6 +53,12 @@ const samples = [
     ],
   ],
   [
+    [
+      "Ich kann der Algorithmus erklären.",
+      "Ich kann den Algorithmus erklären.",
+    ],
+    ["Das Modell erkennen den Konflikt.", "Das Modell erkennt den Konflikt."],
+    ["Die Ergebnisse erklärt der Professor.", null],
     ["Wir müssen die Daten evaluieren.", null],
     ["Dann kann er sagen, wer den Fehler sucht.", null],
     ["Ich interessiere mich an Wochenenden für Musik.", null],
@@ -126,6 +138,8 @@ for (const [type, device] of [
             );
             assert.equal(r.status(), 200);
             const editor = p.locator("#practice-response");
+            // Never disclose a worked example before the learner's attempt.
+            await expect(p.locator("[data-graph-relations]")).toHaveCount(0);
             if (plan) await p.locator("#practice-meaning").fill(plan);
             await editor.fill(draft);
             await p.locator(".task-panel form button[type=submit]").click();
@@ -139,6 +153,27 @@ for (const [type, device] of [
             if (correction)
               await expect(proposed.first()).toHaveText(correction);
             else await expect(proposed).toHaveCount(0);
+            if (
+              correction &&
+              /^(?:My supervisor|The model|Das Modell|Ich kann der)/u.test(
+                draft,
+              )
+            ) {
+              const details = p.locator(".lesson-feedback-details");
+              await details.locator("summary").first().click();
+              const evidenceList = details.locator("[data-graph-relations]");
+              await expect(evidenceList).toBeVisible();
+              await expect(evidenceList.locator("bdi").first()).toHaveAttribute(
+                "dir",
+                "ltr",
+              );
+              await expect(evidenceList).toContainText(/\p{Script=Arabic}/u);
+              await expect(
+                details.locator(
+                  '[data-correction-section="rule"] > p[dir="rtl"]',
+                ),
+              ).toContainText(/\p{Script=Arabic}/u);
+            }
             // A mismatch belongs to meaning review, outside the grammar verdict.
             // No date or duration may be silently substituted for the learner.
             if (plan) {

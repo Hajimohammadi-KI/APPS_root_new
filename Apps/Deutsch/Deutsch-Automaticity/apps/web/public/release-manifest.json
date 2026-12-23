@@ -1,9 +1,10 @@
 {
-  "publishedAt": "2026-12-23T21:31:11.170Z",
-  "version": "20.9.59",
-  "webRelease": "2026.12.23.7",
+  "publishedAt": "2026-12-23T22:00:45.269Z",
+  "version": "20.9.60",
+  "webRelease": "2026.12.23.8",
   "changes": [
-    "Wortstellung und Verbform bei Fragen und Antworten im Gespräch gemeinsam prüfen.",
-    "Widersprüchliche Hinweise im Transkript zurückhalten."
+    "Beziehungen zwischen Subjekt, Verb und Objekt im Satz prüfen.",
+    "Passende Beispiele aus Studium, Forschung, Beruf und Alltag anzeigen.",
+    "Änderungen an Sprecher und Verneinung in erkannten Sätzen abfangen."
   ]
 }

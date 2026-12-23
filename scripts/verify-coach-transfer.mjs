@@ -39,8 +39,16 @@ async function exercise(browser, base, de, voice, scenario) {
     const next = coach.locator("[data-next]");
     const advance = coach.locator("[data-advance]");
     async function write(text) {
-      await coach.locator("[data-response]").fill(text);
-      await coach.locator("[data-send]").click();
+      // The exercise moves focus on the next frame. Tap the editor as a learner
+      // would so WebKit dispatches the first input to the controlled field.
+      const editor = coach.locator("[data-response]");
+      const send = coach.locator("[data-send]");
+      await expect(editor).toBeEditable();
+      await editor.click();
+      await editor.fill(text);
+      await expect(editor).toHaveValue(text);
+      await expect(send).toBeEnabled();
+      await send.click();
       await advance.click();
     }
     async function answer(text) {

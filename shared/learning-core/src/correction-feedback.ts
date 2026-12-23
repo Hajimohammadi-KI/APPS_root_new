@@ -5,6 +5,7 @@ import {
 import type { SpellingChoice } from "./spelling-context";
 import { usageNote, type UsageNote } from "./writing-guidance";
 import { freeWritingHints } from "./free-writing";
+import { compatibleTutorEdits } from "./writing-conflicts";
 import { reviewIntentFeedback, type MeaningIssue } from "./intent-review";
 import { alignAnswers, type AnswerEdit } from "./automaticity/answer-alignment";
 
@@ -53,7 +54,11 @@ export interface CorrectionFeedback {
   readonly nextExercise: string;
   readonly example?: string;
   readonly exampleMeaningFa?: string;
-  readonly graphRelations?: readonly {from:string;to:string;rule:string}[];
+  readonly graphRelations?: readonly {
+    from: string;
+    to: string;
+    rule: string;
+  }[];
   readonly offlineModel?: boolean;
   readonly draftHint?: string;
   readonly usageNote?: UsageNote;
@@ -186,6 +191,32 @@ export function buildCorrectionFeedback(
   input: CorrectionFeedbackInput,
 ): CorrectionFeedback {
   const supportLanguage = input.supportLanguage ?? "fa";
+  // A stale or contradictory AI summary must not survive in its error
+  // table or example either. Re-evaluate the untouched draft locally.
+  if (
+    input.source === "ai" &&
+    !compatibleTutorEdits(
+      input.response,
+      input.correction ?? undefined,
+      (input.points ?? []).map((p) => ({
+        original: p.original,
+        correction: p.corrected,
+      })),
+      input.language,
+      input.verdict === "pass",
+    )
+  ) {
+    return buildCorrectionFeedback({
+      language: input.language,
+      response: input.response,
+      supportLanguage,
+      verdict: "not_assessed",
+      openWriting: true,
+      ...(input.intendedMeaningFa
+        ? { intendedMeaningFa: input.intendedMeaningFa }
+        : {}),
+    });
+  }
   const labels = copy[supportLanguage];
   const teilnehmen = teilnehmenExample(input);
   const agree = agreeExample(input);
@@ -217,6 +248,7 @@ export function buildCorrectionFeedback(
         input.language,
         supportLanguage,
         input.intendedMeaningFa,
+        input.domain === "life" ? "everyday" : input.domain,
       )
     : null;
   const correction = local
@@ -440,6 +472,12 @@ export function buildCorrectionFeedback(
     points,
     ...(local?.example && local.example !== correction
       ? { example: local.example }
+      : {}),
+    ...(local && "graphRelations" in local
+      ? {
+          graphRelations: local.graphRelations,
+          exampleMeaningFa: local.exampleMeaningFa,
+        }
       : {}),
     rule: authored
       ? sampleRule
@@ -860,5 +898,28 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
       : "";
   if (question)
     return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${section("correction", fullReadings ? tr("مقایسهٔ جمله‌ها", "Compare sentences", "Sätze vergleichen") : tr("املای واژه", "Word spelling", "Schreibweise"), correction + meaning, support)}${report.points.length ? section("errors", tr("پیشنهاد املایی دیگر", "Other spelling suggestions", "Weitere Schreibvorschläge"), table, support) : ""}</div>`;
-  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${nameNotice}${section("correction", title, correction + intent + meaning, report.source === "bounded" ? support : report.language)}${comparisonNote}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), block("p", report.example), support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
+  // Keep the source words in their own direction, even within Persian help.
+  const proof = report.graphRelations?.length
+    ? '<ul data-graph-relations="">' +
+      report.graphRelations
+        .map(
+          (row) =>
+            "<li><bdi " +
+            attrs(report.language) +
+            ">" +
+            escape(row.from) +
+            " → " +
+            escape(row.to) +
+            "</bdi>" +
+            block("p", row.rule) +
+            "</li>",
+        )
+        .join("") +
+      "</ul>"
+    : "";
+  const illustration = report.example
+    ? block("p", report.example) +
+      (report.exampleMeaningFa ? block("p", report.exampleMeaningFa) : "")
+    : "";
+  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${nameNotice}${section("correction", title, correction + intent + meaning, report.source === "bounded" ? support : report.language)}${comparisonNote}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), proof + illustration, support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
 }

@@ -179,8 +179,12 @@ try {
           };
           await freeze(0);
           await visit("/");
-          const link = page.locator('a[href="/coach"]').first();
-          await expect(link).toContainText(label, { timeout: 8500 });
+          // A new profile reads the home link in its default support language.
+          // The destination heading must still identify the target-language coach.
+          const link = page.locator('.lh-hero a[href="/coach"]');
+          await expect(link).toHaveAttribute("lang", "fa", { timeout: 8500 });
+          await expect(link).toHaveAttribute("dir", "rtl");
+          await expect(link).toHaveText("مربی روزانه · ۴۵ یا ۱۰ دقیقه");
           await link.click();
           await visible();
           await expect(page.locator("h1").first()).toHaveText(label);

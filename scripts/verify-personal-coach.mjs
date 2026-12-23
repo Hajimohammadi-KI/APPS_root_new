@@ -79,7 +79,29 @@ async function run(browser, options, lang, origin, profile) {
         `automaticity:v2:${lang}:daily-coach`,
       );
     const cycle = async () => (await get()).personal.cycles[day];
+    // Synthetic date jumps used to abandon the previous page mid-download.
+    // WebKit can report that cancellation as an access error. Require a complete
+    // curriculum response before every jump, without filtering any page errors.
+    const catalog = "/learning-core/curriculum-" + lang + ".json";
+    let received = 0;
+    page.on("requestfinished", (request) => {
+      if (new URL(request.url()).pathname === catalog) received++;
+    });
+    page.on("requestfailed", (request) => {
+      if (new URL(request.url()).pathname === catalog)
+        errors.push(request.failure()?.errorText ?? "Catalog request failed");
+    });
+    page.on("response", (response) => {
+      if (new URL(response.url()).pathname === catalog && !response.ok())
+        errors.push("Catalog HTTP " + response.status());
+    });
+    const checkCatalog = async () => {
+      await page.waitForLoadState("networkidle");
+      assert.ok(received > 0, "Curriculum download did not finish");
+      received = 0;
+    };
     const reload = async (time) => {
+      await checkCatalog();
       await page.clock.setFixedTime(new Date(time));
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect(page.locator("[data-coach-ready]")).toBeVisible({
@@ -239,6 +261,7 @@ async function run(browser, options, lang, origin, profile) {
     assert.deepEqual(final.training.attempts, baseline.training.attempts);
     assert.deepEqual(final.prefs, baseline.prefs);
     assert.deepEqual(final.snapshots, baseline.snapshots);
+    await checkCatalog();
     assert.deepEqual(errors, []);
     assert.deepEqual(writes, []);
     console.log(

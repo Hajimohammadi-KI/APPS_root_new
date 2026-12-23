@@ -155,19 +155,25 @@
           (value.errors || []).some((e) => e.kind !== "style"))
       )
         return null;
-      // Only display quoted edits anchored in this exact response. Empty
-      // originals can represent insertions. Do not silently rewrite a pass.
+      // Check both the revision and its error rows. An older client without
+      // a graph guard must not trust the provider's proposed rewrite.
       const normalize = (text) =>
         text.normalize("NFC").trim().replace(/\s+/gu, " ");
       const submitted = normalize(context.response);
+      const revised = value.correctedSentence || value.correctedGerman;
       if (
-        (value.errors || []).some(
-          (row) =>
-            row.original.trim() && !submitted.includes(normalize(row.original)),
+        (value.correctedSentence &&
+          value.correctedGerman &&
+          normalize(value.correctedSentence) !==
+            normalize(value.correctedGerman)) ||
+        !window.AutomaticityText?.compatibleTutorEdits?.(
+          submitted,
+          revised,
+          value.errors || [],
+          context.language,
         )
       )
         return null;
-      const revised = value.correctedSentence || value.correctedGerman;
       if (
         context.language === "en" &&
         value.correctedGerman &&

@@ -10,35 +10,47 @@ for (const [source, replacement] of [
   ["Ich kann den Graphen nicht erklären.", "Ich kann den Graphen erklären."],
 ] as const) {
   test("recheck the graph after a replacement in " + source, () => {
-    const result = resolveWritingEdits(source,[{start:0,end:source.length,replacement}]);
+    const result = resolveWritingEdits(source, [
+      { start: 0, end: source.length, replacement },
+    ]);
     expect(result.corrected).toBe(source);
-    expect(result.groups.map(g=>g.status)).toEqual(["uncertain"]);
+    expect(result.groups.map((g) => g.status)).toEqual(["uncertain"]);
   });
 }
 
-test("withhold the complete disputed sentence while preserving an independent correction",()=>{
+test("withhold the complete disputed sentence while preserving an independent correction", () => {
   const text = "Ich kann den Graphen erklären. Ich gehe heutte.";
   const edits = [
-    {start:0,end:3,replacement:"Wir"},
-    {start:4,end:8,replacement:"können"},
-    {start:text.indexOf("heutte"),end:text.indexOf("heutte")+6,replacement:"heute"}
+    { start: 0, end: 3, replacement: "Wir" },
+    { start: 4, end: 8, replacement: "können" },
+    {
+      start: text.indexOf("heutte"),
+      end: text.indexOf("heutte") + 6,
+      replacement: "heute",
+    },
   ];
-  for (const order of [edits,edits.toReversed()]) {
-    const result = resolveWritingEdits(text,order);
-    expect(result.corrected).toBe("Ich kann den Graphen erklären. Ich gehe heute.");
-    expect(result.groups.map(g=>g.status)).toEqual(["uncertain","uncertain","agreed"]);
+  for (const order of [edits, edits.toReversed()]) {
+    const result = resolveWritingEdits(text, order);
+    expect(result.corrected).toBe(
+      "Ich kann den Graphen erklären. Ich gehe heute.",
+    );
+    expect(result.groups.map((g) => g.status)).toEqual([
+      "uncertain",
+      "uncertain",
+      "agreed",
+    ]);
   }
 });
 
-test("after a longer edit changes the output offsets, later proposals are still checked against the original",()=>{
+test("after a longer edit changes the output offsets, later proposals are still checked against the original", () => {
   const text = "I am sory. I cannot explain the algorithm.";
   const start = text.indexOf("cannot");
-  const result=resolveWritingEdits(text,[
-    {start:5,end:9,replacement:"sorry"},
-    {start,end:start+6,replacement:"can"}
+  const result = resolveWritingEdits(text, [
+    { start: 5, end: 9, replacement: "sorry" },
+    { start, end: start + 6, replacement: "can" },
   ]);
   expect(result.corrected).toBe("I am sorry. I cannot explain the algorithm.");
-  expect(result.groups.map(g=>g.status)).toEqual(["agreed","uncertain"]);
+  expect(result.groups.map((g) => g.status)).toEqual(["agreed", "uncertain"]);
 });
 
 test("one phrase, one result even if the providers cite different source spans", () => {

@@ -76,23 +76,48 @@ function request(overrides: Record<string, unknown> = {}) {
 }
 
 describe("AI tutor connection and five-part correction", () => {
-  it("checks the sentence, legacy alias and each inline suggestion against the submitted meaning", async()=>{
+  it("checks the sentence, legacy alias and each inline suggestion against the submitted meaning", async () => {
     for (const [language, learnerInput, altered, fragment, replacement] of [
-      ["en","I can explain the graph.","We can explain the graph.","I","We"],
-      ["de","Ich kann den Graphen nicht erklären.","Ich kann den Graphen erklären.","nicht erklären","erklären"]
-    ] as const){
+      [
+        "en",
+        "I can explain the graph.",
+        "We can explain the graph.",
+        "I",
+        "We",
+      ],
+      [
+        "de",
+        "Ich kann den Graphen nicht erklären.",
+        "Ich kann den Graphen erklären.",
+        "nicht erklären",
+        "erklären",
+      ],
+    ] as const) {
       for (const [correctedSentence, correctedGerman, original, correction] of [
-        [altered,altered,learnerInput,altered],
-        [learnerInput,learnerInput,fragment,replacement],
-        [learnerInput,altered,learnerInput,learnerInput]
-      ] as const){
-        const fixture = {...report, correctedSentence, correctedGerman, errors:[{...report.errors[0],original,correction}]};
-        const response = await handleTutorFeedback(request({learnerInput}),options({
-          language,
-          fetcher:(async()=>Response.json({answer:JSON.stringify(fixture)})) as typeof fetch
-        }));
+        [altered, altered, learnerInput, altered],
+        [learnerInput, learnerInput, fragment, replacement],
+        [learnerInput, altered, learnerInput, learnerInput],
+      ] as const) {
+        const fixture = {
+          ...report,
+          correctedSentence,
+          correctedGerman,
+          errors: [{ ...report.errors[0], original, correction }],
+        };
+        const response = await handleTutorFeedback(
+          request({ learnerInput }),
+          options({
+            language,
+            fetcher: (async () =>
+              Response.json({
+                answer: JSON.stringify(fixture),
+              })) as typeof fetch,
+          }),
+        );
         expect(response.status).toBe(502);
-        expect(await response.json()).toMatchObject({reason:"invalid_response"});
+        expect(await response.json()).toMatchObject({
+          reason: "invalid_response",
+        });
       }
     }
   });

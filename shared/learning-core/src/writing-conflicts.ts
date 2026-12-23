@@ -1,4 +1,48 @@
 import { protectedPreposition } from "./preposition-roles";
+import { compatibleGrammarEdit } from "./grammar-graph";
+
+// An AI summary and its error rows are separate suggestions in the UI.
+// Check each quoted replacement in the learner's own sentence: checking
+// only "I" against "we" would discard all evidence about the speaker.
+export function compatibleTutorEdits(
+  original: string,
+  corrected: string | undefined,
+  changes: readonly { original: string; correction: string }[],
+  language: "en" | "de",
+): boolean {
+  const normalize = (s: string) =>
+    s.normalize("NFC").trim().replace(/\s+/gu, " ");
+  const source = normalize(original);
+  const target = corrected === undefined ? undefined : normalize(corrected);
+  if (target !== undefined && !compatibleGrammarEdit(source, target, language))
+    return false;
+  const seen = new Map<string, string>();
+  for (const change of changes) {
+    const fragment = normalize(change.original);
+    const replacement = normalize(change.correction);
+    // An insertion lacks an anchor. It must be visible in the checked text.
+    if (!fragment) {
+      if (!replacement || !target?.includes(replacement)) return false;
+      continue;
+    }
+    if (seen.has(fragment) && seen.get(fragment) !== replacement) return false;
+    seen.set(fragment, replacement);
+    const start = source.indexOf(fragment);
+    if (start < 0) return false;
+    if (fragment === replacement) continue;
+    // A repeated quote has no reliable position in the provider's table.
+    // Require a longer, unique excerpt instead of picking an occurrence.
+    if (source.lastIndexOf(fragment) !== start) return false;
+    const candidate =
+      source.slice(0, start) +
+      replacement +
+      source.slice(start + fragment.length);
+    if (!compatibleGrammarEdit(source, normalize(candidate), language))
+      return false;
+  }
+  return true;
+}
+
 // Offsets are UTF-16 indices in the unchanged draft, including whitespace.
 // Null records a diagnostic without a unique replacement. An empty string deletes.
 export interface WritingEdit {
@@ -86,8 +130,7 @@ export function resolveWritingEdits(
       group.indices.push(i);
     } else groups.push({ status: "agreed", start, end, indices: [i] });
   }
-  const parts: string[] = [];
-  let cursor = 0;
+  const accepted: { group: EditGroup; result: string }[] = [];
   for (const group of groups) {
     group.indices.sort((a, b) => a - b);
     let result: string | undefined;
@@ -102,14 +145,63 @@ export function resolveWritingEdits(
       result = proposed;
     }
     if (group.status === "agreed" && result !== undefined) {
-      parts.push(text.slice(cursor, group.start), result);
-      cursor = group.end;
+      accepted.push({ group, result });
     }
   }
   // Keep malformed observations visible to the caller's mastery gate without
   // using their untrusted coordinates for slicing or highlighting.
   if (invalid.length)
     groups.push({ start: 0, end: 0, status: "uncertain", indices: invalid });
-  parts.push(text.slice(cursor));
-  return { corrected: parts.join(""), groups };
+  if (!accepted.length) return { corrected: text, groups };
+  // A subject and its verb may be edited at different offsets. Validate
+  // their combined meaning before publishing *any* of that sentence's rows.
+  // Separate sentences keep their own source offsets even after insertions.
+  const parts: string[] = [];
+  let start = 0,
+    index = 0;
+  const flush = (end: number) => {
+    const first = index;
+    let cursor = start;
+    const candidate: string[] = [];
+    while (index < accepted.length) {
+      const { group, result } = accepted[index]!;
+      if (group.start >= end && end < text.length) break;
+      candidate.push(text.slice(cursor, group.start), result);
+      cursor = group.end;
+      index++;
+    }
+    candidate.push(text.slice(cursor, end));
+    const source = text.slice(start, end);
+    const proposed = candidate.join("");
+    if (first === index || compatibleGrammarEdit(source, proposed)) {
+      parts.push(proposed);
+    } else {
+      parts.push(source);
+      for (let i = first; i < index; i++)
+        accepted[i]!.group.status = "uncertain";
+    }
+    start = end;
+  };
+  let boundaryIndex = 0;
+  for (const match of text.matchAll(/[.?!](?=\s)|[\n\r]/gu)) {
+    const end = match.index! + 1;
+    // The groups are sorted and disjoint. Only the most recent one can
+    // cross this boundary, so each edit is visited once in this scan.
+    while (
+      boundaryIndex < accepted.length &&
+      accepted[boundaryIndex]!.group.start < end
+    )
+      boundaryIndex++;
+    if (!boundaryIndex || accepted[boundaryIndex - 1]!.group.end <= end)
+      flush(end);
+  }
+  flush(text.length);
+  const corrected = parts.join("");
+  // A punctuation edit can join sentences. Do not retain apparently safe
+  // fragments if the resulting sentence has a different interpretation.
+  if (parts.length > 1 && !compatibleGrammarEdit(text, corrected)) {
+    for (const { group } of accepted) group.status = "uncertain";
+    return { corrected: text, groups };
+  }
+  return { corrected, groups };
 }

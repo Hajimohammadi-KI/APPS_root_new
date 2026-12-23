@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { compatibleTutorEdits } from "../shared/learning-core/src/writing-conflicts.ts";
 import {
   buildCorrectionFeedback,
   renderCorrectionFeedback,
@@ -14,6 +15,7 @@ function setup(entries = [], responses = []) {
   const calls = [];
   const window = {
     AutomaticityText: {
+      compatibleTutorEdits,
       buildCorrectionFeedback,
       renderCorrectionFeedback,
       personalAI: {
@@ -51,30 +53,55 @@ const request = {
   response: "Ich bin teilgenommen.",
   intendedMeaningFa: "من شرکت کرده‌ام.",
 };
-test("a grammatical rewrite cannot replace the speaker or reverse the meaning in the browser", async()=>{
- for(const [language,response,altered,fragment,replacement] of [
-  ["de","Ich kann den Graphen erklären.","Wir können den Graphen erklären.","Ich kann","Wir können"],
-  ["en","I cannot explain the algorithm.","I can explain the algorithm.","cannot","can"]
- ]){
-   for(const [correctedSentence,correctedGerman,original,correction] of [
-     [altered,altered,response,altered],
-     [response,response,fragment,replacement],
-     [response,altered,response,response]
-   ]){
-     const evaluation={
-       verdict:"needs_revision",
-       targetUsed:true,
-       complete:true,
-       correctedSentence,
-       correctedGerman,
-       feedbackPoints:[{type:"grammar",message:"Check"}],
-       issueTypes:["grammar"],
-       errors:[{category:"grammar",original,correction,kind:"error",explanation:"Suggestion"}]
-     };
-     const {tutor} = setup([], [{connected:true},{text:JSON.stringify(evaluation)}]);
-     expect((await tutor.request({...request,language,response},true)).reason).toBe("invalid_response");
-   }
- }
+test("a grammatical rewrite cannot replace the speaker or reverse the meaning in the browser", async () => {
+  for (const [language, response, altered, fragment, replacement] of [
+    [
+      "de",
+      "Ich kann den Graphen erklären.",
+      "Wir können den Graphen erklären.",
+      "Ich kann",
+      "Wir können",
+    ],
+    [
+      "en",
+      "I cannot explain the algorithm.",
+      "I can explain the algorithm.",
+      "cannot",
+      "can",
+    ],
+  ]) {
+    for (const [correctedSentence, correctedGerman, original, correction] of [
+      [altered, altered, response, altered],
+      [response, response, fragment, replacement],
+      [response, altered, response, response],
+    ]) {
+      const evaluation = {
+        verdict: "needs_revision",
+        targetUsed: true,
+        complete: true,
+        correctedSentence,
+        correctedGerman,
+        feedbackPoints: [{ type: "grammar", message: "Check" }],
+        issueTypes: ["grammar"],
+        errors: [
+          {
+            category: "grammar",
+            original,
+            correction,
+            kind: "error",
+            explanation: "Suggestion",
+          },
+        ],
+      };
+      const { tutor } = setup(
+        [],
+        [{ connected: true }, { text: JSON.stringify(evaluation) }],
+      );
+      expect(
+        (await tutor.request({ ...request, language, response }, true)).reason,
+      ).toBe("invalid_response");
+    }
+  }
 });
 test("new learners can opt in to personal feedback, explicit disabled choices stay disabled", async () => {
   expect(setup().tutor.allowed("de")).toBe(true);

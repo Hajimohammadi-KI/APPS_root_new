@@ -95,13 +95,23 @@ async function exercise(browser, base, de, voice, scenario) {
       const sample = (await example.textContent()).trim();
       assert.ok(sample.length > 10);
       assert.notEqual(sample, correction);
-      await expect(graph.locator("[data-writing-meaning][dir=rtl][lang=fa]")).toHaveText(/\p{Script=Arabic}/u);
-      await expect(graph.locator("[data-writing-transfer][dir=rtl][lang=fa]")).toHaveText(/\p{Script=Arabic}/u);
+      await expect(
+        graph.locator("[data-writing-meaning][dir=rtl][lang=fa]"),
+      ).toHaveText(/\p{Script=Arabic}/u);
+      await expect(
+        graph.locator("[data-writing-transfer][dir=rtl][lang=fa]"),
+      ).toHaveText(/\p{Script=Arabic}/u);
       const relation = graph.locator("[data-writing-relation]").first();
       await expect(relation).toBeVisible();
       await expect(relation.locator("bdi[dir=ltr]")).toHaveCount(2);
-      await expect(relation.locator("[dir=rtl][lang=fa]")).toHaveText(/\p{Script=Arabic}/u);
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      await expect(relation.locator("[dir=rtl][lang=fa]")).toHaveText(
+        /\p{Script=Arabic}/u,
+      );
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
       await advice.locator("[data-writing-practise]").click();
       await expect(graph).toHaveCount(0);
       await expect(coach).not.toContainText(sample);
@@ -115,10 +125,17 @@ async function exercise(browser, base, de, voice, scenario) {
       await expect(coach).not.toContainText(sample);
       await expect(coach).not.toContainText(correction);
       await answer(correction);
-      await expect(coach.locator("[data-turn-review=retry]")).toHaveAttribute("data-comparison", "same");
+      await expect(coach.locator("[data-turn-review=retry]")).toHaveAttribute(
+        "data-comparison",
+        "same",
+      );
       await expect(graph).toHaveCount(0);
       assert.deepEqual(errors, []);
-      console.log(de ? "de" : "en", voice ? "manual transcript" : "typed", "graph, bilingual example and blind recall passed");
+      console.log(
+        de ? "de" : "en",
+        voice ? "manual transcript" : "typed",
+        "graph, bilingual example and blind recall passed",
+      );
       return;
     }
     if (scenario === "questions") {

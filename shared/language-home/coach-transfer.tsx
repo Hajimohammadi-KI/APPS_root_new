@@ -246,7 +246,9 @@ function TransferReview({
           </p>
         </>
       ) : comparison !== "match" ? (
-        <WritingAdvice feedback={feedback} />
+        // A transfer can move to a new setting, independent of the original
+        // drill. Only the displayed example should follow the current turn.
+        <WritingAdvice feedback={feedback} domain={turn.domain} />
       ) : null}
       <p className="ac-quote">{task.rule}</p>
       {sound?.onsetMs === null ? (

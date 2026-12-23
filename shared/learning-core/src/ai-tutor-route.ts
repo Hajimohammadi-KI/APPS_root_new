@@ -1,3 +1,5 @@
+import { compatibleTutorEdits } from "./writing-conflicts";
+
 /** Use the public Host because Next may rewrite loopback to localhost internally. */
 export function tutorOrigin(request: Request): URL | null {
   const url = new URL(request.url);
@@ -184,6 +186,7 @@ export async function readTutorStatus(
 /** A bounded display report. Its AI verdict is never evidence of verified mastery. */
 export function parseTutorCorrection(
   answer: string,
+  submission?: { original: string; language: "en" | "de" },
 ): Record<string, unknown> | null {
   let value: unknown;
   try {
@@ -201,8 +204,12 @@ export function parseTutorCorrection(
   )
     return null;
   const correctedSentence = value.correctedSentence ?? value.correctedGerman;
+  // Both fields describe one revision. Conflicting aliases would let old
+  // and new clients teach different answers from the same model response.
   if (
     !text(correctedSentence, 4_000) ||
+    (value.correctedGerman !== undefined &&
+      value.correctedGerman !== correctedSentence) ||
     !text(value.translationFa, 4_000) ||
     !/[\u0600-\u06ff]/u.test(value.translationFa)
   )
@@ -266,6 +273,18 @@ export function parseTutorCorrection(
     value.targetUsed &&
     value.complete &&
     !value.errors.some((row) => row.kind === "error")
+  )
+    return null;
+  // Validate in the API too: some clients consume this result directly,
+  // without going through the browser's five-part feedback renderer.
+  if (
+    submission &&
+    !compatibleTutorEdits(
+      submission.original,
+      correctedSentence,
+      value.errors,
+      submission.language,
+    )
   )
     return null;
   return { ...value, correctedSentence };
@@ -454,8 +473,11 @@ export async function handleTutorFeedback(
     if (!record(data) || !text(data.answer, 32_000))
       return failure(options, "invalid_response", 502);
     const correction =
-      purpose === "grammar-evaluation"
-        ? parseTutorCorrection(data.answer)
+      purpose === "grammar-evaluation" && typeof body.learnerInput === "string"
+        ? parseTutorCorrection(data.answer, {
+            original: body.learnerInput,
+            language: options.language,
+          })
         : null;
     if (purpose === "grammar-evaluation" && !correction)
       return failure(options, "invalid_response", 502);

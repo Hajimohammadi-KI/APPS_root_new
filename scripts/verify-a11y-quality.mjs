@@ -94,7 +94,12 @@ async function exercise(browser, base, de, viewport) {
     const finish = "[data-conversation-send]";
     const checkEditor = async (field, button, question, text, heading) => {
       const box = page.locator(field);
-      await box.fill("x");
+      // Start with a real keystroke. A bulk fill during a focus transition
+      // can send WebKit's first input to the previous focus owner.
+      await box.focus();
+      await expect(box).toBeFocused();
+      await page.keyboard.press("x");
+      await expect(box).toHaveValue("x");
       await enter(button);
       await focus(field);
       await expect(box).toHaveValue("x");
@@ -113,6 +118,9 @@ async function exercise(browser, base, de, viewport) {
       await focus(heading);
       await audit(".daily-coach");
     };
+    // Saving a new plan first focuses the session panel. Later turns
+    // announce the question heading, which is checked separately below.
+    await focus("#coach-focus");
     await checkEditor(
       written,
       submit,

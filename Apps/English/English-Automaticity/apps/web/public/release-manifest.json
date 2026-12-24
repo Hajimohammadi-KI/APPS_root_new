@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-23T23:07:31.181Z",
-  "version": "27.4.64",
-  "webRelease": "2026.12.24.1",
+  "publishedAt": "2026-12-24T09:49:18.931Z",
+  "version": "27.4.65",
+  "webRelease": "2026.12.24.2",
   "changes": [
+    "Check more everyday errors, such as people is friendly or the cats was hungry.",
     "Check more everyday errors, such as my parents lives or arrived to the station.",
     "Check the verb with research terms such as knowledge graph and language models.",
-    "Check how the subject, verb and object fit together.",
-    "Practise with examples from study, research, work and daily life."
+    "Check how the subject, verb and object fit together."
   ]
 }

@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-23T23:07:31.188Z",
-  "version": "20.9.62",
-  "webRelease": "2026.12.24.1",
+  "publishedAt": "2026-12-24T09:49:18.934Z",
+  "version": "20.9.63",
+  "webRelease": "2026.12.24.2",
   "changes": [
+    "Weitere Alltagsfehler prüfen, zum Beispiel er antwortet mich oder Angst für Hunde.",
     "Mehr Alltagsfehler prüfen, zum Beispiel gefällt mich oder älter wie du.",
     "Die Verbform bei Fachbegriffen wie Sprachmodell und Parser prüfen.",
-    "Beziehungen zwischen Subjekt, Verb und Objekt im Satz prüfen.",
-    "Passende Beispiele aus Studium, Forschung, Beruf und Alltag anzeigen."
+    "Beziehungen zwischen Subjekt, Verb und Objekt im Satz prüfen."
   ]
 }

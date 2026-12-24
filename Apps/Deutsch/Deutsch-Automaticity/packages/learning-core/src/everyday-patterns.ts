@@ -18,7 +18,7 @@ const any = (forms: Readonly<Record<string, string>> | string) =>
 const rx = (source: string) => new RegExp(source, "u");
 
 const nouns =
-  "model algorithm experiment result method system book car house computer problem question idea project plan paper report exam lesson student teacher friend supervisor professor colleague doctor";
+  "model algorithm experiment result method system book car house computer problem question idea project plan paper report exam lesson student teacher friend supervisor professor colleague doctor cat dog bird animal";
 const plurals = nouns
   .split(" ")
   .map((noun) => noun + "s")
@@ -148,6 +148,34 @@ export const everydayEnglish: Rule[] = [
     "One of selects from a group, so the noun is plural.",
     (word) => word + "s",
   ],
+  [
+    // A finished time needs the past. "In the last year" does not match.
+    /^(?:I|He|She|We|You|They) ((?:have|has) been)(?= to (?:\p{Lu}\p{L}+|the \p{Ll}+) (?:yesterday|last (?:week|month|year|summer|winter))$)/u,
+    "EN_FINISHED_TIME",
+    "Yesterday and last year name a finished time, so use the simple past instead of the present perfect.",
+    () => "went",
+  ],
+  [
+    /^(?:I am|(?:He|She) is|(?:We|You|They) are) (?:very |really |not )?good (in)(?= (?:math|maths|mathematics|physics|chemistry|biology|chess|tennis|football)$)/u,
+    "EN_GOOD_AT",
+    "Good at is the usual wording for a subject or a skill. You may also hear good in from some speakers.",
+    () => "at",
+  ],
+  [
+    // British English allows a plural verb for the members of an institution.
+    // Owning a building concerns the institution as one unit.
+    /^(?:The|My|Our|Your|Their) (?:university|school|company|city) (have)(?= an? (?:(?:new|big|large|small|good|modern) )?(?:library|campus|website|building|museum|park|airport|hospital|garden)$)/u,
+    "EN_INSTITUTION",
+    "As one institution, the subject usually takes has. British English also allows have when you think of its members.",
+    () => "has",
+  ],
+  [
+    // "People is a magazine" is valid, so only personal qualities qualify.
+    /^People (is|was)(?= (?:very |so |really |not )?(?:friendly|kind|nice|happy|sad|hungry|tired|angry|busy|poor|afraid|polite|helpful)$)/u,
+    "EN_PEOPLE_PLURAL",
+    "People is a plural noun and takes are or were.",
+    lookup(pluralVerb),
+  ],
 ];
 
 const haben = table("Ich:habe Er:hat Es:hat Wir:haben Du:hast");
@@ -165,13 +193,26 @@ const masculine = "Tisch Text Kurs Bericht Plan Hund Film Zug Algorithmus";
 const feminine =
   "Idee Frage Lösung Antwort Methode Aufgabe Übung Wohnung Stadt Arbeit";
 const predicate =
-  "(?: (?:sehr |zu |nicht )?(?:gut|schlecht|neu|alt|groß|klein|wichtig|richtig|falsch|schwer|leicht|einfach|interessant|schön|klar|fertig|kaputt))$";
+  "(?: (?:sehr |zu |nicht )?(?:gut|schlecht|neu|alt|groß|klein|wichtig|richtig|falsch|schwer|leicht|einfach|interessant|schön|klar|fertig|kaputt|lang|kurz|spannend|langweilig|teuer|billig))$";
 const compared = table(
   "groß:größer klein:kleiner alt:älter jung:jünger schnell:schneller gut:besser stark:stärker schön:schöner reich:reicher",
 );
 const persons = "(?:ich|du|er|sie|es|wir|ihr|Sie)";
 const beForms =
   "(?:Ich bin|Du bist|(?:Er|Sie|Es) ist|(?:Wir|Sie) sind|Ihr seid)";
+const people = "Mann|Bruder|Vater|Lehrer|Freund|Arzt|Sohn|Chef|Nachbar";
+const fearDative: Readonly<Record<string, string>> = {
+  Hunde: "Hunden",
+  Tiere: "Tieren",
+  Fehler: "Fehlern",
+  Katzen: "Katzen",
+  Spinnen: "Spinnen",
+  Schlangen: "Schlangen",
+  Prüfungen: "Prüfungen",
+  "die Prüfung": "der Prüfung",
+  "die Zukunft": "der Zukunft",
+  "den Hund": "dem Hund",
+};
 const without = table(
   "Zeit:keine Geld:kein Hunger:keinen Durst:keinen Lust:keine Angst:keine",
 );
@@ -317,6 +358,77 @@ export const everydayGerman: Rule[] = [
       return `${without[noun]} ${noun}`;
     },
   ],
+  [
+    rx(
+      `^(?:${beForms}|(?:Mein|Dein|Sein|Ihr|Unser) (?:Bruder|Sohn|Vater|Freund|Kind) ist|(?:Meine|Deine|Seine|Ihre|Unsere) (?:Schwester|Tochter|Mutter|Freundin) ist) (?:erst |schon |fast )?\\p{N}{1,3} (Jahre)$`,
+    ),
+    "DE_AGE",
+    "Die vollständige Altersangabe lautet Jahre alt. In der Umgangssprache fällt alt manchmal weg.",
+    () => "Jahre alt",
+  ],
+  [
+    rx(
+      `^(?:Ich habe|(?:Er|Sie) hat|(?:Wir|Sie) haben|Du hast) (?:große |keine |viel )?Angst (für (?:${Object.keys(fearDative).join("|")}))$`,
+    ),
+    "DE_FEAR_VOR",
+    "Angst steht mit vor und dem Dativ, wenn du nennst, was dir Angst macht.",
+    (phrase) => "vor " + fearDative[phrase.slice(4)],
+  ],
+  [
+    /^(?:Ich (?=versuche )|(?:Er|Sie) (?=versucht )|(?:Wir|Sie) (?=versuchen )|Du (?=versuchst ))(versuch(?:e|t|en|st) zu (?:lernen? (?:Deutsch|Englisch)|finden? (?:Arbeit|eine Wohnung|einen Job)|lesen? (?:ein|das) Buch|spielen? (?:Fußball|Tennis|Schach|Gitarre|Klavier)|schreiben? einen (?:Brief|Text|Bericht)))$/u,
+    "DE_ZU_INFINITIVE",
+    "In der Infinitivgruppe steht zu mit dem Infinitiv am Ende, nach dem Objekt.",
+    (phrase) => {
+      const [main, , verb, ...object] = phrase.split(" ");
+      return `${main}, ${object.join(" ")} zu ${verb!.replace(/n$/u, "")}n`;
+    },
+  ],
+  [
+    /^(?:Ich (?=will|möchte|glaube|denke|weiß|hoffe|finde|sage)|(?:Er|Sie) (?=will|möchte|glaubt|denkt|weiß|hofft|findet|sagt)|(?:Wir|Sie) (?=wollen|möchten|glauben|denken|wissen|hoffen|finden|sagen))(\p{Ll}+)(?= dass (?:ich|du|er|sie|es|wir|ihr|Sie|das|die|der) )/u,
+    "DE_COMMA_DASS",
+    "Vor einem Nebensatz mit dass steht ein Komma.",
+    (word) => word + ",",
+  ],
+  [
+    // "Teil an dem Kurs" is a possible emphatic order; only the wrong case
+    // after an is corrected, together with the separated prefix.
+    /^(?:Ich nehme|(?:Er|Sie) nimmt|(?:Wir|Sie) nehmen|Du nimmst) (teil an (?:den (?:Kurs|Test|Workshop|Unterricht)|das (?:Seminar|Treffen|Projekt|Spiel)|die (?:Konferenz|Prüfung|Vorlesung|Besprechung|Sitzung)))$/u,
+    "DE_TEILNEHMEN",
+    "Teilnehmen ist trennbar und steht mit an und dem Dativ. Der Verbteil teil kommt ans Satzende.",
+    (phrase) => {
+      const [, , article, noun] = phrase.split(" ");
+      return `an ${article === "die" ? "der" : "dem"} ${noun} teil`;
+    },
+  ],
+  [
+    rx(
+      `^(?:Ich (?:gebe|zeige|schicke|bringe)|(?:Er|Sie) (?:gibt|zeigt|schickt|bringt)|(?:Wir|Sie) (?:geben|zeigen|schicken|bringen)) (der|den)(?= (?:${people}) (?:das|den|die|ein|eine|einen) \\p{Lu}\\p{L}+$)`,
+    ),
+    "DE_RECIPIENT_DATIVE",
+    "Die Person, die etwas bekommt, steht im Dativ. Der maskuline Artikel heißt dem.",
+    () => "dem",
+  ],
+  [
+    rx(
+      `^(?:Ich helfe|(?:Er|Sie) hilft|(?:Wir|Sie) helfen|Du hilfst) (der|den)(?= (?:${people})$)`,
+    ),
+    "DE_DATIVE_VERB",
+    "Dieses Verb verlangt den Dativ.",
+    () => "dem",
+  ],
+  [
+    /^(?:Ich antworte|(?:Er|Sie) antwortet|(?:Wir|Sie) antworten|Du antwortest) (mich|dich|ihn)(?=$| (?:nicht|sofort|später|morgen|heute|immer|nie)$)/u,
+    "DE_DATIVE_VERB",
+    "Dieses Verb verlangt den Dativ.",
+    lookup(table("mich:mir dich:dir ihn:ihm")),
+  ],
+  [
+    /^(?:Ich komme|(?:Er|Sie) kommt|(?:Wir|Sie|(?:Meine|Unsere) (?:Eltern|Freunde)) kommen|Du kommst) aus (d(?:er|en|as|ie)(?= (?:Iran|Irak|Libanon|Jemen|Sudan)$)|d(?:ie|em|as|en)(?= (?:Türkei|Schweiz|Ukraine|Slowakei|Mongolei)$))/u,
+    "DE_COUNTRY_DATIVE",
+    "Nach aus steht der Dativ: aus dem bei maskulinen und aus der bei femininen Ländernamen.",
+    (_, match) =>
+      /(?:Iran|Irak|Libanon|Jemen|Sudan)$/u.test(match.input!) ? "dem" : "der",
+  ],
 ];
 
 export const everydayPersian: Readonly<Record<string, string>> = {
@@ -337,6 +449,27 @@ export const everydayPersian: Readonly<Record<string, string>> = {
     "برای رسیدن به ساختمان یا ایستگاه arrive at بگو. «به» در فارسی اینجا to نمی‌شود.",
   EN_THESE: "پیش از اسم جمع، this به these تبدیل می‌شود.",
   EN_ONE_OF: "one of یعنی یکی از چند مورد، پس اسم بعد از آن جمع است.",
+  EN_FINISHED_TIME:
+    "yesterday و last year زمان تمام‌شده را نشان می‌دهند، پس به‌جای حال کامل از گذشتهٔ ساده استفاده کن.",
+  EN_GOOD_AT:
+    "برای درس یا مهارت معمولاً good at می‌گویند. بعضی گویشوران good in را هم به کار می‌برند.",
+  EN_INSTITUTION:
+    "وقتی نهاد را یک واحد در نظر می‌گیری، معمولاً has می‌آید. در انگلیسی بریتانیایی اگر منظور اعضای آن باشد، have هم ممکن است.",
+  EN_PEOPLE_PLURAL:
+    "people جمع است، پس با are یا were می‌آید، هرچند در فارسی «مردم» گاهی فعل مفرد می‌گیرد.",
+  DE_AGE:
+    "شکل کامل بیان سن Jahre alt است. در گفتار غیررسمی گاهی alt حذف می‌شود.",
+  DE_FEAR_VOR:
+    "برای چیزی که از آن می‌ترسی Angst vor بگو. بعد از vor اینجا حالت داتیو می‌آید.",
+  DE_ZU_INFINITIVE:
+    "در این ساخت اول مفعول می‌آید و zu همراه مصدر در پایان می‌نشیند.",
+  DE_COMMA_DASS: "پیش از جملهٔ وابسته با dass ویرگول بگذار.",
+  DE_TEILNEHMEN:
+    "teilnehmen جداشدنی است و با an و داتیو می‌آید. teil را به پایان جمله ببر.",
+  DE_RECIPIENT_DATIVE:
+    "کسی که چیزی را می‌گیرد در حالت داتیو است. حرف تعریف مذکر اینجا dem می‌شود.",
+  DE_COUNTRY_DATIVE:
+    "بعد از aus داتیو می‌آید: برای کشورهای مذکر aus dem و برای کشورهای مؤنث aus der.",
   DE_MODAL_LAST:
     "با فعل وجهی، فعل اصلی به شکل مصدر در پایان جمله و بعد از مفعول می‌آید.",
   DE_VOWEL_CHANGE:
@@ -370,6 +503,17 @@ export const everydayExamples: Readonly<Record<string, string>> = {
   EN_ARRIVE_AT: "They arrived at the airport.",
   EN_THESE: "These books are new.",
   EN_ONE_OF: "One of my colleagues lives here.",
+  EN_FINISHED_TIME: "We went to Paris last summer.",
+  EN_GOOD_AT: "She is good at chess.",
+  EN_INSTITUTION: "The school has a garden.",
+  EN_PEOPLE_PLURAL: "People are helpful here.",
+  DE_AGE: "Meine Schwester ist 12 Jahre alt.",
+  DE_FEAR_VOR: "Er hat Angst vor Spinnen.",
+  DE_ZU_INFINITIVE: "Wir versuchen, einen Brief zu schreiben.",
+  DE_COMMA_DASS: "Ich hoffe, dass es dir gut geht.",
+  DE_TEILNEHMEN: "Sie nimmt an der Konferenz teil.",
+  DE_RECIPIENT_DATIVE: "Ich zeige dem Arzt den Brief.",
+  DE_COUNTRY_DATIVE: "Er kommt aus dem Irak. Sie kommt aus der Schweiz.",
   DE_MODAL_LAST: "Wir wollen heute Tee trinken.",
   DE_VOWEL_CHANGE: "Du liest viel. Er fährt nach Hause.",
   DE_PLACE_DATIVE: "Sie wohnt in einem Haus.",

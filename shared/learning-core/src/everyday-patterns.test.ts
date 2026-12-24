@@ -37,6 +37,17 @@ const repairs = {
       "These experiments show a clear trend.",
     ],
     ["One of my friend is a doctor.", "One of my friends is a doctor."],
+    ["I have been to Berlin last year.", "I went to Berlin last year."],
+    [
+      "She has been to the museum yesterday.",
+      "She went to the museum yesterday.",
+    ],
+    ["He is good in math.", "He is good at math."],
+    ["The university have a library.", "The university has a library."],
+    ["The cats was hungry.", "The cats were hungry."],
+    ["My dogs is tired.", "My dogs are tired."],
+    ["People is friendly.", "People are friendly."],
+    ["People was very kind.", "People were very kind."],
   ],
   de: [
     ["Er ist ein Buch gelesen.", "Er hat ein Buch gelesen."],
@@ -62,6 +73,28 @@ const repairs = {
     ["Das Frage ist wichtig.", "Die Frage ist wichtig."],
     ["Ich habe nicht Zeit.", "Ich habe keine Zeit."],
     ["Wir haben nicht Hunger.", "Wir haben keinen Hunger."],
+    ["Ich bin 20 Jahre.", "Ich bin 20 Jahre alt."],
+    ["Ich habe Angst für Hunde.", "Ich habe Angst vor Hunden."],
+    ["Er hat Angst für die Prüfung.", "Er hat Angst vor der Prüfung."],
+    ["Ich versuche zu lerne Deutsch.", "Ich versuche, Deutsch zu lernen."],
+    [
+      "Wir versuchen zu finden eine Wohnung.",
+      "Wir versuchen, eine Wohnung zu finden.",
+    ],
+    ["Ich will dass du kommst.", "Ich will, dass du kommst."],
+    ["Er sagt dass er keine Zeit hat.", "Er sagt, dass er keine Zeit hat."],
+    ["Ich nehme teil an den Kurs.", "Ich nehme an dem Kurs teil."],
+    ["Sie nimmt teil an die Konferenz.", "Sie nimmt an der Konferenz teil."],
+    ["Die Text ist lang.", "Der Text ist lang."],
+    ["Ich gebe der Mann das Buch.", "Ich gebe dem Mann das Buch."],
+    ["Er zeigt den Lehrer einen Brief.", "Er zeigt dem Lehrer einen Brief."],
+    ["Meine Tochter ist 5 Jahre.", "Meine Tochter ist 5 Jahre alt."],
+    ["Ich helfe der Mann.", "Ich helfe dem Mann."],
+    ["Meine Eltern kommen aus der Iran.", "Meine Eltern kommen aus dem Iran."],
+    ["Er antwortet mich.", "Er antwortet mir."],
+    ["Wir antworten ihn sofort.", "Wir antworten ihm sofort."],
+    ["Ich komme aus der Iran.", "Ich komme aus dem Iran."],
+    ["Sie kommt aus die Türkei.", "Sie kommt aus der Türkei."],
   ],
 } as const;
 
@@ -112,6 +145,21 @@ The series is long.
 His friends wants are few.
 I want that book.
 I want that one you showed me.
+I have been to Berlin.
+I have been to Berlin twice in the last year.
+I have been to Berlin since last year.
+She has been to the museum this week.
+The food is good in Berlin.
+He is good in small groups.
+He is good in the role.
+The university have changed their minds.
+The university has a library.
+The team have a meeting.
+The cat's bowl is empty.
+The cats were hungry.
+People is a magazine.
+People is available online.
+The people is a legal concept.
 This works well.
 He can use this.`,
   de: `Die Daten prüft der Forscher.
@@ -142,7 +190,33 @@ Er nimmt den Bus.
 Ich möchte trinken.
 Ich habe Zeit für dich.
 Das Tischtuch ist neu.
-Das Mädchen gefällt ihm.`,
+Das Mädchen gefällt ihm.
+Ich bin 20 Jahre alt.
+Ich bin 20 Jahre älter als du.
+Ich bin 20 Jahre dort gewesen.
+Ich habe Angst um dich.
+Ich helfe der Frau.
+Ich helfe den Freunden.
+Mein Bruder ist 20 Jahre älter.
+Ich habe für Hunde Futter.
+Ich versuche zu lernen.
+Ich versuche, Deutsch zu lernen.
+Ich will das nicht.
+Ich weiß, dass er kommt.
+Ich nehme teil an den Kursen.
+Ich nehme teil an dem Kurs.
+Ich nehme den Kurs ernst.
+Die Texte sind lang.
+Ich gebe der Frau das Buch.
+Ich gebe den Männern das Buch.
+Ich gebe den Lehrern das Buch.
+Ich gebe den Brief der Frau.
+Das Buch gibt der Mann der Frau.
+Er antwortet mir.
+Ich komme aus der Schweiz.
+Ich komme aus dem Iran.
+Ich komme aus den Niederlanden.
+Ich komme aus der Iran-Ausstellung.`,
 } as const;
 
 test("R100 everyday patterns leave similar valid sentences alone", () => {
@@ -188,4 +262,16 @@ test("R100 every everyday pattern ends with the text it replaces", () => {
       .filter((rule) => !seen.has(rule))
       .map((rule) => rule[1] + " " + rule[0].source.slice(0, 60)),
   ).toEqual([]);
+});
+
+// Some speakers use these wordings, so the note must not call them mistakes.
+test("R100 regional and informal variants are explained as such", () => {
+  for (const [source, language, note] of [
+    ["He is good in math.", "en", /some speakers/u],
+    ["The university have a library.", "en", /British/u],
+    ["Ich bin 20 Jahre.", "de", /Umgangssprache/u],
+  ] as const)
+    expect(
+      freeWritingHints(source, language, language)?.points[0]?.explanation,
+    ).toMatch(note);
 });

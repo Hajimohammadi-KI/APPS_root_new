@@ -1,6 +1,7 @@
 import type { WritingIssue } from "./writing-rules";
+import { everydayEnglish, everydayGerman } from "./everyday-patterns";
 
-type Rule = readonly [
+export type Rule = readonly [
   RegExp,
   string,
   string,
@@ -335,8 +336,8 @@ export function sentencePatterns(
     const clause = sentence[1]!.trim();
     const start = sentence.index + sentence[0].indexOf(clause);
     for (const [pattern, ruleId, message, replace] of language === "en"
-      ? english
-      : german) {
+      ? [...english, ...everydayEnglish]
+      : [...german, ...everydayGerman]) {
       const found = pattern.exec(clause);
       if (!found) continue;
       const original = found[1]!;

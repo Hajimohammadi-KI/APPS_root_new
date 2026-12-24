@@ -18,6 +18,9 @@ const samples = [
       "The knowledge graph shows the conflict.",
     ],
     ["The knowledge graphs show the conflict.", null],
+    ["My parents lives in Tehran.", "My parents live in Tehran."],
+    ["If it will rain, we will stay home.", "If it rains, we will stay home."],
+    ["We arrived to the sound of music.", null],
     ["My supervisor read the thesis.", null],
     ["I was interested for a whole week, but then I lost interest.", null],
     ["I was interested for a couple of long summer days.", null],
@@ -68,6 +71,9 @@ const samples = [
       "Das Sprachmodell findet den Fehler.",
     ],
     ["Die Entitäten erkennt das Sprachmodell.", null],
+    ["Das Buch gefällt mich.", "Das Buch gefällt mir."],
+    ["Ich bin älter wie du.", "Ich bin älter als du."],
+    ["Die Kinder spielt ein Schauspieler.", null],
     ["Die Ergebnisse erklärt der Professor.", null],
     ["Wir müssen die Daten evaluieren.", null],
     ["Dann kann er sagen, wer den Fehler sucht.", null],
@@ -110,10 +116,8 @@ const samples = [
 ];
 // Start every response in a clean local profile. No prior answer, cloud write
 // or remote grammar provider can influence the candidate shown by the app.
-for (const [type, device] of [
-  [webkit, devices["iPad Pro 11"]],
-  [chromium, devices["Pixel 7"]],
-]) {
+// The two engines are independent and run side by side.
+async function verify([type, device]) {
   const browser = await type.launch();
   try {
     await Promise.all(
@@ -213,3 +217,9 @@ for (const [type, device] of [
     await browser.close();
   }
 }
+await Promise.all(
+  [
+    [webkit, devices["iPad Pro 11"]],
+    [chromium, devices["Pixel 7"]],
+  ].map(verify),
+);

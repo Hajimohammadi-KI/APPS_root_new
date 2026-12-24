@@ -486,6 +486,18 @@ function partialFacts(text: string, language: Lang) {
   return { actor, negative };
 }
 
+// Dropping will from a condition ("If it will rain, we will…") leaves the
+// main clause as the first modal. Compare that clause with itself, but only
+// while the subject of the condition stays the same.
+function withoutConditionalWill(text: string, next: string) {
+  const subject = /^If (I|we|they|it) will [a-z]+[^,]*, /u.exec(text)?.[1];
+  return subject &&
+    next.startsWith("If " + subject + " ") &&
+    !next.startsWith("If " + subject + " will ")
+    ? text.replace(" will ", " ")
+    : text;
+}
+
 // Match on the same sentence occurrence, with the original wording of
 // the participants and negation. An unknown parse is never a clean grade.
 export function compatibleGrammarEdit(
@@ -514,7 +526,10 @@ export function compatibleGrammarEdit(
       const before = extract(unit, lang);
       const after = extract(next, lang);
       if (!before) {
-        const left = partialFacts(unit.text, lang),
+        const left = partialFacts(
+            withoutConditionalWill(unit.text, next.text),
+            lang,
+          ),
           right = partialFacts(next.text, lang);
         if (
           left &&

@@ -14,8 +14,10 @@ import { writingIssues } from "./writing-rules";
 import { predictLocalEdits } from "./local-writing";
 import { revisionIssues } from "./revision-patterns";
 import type { CorrectionPoint } from "./correction-feedback";
+import { everydayExamples, everydayPersian } from "./everyday-patterns";
 
 const persian: Readonly<Record<string, string>> = {
+  ...everydayPersian,
   EN_AGREE: "در این کاربرد agree خودش فعل است و به am نیازی ندارد.",
   EN_BASE_AGREEMENT: "در حال ساده برای این فاعل از شکل پایهٔ فعل استفاده کن.",
   EN_BE_AGREEMENT: "برای فعل be شکل متناسب با شخص و زمان جمله را انتخاب کن.",
@@ -73,6 +75,7 @@ const persian: Readonly<Record<string, string>> = {
 };
 
 const examples: Readonly<Record<string, string>> = {
+  ...everydayExamples,
   EN_AGREE: "I agree with my friend.",
   EN_BASE_AGREEMENT: "They play football every week.",
   EN_BE_AGREEMENT: "I am here. She is here. They are here.",

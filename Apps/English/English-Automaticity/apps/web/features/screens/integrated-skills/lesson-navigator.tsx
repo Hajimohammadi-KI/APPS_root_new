@@ -1,4 +1,4 @@
-import { Brain, Check, Clock3, ShieldCheck } from "lucide-react";
+import { Brain, Circle, Clock3, ShieldCheck } from "lucide-react";
 import {
   INTEGRATED_SKILLS,
   integratedSkillsLevels,
@@ -87,7 +87,7 @@ export function LessonNavigator({
               </h2>
               <p className="mt-1 text-sm leading-6 text-slate-700">
                 Select one or more skills to keep the menu compact. Choose one
-                card below to open its evidence path.
+                card below to open its practice path.
               </p>
             </div>
             <Badge variant="secondary">{visibleSkills.length} selected</Badge>
@@ -194,7 +194,7 @@ export function LessonNavigator({
                     {level.descriptor}
                   </CardDescription>
                 </div>
-                <Badge>{levelProgress}% level evidence</Badge>
+                <Badge>{levelProgress}% level activity</Badge>
               </div>
             </CardHeader>
             <CardContent>
@@ -217,24 +217,27 @@ export function LessonNavigator({
 
           <Card className="border-worksheet-line!">
             <CardHeader>
-              <CardTitle>Level quality gate</CardTitle>
+              <CardTitle>Recorded practice</CardTitle>
               <CardDescription>
-                Completion requires performance and delayed recall—not opening
-                lessons.
+                This records saved practice stages; it does not assess
+                correctness or retention.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <Progress
-                aria-label={`${levelProgress}% level progress`}
+                aria-label={`${levelProgress}% level activity`}
                 value={levelProgress}
               />
               <p className="text-sm font-bold">
-                {completedInLevel} / {levelStepCount} evidence stages
+                {completedInLevel} / {levelStepCount} practice stages recorded
+              </p>
+              <p className="text-sm font-bold">
+                Learning goals to revisit · not assessed here
               </p>
               <ul className="space-y-2 text-sm leading-6">
                 {level.exitCriteria.map((criterion) => (
                   <li className="flex gap-2" key={criterion}>
-                    <Check
+                    <Circle
                       aria-hidden
                       className="mt-1 size-4 shrink-0 text-worksheet-teal"
                     />
@@ -251,7 +254,7 @@ export function LessonNavigator({
             <CardTitle>2. Choose one unit and one skill</CardTitle>
             <CardDescription>
               The four skills share one real-life outcome, but each has its own
-              evidence path.
+              practice path.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">

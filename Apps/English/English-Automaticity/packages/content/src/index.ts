@@ -18,6 +18,12 @@ export {
   getIntegratedSkillsLevel,
   integratedSkillsLevels,
 } from "./integrated-skills";
+export {
+  checkIntegratedDetail,
+  getIntegratedDetailChecks,
+  supplementalDetailChecks,
+  type IntegratedDetailCheck,
+} from "./integrated-detail-checks";
 export type {
   AutomaticityStage,
   AutomaticityStep,

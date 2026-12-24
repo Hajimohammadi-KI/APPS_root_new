@@ -31,12 +31,15 @@ function CorrectedText({
 export function AssessmentSummary({ result }: { result: EvaluationResult }) {
   const issues = [...result.spelling, ...result.grammarIssues];
   const accepted = result.masteryEligible && result.pass;
-  const status = !result.online ? "unassessed" : accepted ? "pass" : "fail";
+  // An online response can still contain inconsistent evidence. Show the
+  // independent hints without marking a disputed passage right or wrong.
+  const assessed = result.online && !result.unresolved;
+  const status = !assessed ? "unassessed" : accepted ? "pass" : "fail";
   return (
     <section
       className={cn(
         "mt-3 rounded-xl border border-l-[5px] bg-white p-4",
-        !result.online
+        !assessed
           ? "border-amber-200 border-l-amber-600 bg-amber-50/60"
           : accepted
             ? "border-worksheet-success-line! border-l-worksheet-success-line bg-worksheet-success/60"
@@ -45,7 +48,7 @@ export function AssessmentSummary({ result }: { result: EvaluationResult }) {
       data-assessment={status}
     >
       <h4 className="mb-3 font-black">
-        {!result.online
+        {!assessed
           ? "Answer not assessed"
           : accepted
             ? "✓ Answer accepted"
@@ -54,11 +57,11 @@ export function AssessmentSummary({ result }: { result: EvaluationResult }) {
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
         <Check ok={result.online} text="Online evaluation" />
         <Check
-          ok={result.online ? result.spelling.length === 0 : null}
+          ok={assessed ? result.spelling.length === 0 : null}
           text="Spelling"
         />
         <Check
-          ok={result.online ? result.grammarIssues.length === 0 : null}
+          ok={assessed ? result.grammarIssues.length === 0 : null}
           text="Grammar"
         />
         <Check
@@ -80,7 +83,11 @@ export function AssessmentSummary({ result }: { result: EvaluationResult }) {
 
       {issues.length ? (
         <div className="mt-4">
-          <h5 className="font-black">Exact issues and reasons</h5>
+          <h5 className="font-black">
+            {result.unresolved
+              ? "Wording to review"
+              : "Exact issues and reasons"}
+          </h5>
           <ul className="mt-2 list-disc space-y-2 pl-5 text-sm">
             {issues.map((issue, index) => (
               <li key={`${issue.offset}-${issue.rule?.id}-${index}`}>
@@ -101,23 +108,26 @@ export function AssessmentSummary({ result }: { result: EvaluationResult }) {
         </div>
       ) : null}
 
-      <div className="mt-4 rounded-lg border border-slate-200 bg-white/80 p-3 text-sm leading-6">
-        <b>{result.online ? "Corrected answer:" : "Practice text:"}</b>{" "}
-        <CorrectedText
-          corrected={result.corrected}
-          original={result.original}
-        />
-        <Button
-          className="ml-2 align-middle"
-          onClick={() => speakText(result.corrected)}
-          size="sm"
-          type="button"
-          variant="outline"
-        >
-          <Volume2 aria-hidden="true" className="size-4" />
-          Listen
-        </Button>
-      </div>
+      {/* Do not play back a disputed passage as a model sentence. */}
+      {result.unresolved ? null : (
+        <div className="mt-4 rounded-lg border border-slate-200 bg-white/80 p-3 text-sm leading-6">
+          <b>{result.online ? "Corrected answer:" : "Practice text:"}</b>{" "}
+          <CorrectedText
+            corrected={result.corrected}
+            original={result.original}
+          />
+          <Button
+            className="ml-2 align-middle"
+            onClick={() => speakText(result.corrected)}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <Volume2 aria-hidden="true" className="size-4" />
+            Listen
+          </Button>
+        </div>
+      )}
 
       {result.targetUses < result.required ? (
         <p className="mt-3 text-sm">

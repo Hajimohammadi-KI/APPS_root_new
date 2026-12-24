@@ -12,8 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     display_override: ["window-controls-overlay", "standalone"],
     orientation: "any",
-    background_color: "#f5fbff",
-    theme_color: "#38bdf8",
+    background_color: "#f8f7f1",
+    theme_color: "#075f54",
     lang: "de",
     categories: ["education", "productivity"],
     prefer_related_applications: false,
@@ -22,19 +22,39 @@ export default function manifest(): MetadataRoute.Manifest {
     },
     icons: [
       {
-        src: "/icons/deutschflow.svg",
-        sizes: "any",
-        type: "image/svg+xml",
+        src: "/icons/icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/icons/icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
         purpose: "any",
       },
       {
         src: "/icons/deutschflow.svg",
         sizes: "any",
         type: "image/svg+xml",
+        purpose: "any",
+      },
+      {
+        src: "/icons/book-maskable.png",
+        sizes: "512x512",
+        type: "image/png",
         purpose: "maskable",
       },
     ],
     shortcuts: [
+      {
+        name: "Tagescoach",
+        short_name: "Coach",
+        url: "/coach",
+        icons: [
+          { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+        ],
+      },
       {
         name: "Heutiges Training",
         short_name: "Heute",

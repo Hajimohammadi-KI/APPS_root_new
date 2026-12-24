@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Headphones, RefreshCw, Trash2, Volume2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/page-header";
 import {
@@ -117,7 +117,7 @@ export function AudioLibrary() {
             Aktualisieren
           </Button>
         }
-        description="Gesprächsaufnahmen und Transkripte aus IndexedDB."
+        description="Höre deine gespeicherten Antworten an und lies die Transkripte dazu."
         kicker="Lokal aufgenommen"
         title="Audio-Bibliothek"
       />
@@ -206,6 +206,9 @@ export function AudioLibrary() {
                   Antwort auf.
                 </EmptyDescription>
               </EmptyHeader>
+              <a className={buttonVariants()} href="/studio">
+                Gesprächsstudio öffnen
+              </a>
             </Empty>
           </CardContent>
         </Card>

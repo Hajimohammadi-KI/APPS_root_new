@@ -1,6 +1,7 @@
 "use client";
 import { SpeechPracticePanel } from "./speech-practice-panel";
-import { useEffect, useMemo, useState } from "react";
+import { ConversationFollowupCard } from "./conversation-followup-card";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizeDailySessionMinutes } from "@automaticity/learning-core";
 import { useLearnerState } from "@/features/learner-state/learner-state-provider";
 import { playTeacherAudioByContextKey } from "@/lib/teacher-content";
@@ -41,7 +42,7 @@ const path = "Komplettes Deutsch";
 const stepLabels = [
   "Hören",
   "Antwort",
-  "Replay",
+  "Wieder anhören",
   "Prüfen",
   "Korrigieren",
   "Verbessern",
@@ -81,7 +82,19 @@ export default function Home() {
 
   useEffect(() => {
     const entry = readStudioEntry(window.location.search);
-    if (!entry) return;
+    if (!entry) {
+      const requested = new URLSearchParams(window.location.search).get(
+        "resume",
+      );
+      if (
+        requested &&
+        conversationTopics.some(
+          (topic) => topic.path === path && topic.id === requested,
+        )
+      )
+        setTopicId(requested);
+      return;
+    }
     setDailyActivity(entry.activity);
     setDailyReturn(entry.returnPath);
     if (entry.level) setLevel(entry.level);
@@ -163,23 +176,62 @@ export default function Home() {
     onSaved: finishDailyActivity,
   });
 
+  const recordingBusy =
+    recorder.requestingMicrophone || recorder.recordingState !== "idle";
+  const teacherPlaybackRun = useRef(0);
+  const teacherPlaybackAbort = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!recordingBusy) return;
+    teacherPlaybackRun.current++;
+    teacherPlaybackAbort.current?.abort();
+    teacherPlaybackAbort.current = null;
+  }, [recordingBusy]);
+  useEffect(
+    () => () => {
+      teacherPlaybackRun.current++;
+      teacherPlaybackAbort.current?.abort();
+    },
+    [],
+  );
+
   async function speak(contextKey?: string) {
+    if (recordingBusy) return;
+    const run = ++teacherPlaybackRun.current;
+    teacherPlaybackAbort.current?.abort();
+    const controller = new AbortController();
+    teacherPlaybackAbort.current = controller;
+    recorder.setMessage(null);
+    const reportPlaybackFailure = () => {
+      if (teacherPlaybackRun.current === run)
+        recorder.setMessage(
+          "Die Aufnahme konnte auf diesem Gerät nicht abgespielt werden. Prüfe die Toneinstellungen oder versuche einen anderen Browser.",
+        );
+    };
     const teacherKey =
       contextKey === selected.task
         ? `conversation.${selected.id}`
         : contextKey?.startsWith("conversation.")
           ? contextKey
           : undefined;
-    const played = teacherKey
-      ? await playTeacherAudioByContextKey(teacherKey)
-      : false;
-    if (!played)
+    const result = teacherKey
+      ? await playTeacherAudioByContextKey(
+          teacherKey,
+          reportPlaybackFailure,
+          controller.signal,
+        )
+      : "missing";
+    if (teacherPlaybackRun.current !== run) return;
+    if (result === "unavailable") reportPlaybackFailure();
+    if (result === "missing")
       recorder.setMessage(
         "Für diesen Text ist noch keine Aufnahme zum Anhören verfügbar.",
       );
   }
 
   const chooseTopic = (update: () => void) => {
+    teacherPlaybackRun.current++;
+    teacherPlaybackAbort.current?.abort();
+    teacherPlaybackAbort.current = null;
     update();
     recorder.resetSession();
   };
@@ -192,7 +244,7 @@ export default function Home() {
           <a href="/lehrkraft">Lehrkraft-Studio</a> ergänzt werden.
         </p>
       </StaffOnly>
-      <div className="studio-main">
+      <div className="studio-main" data-studio-topic={selected.id}>
         <header>
           <div>
             <h1>{text.title}</h1>
@@ -223,7 +275,9 @@ export default function Home() {
           text={text}
           path={path}
           selected={selected}
-          disabled={recorder.recordingState !== "idle"}
+          disabled={
+            recorder.requestingMicrophone || recorder.recordingState !== "idle"
+          }
           levels={levels}
           skills={skills}
           categories={categories}
@@ -275,12 +329,15 @@ export default function Home() {
             <CoachCard
               selected={selected}
               onSpeak={(value) => void speak(value)}
+              audioDisabled={recordingBusy}
             />
 
             <RecordCard
               text={text}
               recordingState={recorder.recordingState}
+              requestingMicrophone={recorder.requestingMicrophone}
               audioUrl={recorder.audioUrl}
+              audioMimeType={recorder.audioMimeType}
               seconds={recorder.seconds}
               maxSeconds={maxSeconds}
               message={recorder.message}
@@ -307,15 +364,45 @@ export default function Home() {
                 void recorder.evaluateTranscript({ consented: true });
               }}
               onTranscriptChange={recorder.editTranscript}
+              browserSpeechAllowed={recorder.browserSpeechAllowed}
+              onBrowserSpeechAllowedChange={recorder.setBrowserSpeechAllowed}
+              localTranscriptPending={recorder.localTranscriptPending}
+              localModelStatus={recorder.localModelStatus}
+              localModelProgress={recorder.localModelProgress}
+              onCancelLocalModel={recorder.cancelLocalTranscription}
+              onTranscribeWithLocalModel={() =>
+                void recorder.transcribeWithLocalModel()
+              }
+              onConfirmLocalTranscript={recorder.confirmLocalTranscript}
+              onCancelMicrophoneRequest={recorder.cancelMicrophoneRequest}
+            />
+
+            <ConversationFollowupCard
+              key={selected.id}
+              language="de"
+              voiceLocale="de-DE"
+              topicId={selected.id}
+              level={selected.level}
+              topic={selected.topic}
+              task={selected.task}
+              transcript={recorder.transcript}
+              ready={!recordingBusy && !recorder.localTranscriptPending}
             />
 
             <SpeechPracticePanel
+              textReady={!recorder.localTranscriptPending}
+              /* Reset the recorder controls per topic without losing the review list. */
+              topicId={selected.id}
+              practiceMode={practiceMode}
               transcript={recorder.transcript}
               evidence={recorder.recognitionEvidence}
               waveform={recorder.waveform}
               language={language}
               level={selected.level}
-              onSpeak={(value) => void speak(value)}
+              voiceLocale="de-DE"
+              audioUrl={recorder.audioUrl}
+              audioBlob={recorder.audioBlob}
+              recordingBusy={recordingBusy}
             />
 
             {active === 0 && (
@@ -324,6 +411,7 @@ export default function Home() {
                 task={selected.task}
                 onPlay={() => void speak(selected.task)}
                 onReady={() => setActive(1)}
+                audioDisabled={recordingBusy}
               />
             )}
             {active === 2 && (

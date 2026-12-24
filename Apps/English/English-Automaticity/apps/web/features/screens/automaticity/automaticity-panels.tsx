@@ -65,14 +65,17 @@ export function Feedback({ analysis }: { analysis: LessonOutputAssessment }) {
       </div>
       {analysis.issues.length ? (
         <ul className="space-y-2 text-sm">
-          {analysis.issues.map((issue) => (
+          {/* Repeated words may have different decisions in the same response. */}
+          {analysis.issues.map((issue, index) => (
             <li
               className="rounded-xl bg-white p-3"
-              key={`${issue.code}-${issue.original}`}
+              key={`${issue.code}-${index}`}
             >
               <strong className="text-red-800">{issue.message}</strong>
               <span className="mt-1 block text-muted-foreground">
-                {issue.original} → {issue.corrected}
+                {/* An unresolved span has no replacement to display. */}
+                {issue.original}
+                {issue.corrected ? ` → ${issue.corrected}` : null}
               </span>
             </li>
           ))}
@@ -376,6 +379,8 @@ export function SpeakingStepCard({
   shadowing,
   recording,
   seconds,
+  browserSpeechAllowed,
+  onBrowserSpeechAllowed,
   transcript,
   analysis,
   onPlayModel,
@@ -390,6 +395,8 @@ export function SpeakingStepCard({
   shadowing: readonly boolean[];
   recording: boolean;
   seconds: number;
+  browserSpeechAllowed: boolean;
+  onBrowserSpeechAllowed: (allowed: boolean) => void;
   transcript: string;
   analysis: LessonOutputAssessment | null;
   onPlayModel: () => void;
@@ -447,6 +454,21 @@ export function SpeakingStepCard({
           </Button>
           <Badge variant="secondary">{seconds}s</Badge>
         </div>
+        <label className="flex items-start gap-3 rounded-xl border p-3 text-sm leading-6">
+          <input
+            checked={browserSpeechAllowed}
+            className="mt-1 size-4 shrink-0"
+            name="browserSpeechToText"
+            onChange={(event) => onBrowserSpeechAllowed(event.target.checked)}
+            type="checkbox"
+          />
+          <span>
+            Optional browser speech-to-text may send your voice to the browser
+            provider. It starts with the next recording only when the transcript
+            is empty; editing the transcript stops it. Recording and typing work
+            without it. For local transcription, use the conversation studio.
+          </span>
+        </label>
         <Textarea
           aria-label="Speaking transcript"
           onChange={(event) => onTranscript(event.target.value)}

@@ -1,0 +1,216 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const { chromium, expect } = createRequire(
+  new URL("../Apps/English/English-Automaticity/package.json", import.meta.url),
+)("@playwright/test");
+const browser = await chromium.launch({ channel: "msedge", headless: true });
+const errors = [];
+const lessons = [
+  {
+    id: "en.c.001",
+    wrong: "I is ready for the lesson.",
+    correct: "I am ready for the lesson.",
+    steps: {
+      vary: "They are late for the train.",
+      produce: "I am Mina. I am happy today.",
+      repair: "I am ready for the lesson.",
+      transfer:
+        "Welcome! I am Mina, your new teacher. Our group is in room three. We are ready to start.",
+      retain: "Maya is at the office.",
+    },
+  },
+  {
+    id: "de.c.086",
+    wrong: "Ich aufstehe jeden Morgen um sieben Uhr.",
+    correct: "Ich stehe jeden Morgen um sieben Uhr auf.",
+    steps: {
+      vary: "Ich stehe jeden Morgen um sechs Uhr auf. Er steht jeden Morgen um sieben Uhr auf.",
+      produce: "Ich kaufe heute auf dem Markt ein.",
+      repair: "Ich stehe um sieben Uhr auf.",
+      transfer:
+        "Am Montag hole ich meinen Bruder vom Bahnhof ab. Dann fahren wir zusammen los.",
+      retain:
+        "Ich schalte das Licht ein. Das bedeutet, dass es im Zimmer hell wird.",
+    },
+  },
+];
+async function walk(i, width) {
+  const lesson = lessons[i],
+    base = new URL(
+      process.argv[2 + i] || "http://127.0.0.1:" + (i ? 3210 : 3202),
+    ).origin;
+  const ctx = await browser.newContext({
+    viewport: { width, height: 844 },
+    serviceWorkers: "block",
+    reducedMotion: "reduce",
+  });
+  try {
+    await ctx.route("**/*", (route) =>
+      new URL(route.request().url()).origin === base &&
+      ["GET", "HEAD"].includes(route.request().method())
+        ? route.continue()
+        : route.abort(),
+    );
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(12000);
+    page.on("pageerror", (error) => errors.push(error.message));
+    const answer = page.locator("#practice-response"),
+      question = page.locator("#practice-prompt"),
+      next = page.locator("[data-lesson-next]"),
+      finish = page.locator("[data-lesson-home]"),
+      repair = page.locator("[data-repair-action]"),
+      result = page.locator(".lesson-result");
+    const visible = async (locator, name) => {
+      await expect(locator).toBeVisible();
+      const box = await locator.boundingBox();
+      assert.ok(
+        box.y >= 0 && box.y + Math.min(80, box.height) <= 844,
+        name + " is out of view at " + Math.round(box.y),
+      );
+      assert.ok(
+        await locator.evaluate((el) => {
+          const b = el.getBoundingClientRect();
+          return el.contains(
+            document.elementFromPoint(
+              b.x + b.width / 2,
+              b.y + Math.min(18, b.height / 2),
+            ),
+          );
+        }),
+        name + " is obscured",
+      );
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+        name + " overflows",
+      );
+      return Math.round(box.y);
+    };
+    async function submit(value) {
+      await answer.fill(value);
+      await page.locator(".task-panel form button[type=submit]").click();
+      await expect(answer).toBeDisabled();
+      await expect(page.locator(".task-panel")).not.toHaveAttribute(
+        "aria-busy",
+        "true",
+      );
+    }
+    await page.goto(base);
+    const link = page.locator(".lh-primary[href*=task]");
+    await expect(link).toContainText("شروع");
+    await link.click();
+    await expect(answer).toBeVisible();
+    assert.ok(page.url().includes(lesson.id));
+    await page.locator(".practice-preparation button").first().click();
+    await expect(page.locator(".task-panel .reference")).not.toBeEmpty();
+    const exampleY = await visible(question, "question with example");
+    await page.locator("[data-close-reference]").click();
+    await expect(answer).toBeFocused();
+    await submit(lesson.wrong);
+    const repairY = await visible(repair, "repair action");
+    await expect(repair).toHaveText("اصلاح پاسخم");
+    await expect(result).toHaveAttribute("data-result", "grammar");
+    await expect(next).toHaveCount(0);
+    await expect(page.locator(".correction-sentence")).toContainText(
+      lesson.correct,
+    );
+    assert.equal(
+      await page
+        .locator(".correction-summary")
+        .evaluate((e) => getComputedStyle(e).direction),
+      "ltr",
+    );
+    await repair.click();
+    await expect(answer).toHaveValue(lesson.wrong);
+    await visible(answer, "original answer");
+    await submit(lesson.correct);
+    await expect(result).toHaveAttribute("data-result", "accepted");
+    const saved = await page.evaluate(
+      (lang) => {
+        const rows = Object.keys(localStorage)
+          .filter((key) =>
+            key.startsWith("automaticity:v2:" + lang + ":event:"),
+          )
+          .map((key) => JSON.parse(localStorage.getItem(key)));
+        return rows
+          .filter((r) => r.type === "attempt")
+          .map((r) => ({
+            id: r.id,
+            prior: r.previousAttemptId,
+            text: r.response.text,
+            exampleSeen: r.assistance?.exampleSeen,
+            verdict: rows.find(
+              (a) => a.type === "assessment" && a.attemptId === r.id,
+            )?.verdict,
+          }));
+      },
+      i ? "de" : "en",
+    );
+    assert.equal(saved.length, 2);
+    const original = saved.find((r) => r.text === lesson.wrong),
+      revision = saved.find((r) => r.text === lesson.correct);
+    assert.equal(original.verdict, "needs_repair");
+    assert.equal(original.exampleSeen, true);
+    assert.equal(revision.verdict, "pass");
+    assert.equal(revision.prior, original.id);
+    for (const [stage, text] of Object.entries(lesson.steps)) {
+      if (stage === "retain") {
+        await visible(finish, "end today's practice");
+        await expect(next).toHaveCount(0);
+        const menu = page.locator(".practice-stage-options");
+        await menu.locator("summary").first().click();
+        await page.locator("[data-cycle-stage=retain]").click();
+      } else {
+        await expect(next).toHaveAttribute("data-lesson-next", stage);
+        await visible(next, stage);
+        await next.click();
+      }
+      await expect(answer).toBeEnabled();
+      await visible(question, stage + " prompt");
+      if (stage === "produce") {
+        await answer.fill(text.slice(0, 8));
+        await page.reload();
+        await expect(answer).toHaveValue(text.slice(0, 8));
+      }
+      await submit(text);
+      await visible(result, stage + " outcome");
+      const accepted =
+        stage === "repair" || (!i && ["vary", "retain"].includes(stage));
+      await expect(result).toHaveAttribute(
+        "data-result",
+        accepted ? "accepted" : "unscored",
+      );
+      if (!accepted) {
+        await expect(result).toContainText("بدون نمره");
+        await expect(repair).toHaveText("ویرایش پاسخم");
+      }
+    }
+    await expect(next).toHaveCount(0);
+    await visible(finish, "finish after review");
+    await finish.click();
+    await expect(link).toBeVisible();
+    console.log(
+      lesson.id,
+      width,
+      { exampleY, repairY },
+      "saved, resumed, finished",
+    );
+  } finally {
+    await ctx.close();
+  }
+}
+try {
+  for (const width of [390, 1280, 320]) {
+    const runs = await Promise.allSettled([walk(0, width), walk(1, width)]);
+    for (const [i, r] of runs.entries())
+      if (r.status === "rejected")
+        errors.push([lessons[i].id, width, r.reason.message.slice(0, 230)]);
+  }
+} finally {
+  await browser.close();
+}
+if (errors.length) {
+  console.error(errors);
+  process.exitCode = 1;
+}

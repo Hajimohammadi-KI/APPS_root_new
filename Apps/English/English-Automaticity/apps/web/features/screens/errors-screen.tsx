@@ -72,23 +72,31 @@ export function ErrorsScreen() {
 
   return (
     <div className="page-stack">
-      <Button asChild className="w-fit">
-        <a href="/practice?review=1">
-          Review and repair responses from independent practice
-        </a>
-      </Button>
-      <Button asChild className="w-fit" variant="outline">
-        <a href="/practice?notebook=1">Practise the error-notebook exercises</a>
-      </Button>
       <PageHeading
         actions={
           <Badge variant={errors.length > 0 ? "warning" : "success"}>
             {errors.length} {filter === "all" ? "saved" : "active"}
           </Badge>
         }
-        description="Personal language errors are organized, merged, and re-practiced as correction, explanation, review, and transfer."
+        description={
+          <>
+            Correct recurring mistakes, then try again on your own.{" "}
+            <a className="underline" href="/progress">
+              View saved responses and learning evidence
+            </a>{" "}
+            in Progress.
+          </>
+        }
         title="Error Workshop"
       />
+      <div className="flex flex-wrap gap-3">
+        <Button asChild className="w-fit">
+          <a href="/practice?review=1">See saved practice answers</a>
+        </Button>
+        <Button asChild className="w-fit" variant="outline">
+          <a href="/practice?notebook=1">Practise sample mistakes</a>
+        </Button>
+      </div>
 
       <Card>
         <CardContent className="pt-5">
@@ -272,9 +280,13 @@ export function ErrorsScreen() {
                         grammarTitle: selected.grammarTitle,
                         mode: "repair",
                         inputText: repair,
-                        correctedText: result.corrected,
-                        targetHit: result.complete,
-                        accuracyScore: result.accuracyScore,
+                        // Keep the draft, but never save a disputed rewrite as a repaired answer.
+                        correctedText: result.unresolved
+                          ? ""
+                          : result.corrected,
+                        targetHit: !result.unresolved && result.complete,
+                        // This legacy attempt field is numeric even for unverified drafts.
+                        accuracyScore: result.accuracyScore ?? 0,
                         fluencyScore: 0,
                         latencyMs: null,
                         passed: result.masteryEligible && checks.every(Boolean),

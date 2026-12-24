@@ -52,3 +52,20 @@ test("practice and non-learner routes do not add a duplicate learning path", () 
   expect(persianRouteGuide("/practice", "de")).toBeNull();
   expect(persianRouteGuide("/privacy", "en")).toBeNull();
 });
+
+test("home guidance names the actual primary action in each app", () => {
+  for (const lang of ["en", "de"] as const) {
+    const steps = persianRouteGuide("/", lang)?.steps.join(" ");
+    expect(steps).toContain("شروع اولین تمرین");
+    expect(steps).toContain("ادامهٔ تمرین نیمه‌کاره");
+  }
+  expect(persianRouteGuide("/", "de")?.steps.join(" ")).toContain(
+    "Plan fortsetzen",
+  );
+  expect(persianRouteGuide("/", "en")?.steps.join(" ")).toContain(
+    "Continue my plan",
+  );
+  expect(persianRouteGuide("/", "en")?.steps.join(" ")).not.toContain(
+    "Plan fortsetzen",
+  );
+});

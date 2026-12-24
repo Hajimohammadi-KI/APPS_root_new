@@ -1,5 +1,6 @@
 "use client";
 import { AutomaticityEvidenceSummary } from "./automaticity-evidence-summary";
+import { ReceptiveReviewSummary } from "@/components/receptive-review-summary";
 
 import {
   AlertTriangle,
@@ -34,6 +35,31 @@ const metricToneClasses = {
   sky: "bg-worksheet-cyan! text-worksheet-teal!",
   violet: "bg-worksheet-cyan! text-worksheet-teal!",
 } as const;
+
+export function ProgressIntro() {
+  return (
+    <header className="rounded-3xl border border-worksheet-line! p-5 shadow-sm sm:p-7">
+      <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">
+        Fortschritt &amp; Nachweise
+      </h1>
+      <details className="mt-2 text-sm text-muted-foreground">
+        <summary className="cursor-pointer font-semibold">
+          Was bedeuten diese Ergebnisse?
+        </summary>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2" role="note">
+          <p className="rounded-xl border border-worksheet-line! bg-worksheet-cyan! p-3">
+            <strong>Automatische Übungssignale:</strong> Aktivität,
+            App-Prüfungen und berechnete Stabilität.
+          </p>
+          <p className="rounded-xl border border-worksheet-line! bg-worksheet-cyan! p-3">
+            <strong>Durch Lehrkraft bestätigte Beherrschung:</strong> auf diesem
+            Gerät nicht erfasst.
+          </p>
+        </div>
+      </details>
+    </header>
+  );
+}
 
 export function ProgressEvidence() {
   const { state, hydrated } = useLearnerState();
@@ -197,29 +223,10 @@ export function ProgressEvidence() {
 
   return (
     <div className="learning-progress-page mx-auto max-w-5xl space-y-5">
-      <header className="rounded-3xl border border-worksheet-line! p-5 shadow-sm sm:p-7">
-        <p className="section-kicker">Details, nur bei Bedarf</p>
-        <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">
-          Fortschritt & Nachweise
-        </h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground sm:text-base">
-          Die Startseite bleibt ruhig. Öffne hier nur den Bereich, den du gerade
-          prüfen möchtest. Alle Gruppen sind zunächst geschlossen.
-        </p>
-        {/* Diese Legende verhindert, dass App-Scores als Lehrkrafturteil gelesen werden. */}
-        <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2" role="note">
-          <p className="rounded-xl border border-worksheet-line! bg-worksheet-cyan! p-3">
-            <strong>Automatische Übungssignale:</strong> Aktivität,
-            App-Prüfungen und berechnete Stabilität.
-          </p>
-          <p className="rounded-xl border border-worksheet-line! bg-worksheet-cyan! p-3">
-            <strong>Durch Lehrkraft bestätigte Beherrschung:</strong> auf diesem
-            Gerät nicht erfasst.
-          </p>
-        </div>
-      </header>
+      <ProgressIntro />
 
       <AutomaticityEvidenceSummary />
+      <ReceptiveReviewSummary language="de" />
       <LearningAccordion
         eyebrow="Persönlicher Lernstand"
         group="progress-evidence"

@@ -17,6 +17,9 @@
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr);
 }
+html[lang="en"] .conversation-page.conversation-standalone {
+  display: block;
+}
 .conversation-page .sidebar {
   padding: 28px 18px;
   background: #fff;
@@ -492,6 +495,25 @@ html .conversation-page .transcript textarea:focus-visible {
   box-shadow: none;
   transform: none;
 }
+
+html .conversation-page .browser-speech-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin: 0.8rem 0;
+  cursor: pointer;
+}
+
+html .conversation-page .browser-speech-choice input {
+  flex: none;
+  margin-top: 0.3rem;
+}
+
+html .conversation-page .browser-speech-choice small {
+  display: block;
+  margin-top: 0.3rem;
+  line-height: 1.5;
+}
 html .conversation-page button:hover {
   transform: none;
   box-shadow: none;
@@ -580,6 +602,39 @@ html
 }
 
 /* Optional speech practice uses the full card, separate from the mic grid. */
+html
+  .conversation-page
+  :is(.speech-practice-disclosure, .discourse-feedback, .review-returns) {
+  margin-top: 12px;
+}
+html
+  .conversation-page
+  :is(.speech-practice-disclosure, .discourse-feedback, .review-returns)
+  > summary {
+  min-height: 44px;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 12px 16px;
+  border: 1px solid var(--line, #b8d2d1);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink, #123d49);
+  font-weight: 700;
+}
+html
+  .conversation-page
+  :is(.speech-practice-disclosure, .discourse-feedback, .review-returns)
+  > summary:focus-visible {
+  outline: 2px solid #007f83;
+  outline-offset: 2px;
+}
+html .conversation-page .discourse-feedback p {
+  margin: 0;
+  padding: 12px 16px;
+  max-width: 70ch;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
 html .conversation-page .record-card.speech-practice {
   display: block;
   min-height: 0;
@@ -635,4 +690,430 @@ html .conversation-page .speech-practice button {
 .conversation-page .studio-persian-task-guide ol {
   margin: 0;
   padding-inline-start: 1.5rem;
+}
+.conversation-page .studio-record-link {
+  display: inline-block;
+  margin: 8px 0;
+  font-weight: 700;
+  color: var(--worksheet-teal, #007f83);
+}
+.conversation-page #studio-recording {
+  scroll-margin-top: 5rem;
+}
+.conversation-page
+  :is(.studio-persian-task-guide, .spoken-chunk-bank)
+  > summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 44px;
+}
+
+/* Keep the prompt and recording action close without changing their DOM order. */
+html .conversation-page .studio-main > header {
+  min-height: 0;
+  padding: 12px 16px;
+}
+html .conversation-page .studio-main > header h1 {
+  margin: 0 0 4px;
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+}
+html .conversation-page .studio-main > header p {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+html .conversation-page .studio-main .studio-options {
+  margin: 12px 16px;
+}
+html .conversation-page .studio-main .studio-options > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+html .conversation-page .studio-main .studio-options > summary > span {
+  display: inline;
+  margin: 0;
+  padding: 0;
+}
+html .conversation-page .studio-main .studio-step-picker > summary {
+  min-height: 44px;
+  padding: 10px 14px;
+}
+html .conversation-page .studio-main .coach-card {
+  padding-top: 0;
+  margin-top: 8px;
+}
+html .conversation-page .studio-main .coach-topic {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 12px;
+}
+html .conversation-page .studio-main .coach-topic h2 {
+  position: static;
+  font-size: 1.125rem;
+  padding: 8px 12px;
+}
+html .conversation-page .studio-main .coach-topic > span {
+  padding: 4px 8px;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+html .conversation-page .studio-main .coach-stage {
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+  padding: 8px 12px;
+}
+html .conversation-page .studio-main .coach-glow,
+html .conversation-page .studio-main .coach-glow .coach-avatar {
+  width: 72px;
+  max-width: 72px;
+  height: 72px;
+}
+html .conversation-page .studio-main .coach-glow::before {
+  width: 72px;
+  height: 72px;
+}
+html .conversation-page .studio-main .coach-dialogue p {
+  max-width: 65ch;
+  margin: 6px 0;
+  padding: 10px 12px;
+}
+html .conversation-page .studio-main .studio-persian-task-guide {
+  margin: 0 16px 10px;
+  padding: 0 12px;
+}
+html .conversation-page .studio-main .record-card {
+  min-height: 0;
+  grid-template-columns: 48px minmax(0, 1fr);
+  padding: 12px 16px;
+}
+html .conversation-page .studio-main .record-card .mic {
+  width: 48px;
+  height: 48px;
+  font-size: 24px;
+}
+html .conversation-page .studio-main .record-card h3 {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+html .conversation-page .studio-main .record-card .browser-speech-choice {
+  margin: 6px 0;
+}
+html .conversation-page .studio-main .record-card .browser-speech-choice small {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+html .conversation-page .studio-main .record-card .wave {
+  height: 12px;
+  margin: 2px 0;
+}
+html .conversation-page .studio-main .record-card .wave i {
+  max-height: 100%;
+}
+@media (max-width: 640px) {
+  html .conversation-page .studio-main .workspace {
+    padding-inline: 0;
+  }
+  html .conversation-page .studio-main .coach-dialogue p {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  html .conversation-page .studio-main .coach-dialogue {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 8px;
+  }
+  html .conversation-page .studio-main .coach-dialogue > strong,
+  html .conversation-page .studio-main .coach-dialogue > p {
+    grid-column: 1 / -1;
+  }
+  html .conversation-page .studio-main .coach-dialogue .prompt-audio,
+  html .conversation-page .studio-main .coach-dialogue .studio-record-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    text-align: center;
+  }
+  html .conversation-page .studio-main .coach-stage,
+  html .conversation-page .studio-main .record-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html .conversation-page .studio-main .record-card .mic {
+    display: none;
+  }
+}
+
+.conversation-page .studio-main [data-discourse-review] {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-block: 12px;
+}
+.conversation-page .studio-main [data-discourse-review] button {
+  min-height: 48px;
+  white-space: normal;
+  line-height: 1.5;
+}
+.conversation-page .studio-main [data-discourse-review] small {
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+.conversation-page .studio-main .human-speech-review select {
+  font-size: 1rem;
+  min-height: 48px;
+  width: 100%;
+  max-width: 100%;
+}
+
+html .conversation-page .review-returns .rr-body {
+  padding: clamp(14px, 3vw, 22px);
+  text-align: start;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line, #b8d2d1);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink, #123d49);
+  margin-block-start: 8px;
+}
+html .conversation-page .rr-body p {
+  margin: 0 0 12px;
+  max-width: 68ch;
+}
+html .conversation-page .rr-body .rr-pickerbar {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+html .conversation-page .rr-pickerbar [role="status"] {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+html .conversation-page .rr-body button,
+html .conversation-page .rr-body .rr-picker {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink, #123d49);
+  border: 1px solid var(--line, #b8d2d1);
+  background: #fff;
+  border-radius: 10px;
+  cursor: pointer;
+}
+html .conversation-page .rr-body .rr-picker {
+  position: relative;
+  display: inline-flex;
+  margin: 0;
+  align-items: center;
+  overflow: hidden;
+}
+html .conversation-page .rr-body .rr-picker input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  opacity: 0;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+html .conversation-page .rr-body button {
+  margin: 4px 0;
+}
+html .conversation-page .rr-body .rr-picker,
+html .conversation-page .rr-body [data-pair-download] {
+  color: #fff;
+  background: #00685b;
+  border-color: #00685b;
+}
+html .conversation-page .rr-body button:focus-visible,
+html .conversation-page .rr-body .rr-picker:focus-within {
+  outline: 3px solid #007f83;
+  outline-offset: 3px;
+}
+html .conversation-page .rr-body [data-pair-report] {
+  border-top: 1px solid var(--line, #b8d2d1);
+  padding-block-start: 14px;
+}
+html .conversation-page .rr-body [data-review-level] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 3px 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f0f7f5;
+  font-size: 0.95em;
+}
+html .conversation-page .rr-body [data-review-level] > bdi:first-child {
+  /* Keep the level aligned with all three measures on narrow screens. */
+  grid-row: 1 / 4;
+  font-weight: 700;
+  color: #00564a;
+}
+html .conversation-page .rr-body [data-review-level] > bdi {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+html .conversation-page .rr-body ol {
+  margin: 12px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+html .conversation-page .rr-body li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  padding: 9px 10px;
+  border-bottom: 1px solid #dfeae8;
+}
+html .conversation-page .rr-body li > bdi {
+  flex: none;
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.94em;
+  font-weight: 700;
+}
+html .conversation-page .rr-body [data-flagged="true"] {
+  color: #702902;
+  background: #fff3e4;
+  border-inline-start: 4px solid #9a4105;
+}
+html .conversation-page .rr-body [role="alert"] {
+  color: #902c25;
+}
+html .conversation-page .discourse-questions {
+  white-space: pre-line;
+}
+html .conversation-page [data-discourse-fa] {
+  text-align: start;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+html .conversation-page [data-discourse-fa] ul {
+  margin: 0 12px 12px;
+  padding-inline-start: 1.5em;
+}
+
+/* Keep deep links below the sticky header and make long file controls fit on phones. */
+html .conversation-page :is(.review-returns, .speech-practice-disclosure) {
+  scroll-margin-top: 6rem;
+}
+#review-evidence [hidden] {
+  display: none !important;
+}
+#review-evidence .re-nav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-block-end: 1rem;
+}
+#review-evidence .re-nav button {
+  flex: 1 1 7rem;
+}
+#review-evidence .rr-body button:is([aria-pressed="true"], .re-primary) {
+  background: #00685b;
+  color: #fff;
+  border-color: #00685b;
+}
+#review-evidence .re-primary {
+  margin-block-end: 1rem;
+}
+#review-evidence details {
+  border-block-start: 1px solid #b8d2d1;
+  margin-block: 1rem;
+}
+#review-evidence details summary {
+  font-weight: 700;
+  cursor: pointer;
+  padding-block: 12px;
+}
+#review-evidence .re-progress {
+  border-inline-start: 4px solid #008276;
+  border-radius: 6px;
+  background: #edf8f6;
+  color: #123d49;
+  padding: 12px;
+  margin-block: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#review-evidence form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-block: 14px;
+  max-width: 38rem;
+}
+#review-evidence label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+}
+#review-evidence :is(select, input:not([type="checkbox"])) {
+  box-sizing: border-box;
+  font: inherit;
+  font-size: max(16px, 1em);
+  color: #123d49;
+  background: #fff;
+  border: 1px solid #739a99;
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  min-height: 44px;
+  border-radius: 8px;
+}
+#review-evidence .re-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+#review-evidence .re-check input {
+  height: 22px;
+  width: 22px;
+  flex: none;
+  accent-color: #00685b;
+}
+#review-evidence :is(input, summary, select):focus-visible {
+  outline: 3px solid #007f83;
+  outline-offset: 3px;
+}
+#review-evidence .re-row {
+  padding-block: 8px;
+  border-block-start: 1px solid #b8d2d1;
+}
+#review-evidence button:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+/* A busy intake freezes every control until the selected files are verified. */
+#review-evidence fieldset {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }

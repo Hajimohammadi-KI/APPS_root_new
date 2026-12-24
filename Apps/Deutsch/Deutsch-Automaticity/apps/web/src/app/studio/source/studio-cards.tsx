@@ -1,9 +1,14 @@
 import { useEffect, useState, type RefObject } from "react";
 import { AvaCoachAvatar } from "@/components/ava-coach-avatar";
 import type { ConversationTopic, copy } from "./conversation-data";
-import { formatTime, type RecordingState } from "./studio-helpers";
+import {
+  formatTime,
+  recordingDownloadName,
+  type RecordingState,
+} from "./studio-helpers";
 import {
   persianTaskSteps,
+  rehearsal,
   readSupportLanguage,
   type SupportLanguage,
 } from "@automaticity/learning-core/automaticity";
@@ -85,12 +90,14 @@ export function StepPicker({
       dir={persian ? "rtl" : "ltr"}
     >
       <summary>
-        {persian ? "گام" : "Schritt"} {active + 1} / {stepLabels.length} ·{" "}
-        {labels[active]}
+        {persian
+          ? `گام ${active + 1} از ${labels.length}`
+          : `Schritt ${active + 1} / ${stepLabels.length}`}{" "}
+        · {labels[active]}
       </summary>
       <div
         className="steps"
-        aria-label={persian ? "گام‌های تمرین" : "Practice steps"}
+        aria-label={persian ? "گام‌های تمرین" : "Übungsschritte"}
       >
         {labels.map((step, index) => (
           <button
@@ -112,13 +119,49 @@ export function CoachCard({
   selected,
   onSpeak,
   supportLanguage,
+  audioDisabled = false,
 }: Readonly<{
   selected: ConversationTopic;
   onSpeak: (text: string) => void;
   supportLanguage?: SupportLanguage;
+  audioDisabled?: boolean;
 }>) {
   const selectedLanguage = useStudioSupportLanguage();
   const persian = (supportLanguage ?? selectedLanguage) === "fa";
+  const [progress, setProgress] = useState({ id: selected.id, step: 1 });
+  const warm = rehearsal(
+    selected.language,
+    persian ? "fa" : selected.language,
+    selected.topic,
+    selected.task,
+    progress.id === selected.id ? progress.step : 1,
+  );
+  const changeStep = (step: number) => setProgress({ id: selected.id, step });
+  const promptControls = (
+    <>
+      <button
+        type="button"
+        className="prompt-audio"
+        disabled={audioDisabled}
+        onClick={() => onSpeak(selected.task)}
+      >
+        {persian
+          ? selected.language === "de"
+            ? "متن سؤال را به آلمانی بشنو"
+            : "متن سؤال را به انگلیسی بشنو"
+          : selected.language === "de"
+            ? "Aufgabe anhören"
+            : "Hear prompt"}
+      </button>
+      <a className="studio-record-link" href="#studio-recording">
+        {persian
+          ? "برو به ضبط پاسخ"
+          : selected.language === "de"
+            ? "Zur Aufnahme"
+            : "Go to recording"}
+      </a>
+    </>
+  );
   return (
     <div className="coach-card">
       <div className="coach-topic">
@@ -133,18 +176,82 @@ export function CoachCard({
         </div>
         <div className="coach-dialogue">
           <strong>Ava · Deine Sprechtrainerin</strong>
-          <p>{selected.task}</p>
-          <button
-            className="prompt-audio"
-            onClick={() => onSpeak(selected.task)}
-          >
-            ▶ {persian ? "متن سؤال را به آلمانی بشنو" : "Aufgabe anhören"}
-          </button>
+          <div className="studio-rehearsal" data-rehearsal-step={warm.step}>
+            <div aria-live="polite" aria-atomic="true">
+              <div
+                className="rehearsal-cue"
+                dir={persian ? "rtl" : "ltr"}
+                lang={warm.lang}
+              >
+                <span dir="ltr">
+                  {persian
+                    ? String(warm.step).replace(
+                        /\d/g,
+                        (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)] ?? d,
+                      ) + " / ۵"
+                    : warm.step + " / 5"}
+                </span>{" "}
+                {warm.cue}
+              </div>
+              {warm.model ? (
+                <p lang={selected.language} dir="ltr">
+                  {warm.model}
+                </p>
+              ) : null}
+            </div>
+            <div
+              className="rehearsal-actions"
+              lang={warm.lang}
+              dir={persian ? "rtl" : "ltr"}
+            >
+              {warm.step === 5 ? (
+                promptControls
+              ) : warm.model ? (
+                <button
+                  type="button"
+                  className="prompt-audio"
+                  disabled={audioDisabled}
+                  onClick={() => {
+                    if (warm.model) onSpeak(warm.model);
+                  }}
+                >
+                  {warm.listen}
+                </button>
+              ) : null}
+              {warm.canRepeat ? (
+                <button
+                  className="rehearsal-advance"
+                  type="button"
+                  data-rehearsal-next={warm.step < 5 ? "" : undefined}
+                  data-rehearsal-reset={warm.step === 5 ? "" : undefined}
+                  onClick={() =>
+                    changeStep(warm.step === 5 ? 1 : warm.step + 1)
+                  }
+                >
+                  {warm.step === 5 ? warm.reset : warm.next}
+                </button>
+              ) : null}
+            </div>
+            {warm.step < 5 ? (
+              <details
+                key={selected.id}
+                className="rehearsal-skip"
+                lang={warm.lang}
+                dir={persian ? "rtl" : "ltr"}
+              >
+                <summary>{warm.skip}</summary>
+                <p dir="ltr" lang={selected.language}>
+                  {selected.task}
+                </p>
+                <div className="rehearsal-actions">{promptControls}</div>
+              </details>
+            ) : null}
+          </div>
         </div>
       </div>
       {persian ? (
-        <section className="studio-persian-task-guide" lang="fa" dir="rtl">
-          <h3>این گفت‌وگو را چگونه انجام دهم؟</h3>
+        <details className="studio-persian-task-guide" lang="fa" dir="rtl">
+          <summary>این گفت‌وگو را چگونه انجام دهم؟</summary>
           <ol>
             {persianTaskSteps("de", "produce", "speaking", selected.task).map(
               (step) => (
@@ -152,7 +259,7 @@ export function CoachCard({
               ),
             )}
           </ol>
-        </section>
+        </details>
       ) : null}
     </div>
   );
@@ -161,7 +268,9 @@ export function CoachCard({
 export function RecordCard({
   text,
   recordingState,
+  requestingMicrophone,
   audioUrl,
+  audioMimeType,
   seconds,
   maxSeconds,
   message,
@@ -180,10 +289,22 @@ export function RecordCard({
   consentNeeded,
   onAllowOnline,
   onTranscriptChange,
+  browserSpeechAllowed,
+  onBrowserSpeechAllowedChange,
+  localTranscriptPending,
+  localModelStatus,
+  localModelProgress = null,
+  onTranscribeWithLocalModel,
+  onCancelLocalModel,
+  onConfirmLocalTranscript,
+  onCancelMicrophoneRequest,
+  supportLanguage,
 }: Readonly<{
   text: StudioCopy;
   recordingState: RecordingState;
+  requestingMicrophone: boolean;
   audioUrl: string | null;
+  audioMimeType: string;
   seconds: number;
   maxSeconds: number;
   message: string | null;
@@ -202,9 +323,23 @@ export function RecordCard({
   consentNeeded: boolean;
   onAllowOnline: () => void;
   onTranscriptChange: (value: string) => void;
+  browserSpeechAllowed: boolean;
+  onBrowserSpeechAllowedChange: (allowed: boolean) => void;
+  localTranscriptPending: boolean;
+  localModelStatus:
+    "idle" | "preparing" | "loading" | "transcribing" | "cancelled" | "error";
+  localModelProgress?: number | null;
+  onTranscribeWithLocalModel: () => void;
+  onCancelLocalModel?: () => void;
+  onConfirmLocalTranscript: () => void;
+  onCancelMicrophoneRequest: () => void;
+  supportLanguage?: SupportLanguage;
 }>) {
+  const selectedLanguage = useStudioSupportLanguage();
+  const persian = (supportLanguage ?? selectedLanguage) === "fa";
+  const english = (supportLanguage ?? selectedLanguage) === "en";
   return (
-    <div className="record-card">
+    <div className="record-card" id="studio-recording" tabIndex={-1}>
       <div
         className={`mic ${recordingState === "recording" ? "recording" : ""}`}
         aria-hidden="true"
@@ -213,21 +348,33 @@ export function RecordCard({
       </div>
       <div className="record-main">
         <h3>
-          {recordingState === "recording"
-            ? text.recording
-            : audioUrl
-              ? text.recorded
-              : text.record}
+          {persian
+            ? recordingState === "recording"
+              ? "در حال ضبط پاسخ"
+              : audioUrl
+                ? "پاسخ ضبط شد"
+                : "ضبط پاسخ"
+            : recordingState === "recording"
+              ? text.recording
+              : audioUrl
+                ? text.recorded
+                : text.record}
         </h3>
         <strong>
           {formatTime(seconds)} / {formatTime(maxSeconds)}
         </strong>
         <span className="ready">
-          {recordingState === "paused"
-            ? "Paused"
-            : recordingState === "recording"
-              ? "Listening"
-              : text.ready}
+          {persian
+            ? recordingState === "paused"
+              ? "ضبط موقتاً متوقف است"
+              : recordingState === "recording"
+                ? "ضبط در حال انجام است"
+                : "آماده"
+            : recordingState === "paused"
+              ? "Pausiert"
+              : recordingState === "recording"
+                ? "Aufnahme läuft"
+                : text.ready}
         </span>
         <div
           className={`wave ${recordingState === "recording" ? "live" : ""}`}
@@ -248,42 +395,240 @@ export function RecordCard({
             onClick={onContinueTyping}
             type="button"
           >
-            Durch Tippen fortfahren
+            {persian ? "ادامه با تایپ" : "Durch Tippen fortfahren"}
           </button>
         )}
         {audioUrl && (
-          <audio
-            ref={audioRef}
-            className="audio-player"
-            src={audioUrl}
-            controls
-            aria-label="Recorded answer"
-          />
+          <>
+            <audio
+              ref={audioRef}
+              className="audio-player"
+              src={audioUrl}
+              controls
+              aria-label={
+                persian ? "پخش پاسخ ضبط‌شده" : "Aufgezeichnete Antwort"
+              }
+            />
+            <a
+              href={audioUrl}
+              data-recording-download=""
+              download={recordingDownloadName(audioMimeType)}
+              lang={persian ? "fa" : english ? "en" : "de"}
+              dir={persian ? "rtl" : "ltr"}
+            >
+              {persian
+                ? "دریافت فایل اصلی ضبط برای بازبینی"
+                : english
+                  ? "Download the original recording for review"
+                  : "Originalaufnahme zur Überprüfung herunterladen"}
+            </a>
+            <p
+              lang={persian ? "fa" : english ? "en" : "de"}
+              dir={persian ? "rtl" : "ltr"}
+            >
+              {persian
+                ? "فایل روی دستگاه شما دریافت می‌شود؛ برای بازبینی می‌توانید خودتان آن را با داور به اشتراک بگذارید."
+                : english
+                  ? "The file is saved on your device; you decide whether to share it with a reviewer."
+                  : "Die Datei wird auf deinem Gerät gespeichert; du entscheidest, ob du sie zur Prüfung weitergibst."}
+            </p>
+          </>
         )}
-        <div className="record-controls">
+        {(audioUrl || localTranscriptPending) && (
+          <div
+            className="browser-speech-choice"
+            lang={persian ? "fa" : english ? "en" : "de"}
+            dir={persian ? "rtl" : "ltr"}
+          >
+            {audioUrl && (
+              <>
+                <button
+                  type="button"
+                  disabled={
+                    recordingState !== "idle" ||
+                    ["preparing", "loading", "transcribing"].includes(
+                      localModelStatus,
+                    )
+                  }
+                  onClick={onTranscribeWithLocalModel}
+                >
+                  {persian
+                    ? "رونویسی ضبط با مدل محلی"
+                    : english
+                      ? "Transcribe recording on this device"
+                      : "Aufnahme mit lokalem Modell transkribieren"}
+                </button>
+                <small>
+                  {persian
+                    ? "بار اول حدود ۱۰۶ مگابایت فایل مدل دریافت می‌شود. صوت به سرویس گفتار فرستاده نمی‌شود؛ پس از ذخیرهٔ فایل‌ها، پردازش آفلاین هم ممکن است."
+                    : english
+                      ? "The first use downloads about 106 MB of model files. Audio is not sent to a speech service; after caching, transcription can work offline."
+                      : "Beim ersten Mal werden etwa 106 MB Modelldateien heruntergeladen. Das Audio wird nicht an einen Sprachdienst gesendet; nach dem Speichern ist die Transkription auch offline möglich."}
+                </small>
+                {localModelStatus !== "idle" && (
+                  <small role="status">
+                    {localModelStatus === "error"
+                      ? persian
+                        ? "رونویسی محلی انجام نشد؛ می‌توانی متن را تایپ کنی."
+                        : english
+                          ? "Local transcription failed; you can type the text."
+                          : "Lokale Transkription fehlgeschlagen; du kannst den Text tippen."
+                      : localModelStatus === "cancelled"
+                        ? persian
+                          ? "رونویسی لغو شد؛ ضبط اصلی حفظ شد."
+                          : english
+                            ? "Transcription cancelled; the recording is kept."
+                            : "Transkription abgebrochen; die Aufnahme bleibt erhalten."
+                        : localModelStatus === "loading"
+                          ? persian
+                            ? "فایل‌های مدل در حال دریافت یا خواندن‌اند…"
+                            : english
+                              ? "Loading model files…"
+                              : "Modelldateien werden geladen…"
+                          : localModelStatus === "transcribing"
+                            ? persian
+                              ? "مدل در حال رونویسی ضبط است…"
+                              : english
+                                ? "Transcribing the recording…"
+                                : "Die Aufnahme wird transkribiert…"
+                            : persian
+                              ? "ضبط برای رونویسی آماده می‌شود…"
+                              : english
+                                ? "Preparing the recording…"
+                                : "Aufnahme wird vorbereitet…"}
+                  </small>
+                )}
+                {localModelStatus === "loading" &&
+                  localModelProgress !== null && (
+                    <label>
+                      {persian
+                        ? "پیشرفت فایل‌های مدل"
+                        : english
+                          ? "Model-file progress"
+                          : "Fortschritt der Modelldateien"}
+                      : {localModelProgress}%
+                      <progress max={100} value={localModelProgress} />
+                    </label>
+                  )}
+                {onCancelLocalModel &&
+                  ["preparing", "loading", "transcribing"].includes(
+                    localModelStatus,
+                  ) && (
+                    <button type="button" onClick={onCancelLocalModel}>
+                      {persian
+                        ? "لغو رونویسی"
+                        : english
+                          ? "Cancel transcription"
+                          : "Transkription abbrechen"}
+                    </button>
+                  )}
+              </>
+            )}
+            {localTranscriptPending && (
+              <button
+                type="button"
+                disabled={recordingState !== "idle"}
+                onClick={onConfirmLocalTranscript}
+              >
+                {persian
+                  ? "متن را بررسی و تأیید کردم"
+                  : english
+                    ? "I checked and confirm the transcript"
+                    : "Transkript geprüft und bestätigt"}
+              </button>
+            )}
+          </div>
+        )}
+        <label
+          className="browser-speech-choice"
+          lang={persian ? "fa" : english ? "en" : "de"}
+          dir={persian ? "rtl" : "ltr"}
+        >
+          <input
+            type="checkbox"
+            data-browser-speech-consent=""
+            checked={browserSpeechAllowed}
+            onChange={(event) =>
+              onBrowserSpeechAllowedChange(event.target.checked)
+            }
+          />
+          <span>
+            <b>
+              {persian
+                ? "تبدیل گفتار به متن با مرورگر"
+                : english
+                  ? "Enable browser speech transcription"
+                  : "Browser-Transkription aktivieren"}
+            </b>
+            <small>
+              {persian
+                ? "مرورگر ممکن است صدای شما را برای تبدیل به متن به سرویس سازندهٔ مرورگر بفرستد. ضبط و تایپ بدون این گزینه هم کار می‌کند. این انتخاب فقط در این صفحه می‌ماند؛ ویرایش دستی متن، تبدیل گفتار را متوقف می‌کند."
+                : english
+                  ? "Your browser may send audio to its speech service. Recording and typing also work without this option. The choice lasts only on this page; editing the transcript stops recognition."
+                  : "Der Browser kann Audio an seinen Spracherkennungsdienst senden. Aufnahme und Tippen funktionieren auch ohne diese Option. Die Auswahl gilt nur auf dieser Seite; manuelles Bearbeiten stoppt die Erkennung."}
+            </small>
+          </span>
+        </label>
+        <div
+          className="record-controls"
+          lang={persian ? "fa" : undefined}
+          dir={persian ? "rtl" : undefined}
+        >
           <button onClick={onReplay} disabled={!audioUrl}>
-            ♧ Replay
+            ♧ {persian ? "پخش ضبط" : "Abspielen"}
           </button>
-          <button onClick={onRecord} disabled={recordingState !== "idle"}>
-            <em /> Record
+          <button
+            onClick={onRecord}
+            disabled={requestingMicrophone || recordingState !== "idle"}
+          >
+            <em /> {persian ? "شروع ضبط" : "Aufnehmen"}
           </button>
+          {requestingMicrophone && (
+            <button
+              type="button"
+              data-cancel-microphone-request=""
+              onClick={onCancelMicrophoneRequest}
+            >
+              {persian
+                ? "لغو درخواست میکروفون"
+                : english
+                  ? "Cancel microphone request"
+                  : "Mikrofonanfrage abbrechen"}
+            </button>
+          )}
           <button
             onClick={onPauseOrResume}
             disabled={recordingState === "idle"}
           >
-            Ⅱ {recordingState === "paused" ? "Resume" : "Pause"}
+            Ⅱ{" "}
+            {persian
+              ? recordingState === "paused"
+                ? "ادامهٔ ضبط"
+                : "مکث"
+              : recordingState === "paused"
+                ? "Fortsetzen"
+                : "Pause"}
           </button>
           <button onClick={onStop} disabled={recordingState === "idle"}>
-            ■ Stop
+            ■ {persian ? "توقف ضبط" : "Stoppen"}
           </button>
           <button
             className="primary"
             disabled={
-              evaluating || (!transcript.trim() && !interimTranscript.trim())
+              evaluating ||
+              localTranscriptPending ||
+              (!transcript.trim() && !interimTranscript.trim())
             }
             onClick={onEvaluate}
           >
-            ✣ {evaluating ? text.evaluating : text.evaluate}
+            ✣{" "}
+            {persian
+              ? evaluating
+                ? "در حال بررسی متن"
+                : "بررسی دستور متن"
+              : evaluating
+                ? text.evaluating
+                : text.evaluate}
           </button>
         </div>
         {consentNeeded && (
@@ -292,7 +637,7 @@ export function RecordCard({
             onClick={onAllowOnline}
             type="button"
           >
-            {text.allowOnline}
+            {persian ? "اجازه و بررسی آنلاین متن" : text.allowOnline}
           </button>
         )}
       </div>
@@ -300,11 +645,20 @@ export function RecordCard({
         ▂▄▆█
       </div>
       <label className="transcript">
-        <b>{text.transcript}</b>
+        <b lang={persian ? "fa" : undefined}>
+          {persian ? "متن گفتار" : text.transcript}
+        </b>
         <textarea
           ref={transcriptRef}
+          data-no-context-help=""
           value={`${transcript}${interimTranscript ? ` ${interimTranscript}` : ""}`}
-          placeholder={text.transcriptPlaceholder}
+          placeholder={
+            persian
+              ? "پس از ضبط، متن پیشنهادی اینجا می‌آید؛ می‌توانی آن را ویرایش یا تایپ کنی."
+              : text.transcriptPlaceholder
+          }
+          lang="de"
+          dir="ltr"
           onChange={(event) => onTranscriptChange(event.target.value)}
         />
       </label>

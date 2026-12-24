@@ -1,8 +1,11 @@
 {
-  "publishedAt": "2026-11-06",
-  "version": "20.9.13",
-  "webRelease": "2026.11.06.6",
+  "publishedAt": "2026-12-24T09:49:18.934Z",
+  "version": "20.9.63",
+  "webRelease": "2026.12.24.2",
   "changes": [
-    "Native-language staff interface. Owner-chosen email/password accounts with private persistent storage, owner-only in-app and local account management, and no learner notebook counters."
+    "Weitere Alltagsfehler prüfen, zum Beispiel er antwortet mich oder Angst für Hunde.",
+    "Mehr Alltagsfehler prüfen, zum Beispiel gefällt mich oder älter wie du.",
+    "Die Verbform bei Fachbegriffen wie Sprachmodell und Parser prüfen.",
+    "Beziehungen zwischen Subjekt, Verb und Objekt im Satz prüfen."
   ]
 }

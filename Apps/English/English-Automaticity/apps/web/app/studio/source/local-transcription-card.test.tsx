@@ -31,6 +31,7 @@ function recordCard(
       onContinueTyping={() => {}}
       onReplay={() => {}}
       onRecord={() => {}}
+      onCancelMicrophoneRequest={() => {}}
       onPauseOrResume={() => {}}
       onStop={() => {}}
       onEvaluate={() => {}}
@@ -77,4 +78,8 @@ test("a completed suggestion is announced for screen readers", () => {
   const html = recordCard(true, "Hollow. Hollow.", "");
   expect(html).toContain("Transcript suggestion ready. Review and confirm.");
   expect(html).toContain('aria-live="polite"');
+});
+test("focusing the transcript does not open overlapping contextual help", () => {
+  const html = recordCard(false, "", "");
+  expect(html).toMatch(/<textarea[^>]*data-no-context-help/);
 });

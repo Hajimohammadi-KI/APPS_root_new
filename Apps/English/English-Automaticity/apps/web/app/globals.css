@@ -25,18 +25,18 @@
 @import "./styles/99-visual-refresh-overrides.css";
 @import "./styles/100-interaction-direction.css";
 @import "./styles/101-design-contract.css";
-@import "./styles/pages/learning-home.css";
 
 @import "./styles/pages/learning-chrome.css";
 
 @import "./styles/102-calm-theme.css";
 @import "./styles/103-worksheet.css";
+@import "./styles/pages/learning-home.css";
 
 @theme {
   /* Worksheet palette (R74): the one source for colour utilities such as bg-worksheet-cyan. */
   --color-worksheet-paper: #ffffff;
   --color-worksheet-ink: #08364a;
-  --color-worksheet-teal: #007f83;
+  --color-worksheet-teal: #00686b;
   --color-worksheet-teal-hover: #00676b;
   --color-worksheet-cyan: #eaf6f7;
   --color-worksheet-yellow: #fff5d7;

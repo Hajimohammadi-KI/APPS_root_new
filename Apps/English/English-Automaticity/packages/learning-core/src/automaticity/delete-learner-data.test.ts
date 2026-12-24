@@ -5,6 +5,7 @@ import {
   keysRemovedByRestore,
 } from "./backup";
 import { ownsStorageKey, type LocalStore } from "./storage";
+import { collectProgress } from "../progress-state";
 
 const memoryStorage = (
   entries: [string, string][],
@@ -112,3 +113,51 @@ test("restoring a backup made before deutschflow keys were included keeps them",
     ]),
   ).toEqual(["deutschflow:grammar-error-patterns:v1", "deutsch-old-setting"]);
 });
+
+test("an older backup keeps round selections even when it contains other newer key kinds", () => {
+  const round = "automaticity:v3:de:followup-rounds:intro";
+  const olderBackup = ["deutschflow-case-automaticity-v1"];
+  expect(keysRemovedByRestore([round], olderBackup)).toEqual([]);
+  expect(
+    keysRemovedByRestore(
+      [round],
+      [...olderBackup, "automaticity:v3:de:followup-rounds:travel"],
+    ),
+  ).toEqual([round]);
+});
+
+test("erasure removes orphaned speech annotations for this language only, never exporting them", async () => {
+  const storage = memoryStorage([
+    ["coach-transfer:v1:en:old", "{}"],
+    ["coach-transfer:v1:de:stay", "{}"],
+  ]);
+  const { factory } = fakeIndexedDB();
+  expect(ownsStorageKey("coach-transfer:v1:en:old", "en")).toBeFalse();
+  await deleteCompleteLearnerData({ storage, indexedDB: factory }, "en");
+  expect(storage.keys()).toEqual(["coach-transfer:v1:de:stay"]);
+});
+
+// A check on one browser says nothing about another installation.
+for (const language of ["en", "de"] as const) {
+  test(
+    language +
+      " device checks are local, excluded from backup and sync, and erased with learner data",
+    async () => {
+      const own = "device-check:v1:" + language + ":launch";
+      const other =
+        "device-check:v1:" + (language === "en" ? "de" : "en") + ":launch";
+      const storage = memoryStorage([
+        [own, "true"],
+        [other, "true"],
+      ]);
+      expect(ownsStorageKey(own, language)).toBeFalse();
+      expect(collectProgress(storage, language).has(own)).toBeFalse();
+      const { factory } = fakeIndexedDB();
+      await deleteCompleteLearnerData(
+        { storage, indexedDB: factory },
+        language,
+      );
+      expect(storage.keys()).toEqual([other]);
+    },
+  );
+}

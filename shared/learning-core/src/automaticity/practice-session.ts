@@ -5,6 +5,8 @@ export interface PracticeSession {
   taskId: string;
   taskVersion: string;
   draft: string;
+  /** Optional planning note, kept outside the submitted answer and assessment. */
+  meaningFa?: string;
   startedAt: string;
   hintCount: number;
   solutionRevealed: boolean;
@@ -19,6 +21,7 @@ type SessionState = Pick<PracticeSession, "draft" | "submittedId" | "audioId"> &
   Partial<
     Pick<
       PracticeSession,
+      | "meaningFa"
       | "hintCount"
       | "solutionRevealed"
       | "exampleSeen"
@@ -32,6 +35,7 @@ export function hasUnfinishedPractice(session: SessionState): boolean {
     !session.submittedId &&
     !!(
       session.draft.trim() ||
+      session.meaningFa?.trim() ||
       session.audioId ||
       (session.hintCount ?? 0) > 0 ||
       session.solutionRevealed ||
@@ -39,6 +43,45 @@ export function hasUnfinishedPractice(session: SessionState): boolean {
       session.selfReportedAssistance
     )
   );
+}
+
+/** Describe only the evidence actually restored; timing remains unavailable. */
+export function practiceResumeNotice(
+  session: SessionState,
+  language: "fa" | "en" | "de",
+): string {
+  const kind = session.draft.trim()
+    ? "draft"
+    : hasUnfinishedPractice(session)
+      ? "attempt"
+      : "empty";
+  const messages = {
+    fa: {
+      draft:
+        "پیش‌نویس پاسخ بازگردانده شد. زمان‌سنجی این تلاش قطع‌شده در دسترس نیست.",
+      attempt:
+        "اطلاعات تلاش قبلی بازگردانده شد. زمان‌سنجی این تلاش قطع‌شده در دسترس نیست.",
+      empty:
+        "این سؤال قبلاً باز شده بود؛ پاسخ نوشتاری برای بازیابی وجود نداشت. زمان‌سنجی این تلاش در دسترس نیست.",
+    },
+    en: {
+      draft:
+        "Your draft was restored. Timing is unavailable for this interrupted attempt.",
+      attempt:
+        "The previous attempt information was restored. Timing is unavailable for this interrupted attempt.",
+      empty:
+        "You opened this question before. No written draft was restored; timing is unavailable for this attempt.",
+    },
+    de: {
+      draft:
+        "Dein Entwurf wurde wiederhergestellt. Für diesen unterbrochenen Versuch ist keine Zeitmessung verfügbar.",
+      attempt:
+        "Die Angaben zum vorherigen Versuch wurden wiederhergestellt. Für diesen unterbrochenen Versuch ist keine Zeitmessung verfügbar.",
+      empty:
+        "Diese Frage war bereits geöffnet. Es wurde kein schriftlicher Entwurf wiederhergestellt; eine Zeitmessung ist nicht verfügbar.",
+    },
+  } as const;
+  return messages[language][kind];
 }
 
 export function shouldResumeSavedPractice(
@@ -68,6 +111,7 @@ export function parseSavedPracticeSession(
     typeof parsed.taskVersion !== "string" ||
     !parsed.taskVersion ||
     typeof parsed.draft !== "string" ||
+    ("meaningFa" in parsed && typeof parsed.meaningFa !== "string") ||
     typeof parsed.startedAt !== "string" ||
     !Number.isFinite(Date.parse(parsed.startedAt)) ||
     !Number.isSafeInteger(parsed.hintCount) ||

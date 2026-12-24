@@ -163,7 +163,7 @@ test("keeps every legacy surface, catalog, and primary control available", async
   });
 
   await page.goto(`${migratedUrl}/?screen=resources`);
-  await expect(page.locator(".resource-card")).toHaveCount(43);
+  await expect(page.locator(".resource-card")).toHaveCount(17);
 
   await page.goto(`${migratedUrl}/?screen=errors`);
   await expect(

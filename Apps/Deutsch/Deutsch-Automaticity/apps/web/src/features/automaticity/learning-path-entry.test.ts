@@ -99,9 +99,15 @@ describe("German primary learning-path entry points", () => {
       "../../components/learning-home.tsx",
       "LearningHome",
       {
+        useEffect: () => {},
+        useState: () => ["fa", () => {}],
         ArrowRight: "ArrowRight",
         BookOpen: "BookOpen",
         CalendarDays: "CalendarDays",
+        LearningSupport: "LearningSupport",
+        DeviceGuide: "DeviceGuide",
+        ProgressSync: "ProgressSync",
+        QuickPlacement: "QuickPlacement",
         Check: "Check",
         ChevronRight: "ChevronRight",
         Headphones: "Headphones",
@@ -123,6 +129,19 @@ describe("German primary learning-path entry points", () => {
         .href,
     ).toBe(selection.href);
     expect(JSON.stringify(tree)).toContain(selection.unit.title);
+    expect(
+      nodes(tree).find((node) => node.type === "DeviceGuide")?.props.language,
+    ).toBe("de");
+    expect(
+      nodes(tree).find((node) => node.type === "LearningSupport")?.props
+        .language,
+    ).toBe("de");
+    const action = nodes(tree).find(
+      (node) => node.props.className === "lh-primary",
+    );
+    expect(action?.props.dir).toBe("rtl");
+    expect(action?.props.lang).toBe("fa");
+    expect(action?.children).toContain("ادامهٔ تمرین");
   });
 
   test.each([false, true])(

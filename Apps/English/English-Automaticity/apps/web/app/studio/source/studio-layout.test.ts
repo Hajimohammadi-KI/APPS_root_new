@@ -33,7 +33,7 @@ function elementsIn(node: ts.Node): Element[] {
   return elements;
 }
 
-test("a visible update notice stays inside the main column of the two-column Studio grid", () => {
+test("Studio uses the shared navigation and keeps its update notice in the main column", () => {
   const elements = elementsIn(source);
   const page = elements.find(
     (element) =>
@@ -53,8 +53,11 @@ test("a visible update notice stays inside the main column of the two-column Stu
   // The notice normally renders nothing, so initial SSR alone misses the
   // waiting-update case. Inspect the JSX hierarchy with the notice present.
   const gridChildren = page.children.filter(isElement);
-  expect(gridChildren.map(tagName)).toEqual(["aside", "main"]);
-  const main = gridChildren[1];
+  expect(gridChildren.map(tagName)).toEqual(["main"]);
+  expect(
+    elements.filter((element) => tagName(element) === "LearningNavigation"),
+  ).toHaveLength(0);
+  const main = gridChildren[0];
   if (!main || !ts.isJsxElement(main))
     throw new Error("Studio main is missing");
 
@@ -62,11 +65,22 @@ test("a visible update notice stays inside the main column of the two-column Stu
     (element) => tagName(element) === "AppUpdateNotice",
   );
   expect(notices).toHaveLength(1);
-  expect(notices[0]?.parent).toBe(main);
+  const notice = notices[0];
+  if (!notice) throw new Error("Studio update notice is missing");
+  expect(elementsIn(main)).toContain(notice);
   const mainChildren = main.children.filter(isElement);
   const headerIndex = mainChildren.findIndex(
     (element) => tagName(element) === "header",
   );
   expect(headerIndex).toBeGreaterThanOrEqual(0);
-  expect(mainChildren[headerIndex + 1]).toBe(notices[0]);
+  const panel = notice.parent;
+  if (!panel || !ts.isJsxElement(panel))
+    throw new Error("Studio panel is missing");
+  const panelChildren = panel.children.filter(isElement).map(tagName);
+  expect(panelChildren.indexOf("CoachCard")).toBeLessThan(
+    panelChildren.indexOf("AppUpdateNotice"),
+  );
+  expect(panelChildren.indexOf("AppUpdateNotice")).toBeLessThan(
+    panelChildren.indexOf("RecordCard"),
+  );
 });

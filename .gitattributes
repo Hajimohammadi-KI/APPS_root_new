@@ -53,6 +53,7 @@ releases/CrossRepositoryCodeIntelligence-*-Version2-final.zip -filter -diff -mer
 research/assessment-benchmark/*.ts text eol=lf
 research/assessment-benchmark/runs/**/*.snapshot -text
 
+Apps/**/apps/web/public/improvements.html text eol=lf
 # Generated roadmaps are checked byte-for-byte before either language app builds.
 # Keep a Windows checkout identical to the generator and Linux deployment.
 docs/language-apps-roadmap.html text eol=lf
@@ -69,5 +70,11 @@ Apps/**/packages/learning-core/src/vendor/hama-js/engine.js -text
 # The English offline transcription model must deploy as real pinned bytes.
 # Global *.onnx LFS rules would publish a small pointer when LFS is unavailable.
 Apps/English/English-Automaticity/apps/web/public/local-transcription/** -filter -diff -merge -text
+Apps/Deutsch/Deutsch-Automaticity/apps/web/public/local-transcription/** -filter -diff -merge -text
 # The public ASR regression fixture must remain readable without an LFS fetch.
 scripts/fixtures/openslr101-011860256.wav -filter -diff -merge -text
+
+# Licensed short human references must deploy as real audio without LFS access.
+shared/learning-core/browser/human-speech/** -filter -diff -merge -text
+Apps/**/packages/learning-core/browser/human-speech/** -filter -diff -merge -text
+Apps/**/apps/web/public/learning-core/human-speech/** -filter -diff -merge -text

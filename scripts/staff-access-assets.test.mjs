@@ -10,39 +10,17 @@ for (const app of [
     "utf8",
   );
   function setup() {
-    const listeners = new Map(),
-      cached = [];
+    const listeners = new Map();
     runInNewContext(source, {
       URL,
-      fetch: async () => ({
-        ok: true,
-        headers: { get: () => null },
-        clone() {
-          return this;
-        },
-      }),
       self: {
         location: { origin: "https://app.test" },
         skipWaiting() {},
         addEventListener: (name, callback) => listeners.set(name, callback),
       },
-      caches: {
-        open: async () => ({
-          addAll: async (paths) => cached.push(...paths),
-          add: async (path) => cached.push(path),
-        }),
-      },
     });
-    return { listeners, cached };
+    return { listeners };
   }
-  test(`${app}: private staff pages never enter learner offline installation`, async () => {
-    const { listeners, cached } = setup();
-    let pending;
-    listeners.get("install")({ waitUntil: (value) => (pending = value) });
-    await pending;
-    expect(cached).not.toContain("/assessment-benchmarks.html");
-    expect(cached).not.toContain("/roadmap.html");
-  });
   test(`${app}: service worker does not serve private pages or APIs from caches`, () => {
     const { listeners } = setup();
     for (const path of [

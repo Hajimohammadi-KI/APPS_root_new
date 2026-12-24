@@ -164,6 +164,37 @@ for (const language of ["en", "de"] as const)
         "B1",
       );
     });
+    test("W04 optional writing stays accessible without replacing the checked path or a later choice", () => {
+      const store = new Store();
+      const lesson = curriculum(language);
+      const unit = lesson.units[0]!;
+      const checked = unit.tasks[0]!;
+      const optional = {
+        ...checked,
+        id: checked.id + ".extra",
+        answerPolicy: "open" as const,
+        acceptedAnswers: [],
+      };
+      unit.tasks.unshift(optional);
+      const raw = draft(store, lesson);
+      const next = resolveLearningPath(lesson, store, at);
+      expect(next?.task.id).toBe(checked.id);
+      expect(next?.optionalDraftHref).toBe(
+        "/practice?task=" + optional.id + "&level=A1",
+      );
+      expect(store.getItem(sessionKey(language))).toBe(raw);
+      saveLearningPathChoice(store, language, { level: "B1" }, at);
+      const chosen = resolveLearningPath(lesson, store, at);
+      expect(chosen?.level).toBe("B1");
+      expect(chosen?.optionalDraftHref).toBeUndefined();
+      expect(store.getItem(sessionKey(language))).toBe(raw);
+      const completed = new Store();
+      draft(completed, lesson, 0, "submitted");
+      expect(
+        resolveLearningPath(lesson, completed, at)?.optionalDraftHref,
+      ).toBeUndefined();
+    });
+
     test("unfinished checked draft resumes before an older saved choice", () => {
       const store = new Store();
       draft(store, pack);

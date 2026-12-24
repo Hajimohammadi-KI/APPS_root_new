@@ -1,3 +1,8 @@
+#practice-history,
+#practice-history > summary {
+  scroll-margin-block-start: 6rem;
+}
+
 :root {
   color-scheme: light;
   font-family:
@@ -633,6 +638,12 @@ a {
   margin: 0 0 0.5rem;
   font-size: 1rem;
 }
+.practice-task-brief {
+  margin: 0.4rem 0 0.8rem;
+  color: #17464a;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
 .practice-prompt-heading {
   margin: 1.25rem 0 0;
   font-size: 1rem;
@@ -836,4 +847,39 @@ details {
 .practice-notebook button {
   justify-self: start;
   max-width: 100%;
+}
+
+.recording-review {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: 0.8rem 1rem;
+  background: var(--surface, #fff);
+  color: inherit;
+  border: 1px solid currentColor;
+  border-radius: 0.75rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.recording-review summary {
+  font-size: 1em;
+  font-weight: 650;
+  min-height: 44px;
+  line-height: 1.8;
+  padding-block: 0.35rem;
+}
+.recording-review p {
+  margin-block: 0.65rem;
+  line-height: 1.75;
+}
+.recording-review button {
+  max-width: 100%;
+  min-height: 44px;
+  margin-block: 0.3rem;
+  margin-inline-end: 0.4rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.recording-review .review-sounds {
+  text-align: left;
+  unicode-bidi: isolate;
 }

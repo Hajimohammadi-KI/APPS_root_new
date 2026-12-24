@@ -3,7 +3,8 @@ import {
   describeRecording,
   type WaveformDescription,
 } from "@automaticity/learning-core/speech";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { requestMicrophone } from "@automaticity/learning-core/automaticity";
 import {
   appendEvidenceInvalidationToStorage,
   appendLearningEvidenceBundleToStorage,
@@ -15,6 +16,10 @@ import {
   type StudioLanguage,
 } from "./conversation-data";
 import { saveConversationSession } from "./conversation-storage";
+import {
+  readConversationDraft,
+  saveConversationDraft,
+} from "./conversation-draft";
 import {
   mayApplyTranscriptionDraft,
   prepareLocalTranscriptionSamples,
@@ -93,6 +98,7 @@ export function useStudioRecorder({
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const microphoneRequestRef = useRef<AbortController | null>(null);
   const audioBlobRef = useRef<Blob | null>(null);
   const transcriptRef = useRef<HTMLTextAreaElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -106,6 +112,7 @@ export function useStudioRecorder({
   const transcriptionRequestRef = useRef(0);
   const transcriptionWorkerRef = useRef<Worker | null>(null);
   const transcriptionTimerRef = useRef<number | null>(null);
+  const draftScopeRef = useRef({ language, topicId: selected.id });
 
   const wordCount = countWords(transcript);
   const wordsPerMinute =
@@ -125,8 +132,30 @@ export function useStudioRecorder({
     if (recorder && recorder.state !== "inactive") recorder.stop();
   }, [maxSeconds, recordingState, seconds]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const onPageHide = () => {
+      const pending = microphoneRequestRef.current;
+      if (pending) {
+        microphoneRequestRef.current = null;
+        pending.abort();
+        startBusyRef.current = false;
+        setStarting(false);
+      }
+      const recorder = recorderRef.current;
+      try {
+        if (recorder && recorder.state !== "inactive") recorder.stop();
+      } catch {
+        // The recorder may already have stopped.
+      }
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      setRecordingState("idle");
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      microphoneRequestRef.current?.abort();
+      microphoneRequestRef.current = null;
       captureGenerationRef.current += 1;
       transcriptionRequestRef.current += 1;
       transcriptionWorkerRef.current?.terminate();
@@ -134,11 +163,10 @@ export function useStudioRecorder({
         window.clearTimeout(transcriptionTimerRef.current);
       streamRef.current?.getTracks().forEach((track) => track.stop());
       window.speechSynthesis?.cancel();
-    },
-    [],
-  );
+    };
+  }, []);
 
-  function cancelLocalTranscription() {
+  const cancelLocalTranscription = useCallback(() => {
     transcriptionRequestRef.current += 1;
     transcriptionWorkerRef.current?.terminate();
     transcriptionWorkerRef.current = null;
@@ -147,7 +175,7 @@ export function useStudioRecorder({
       transcriptionTimerRef.current = null;
     }
     setTranscriptionStatus("idle");
-  }
+  }, []);
 
   async function transcribeRecording(blob: Blob, generation: number) {
     if (language !== "en" || !blob.size) return;
@@ -289,42 +317,89 @@ export function useStudioRecorder({
     [audioUrl],
   );
 
-  function resetSession(clearBaseline = true) {
-    captureGenerationRef.current += 1;
-    cancelLocalTranscription();
+  const resetSession = useCallback(
+    (clearBaseline = true) => {
+      captureGenerationRef.current += 1;
+      microphoneRequestRef.current?.abort();
+      microphoneRequestRef.current = null;
+      cancelLocalTranscription();
+      manualRevisionRef.current += 1;
+      confirmedTranscriptRef.current = "";
+      setDraftTranscript("");
+      setDraftPending(false);
+      setTranscriptReviewRequired(false);
+      evaluationRequestRef.current += 1;
+      setEvaluating(false);
+      startBusyRef.current = false;
+      setStarting(false);
+      setRecordingVersion((current) => current + 1);
+      const recorder = recorderRef.current;
+      if (recorder && recorder.state !== "inactive") recorder.stop();
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      setRecordingState("idle");
+      setWaveform(null);
+      setTranscript("");
+      setInterimTranscript("");
+      setEvaluation(null);
+      setConsentNeeded(false);
+      if (clearBaseline) setBaseline(null);
+      setSavedId(null);
+      setSeconds(0);
+      setMessage(null);
+      audioBlobRef.current = null;
+      setAudioBlob(null);
+      attemptIdRef.current = null;
+      savedEvidenceIdRef.current = null;
+      setHasAudioBlob(false);
+      setAudioUrl(null);
+      window.speechSynthesis?.cancel();
+    },
+    [cancelLocalTranscription],
+  );
+
+  // هر موضوع پیش‌نویس جدا دارد؛ بازیابی متن، ضبط یا تأیید صوت قبلی را زنده نمی‌کند.
+  useEffect(() => {
+    resetSession();
+    draftScopeRef.current = { language, topicId: selected.id };
+    let draft = null;
+    try {
+      draft = readConversationDraft(language, selected.id, window.localStorage);
+    } catch {
+      /* storage can be blocked */
+    }
+    if (!draft) return;
     manualRevisionRef.current += 1;
-    confirmedTranscriptRef.current = "";
-    setDraftTranscript("");
-    setDraftPending(false);
-    setTranscriptReviewRequired(false);
-    evaluationRequestRef.current += 1;
-    setEvaluating(false);
-    startBusyRef.current = false;
-    setStarting(false);
-    setRecordingVersion((current) => current + 1);
-    const recorder = recorderRef.current;
-    if (recorder && recorder.state !== "inactive") recorder.stop();
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    setRecordingState("idle");
-    setWaveform(null);
-    setTranscript("");
-    setInterimTranscript("");
-    setEvaluation(null);
-    setConsentNeeded(false);
-    if (clearBaseline) setBaseline(null);
-    setSavedId(null);
-    setSeconds(0);
-    setMessage(null);
-    audioBlobRef.current = null;
-    setAudioBlob(null);
-    attemptIdRef.current = null;
-    savedEvidenceIdRef.current = null;
-    setHasAudioBlob(false);
-    setAudioUrl(null);
-    window.speechSynthesis?.cancel();
+    if (draft.reviewRequired) {
+      setDraftTranscript(draft.transcript);
+      setDraftPending(true);
+    } else {
+      confirmedTranscriptRef.current = draft.transcript;
+      setTranscript(draft.transcript);
+    }
+  }, [language, selected.id, resetSession]);
+
+  function persistTranscriptDraft(value: string, reviewRequired = false) {
+    const scope = draftScopeRef.current;
+    let saved = false;
+    try {
+      saved = saveConversationDraft(
+        scope.language,
+        scope.topicId,
+        value,
+        reviewRequired,
+        window.localStorage,
+      );
+    } catch {
+      /* storage can be blocked */
+    }
+    if (!saved)
+      setMessage(
+        "Your draft could not be saved on this device. Keep this tab open and copy your text before leaving.",
+      );
   }
 
   function editTranscript(value: string) {
+    persistTranscriptDraft(value, draftPending);
     manualRevisionRef.current += 1;
     if (!draftPending) cancelLocalTranscription();
     evaluationRequestRef.current += 1;
@@ -350,6 +425,7 @@ export function useStudioRecorder({
     if (!draftPending || !draftTranscript.trim()) return;
     manualRevisionRef.current += 1;
     confirmedTranscriptRef.current = draftTranscript.trim();
+    persistTranscriptDraft(draftTranscript.trim());
     setTranscript(draftTranscript.trim());
     setDraftTranscript("");
     setDraftPending(false);
@@ -362,6 +438,7 @@ export function useStudioRecorder({
   function clearTranscriptForRecording() {
     if (!audioBlobRef.current || !confirmedTranscriptRef.current.trim()) return;
     manualRevisionRef.current += 1;
+    persistTranscriptDraft("");
     cancelLocalTranscription();
     confirmedTranscriptRef.current = "";
     setTranscript("");
@@ -387,21 +464,8 @@ export function useStudioRecorder({
     if (startBusyRef.current || recordingState !== "idle") return;
     startBusyRef.current = true;
     setStarting(true);
-    const generation = ++captureGenerationRef.current;
-    cancelLocalTranscription();
-    setDraftTranscript("");
-    setDraftPending(false);
-    setTranscriptReviewRequired(Boolean(confirmedTranscriptRef.current.trim()));
-    evaluationRequestRef.current += 1;
-    setEvaluating(false);
-    setRecordingVersion((current) => current + 1);
-    audioBlobRef.current = null;
-    setAudioBlob(null);
-    setHasAudioBlob(false);
-    setAudioUrl(null);
-    setWaveform(null);
+    let generation = captureGenerationRef.current;
     setMessage(null);
-    setConsentNeeded(false);
     setVoiceRecoveryAvailable(false);
     if (
       !navigator.mediaDevices?.getUserMedia ||
@@ -417,36 +481,36 @@ export function useStudioRecorder({
       setStarting(false);
       return;
     }
+    const pending = new AbortController();
+    microphoneRequestRef.current = pending;
+    let pendingRecorder: MediaRecorder | null = null;
     try {
       streamRef.current?.getTracks().forEach((track) => track.stop());
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-        },
-      });
-      if (generation !== captureGenerationRef.current) {
+      const stream = await requestMicrophone(
+        () =>
+          navigator.mediaDevices.getUserMedia({
+            audio: {
+              channelCount: 1,
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false,
+            },
+          }),
+        { signal: pending.signal },
+      );
+      if (
+        generation !== captureGenerationRef.current ||
+        microphoneRequestRef.current !== pending ||
+        pending.signal.aborted
+      ) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
-      const nextAttemptId = crypto.randomUUID();
-      if (savedEvidenceIdRef.current) {
-        appendEvidenceInvalidationToStorage(window.localStorage, {
-          evidenceId: savedEvidenceIdRef.current,
-          occurredAt: new Date().toISOString(),
-          supersedingResponseId: `${nextAttemptId}:response`,
-        });
-      }
-      attemptIdRef.current = nextAttemptId;
-      savedEvidenceIdRef.current = null;
       streamRef.current = stream;
-      const chunks: Blob[] = [];
-      audioBlobRef.current = null;
-      setHasAudioBlob(false);
       const recorder = new MediaRecorder(stream);
-      recorderRef.current = recorder;
+      pendingRecorder = recorder;
+      const nextAttemptId = crypto.randomUUID();
+      const chunks: Blob[] = [];
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) chunks.push(event.data);
       };
@@ -467,12 +531,37 @@ export function useStudioRecorder({
           });
         setHasAudioBlob(blob.size > 0);
         setAudioUrl(blob.size > 0 ? URL.createObjectURL(blob) : null);
-        stream.getTracks().forEach((track) => track.stop());
         setRecordingState("idle");
         onRecorded();
         if (blob.size > 0) void transcribeRecording(blob, generation);
       };
 
+      recorder.start(250);
+      if (savedEvidenceIdRef.current) {
+        appendEvidenceInvalidationToStorage(window.localStorage, {
+          evidenceId: savedEvidenceIdRef.current,
+          occurredAt: new Date().toISOString(),
+          supersedingResponseId: `${nextAttemptId}:response`,
+        });
+      }
+      generation = ++captureGenerationRef.current;
+      cancelLocalTranscription();
+      setDraftTranscript("");
+      setDraftPending(false);
+      setTranscriptReviewRequired(
+        Boolean(confirmedTranscriptRef.current.trim()),
+      );
+      evaluationRequestRef.current += 1;
+      setEvaluating(false);
+      setRecordingVersion((current) => current + 1);
+      setAudioBlob(null);
+      setWaveform(null);
+      setConsentNeeded(false);
+      attemptIdRef.current = nextAttemptId;
+      savedEvidenceIdRef.current = null;
+      audioBlobRef.current = null;
+      setHasAudioBlob(false);
+      recorderRef.current = recorder;
       setInterimTranscript("");
       setEvaluation(null);
       if (!keepBaseline) setBaseline(null);
@@ -483,31 +572,57 @@ export function useStudioRecorder({
       setMessage(
         "Recording stays on this device. After you stop, the local model will suggest editable text.",
       );
-      recorder.start(250);
       setRecordingState("recording");
       onRecordingStarted();
     } catch (error) {
-      if (generation !== captureGenerationRef.current) return;
+      if (
+        generation !== captureGenerationRef.current ||
+        microphoneRequestRef.current !== pending
+      )
+        return;
+      if (pendingRecorder) {
+        pendingRecorder.ondataavailable = null;
+        pendingRecorder.onstop = null;
+        try {
+          if (pendingRecorder.state !== "inactive") pendingRecorder.stop();
+        } catch {
+          // The recorder may already have stopped.
+        }
+      }
       streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
       const blocked =
         error instanceof DOMException &&
         ["NotAllowedError", "SecurityError"].includes(error.name);
       setMessage(
-        blocked
-          ? language === "de"
-            ? "Mikrofonzugriff wurde blockiert. Erlaube ihn im Browser und versuche es erneut."
-            : "Microphone access was blocked. Allow it in your browser and try again."
-          : language === "de"
-            ? "Das Mikrofon konnte nicht gestartet werden."
-            : "The microphone could not be started.",
+        error instanceof DOMException && error.name === "TimeoutError"
+          ? "The microphone request timed out. Please try again."
+          : blocked
+            ? language === "de"
+              ? "Mikrofonzugriff wurde blockiert. Erlaube ihn im Browser und versuche es erneut."
+              : "Microphone access was blocked. Allow it in your browser and try again."
+            : language === "de"
+              ? "Das Mikrofon konnte nicht gestartet werden."
+              : "The microphone could not be started.",
       );
       setVoiceRecoveryAvailable(true);
     } finally {
-      if (generation === captureGenerationRef.current) {
+      if (microphoneRequestRef.current === pending) {
+        microphoneRequestRef.current = null;
         startBusyRef.current = false;
         setStarting(false);
       }
     }
+  }
+
+  function cancelMicrophoneRequest() {
+    const pending = microphoneRequestRef.current;
+    if (!pending) return;
+    microphoneRequestRef.current = null;
+    pending.abort();
+    startBusyRef.current = false;
+    setStarting(false);
+    setMessage("Microphone request cancelled.");
   }
 
   function pauseOrResume() {
@@ -679,6 +794,7 @@ export function useStudioRecorder({
     audioBlob,
     recordingVersion,
     starting,
+    cancelMicrophoneRequest,
     hasAudioBlob,
     evaluation,
     baseline,

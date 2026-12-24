@@ -14,7 +14,6 @@ import {
 import { grammarUnits } from "@grammar/content";
 import type { EvaluationResponse } from "@grammar/contracts";
 import {
-  analyzeClosedAnswer,
   getTodayKey,
   reviewModeLabels,
   REVIEW_INTERVAL_DAYS,
@@ -29,7 +28,6 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MissionRail, MissionTile } from "@/components/ui/mission-tiles";
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/page-header";
 import {
@@ -50,6 +48,7 @@ import {
 import { useLearnerState } from "@/features/learner-state/learner-state-provider";
 import { requestEvaluation } from "@/lib/evaluation-client";
 import { API_BASE_URL } from "@/lib/api-config";
+import { reviewDecision } from "./review-decision";
 
 const REVIEW_CENTER_LOADED_AT = Date.now();
 
@@ -139,6 +138,8 @@ export function ReviewCenter() {
       grammarUnits.find((unit) => unit.level === "A2")!;
     setLoading(true);
     setMessage("");
+    // Hide the previous correction while the current answer is being checked.
+    setReport(null);
     try {
       const result = await requestEvaluation({
         allowOnlineFeedback: state.learner.allowOnlineAI,
@@ -153,20 +154,26 @@ export function ReviewCenter() {
         taskPrompt: `Rufe die gespeicherte Korrektur zu „${selected.topic}“ ohne Nachsehen ab.`,
         spellingAffectsMastery: state.settings.spellingAffectsMastery,
       });
-      if (selected.sourceType === "error_item" && selected.sourceId) {
-        recordErrorRepairHelp(selected.sourceId);
-      }
       setReport(result);
-      const closed = analyzeClosedAnswer(answer, selected.corrected);
-      if (result.accuracyScore === null && closed.correct !== true) {
+      // Stop before speech, help flags, evidence writes and scheduling.
+      // A separate spelling edit may coexist with a disputed grammar edit.
+      const decision = reviewDecision(answer, selected.corrected, result);
+      if (!decision) {
+        const reason = result.issues.find(
+          (issue) =>
+            issue.type === "Prüfung offen" || issue.type === "Sprache unklar",
+        )?.message;
         setMessage(
-          result.issues[0]?.message ??
-            "Die Antwort wurde noch nicht bewertet. Das Wiederholungsintervall bleibt unverändert.",
+          (reason ?? "Die Antwort wurde noch nicht bewertet.") +
+            " Das Wiederholungsintervall bleibt unverändert.",
         );
         return;
       }
+      if (selected.sourceType === "error_item" && selected.sourceId) {
+        recordErrorRepairHelp(selected.sourceId);
+      }
       speak(result.corrected);
-      const exact = closed.correct === true;
+      const { exact, confidenceScore } = decision;
       const mode: MasteryMode =
         selected.reviewMode === "repair"
           ? "repair"
@@ -225,11 +232,9 @@ export function ReviewCenter() {
         );
       } else {
         const confidence =
-          (result.accuracyScore ?? 100) >= 95 &&
-          (!timedActive || secondsLeft >= 3)
+          confidenceScore >= 95 && (!timedActive || secondsLeft >= 3)
             ? "easy"
-            : (result.accuracyScore ?? 100) < 85 ||
-                (timedActive && secondsLeft <= 0)
+            : confidenceScore < 85 || (timedActive && secondsLeft <= 0)
               ? "hard"
               : "good";
         completeReview(selected.id, true, confidence);
@@ -257,73 +262,24 @@ export function ReviewCenter() {
 
   return (
     <div className="space-y-6">
-      <a
-        href="/practice?review=1"
-        className="inline-block rounded-xl bg-worksheet-teal! border-worksheet-teal! text-white! px-4 py-3"
-      >
-        Antworten aus eigenständigen Übungen prüfen und wiederholen
-      </a>
       <PageHeader
-        description="Gespeicherte Korrekturen und abgeschlossene Grammatikthemen folgen dem ursprünglichen festen Lernrhythmus."
+        description="Rufe früher Gelerntes aus dem Gedächtnis ab. Hier findest du fällige Aufgaben und die nächsten Termine."
         kicker="Langzeitgedächtnis"
         title="Wiederholungen"
       />
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <CalendarClock className="size-5" />
-            Lernintervalle
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {REVIEW_INTERVAL_DAYS.map((day, index) => (
-            <Badge key={day} variant={index === 0 ? "default" : "secondary"}>
-              +{day} {day === 1 ? "Tag" : "Tage"}
-            </Badge>
-          ))}
-        </CardContent>
-      </Card>
-
-      <MissionRail label="Wiederholungsmissionen">
-        <MissionTile title="Mission 1">
-          Heute mindestens 1 fällige Wiederholung abschließen.
-        </MissionTile>
-        <MissionTile title="Mission 2">
-          Priorität auf zeitkritische Abrufe setzen.
-        </MissionTile>
-        <MissionTile title="Mission 3">
-          Mastered: {masteredReviews} von {totalReviews}
-        </MissionTile>
-      </MissionRail>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Badges</CardTitle>
-          <CardDescription>
-            Fortschritte für Langzeitbehalten sichtbar machen.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-2 sm:grid-cols-3">
-          {achievements.map((achievement) => (
-            <div
-              key={achievement.key}
-              className="flex items-center gap-2 rounded-lg border p-3 text-sm"
-            >
-              <Award
-                className={`size-4 ${achievement.unlocked ? "text-amber-600" : "text-muted-foreground"}`}
-              />
-              <span className="min-w-0 flex-1 font-medium">
-                {achievement.title}
-              </span>
-              <Badge variant={achievement.unlocked ? "secondary" : "outline"}>
-                {achievement.unlocked ? "Erreicht" : achievement.hint}
-              </Badge>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-
+      <div className="flex flex-wrap gap-3">
+        <a
+          href="/practice?review=1"
+          className="inline-block rounded-xl bg-worksheet-teal! border-worksheet-teal! text-white! px-4 py-3"
+        >
+          Frühere Übungsantworten ansehen
+        </a>
+      </div>
+      {totalReviews > 0 && (
+        <p className="text-sm font-medium">
+          Sicher beherrscht: {masteredReviews} von {totalReviews}
+        </p>
+      )}{" "}
       <div className="grid gap-5 lg:grid-cols-[0.7fr_1.3fr]">
         <Card className="self-start">
           <CardHeader>
@@ -459,7 +415,8 @@ export function ReviewCenter() {
                           ? "Offline richtig abgerufen"
                           : "Noch prüfen"}
                     </strong>
-                    {report.changed && (
+                    {/* A partial edit does not certify the full sentence. */}
+                    {report.accuracyScore !== null && report.changed && (
                       <p className="mt-1">Korrigiert: {report.corrected}</p>
                     )}
                   </div>
@@ -474,7 +431,6 @@ export function ReviewCenter() {
           )}
         </Card>
       </div>
-
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -515,6 +471,52 @@ export function ReviewCenter() {
           )}
         </CardContent>
       </Card>
+      <details>
+        <summary className="cursor-pointer py-3 font-medium">
+          Lernintervalle und Ziele
+        </summary>{" "}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <CalendarClock className="size-5" />
+              Lernintervalle
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            {REVIEW_INTERVAL_DAYS.map((day, index) => (
+              <Badge key={day} variant={index === 0 ? "default" : "secondary"}>
+                +{day} {day === 1 ? "Tag" : "Tage"}
+              </Badge>
+            ))}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Meine Ziele</CardTitle>
+            <CardDescription>
+              Fortschritte für Langzeitbehalten sichtbar machen.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-2 sm:grid-cols-3">
+            {achievements.map((achievement) => (
+              <div
+                key={achievement.key}
+                className="flex items-center gap-2 rounded-lg border p-3 text-sm"
+              >
+                <Award
+                  className={`size-4 ${achievement.unlocked ? "text-amber-600" : "text-muted-foreground"}`}
+                />
+                <span className="min-w-0 flex-1 font-medium">
+                  {achievement.title}
+                </span>
+                <Badge variant={achievement.unlocked ? "secondary" : "outline"}>
+                  {achievement.unlocked ? "Erreicht" : achievement.hint}
+                </Badge>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </details>{" "}
     </div>
   );
 }

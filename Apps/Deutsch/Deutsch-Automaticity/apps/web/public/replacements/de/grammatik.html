@@ -5,7 +5,10 @@
     <!-- The local SVG avoids the unavailable legacy PNG while keeping the tab icon visible. -->
     <link rel="icon" href="/icons/deutschflow.svg" type="image/svg+xml" />
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#075f54" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <meta name="color-scheme" content="light" />
     <title>DeutschFlow — Grammatik-Labor A1–C2</title>
     <style>
@@ -1703,6 +1706,11 @@
                   role="status"
                   aria-live="polite"
                 ></div>
+                <p class="supplementary-context" data-library-progress-note>
+                  Übungen im Grammatiklabor werden getrennt vom eigenständigen
+                  Lernweg gezählt.
+                  <a href="/practice">Eigenständigen Lernweg öffnen</a>
+                </p>
               </section>
 
               <details
@@ -1813,10 +1821,13 @@
       </div>
     </dialog>
 
+    <link rel="stylesheet" href="/learning-core/correction-feedback.css" />
     <script src="/learning-core/text.js"></script>
+    <script src="/device-access/grammar-tutor.js"></script>
     <script src="/learning-core/task-guide.js" data-language="de"></script>
     <script src="/replacements/de/grammar-catalog.js?v=20261102-content-2"></script>
-    <script src="/replacements/de/grammar-runtime.js?v=2026.11.02.2"></script>
+    <!-- Match the release cache so an offline upgrade keeps grammar and coach files together. -->
+    <script src="/replacements/de/grammar-runtime.js?v=2026.12.24.2"></script>
     <script>
       if (!window.GERMAN_GRAMMAR_RUNTIME)
         (() => {

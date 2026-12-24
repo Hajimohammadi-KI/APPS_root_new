@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   title: "Datenschutz",
 };
 
-const updated = "1. August 2026";
+const updated = "19. Dezember 2026";
 
 export default function PrivacyPage() {
   const contact = feedbackAddress();
@@ -39,42 +39,74 @@ export default function PrivacyPage() {
         <SectionBox title="Daten auf deinem Gerät">
           Fortschritt, Einstellungen, Antworten, Fehlerhistorie,
           Wiederholungsstatus und lokal aufgenommene Audiodateien werden im
-          Browser-Speicher oder in IndexedDB gespeichert. In dieser Version gibt
-          es keine Kontosynchronisierung. Das Löschen von App- oder
-          Website-Daten kann diese Inhalte entfernen.
+          Browser-Speicher oder in IndexedDB gespeichert. Das Löschen von App-
+          oder Website-Daten kann diese Inhalte entfernen.
         </SectionBox>
 
-        <SectionBox title="Online-Auswertung">
-          Wenn du eine Auswertung aktiv startest, werden Antworttext und
-          ausgewählte Variante per HTTPS an den NestJS-Dienst gesendet. Von dort
-          gehen die Daten zu LanguageTool für Rechtschreibung und
-          Grammatikprüfung und kommen als Korrekturergebnis zurück.
+        <SectionBox title="Freiwillige Synchronisierung">
+          Nach dem Verbinden verschlüsselt die App Lernfortschritt,
+          Einstufungsantworten, Lernziele und Textentwürfe auf dem Gerät. Die
+          verschlüsselte Kopie bleibt im privaten Vercel-Blob-Speicher, bis du
+          sie in der Synchronisierung löschst. Aufnahmen, persönliche
+          API-Schlüssel und der Verbindungscode bleiben auf dem Gerät. Wer den
+          Code kennt, kann die Kopie lesen, ändern und löschen. Bewahre ihn
+          sicher auf. Eine Wiederherstellung über ein Konto ist unmöglich.
+          Trennen, Einspielen einer Sicherung oder Löschen lokaler Daten trennt
+          nur dieses Gerät.
+        </SectionBox>
+        <SectionBox title="Schreiben, Übersetzung und optionale Online-Prüfung">
+          <p>
+            Normale Schreibvorschläge entstehen auf deinem Gerät. Wenn du eine
+            verfügbare Online-Prüfung anforderst, gehen dein Text und die
+            Spracheinstellungen über die App an LanguageTool. Für eine
+            Online-Übersetzung werden der ausgewählte Text und das Sprachenpaar
+            über den Übersetzungsdienst an DeepL übermittelt.
+          </p>
+          <p className="mt-3">
+            Wenn du einen persönlichen OpenAI-API-Schlüssel verbindest, erhält
+            der App-Server ihn für eine Sitzung von bis zu einer Stunde. Der
+            Browser hält ein verschlüsseltes Cookie und einen getrennten
+            Nachweis im Tab. Nach Bestätigung einer KI-Prüfung gehen die
+            betreffende Antwort und der Aufgabenkontext mit deinem Schlüssel an
+            OpenAI. Dabei können Kosten entstehen. Trenne die Verbindung danach
+            in den Einstellungen.
+          </p>
+          <p className="mt-3" lang="fa" dir="rtl">
+            پیشنهادهای عادی روی دستگاه ساخته می‌شوند. در بررسی آنلاین یا ترجمه،
+            متن مربوط به LanguageTool یا DeepL می‌رسد. اتصال کلید شخصی، آن را
+            برای نشست موقت به سرور برنامه می‌دهد. با تأیید بررسی، پاسخ و اطلاعات
+            درس به OpenAI فرستاده می‌شود و ممکن است هزینه داشته باشد.
+          </p>
         </SectionBox>
 
         <SectionBox title="Kommentare zu einer geprüften Antwort">
-          Unter einer geprüften schriftlichen Antwort kannst du einen Kommentar
-          senden, etwa dass du deine Antwort für richtig hältst. Erst nachdem du
-          die Vorschau jedes Mal bestätigst, sendet die App genau diese
-          Vorschau: Aufgabe, gespeicherte Antworten, deine Antwort, die Prüfung
-          der App, den gewählten Grund und deinen Kommentar. Name, Profil,
-          andere Antworten, Aufnahmen und Verlauf werden nicht gesendet. Der
-          Kommentar wird als Issue in einem privaten GitHub-Repository (GitHub,
-          USA) gespeichert, das nur die Verantwortlichen der App lesen, und
-          dient zur Prüfung von Antworten und zur Verbesserung der Aufgaben. Ein
-          Kommentar ändert dein Ergebnis nie von selbst; wird deine Antwort als
-          richtig angenommen oder eine falsche Form erklärt, kann diese Form
-          ohne Bezug zu dir Teil der Aufgabe werden. Dein Browser speichert eine
-          Quittung unter „Meine Kommentare“; dort kannst du den Status und die
-          Antwort lesen oder den Kommentar zurückziehen. Dabei werden dein Text
-          und die Antwort gelöscht; nur ein geschlossener Eintrag mit der
-          Aufgabennummer und dem gewählten Grund bleibt.
+          Wenn der optionale Dienst verfügbar ist, kannst du unter einer
+          geprüften schriftlichen Antwort einen Kommentar senden, etwa dass du
+          deine Antwort für richtig hältst. Erst nachdem du die Vorschau jedes
+          Mal bestätigst, sendet die App genau diese Vorschau: Aufgabe,
+          gespeicherte Antworten, deine Antwort, die Prüfung der App, den
+          gewählten Grund und deinen Kommentar. Name, Profil, andere Antworten,
+          Aufnahmen und Verlauf werden nicht gesendet. Der Kommentar wird als
+          Issue in einem privaten GitHub-Repository (GitHub, USA) gespeichert,
+          das nur die Verantwortlichen der App lesen, und dient zur Prüfung von
+          Antworten und zur Verbesserung der Aufgaben. Ein Kommentar ändert dein
+          Ergebnis nie von selbst; wird deine Antwort als richtig angenommen
+          oder eine falsche Form erklärt, kann diese Form ohne Bezug zu dir Teil
+          der Aufgabe werden. Dein Browser speichert eine Quittung unter „Meine
+          Kommentare“; dort kannst du den Status und die Antwort lesen oder den
+          Kommentar zurückziehen. Dabei werden dein Text und die Antwort
+          gelöscht; nur ein geschlossener Eintrag mit der Aufgabennummer und dem
+          gewählten Grund bleibt.
         </SectionBox>
 
         <SectionBox title="Mikrofon und Sprache">
           Mikrofonzugriff wird nur angefragt, wenn du Aufnahme oder
           Spracherkennung aktiv startest. Gespeicherte Aufnahmen bleiben lokal.
-          Browser-Spracherkennung kann unter den Datenschutzregeln des
-          jeweiligen Browser- oder Betriebssystem-Anbieters laufen.
+          Bei der lokalen Transkription werden Modelle auf dein Gerät geladen.
+          Wenn du die separate Browser-Spracherkennung einschaltest, kann dein
+          Browser Ton an seinen Anbieter senden. Aufnahme und manuelles
+          Schreiben funktionieren auch ohne diese Option. Ein Transkript ist
+          keine Aussprachebewertung.
         </SectionBox>
 
         <SectionBox title="Tracking und Werbung">
@@ -92,11 +124,11 @@ export default function PrivacyPage() {
           footer={
             <Link
               className="mt-3 inline-flex text-sm font-medium text-primary hover:underline"
-              href={contact ? "/support#contact" : "/support"}
+              href={contact ? "/support#contact" : "/support#local-report"}
             >
               {contact
                 ? "Kontakt aufnehmen →"
-                : "Installations- und Supporthilfe öffnen →"}
+                : "Installations- und Supporthilfe öffnen · Bericht speichern →"}
             </Link>
           }
           title="Fragen und Support"
@@ -105,7 +137,7 @@ export default function PrivacyPage() {
           lokale Lerndaten direkt auf deinem Gerät verwaltet.
           {contact
             ? ` Für Fragen oder Feedback schreibe an ${contact}. Feedback erreicht uns als gewöhnliche E-Mail mit deiner Adresse und Nachricht; es wird nur zum Antworten und zur Verbesserung der Apps genutzt und auf Wunsch gelöscht.`
-            : null}
+            : " Unter Hilfe kannst du einen Bericht als Textdatei speichern. Die Datei enthält nur deinen eingegebenen Text, die Kategorie, die App und ihre Version. Es wird nichts gesendet. Lösche die Datei bei Bedarf separat aus deinen Downloads."}
         </SectionBox>
       </div>
     </main>

@@ -99,6 +99,7 @@ export const evaluationRequestSchema = z.object({
 });
 
 /** شکل تطبیق بالادستی و پیشنهاد اختیاری را تعریف می‌کند؛ وجود تطبیق لزوماً پیشنهاد قابل‌اعمال نیست. */
+// Retain excerpt-relative offsets so downstream review can detect a stale match.
 export const languageToolMatchSchema = z.object({
   offset: z.number().int().nonnegative(),
   length: z.number().int().nonnegative(),
@@ -106,6 +107,8 @@ export const languageToolMatchSchema = z.object({
   context: z
     .object({
       text: z.string().optional(),
+      offset: z.number().int().nonnegative().optional(),
+      length: z.number().int().nonnegative().optional(),
     })
     .optional(),
   replacements: z

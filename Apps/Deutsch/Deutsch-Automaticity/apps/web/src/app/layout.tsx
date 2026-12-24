@@ -1,3 +1,5 @@
+import { SyncRuntime } from "@/components/sync-runtime";
+import { SupportDisplay } from "@/components/learning-support";
 import { LearningRecoveryBoundary } from "@/features/settings/learning-recovery-boundary";
 import type { Metadata, Viewport } from "next";
 
@@ -38,16 +40,19 @@ export const metadata: Metadata = {
     ],
     apple: [
       {
-        url: "/icons/deutschflow.svg",
-        sizes: "any",
-        type: "image/svg+xml",
+        url: "/icons/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
       },
     ],
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#2d477d",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#075f54",
   colorScheme: "light",
 };
 
@@ -64,6 +69,8 @@ export default function RootLayout({
         <LearningRecoveryBoundary>
           <Providers>
             <StaffAccessProvider language="de">
+              <SyncRuntime language="de" />
+              <SupportDisplay language="de" />
               <StaffWorkspaceBar />
               <AppShell>{children}</AppShell>
               <DeepLSelectionTranslator />

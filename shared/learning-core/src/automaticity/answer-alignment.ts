@@ -82,6 +82,30 @@ export function alignAnswers(actual: string, expected: string): AnswerEdit[] {
   return edits.reverse();
 }
 
+/** Pick the same reference for the summary, the highlights and the detailed card.
+ * Empty alignments can mean a length cutoff. Never mistake one for a match. */
+export function nearestReference(response: string, answers: readonly string[]) {
+  let best: { answer: string; edits: AnswerEdit[] } | undefined;
+  for (const answer of answers) {
+    const edits = alignAnswers(response, answer);
+    if (!edits.length) {
+      const tokens = tokenizeText(response);
+      const reference = tokenizeText(answer);
+      if (
+        tokens.length <= 200 &&
+        tokens.length === reference.length &&
+        tokens.every(
+          (token, i) => token.normalized === reference[i]?.normalized,
+        )
+      )
+        return { answer, edits };
+      continue;
+    }
+    if (!best || edits.length < best.edits.length) best = { answer, edits };
+  }
+  return best;
+}
+
 /** One edit as a sentence about the nearest stored form. */
 export function answerDifference(
   edit: AnswerEdit,

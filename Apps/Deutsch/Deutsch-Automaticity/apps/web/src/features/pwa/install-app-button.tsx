@@ -12,13 +12,9 @@ import { cn } from "@/lib/utils";
 
 const resultMessages: Record<InstallActionResult, string> = {
   accepted: "Installation bestätigt.",
-  "android-downloaded":
-    "APK heruntergeladen. Öffne die Datei, um DeutschFlow zu installieren.",
   dismissed: "Installation abgebrochen.",
   guidance: "Installationsschritte geöffnet.",
   installed: "DeutschFlow ist bereits installiert.",
-  "windows-downloaded":
-    "Setup heruntergeladen. Öffne die Datei und wähle deinen Installationsordner.",
 };
 
 export function InstallAppButton({

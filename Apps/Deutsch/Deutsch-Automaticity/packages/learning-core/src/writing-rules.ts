@@ -1,6 +1,8 @@
+import { sentencePatterns } from "./writing-patterns";
 import { tokenizeText } from "./text";
 import { ENGLISH_FINITE_TO_BASE } from "./english-lexicon";
 import { GERMAN_NOUN_CORPUS, GERMAN_NOUNS } from "./german-nouns";
+export { resolveWritingEdits } from "./writing-conflicts";
 export { countPerfectUses } from "./english-lexicon";
 
 export interface WritingIssue {
@@ -82,7 +84,9 @@ export function writingIssues(
       });
     start = end + 1;
   }
-  return issues;
+  return [...issues, ...sentencePatterns(text, language)].sort(
+    (a, b) => a.start - b.start || a.end - b.end,
+  );
 }
 
 function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
@@ -504,7 +508,7 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
       if (
         tokens[i]!.text !== "," ||
         !["der", "die", "das"].includes(lower[i + 1]!) ||
-        lower[i + 2] !== "hier"
+        !["hier", "dort"].includes(lower[i + 2]!)
       )
         continue;
       // The antecedent must be a determiner + noun phrase of its own, not
@@ -869,6 +873,14 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
       // Known predicates only; Ersatzinfinitiv clusters intentionally abstain.
       // A bare infinitive tail needs a modal: "weil wir arbeiten gehen" is final already.
       if (
+        !(
+          /^(?:bin|bist|ist|sind|seid|war|warst|waren|wart)$/u.test(
+            lower[i + 2]!,
+          ) &&
+          /^(?:(?:noch|schon|heute) )?(?:nicht )?(?:neu hier|fertig|bereit|gesund|zufrieden|allein|pünktlich|zu spät)$/u.test(
+            tail,
+          )
+        ) &&
         !/^(?:(?:sehr|so|wirklich|noch|oft|immer|heute) )?(?:müde|krank|hier|zu hause|in berlin|in london|in der schule|keine zeit|zeit|hunger|durst|ein buch|nach hause)$/u.test(
           tail,
         ) &&

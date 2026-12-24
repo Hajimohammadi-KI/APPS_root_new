@@ -88,12 +88,32 @@ test("read-aloud practice keeps a target without exposing waveform or discourse 
       }}
       language="en"
       level="C1"
-      onSpeak={() => {}}
+      voiceLocale="en-US"
     />,
   );
   expect(html).toContain("Target sentence");
   expect(html).not.toContain("Waveform description");
   expect(html).not.toContain("Connectors / cautious stance cues");
+});
+
+test("read-aloud offers the original recording beside a guided, unscored listening review", () => {
+  const props = {
+    transcript: "I am ready.",
+    evidence: null,
+    waveform: null,
+    language: "en" as const,
+    level: "A1",
+    voiceLocale: "en-US" as const,
+    audioUrl: "blob:recording",
+  };
+  const html = renderToStaticMarkup(<SpeechPracticePanel {...props} />);
+  expect(html).toContain('src="blob:recording"');
+  expect(html).toContain("Listen to your recording");
+  expect(html).toContain("human review");
+  expect(html).not.toContain("pronunciation score:");
+  expect(
+    renderToStaticMarkup(<SpeechPracticePanel {...props} recordingBusy />),
+  ).not.toContain('src="blob:recording"');
 });
 
 test("practice progress remains visible without teacher-verification methodology", () => {

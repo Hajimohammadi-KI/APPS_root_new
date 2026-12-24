@@ -1,4 +1,6 @@
 import {
+  BookOpen,
+  MessagesSquare,
   ChartNoAxesCombined,
   ChevronDown,
   House,
@@ -39,7 +41,13 @@ export function LearningNavigation({
         {onPinToggle ? (
           <button
             aria-label={
-              pinned ? "Menü von Start lösen" : "Menü auf Start anheften"
+              en
+                ? pinned
+                  ? "Unpin menu from Home"
+                  : "Pin menu to Home"
+                : pinned
+                  ? "Menü von Start lösen"
+                  : "Menü auf Start anheften"
             }
             aria-pressed={pinned}
             className="ln-pin"
@@ -63,8 +71,8 @@ export function LearningNavigation({
             >
               {item.icon === "⌂" && <House aria-hidden="true" />}
               {item.icon === "▶" && <Play aria-hidden="true" />}
-              {item.icon === "▣" && <span aria-hidden="true">▣</span>}
-              {item.icon === "▢" && <span aria-hidden="true">▢</span>}
+              {item.icon === "▣" && <BookOpen aria-hidden="true" />}
+              {item.icon === "▢" && <MessagesSquare aria-hidden="true" />}
               {item.icon === "◷" && <ChartNoAxesCombined aria-hidden="true" />}
               <span>{item.label}</span>
             </a>

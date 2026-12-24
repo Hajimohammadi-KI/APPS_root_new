@@ -3,6 +3,7 @@ import {
   FEEDBACK_MESSAGE_LIMIT,
   feedbackAddress,
   feedbackEmail,
+  localFeedbackReport,
 } from "./feedback";
 
 const draft = {
@@ -12,6 +13,35 @@ const draft = {
   category: "content",
   message: "The model answer for 'I am agree' looks wrong.\nThanks!",
 } as const;
+
+test("W04 local feedback contains only selected fields and no automatic private context", () => {
+  for (const app of ["en", "de"] as const) {
+    const input = {
+      ...draft,
+      app,
+      message: "  توضیح من\nä €  ",
+      audio: "forbidden",
+      profile: "hidden",
+    };
+    const report = localFeedbackReport(input);
+    expect(report).toContain(
+      app === "de" ? "DeutschFlow" : "English Automaticity",
+    );
+    expect(report).toContain("2026.10.31.1");
+    expect(report).toContain("توضیح من\nä €");
+    expect(report).toContain(
+      app === "de" ? "Inhaltsproblem" : "Content problem",
+    );
+    expect(report).not.toMatch(/practice|topic|forbidden|hidden|@|https?:/u);
+  }
+  expect(localFeedbackReport({ ...draft, message: "  " })).toBeNull();
+  expect(
+    localFeedbackReport({
+      ...draft,
+      message: "a".repeat(FEEDBACK_MESSAGE_LIMIT + 1),
+    }),
+  ).toBeNull();
+});
 
 test("contact stays hidden until a valid address is configured", () => {
   expect(feedbackAddress("")).toBeNull();

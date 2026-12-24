@@ -1,5 +1,7 @@
 "use client";
+import { PersianRouteHelp } from "@/components/persian-route-help";
 import { AutomaticityEvidenceSummary } from "./components/automaticity-evidence-summary";
+import { ReceptiveReviewSummary } from "./components/receptive-review-summary";
 
 import * as React from "react";
 import {
@@ -168,6 +170,7 @@ function ProgressScreen() {
         </p>
       </header>
       <AutomaticityEvidenceSummary />
+      <ReceptiveReviewSummary language="en" />
       <Disclosure summary="Additional practice & earlier learning tools">
         <AutomaticityScreen />
       </Disclosure>
@@ -380,62 +383,65 @@ export function AppShell({ screen = "home" }: { screen?: ScreenId }) {
             </div>
           </div>
 
-          <details className="app-tools">
-            <summary>Tools &amp; help</summary>
-            <div className="app-tools-panel">
-              <label className="flex w-full flex-col gap-2 rounded-xl border border-slate-200 p-3">
-                <span className="font-semibold">
-                  Native language for explanations · زبان مادری
-                </span>
-                <select
-                  className="min-h-11 rounded-lg border border-slate-300 bg-white px-3"
-                  data-native-language-select=""
-                  value={supportLanguage ?? "fa"}
-                  onChange={(event) => {
-                    const selected = event.currentTarget.value;
-                    if (
-                      selected !== "fa" &&
-                      selected !== "en" &&
-                      selected !== "de"
-                    )
-                      return;
-                    if (!saveSupportLanguage("en", selected)) {
-                      setLanguageSaveFailed(true);
-                      return;
-                    }
-                    setLanguageSaveFailed(false);
-                    setSupportLanguage(selected);
-                    window.dispatchEvent(
-                      new CustomEvent("automaticity:support-language", {
-                        detail: { target: "en", language: selected },
-                      }),
-                    );
-                  }}
-                >
-                  <option value="fa">فارسی</option>
-                  <option value="en">English</option>
-                  <option value="de">Deutsch</option>
-                </select>
-              </label>
-              {languageSaveFailed ? (
-                <p role="status">
-                  The explanation language could not be saved in this browser.
-                </p>
-              ) : null}
-              <ApiConnectionStatus baseUrl={state.settings.apiBaseUrl} />
-              <NeuroReader
-                onOpenSettings={() => navigate("settings")}
-                onToggleReadingRuler={(enabled) =>
-                  mutate((draft) => {
-                    draft.settings.readingRuler = enabled;
-                  })
-                }
-                settings={state.settings}
-              />
-              <UserGuideButton navigate={navigate} />
-              <InstallAppControl />
-            </div>
-          </details>
+          <div className="learner-actions">
+            {persianGuide ? <PersianRouteHelp guide={persianGuide} /> : null}
+            <details className="app-tools" name="learner-actions">
+              <summary>Tools &amp; help</summary>
+              <div className="app-tools-panel">
+                <label className="flex w-full flex-col gap-2 rounded-xl border border-slate-200 p-3">
+                  <span className="font-semibold">
+                    Native language for explanations · زبان مادری
+                  </span>
+                  <select
+                    className="min-h-11 rounded-lg border border-slate-300 bg-white px-3"
+                    data-native-language-select=""
+                    value={supportLanguage ?? "fa"}
+                    onChange={(event) => {
+                      const selected = event.currentTarget.value;
+                      if (
+                        selected !== "fa" &&
+                        selected !== "en" &&
+                        selected !== "de"
+                      )
+                        return;
+                      if (!saveSupportLanguage("en", selected)) {
+                        setLanguageSaveFailed(true);
+                        return;
+                      }
+                      setLanguageSaveFailed(false);
+                      setSupportLanguage(selected);
+                      window.dispatchEvent(
+                        new CustomEvent("automaticity:support-language", {
+                          detail: { target: "en", language: selected },
+                        }),
+                      );
+                    }}
+                  >
+                    <option value="fa">فارسی</option>
+                    <option value="en">English</option>
+                    <option value="de">Deutsch</option>
+                  </select>
+                </label>
+                {languageSaveFailed ? (
+                  <p role="status">
+                    The explanation language could not be saved in this browser.
+                  </p>
+                ) : null}
+                <ApiConnectionStatus baseUrl={state.settings.apiBaseUrl} />
+                <NeuroReader
+                  onOpenSettings={() => navigate("settings")}
+                  onToggleReadingRuler={(enabled) =>
+                    mutate((draft) => {
+                      draft.settings.readingRuler = enabled;
+                    })
+                  }
+                  settings={state.settings}
+                />
+                <UserGuideButton navigate={navigate} />
+                <InstallAppControl />
+              </div>
+            </details>
+          </div>
         </header>
 
         {/* ── Content ─────────────────────────────────────────────────── */}
@@ -454,32 +460,6 @@ export function AppShell({ screen = "home" }: { screen?: ScreenId }) {
               />
             </section>
           ) : null}
-          {persianGuide ? (
-            <section
-              className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-right leading-7"
-              lang="fa"
-              dir="rtl"
-              aria-label="راهنمای فارسی این صفحه"
-            >
-              <h2 className="mb-2 font-bold">{persianGuide.title}</h2>
-              <ol className="list-decimal space-y-1 ps-6">
-                {persianGuide.steps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-              <a
-                className="mt-3 inline-block font-semibold underline"
-                href={persianGuide.next.href}
-              >
-                {persianGuide.next.label} ←
-              </a>
-            </section>
-          ) : null}
-          {screen === "errors" && (
-            <Disclosure summary="Saved responses & learning evidence">
-              <AutomaticityEvidenceSummary />
-            </Disclosure>
-          )}
 
           {screen === "home" && <DashboardV2Screen />}
           {screen === "progress" && <ProgressScreen />}

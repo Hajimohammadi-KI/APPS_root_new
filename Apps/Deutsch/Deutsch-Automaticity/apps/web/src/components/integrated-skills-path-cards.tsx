@@ -1,13 +1,22 @@
-import { cefrCurriculum, FERTIGKEITEN, grammarUnits } from "@grammar/content";
+import {
+  cefrCurriculum,
+  FERTIGKEITEN,
+  grammarUnits,
+  getReceptiveSamples,
+} from "@grammar/content";
+import type { SupportLanguage } from "@automaticity/learning-core/automaticity";
+import { IntegratedReceptiveSample } from "./integrated-receptive-sample";
 
 type IntegratedSkillsPathCardsProps = {
   levels: readonly (typeof cefrCurriculum)[number][];
   skills: readonly (typeof FERTIGKEITEN)[number][];
+  language: SupportLanguage;
 };
 
 export function IntegratedSkillsPathCards({
   levels,
   skills,
+  language,
 }: IntegratedSkillsPathCardsProps) {
   return (
     <section className="grid gap-4" aria-label="Ausgewählte Lernpfade">
@@ -15,6 +24,7 @@ export function IntegratedSkillsPathCards({
         const grammarCount = grammarUnits.filter(
           (unit) => unit.level === level.stufe,
         ).length;
+        const samples = getReceptiveSamples(level.stufe);
         return (
           <details
             className="group overflow-hidden rounded-3xl border bg-card shadow-sm"
@@ -89,6 +99,54 @@ export function IntegratedSkillsPathCards({
                   </article>
                 ))}
               </div>
+              {skills.some((skill) => skill === "Hören" || skill === "Lesen")
+                ? samples.map((sample, index) => (
+                    <IntegratedReceptiveSample
+                      key={sample.passage}
+                      language={language}
+                      sample={sample}
+                      ordinal={index + 1}
+                    />
+                  ))
+                : null}
+              <p className="mt-4 text-sm leading-6 text-muted-foreground">
+                {language === "fa"
+                  ? "برای تمرین بیشتر مسیر تمرین یا استودیو را باز کن؛ سطح انتخاب‌شدهٔ تو تغییر نمی‌کند."
+                  : language === "en"
+                    ? "For more practice, open your learning path or the conversation studio; your chosen level stays unchanged."
+                    : "Öffne für weitere Übungen deinen Lernweg oder das Gesprächsstudio; dein gewähltes Niveau bleibt erhalten."}
+              </p>
+              <nav
+                className="mt-2 flex flex-wrap gap-3"
+                aria-label={
+                  language === "fa"
+                    ? "تمرین بیشتر"
+                    : language === "en"
+                      ? "More practice"
+                      : "Weitere Übungen"
+                }
+              >
+                <a
+                  className="inline-flex min-h-11 items-center font-semibold underline"
+                  href="/practice"
+                >
+                  {language === "fa"
+                    ? "مسیر تمرین"
+                    : language === "en"
+                      ? "Learning path"
+                      : "Lernweg"}
+                </a>
+                <a
+                  className="inline-flex min-h-11 items-center font-semibold underline"
+                  href="/studio"
+                >
+                  {language === "fa"
+                    ? "استودیو گفت‌وگو"
+                    : language === "en"
+                      ? "Conversation studio"
+                      : "Gesprächsstudio"}
+                </a>
+              </nav>
             </div>
           </details>
         );

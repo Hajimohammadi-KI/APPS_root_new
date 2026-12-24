@@ -1,6 +1,10 @@
 /** منطق خالص دامنهٔ آلمانی؛ این ماژول مستقیماً شبکه، حافظهٔ مرورگر یا حساب کاربری را تغییر نمی‌دهد. */
 import { detectTextLanguage } from "@automaticity/learning-core/text";
-import { writingIssues } from "@automaticity/learning-core/writing-rules";
+import {
+  resolveWritingEdits,
+  writingIssues,
+  type WritingIssue,
+} from "@automaticity/learning-core/writing-rules";
 import type { ErrorClass } from "./learner-state";
 
 /** ساختار «EvaluationKind» ارتباط تایپی مصرف‌کننده‌های این ماژول را مشخص می‌کند؛ این تعریف به‌تنهایی اعتبارسنجی زمان اجرا یا ذخیرهٔ داده انجام نمی‌دهد. */
@@ -67,6 +71,8 @@ export interface LanguageToolMatch {
   readonly message?: string;
   readonly context?: {
     readonly text?: string;
+    readonly offset?: number;
+    readonly length?: number;
   };
   readonly replacements?: readonly {
     readonly value?: string;
@@ -80,6 +86,8 @@ export interface LanguageToolMatch {
 export interface LanguageToolResult {
   readonly matches: readonly LanguageToolMatch[];
   readonly online: boolean;
+  // An incomplete analysis cannot be counted as a clean offline exercise.
+  readonly incomplete?: boolean;
   readonly networkError?: string;
 }
 
@@ -505,30 +513,53 @@ function createIssue(
   };
 }
 
-/** تطبیق‌ها را با جبران اختلاف طول به متن پیشنهادی تبدیل می‌کند؛ نبود جایگزین، حذف متن یا قبولی فرض نمی‌شود. ورودی‌ها: text، matches. */
+// A ranked list is not proof of intent. Identical alternatives count once,
+// but competing, missing or malformed replacements leave the span undecided.
+function providerEdit(match: LanguageToolMatch) {
+  const start = match?.offset;
+  const end =
+    Number.isSafeInteger(start) && Number.isSafeInteger(match?.length)
+      ? start + match.length
+      : Number.NaN;
+  const options = match?.replacements;
+  const value = options?.[0]?.value;
+  const unique =
+    Array.isArray(options) &&
+    typeof value === "string" &&
+    options.every((option) => option?.value === value);
+  // Context offsets are relative to the provider's excerpt. Check the
+  // quoted token against the unchanged draft, even when both spans fit.
+  const context = match?.context;
+  if (context !== undefined) {
+    const { text, offset, length } = context ?? {};
+    if (
+      typeof text !== "string" ||
+      offset === undefined ||
+      !Number.isSafeInteger(offset) ||
+      offset < 0 ||
+      length === undefined ||
+      length !== match.length ||
+      offset + length > text.length
+    )
+      return { start, end, replacement: null };
+    return {
+      start,
+      end,
+      replacement: unique ? value : null,
+      original: text.slice(offset, offset + length),
+    };
+  }
+  return { start, end, replacement: unique ? value : null };
+}
+
+// Keep every coordinate relative to the unchanged draft, regardless of the
+// order in which the provider returned its matches.
 export function applyLanguageToolMatches(
   text: string,
   matches: readonly LanguageToolMatch[],
 ): string {
-  let corrected = text;
-  let offset = 0;
-
-  /* اعضا با ترتیب و سیاست فعلی پردازش می‌شوند؛ بررسی یا تبدیل این حلقه، ذخیرهٔ مستقل وضعیت زبان‌آموز نیست. */
-  for (const match of matches) {
-    const replacement = match.replacements?.[0]?.value;
-    /* نبود جایگزین معتبر نباید متن را حذف یا ویرایش فرضی ایجاد کند؛ متن فعلی حفظ می‌شود. */
-    if (!replacement) {
-      continue;
-    }
-    const position = match.offset + offset;
-    corrected =
-      corrected.slice(0, position) +
-      replacement +
-      corrected.slice(position + match.length);
-    offset += replacement.length - match.length;
-  }
-
-  return corrected;
+  if (!Array.isArray(matches)) return text;
+  return resolveWritingEdits(text, Array.from(matches, providerEdit)).corrected;
 }
 
 /** متن را از چند الگوی محدود اصلاح محلی عبور می‌دهد؛ خروجی پیشنهاد است و تأیید آنلاین یا شاهد مستقل تسلط نیست. ورودی‌ها: text. */
@@ -596,6 +627,29 @@ export function getTaskIssues(
   kind: EvaluationKind,
   taskPrompt?: string,
 ): readonly EvaluationIssue[] {
+  // Keep the standalone task checker compatible while the combined report
+  // resolves auxiliary edits together with the other providers.
+  return [
+    ...writingIssues(text, "de")
+      .filter((issue) => issue.ruleId === "DE_PERFEKT_AUXILIARY")
+      .map((issue) =>
+        localIssue(
+          issue,
+          text.slice(0, issue.start) +
+            issue.replacement +
+            text.slice(issue.end),
+        ),
+      ),
+    ...taskRequirements(text, grammar, kind, taskPrompt),
+  ];
+}
+
+function taskRequirements(
+  text: string,
+  grammar: GrammarTarget,
+  kind: EvaluationKind,
+  taskPrompt?: string,
+): readonly EvaluationIssue[] {
   const issues: EvaluationIssue[] = [];
   const sentences = text
     .split(/[.!?]+/)
@@ -604,24 +658,6 @@ export function getTaskIssues(
       (sentence) => sentence.trim(),
     )
     .filter(Boolean);
-
-  /* اعضا با ترتیب و سیاست فعلی پردازش می‌شوند؛ بررسی یا تبدیل این حلقه، ذخیرهٔ مستقل وضعیت زبان‌آموز نیست. */
-  for (const issue of writingIssues(text, "de").filter(
-    /** در getTaskIssues، فقط اعضای مطابق شرط این مرحله انتخاب می‌شوند؛ خروجی زیرمجموعهٔ ورودی است و عضو تازه ساخته نمی‌شود. ورودی‌ها: issue. */
-    (issue) => issue.ruleId === "DE_PERFEKT_AUXILIARY",
-  )) {
-    issues.push(
-      createIssue({
-        type: "Zielgrammatik",
-        message: issue.message,
-        suggestion:
-          text.slice(0, issue.start) +
-          issue.replacement +
-          text.slice(issue.end),
-        errorClass: "auxiliary",
-      }),
-    );
-  }
 
   /* تکرار همان جمله، تنوع خواسته‌شده را برآورده نمی‌کند و بازخورد تکلیف می‌گیرد. */
   if (
@@ -801,6 +837,159 @@ export function responseIsRelevant(
   );
 }
 
+function localIssue(issue: WritingIssue, corrected: string): EvaluationIssue {
+  const auxiliary = issue.ruleId === "DE_PERFEKT_AUXILIARY";
+  return createIssue({
+    type: auxiliary ? "Zielgrammatik" : "Lokale Grammatik",
+    message: issue.message,
+    userText: issue.original,
+    correctedText: issue.replacement,
+    explanation: issue.ruleId,
+    suggestion: corrected,
+    ...(auxiliary ? { errorClass: "auxiliary" as const } : {}),
+  });
+}
+
+function providerIssue(match: LanguageToolMatch): EvaluationIssue {
+  const suggestion = match.replacements?.[0]?.value;
+  const spelling = match.rule?.issueType === "misspelling";
+  return createIssue({
+    type: spelling ? "Rechtschreibung" : "Grammatik/Stil",
+    message: match.message ?? "Diese Stelle sollte korrigiert werden.",
+    ...(match.context?.text ? { context: match.context.text } : {}),
+    ...(suggestion ? { suggestion } : {}),
+    ...(spelling ? { errorClass: "spelling" as const } : {}),
+  });
+}
+
+// Compare all sources before emitting any feedback. The local rule comes
+// first so an agreeing online match cannot change its category or penalty.
+function languageReview(text: string, provider: LanguageToolResult) {
+  const local = writingIssues(text, "de");
+  const incomplete =
+    provider.incomplete === true || !Array.isArray(provider.matches);
+  const remote: readonly LanguageToolMatch[] =
+    provider.online && !incomplete ? provider.matches : [];
+  const offline = provider.online
+    ? []
+    : OFFLINE_CORRECTIONS.flatMap(([pattern, replacement]) =>
+        Array.from(text.matchAll(pattern), (match) => ({
+          start: match.index,
+          end: match.index + match[0].length,
+          original: match[0],
+          replacement,
+        })),
+      );
+  const candidates = [
+    ...local,
+    ...Array.from(remote, providerEdit),
+    ...offline,
+  ];
+  let { corrected, groups } = resolveWritingEdits(text, candidates);
+  // A rule that fired in one sentence does not license a new error in a
+  // second sentence. Project each agreed edit into the preview, preserving
+  // the source identity of any remaining, deliberately unedited issues.
+  for (let pass = 0; pass < 2 && corrected !== text; pass++) {
+    let shift = 0;
+    const projected = groups.map((group) => {
+      const from = group.start + shift;
+      const edit = candidates[group.indices[0]!];
+      if (group.status === "agreed" && edit?.replacement != null) {
+        shift += edit.replacement.length - (edit.end - edit.start);
+      }
+      return { group, from, to: group.end + shift, shift };
+    });
+    const unsafe = new Set<number>();
+    for (const next of writingIssues(corrected, "de")) {
+      const existing = projected.some(
+        ({ group, shift }) =>
+          group.status !== "agreed" &&
+          group.indices.some((i) => {
+            const prior = local[i];
+            return (
+              prior &&
+              prior.ruleId === next.ruleId &&
+              prior.start + shift === next.start &&
+              prior.end + shift === next.end &&
+              prior.original === next.original &&
+              prior.replacement === next.replacement
+            );
+          }),
+      );
+      if (existing) continue;
+      const affected = projected.filter(
+        ({ group, from, to }) =>
+          group.status === "agreed" && from < next.end && to > next.start,
+      );
+      // A replacement may change the grammatical role of an adjacent word.
+      // If the cause cannot be isolated, abstain instead of guessing again.
+      for (const row of pass === 0 && affected.length ? affected : projected) {
+        if (row.group.status === "agreed")
+          for (const index of row.group.indices) unsafe.add(index);
+      }
+    }
+    if (!unsafe.size) break;
+    for (const index of unsafe) {
+      const edit = candidates[index]!;
+      candidates[index] = { ...edit, replacement: null };
+    }
+    ({ corrected, groups } = resolveWritingEdits(text, candidates));
+  }
+  const matches: LanguageToolMatch[] = [];
+  const issues: EvaluationIssue[] = [];
+  let unresolved = incomplete;
+  if (incomplete) {
+    issues.push(
+      createIssue({
+        type: "Prüfung offen",
+        message: "Die Prüfung war unvollständig. Bitte versuche es erneut.",
+      }),
+    );
+  }
+  for (const group of groups) {
+    if (group.status !== "agreed") {
+      // Discard both the raw alternatives and their messages: either may
+      // disclose the very replacement that the evidence cannot justify.
+      unresolved = true;
+      issues.push(
+        createIssue({
+          type: "Prüfung offen",
+          message:
+            group.status === "conflict"
+              ? "Die Vorschläge widersprechen sich. Prüfe diese Stelle im Zusammenhang."
+              : "Für diese Stelle ist keine eindeutige Korrektur möglich.",
+          ...(group.end > group.start
+            ? { userText: text.slice(group.start, group.end) }
+            : {}),
+        }),
+      );
+      continue;
+    }
+    const first = group.indices[0]!;
+    const rule = local[first];
+    const providerIndex = group.indices.find(
+      (i) => i >= local.length && i < local.length + remote.length,
+    );
+    const match =
+      providerIndex === undefined
+        ? undefined
+        : remote[providerIndex - local.length];
+    if (match) matches.push(match);
+    if (rule) issues.push(localIssue(rule, corrected));
+    else if (match) issues.push(providerIssue(match));
+    else
+      issues.push(
+        createIssue({
+          type: "Offline-Grammatik",
+          message:
+            "Die lokale Prüfung hat eine bekannte Form korrigiert. Repariere sie vor dem Fortfahren.",
+          suggestion: corrected,
+        }),
+      );
+  }
+  return { corrected, issues, matches, unresolved };
+}
+
 /** نتیجهٔ سرویس را با بررسی‌های محلی و تکلیف ترکیب و گزارش می‌سازد؛ ادامهٔ تمرین از تأیید آنلاین جداست و زبان نامطمئن نمرهٔ قطعی نمی‌گیرد. ورودی‌ها: text، grammar، kind، languageTool، taskPrompt. */
 export function evaluateAnswer(
   text: string,
@@ -812,6 +1001,12 @@ export function evaluateAnswer(
   const answerLanguage = detectAnswerLanguage(text);
   /* زبان نامطمئن نمرهٔ قطعی نمی‌گیرد و از مسیر تأیید موفقیت خارج می‌ماند. */
   if (answerLanguage === "other") {
+    // Exact short answers can be reviewed locally. Do not mask an unfinished
+    // provider check or conflicting evidence as language ambiguity alone.
+    const pending =
+      languageTool.incomplete === true ||
+      !Array.isArray(languageTool.matches) ||
+      languageTool.matches.length > 0;
     return {
       original: text,
       corrected: text,
@@ -823,7 +1018,7 @@ export function evaluateAnswer(
         : {}),
       issues: [
         {
-          type: "Sprache unklar",
+          type: pending ? "Prüfung offen" : "Sprache unklar",
           message:
             "Die Sprache lässt sich hier nicht sicher erkennen. Die Antwort wurde noch nicht bewertet.",
           context: text,
@@ -863,7 +1058,7 @@ export function evaluateAnswer(
       original: text,
       corrected: "",
       changed: false,
-      matches: languageTool.matches,
+      matches: [],
       online: languageTool.online,
       ...(languageTool.networkError
         ? { networkError: languageTool.networkError }
@@ -882,75 +1077,16 @@ export function evaluateAnswer(
       nextActionText: "پاسخ را به آلمانی بنویسید.",
     };
   }
-  const corrected = languageTool.online
-    ? applyLanguageToolMatches(text, languageTool.matches)
-    : offlineCorrect(text);
-  const languageIssues: EvaluationIssue[] = languageTool.matches.map(
-    /** در evaluateAnswer، هر عضو به شکل مورد نیاز مرحلهٔ بعد نگاشت می‌شود؛ ترتیب حفظ و ورودی بازنویسی نمی‌شود. ورودی‌ها: match. */
-    (match) => {
-      const suggestion = match.replacements?.[0]?.value;
-      return createIssue({
-        type:
-          match.rule?.issueType === "misspelling"
-            ? "Rechtschreibung"
-            : "Grammatik/Stil",
-        message: match.message ?? "Diese Stelle sollte korrigiert werden.",
-        ...(match.context?.text ? { context: match.context.text } : {}),
-        ...(suggestion ? { suggestion } : {}),
-        ...(match.rule?.issueType === "misspelling"
-          ? { errorClass: "spelling" as const }
-          : {}),
-      });
-    },
-  );
-  const offlineIssue =
-    !languageTool.online && corrected !== text
-      ? [
-          createIssue({
-            type: "Offline-Grammatik",
-            message:
-              "Die lokale Prüfung hat eine bekannte Form korrigiert. Repariere sie vor dem Fortfahren.",
-            suggestion: corrected,
-          }),
-        ]
-      : [];
-  const taskIssues = getTaskIssues(text, grammar, kind, taskPrompt);
-  const localIssues = writingIssues(text, "de")
-    .filter(
-      /** در evaluateAnswer، فقط اعضای مطابق شرط این مرحله انتخاب می‌شوند؛ خروجی زیرمجموعهٔ ورودی است و عضو تازه ساخته نمی‌شود. ورودی‌ها: issue. */
-      (issue) => issue.ruleId !== "DE_PERFEKT_AUXILIARY",
-    )
-    .map(
-      /** در evaluateAnswer، هر عضو به شکل مورد نیاز مرحلهٔ بعد نگاشت می‌شود؛ ترتیب حفظ و ورودی بازنویسی نمی‌شود. ورودی‌ها: issue. */
+  const review = languageReview(text, languageTool);
+  const taskIssues = taskRequirements(text, grammar, kind, taskPrompt);
+  const issues = [...review.issues, ...taskIssues];
+  const targetHit =
+    !review.unresolved &&
+    !issues.some(
+      /** در evaluateAnswer، شرط عضویت اعضا فقط تصمیم بولی را می‌سازد و وضعیت اصلی نوشته نمی‌شود. ورودی‌ها: issue. */
       (issue) =>
-        createIssue({
-          type: "Lokale Grammatik",
-          message: issue.message,
-          userText: issue.original,
-          correctedText: issue.replacement,
-          explanation: issue.ruleId,
-          suggestion:
-            text.slice(0, issue.start) +
-            issue.replacement +
-            text.slice(issue.end),
-        }),
+        issue.errorClass === "target_grammar" || issue.type === "Zielgrammatik",
     );
-  const issues = [
-    ...languageIssues,
-    ...offlineIssue,
-    ...taskIssues,
-    ...localIssues,
-  ];
-  const targetCorrection = taskIssues.find(
-    /** در evaluateAnswer، اولین عضو مطابق شرط برای قاعده یا پیشنهاد مرتبط انتخاب می‌شود؛ نبود تطبیق undefined می‌ماند. ورودی‌ها: issue. */
-    (issue) => issue.type === "Zielgrammatik" && issue.suggestion,
-  )?.suggestion;
-  const finalCorrection = targetCorrection ?? corrected;
-  const targetHit = !taskIssues.some(
-    /** در evaluateAnswer، شرط عضویت اعضا فقط تصمیم بولی را می‌سازد و وضعیت اصلی نوشته نمی‌شود. ورودی‌ها: issue. */
-    (issue) =>
-      issue.errorClass === "target_grammar" || issue.type === "Zielgrammatik",
-  );
   const relevant = !taskIssues.some(
     /** در evaluateAnswer، شرط عضویت اعضا فقط تصمیم بولی را می‌سازد و وضعیت اصلی نوشته نمی‌شود. ورودی‌ها: issue. */
     (issue) => issue.type === "Aufgabenbezug",
@@ -973,15 +1109,16 @@ export function evaluateAnswer(
   );
   /** نبود مشکل اجازهٔ ادامهٔ تمرین می‌دهد؛ نتیجهٔ بعدی ok همچنان شرط تأیید مستقل همین مسیر را بررسی می‌کند. */
   const practiceReady = issues.length === 0;
-  /** تأیید این گزارش فقط از ارزیابی آنلاین می‌آید؛ بی‌خطا بودن بررسی محلی جای آن را نمی‌گیرد. */
-  const verified = languageTool.online;
+  // An unresolved observation must not certify mastery or become a failed
+  // grammar score just because the provider happened to be reachable.
+  const verified = languageTool.online && !review.unresolved;
   const ok = verified && practiceReady;
 
   return {
     original: text,
-    corrected: finalCorrection,
-    changed: finalCorrection !== text,
-    matches: languageTool.matches,
+    corrected: review.corrected,
+    changed: review.corrected !== text,
+    matches: review.matches,
     online: languageTool.online,
     ...(languageTool.networkError
       ? { networkError: languageTool.networkError }
@@ -992,17 +1129,19 @@ export function evaluateAnswer(
     ok,
     targetHit,
     relevant,
-    accuracyScore,
-    nextAction:
-      issues.length > 0
+    accuracyScore: review.unresolved ? null : accuracyScore,
+    nextAction: review.unresolved
+      ? "repeat"
+      : issues.length > 0
         ? "repair"
         : kind === "review"
           ? "schedule_review"
           : "transfer",
     status: issues.length === 0 ? "correct" : "needs_revision",
     answerLanguage,
-    nextActionText:
-      issues.length === 0
+    nextActionText: review.unresolved
+      ? "برخی پیشنهادها قطعی نیستند. آن بخش‌ها را در متن بررسی کن. برای این پاسخ نمره‌ای ثبت نشد."
+      : issues.length === 0
         ? "حالا این ساختار را در یک جملهٔ جدید به کار ببر."
         : "خطاهای مشخص‌شده را اصلاح و پاسخ را دوباره ارسال کن.",
   };

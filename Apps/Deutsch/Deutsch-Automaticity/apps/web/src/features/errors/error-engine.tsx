@@ -19,7 +19,6 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { MissionRail, MissionTile } from "@/components/ui/mission-tiles";
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/page-header";
 import {
@@ -100,90 +99,87 @@ export function ErrorEngine() {
             error.occurrenceCount >= 3 && error.repairStatus === "fixed",
         ).length >= 1,
       title: "Wiederkehrend gelöst",
-      hint: "1 hochprioren Fehler schließen",
+      hint: "Einen häufigen Fehler beheben",
     },
     {
       key: "clean-slate",
       unlocked: rows.length > 0 && active === 0,
-      title: "Clean Slate",
+      title: "Alles erledigt",
       hint: "Keine aktive Reparatur offen",
     },
   ] as const;
 
   return (
     <div className="space-y-6">
-      <a
-        href="/practice?review=1"
-        className={buttonVariants({ className: "w-fit" })}
-      >
-        Antworten aus eigenständigen Übungen prüfen und korrigieren
-      </a>
-      <a
-        href="/practice?notebook=1"
-        className={buttonVariants({ variant: "outline", className: "w-fit" })}
-      >
-        Übungen aus dem Fehlerheft
-      </a>
       <PageHeader
-        description="Jede Studiokorrektur wird klassifiziert, zusammengeführt und als Reparaturkette wieder eingeplant. Wiederkehrende Fehler stehen zuerst."
+        description="Korrigiere eigene Fehler aus dem Gesprächsstudio. Probiere es anschließend ohne Hilfe noch einmal."
         kicker="Gezielt reparieren"
-        title="Persönlicher Fehlermotor"
+        title="Fehlerwerkstatt"
       />
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Summary value={rows.length} label="Fehlerklassen" />
-        <Summary value={recurring} label="Hohe Priorität · 3× oder mehr" />
-        <Summary value={fixed} label="Stabil repariert" />
+      <div className="flex flex-wrap gap-3">
+        <a
+          href="/practice?review=1"
+          className={buttonVariants({ className: "w-fit" })}
+        >
+          Gespeicherte Antworten ansehen
+        </a>
+        <a
+          href="/practice?notebook=1"
+          className={buttonVariants({ variant: "outline", className: "w-fit" })}
+        >
+          Beispiele aus dem Fehlerheft
+        </a>
       </div>
 
-      <MissionRail label="Reparaturmissionen">
-        <MissionTile title="Mission 1">
-          Heute einen aktiven Fehler sauber reparieren.
-        </MissionTile>
-        <MissionTile title="Mission 2">
-          1 wiederkehrenden Fehler (3x+) priorisiert bearbeiten.
-        </MissionTile>
-        <MissionTile title="Mission 3">
-          Aktive Reparaturen: {active}
-        </MissionTile>
-      </MissionRail>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Badges</CardTitle>
-          <CardDescription>
-            Motivierende Meilensteine für die Reparaturkette.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-2 sm:grid-cols-3">
-          {achievements.map((achievement) => (
-            <div
-              key={achievement.key}
-              className="flex flex-col items-start gap-2 rounded-lg border p-3 text-sm sm:flex-row sm:items-center"
-            >
-              <Award
-                className={`size-4 ${achievement.unlocked ? "text-amber-600" : "text-muted-foreground"}`}
-              />
-              <span className="min-w-0 flex-1 font-medium">
-                {achievement.title}
-              </span>
-              <Badge
-                className="max-w-full sm:max-w-[12rem]"
-                variant={achievement.unlocked ? "secondary" : "outline"}
-              >
-                {achievement.unlocked ? "Erreicht" : achievement.hint}
-              </Badge>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4">
-        {rows.map((error) => (
-          <ErrorRepairCard key={error.id} error={error} />
-        ))}
-      </div>
-
+      {rows.length > 0 && (
+        <>
+          {" "}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Summary value={rows.length} label="Fehlerklassen" />
+            <Summary value={recurring} label="Hohe Priorität · 3× oder mehr" />
+            <Summary value={fixed} label="Stabil repariert" />
+          </div>
+          <details>
+            <summary className="cursor-pointer py-3 font-medium">
+              Erreichte Ziele
+            </summary>
+            <Card>
+              <CardHeader>
+                <CardTitle>Meine Fortschritte</CardTitle>
+                <CardDescription>
+                  Motivierende Meilensteine für die Reparaturkette.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-2 sm:grid-cols-3">
+                {achievements.map((achievement) => (
+                  <div
+                    key={achievement.key}
+                    className="flex flex-col items-start gap-2 rounded-lg border p-3 text-sm sm:flex-row sm:items-center"
+                  >
+                    <Award
+                      className={`size-4 ${achievement.unlocked ? "text-amber-600" : "text-muted-foreground"}`}
+                    />
+                    <span className="min-w-0 flex-1 font-medium">
+                      {achievement.title}
+                    </span>
+                    <Badge
+                      className="max-w-full sm:max-w-[12rem]"
+                      variant={achievement.unlocked ? "secondary" : "outline"}
+                    >
+                      {achievement.unlocked ? "Erreicht" : achievement.hint}
+                    </Badge>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </details>
+          <div className="grid gap-4">
+            {rows.map((error) => (
+              <ErrorRepairCard key={error.id} error={error} />
+            ))}
+          </div>
+        </>
+      )}
       {rows.length === 0 && (
         <Card>
           <CardContent>
@@ -198,6 +194,9 @@ export function ErrorEngine() {
                   automatisch hier eingeordnet.
                 </EmptyDescription>
               </EmptyHeader>
+              <a href="/studio" className={buttonVariants()}>
+                Im Studio üben
+              </a>
             </Empty>
           </CardContent>
         </Card>

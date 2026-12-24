@@ -93,6 +93,22 @@ export function formatTime(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+/** The downloaded bytes stay in their original container; never relabel them. */
+export function recordingDownloadName(type: string) {
+  const mime = type.split(";")[0]?.trim().toLowerCase();
+  const extension =
+    mime === "audio/webm"
+      ? "webm"
+      : mime === "audio/ogg"
+        ? "ogg"
+        : mime === "audio/mp4"
+          ? "m4a"
+          : ["audio/wav", "audio/wave", "audio/x-wav"].includes(mime ?? "")
+            ? "wav"
+            : "audio";
+  return `meine-ausspracheaufnahme.${extension}`;
+}
+
 export function countWords(value: string) {
   return value.trim().match(/[\p{L}\p{N}'’-]+/gu)?.length ?? 0;
 }

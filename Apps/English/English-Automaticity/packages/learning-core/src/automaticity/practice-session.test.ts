@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   parseSavedPracticeSession,
   preparePracticeSession,
+  practiceResumeNotice,
   shouldResumeSavedPractice,
   type PracticeSession,
 } from "./practice-session";
@@ -24,6 +25,21 @@ const saved: PracticeSession = {
 };
 
 describe("practice session continuity", () => {
+  test("a reopened empty question is not described as a restored draft", () => {
+    const empty = { ...saved, draft: "" };
+    expect(practiceResumeNotice(empty, "fa")).toContain(
+      "پاسخ نوشتاری برای بازیابی وجود نداشت",
+    );
+    expect(practiceResumeNotice(empty, "en")).toContain(
+      "No written draft was restored",
+    );
+    expect(practiceResumeNotice(saved, "fa")).toContain(
+      "پیش‌نویس پاسخ بازگردانده شد",
+    );
+    expect(
+      practiceResumeNotice({ ...empty, audioId: "recording-1" }, "fa"),
+    ).toContain("اطلاعات تلاش قبلی");
+  });
   test("returning to a task restores its draft and original help state", () => {
     const assisted = { ...saved, hintCount: 2, exampleSeen: true };
     const restored = preparePracticeSession(
@@ -118,4 +134,20 @@ describe("practice session continuity", () => {
       ),
     ).toThrow();
   });
+});
+
+test("a separate Persian meaning survives a pause without becoming the target-language answer", () => {
+  const note = { ...saved, draft: "", meaningFa: "جلسهٔ ما فرداست." };
+  expect(shouldResumeSavedPractice(note, "general")).toBe(true);
+  const restored = preparePracticeSession(
+    task,
+    parseSavedPracticeSession(JSON.stringify(note)),
+    at,
+  );
+  expect(restored.resumed).toBe(true);
+  expect(restored.session.draft).toBe("");
+  expect(restored.session.meaningFa).toBe(note.meaningFa);
+  expect(() =>
+    parseSavedPracticeSession(JSON.stringify({ ...note, meaningFa: 12 })),
+  ).toThrow("invalid_session");
 });

@@ -49,7 +49,7 @@ const questions: Record<string, readonly [string, readonly string[]][]> = {
     [
       "Write two short sentences introducing yourself to a new classmate. Include your name or role and how you feel today.",
       [
-        "برای هم‌کلاسی تازه‌ات دو جملهٔ کوتاه بنویس.",
+        "برای هم‌کلاسی تازه‌ات دو جمله بنویس. اول نام یا نقشت را بگو، بعد حال امروزت را.",
         "جملهٔ اول: نام یا نقش خودت را بگو. جملهٔ دوم: بگو امروز چه حالی داری.",
         "این یک پاسخ شخصی است؛ نام و احساس خودت را انتخاب کن و متن سؤال را کپی نکن.",
       ],
@@ -57,7 +57,7 @@ const questions: Record<string, readonly [string, readonly string[]][]> = {
     [
       "A visitor is looking for the right room. Write a short welcome message explaining who you are, where the group is and whether everyone is ready to start.",
       [
-        "یک مهمان اتاق درست را پیدا نمی‌کند. برایش یک پیام خوشامد کوتاه بنویس.",
+        "به مهمان خوشامد بگو و بنویس کیستی، گروه کجاست و آیا همه آماده‌اند.",
         "در پیام سه نکته را بگو: تو چه کسی هستی، گروه کجاست و آیا همه برای شروع آماده‌اند.",
       ],
     ],
@@ -178,7 +178,7 @@ const questions: Record<string, readonly [string, readonly string[]][]> = {
     [
       "Stelle dich einer neuen Lerngruppe in zwei kurzen Sätzen vor. Sage, wer du bist und wie es dir heute geht.",
       [
-        "خودت را به یک گروه تازهٔ یادگیری معرفی کن. دو جملهٔ کوتاه بنویس.",
+        "برای گروه تازه‌ات دو جمله بنویس. اول نام یا نقشت را بگو، بعد حال امروزت را.",
         "جملهٔ اول: نام یا نقش خودت را بگو. جملهٔ دوم: بگو امروز چه حالی داری؛ مثلاً خسته، خوشحال یا آماده‌ای.",
         "این یک پاسخ شخصی است؛ نام و احساس خودت را انتخاب کن و متن سؤال را کپی نکن.",
       ],
@@ -186,7 +186,7 @@ const questions: Record<string, readonly [string, readonly string[]][]> = {
     [
       "Eine neue Kollegin sucht euer Team. Schreibe eine kurze Begrüßung: Wer seid ihr, wo seid ihr und ist die Gruppe bereit anzufangen?",
       [
-        "یک همکار تازه دنبال گروه شما می‌گردد. برایش یک پیام خوشامد کوتاه بنویس.",
+        "به همکار تازه خوشامد بگو و بنویس چه کسانی هستید، کجایید و آیا گروه آماده است.",
         "در پیام سه نکته را بگو: شما چه کسانی هستید، کجا هستید و آیا گروه برای شروع آماده است.",
       ],
     ],

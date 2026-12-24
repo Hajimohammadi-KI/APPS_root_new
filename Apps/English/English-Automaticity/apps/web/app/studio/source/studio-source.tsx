@@ -1,13 +1,13 @@
 "use client";
 import { SpeechPracticePanel } from "./speech-practice-panel";
 import { PronunciationPanel } from "./pronunciation-panel";
-import { LearningNavigation } from "@/components/learning-navigation";
+import { ConversationFollowupCard } from "./conversation-followup-card";
 import { Disclosure } from "@/components/ui/disclosure";
 import { AutomaticityEvidenceSummary } from "@/features/components/automaticity-evidence-summary";
 import { AppUpdateNotice } from "@/features/components/app-update-notice";
 import { useAppStore } from "@/features/store/app-store";
 import { playTeacherAudioByContextKey } from "@/lib/teacher-content";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   conversationTopics,
   copy,
@@ -94,7 +94,19 @@ export default function Home() {
 
   useEffect(() => {
     const entry = readStudioEntry(window.location.search);
-    if (!entry) return;
+    if (!entry) {
+      const requested = new URLSearchParams(window.location.search).get(
+        "resume",
+      );
+      if (
+        requested &&
+        conversationTopics.some(
+          (topic) => topic.path === path && topic.id === requested,
+        )
+      )
+        setTopicId(requested);
+      return;
+    }
     if (entry.kind === "integrated-skills") {
       setLevel(entry.level);
       if (entry.topicId) setTopicId(entry.topicId);
@@ -194,42 +206,68 @@ export default function Home() {
     [matchedSpokenChunks],
   );
 
+  const recordingBusy = recorder.starting || recorder.recordingState !== "idle";
+  const teacherPlaybackRun = useRef(0);
+  const teacherPlaybackAbort = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!recordingBusy) return;
+    teacherPlaybackRun.current++;
+    teacherPlaybackAbort.current?.abort();
+    teacherPlaybackAbort.current = null;
+  }, [recordingBusy]);
+  useEffect(
+    () => () => {
+      teacherPlaybackRun.current++;
+      teacherPlaybackAbort.current?.abort();
+    },
+    [],
+  );
+
   async function speak(contextKey?: string) {
+    if (recordingBusy) return;
+    const run = ++teacherPlaybackRun.current;
+    teacherPlaybackAbort.current?.abort();
+    const controller = new AbortController();
+    teacherPlaybackAbort.current = controller;
+    recorder.setMessage(null);
+    const reportPlaybackFailure = () => {
+      if (teacherPlaybackRun.current === run)
+        recorder.setMessage(
+          "The recording could not be played on this device. Check the sound settings or try another browser.",
+        );
+    };
     const teacherKey =
       contextKey === selected.task
         ? `conversation.${selected.id}`
         : contextKey?.startsWith("conversation.")
           ? contextKey
           : undefined;
-    const played = teacherKey
-      ? await playTeacherAudioByContextKey(teacherKey)
-      : false;
-    if (!played)
+    const result = teacherKey
+      ? await playTeacherAudioByContextKey(
+          teacherKey,
+          reportPlaybackFailure,
+          controller.signal,
+        )
+      : "missing";
+    if (teacherPlaybackRun.current !== run) return;
+    if (result === "unavailable") reportPlaybackFailure();
+    if (result === "missing")
       recorder.setMessage(
         "No human recording is attached yet. Ask the teacher to add one in Teacher Studio.",
       );
   }
 
   const chooseTopic = (update: () => void) => {
+    teacherPlaybackRun.current++;
+    teacherPlaybackAbort.current?.abort();
+    teacherPlaybackAbort.current = null;
     update();
     recorder.resetSession();
   };
 
   return (
     <div className="conversation-page conversation-standalone">
-      <aside className="sidebar">
-        <a className="studio-brand" href="/">
-          English Automaticity
-        </a>
-        <LearningNavigation language="en" current="/studio" />
-      </aside>
-
-      <main className="studio-main">
-        <details className="studio-mobile-navigation">
-          <summary>Navigation</summary>
-          <LearningNavigation language="en" current="/studio" />
-        </details>
-
+      <main className="studio-main" data-studio-topic={selected.id}>
         <header>
           <div>
             <h1>{text.title}</h1>
@@ -243,8 +281,6 @@ export default function Home() {
             <div className="profile">E</div>
           </div>
         </header>
-
-        <AppUpdateNotice />
 
         {dailyActivity !== null && (
           <DailyContextBar
@@ -317,7 +353,10 @@ export default function Home() {
               selected={selected}
               matchedChunkTexts={matchedChunkTexts}
               onSpeak={(value) => void speak(value)}
+              audioDisabled={recordingBusy}
             />
+
+            <AppUpdateNotice />
 
             <RecordCard
               text={text}
@@ -345,6 +384,7 @@ export default function Home() {
               }}
               onReplay={() => void recorder.audioRef.current?.play()}
               onRecord={() => void recorder.startRecording()}
+              onCancelMicrophoneRequest={recorder.cancelMicrophoneRequest}
               onPauseOrResume={recorder.pauseOrResume}
               onStop={recorder.finishRecording}
               onEvaluate={() => void recorder.evaluateTranscript()}
@@ -372,13 +412,38 @@ export default function Home() {
               variant={state.settings.englishVariant}
             />
 
+            <ConversationFollowupCard
+              key={selected.id}
+              language="en"
+              voiceLocale={state.settings.englishVariant}
+              topicId={selected.id}
+              level={selected.level}
+              topic={selected.topic}
+              task={selected.task}
+              transcript={recorder.transcript}
+              ready={
+                !recordingBusy &&
+                !recorder.draftPending &&
+                !recorder.transcriptReviewRequired
+              }
+            />
+
             <SpeechPracticePanel
+              textReady={
+                !recorder.draftPending && !recorder.transcriptReviewRequired
+              }
+              /* Reset the recorder controls per topic without losing the review list. */
+              topicId={selected.id}
+              practiceMode={practiceMode}
               transcript={recorder.transcript}
               evidence={recorder.recognitionEvidence}
               waveform={recorder.waveform}
               language={language}
               level={selected.level}
-              onSpeak={(value) => void speak(value)}
+              voiceLocale={state.settings.englishVariant}
+              audioUrl={recorder.audioUrl}
+              audioBlob={recorder.audioBlob}
+              recordingBusy={recordingBusy}
             />
 
             {active === 0 && (
@@ -388,6 +453,7 @@ export default function Home() {
                 task={selected.task}
                 onPlay={() => void speak(selected.task)}
                 onReady={() => setActive(1)}
+                audioDisabled={recordingBusy}
               />
             )}
             {active === 2 && (

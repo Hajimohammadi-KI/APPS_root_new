@@ -18,9 +18,12 @@ const CONFIRMATION = "LÖSCHEN";
  * explicit choice to skip it) and the typed confirmation word. */
 export function DeleteAllDataCard({
   onExport,
+  onConfirm,
 }: {
-  onExport: () => Promise<boolean>;
+  onConfirm: () => void;
+  onExport: () => Promise<"failed" | "requested" | "saved">;
 }) {
+  const [pending, setPending] = useState(false);
   const [backedUp, setBackedUp] = useState(false);
   const [skipBackup, setSkipBackup] = useState(false);
   const [typed, setTyped] = useState("");
@@ -34,10 +37,19 @@ export function DeleteAllDataCard({
   async function backup() {
     setBusy(true);
     try {
-      setBackedUp(await onExport());
+      setPending(false);
+      const result = await onExport();
+      setBackedUp(result === "saved");
+      setPending(result === "requested");
     } finally {
       setBusy(false);
     }
+  }
+
+  function confirmBackup() {
+    setPending(false);
+    setBackedUp(true);
+    onConfirm();
   }
 
   async function remove() {
@@ -72,8 +84,10 @@ export function DeleteAllDataCard({
         </CardTitle>
         <CardDescription>
           Entfernt Fortschritt, Antworten, Aufnahmen und Einstellungen dieser
-          App von diesem Gerät. Die App speichert nichts auf einem Server. Ziehe
-          gesendete Kommentare vorher zurück: Ihre Quittung wird mitgelöscht.
+          App von diesem Gerät. Dieses Gerät wird getrennt. Lösche die
+          synchronisierte Kopie bei Bedarf zuerst im Bereich „Synchronisierung“.
+          Ziehe gesendete Kommentare vorher zurück: Ihre Quittung wird
+          mitgelöscht.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
@@ -84,9 +98,19 @@ export function DeleteAllDataCard({
             variant="outline"
           >
             {backedUp
-              ? "Sicherung heruntergeladen"
+              ? "Sicherung bestätigt"
               : "1. Zuerst eine Sicherung herunterladen"}
           </Button>
+          {pending ? (
+            <Button
+              type="button"
+              variant="outline"
+              data-confirm-backup=""
+              onClick={confirmBackup}
+            >
+              Ich habe die JSON-Datei gespeichert
+            </Button>
+          ) : null}
           <label className="flex items-center gap-2 text-sm">
             <input
               checked={skipBackup}

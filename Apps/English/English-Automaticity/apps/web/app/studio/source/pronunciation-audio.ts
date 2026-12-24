@@ -1,3 +1,5 @@
+import { selectMirroredMicrophoneChannel } from "@automaticity/learning-core/speech";
+
 const SAMPLE_RATE = 16_000;
 const MAX_SECONDS = 30;
 const MAX_RECORDING_BYTES = 20_000_000;
@@ -23,6 +25,20 @@ export function validatePronunciationAudio(audio: {
     throw new Error(
       "Record a pronunciation clip of 30 seconds or less. The original recording has not been shortened.",
     );
+}
+
+/** Some browsers encode a mono microphone twice. Only accept stereo when both
+ * channels are nearly identical; a silent or different channel is not mixed. */
+export function selectMirroredStereoChannel(
+  first: Float32Array,
+  second: Float32Array,
+): Float32Array {
+  const channel = selectMirroredMicrophoneChannel(first, second);
+  if (!channel)
+    throw new Error(
+      "Use a mono recording; silent, invalid or different audio channels cannot be assessed here.",
+    );
+  return channel;
 }
 
 /** Preserve float samples for local inference, with safe uniform attenuation. */
@@ -108,14 +124,29 @@ export async function preparePronunciationSamples(
         "This browser could not decode the recording. No audio was sent.",
       );
     }
-    validatePronunciationAudio(decoded);
+    const isStereo = decoded.numberOfChannels === 2;
+    validatePronunciationAudio({
+      numberOfChannels: isStereo ? 1 : decoded.numberOfChannels,
+      sampleRate: decoded.sampleRate,
+      length: decoded.length,
+    });
+    let sourceBuffer = decoded;
+    if (isStereo) {
+      const channel = selectMirroredStereoChannel(
+        decoded.getChannelData(0),
+        decoded.getChannelData(1),
+      );
+      const mono = context.createBuffer(1, decoded.length, decoded.sampleRate);
+      mono.getChannelData(0).set(channel);
+      sourceBuffer = mono;
+    }
     const renderer = new OfflineAudioContext(
       1,
       Math.ceil((decoded.length / decoded.sampleRate) * SAMPLE_RATE),
       SAMPLE_RATE,
     );
     const source = renderer.createBufferSource();
-    source.buffer = decoded;
+    source.buffer = sourceBuffer;
     source.connect(renderer.destination);
     source.start();
     const rendered = await renderer.startRendering();

@@ -1,3 +1,6 @@
+import { AppUpdateNotice } from "@/features/components/app-update-notice";
+import { DeviceGuide } from "@/components/device-guide";
+import marker from "../../public/web-release.json";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { feedbackAddress } from "@automaticity/learning-core/feedback";
@@ -24,38 +27,27 @@ export default function SupportPage() {
           <h1>Help and support</h1>
           <p>
             Open this web app on your phone, tablet, or computer. Your progress
-            is saved separately in each browser on each device.
+            is saved in this browser. To continue on another device, use the
+            private sync code on the home page.
           </p>
         </header>
 
+        <p className="my-4" dir="rtl" lang="fa">
+          آزمایش رایگان برنامه ·{" "}
+          <a className="font-semibold underline" href="#local-report">
+            دانلود گزارش مشکل
+          </a>
+        </p>
+        <AppUpdateNotice />
         <SupportUsageGuide />
+        <div id={contact ? "local-report" : undefined}>
+          <ContactFeedback address={contact} release={marker.release} />
+        </div>
 
         <div className="legal-grid">
-          <section className="legal-card">
-            <h2>Windows</h2>
-            <p>
-              Open this web app in Microsoft Edge and choose
-              <strong> Apps → Install English Automaticity</strong>.
-            </p>
-          </section>
-
-          <section className="legal-card">
-            <h2>Android</h2>
-            <p>
-              Open this web app in Chrome. In the browser menu, choose
-              <strong> Add to Home screen</strong> or{" "}
-              <strong>Install app</strong>
-              when offered.
-            </p>
-          </section>
-
-          <section className="legal-card">
-            <h2>iPhone and iPad</h2>
-            <p>
-              Open this web app in Safari and use
-              <strong> Share → Add to Home Screen</strong>.
-            </p>
-          </section>
+          <div className="col-span-full min-w-0">
+            <DeviceGuide language="en" />
+          </div>
 
           <section className="legal-card">
             <h2>Offline use</h2>
@@ -87,8 +79,6 @@ export default function SupportPage() {
             <Link href="/privacy">Read privacy notice →</Link>
           </section>
         </div>
-
-        {contact ? <ContactFeedback address={contact} /> : null}
       </div>
     </main>
   );

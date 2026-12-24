@@ -3,110 +3,90 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>English Grammar Automaticity is offline</title>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'"
+    />
+    <title>English Grammar Automaticity · Try again</title>
     <style>
-      :root {
-        color-scheme: light;
-        font-family:
-          Inter,
-          ui-sans-serif,
-          system-ui,
-          -apple-system,
-          BlinkMacSystemFont,
-          "Segoe UI",
-          sans-serif;
-        background: #f8f5fc;
-        color: #241b2f;
-      }
-
       * {
         box-sizing: border-box;
       }
-
       body {
-        display: grid;
-        min-height: 100vh;
         margin: 0;
-        place-items: center;
-        background:
-          radial-gradient(
-            circle at 18% 12%,
-            rgb(21 94 239 / 10%),
-            transparent 28rem
-          ),
-          #f8f5fc;
-      }
-
-      main {
-        width: min(34rem, calc(100% - 3rem));
-        border: 1px solid #ddd2e8;
-        border-radius: 1.5rem;
-        background: rgb(255 255 255 / 94%);
-        padding: 2.25rem;
-        box-shadow: 0 1.5rem 4rem rgb(18 33 58 / 12%);
-      }
-
-      .mark {
+        min-height: 100vh;
         display: grid;
-        width: 4rem;
-        height: 4rem;
-        border-radius: 1.25rem;
         place-items: center;
-        background: #f1eafa;
-        color: #493465;
-        font-size: 1.65rem;
-        font-weight: 800;
+        padding: 1.5rem;
+        background: #f5f8f9;
+        color: #123f45;
+        font:
+          1rem/1.6 "Segoe UI",
+          sans-serif;
       }
-
-      .eyebrow {
-        margin: 1.5rem 0 0;
-        color: #493465;
-        font-size: 0.75rem;
-        font-weight: 800;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
+      main {
+        width: min(100%, 34rem);
+        border-radius: 1.5rem;
+        padding: clamp(1.5rem, 5vw, 3rem);
+        background: white;
+        border: 1px solid #d5e5e5;
+        box-shadow: 0 16px 48px #123f450c;
       }
-
+      header {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-weight: 650;
+      }
+      svg {
+        flex: none;
+        width: 2.75rem;
+        background: #123f45;
+        border-radius: 0.85rem;
+      }
       h1 {
-        margin: 0.65rem 0 0;
-        font-size: clamp(1.75rem, 5vw, 2.35rem);
-        letter-spacing: -0.035em;
+        font-size: clamp(1.6rem, 3vw, 2rem);
+        line-height: 1.2;
+        margin: 2rem 0 0.75rem;
+        letter-spacing: -0.025em;
       }
-
       p {
-        margin: 0.9rem 0 0;
-        color: #5c526b;
-        line-height: 1.7;
+        color: #435b60;
+        margin: 0 0 1.75rem;
       }
-
-      button {
-        margin-top: 1.6rem;
-        border: 1px solid #493465;
-        border-radius: 0.8rem;
-        background: #493465;
-        padding: 0.82rem 1.15rem;
+      a {
+        display: inline-flex;
         color: white;
-        font: inherit;
-        font-weight: 750;
-        cursor: pointer;
+        background: #00675e;
+        font-weight: 600;
+        padding: 0.75rem 1.4rem;
+        text-decoration: none;
+        border-radius: 0.8rem;
       }
-
-      button:hover {
-        color: #7a5aa0;
+      a:hover {
+        background: #123f45;
+      }
+      a:focus-visible {
+        outline: 3px solid #00675e;
+        outline-offset: 4px;
       }
     </style>
   </head>
   <body>
     <main>
-      <div class="mark" aria-hidden="true">A→</div>
-      <p class="eyebrow">English Grammar Automaticity</p>
-      <h1>You are currently offline.</h1>
+      <header>
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <path fill="#94e5c4" d="M9 12q7-1 12 3v18q-5-4-12-3z" />
+          <path fill="#fff" d="M35 12q-7-1-12 3v18q5-4 12-3z" />
+          <circle cx="31" cy="10" r="4" fill="#ffd07a" /></svg
+        >English Grammar Automaticity
+      </header>
+      <h1>The local app couldn’t open</h1>
       <p>
-        The learning app could not reach its secure online service. Check your
-        connection, then try again. Your saved desktop data remains on this
-        computer.
+        Wait a moment and try again. If this keeps happening, close the app and
+        reopen it. Your saved progress stays on this device.
       </p>
-      <button type="button" onclick="location.reload()">Try again</button>
+      <a href="http://127.0.0.1:3202/">Try again</a>
     </main>
   </body>
 </html>

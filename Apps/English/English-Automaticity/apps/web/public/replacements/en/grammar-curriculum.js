@@ -83,7 +83,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I am a student.",
     "recallTest": "Use be to identify, describe, locate, and state age or condition.",
     "repairTest": "I agree.",
-    "transferTest": "In a new situation, I can use Verb be: am/is/are accurately."
+    "transferTest": "In a new situation, I can use Verb be: am/is/are accurately.",
+    "canDoGoal": "Lesson goal: identify and describe people, places, feelings and situations with be."
   },
   {
     "level": "A1",
@@ -137,7 +138,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "She works here.",
     "recallTest": "Use I, you, he, she, it, we, they as sentence subjects.",
     "repairTest": "She works here.",
-    "transferTest": "In a new situation, I can use Subject pronouns accurately."
+    "transferTest": "In a new situation, I can use Subject pronouns accurately.",
+    "canDoGoal": "Lesson goal: choose the correct pronoun or possessive form from its job in the sentence."
   },
   {
     "level": "A1",
@@ -219,7 +221,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I saw a doctor.",
     "recallTest": "Use a/an for one non-specific countable noun; the for a specific or known noun.",
     "repairTest": "I have a car.",
-    "transferTest": "In a new situation, I can use Articles a/an/the accurately."
+    "transferTest": "In a new situation, I can use Articles a/an/the accurately.",
+    "canDoGoal": "Lesson goal: choose a, an, the or no article from meaning and shared context."
   },
   {
     "level": "A1",
@@ -272,7 +275,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "two books, three boxes, two children",
     "recallTest": "Most nouns add -s/-es; learn irregular plurals separately.",
     "repairTest": "two children",
-    "transferTest": "In a new situation, I can use Plural nouns accurately."
+    "transferTest": "In a new situation, I can use Plural nouns accurately.",
+    "canDoGoal": "Lesson goal: form and use singular, plural and possessive noun phrases accurately."
   },
   {
     "level": "A1",
@@ -326,7 +330,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "This is my phone.",
     "recallTest": "Use my, your, his, her, its, our, their before nouns.",
     "repairTest": "This is my phone.",
-    "transferTest": "In a new situation, I can use Possessive adjectives accurately."
+    "transferTest": "In a new situation, I can use Possessive adjectives accurately.",
+    "canDoGoal": "Lesson goal: choose the correct pronoun or possessive form from its job in the sentence."
   },
   {
     "level": "A1",
@@ -385,7 +390,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I have got a brother.",
     "recallTest": "Use have/has (got) for possession and relationships.",
     "repairTest": "She has a car.",
-    "transferTest": "In a new situation, I can use Have/has got accurately."
+    "transferTest": "In a new situation, I can use Have/has got accurately.",
+    "canDoGoal": "Lesson goal: talk about possession, family relationships, features and common health problems with have got."
   },
   {
     "level": "A1",
@@ -489,7 +495,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "He studies every day.",
     "recallTest": "Use present simple for routines, facts, and permanent situations; add -s for he/she/it.",
     "repairTest": "He studies every day.",
-    "transferTest": "In a new situation, I can use Present simple affirmative accurately."
+    "transferTest": "In a new situation, I can use Present simple affirmative accurately.",
+    "canDoGoal": "Lesson goal: describe routines, repeated actions, facts and stable situations accurately."
   },
   {
     "level": "A1",
@@ -574,7 +581,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I do not drive.",
     "recallTest": "Use do not/does not + base verb.",
     "repairTest": "She doesn’t work.",
-    "transferTest": "In a new situation, I can use Present simple negatives accurately."
+    "transferTest": "In a new situation, I can use Present simple negatives accurately.",
+    "canDoGoal": "Lesson goal: describe routines, repeated actions, facts and stable situations accurately."
   },
   {
     "level": "A1",
@@ -648,7 +656,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Do you live here?",
     "recallTest": "Use Do/Does + subject + base verb.",
     "repairTest": "Does he speak?",
-    "transferTest": "In a new situation, I can use Present simple questions accurately."
+    "transferTest": "In a new situation, I can use Present simple questions accurately.",
+    "canDoGoal": "Lesson goal: describe routines, repeated actions, facts and stable situations accurately."
   },
   {
     "level": "A1",
@@ -707,7 +716,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "There is a bank here.",
     "recallTest": "Use there is for singular and there are for plural existence.",
     "repairTest": "There is a bank.",
-    "transferTest": "In a new situation, I can use There is/There are accurately."
+    "transferTest": "In a new situation, I can use There is/There are accurately.",
+    "canDoGoal": "Lesson goal: say that something exists, describe quantities and ask what is available."
   },
   {
     "level": "A1",
@@ -809,7 +819,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I can swim.",
     "recallTest": "Use can + base verb for ability, permission, and possibility.",
     "repairTest": "I can swim.",
-    "transferTest": "In a new situation, I can use Can/can’t accurately."
+    "transferTest": "In a new situation, I can use Can/can’t accurately.",
+    "canDoGoal": "Lesson goal: express ability, obligation, advice, permission or possibility with the correct modal meaning."
   },
   {
     "level": "A1",
@@ -878,7 +889,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Open the door.",
     "recallTest": "Use the base verb for instructions; use don’t for negative instructions.",
     "repairTest": "Don’t touch the screen.",
-    "transferTest": "In a new situation, I can use Imperatives accurately."
+    "transferTest": "In a new situation, I can use Imperatives accurately.",
+    "canDoGoal": "Lesson goal: give clear instructions, warnings, invitations and inclusive suggestions politely."
   },
   {
     "level": "A1",
@@ -945,7 +957,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The keys are on the table.",
     "recallTest": "Use in, on, at, under, next to, between to locate things.",
     "repairTest": "The keys are on the table.",
-    "transferTest": "In a new situation, I can use Prepositions of place accurately."
+    "transferTest": "In a new situation, I can use Prepositions of place accurately.",
+    "canDoGoal": "Lesson goal: locate people and objects precisely with point, surface, container and relative-position prepositions."
   },
   {
     "level": "A1",
@@ -1008,7 +1021,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "many books, much water",
     "recallTest": "Countable nouns use many/few; uncountable nouns use much/little.",
     "repairTest": "much information",
-    "transferTest": "In a new situation, I can use Countable and uncountable nouns accurately."
+    "transferTest": "In a new situation, I can use Countable and uncountable nouns accurately.",
+    "canDoGoal": "Lesson goal: choose a quantity expression that matches countability, sentence type and intended amount."
   },
   {
     "level": "A2",
@@ -1097,7 +1111,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I am studying now.",
     "recallTest": "Use be + verb-ing for actions happening now or temporary situations.",
     "repairTest": "I am studying now.",
-    "transferTest": "In a new situation, I can use Present continuous accurately."
+    "transferTest": "In a new situation, I can use Present continuous accurately.",
+    "canDoGoal": "Lesson goal: describe actions in progress and temporary situations, and contrast them with routines."
   },
   {
     "level": "A2",
@@ -1155,7 +1170,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I work every day, but I am working at home today.",
     "recallTest": "Use simple for routine; continuous for now or temporary situations.",
     "repairTest": "I know him.",
-    "transferTest": "In a new situation, I can use Present simple vs continuous accurately."
+    "transferTest": "In a new situation, I can use Present simple vs continuous accurately.",
+    "canDoGoal": "Lesson goal: choose between present simple and present continuous from meaning, not from a single time word."
   },
   {
     "level": "A2",
@@ -1208,7 +1224,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "We visited Rome last year.",
     "recallTest": "Use verb-ed for completed past actions with a finished time.",
     "repairTest": "We visited Rome last year.",
-    "transferTest": "In a new situation, I can use Past simple regular accurately."
+    "transferTest": "In a new situation, I can use Past simple regular accurately.",
+    "canDoGoal": "Lesson goal: report completed past events and ask or answer about what happened."
   },
   {
     "level": "A2",
@@ -1261,7 +1278,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "She went home and wrote an email.",
     "recallTest": "Use the irregular past form for completed past actions.",
     "repairTest": "She went home.",
-    "transferTest": "In a new situation, I can use Past simple irregular accurately."
+    "transferTest": "In a new situation, I can use Past simple irregular accurately.",
+    "canDoGoal": "Lesson goal: report completed past events and ask or answer about what happened."
   },
   {
     "level": "A2",
@@ -1320,7 +1338,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Did you call?",
     "recallTest": "Use did/didn’t + base verb.",
     "repairTest": "Did you call?",
-    "transferTest": "In a new situation, I can use Past simple questions and negatives accurately."
+    "transferTest": "In a new situation, I can use Past simple questions and negatives accurately.",
+    "canDoGoal": "Lesson goal: report completed past events and ask or answer about what happened."
   },
   {
     "level": "A2",
@@ -1389,7 +1408,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I think it will rain.",
     "recallTest": "Use will for predictions, spontaneous decisions, and promises.",
     "repairTest": "I will help.",
-    "transferTest": "In a new situation, I can use Future with will accurately."
+    "transferTest": "In a new situation, I can use Future with will accurately.",
+    "canDoGoal": "Lesson goal: make spontaneous decisions, offers, promises and evidence-based predictions with will."
   },
   {
     "level": "A2",
@@ -1462,7 +1482,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I am going to study tonight.",
     "recallTest": "Use be going to for intentions and evidence-based predictions.",
     "repairTest": "I am going to study.",
-    "transferTest": "In a new situation, I can use Be going to accurately."
+    "transferTest": "In a new situation, I can use Be going to accurately.",
+    "canDoGoal": "Lesson goal: describe prior plans and predictions based on present evidence."
   },
   {
     "level": "A2",
@@ -1515,7 +1536,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "This book is easier than that one.",
     "recallTest": "Use -er/more + than to compare two things.",
     "repairTest": "easier",
-    "transferTest": "In a new situation, I can use Comparatives accurately."
+    "transferTest": "In a new situation, I can use Comparatives accurately.",
+    "canDoGoal": "Lesson goal: compare people, things and changes with an accurate form and degree."
   },
   {
     "level": "A2",
@@ -1568,7 +1590,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "It is the most useful app.",
     "recallTest": "Use the -est/most to compare one with a group.",
     "repairTest": "the easiest",
-    "transferTest": "In a new situation, I can use Superlatives accurately."
+    "transferTest": "In a new situation, I can use Superlatives accurately.",
+    "canDoGoal": "Lesson goal: compare people, things and changes with an accurate form and degree."
   },
   {
     "level": "A2",
@@ -1633,7 +1656,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I have some questions.",
     "recallTest": "Use some mainly in affirmative statements; any in questions/negatives.",
     "repairTest": "I don’t have any time.",
-    "transferTest": "In a new situation, I can use Some/any/no accurately."
+    "transferTest": "In a new situation, I can use Some/any/no accurately.",
+    "canDoGoal": "Lesson goal: choose a quantity expression that matches countability, sentence type and intended amount."
   },
   {
     "level": "A2",
@@ -1696,7 +1720,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "many ideas, much time, a lot of work",
     "recallTest": "Use many with countable plural, much with uncountable, a lot of with both.",
     "repairTest": "many books",
-    "transferTest": "In a new situation, I can use Much/many/a lot of accurately."
+    "transferTest": "In a new situation, I can use Much/many/a lot of accurately.",
+    "canDoGoal": "Lesson goal: choose a quantity expression that matches countability, sentence type and intended amount."
   },
   {
     "level": "A2",
@@ -1774,7 +1799,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I often study.",
     "recallTest": "Place usually/often before main verbs but after be.",
     "repairTest": "I often study.",
-    "transferTest": "In a new situation, I can use Adverbs of frequency accurately."
+    "transferTest": "In a new situation, I can use Adverbs of frequency accurately.",
+    "canDoGoal": "Lesson goal: describe how often something happens and place frequency expressions naturally."
   },
   {
     "level": "A2",
@@ -1828,7 +1854,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Please call me.",
     "recallTest": "Use me, you, him, her, it, us, them as objects.",
     "repairTest": "Please call me.",
-    "transferTest": "In a new situation, I can use Object pronouns accurately."
+    "transferTest": "In a new situation, I can use Object pronouns accurately.",
+    "canDoGoal": "Lesson goal: choose the correct pronoun or possessive form from its job in the sentence."
   },
   {
     "level": "A2",
@@ -1882,7 +1909,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "You must be careful.",
     "recallTest": "Use must for strong speaker obligation; have to for external necessity.",
     "repairTest": "I must go.",
-    "transferTest": "In a new situation, I can use Must/have to accurately."
+    "transferTest": "In a new situation, I can use Must/have to accurately.",
+    "canDoGoal": "Lesson goal: express ability, obligation, advice, permission or possibility with the correct modal meaning."
   },
   {
     "level": "B1",
@@ -1963,7 +1991,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I have lived here for three years.",
     "recallTest": "Use have/has + past participle for life experience, unfinished time, and present results.",
     "repairTest": "I have lived here for three years.",
-    "transferTest": "In a new situation, I can use Present perfect accurately."
+    "transferTest": "In a new situation, I can use Present perfect accurately.",
+    "canDoGoal": "Lesson goal: connect past experience or a past event to the present without using a finished past time."
   },
   {
     "level": "B1",
@@ -2022,7 +2051,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I have seen it.",
     "recallTest": "Use present perfect without finished past time; past simple with a finished time.",
     "repairTest": "I saw it yesterday.",
-    "transferTest": "In a new situation, I can use Present perfect vs past simple accurately."
+    "transferTest": "In a new situation, I can use Present perfect vs past simple accurately.",
+    "canDoGoal": "Lesson goal: connect past experience or a past event to the present without using a finished past time."
   },
   {
     "level": "B1",
@@ -2080,7 +2110,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "for two years; since 2024",
     "recallTest": "Use for + duration; since + starting point.",
     "repairTest": "for two years",
-    "transferTest": "In a new situation, I can use For and since accurately."
+    "transferTest": "In a new situation, I can use For and since accurately.",
+    "canDoGoal": "Lesson goal: state duration and starting points with for and since."
   },
   {
     "level": "B1",
@@ -2133,7 +2164,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I was studying when you called.",
     "recallTest": "Use was/were + verb-ing for an action in progress at a past time.",
     "repairTest": "I was studying when you called.",
-    "transferTest": "In a new situation, I can use Past continuous accurately."
+    "transferTest": "In a new situation, I can use Past continuous accurately.",
+    "canDoGoal": "Lesson goal: describe an action in progress at a past time and connect it to a shorter event."
   },
   {
     "level": "B1",
@@ -2186,7 +2218,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "We were eating when the phone rang.",
     "recallTest": "Use continuous for background, simple for the interrupting event.",
     "repairTest": "We were eating when the phone rang.",
-    "transferTest": "In a new situation, I can use Past continuous vs past simple accurately."
+    "transferTest": "In a new situation, I can use Past continuous vs past simple accurately.",
+    "canDoGoal": "Lesson goal: describe an action in progress at a past time and connect it to a shorter event."
   },
   {
     "level": "B1",
@@ -2279,7 +2312,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "If I have time, I will call you.",
     "recallTest": "Use if + present, will + base verb for a real future possibility.",
     "repairTest": "If I have time.",
-    "transferTest": "In a new situation, I can use First conditional accurately."
+    "transferTest": "In a new situation, I can use First conditional accurately.",
+    "canDoGoal": "Lesson goal: express a real future possibility and vary the clause order accurately."
   },
   {
     "level": "B1",
@@ -2352,7 +2386,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "If I had more time, I would study German.",
     "recallTest": "Use if + past, would + base verb for hypothetical present/future situations.",
     "repairTest": "If I had time.",
-    "transferTest": "In a new situation, I can use Second conditional accurately."
+    "transferTest": "In a new situation, I can use Second conditional accurately.",
+    "canDoGoal": "Lesson goal: express an imaginary or unlikely present/future situation and vary the clause order accurately."
   },
   {
     "level": "B1",
@@ -2421,7 +2456,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The woman who called is my teacher.",
     "recallTest": "Use who for people, which for things, that for either in defining clauses.",
     "repairTest": "The woman who called is my aunt.",
-    "transferTest": "In a new situation, I can use Relative clauses accurately."
+    "transferTest": "In a new situation, I can use Relative clauses accurately.",
+    "canDoGoal": "Lesson goal: connect ideas in a clear sentence while showing time, reason, contrast, condition or description."
   },
   {
     "level": "B1",
@@ -2475,7 +2511,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I enjoy reading.",
     "recallTest": "Some verbs take -ing, others to-infinitive; meaning can change.",
     "repairTest": "I enjoy reading.",
-    "transferTest": "In a new situation, I can use Gerunds and infinitives accurately."
+    "transferTest": "In a new situation, I can use Gerunds and infinitives accurately.",
+    "canDoGoal": "Lesson goal: choose the verb pattern that preserves the intended meaning."
   },
   {
     "level": "B1",
@@ -2543,7 +2580,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "You should practise every day.",
     "recallTest": "Use should/shouldn’t + base verb for advice.",
     "repairTest": "You should practise every day.",
-    "transferTest": "In a new situation, I can use Modal verbs of advice accurately."
+    "transferTest": "In a new situation, I can use Modal verbs of advice accurately.",
+    "canDoGoal": "Lesson goal: express ability, obligation, advice, permission or possibility with the correct modal meaning."
   },
   {
     "level": "B1",
@@ -2597,7 +2635,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "English is spoken worldwide.",
     "recallTest": "Use be + past participle when the action/result matters more than the agent.",
     "repairTest": "The bridge was built in 1990.",
-    "transferTest": "In a new situation, I can use Passive present and past accurately."
+    "transferTest": "In a new situation, I can use Passive present and past accurately.",
+    "canDoGoal": "Lesson goal: focus on an action or result when the agent is unknown, obvious or less important."
   },
   {
     "level": "B1",
@@ -2650,7 +2689,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "She said that she was tired.",
     "recallTest": "Backshift tense when reporting past speech if the situation is no longer current.",
     "repairTest": "Yesterday she said that she was tired.",
-    "transferTest": "In a new situation, I can use Reported statements accurately."
+    "transferTest": "In a new situation, I can use Reported statements accurately.",
+    "canDoGoal": "Lesson goal: report statements, questions and instructions while preserving the original meaning."
   },
   {
     "level": "B1",
@@ -2708,7 +2748,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "You’re ready, aren’t you?",
     "recallTest": "Use an opposite-polarity auxiliary tag to check information.",
     "repairTest": "You’re ready, aren’t you?",
-    "transferTest": "In a new situation, I can use Question tags accurately."
+    "transferTest": "In a new situation, I can use Question tags accurately.",
+    "canDoGoal": "Lesson goal: add a natural question tag to check information or invite agreement."
   },
   {
     "level": "B1",
@@ -2762,7 +2803,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "It is too difficult.",
     "recallTest": "Use too + adjective for excess; adjective + enough for sufficiency.",
     "repairTest": "clear enough.",
-    "transferTest": "In a new situation, I can use Too/enough accurately."
+    "transferTest": "In a new situation, I can use Too/enough accurately.",
+    "canDoGoal": "Lesson goal: express excess and sufficiency with the correct word order."
   },
   {
     "level": "B2",
@@ -2840,7 +2882,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I have been working since eight.",
     "recallTest": "Use have/has been + verb-ing for duration or recent repeated activity.",
     "repairTest": "I have been working since eight.",
-    "transferTest": "In a new situation, I can use Present perfect continuous accurately."
+    "transferTest": "In a new situation, I can use Present perfect continuous accurately.",
+    "canDoGoal": "Lesson goal: connect a continuing or repeated activity to the present and describe its duration."
   },
   {
     "level": "B2",
@@ -2893,7 +2936,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The train had left before we arrived.",
     "recallTest": "Use had + past participle for an earlier past action.",
     "repairTest": "The train had left before we arrived.",
-    "transferTest": "In a new situation, I can use Past perfect accurately."
+    "transferTest": "In a new situation, I can use Past perfect accurately.",
+    "canDoGoal": "Lesson goal: make the order of two past events clear."
   },
   {
     "level": "B2",
@@ -2951,7 +2995,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "She had been waiting for an hour.",
     "recallTest": "Use had been + verb-ing to emphasize duration before a past point.",
     "repairTest": "She had been waiting for an hour before he came.",
-    "transferTest": "In a new situation, I can use Past perfect continuous accurately."
+    "transferTest": "In a new situation, I can use Past perfect continuous accurately.",
+    "canDoGoal": "Lesson goal: show how long an activity had continued before another past event."
   },
   {
     "level": "B2",
@@ -3026,7 +3071,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "This time tomorrow, I will be travelling.",
     "recallTest": "Use will be + verb-ing for an action in progress at a future time.",
     "repairTest": "This time tomorrow, I will be travelling.",
-    "transferTest": "In a new situation, I can use Future continuous accurately."
+    "transferTest": "In a new situation, I can use Future continuous accurately.",
+    "canDoGoal": "Lesson goal: describe an action that will be in progress at a future time."
   },
   {
     "level": "B2",
@@ -3104,7 +3150,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "By Friday, I will have finished.",
     "recallTest": "Use will have + past participle for completion before a future time.",
     "repairTest": "By Friday, I will have finished the report.",
-    "transferTest": "In a new situation, I can use Future perfect accurately."
+    "transferTest": "In a new situation, I can use Future perfect accurately.",
+    "canDoGoal": "Lesson goal: describe what will be completed before a future deadline."
   },
   {
     "level": "B2",
@@ -3202,7 +3249,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "If I had studied, I would have passed.",
     "recallTest": "Use if + past perfect, would have + past participle for unreal past situations.",
     "repairTest": "If I had studied, I would have passed.",
-    "transferTest": "In a new situation, I can use Third conditional accurately."
+    "transferTest": "In a new situation, I can use Third conditional accurately.",
+    "canDoGoal": "Lesson goal: express an unreal past and its imagined result and vary the clause order accurately."
   },
   {
     "level": "B2",
@@ -3270,7 +3318,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "If I had taken the job, I would live in Berlin now.",
     "recallTest": "Combine past condition and present result, or present condition and past result.",
     "repairTest": "If I had taken.",
-    "transferTest": "In a new situation, I can use Mixed conditionals accurately."
+    "transferTest": "In a new situation, I can use Mixed conditionals accurately.",
+    "canDoGoal": "Lesson goal: express a past cause with a present result and vary the clause order accurately."
   },
   {
     "level": "B2",
@@ -3329,7 +3378,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "She must be busy.",
     "recallTest": "Use must/might/can’t + base verb for degrees of certainty now.",
     "repairTest": "She must be busy.",
-    "transferTest": "In a new situation, I can use Modal deduction present accurately."
+    "transferTest": "In a new situation, I can use Modal deduction present accurately.",
+    "canDoGoal": "Lesson goal: express present or future probability and certainty without presenting guesses as facts."
   },
   {
     "level": "B2",
@@ -3387,7 +3437,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "They must have forgotten.",
     "recallTest": "Use must/might/can’t have + past participle for past deduction.",
     "repairTest": "They must have forgotten.",
-    "transferTest": "In a new situation, I can use Modal deduction past accurately."
+    "transferTest": "In a new situation, I can use Modal deduction past accurately.",
+    "canDoGoal": "Lesson goal: make careful deductions about past events and show different degrees of certainty."
   },
   {
     "level": "B2",
@@ -3450,7 +3501,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I had my laptop repaired.",
     "recallTest": "Use have/get + object + past participle for services or arranged actions.",
     "repairTest": "I had my laptop repaired yesterday.",
-    "transferTest": "In a new situation, I can use Causative have/get accurately."
+    "transferTest": "In a new situation, I can use Causative have/get accurately.",
+    "canDoGoal": "Lesson goal: say that another person performs a service or that someone causes another person to act."
   },
   {
     "level": "B2",
@@ -3504,7 +3556,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "He is believed to be abroad.",
     "recallTest": "Use passive reporting structures and modal passives.",
     "repairTest": "He is believed to be abroad.",
-    "transferTest": "In a new situation, I can use Advanced passive accurately."
+    "transferTest": "In a new situation, I can use Advanced passive accurately.",
+    "canDoGoal": "Lesson goal: focus on an action or result when the agent is unknown, obvious or less important."
   },
   {
     "level": "B2",
@@ -3562,7 +3615,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Having finished the report, she left.",
     "recallTest": "Use -ing/-ed clauses to reduce repeated subjects and add background.",
     "repairTest": "Having finished the report, she left.",
-    "transferTest": "In a new situation, I can use Participle clauses accurately."
+    "transferTest": "In a new situation, I can use Participle clauses accurately.",
+    "canDoGoal": "Lesson goal: connect ideas in a clear sentence while showing time, reason, contrast, condition or description."
   },
   {
     "level": "B2",
@@ -3621,7 +3675,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I wish I knew.",
     "recallTest": "Use past for present wishes and past perfect for past regrets.",
     "repairTest": "I wish I knew.",
-    "transferTest": "In a new situation, I can use Wish and if only accurately."
+    "transferTest": "In a new situation, I can use Wish and if only accurately.",
+    "canDoGoal": "Lesson goal: express present wishes, past regrets, desired change and other unreal meanings on the correct timeline."
   },
   {
     "level": "B2",
@@ -3674,7 +3729,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Never have I seen such a result.",
     "recallTest": "Invert auxiliary and subject after restrictive negative expressions.",
     "repairTest": "Never have I seen.",
-    "transferTest": "In a new situation, I can use Inversion after negative adverbials accurately."
+    "transferTest": "In a new situation, I can use Inversion after negative adverbials accurately.",
+    "canDoGoal": "Lesson goal: use negative-fronting inversion for controlled emphasis in formal speech and writing."
   },
   {
     "level": "C1",
@@ -3728,7 +3784,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "What I need is more practice.",
     "recallTest": "Use it-clefts and wh-clefts to focus information.",
     "repairTest": "What I need is practice.",
-    "transferTest": "In a new situation, I can use Cleft sentences accurately."
+    "transferTest": "In a new situation, I can use Cleft sentences accurately.",
+    "canDoGoal": "Lesson goal: use several cleft structures to focus a person, thing, time, place, reason or whole message."
   },
   {
     "level": "C1",
@@ -3799,7 +3856,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Had I known, I would have acted differently.",
     "recallTest": "Omit if and invert had/should/were in formal conditionals.",
     "repairTest": "Had I known.",
-    "transferTest": "In a new situation, I can use Inversion in conditionals accurately."
+    "transferTest": "In a new situation, I can use Inversion in conditionals accurately.",
+    "canDoGoal": "Lesson goal: form formal conditionals without if and preserve the original time and meaning."
   },
   {
     "level": "C1",
@@ -3858,7 +3916,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The committee decided → The committee’s decision",
     "recallTest": "Turn verbs/adjectives into nouns for dense formal writing.",
     "repairTest": "The decision of the committee surprised everyone.",
-    "transferTest": "In a new situation, I can use Nominalisation accurately."
+    "transferTest": "In a new situation, I can use Nominalisation accurately.",
+    "canDoGoal": "Lesson goal: compress information for academic writing while keeping agents, actions and relationships clear."
   },
   {
     "level": "C1",
@@ -3911,7 +3970,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The results appear to support the hypothesis.",
     "recallTest": "Use may, tends to, appears to, arguably, and likely to limit claims.",
     "repairTest": "The results appear to support the hypothesis.",
-    "transferTest": "In a new situation, I can use Hedging and stance accurately."
+    "transferTest": "In a new situation, I can use Hedging and stance accurately.",
+    "canDoGoal": "Lesson goal: adjust certainty, directness and grammatical style for audience, purpose and genre."
   },
   {
     "level": "C1",
@@ -3978,7 +4038,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Nevertheless, the limitation remains significant.",
     "recallTest": "Use concessive, causal, additive, and reformulation markers accurately.",
     "repairTest": "The findings are promising. Moreover, they confirm earlier studies.",
-    "transferTest": "In a new situation, I can use Advanced discourse markers accurately."
+    "transferTest": "In a new situation, I can use Advanced discourse markers accurately.",
+    "canDoGoal": "Lesson goal: connect sentences and clauses clearly through reference, substitution, parallel form and punctuation."
   },
   {
     "level": "C1",
@@ -4036,7 +4097,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I expected her to call, and she did.",
     "recallTest": "Avoid repetition with do so, so/neither, one/ones, and omitted repeated material.",
     "repairTest": "I expected her to call, and she did.",
-    "transferTest": "In a new situation, I can use Substitution and ellipsis accurately."
+    "transferTest": "In a new situation, I can use Substitution and ellipsis accurately.",
+    "canDoGoal": "Lesson goal: connect sentences and clauses clearly through reference, substitution, parallel form and punctuation."
   },
   {
     "level": "C1",
@@ -4094,7 +4156,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The method on which we relied was robust.",
     "recallTest": "Use preposition + whom/which and sentential which in formal language.",
     "repairTest": "This is the method on which we relied.",
-    "transferTest": "In a new situation, I can use Complex relative clauses accurately."
+    "transferTest": "In a new situation, I can use Complex relative clauses accurately.",
+    "canDoGoal": "Lesson goal: connect ideas in a clear sentence while showing time, reason, contrast, condition or description."
   },
   {
     "level": "C1",
@@ -4163,7 +4226,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "He admitted making the error.",
     "recallTest": "Use reporting verb patterns: admit doing, deny doing, urge someone to do.",
     "repairTest": "He admitted making the mistake.",
-    "transferTest": "In a new situation, I can use Advanced reporting verbs accurately."
+    "transferTest": "In a new situation, I can use Advanced reporting verbs accurately.",
+    "canDoGoal": "Lesson goal: select a reporting verb that accurately represents the source's communicative act and level of commitment."
   },
   {
     "level": "C1",
@@ -4216,7 +4280,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I do understand your concern.",
     "recallTest": "Use do/does/did to emphasize an affirmative statement.",
     "repairTest": "I do understand your concern.",
-    "transferTest": "In a new situation, I can use Emphasis with auxiliaries accurately."
+    "transferTest": "In a new situation, I can use Emphasis with auxiliaries accurately.",
+    "canDoGoal": "Lesson goal: use auxiliary verbs to contradict, confirm and intensify a statement without creating a double verb form."
   },
   {
     "level": "C1",
@@ -4274,7 +4339,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "This issue, we must address immediately.",
     "recallTest": "Move elements to the front for focus while preserving grammar.",
     "repairTest": "This issue we must address.",
-    "transferTest": "In a new situation, I can use Fronting accurately."
+    "transferTest": "In a new situation, I can use Fronting accurately.",
+    "canDoGoal": "Lesson goal: front topics, objects, complements and adverbials while keeping reference and word order controlled."
   },
   {
     "level": "C1",
@@ -4327,7 +4393,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "a carefully designed longitudinal study of adult learners",
     "recallTest": "Build precise noun phrases with pre- and post-modification.",
     "repairTest": "They published a carefully designed study.",
-    "transferTest": "In a new situation, I can use Complex noun phrases accurately."
+    "transferTest": "In a new situation, I can use Complex noun phrases accurately.",
+    "canDoGoal": "Lesson goal: compress information for academic writing while keeping agents, actions and relationships clear."
   },
   {
     "level": "C1",
@@ -4386,7 +4453,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Could you clarify the requirement?",
     "recallTest": "Choose grammatical forms appropriate to formal, neutral, or informal contexts.",
     "repairTest": "Could you clarify the requirement?",
-    "transferTest": "In a new situation, I can use Register control accurately."
+    "transferTest": "In a new situation, I can use Register control accurately.",
+    "canDoGoal": "Lesson goal: adjust certainty, directness and grammatical style for audience, purpose and genre."
   },
   {
     "level": "C1",
@@ -4440,7 +4508,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The study has demonstrated...",
     "recallTest": "Use tense and aspect to control viewpoint, relevance, and temporal framing.",
     "repairTest": "In 2019, the study demonstrated a clear effect.",
-    "transferTest": "In a new situation, I can use Advanced tense-aspect choices accurately."
+    "transferTest": "In a new situation, I can use Advanced tense-aspect choices accurately.",
+    "canDoGoal": "Lesson goal: choose tense and aspect from timeline, completion, duration and discourse viewpoint."
   },
   {
     "level": "C1",
@@ -4520,7 +4589,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The role requires planning, analysing, and reporting.",
     "recallTest": "Use matching grammatical structures in coordinated lists and comparisons.",
     "repairTest": "The role requires planning, analysing, and reporting.",
-    "transferTest": "In a new situation, I can use Parallelism accurately."
+    "transferTest": "In a new situation, I can use Parallelism accurately.",
+    "canDoGoal": "Lesson goal: connect sentences and clauses clearly through reference, substitution, parallel form and punctuation."
   },
   {
     "level": "C2",
@@ -4573,7 +4643,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Only then did the implications become clear.",
     "recallTest": "Use deliberate deviations from neutral order for information structure and style.",
     "repairTest": "Only then did the implications become clear.",
-    "transferTest": "In a new situation, I can use Marked word order accurately."
+    "transferTest": "In a new situation, I can use Marked word order accurately.",
+    "canDoGoal": "Lesson goal: reorganise a sentence to control focus and emphasis without changing its core factual meaning."
   },
   {
     "level": "C2",
@@ -4644,7 +4715,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Although the data were limited, the pattern that emerged was consistent.",
     "recallTest": "Control multiple subordinate clauses without ambiguity.",
     "repairTest": "Although the data were limited, the pattern that emerged was consistent.",
-    "transferTest": "In a new situation, I can use Layered subordination accurately."
+    "transferTest": "In a new situation, I can use Layered subordination accurately.",
+    "canDoGoal": "Lesson goal: connect ideas in a clear sentence while showing time, reason, contrast, condition or description."
   },
   {
     "level": "C2",
@@ -4712,7 +4784,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "You needn’t have attended; you didn’t need to attend.",
     "recallTest": "Distinguish obligation, inference, willingness, tentativeness, and counterfactuality.",
     "repairTest": "I didn’t need to take an umbrella, so I didn’t take one.",
-    "transferTest": "In a new situation, I can use Nuanced modality accurately."
+    "transferTest": "In a new situation, I can use Nuanced modality accurately.",
+    "canDoGoal": "Lesson goal: express present or future probability and certainty without presenting guesses as facts."
   },
   {
     "level": "C2",
@@ -4780,7 +4853,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I wondered if you might be able to help.",
     "recallTest": "Manipulate tense remoteness to signal politeness, doubt, or unreality.",
     "repairTest": "I wondered if you might be able to help.",
-    "transferTest": "In a new situation, I can use Counterfactual distance accurately."
+    "transferTest": "In a new situation, I can use Counterfactual distance accurately.",
+    "canDoGoal": "Lesson goal: control degrees of factual distance across present, past and mixed counterfactual meanings."
   },
   {
     "level": "C2",
@@ -4840,7 +4914,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "This limitation...",
     "recallTest": "Use reference chains, lexical cohesion, and controlled repetition across long texts.",
     "repairTest": "The sample was small and the response rate was low. These limitations weaken the conclusions.",
-    "transferTest": "In a new situation, I can use Advanced cohesion accurately."
+    "transferTest": "In a new situation, I can use Advanced cohesion accurately.",
+    "canDoGoal": "Lesson goal: connect sentences and clauses clearly through reference, substitution, parallel form and punctuation."
   },
   {
     "level": "C2",
@@ -4893,7 +4968,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Not because the method failed, but because the data were incomplete.",
     "recallTest": "Use syntax to create contrast, suspense, concession, and emphasis.",
     "repairTest": "Not because the method failed, but because the data were incomplete.",
-    "transferTest": "In a new situation, I can use Rhetorical grammar accurately."
+    "transferTest": "In a new situation, I can use Rhetorical grammar accurately.",
+    "canDoGoal": "Lesson goal: reorganise a sentence to control focus and emphasis without changing its core factual meaning."
   },
   {
     "level": "C2",
@@ -4946,7 +5022,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The model, trained on multilingual data, performed consistently.",
     "recallTest": "Use apposition, reduced clauses, and complex nominal groups without obscurity.",
     "repairTest": "The model, trained on multilingual data, performed consistently.",
-    "transferTest": "In a new situation, I can use Compressed academic structures accurately."
+    "transferTest": "In a new situation, I can use Compressed academic structures accurately.",
+    "canDoGoal": "Lesson goal: compress information for academic writing while keeping agents, actions and relationships clear."
   },
   {
     "level": "C2",
@@ -4999,7 +5076,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Be that as it may, the proposal deserves consideration.",
     "recallTest": "Use fixed and semi-fixed patterns with natural grammar.",
     "repairTest": "Be that as it may, the proposal deserves consideration.",
-    "transferTest": "In a new situation, I can use Idiomatic clause patterns accurately."
+    "transferTest": "In a new situation, I can use Idiomatic clause patterns accurately.",
+    "canDoGoal": "Lesson goal: connect ideas in a clear sentence while showing time, reason, contrast, condition or description."
   },
   {
     "level": "C2",
@@ -5057,7 +5135,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "She discussed the result with the supervisor who approved it.",
     "recallTest": "Revise attachment, pronoun, and scope ambiguity.",
     "repairTest": "She discussed the result with the supervisor, who approved it.",
-    "transferTest": "In a new situation, I can use Ambiguity control accurately."
+    "transferTest": "In a new situation, I can use Ambiguity control accurately.",
+    "canDoGoal": "Lesson goal: identify and revise ambiguous reference, attachment, coordination and scope."
   },
   {
     "level": "C2",
@@ -5122,7 +5201,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I found out...",
     "recallTest": "Recast the same meaning for conversation, interview, report, and academic argument.",
     "repairTest": "The analysis revealed that the policy had failed.",
-    "transferTest": "In a new situation, I can use Style shifting accurately."
+    "transferTest": "In a new situation, I can use Style shifting accurately.",
+    "canDoGoal": "Lesson goal: adjust certainty, directness and grammatical style for audience, purpose and genre."
   },
   {
     "level": "C2",
@@ -5200,7 +5280,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The result, however, was inconclusive.",
     "recallTest": "Use punctuation to clarify clause hierarchy and information structure.",
     "repairTest": "The result was promising; however, it was inconclusive.",
-    "transferTest": "In a new situation, I can use Advanced punctuation and grammar accurately."
+    "transferTest": "In a new situation, I can use Advanced punctuation and grammar accurately.",
+    "canDoGoal": "Lesson goal: use punctuation to represent complex clause relationships, interruption, explanation and emphasis."
   },
   {
     "level": "C2",
@@ -5271,7 +5352,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I strongly recommend that...",
     "recallTest": "Identify grammatically possible but pragmatically unnatural forms.",
     "repairTest": "I strongly recommend that you revise the budget.",
-    "transferTest": "In a new situation, I can use Editing for naturalness accurately."
+    "transferTest": "In a new situation, I can use Editing for naturalness accurately.",
+    "canDoGoal": "Lesson goal: adjust certainty, directness and grammatical style for audience, purpose and genre."
   },
   {
     "level": "C2",
@@ -5330,7 +5412,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The report outlines..., evaluates..., and recommends...",
     "recallTest": "Control the grammar of narratives, arguments, reports, proposals, and presentations.",
     "repairTest": "The report outlines the problem, evaluates two options, and recommends a solution.",
-    "transferTest": "In a new situation, I can use Genre-specific grammar accurately."
+    "transferTest": "In a new situation, I can use Genre-specific grammar accurately.",
+    "canDoGoal": "Lesson goal: adjust certainty, directness and grammatical style for audience, purpose and genre."
   },
   {
     "level": "C2",
@@ -5383,7 +5466,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Two-minute answer with target structures and self-repair.",
     "recallTest": "Maintain accuracy, speed, cohesion, and register under realistic time pressure.",
     "repairTest": "Yesterday the team finished the analysis and sent the report.",
-    "transferTest": "In a new situation, I can use Integrated automatic production accurately."
+    "transferTest": "In a new situation, I can use Integrated automatic production accurately.",
+    "canDoGoal": "Lesson goal: plan, produce, monitor and repair complex grammar automatically in a sustained message."
   },
   {
     "level": "A1",
@@ -5438,7 +5522,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "This is Maya’s book.",
     "recallTest": "Use ’s after a singular person or noun to show possession, and use whose to ask who owns something.",
     "repairTest": "This is Sara’s bag.",
-    "transferTest": "The children’s bags are by the door."
+    "transferTest": "The children’s bags are by the door.",
+    "canDoGoal": "Lesson goal: ask about ownership and build singular, plural and irregular possessive noun phrases."
   },
   {
     "level": "A1",
@@ -5493,7 +5578,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The lesson starts at seven.",
     "recallTest": "Use at with clock times, on with days and dates, and in with months, years, seasons, and longer periods.",
     "repairTest": "We meet on Monday.",
-    "transferTest": "I usually read at night."
+    "transferTest": "I usually read at night.",
+    "canDoGoal": "Lesson goal: choose at, on or in for clock times, dates and longer periods, including common fixed exceptions."
   },
   {
     "level": "A2",
@@ -5558,7 +5644,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "She is good at maths.",
     "recallTest": "Learn common adjective–preposition combinations as complete patterns; a preposition is followed by a noun or an -ing form.",
     "repairTest": "She is good at maths.",
-    "transferTest": "You should be proud of your progress."
+    "transferTest": "You should be proud of your progress.",
+    "canDoGoal": "Lesson goal: use common adjective–preposition partnerships and follow the preposition with a noun or -ing form."
   },
   {
     "level": "A2",
@@ -5613,7 +5700,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I was bored during the lecture.",
     "recallTest": "Use -ed adjectives for how someone feels and -ing adjectives for the person, thing, or situation that causes the feeling.",
     "repairTest": "I was bored during the lecture.",
-    "transferTest": "The final scene was surprising."
+    "transferTest": "The final scene was surprising.",
+    "canDoGoal": "Lesson goal: distinguish the cause of a feeling from the person or thing that experiences it."
   },
   {
     "level": "A2",
@@ -5693,7 +5781,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I called to ask for your help.",
     "recallTest": "Use to plus the base form of a verb to explain the purpose of an action or answer the question why.",
     "repairTest": "I went to the shop to buy milk.",
-    "transferTest": "He saved money to buy a bicycle."
+    "transferTest": "He saved money to buy a bicycle.",
+    "canDoGoal": "Lesson goal: connect ideas in a clear sentence while showing time, reason, contrast, condition or description."
   },
   {
     "level": "A2",
@@ -5753,7 +5842,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I have a few questions.",
     "recallTest": "Use few or a few with plural countable nouns and little or a little with uncountable nouns; forms without a often suggest an insufficient amount.",
     "repairTest": "There are a few chairs.",
-    "transferTest": "We have very little time."
+    "transferTest": "We have very little time.",
+    "canDoGoal": "Lesson goal: choose a quantity expression that matches countability, sentence type and intended amount."
   },
   {
     "level": "B1",
@@ -5825,7 +5915,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I’m visiting France in July.",
     "recallTest": "Use capital letters for sentence beginnings and proper names; use apostrophes for possession and omitted letters, not for ordinary plurals.",
     "repairTest": "My sisters live in Canada.",
-    "transferTest": "We don’t work on Sundays."
+    "transferTest": "We don’t work on Sundays.",
+    "canDoGoal": "Lesson goal: use capitals and apostrophes to mark sentence boundaries, names, contractions and possession."
   },
   {
     "level": "B1",
@@ -5880,7 +5971,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Although it was raining, we went out.",
     "recallTest": "Use although or even though before a clause, despite or in spite of before a noun or -ing form, and however to connect contrasting sentences.",
     "repairTest": "Although it was raining, we went out.",
-    "transferTest": "In spite of feeling tired, she continued."
+    "transferTest": "In spite of feeling tired, she continued.",
+    "canDoGoal": "Lesson goal: connect ideas in a clear sentence while showing time, reason, contrast, condition or description."
   },
   {
     "level": "B1",
@@ -5935,7 +6027,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I used to live near the sea.",
     "recallTest": "Use used to plus a base verb for past states or habits, be used to plus a noun or -ing form for familiarity, and get used to for the process of becoming familiar.",
     "repairTest": "I am used to working at night.",
-    "transferTest": "Did you use to play outside?"
+    "transferTest": "Did you use to play outside?",
+    "canDoGoal": "Lesson goal: distinguish past habits from familiarity and the process of becoming familiar."
   },
   {
     "level": "B1",
@@ -5990,7 +6083,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The film was so exciting.",
     "recallTest": "Use so before an adjective or adverb, such before a noun phrase, and so much or so many before quantities.",
     "repairTest": "It was such a good film.",
-    "transferTest": "We had such good weather."
+    "transferTest": "We had such good weather.",
+    "canDoGoal": "Lesson goal: intensify descriptions with so and such and connect them to results."
   },
   {
     "level": "B1",
@@ -6060,7 +6154,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I could swim when I was six.",
     "recallTest": "Use could for general past ability and was able to or managed to for a successful action on one particular occasion.",
     "repairTest": "Yesterday I managed to fix the computer after three hours.",
-    "transferTest": "He couldn’t read the sign."
+    "transferTest": "He couldn’t read the sign.",
+    "canDoGoal": "Lesson goal: distinguish general past ability from success in one particular difficult situation."
   },
   {
     "level": "B1",
@@ -6120,7 +6215,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "We used to live in Madrid.",
     "recallTest": "Use used to for past states or repeated actions, would for repeated past actions, and the past simple for completed past facts and events.",
     "repairTest": "We used to live in Madrid.",
-    "transferTest": "She didn’t use to like coffee."
+    "transferTest": "She didn’t use to like coffee.",
+    "canDoGoal": "Lesson goal: describe repeated past behaviour and past states while showing whether they still continue."
   },
   {
     "level": "B1",
@@ -6180,7 +6276,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Please fill in the form.",
     "recallTest": "A phrasal verb combines a verb with one or more particles; learn its meaning and whether an object can separate the verb and particle.",
     "repairTest": "Please fill in the form.",
-    "transferTest": "We need to come up with a solution."
+    "transferTest": "We need to come up with a solution.",
+    "canDoGoal": "Lesson goal: store and use phrasal verbs with their meaning, object pattern, register and word order."
   },
   {
     "level": "B1",
@@ -6240,7 +6337,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I have just finished.",
     "recallTest": "Use just and already mainly in affirmative present-perfect clauses, yet mainly in questions and negatives, and still to emphasize that a situation continues.",
     "repairTest": "I finished yesterday.",
-    "transferTest": "He still hasn’t replied."
+    "transferTest": "He still hasn’t replied.",
+    "canDoGoal": "Lesson goal: connect past experience or a past event to the present without using a finished past time."
   },
   {
     "level": "B1",
@@ -6295,7 +6393,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "She taught herself Spanish.",
     "recallTest": "Use myself, yourself, himself, herself, itself, ourselves, yourselves, and themselves when the object refers back to the subject or to add emphasis.",
     "repairTest": "He cut himself.",
-    "transferTest": "Be careful not to hurt yourself."
+    "transferTest": "Be careful not to hurt yourself.",
+    "canDoGoal": "Lesson goal: choose the correct pronoun or possessive form from its job in the sentence."
   },
   {
     "level": "B1",
@@ -6350,7 +6449,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "I believe you.",
     "recallTest": "Stative verbs normally describe states, thoughts, possession, or senses and usually avoid continuous forms, while dynamic verbs describe actions.",
     "repairTest": "I know the answer.",
-    "transferTest": "The soup tastes delicious."
+    "transferTest": "The soup tastes delicious.",
+    "canDoGoal": "Lesson goal: describe actions in progress and temporary situations, and contrast them with routines."
   },
   {
     "level": "B1",
@@ -6418,7 +6518,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "She sings like a professional.",
     "recallTest": "Use like before a noun or pronoun to compare, and use as before a clause or to describe a role or function.",
     "repairTest": "He works as a teacher at the school.",
-    "transferTest": "It looks like rain."
+    "transferTest": "It looks like rain.",
+    "canDoGoal": "Lesson goal: choose as or like for role, function, similarity and examples."
   },
   {
     "level": "B1",
@@ -6478,7 +6579,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "This book belongs to me.",
     "recallTest": "Learn common verb–preposition combinations as complete patterns because the required preposition is determined by the verb and meaning.",
     "repairTest": "It depends on the weather.",
-    "transferTest": "I agree with your conclusion."
+    "transferTest": "I agree with your conclusion.",
+    "canDoGoal": "Lesson goal: use common verb–preposition partnerships with the correct object pattern."
   },
   {
     "level": "B2",
@@ -6533,7 +6635,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The room was fairly cold.",
     "recallTest": "Use degree adverbs such as fairly or very with gradable adjectives and absolute intensifiers such as absolutely or completely with non-gradable adjectives.",
     "repairTest": "The water was absolutely freezing.",
-    "transferTest": "I was a bit tired after the journey."
+    "transferTest": "I was a bit tired after the journey.",
+    "canDoGoal": "Lesson goal: match degree modifiers to gradable, extreme and absolute adjectives."
   },
   {
     "level": "B2",
@@ -6593,7 +6696,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "British English: I’ve just eaten.",
     "recallTest": "Recognize common British–American grammar differences and keep choices consistent with the intended variety and context.",
     "repairTest": "I have just eaten lunch.",
-    "transferTest": "American English: We met on the weekend."
+    "transferTest": "American English: We met on the weekend.",
+    "canDoGoal": "Lesson goal: recognise common British and American grammar differences and remain consistent without treating either variety as incorrect."
   },
   {
     "level": "B2",
@@ -6648,7 +6752,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The new route is much shorter.",
     "recallTest": "Use words such as much, far, slightly, or a bit to express the size of a difference, and almost or exactly with as … as comparisons.",
     "repairTest": "This route is much shorter.",
-    "transferTest": "The result was exactly the same as before."
+    "transferTest": "The result was exactly the same as before.",
+    "canDoGoal": "Lesson goal: modify comparisons precisely to show the size, limit and development of a difference."
   },
   {
     "level": "B2",
@@ -6730,7 +6835,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "She asked where I lived.",
     "recallTest": "In reported questions, use statement word order, backshift tense when appropriate, and use if or whether for yes/no questions.",
     "repairTest": "She asked where I lived.",
-    "transferTest": "I asked whether the train had left."
+    "transferTest": "I asked whether the train had left.",
+    "canDoGoal": "Lesson goal: report statements, questions and instructions while preserving the original meaning."
   },
   {
     "level": "B2",
@@ -6795,7 +6901,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The train will definitely be late.",
     "recallTest": "Express future certainty with adverbs and probability expressions such as definitely, probably, be likely to, and be unlikely to.",
     "repairTest": "She will probably accept.",
-    "transferTest": "They are unlikely to arrive before noon."
+    "transferTest": "They are unlikely to arrive before noon.",
+    "canDoGoal": "Lesson goal: express present or future probability and certainty without presenting guesses as facts."
   },
   {
     "level": "B2",
@@ -6856,7 +6963,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "He stopped smoking.",
     "recallTest": "Some verbs can take an -ing form or a to-infinitive with different meanings; learn each contrast as a complete pattern.",
     "repairTest": "I stopped smoking last year.",
-    "transferTest": "Remember to lock the door."
+    "transferTest": "Remember to lock the door.",
+    "canDoGoal": "Lesson goal: choose the verb pattern that preserves the intended meaning."
   },
   {
     "level": "C1",
@@ -6911,7 +7019,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The road is being repaired.",
     "recallTest": "Control passive forms across tense, aspect, modality, reporting structures, and clauses with two objects while choosing an appropriate focus.",
     "repairTest": "The work has been completed.",
-    "transferTest": "The documents should have been signed earlier."
+    "transferTest": "The documents should have been signed earlier.",
+    "canDoGoal": "Lesson goal: focus on an action or result when the agent is unknown, obvious or less important."
   },
   {
     "level": "C1",
@@ -6966,7 +7075,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "The keys must be upstairs.",
     "recallTest": "Calibrate probability with modal verbs, modal perfect forms, adverbs, and expressions such as be bound to, be likely to, and it is conceivable that.",
     "repairTest": "He must be at home.",
-    "transferTest": "It is highly unlikely that the result is random."
+    "transferTest": "It is highly unlikely that the result is random.",
+    "canDoGoal": "Lesson goal: express present or future probability and certainty without presenting guesses as facts."
   },
   {
     "level": "C1",
@@ -7021,7 +7131,8 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "It’s time we left.",
     "recallTest": "Use past forms after wish, it is time, would rather, and as if or as though to create distance from present or past reality.",
     "repairTest": "It’s time we left.",
-    "transferTest": "I wish I had accepted the offer."
+    "transferTest": "I wish I had accepted the offer.",
+    "canDoGoal": "Lesson goal: express present wishes, past regrets, desired change and other unreal meanings on the correct timeline."
   },
   {
     "level": "C1",
@@ -7076,6 +7187,7 @@ window.__ENGLISH_GRAMMAR_UNITS__ = [
     "testAnswer": "Turn the radio down.",
     "recallTest": "Place noun objects according to whether a phrasal verb is separable, but put pronoun objects between a separable verb and its particle.",
     "repairTest": "Turn it down.",
-    "transferTest": "We ran out of time."
+    "transferTest": "We ran out of time.",
+    "canDoGoal": "Lesson goal: store and use phrasal verbs with their meaning, object pattern, register and word order."
   }
 ];

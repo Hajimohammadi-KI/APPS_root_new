@@ -517,6 +517,7 @@ test("settings explain installation on every supported device family", async ({
   await expect(
     page.getByRole("heading", { name: "Auf deinem Gerät installieren" }),
   ).toBeVisible();
+  await page.getByText("Installationsschritte für alle Geräte").click();
   await expect(page.getByRole("heading", { name: "Windows" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Android" })).toBeVisible();
   await expect(

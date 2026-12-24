@@ -41,3 +41,13 @@ export function securityHeaders(production?: boolean) {
     },
   ];
 }
+
+/** The local ASR worker may load verified WASM but never a remote service. */
+export function localWorkerContentSecurityPolicy(production?: boolean) {
+  return contentSecurityPolicy(production)
+    .replace(
+      /script-src[^;]*/,
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:",
+    )
+    .replace(/connect-src[^;]*/, "connect-src 'self'");
+}

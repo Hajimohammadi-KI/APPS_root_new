@@ -44,7 +44,8 @@ export function evidenceOverview(
       ),
     };
   });
-  const repairs = unresolvedRepairs(reduction.attempts)
+  const unresolved = unresolvedRepairs(reduction.attempts);
+  const repairs = unresolved
     .flatMap((original) => {
       const unit = pack.units.find(
         (row) => row.id === original.attempt.task.constructionId,
@@ -70,7 +71,17 @@ export function evidenceOverview(
     })
     .sort((a, b) => a.at.localeCompare(b.at))
     .slice(0, 3);
-  return { modes, repairs };
+  const summary = {
+    matched: reduction.attempts.filter((row) => row.success).length,
+    unscored: reduction.attempts.filter(
+      (row) =>
+        !row.assessment ||
+        row.assessment.uncertainty ||
+        row.assessment.verdict === "not_assessed",
+    ).length,
+    needsRepair: unresolved.length,
+  };
+  return { modes, repairs, summary };
 }
 type ModeView = ReturnType<typeof evidenceOverview>["modes"][number];
 export const SKILLS = [
@@ -230,6 +241,38 @@ export function mountEvidenceOverview(
         ),
       ),
     );
+    if (!staff) {
+      const summary = node("ul");
+      summary.dataset.practiceSummary = "true";
+      summary.setAttribute(
+        "aria-label",
+        t("Practice results", "Übungsergebnisse"),
+      );
+      const results = [
+        ["matched", t("matched a checked form", "geprüfte Formen passend")],
+        ["needsRepair", t("need repair", "offen zur Korrektur")],
+        ["unscored", t("unscored", "ohne Bewertung")],
+      ] as const;
+      for (const [status, label] of results) {
+        const item = node("li");
+        item.dataset.result = status;
+        item.append(
+          node("strong", String(view.summary[status])),
+          node("span", " " + label),
+        );
+        summary.append(item);
+      }
+      root.append(
+        summary,
+        node(
+          "p",
+          t(
+            "These are practice results, not proof of mastery.",
+            "Dies sind Übungsergebnisse, kein Nachweis der Beherrschung.",
+          ),
+        ),
+      );
+    }
     const context = new URLSearchParams(location.search);
     const topic = context.get("topic");
     const query = new URLSearchParams();

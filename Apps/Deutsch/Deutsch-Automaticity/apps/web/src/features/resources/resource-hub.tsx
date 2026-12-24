@@ -59,11 +59,27 @@ function ResourceAction({
   );
 }
 
+function levelsFor(area: string) {
+  return RESOURCE_LEVELS.filter((level) =>
+    LEARNING_RESOURCES.some(
+      (resource) =>
+        (area === allOption || resource.area === area) &&
+        resource.level === level,
+    ),
+  );
+}
+
 export function ResourceHub() {
   const [area, setArea] = useState<string>("Grammatik");
-  const [level, setLevel] = useState<string>("A1");
-  const [topic, setTopic] = useState<string>(allOption);
 
+  const [levelChoices, setLevelChoices] = useState<Record<string, string>>({
+    Grammatik: "A1",
+  });
+  const [topicChoices, setTopicChoices] = useState<Record<string, string>>({});
+  const levels = levelsFor(area);
+  const level = levelChoices[area] ?? allOption;
+  const filterKey = area + "/" + level;
+  const topic = topicChoices[filterKey] ?? allOption;
   const topics = useMemo(
     () => [
       allOption,
@@ -90,17 +106,15 @@ export function ResourceHub() {
   );
 
   function changeArea(nextArea: string) {
-    setArea(nextArea);
-    setTopic(allOption);
-    if (nextArea === "Prüfung" && !["DSH", "TestDaF"].includes(level)) {
-      setLevel("DSH");
-    } else if (
-      nextArea !== allOption &&
-      nextArea !== "Prüfung" &&
-      ["DSH", "TestDaF"].includes(level)
-    ) {
-      setLevel("A1");
+    if (!levelChoices[nextArea]) {
+      const valid = levelsFor(nextArea);
+      const initial =
+        valid.find((item) => item === level) ??
+        (nextArea === "Prüfung" ? valid[0] : undefined) ??
+        allOption;
+      setLevelChoices({ ...levelChoices, [nextArea]: initial });
     }
+    setArea(nextArea);
   }
 
   return (
@@ -142,12 +156,14 @@ export function ResourceHub() {
               className="h-11 rounded-lg border bg-background px-3"
               value={level}
               onChange={(event) => {
-                setLevel(event.target.value);
-                setTopic(allOption);
+                setLevelChoices({
+                  ...levelChoices,
+                  [area]: event.target.value,
+                });
               }}
             >
               <option>{allOption}</option>
-              {RESOURCE_LEVELS.map((item) => (
+              {levels.map((item) => (
                 <option key={item}>{item}</option>
               ))}
             </select>
@@ -157,7 +173,12 @@ export function ResourceHub() {
             <select
               className="h-11 rounded-lg border bg-background px-3"
               value={topic}
-              onChange={(event) => setTopic(event.target.value)}
+              onChange={(event) =>
+                setTopicChoices({
+                  ...topicChoices,
+                  [filterKey]: event.target.value,
+                })
+              }
             >
               {topics.map((item) => (
                 <option key={item}>{item}</option>

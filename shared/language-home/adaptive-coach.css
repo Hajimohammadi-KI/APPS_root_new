@@ -1,0 +1,343 @@
+.daily-coach .ac-panel {
+  border-top: 4px solid var(--sea);
+  margin-bottom: 20px;
+  gap: 18px;
+}
+/* Compact focus must leave settings and previously chosen plans reachable. */
+.daily-coach .ac-panel[data-quiet="true"] {
+  max-width: 860px;
+  margin-inline: auto;
+}
+.daily-coach .ac-panel [dir="rtl"] {
+  text-align: right;
+  font-family: Tahoma, "Segoe UI", sans-serif;
+  line-height: 1.9;
+  letter-spacing: normal;
+}
+.daily-coach .ac-panel [dir="ltr"] {
+  text-align: left;
+}
+.daily-coach .ac-panel :is(button, input, textarea):disabled {
+  cursor: default;
+  color: #536763;
+  background: #e6eeeb;
+  border-color: #cddbd6;
+  opacity: 1;
+}
+.daily-coach .ac-kicker {
+  color: #075c4b;
+  background: #e2f5ee;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-weight: 650;
+}
+.daily-coach :is(.ac-stack, .ac-voice, .ac-report-body) {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.daily-coach
+  :is(.ac-actions, .ac-voice-actions, .ac-foot, .ac-intro, .ac-minutes) {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+.daily-coach :is(.ac-panel label, .ac-panel .ac-minutes label) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.daily-coach :is(.ac-actions label, .ac-foot label) {
+  min-height: 44px;
+}
+.daily-coach .ac-panel input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+  min-height: 0;
+  accent-color: var(--sea);
+  margin: 0;
+  flex-shrink: 0;
+}
+.daily-coach :is(.ac-foot, .ac-intro) {
+  color: var(--soft);
+  font-size: 15px;
+  justify-content: space-between;
+}
+.daily-coach .ac-intro {
+  border-bottom: 1px solid var(--rim);
+  padding-bottom: 10px;
+}
+.daily-coach .ac-foot {
+  /* The focus preference now sits above the prompt, so the separator belongs below it. */
+  border-bottom: 1px solid var(--rim);
+  padding-bottom: 4px;
+}
+.daily-coach .ac-prompt {
+  display: grid;
+  gap: 8px;
+  line-height: 1.6;
+}
+.daily-coach .ac-prompt h2 {
+  max-width: 48ch;
+  line-height: 1.35;
+}
+.daily-coach .ac-prompt p {
+  color: #334f5e;
+}
+.daily-coach :is(.ac-pair, .ac-inputs, .ac-metrics) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.daily-coach .ac-inputs {
+  grid-template-columns: 2fr 3fr;
+  gap: 24px;
+}
+.daily-coach .ac-voice {
+  font-size: 15px;
+  color: var(--soft);
+  padding: 16px;
+  background: var(--sand);
+  border-radius: 14px;
+  gap: 8px;
+}
+.daily-coach .ac-voice audio {
+  max-width: 100%;
+  width: 100%;
+}
+.daily-coach .ac-panel textarea {
+  width: 100%;
+  border: 1px solid #819b96;
+  padding: 12px 14px;
+  color: var(--ink);
+  border-radius: 12px;
+  background: white;
+  resize: vertical;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1.45;
+  min-height: 110px;
+}
+.daily-coach .ac-pair > div,
+.daily-coach .ac-metrics > div {
+  background: var(--sand);
+  padding: 16px;
+  border-radius: 14px;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.daily-coach .ac-pair > div + div {
+  background: #e8f6f0;
+}
+.daily-coach .ac-quote {
+  font-size: 19px;
+  white-space: pre-wrap;
+}
+.daily-coach .ac-panel details > summary {
+  justify-content: start;
+  padding: 8px 0;
+}
+.daily-coach .ac-panel details > summary::before {
+  content: "+";
+  font-size: 21px;
+  line-height: 1;
+  font-weight: 500;
+}
+.daily-coach .ac-panel details[open] > summary::before {
+  content: "−";
+}
+.daily-coach .ac-panel :is(.ac-noun, .ac-help) {
+  line-height: 1.9;
+}
+.daily-coach .ac-panel table:not([data-reference-table]) {
+  width: 100%;
+  border-collapse: collapse;
+  line-height: 1.5;
+  text-align: start;
+  table-layout: fixed;
+}
+.daily-coach .ac-panel table:not([data-reference-table]) :is(td, th) {
+  border: 1px solid var(--rim);
+  padding: 8px;
+  text-align: start;
+  vertical-align: top;
+}
+.daily-coach .ac-panel th {
+  background: var(--sand);
+}
+.daily-coach .ac-noun [data-gender="m"] {
+  color: #1454bb;
+}
+.daily-coach .ac-noun [data-gender="f"] {
+  color: #b11e32;
+}
+.daily-coach .ac-noun [data-gender="n"] {
+  color: #077244;
+}
+.daily-coach .ac-noun [data-gender="p"] {
+  color: #906100;
+}
+.daily-coach .ac-ending {
+  color: #8726b5;
+}
+.daily-coach .ac-noun [data-case] {
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.daily-coach .ac-noun [data-case="Nom"] {
+  background: #aff1ef;
+}
+.daily-coach .ac-noun [data-case="Akk"] {
+  background: #c9f3c9;
+}
+.daily-coach .ac-noun [data-case="Dat"] {
+  background: #cbe7ff;
+}
+.daily-coach .ac-noun [data-case="Gen"] {
+  background: #ffdfb6;
+}
+.daily-coach .ac-report-body {
+  margin-top: 10px;
+}
+.daily-coach .ac-metrics dt {
+  font-weight: 650;
+}
+.daily-coach .ac-skill-list {
+  display: grid;
+  gap: 10px;
+  padding-inline-start: 20px;
+}
+.daily-coach .ac-minutes label {
+  flex-wrap: wrap;
+}
+.daily-coach .ac-minutes input[type="number"] {
+  width: 95px;
+  flex-shrink: 0;
+  min-height: 44px;
+  font-size: max(16px, 1rem);
+  color: var(--ink);
+  background: white;
+  border: 1px solid #819b96;
+  border-radius: 10px;
+  padding: 6px 8px;
+}
+.daily-coach .ac-help {
+  font-size: 15px;
+  color: var(--soft);
+}
+@container coach (max-width:700px) {
+  .daily-coach .ac-panel {
+    gap: 14px;
+  }
+  .daily-coach :is(.ac-inputs, .ac-pair, .ac-metrics) {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .daily-coach .ac-panel table:not([data-reference-table]) :is(th, td) {
+    padding: 5px;
+    font-size: 14px;
+  }
+  .daily-coach .ac-prompt h2 {
+    font-size: 20px;
+  }
+  .daily-coach .ac-actions {
+    gap: 8px;
+  }
+  .daily-coach .ac-panel button {
+    padding-inline: 12px;
+  }
+}
+
+/* Keep the response and local microphone next to the question on a phone.
+   The timer stays mounted below it so changing focus cannot reset elapsed time. */
+.daily-coach .ac-panel [data-writing-advice] label {
+  display: grid;
+  min-width: 0;
+}
+.daily-coach .ac-panel [data-writing-advice] {
+  border-inline-start: 3px solid var(--sea);
+  padding-inline-start: 12px;
+}
+.daily-coach .ac-panel #ac-validation {
+  color: #852d1f;
+  background: #fff3ec;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+@container coach (max-width:700px) {
+  .daily-coach .ac-panel[data-quiet="true"] {
+    gap: 10px;
+  }
+  .daily-coach
+    .ac-panel[data-quiet="true"]
+    .session-head:not([data-guided="complete"]):not(
+      [data-guided="dailyReport"]
+    ) {
+    order: 2;
+    border-block: 1px solid var(--rim);
+    padding-block: 14px;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] [data-report] {
+    order: 3;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] > .ac-intro {
+    padding-bottom: 4px;
+    gap: 4px;
+  }
+  .daily-coach
+    .ac-panel[data-quiet="true"]
+    :is(.ac-stack, .ac-inputs, .ac-voice, .dc-row) {
+    gap: 6px;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] .ac-prompt {
+    gap: 4px;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] .ac-voice {
+    padding: 10px;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] [dir="rtl"] {
+    line-height: 1.65;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] .ac-actions label {
+    font-size: 14px;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] .ac-foot span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 45%;
+  }
+}
+
+/* During recall, hide both occurrences of a possible answer, including the model in the regular analysis. */
+.daily-coach
+  [data-verdict]:has([data-writing-recall])
+  > :is(.ac-pair, [data-analysis]),
+.daily-coach [data-free-review]:has([data-writing-recall]) > .ac-quote {
+  display: none;
+}
+
+/* On a small screen, put the live response before optional timing controls.
+   Unsupported microphones should not push the only usable input off screen. */
+@container coach (max-width:700px) {
+  .daily-coach .ac-panel[data-quiet="true"] > .dc-row {
+    display: contents;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] > .dc-row > .ac-actions,
+  .daily-coach .ac-panel[data-quiet="true"] > .ac-intro,
+  .daily-coach .ac-panel[data-quiet="true"] [data-voice-state="unsupported"] {
+    order: 1;
+  }
+  .daily-coach .ac-panel[data-quiet="true"] > .dc-row > .ac-actions {
+    padding-top: 8px;
+    border-top: 1px solid var(--rim);
+  }
+  .daily-coach .ac-panel[data-quiet="true"] > .ac-intro {
+    border-bottom: 0;
+  }
+}

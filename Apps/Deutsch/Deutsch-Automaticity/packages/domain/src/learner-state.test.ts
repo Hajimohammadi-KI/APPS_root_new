@@ -7,6 +7,24 @@ import {
 } from "./learner-state";
 
 describe("legacy learner state", () => {
+  it("preserves explicit opt-in", () => {
+    expect(
+      normalizeLearnerState({ learner: { allowOnlineAI: true } }).learner
+        .allowOnlineAI,
+    ).toBe(true);
+  });
+  it("starts offline when no choice is stored", () => {
+    expect(normalizeLearnerState({}).learner.allowOnlineAI).toBe(false);
+    expect(normalizeLearnerState({ learner: {} }).learner.allowOnlineAI).toBe(
+      false,
+    );
+  });
+
+  it("preserves an explicit refusal of online text feedback", () => {
+    const state = normalizeLearnerState({ learner: { allowOnlineAI: false } });
+    expect(state.learner.allowOnlineAI).toBe(false);
+    expect(state.settings.saveAudio).toBe(false);
+  });
   it("preserves legacy values and fills missing collections", () => {
     const state = normalizeLearnerState({
       settings: { minWords: 22 },

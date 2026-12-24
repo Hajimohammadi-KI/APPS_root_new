@@ -68,14 +68,21 @@ namespace ModernLanguageSetup
             get { return Assembly.GetExecutingAssembly().Location; }
         }
 
-        internal static string CurrentPayloadFile
-        {
-            get { return GetPayloadPath(CurrentExecutable); }
-        }
+        internal const string PayloadSha256 = "__PAYLOAD_SHA256__";
 
-        internal static string GetPayloadPath(string executablePath)
+        // Keep the recovery path useful even when there is no installed app to open.
+        internal static string RecoveryMessage(Exception exception)
         {
-            return Path.ChangeExtension(executablePath, ".payload.zip");
+            string help = IsGerman
+                ? "https://deutschflow-grammar.vercel.app/#install"
+                : "https://english-grammar-automaticity-pwa.vercel.app/#install";
+            string guidance = exception is TimeoutException
+                ? "نصب انجام شد. اگر پنجره باز نشد، برنامه را از منوی شروع ویندوز باز کنید."
+                : "برنامه را ببندید و فضای آزاد را بررسی کنید. اگر فایل ناقص است، فایل نصب کامل را دوباره دانلود کنید. پوشهٔ یادگیری را پاک نکنید.";
+            if (exception.GetBaseException() is PathTooLongException)
+                guidance = "مسیر نصب خیلی طولانی است. مسیر کوتاه‌تری برای نصب انتخاب کنید یا از نسخهٔ آنلاین استفاده کنید.";
+            return "\u200F" + guidance + Environment.NewLine + help +
+                Environment.NewLine + Environment.NewLine + exception.GetBaseException().Message;
         }
 
         internal static string InstalledSetup
@@ -116,13 +123,8 @@ namespace ModernLanguageSetup
 
     internal static class NativeMethods
     {
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        internal static extern bool MoveFileEx(
-            string existingFileName,
-            string newFileName,
-            int flags);
-
-        internal const int MoveFileDelayUntilReboot = 0x4;
+        [DllImport("user32.dll")]
+        internal static extern bool IsWindowVisible(IntPtr window);
     }
 
     internal static class BrowserHelpers
@@ -146,6 +148,9 @@ namespace ModernLanguageSetup
         private static readonly string[] RequiredPayloadFiles =
         {
             Product.MainExecutable,
+            "resources/local-app/web.zip",
+            "resources/local-app/web.sha256",
+            "resources/local-app/api/main.js",
             "version.txt"
         };
 
@@ -175,12 +180,9 @@ namespace ModernLanguageSetup
             Directory.CreateDirectory(parent);
             Directory.CreateDirectory(Product.DataRoot);
 
-            string staging = Path.Combine(
-                parent,
-                "." + Product.ProductId + ".installing-" + Guid.NewGuid().ToString("N"));
-            string backup = Path.Combine(
-                parent,
-                "." + Product.ProductId + ".previous-" + Guid.NewGuid().ToString("N"));
+            // Keep staging names short for deep dependency trees and long Windows user names.
+            string staging = Path.Combine(parent, ".new-" + Guid.NewGuid().ToString("N"));
+            string backup = Path.Combine(parent, ".old-" + Guid.NewGuid().ToString("N"));
 
             try
             {
@@ -193,14 +195,6 @@ namespace ModernLanguageSetup
                 StopInstalledProcesses();
 
                 File.Copy(Product.CurrentExecutable, Path.Combine(staging, Product.SetupFileName), true);
-                string currentPayload = Product.CurrentPayloadFile;
-                if (File.Exists(currentPayload))
-                {
-                    File.Copy(
-                        currentPayload,
-                        Product.GetPayloadPath(Path.Combine(staging, Product.SetupFileName)),
-                        true);
-                }
 
                 bool hadPreviousInstall = Directory.Exists(Product.InstallRoot);
                 if (hadPreviousInstall)
@@ -220,7 +214,7 @@ namespace ModernLanguageSetup
                     if (hadPreviousInstall && Directory.Exists(backup) &&
                         !Directory.Exists(Product.InstallRoot))
                     {
-                        Directory.Move(backup, Product.InstallRoot);
+                        MoveDirectoryWithRetry(backup, Product.InstallRoot);
                     }
                     throw;
                 }
@@ -269,7 +263,7 @@ namespace ModernLanguageSetup
                     "The app was removed. Local learning data was preserved."));
         }
 
-        internal static void Launch()
+        private static Process StartDesktop()
         {
             string executable = Path.Combine(Product.InstallRoot, Product.MainExecutable);
             if (!File.Exists(executable))
@@ -283,9 +277,38 @@ namespace ModernLanguageSetup
             {
                 FileName = executable,
                 WorkingDirectory = Product.InstallRoot,
-                UseShellExecute = true
+                UseShellExecute = false
             };
-            Process.Start(info);
+            // Installer environments inherited from a development shell may otherwise run Electron as Node.
+            info.EnvironmentVariables.Remove("ELECTRON_RUN_AS_NODE");
+            return Process.Start(info);
+        }
+
+        internal static async Task LaunchAndWaitForWindowAsync()
+        {
+            // A spawned process can spend time preparing the offline runtime before any UI is visible.
+            using (Process process = StartDesktop())
+            {
+                Stopwatch waiting = Stopwatch.StartNew();
+                while (waiting.Elapsed < TimeSpan.FromMinutes(3))
+                {
+                    if (process == null || process.HasExited)
+                        break;
+                    process.Refresh();
+                    IntPtr window = process.MainWindowHandle;
+                    if (window != IntPtr.Zero && NativeMethods.IsWindowVisible(window))
+                        return;
+                    await Task.Delay(250);
+                }
+            }
+            throw new TimeoutException(Text(
+                "Das erste Fenster wurde nicht erkannt. Öffnen Sie die App im Startmenü.",
+                "The first window was not detected. Open the app from the Start menu."));
+        }
+
+        internal static void Launch()
+        {
+            using (Process process = StartDesktop()) { }
         }
 
         internal static bool CurrentExecutableIsInstalledCopy()
@@ -296,62 +319,103 @@ namespace ModernLanguageSetup
             return exe.StartsWith(root, StringComparison.OrdinalIgnoreCase);
         }
 
-        internal static string RelaunchFromTemporaryCopy(string arguments, bool includePayload)
+        private static string TemporarySetupPath(Guid token)
         {
-            string temporarySetup = Path.Combine(
-                Path.GetTempPath(),
-                Product.ProductId + "-Setup-" + Guid.NewGuid().ToString("N") + ".exe");
-            File.Copy(Product.CurrentExecutable, temporarySetup, true);
-            if (includePayload)
-            {
-                string payloadFile = Product.CurrentPayloadFile;
-                if (!File.Exists(payloadFile))
-                    throw new FileNotFoundException(Text(
-                        "Das Installationspaket fehlt.",
-                        "The installation package is missing."),
-                        payloadFile);
-
-                File.Copy(
-                    payloadFile,
-                    Product.GetPayloadPath(temporarySetup),
-                    true);
-            }
-
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = temporarySetup,
-                Arguments = arguments,
-                UseShellExecute = true
-            });
-            return temporarySetup;
+            return Path.GetFullPath(Path.Combine(Path.GetTempPath(),
+                Product.ProductId + "-Setup-" + token.ToString("N") + ".exe"));
         }
 
-        internal static void ScheduleSelfDelete()
+        internal static void RelaunchFromTemporaryCopy(string arguments)
         {
-            NativeMethods.MoveFileEx(
-                Product.CurrentExecutable,
-                null,
-                NativeMethods.MoveFileDelayUntilReboot);
-
-            string payloadFile = Product.CurrentPayloadFile;
-            if (File.Exists(payloadFile))
+            // The registered installer cannot replace or remove its own mapped file.
+            Guid token = Guid.NewGuid();
+            string temporarySetup = TemporarySetupPath(token);
+            File.Copy(Product.CurrentExecutable, temporarySetup, false);
+            try
             {
-                NativeMethods.MoveFileEx(
-                    payloadFile,
-                    null,
-                    NativeMethods.MoveFileDelayUntilReboot);
+                var info = new ProcessStartInfo
+                {
+                    FileName = temporarySetup,
+                    WorkingDirectory = Path.GetTempPath(),
+                    Arguments = arguments,
+                    UseShellExecute = false
+                };
+                info.EnvironmentVariables[Product.EnvironmentPrefix + "_SETUP_TOKEN"] = token.ToString("N");
+                using (Process child = Process.Start(info))
+                {
+                    if (child == null)
+                        throw new IOException(Text("Setup wurde nicht gestartet.", "Setup failed to start."));
+                }
+            }
+            catch
+            {
+                File.Delete(temporarySetup);
+                throw;
+            }
+        }
+
+        internal static void CleanupTemporaryCopy()
+        {
+            // Only our GUID-named maintenance child can request cleanup. Never use a
+            // caller-provided filename, a wildcard, a directory or a reboot-time delete.
+            Guid token;
+            if (!Guid.TryParseExact(Environment.GetEnvironmentVariable(
+                    Product.EnvironmentPrefix + "_SETUP_TOKEN"), "N", out token))
+                return;
+            string file = TemporarySetupPath(token);
+            if (!String.Equals(Path.GetFullPath(Product.CurrentExecutable), file, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            // Windows keeps a running EXE mapped. An unelevated helper waits for this
+            // process, then retries just this file for at most ten seconds. Pass data
+            // via the environment so unusual TEMP paths never become shell syntax.
+            var cleanup = new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+                Arguments = @"-NoProfile -NonInteractive -Command ""Wait-Process -Id $env:LANG_SETUP_PID -Timeout 15 -ErrorAction SilentlyContinue; for ($i=0; $i -lt 40; $i++) { try { [IO.File]::Delete($env:LANG_SETUP_FILE); exit 0 } catch { Start-Sleep -Milliseconds 250 } }; exit 1""",
+                WorkingDirectory = Path.GetTempPath(),
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            cleanup.EnvironmentVariables["LANG_SETUP_FILE"] = file;
+            using (Process self = Process.GetCurrentProcess())
+                cleanup.EnvironmentVariables["LANG_SETUP_PID"] = self.Id.ToString(CultureInfo.InvariantCulture);
+            using (Process worker = Process.Start(cleanup))
+            {
+                if (worker == null)
+                    throw new IOException(Text("Die tempor\u00E4re Datei bleibt erhalten.", "The temporary file was retained."));
+            }
+        }
+
+        private static Stream OpenVerifiedPayload()
+        {
+            // Never install a similarly named sidecar from an unrelated download.
+            Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Application.zip");
+            if (stream == null)
+                throw new InvalidDataException(Text(
+                    "Das Installationspaket fehlt.", "The installation package is missing."));
+            try
+            {
+                using (var hash = System.Security.Cryptography.SHA256.Create())
+                {
+                    string actual = BitConverter.ToString(hash.ComputeHash(stream)).Replace("-", "");
+                    if (!String.Equals(actual, Product.PayloadSha256, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException(Text(
+                            "Das Installationspaket ist beschädigt.", "The installation package is damaged."));
+                }
+                stream.Position = 0;
+                return stream;
+            }
+            catch
+            {
+                stream.Dispose();
+                throw;
             }
         }
 
         private static void ExtractPayload(string destination, Action<int, string> progress)
         {
-            string payloadFile = Product.CurrentPayloadFile;
-            if (!File.Exists(payloadFile))
-                throw new InvalidDataException(Text(
-                    "Das Installationspaket fehlt.",
-                    "The installation package is missing."));
-
-            using (FileStream stream = File.OpenRead(payloadFile))
+            using (Stream stream = OpenVerifiedPayload())
             using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read, false))
             {
                 int total = Math.Max(archive.Entries.Count, 1);
@@ -393,6 +457,11 @@ namespace ModernLanguageSetup
 
         private static void VerifyPayload(string root)
         {
+            // Reject a mismatched release during staging so the working version stays untouched.
+            if (!String.Equals(File.ReadAllText(Path.Combine(root, "version.txt")).Trim(),
+                    Product.Version, StringComparison.Ordinal))
+                throw new InvalidDataException(Text(
+                    "Die Paketversion stimmt nicht überein.", "The package version does not match."));
             foreach (string relative in RequiredPayloadFiles)
             {
                 if (!File.Exists(Path.Combine(root, relative)))
@@ -620,51 +689,12 @@ namespace ModernLanguageSetup
                 }
             }
 
-            // Some Windows security/antivirus configurations deny an atomic
-            // directory rename even though file creation in both locations is
-            // allowed. Preserve the same staging/backup contract with a
-            // verified copy-and-delete fallback.
-            try
-            {
-                if (!Directory.Exists(source) || Directory.Exists(destination))
-                    throw last ?? new IOException("The source directory is unavailable.");
-
-                CopyDirectory(source, destination);
-                DeleteDirectoryWithRetry(source);
-                return;
-            }
-            catch (Exception fallbackError)
-            {
-                TryDeleteDirectory(destination);
-                last = fallbackError;
-            }
-
+            // All three directories share a parent. Never replace a failed same-volume
+            // rename with recursive deletion: an interrupted delete can destroy the
+            // only intact copy of the previous release.
             throw new IOException(Text(
                 "Programmdateien konnten nicht ersetzt werden.",
                 "Program files could not be replaced."), last);
-        }
-
-        private static void CopyDirectory(string source, string destination)
-        {
-            Directory.CreateDirectory(destination);
-
-            foreach (string directory in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
-            {
-                string relative = directory.Substring(source.Length)
-                    .TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                Directory.CreateDirectory(Path.Combine(destination, relative));
-            }
-
-            foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
-            {
-                string relative = file.Substring(source.Length)
-                    .TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                string target = Path.Combine(destination, relative);
-                string parent = Path.GetDirectoryName(target);
-                if (!String.IsNullOrWhiteSpace(parent))
-                    Directory.CreateDirectory(parent);
-                File.Copy(file, target, true);
-            }
         }
 
         private static void DeleteDirectoryWithRetry(string path)
@@ -1026,12 +1056,20 @@ namespace ModernLanguageSetup
         private CheckBox openDeepLCheckBox;
         private CheckBox deleteDataCheckBox;
         private bool busy;
+        // The wall clock on Windows can change while installing. Measure elapsed time monotonically.
+        private readonly Stopwatch elapsed = new Stopwatch();
+        private readonly System.Windows.Threading.DispatcherTimer progressClock =
+            new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        private string currentStage = "";
         private SetupOperation selectedOperation;
 
         internal SetupWindow(SetupOperation initialOperation)
         {
             selectedOperation = initialOperation;
             InitializeView();
+            progressClock.Tick += (sender, args) => RenderProgress();
+            // Closing the window mid-swap can leave a half-installed desktop app.
+            Closing += (sender, args) => { if (busy) args.Cancel = true; };
             RefreshState();
         }
 
@@ -1309,8 +1347,8 @@ namespace ModernLanguageSetup
           <ProgressBar x:Name='ProgressBar' Height='5' Minimum='0' Maximum='100'
                        Background='#E3E8EF' Foreground='__HIGHLIGHT_COLOR__'
                        BorderThickness='0' Visibility='Collapsed'/>
-          <TextBlock x:Name='ProgressText' Margin='0,8,0,0'
-                     Foreground='#667388' FontSize='12'
+          <TextBlock x:Name='ProgressText' Margin='0,8,0,0' TextWrapping='Wrap'
+                     Foreground='#334155' FontSize='12'
                      Visibility='Collapsed'/>
         </StackPanel>
 
@@ -1625,7 +1663,26 @@ namespace ModernLanguageSetup
                 await InstallAsync();
         }
 
-        private async Task InstallAsync()
+        private async Task TryRelaunchMaintenance(string arguments)
+        {
+            // Copying a complete offline package can take time or fail for lack of
+            // space. Keep the dialog responsive and available for a retry on failure.
+            SetBusy(true);
+            try
+            {
+                await Task.Run(() => Installer.RelaunchFromTemporaryCopy(arguments));
+                SetBusy(false);
+                Close();
+            }
+            catch (Exception ex)
+            {
+                SetBusy(false);
+                RefreshState();
+                ShowError(ex);
+            }
+        }
+
+        internal async Task InstallAsync()
         {
             if (busy ||
                 selectedOperation == SetupOperation.None ||
@@ -1634,15 +1691,13 @@ namespace ModernLanguageSetup
 
             if (Installer.CurrentExecutableIsInstalledCopy())
             {
-                Installer.RelaunchFromTemporaryCopy(
-                    "--continue-install --operation=" +
-                    selectedOperation.ToString().ToLowerInvariant(),
-                    true);
-                Close();
+                await TryRelaunchMaintenance("--continue-install --operation=" +
+                    selectedOperation.ToString().ToLowerInvariant());
                 return;
             }
 
             SetupOperation completedOperation = selectedOperation;
+            bool openExtension = selectedOperation == SetupOperation.Install && openDeepLCheckBox.IsChecked == true;
             SetBusy(true);
             try
             {
@@ -1666,6 +1721,17 @@ namespace ModernLanguageSetup
                 }
                 if (completedOperation == SetupOperation.Install)
                     selectedOperation = SetupOperation.Repair;
+                if (Environment.GetEnvironmentVariable(Product.EnvironmentPrefix + "_NO_LAUNCH") != "1")
+                {
+                    ReportProgress(98, Text("Erstes Fenster wird geöffnet …", "Opening the first window …"));
+                    progressBar.IsIndeterminate = true;
+                    await Installer.LaunchAndWaitForWindowAsync();
+                    SetBusy(false);
+                    if (openExtension)
+                        BrowserHelpers.OpenDeepLBrowserExtensionPage();
+                    Close();
+                    return;
+                }
                 SetBusy(false);
                 RefreshState();
                 stateText.Text = completedOperation == SetupOperation.Update
@@ -1683,13 +1749,6 @@ namespace ModernLanguageSetup
                         "The application is ready and can now be opened with one click.");
                 stateDot.Background = Brush("__HIGHLIGHT_COLOR__");
 
-                if (Environment.GetEnvironmentVariable(Product.EnvironmentPrefix + "_NO_LAUNCH") != "1")
-                {
-                    Installer.Launch();
-                    if (selectedOperation == SetupOperation.Install && openDeepLCheckBox.IsChecked == true)
-                        BrowserHelpers.OpenDeepLBrowserExtensionPage();
-                    Close();
-                }
             }
             catch (Exception ex)
             {
@@ -1724,8 +1783,7 @@ namespace ModernLanguageSetup
                 string argument = deleteData
                     ? "--perform-uninstall --delete-data --show-result"
                     : "--perform-uninstall --show-result";
-                Installer.RelaunchFromTemporaryCopy(argument, false);
-                Close();
+                await TryRelaunchMaintenance(argument);
                 return;
             }
 
@@ -1768,12 +1826,22 @@ namespace ModernLanguageSetup
             }
         }
 
+        private void RenderProgress()
+        {
+            progressText.Text = elapsed.Elapsed.ToString(@"hh\:mm\:ss") + "   " +
+                currentStage;
+        }
+
         private void ReportProgress(int value, string message)
         {
             Dispatcher.Invoke(() =>
             {
+                // The copy can finish before the desktop window appears. Avoid premature completion.
+                if (selectedOperation != SetupOperation.Uninstall && value == 100)
+                    return;
                 progressBar.Value = Math.Max(0, Math.Min(100, value));
-                progressText.Text = message;
+                currentStage = message;
+                RenderProgress();
             });
         }
 
@@ -1789,10 +1857,17 @@ namespace ModernLanguageSetup
             deleteDataCheckBox.IsEnabled = !value;
             progressBar.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
             progressText.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            progressBar.IsIndeterminate = false;
             if (value)
             {
-                progressBar.Value = 2;
-                progressText.Text = Text("Vorgang wird vorbereitet …", "Preparing …");
+                elapsed.Restart();
+                progressClock.Start();
+                ReportProgress(2, Text("Vorgang wird vorbereitet …", "Preparing …"));
+            }
+            else
+            {
+                progressClock.Stop();
+                elapsed.Stop();
             }
         }
 
@@ -1814,7 +1889,7 @@ namespace ModernLanguageSetup
 
         private void ShowError(Exception exception)
         {
-            string message = exception.GetBaseException().Message;
+            string message = Product.RecoveryMessage(exception);
             MessageBox.Show(
                 message,
                 Product.Name + " Setup",
@@ -1833,6 +1908,10 @@ namespace ModernLanguageSetup
         [STAThread]
         private static int Main(string[] args)
         {
+            // The manifest enables long paths in Windows. The desktop .NET runtime also
+            // needs both switches before opening files under deeply nested profile folders.
+            AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling", false);
+            AppContext.SetSwitch("Switch.System.IO.BlockLongPaths", false);
             bool silentInstall = HasArgument(args, "--silent-install");
             bool silentUpdate = HasArgument(args, "--silent-update");
             bool silentRepair = HasArgument(args, "--silent-repair");
@@ -1843,6 +1922,19 @@ namespace ModernLanguageSetup
 
             try
             {
+                // The installed copy can be invoked directly by Windows Settings or a
+                // management tool. Forward only known flags outside the locked directory.
+                if ((silentUpdate || silentRepair || silentUninstall || performUninstall) &&
+                    Installer.CurrentExecutableIsInstalledCopy())
+                {
+                    string operation = silentUpdate ? "--silent-update" : silentRepair ? "--silent-repair"
+                        : silentUninstall ? "--silent-uninstall" : "--perform-uninstall";
+                    if (silentUninstall || performUninstall)
+                        operation += (deleteData ? " --delete-data" : "") + (showResult ? " --show-result" : "");
+                    Installer.RelaunchFromTemporaryCopy(operation);
+                    return 0;
+                }
+
                 if (silentInstall)
                 {
                     Installer.Install(true, (value, message) => { });
@@ -1864,8 +1956,6 @@ namespace ModernLanguageSetup
                 if (silentUninstall || performUninstall)
                 {
                     Installer.Uninstall(deleteData, (value, message) => { });
-                    if (performUninstall)
-                        Installer.ScheduleSelfDelete();
                     if (showResult)
                     {
                         MessageBox.Show(
@@ -1883,7 +1973,10 @@ namespace ModernLanguageSetup
                     return 0;
                 }
 
-                bool continueInstall = HasArgument(args, "--continue-install");
+                // Only a genuinely new installation can skip the picker. Keep all maintenance choices explicit.
+                bool firstLaunch = args.Length == 0 && !Product.IsInstalled &&
+                    !Directory.Exists(Product.InstallRoot);
+                bool continueInstall = firstLaunch || HasArgument(args, "--continue-install");
                 SetupOperation preferredOperation = ParseOperation(args);
                 if (HasArgument(args, "--uninstall"))
                     preferredOperation = SetupOperation.Uninstall;
@@ -1904,11 +1997,7 @@ namespace ModernLanguageSetup
                 {
                     window.Loaded += async (sender, eventArgs) =>
                     {
-                        MethodInfo method = typeof(SetupWindow).GetMethod(
-                            "InstallAsync",
-                            BindingFlags.Instance | BindingFlags.NonPublic);
-                        Task task = (Task)method.Invoke(window, null);
-                        await task;
+                        await window.InstallAsync();
                     };
                 }
                 else
@@ -1936,7 +2025,7 @@ namespace ModernLanguageSetup
                     Directory.CreateDirectory(Product.DataRoot);
                     File.WriteAllText(
                         Path.Combine(Product.DataRoot, "setup-error.log"),
-                        ex.ToString(),
+                        Product.RecoveryMessage(ex) + Environment.NewLine + ex.ToString(),
                         Encoding.UTF8);
                 }
                 catch { }
@@ -1944,12 +2033,24 @@ namespace ModernLanguageSetup
                 if (!silentInstall && !silentUpdate && !silentRepair && !silentUninstall)
                 {
                     MessageBox.Show(
-                        ex.GetBaseException().Message,
+                        Product.RecoveryMessage(ex),
                         Product.Name + " Setup",
                         MessageBoxButton.OK,
                         MessageBoxImage.Error);
                 }
                 return 1;
+            }
+            finally
+            {
+                try { Installer.CleanupTemporaryCopy(); }
+                catch (Exception cleanupError)
+                {
+                    // Cleanup failure cannot roll back an already completed update.
+                    Trace.TraceWarning("Temporary installer retained: " + cleanupError.Message);
+                    if (!silentInstall && !silentUpdate && !silentRepair && !silentUninstall)
+                        MessageBox.Show(Product.RecoveryMessage(cleanupError), Product.Name + " Setup",
+                            MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
             }
         }
 

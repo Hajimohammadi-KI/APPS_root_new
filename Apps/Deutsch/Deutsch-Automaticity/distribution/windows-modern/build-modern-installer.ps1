@@ -506,6 +506,8 @@ Write-Host "[5/7] Applying the product identity and modern visual theme..."
 $source = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $scriptRoot 'SetupApp.cs')
 $replacements = [ordered]@{
   '__PRODUCT_NAME__' = ConvertTo-CSharpLiteralContent ([string]$config.productName)
+  # Bind the embedded archive to this setup before any existing installation is touched.
+  '__PAYLOAD_SHA256__' = Get-Sha256Hex -LiteralPath $payloadZip
   '__VERSION__' = ConvertTo-CSharpLiteralContent ([string]$config.version)
   '__PUBLISHER__' = ConvertTo-CSharpLiteralContent ([string]$config.publisher)
   '__PRODUCT_ID__' = ConvertTo-CSharpLiteralContent ([string]$config.productId)
@@ -564,6 +566,8 @@ $compilerArguments = @(
   "/win32icon:$setupIcon",
   "/win32manifest:$(Join-Path $scriptRoot 'setup.manifest')",
   "/resource:$iconSource,AppIcon.png",
+  # The learner downloads the EXE alone. Older update manifests still reference the ZIP.
+  "/resource:$payloadZip,Application.zip",
   "/reference:$(Join-Path $frameworkRoot 'WPF\PresentationCore.dll')",
   "/reference:$(Join-Path $frameworkRoot 'WPF\PresentationFramework.dll')",
   "/reference:$(Join-Path $frameworkRoot 'WPF\WindowsBase.dll')",

@@ -51,6 +51,7 @@ try {
       });
     });
     await page.goto(`${base}/studio`, { waitUntil: "networkidle" });
+    await page.locator(".speech-practice-disclosure > summary").click();
     const panel = page.getByRole("region", {
       name: language === "en" ? "Read aloud practice" : "Laut lesen",
     });

@@ -48,3 +48,12 @@ describe("bilingual practice prompts", () => {
     ).toBe(value);
   });
 });
+
+test("a variation keeps the example separate from the following instructions", () => {
+  const value =
+    "Ändere das Beispiel:\nIch stehe um sieben Uhr auf.\nSchreibe zwei neue Fassungen.";
+  const parts = promptTextParts(value, "de");
+  expect(parts.map((part) => part.text).join("")).toBe(value);
+  expect(parts.map((part) => part.breakBefore)).toEqual([false, true, true]);
+  expect(parts[1]?.text.trim()).toBe("Ich stehe um sieben Uhr auf.");
+});

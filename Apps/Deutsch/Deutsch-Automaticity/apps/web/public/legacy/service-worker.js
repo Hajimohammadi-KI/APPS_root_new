@@ -1,8 +1,11 @@
-const CACHE='grammar-automaticity-v20-9-feedback-de';
-const ASSETS=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./offline.html','./assets/dashboard-banner.svg'];
-self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)));self.skipWaiting()});
-self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim()});
-self.addEventListener('fetch',event=>{
- if(event.request.method!=='GET')return;
- event.respondWith(fetch(event.request).then(response=>{const copy=response.clone();caches.open(CACHE).then(c=>c.put(event.request,copy));return response}).catch(()=>caches.match(event.request).then(r=>r||caches.match('./offline.html','./assets/dashboard-banner.svg'))));
+// Retire the previous app on the next service-worker update. Only this
+// installation's cache belongs to the old scope. Learner stores are shared.
+self.addEventListener("install", (event) => {
+  event.waitUntil(self.skipWaiting());
+});
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    await caches.delete("grammar-automaticity-v20-9-feedback-de");
+    await self.registration.unregister();
+  })());
 });

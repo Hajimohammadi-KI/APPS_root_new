@@ -4,7 +4,7 @@ import {
   representativeTasks,
 } from "./representative-tasks";
 import { activePracticeTasks, type ConstructionUnit } from "./curriculum";
-import { learningCycleTask } from "./learning-cycle";
+import { learningCycleTask, nextLessonTask } from "./learning-cycle";
 
 function fixture(): ConstructionUnit {
   const scope = REPRESENTATIVE_SCOPES[0]!;
@@ -88,4 +88,41 @@ test("modality switches never offer a writing task as speaking", () => {
   expect(learningCycleTask(unit, "retrieve", "speaking", true)?.modality).toBe(
     "writing",
   );
+});
+
+test("the optional writing path never skips a correction, grades an open answer or brings review forward", () => {
+  const unit = fixture();
+  delete unit.learningCycle;
+  const first = learningCycleTask(unit, "retrieve", "writing")!;
+  const vary = { ...first, id: "change", stage: "vary" as const };
+  unit.tasks.unshift(vary);
+  expect(nextLessonTask(unit, first, "pass")?.id).toBe("change");
+  for (const verdict of [
+    "needs_repair",
+    "target_not_observed",
+    "not_assessed",
+    undefined,
+  ] as const)
+    expect(
+      nextLessonTask(unit, { ...first, answerPolicy: "closed" }, verdict),
+    ).toBeUndefined();
+  expect(
+    nextLessonTask(unit, { ...first, answerPolicy: "open" }, "not_assessed")
+      ?.id,
+  ).toBe("change");
+  expect(
+    nextLessonTask(unit, { ...first, modality: "speaking" }, "pass"),
+  ).toBeUndefined();
+  for (const stage of ["transfer", "retain"] as const)
+    expect(nextLessonTask(unit, { ...first, stage }, "pass")).toBeUndefined();
+});
+test("a missing mapped step cannot be replaced by a similar practice task", () => {
+  const unit = fixture();
+  const current = learningCycleTask(unit, "retrieve", "writing")!;
+  unit.learningCycle!.steps.push({
+    stage: "vary",
+    taskId: "unavailable",
+    purpose: "Vary",
+  });
+  expect(nextLessonTask(unit, current, "pass")).toBeUndefined();
 });

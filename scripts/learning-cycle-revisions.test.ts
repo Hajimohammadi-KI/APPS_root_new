@@ -19,6 +19,7 @@ import {
 } from "../shared/learning-core/src/learning-cycles";
 import { normalizeText } from "../shared/learning-core/src/text";
 import { applyLearningCycles } from "./lib/learning-cycle-revisions";
+import { beforeAcceptedAlternatives } from "./lib/historical-grammar-fixture";
 
 test("records the historical scenario-reuse defect without changing historical tasks", () => {
   for (const scope of REPRESENTATIVE_SCOPES) {
@@ -59,7 +60,12 @@ for (const [language, app] of [
     `Apps/${app}/apps/web/public/learning-core/curriculum-${language}.json`,
   ).json()) as CurriculumPack;
   // Read the stable pre-cycle input even after generated browser packs are rebuilt.
-  const source = structuredClone(shipped);
+  test(`${language}: an older cycle cannot overwrite a newer retrieval version`, () => {
+    expect(() => applyLearningCycles(shipped)).toThrow(
+      "Changed learning-cycle retrieve scope",
+    );
+  });
+  const source = beforeAcceptedAlternatives(shipped);
   for (const unit of source.units) {
     unit.tasks = unit.tasks.filter(
       (task) => !task.id.includes(".cycle-202611042."),

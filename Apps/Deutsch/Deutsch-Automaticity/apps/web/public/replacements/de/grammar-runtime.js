@@ -143,7 +143,9 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         "ابتدا معنیِ جمله‌ای را که می‌خواهی به آلمانی بنویسی، به فارسی بنویس",
       intentHelp:
         "Nur bei freien Aufgaben: Lege zuerst auf Persisch fest, was dein eigener deutscher Satz bedeuten soll.",
-      answerLabel: "Schritt 2 · Eigene deutsche Antwort",
+      answerLabel: "2 · Auf Deutsch schreiben (mindestens 4 Wörter)",
+      tooShort:
+        "Schreibe insgesamt mindestens 4 Wörter. Ergänze zum Beispiel einen Ort oder eine Zeit.",
       closedAnswerLabel: "Deine vollständige deutsche Antwort",
       check: "Antwort prüfen",
       evaluate: "Eigenen Text auswerten",
@@ -204,7 +206,8 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         "ابتدا معنیِ جمله‌ای را که می‌خواهی به آلمانی بنویسی، به فارسی بنویس",
       intentHelp:
         "Open tasks only: first state in Persian what your own German sentence should mean.",
-      answerLabel: "Step 2 · Your own German answer",
+      answerLabel: "2 · Write in German (at least 4 words)",
+      tooShort: "Use at least 4 words in total. Try adding a place or time.",
       closedAnswerLabel: "Your complete German answer",
       check: "Check answer",
       evaluate: "Evaluate my own text",
@@ -264,7 +267,9 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         "ابتدا معنیِ جمله‌ای را که می‌خواهی به آلمانی بنویسی، به فارسی بنویس",
       intentHelp:
         "فقط در تمرین باز: ابتدا به فارسی مشخص کن که جملهٔ آلمانیِ خودت باید چه معنایی داشته باشد.",
-      answerLabel: "مرحلهٔ ۲ · پاسخ آلمانیِ خودت",
+      answerLabel: "۲ · پاسخ آلمانی (حداقل ۴ کلمه)",
+      tooShort:
+        "برای این تمرین حداقل ۴ کلمه بنویس. مثلاً زمان یا مکان را به جمله اضافه کن.",
       closedAnswerLabel: "پاسخ کامل آلمانی",
       check: "بررسی پاسخ",
       evaluate: "ارزیابی متن خودم",
@@ -515,6 +520,45 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     localStorage.setItem(key, JSON.stringify(next.slice(-200)));
   };
 
+  // Match a German article and a singular predicate, not the English
+  // demonstrative "these". This evidence only permits a local preview.
+  const thesisSubject = (text) =>
+    /\b(?:[Dd]ie|[Ee]ine|[Dd]iese|[Jj]ede|[Ii]hre|[Ss]eine) These (?:gewinnt|verliert|ist|war|wird|bleibt|scheint|lautet|beruht|lässt|stützt|besagt|erklärt|gilt|widerspricht|erscheint|überzeugt|belegt|trifft|stellt|hat)\b/u.test(
+      text,
+    );
+
+  // A sparse language detector can miss German clauses without common
+  // function words. This evidence is only for a local, ungraded preview.
+  // Never send an uncertain answer to evaluation or record a completion.
+  const hasGermanStructure = (answer) => {
+    if (
+      answer.length > 2400 ||
+      /[^\p{Script=Latin}\p{M}\d\s.,!?%():;’'-]/u.test(answer) ||
+      /\b(?:the|and|is|are|please|with|we|you|my|he|she|they|from|our|this|that)\b/iu.test(
+        answer,
+      )
+    )
+      return false;
+    return (
+      thesisSubject(answer) ||
+      /\b(?:er|es|man) (?:lebt|wohnt|wartet|schläft|trinkt|isst|lernt|fährt|liest|arbeitet|schreibt|kommt|geht|hilft|spricht|kauft|spielt|macht|kocht|schickt|bestellt|bezahlt|besucht) \p{L}+/iu.test(
+        answer,
+      ) ||
+      /^\p{Lu}\p{Ll}+ (?:bat|bittet) \p{Lu}\p{Ll}+, (?:\p{Ll}+ ){0,3}zu \p{Ll}{2,}(?:en|ern|eln)[.!]?$/u.test(
+        answer.trim(),
+      ) ||
+      /\b(?:[Dd]er|[Dd]ie|[Dd]as|[Ee]in|[Ee]ine) \p{Lu}\p{Ll}+ (?:widersprechen|widerspricht|widersprach|widersprachen) (?:die|der|den|dieser|dem|einer) \p{Lu}/u.test(
+        answer,
+      ) ||
+      /\bhäng(?:en|t) (?:von|auf) (?:der|dem|den|einem|einer)\b[^,;.!?]{1,90} ab[.!?]?$/iu.test(
+        answer.trim(),
+      ) ||
+      /(?:höchstens|mindestens|mehr als|weniger als) \d+ (?:Prozent|Personen|Tage|Monate|Jahre|Stunden|Minuten|Teilnehmer)\b/iu.test(
+        answer,
+      )
+    );
+  };
+
   const answerLanguageFeedback = (answer, candidates = []) => {
     // Known closed forms can disambiguate short answers; models for open tasks cannot.
     const knownForm = candidates.some(
@@ -525,6 +569,17 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     const language = knownForm ? "de" : detectAnswerLanguage(answer);
     if (language === "de") return null;
     const uncertain = language === "other";
+    // Short open requests can lack every pronoun in the language detector.
+    // Allow feedback for this specific German construction only. It never
+    // counts as a closed answer or as proof of correctness.
+    if (
+      uncertain &&
+      candidates.length === 0 &&
+      /^\p{Lu}\p{Ll}+ (?:bat|bittet) \p{Lu}\p{Ll}+, (?:heute |morgen |früher |später )?zu (?:kommen|gehen|bleiben|warten|helfen|antworten|bezahlen|lernen)[.!]?$/u.test(
+        answer.trim(),
+      )
+    )
+      return null;
     return {
       status: uncertain ? "language_uncertain" : "wrong_language",
       points: [
@@ -600,6 +655,14 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       };
     }
     if (/\bich sehe der mann\b/iu.test(answer)) {
+      const explanation = localizedMessage({
+        Deutsch:
+          "„Mann“ ist das direkte Objekt von „sehen“ und steht deshalb im Akkusativ.",
+        English:
+          "“Mann” is the direct object of “sehen”, so it takes the accusative.",
+        فارسی:
+          "«Mann» مفعول مستقیمِ «sehen» است و باید در حالت Akkusativ بیاید.",
+      });
       const highlighted =
         '<span class="feedback-error-token">der Mann</span> → <span class="feedback-correct-token">den Mann</span>';
       return {
@@ -607,6 +670,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         points: [
           {
             type: "case",
+            message: explanation,
             html: `${highlighted}. ${escapeHtml(
               localizedMessage({
                 Deutsch:
@@ -684,8 +748,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
           )
           .join("")}</p>`
       : "";
-  const learnerAllowsOnlineAI = () =>
-    readJson(learnerStateKey, {})?.learner?.allowOnlineAI === true;
+  const learnerAllowsOnlineAI = () => window.languageGrammarTutor.allowed("de");
 
   const saveOpenResponse = (
     unit,
@@ -711,113 +774,24 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     localStorage.setItem(productionKey, JSON.stringify(rows));
   };
 
-  const parseAiEvaluation = (text) => {
-    const match = String(text ?? "").match(/\{[\s\S]*\}/u);
-    if (!match) return null;
-    try {
-      const value = JSON.parse(match[0]);
-      if (
-        !value ||
-        !["correct", "needs_revision"].includes(value.verdict) ||
-        typeof value.targetUsed !== "boolean" ||
-        typeof value.complete !== "boolean" ||
-        typeof value.correctedGerman !== "string" ||
-        !Array.isArray(value.issueTypes)
-      ) {
-        return null;
-      }
-      const feedbackPoints = Array.isArray(value.feedbackPoints)
-        ? value.feedbackPoints
-            .filter(
-              (point) =>
-                point &&
-                typeof point.type === "string" &&
-                typeof point.message === "string" &&
-                point.message.trim(),
-            )
-            .map((point) => ({
-              type: point.type.slice(0, 50),
-              message: point.message.trim().slice(0, 1_000),
-            }))
-            .slice(0, 10)
-        : [];
-      if (!feedbackPoints.length && typeof value.feedback === "string") {
-        feedbackPoints.push({ type: "check", message: value.feedback.trim() });
-      }
-      if (!feedbackPoints.length) return null;
-      return {
-        verdict: value.verdict,
-        targetUsed: value.targetUsed,
-        complete: value.complete,
-        correctedGerman: value.correctedGerman.trim(),
-        feedbackPoints,
-        issueTypes: value.issueTypes.map(String).slice(0, 8),
-      };
-    } catch {
-      return null;
-    }
-  };
-
-  const requestOpenProductionEvaluation = async (
+  const tutorContext = (unit, exercise, learnerIntentFa, answer) => ({
+    language: "de",
+    topic: unit.title,
+    rule: unit.rule,
+    prompt: localizedExerciseText(exercise, "prompt", exercise[0]),
+    response: answer,
+    intendedMeaningFa: learnerIntentFa,
+    supportLanguage: explanationLanguage,
+  });
+  const requestOpenProductionEvaluation = (
     unit,
     exercise,
     learnerIntentFa,
     answer,
-  ) => {
-    if (!learnerAllowsOnlineAI()) return null;
-    const metadata = exerciseMetadata(exercise);
-    const request = {
-      topic: unit.title,
-      content: JSON.stringify({
-        target: unit.title,
-        rule: unit.rule,
-        contentType: metadata?.contentType || unit.contentType || "sentence",
-        feedbackDimensions: metadata?.feedbackDimensions || [],
-        task: localizedExerciseText(exercise, "prompt", exercise[0]),
-        inspirationOnly: exercise[1],
-      }),
-      learnerIntentFa,
-      learnerInput: answer,
-      language: explanationLanguage,
-      purpose: "grammar-evaluation",
-    };
-
-    try {
-      if (window.studyAI?.status && window.studyAI?.explain) {
-        const status = await window.studyAI.status();
-        if (!status?.connected) return null;
-        const result = await window.studyAI.explain(request);
-        const evaluation = parseAiEvaluation(result?.text);
-        return evaluation
-          ? {
-              evaluation,
-              source: `${result.providerLabel || "AI"} · ${result.model || "connected"}`,
-            }
-          : null;
-      }
-
-      const statusResponse = await fetch("/api/ai", { cache: "no-store" });
-      if (!statusResponse.ok) return null;
-      const status = await statusResponse.json();
-      if (!status?.connected) return null;
-      const response = await fetch("/api/ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
-      if (!response.ok) return null;
-      const result = await response.json();
-      const evaluation = parseAiEvaluation(result?.text);
-      return evaluation
-        ? {
-            evaluation,
-            source: `${result.providerLabel || "AI"} · ${result.model || "connected"}`,
-          }
-        : null;
-    } catch {
-      return null;
-    }
-  };
+  ) =>
+    window.languageGrammarTutor.request(
+      tutorContext(unit, exercise, learnerIntentFa, answer),
+    );
 
   const localEsGibtFeedback = (answer) => {
     const normalizedAnswer = normalize(answer);
@@ -911,8 +885,10 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
   };
 
+  // هدفِ نمایشی از کاتالوگ می‌آید؛ متن تاریخی transferTest و نمره‌ها دست‌نخورده‌اند.
   const deriveGoal = (unit) =>
-    `Ich kann ${unit.title} in verständlichen, eigenen Sätzen passend verwenden.`;
+    unit.canDoGoal ||
+    "Schreibe eine eigene Nachricht mit drei Sätzen zu einer Alltagssituation und überarbeite sie anschließend gezielt.";
 
   const renderCardBody = (items, fallback) => {
     if (Array.isArray(items) && items.length) {
@@ -981,6 +957,8 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
             ],
           ];
     exerciseIndex = Math.max(0, Math.min(exerciseIndex, exercises.length - 1));
+    document.documentElement.dataset.syncUnit = String(selectedIndex);
+    document.documentElement.dataset.syncExercise = String(exerciseIndex);
     const exercise = exercises[exerciseIndex];
     const metadata = exerciseMetadata(exercise);
     const open = isOpenProduction(exercise);
@@ -1057,7 +1035,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       checkingOpenProduction || exerciseIndex === exercises.length - 1;
   };
 
-  const renderLesson = () => {
+  const renderLesson = (initialExercise = 0) => {
     const unit = currentUnit();
     if (!unit) return;
     const completed = completedFor(unit).length;
@@ -1088,7 +1066,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       </ol>
       <p>Oben im Abrufbereich stehen dir außerdem ${(unit.exercises || []).length || 1} geführte Aufgaben zu ${escapeHtml(unit.title)} zur Verfügung.</p>`;
     renderRule(unit);
-    exerciseIndex = 0;
+    exerciseIndex = initialExercise;
     renderExercise();
     renderCatalog();
     history.replaceState(
@@ -1266,6 +1244,97 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
             : []),
         ];
     const languageFeedback = answerLanguageFeedback(answer, acceptedAnswers);
+    // A short answer keeps the minimum-length reminder. An uncertain but
+    // recognisable German construction keeps its local preview only.
+    const short = countWords(answer) < 4;
+    // The German noun These can be mistaken for the English determiner.
+    const germanThesis =
+      thesisSubject(answer) ||
+      /\b(?:widersprechen|widerspricht|widersprach|widersprachen) (?:die|der|dieser|einer) These[.!?]?$/u.test(
+        answer,
+      );
+    // An isolated word cannot establish fluency or complete a sentence task.
+    // Permit only a local spelling preview; otherwise keep the language guard.
+    const singleWord =
+      /^[A-Za-zÄÖÜäöüß]{3,26}[.!?]?$/u.test(answer.trim()) &&
+      (!languageFeedback || languageFeedback.status === "language_uncertain");
+    const spellingOnly =
+      languageFeedback?.status === "language_uncertain" &&
+      answer.length <= 1600 &&
+      !/\b(?:the|and|is|are|please|with|we|you|my|he|she|they|from|our|this|that)\b/iu.test(
+        answer,
+      );
+    const uncertainDraft =
+      open &&
+      languageFeedback &&
+      (languageFeedback.status === "language_uncertain" || germanThesis) &&
+      (hasGermanStructure(answer) ||
+        (short &&
+          /^(?:(?:niemand|keiner|keine) (?:kam|ging|blieb|fehlte|sprach|antwortete|erschien|half|gewann|verlor)(?: (?:heute|gestern|damals|mit))?|nicht alle (?:kamen|gingen|blieben|fehlten|sprachen|antworteten|erschienen|halfen))[.!]?$/iu.test(
+            answer,
+          )));
+    // An uncertain, mixed or short draft can still have a bounded usage
+    // example. Keep the language gate unless that example is available.
+    const usagePreview =
+      languageFeedback &&
+      !singleWord &&
+      answer.length <= 500 &&
+      (languageFeedback.status === "language_uncertain" ||
+        /\p{Script=Arabic}/u.test(answer));
+    if (
+      open &&
+      learnerIntentFa &&
+      (usagePreview ||
+        singleWord ||
+        spellingOnly ||
+        uncertainDraft ||
+        (short && !languageFeedback))
+    ) {
+      const minimum = Math.max(1, metadata?.minimumSentences || 1);
+      const preview = window.AutomaticityText.buildCorrectionFeedback({
+        language: "de",
+        supportLanguage: "fa",
+        response: answer,
+        intendedMeaningFa: learnerIntentFa,
+        openWriting: true,
+        verdict: "not_assessed",
+        feedback:
+          countSentences(answer) < minimum
+            ? copy.incomplete(minimum)
+            : short
+              ? copy.tooShort
+              : localizedMessage({
+                  Deutsch:
+                    "Lokaler Hinweis zum Entwurf. Die Sprache konnte nicht sicher erkannt werden. Die Aufgabe bleibt offen.",
+                  English:
+                    "Local feedback only. The language is uncertain, so the task is still open.",
+                  فارسی:
+                    "زبان متن با اطمینان تشخیص داده نشد. راهنمای محلی را بررسی کن. تمرین هنوز کامل نشده است.",
+                }),
+      });
+      const hasHint =
+        preview.usageNote ||
+        preview.draftHint ||
+        preview.spellingChoice ||
+        preview.meaningQuestion ||
+        preview.meaningIssues?.length ||
+        preview.correction;
+      if (
+        (usagePreview && preview.usageNote) ||
+        (singleWord || (spellingOnly && !uncertainDraft)
+          ? preview.spellingChoice ||
+            (preview.correction &&
+              preview.points.some((point) => point.category === "املا"))
+          : (uncertainDraft || !languageFeedback) &&
+            (hasHint || countWords(answer) >= 3))
+      ) {
+        if (hasHint) drafts.markAssisted();
+        feedback.className = "feedback show";
+        feedback.innerHTML =
+          window.AutomaticityText.renderCorrectionFeedback(preview);
+        return;
+      }
+    }
     if (languageFeedback) {
       feedback.className =
         languageFeedback.status === "language_uncertain"
@@ -1277,9 +1346,12 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
 
     if (open) {
       const minimumSentences = Math.max(1, metadata?.minimumSentences || 1);
-      if (countSentences(answer) < minimumSentences || countWords(answer) < 4) {
+      const missingSentences = countSentences(answer) < minimumSentences;
+      if (missingSentences || countWords(answer) < 4) {
         feedback.className = "feedback show bad";
-        feedback.textContent = copy.incomplete(minimumSentences);
+        feedback.textContent = missingSentences
+          ? copy.incomplete(minimumSentences)
+          : copy.tooShort;
         return;
       }
 
@@ -1333,47 +1405,22 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       $("#previousBtn").disabled = exerciseIndex === 0;
       $("#nextBtn").disabled = exerciseIndex === unit.exercises.length - 1;
 
-      if (!result) {
-        drafts.markAssisted();
-        const completed = markExerciseComplete(unit);
-        feedback.className = "feedback show";
-        feedback.innerHTML = `<strong>${escapeHtml(copy.selfCheck)}</strong>${renderFeedbackPoints(
-          [
-            { type: "check", message: copy.aiUnavailable },
-            {
-              type: "meaning",
-              message: `${learnerIntentFa} ↔ ${answer}`,
-            },
-            {
-              type: "check",
-              message: `${copy.dimensions}: ${localizedDimensions(metadata)}`,
-            },
-            {
-              type: "model",
-              message: `${copy.inspiration} ${expected}`,
-            },
-          ],
-        )}`;
-        notify(`${completed}/${unit.exercises.length}`);
-        return;
-      }
-
-      // A single model verdict is advice only: completion rests on the local
-      // checks above, exactly as when no AI is connected.
-      const { evaluation, source } = result;
-      const noIssuesReported =
-        evaluation.verdict === "correct" &&
-        evaluation.targetUsed &&
-        evaluation.complete;
       drafts.markAssisted();
       const completed = markExerciseComplete(unit);
-      feedback.className = `feedback show${noIssuesReported ? "" : " bad"}`;
-      feedback.innerHTML = `<strong>${escapeHtml(noIssuesReported ? copy.aiNoIssues : copy.aiRevision)}</strong>${renderFeedbackPoints(evaluation.feedbackPoints)}${
-        evaluation.correctedGerman &&
-        normalizeAnswer(evaluation.correctedGerman) !== normalizeAnswer(answer)
-          ? `<p><strong>${escapeHtml(copy.corrected)}:</strong> ${escapeHtml(evaluation.correctedGerman)}</p>`
-          : ""
-      }<small>${escapeHtml(source)} · ${escapeHtml(copy.dimensions)}: ${escapeHtml(localizedDimensions(metadata))}</small>`;
+      feedback.className = "feedback show";
+      feedback.innerHTML = window.languageGrammarTutor.render(
+        tutorContext(unit, exercise, learnerIntentFa, answer),
+        result,
+      );
+      window.languageGrammarTutor.offer(
+        feedback,
+        tutorContext(unit, exercise, learnerIntentFa, answer),
+      );
+      if (result.ok) {
+        const source = document.createElement("small");
+        source.textContent = result.source;
+        feedback.append(source);
+      }
       notify(`${completed}/${unit.exercises.length}`);
       return;
     }
@@ -1422,7 +1469,32 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       const repairFeedback = `<strong>${escapeHtml(copy.feedbackTitle)}</strong>${points.some((point) => point.html) ? renderFeedbackHtml(points) : renderFeedbackPoints(points)}${
         localIssue ? "" : markedAnswerHtml(answer, check.spans)
       }<p>${escapeHtml(copy.repairPrompt)}</p>`;
-      feedback.innerHTML = `${repairFeedback}<button id="showModelBtn" type="button">${escapeHtml(copy.showModel)}</button>`;
+      const reportMarkup = window.languageGrammarTutor.render({
+        language: "de",
+        topic: unit.title,
+        rule: unit.rule,
+        response: answer,
+        intendedMeaningFa: learnerIntentFa,
+        correction: localIssue?.corrected || expected,
+        points: localIssue?.points
+          ?.filter((point) => point.message)
+          .map((point) => ({
+            category: localizedIssueLabel(point.type),
+            original: answer,
+            corrected: localIssue.corrected || expected,
+            explanation: point.message,
+          })),
+        verdict: wrong ? "needs_repair" : "not_assessed",
+        feedback:
+          localIssue?.points?.map((point) => point.message).join(" ") ||
+          rejectedExplanation ||
+          "",
+      });
+      feedback.innerHTML =
+        reportMarkup +
+        '<button id="showModelBtn" type="button">' +
+        escapeHtml(copy.showModel) +
+        "</button>";
       // Keep the learner's editable response and immutable saved attempt. The
       // existing check button evaluates every repair with the same answer set.
       const repairUnit = unitKey(unit),
@@ -1434,7 +1506,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         )
           return;
         drafts.markAssisted();
-        feedback.innerHTML = `${repairFeedback}<p><strong>${escapeHtml(localizedIssueLabel("expected"))}:</strong> <span lang="de">${escapeHtml(expected)}</span></p><p>${escapeHtml(copy.assistedPractice)}</p>`;
+        feedback.innerHTML = `${reportMarkup}<p><strong>${escapeHtml(localizedIssueLabel("expected"))}:</strong> <span lang="de">${escapeHtml(expected)}</span></p><p>${escapeHtml(copy.assistedPractice)}</p>`;
       });
       if (wrong)
         recordGrammarError(
@@ -1593,6 +1665,20 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
           ? requestedLevelIndex
           : 0;
 
+    if (
+      !dailyContext &&
+      !requestedTopic &&
+      /^\d{1,4}$/u.test(params.get("unit") || "") &&
+      /^\d{1,3}$/u.test(params.get("exercise") || "")
+    ) {
+      const index = Number(params.get("unit")),
+        item = Number(params.get("exercise"));
+      if (units[index]?.exercises?.[item]) {
+        selectedIndex = index;
+        exerciseIndex = item;
+      }
+    }
+
     window.createLanguageDrawer($("#sidebar"), $("#menuBtn"), $("#scrim"));
     drafts = window.createGrammarDrafts({
       language: "de",
@@ -1690,7 +1776,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     });
 
     setupLearningControls();
-    renderLesson();
+    renderLesson(exerciseIndex);
   };
 
   if (document.readyState === "loading")

@@ -1,0 +1,1181 @@
+import {
+  frame,
+  normalizePlan,
+  opposite,
+  splitFrame,
+  type Frame,
+  type Language,
+} from "./intent-frames";
+import { reviewEventTime, mentionsEventTime } from "./intent-time";
+
+export type MeaningKind =
+  | "roles"
+  | "polarity"
+  | "action"
+  | "condition"
+  | "relation"
+  | "time"
+  | "quantity"
+  | "quantifier"
+  | "certainty"
+  | "obligation"
+  | "bound"
+  | "date"
+  | "hypothesis";
+export interface MeaningIssue {
+  kind: MeaningKind;
+  note: string;
+  evidence: string;
+  alternative?: string;
+}
+type Alert = (
+  kind: MeaningKind,
+  note: string,
+  evidence: string,
+  alternative?: string,
+) => void;
+
+const people: readonly (readonly [string, RegExp])[] = [
+  [
+    "مدیر",
+    /\b(?:manager(?:in)?|chef(?:in)?|leiter(?:in)?|director|boss|headteacher)\b/iu,
+  ],
+  ["معلم", /\b(?:teacher|lehrer(?:in)?|instructor)\b/iu],
+  ["پزشک", /\b(?:doctor|arzt|ärztin)\b/iu],
+  ["دانشجو", /\b(?:student(?:in)?|schüler(?:in)?|pupil)\b/iu],
+  ["مادر", /\b(?:mother|mum|mom|mutter)\b/iu],
+  ["پدر", /\b(?:father|dad|vater)\b/iu],
+  ["سارا", /\bsarah?\b/iu],
+  ["علی", /\bali\b/iu],
+  ["مریم", /\bmar[yi]am\b/iu],
+  ["رضا", /\breza\b/iu],
+  ["مینا", /\bmina\b/iu],
+  ["آنا", /\banna\b/iu],
+  ["لیلا", /\b(?:leila|leyla|laila)\b/iu],
+  ["امیر", /\bamir\b/iu],
+  ["نیما", /\bnima\b/iu],
+  ["حسین", /\bh[ou]sse?in\b/iu],
+  ["زهرا", /\bzahra\b/iu],
+];
+function roleContrast(fa: string, s: string, lang: Language, add: Alert) {
+  const who = people.filter(([name]) =>
+    (" " + fa + " ").includes(" " + name + " "),
+  );
+  if (
+    who.length !== 2 ||
+    /درخواست شد|گفته شد|توسط|خواسته شد|همدیگر|یکدیگر/u.test(fa)
+  )
+    return;
+  const [a, b] = who.sort((x, y) => fa.indexOf(x[0]) - fa.indexOf(y[0]));
+  if (!a || !b) return;
+  const middle = fa
+    .slice(fa.indexOf(a[0]) + a[0].length, fa.indexOf(b[0]))
+    .trim();
+  const tail = fa.slice(fa.indexOf(b[0]) + b[0].length);
+  const ask =
+    middle === "از" &&
+    /^\s+(?:درخواست )?(?:خواست|می خواهد|درخواست کرد)/u.test(tail);
+  const tell = middle === "به" && /^\s+(?:گفت|خبر داد|توضیح داد)/u.test(tail);
+  const gift = middle === "به" && /داد|هدیه کرد|فرستاد/u.test(tail);
+  if (!ask && !tell && !gift) return;
+  const verb = ask
+    ? /\b(?:ask(?:s|ed)?|requests?|requested|bat|bittet|gebeten|aufforderte)\b/iu
+    : tell
+      ? /\b(?:told|tells?|sagte|sagt|erklärte|gesagt|informed)\b/iu
+      : /\b(?:gave|gives?|sent|sends?|gab|gibt|schickte|schenkte)\b/iu;
+  const v = verb.exec(s),
+    first = a[1].exec(s),
+    second = b[1].exec(s);
+  if (
+    !v ||
+    !first ||
+    !second ||
+    a[1].test(s.slice(first.index + first[0].length)) ||
+    b[1].test(s.slice(second.index + second[0].length))
+  )
+    return;
+  // Read agent, not surface position, in passive clauses. A fronted German
+  // object with explicit accusative or dative marking must not be reversed.
+  const passive =
+    /\b(?:was|were|is|been|wurde|wurden|wird)\b.{0,30}\b(?:by|von|vom)\b/iu.test(
+      s,
+    );
+  const left = passive ? first : second,
+    right = passive ? second : first;
+  if (left.index >= right.index) return;
+  if (!passive && !(left.index < v.index && v.index < right.index)) return;
+  if (
+    !passive &&
+    /\b(?:den|dem|to|von|an|mit|der)\s*$/iu.test(s.slice(0, left.index)) &&
+    !(lang === "de" && /^der $/iu.test(s.slice(0, left.index)))
+  )
+    return;
+  if (
+    passive &&
+    !/\b(?:by|von|vom)\b/iu.test(s.slice(first.index, second.index))
+  )
+    return;
+  const action = ask
+    ? "درخواست می‌کند"
+    : tell
+      ? "پیام می‌دهد"
+      : "چیزی می‌فرستد یا می‌دهد";
+  const note =
+    "نقش‌ها را مقایسه کن. در فارسی " +
+    a[0] +
+    " " +
+    action +
+    " و مخاطب " +
+    b[0] +
+    " است. در این عبارت نقش‌ها ممکن است برعکس خوانده شوند.";
+  let alternative: string | undefined;
+  if (!passive) {
+    const subject = s.slice(0, left.index + left[0].length),
+      target = s
+        .slice(v.index + v[0].length, right.index + right[0].length)
+        .trim();
+    if (
+      /^(?:(?:the|die|der)\s+)?\p{L}+$/iu.test(subject) &&
+      /^(?:(?:the|die)\s+)?\p{L}+$/iu.test(target) &&
+      !/^der /iu.test(subject)
+    ) {
+      const lower = subject.replace(/^(The|Die) /u, (x) => x.toLowerCase());
+      alternative =
+        target.charAt(0).toUpperCase() +
+        target.slice(1) +
+        " " +
+        v[0] +
+        " " +
+        lower +
+        s.slice(right.index + right[0].length);
+    }
+  }
+  add("roles", note, s, alternative);
+}
+
+const times: readonly (readonly [RegExp, RegExp])[] = [
+  [/جلسه|نشست/, /\b(?:meeting|session|sitzung|besprechung|treffen)\b/iu],
+  [/امتحان|آزمون/, /\b(?:exam|test|prüfung|klausur)\b/iu],
+  [/کلاس|درس/, /\b(?:class|lesson|unterricht|kurs)\b/iu],
+  [/^صبحانه$/u, /\b(?:breakfast|frühstück)\b/iu],
+  [/^(?:ناهار|نهار)$/u, /\b(?:lunch|mittagessen)\b/iu],
+  [/^شام$/u, /\b(?:dinner|supper|abendessen)\b/iu],
+  [/سفر|پرواز/, /\b(?:trip|journey|flight|reise|flug)\b/iu],
+  [/کار/, /\b(?:work|arbeit)\b/iu],
+  [/مهلت/, /\b(?:deadline|frist)\b/iu],
+];
+function temporal(fa: string, s: string, lang: Language, add: Alert) {
+  // Comparing the first two mentions is unsafe when two time anchors
+  // appear in a different order. A word ending in نه is not a negation.
+  const p = /(?:^|[\s،])(قبل از|پیش از|بعد از|پس از)\s+(\p{L}+)/u.exec(fa),
+    t =
+      /\b(before|after|vor|nach)\s+((?:(?:the|a|an|our|my|his|her|their|your|der|dem|einem|einer|unserer|unserem|meiner|meinem) )?\p{L}+)\b/iu.exec(
+        s,
+      );
+  if (!p || !t || !times.some(([a, b]) => a.test(p[2]!) && b.test(t[2]!)))
+    return;
+  const before = /قبل|پیش/u.test(p[1]!);
+  if (before === /^(?:before|vor)$/iu.test(t[1]!)) return;
+  if (
+    /(?:قبل|پیش|بعد|پس) از /u.test(fa.slice(p.index + p[0].length)) ||
+    /\b(?:before|after|vor|nach)\b/iu.test(s.slice(t.index + t[0].length)) ||
+    /\b(?:never|not|no|nicht|nie|erst|until|without|any time)\b|n['’]t\b/iu.test(
+      s,
+    ) ||
+    /(?:^|[\s،])(?:نه(?= |$)|نمی|نکرد|نبود|نشده|هرگز)/u.test(fa)
+  )
+    return;
+  const alt =
+    lang === "en" ? (before ? "before" : "after") : before ? "vor" : "nach";
+  add(
+    "time",
+    "ترتیب رویدادها فرق دارد. در فارسی کار " +
+      (before ? "پیش از" : "بعد از") +
+      " این رویداد انجام می‌شود.",
+    t[0],
+    (t.index === 0 && /^\p{Lu}/u.test(t[0])
+      ? alt[0]!.toUpperCase() + alt.slice(1)
+      : alt) +
+      " " +
+      t[2],
+  );
+}
+
+const numericWords = [
+  ["صفر", "zero", "null"],
+  ["یک", "one", "eins"],
+  ["دو", "two", "zwei"],
+  ["سه", "three", "drei"],
+  ["چهار", "four", "vier"],
+  ["پنج", "five", "fünf"],
+  ["شش", "six", "sechs"],
+  ["هفت", "seven", "sieben"],
+  ["هشت", "eight", "acht"],
+  ["نه", "nine", "neun"],
+  ["ده", "ten", "zehn"],
+  ["یازده", "eleven", "elf"],
+  ["دوازده", "twelve", "zwölf"],
+  ["سیزده", "thirteen", "dreizehn"],
+  ["چهارده", "fourteen", "vierzehn"],
+  ["پانزده", "fifteen", "fünfzehn"],
+  ["شانزده", "sixteen", "sechzehn"],
+  ["هفده", "seventeen", "siebzehn"],
+  ["هجده", "eighteen", "achtzehn"],
+  ["نوزده", "nineteen", "neunzehn"],
+  ["بیست", "twenty", "zwanzig"],
+  ["سی", "thirty", "dreißig"],
+  ["چهل", "forty", "vierzig"],
+  ["پنجاه", "fifty", "fünfzig"],
+  ["صد", "hundred", "hundert"],
+];
+function amount(s: string, col: number) {
+  const matches = Array.from(s.toLowerCase().matchAll(/\d+|\p{L}+/gu)).flatMap(
+    ([w]) => {
+      if (/^\d+$/u.test(w)) return [Number(w)];
+      const n = numericWords.findIndex((row) => row[col] === w);
+      if (n < 0 || (col === 0 && w === "نه")) return [];
+      return [n <= 20 ? n : [30, 40, 50, 100][n - 21]!];
+    },
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
+function quantity(fa: string, s: string, lang: Language, add: Alert) {
+  // Event dates and lengths need aligned subjects and matching time roles.
+  // If that evidence is missing, a raw number mismatch is not a fallback.
+  if (mentionsEventTime(fa, s)) return;
+  // Compare integer percentages only when both sides specify a percentage.
+  // Leave ratios, deltas in percentage points and mixed units alone.
+  const share = /درصد|[%٪]/u.test(fa);
+  if (
+    share !== /[%٪]|\b(?:per ?cent|prozent)\b/iu.test(s) ||
+    /percentage points?|Prozentpunkte|واحد درصد|درصد از \d/iu.test(fa + " " + s)
+  )
+    return;
+  if (
+    /\d[.:٫٬,/-]\d|(?:^| )نیم(?: |$)|half|halb|thousand|هزار|میلیون|million/iu.test(
+      fa + " " + s,
+    )
+  )
+    return;
+  // Persian نه also means “no”. Count it only before a countable unit.
+  const counted =
+    /(?:^| )نه (?!تنها|فقط)(?=(?:مداد|سیب|قلم|بطری|کتاب|بلیت|بلیط|صندلی|اتاق|ساعت|دقیقه|روز|ماه|هفته|سال|نفر|نمونه|صفحه|بار|درصد|دانشجو|دانش آموز|یورو|دلار)(?: |$))/u;
+  const numericFa = /(?:^| )نه .* نه /u.test(fa)
+    ? fa
+    : fa.replace(counted, " 9 ");
+  const n = amount(numericFa, 0),
+    m = amount(s, lang === "en" ? 1 : 2);
+  if (
+    (n === 1 || m === 1) &&
+    /یک |\bone\b/iu.test(fa + " " + s) &&
+    !/(?:یک |\bone )(?:روز|ساعت|دقیقه|هفته|ماه|سال|نفر|بلیت|سکه|کتاب|day|week|month|year|hour|minute|ticket|person|book)/iu.test(
+      fa + " " + s,
+    )
+  )
+    return;
+  if (
+    n === undefined ||
+    m === undefined ||
+    !Number.isSafeInteger(n) ||
+    !Number.isSafeInteger(m)
+  )
+    return;
+  if (n !== m) {
+    if (
+      /ساعت|دقیقه|هفته|ماه|روز|سال/u.test(fa) &&
+      /\b(?:minutes?|hours?|days?|weeks?|months?|years?|minuten?|stunden?|tage?n?|wochen?|monate?n?|jahre?n?|uhr)\b/iu.test(
+        s,
+      )
+    ) {
+      const units = [
+        [/دقیقه/, /minut/iu],
+        [/ساعت/, /hour|stunde|uhr/iu],
+        [/روز/, /day|tag/iu],
+        [/هفته/, /week|woche/iu],
+        [/ماه/, /month|monat/iu],
+        [/سال/, /year|jahr/iu],
+      ] as const;
+      if (
+        !units.some(([a, b]) => a.test(fa) && b.test(s)) ||
+        (/ساعت/.test(fa) && Math.abs(n - m) === 12)
+      )
+        return;
+    }
+    add(
+      "quantity",
+      "عددِ فارسی " +
+        n.toLocaleString("fa-IR") +
+        " است. در پاسخ، " +
+        m.toLocaleString("fa-IR") +
+        " می‌خوانم. مقدار و واحد را بررسی کن.",
+      s,
+    );
+    return;
+  }
+  const strict = /(?:^| )(بیشتر|بیش|کمتر) از /u.exec(fa);
+  const comparison =
+    /\b(more than|less than|fewer than|mehr als|weniger als)\b/iu.exec(s);
+  if (
+    strict &&
+    comparison &&
+    !/نباش|نمی|نیست|نه بیشتر|نه کمتر/.test(fa) &&
+    !/\b(?:no|not|nicht|never) (?:more|less|fewer|mehr|weniger)\b/iu.test(s)
+  ) {
+    const above = strict[1] !== "کمتر";
+    if (above !== /^(?:more than|mehr als)$/iu.test(comparison[0])) {
+      add(
+        "bound",
+        above
+          ? "در فارسی مقدار بیشتر از این عدد است، ولی این عبارت مقدار کمتری را نشان می‌دهد."
+          : "در فارسی مقدار کمتر از این عدد است، ولی این عبارت مقدار بیشتری را نشان می‌دهد.",
+        comparison[0],
+        lang === "de"
+          ? above
+            ? "mehr als"
+            : "weniger als"
+          : above
+            ? "more than"
+            : undefined,
+      );
+    }
+    return;
+  }
+  const low = /حداقل|دست کم|کمتر از .{1,12} نباشد/u.test(fa),
+    high = /حداکثر|حد اکثر|نهایتا|بیشتر از .{1,12} نباشد/u.test(fa);
+  if (low === high) return;
+  const marker =
+    /\b(at most|at least|no more than|no less than|höchstens|mindestens|maximal|minimal)\b/iu.exec(
+      s,
+    );
+  if (
+    !marker ||
+    low === /^(?:at least|no less than|mindestens|minimal)$/iu.test(marker[0])
+  )
+    return;
+  add(
+    "bound",
+    low
+      ? "منظور فارسی حداقل است. در پاسخ سقف تعیین کرده‌ای."
+      : "منظور فارسی حداکثر است. در پاسخ حد پایین تعیین کرده‌ای.",
+    marker[0],
+    lang === "en"
+      ? low
+        ? "at least"
+        : "at most"
+      : low
+        ? "mindestens"
+        : "höchstens",
+  );
+}
+// Compare the degree of belief for a single aligned claim. "Unlikely to
+// happen" and "certain not to happen" can express the same expectation.
+// Avoid proposing an edit if the scope of a negation is ambiguous.
+function compareCertainty(fa: string, s: string, lang: Language, add: Alert) {
+  // The strength of the inference belongs to the matrix clause. A word
+  // after "that" or "dass" may instead modify the embedded proposition.
+  if (
+    /(?:^| )(?:لزوما (?:ثابت نمی کن|نشان نمی ده|دلالت نمی کن)|(?:لزوما )?به این (?:معنا|معنی) نیست)/u.test(
+      fa,
+    )
+  ) {
+    const head = s.split(lang === "en" ? /\bthat\b/iu : /,\s*dass\b/iu)[0]!;
+    if (
+      /\b(?:never|not|no|cannot|might|may|could|unlikely|nicht|kein\w*|kaum|vielleicht|könnte\w*)\b|n['’]t\b/iu.test(
+        head,
+      )
+    )
+      return;
+    const evidence =
+      lang === "en"
+        ? /\b(?:conclusively|definitely|necessarily|certainly|unambiguously|clearly|unequivocally) (?:prove[sd]?|show[sn]?|mean[st]?|demonstrate[sd]?|impl(?:ies|y)|establish(?:es|ed)?)\b/iu.exec(
+            head,
+          )
+        : /\b(?:beweist|beweisen|zeigt|zeigen|bedeutet|bedeuten|belegt|belegen) (?:zweifelsfrei|zweifellos|unzweifelhaft|eindeutig|zwingend|mit Sicherheit)\b/iu.exec(
+            head,
+          );
+    if (evidence)
+      add(
+        "certainty",
+        "در فارسی از این شواهد نتیجهٔ قطعی نگرفته‌ای، اما این عبارت نتیجه را حتمی نشان می‌دهد. ببین نفی به اثبات مربوط است یا به خود نتیجه.",
+        evidence[0],
+      );
+    return;
+  }
+  const unlikely =
+    /(?:^| )(?:بعید (?:است|بود|می دانم|می دانیم)|احتمال (?:کمی|اندکی|ناچیزی) (?:دارد|هست)|احتمال .{1,40} (?:کم|اندک|ناچیز) است)(?=$|[ ،])/u.test(
+      fa,
+    );
+  const possible =
+    /(?:^| )(?:شاید|ممکن است|احتمالا|احتمال دارد|امکان دارد)(?=$|[ ،])/u.test(
+      fa,
+    );
+  const sure =
+    /(?:^| )(?:حتما|قطعا|بی شک|بدون شک|مسلما|با اطمینان کامل)(?=$|[ ،])/u.test(
+      fa,
+    );
+  if ([unlikely, possible, sure].filter(Boolean).length !== 1) return;
+  if (
+    /(?:^|[\s،])(?:نمی|نیست|نخواهد|نه |نشد|نکند|نباش|نرس|نرود|نیاید|نخورد|هیچ|هرگز|اما |ولی )/u.test(
+      fa,
+    ) ||
+    /\b(?:not|nothing|cannot|never|hardly|barely|no longer|nicht|nie|kaum|kein(?:e|en|er|em|es)?|niemand|but|aber|sondern|unless)\b|n['’]t\b/iu.test(
+      s,
+    )
+  )
+    return;
+  const en = lang === "en";
+  // The certainty of an aside (“perhaps by train”) is not that of the claim.
+  if (
+    /,\s*(?:perhaps|maybe|probably|possibly|vielleicht|vermutlich) (?:by|in|on|at|with|for|mit|am|um|im|auf|für|per)\b/iu.test(
+      s,
+    )
+  )
+    return;
+  const low = en
+    ? /\b(?:unlikely|improbable|little chance|little likelihood|doubtful)\b/iu.exec(
+        s,
+      )
+    : /\b(?:unwahrscheinlich|wenig wahrscheinlich|unplausibel)\b/iu.exec(s);
+  const doubt = en
+    ? /\b(?:may|might|maybe|perhaps|possibly|probably)\b/iu.exec(s)
+    : /\b(?:vielleicht|möglicherweise|eventuell|könnte(?:n)?|wahrscheinlich|vermutlich)\b/iu.exec(
+        s,
+      );
+  const firm = en
+    ? /\b(?:definitely|certainly|for sure|undoubtedly|without (?:a )?doubt|no doubt that|(?:is|are|was|were) (?:certain|sure|bound|guaranteed) to|(?:is|are|was|were) certain that)\b/iu.exec(
+        s,
+      )
+    : /\b(?:bestimmt|sicherlich|auf jeden fall|ganz sicher|zweifellos|mit Sicherheit|garantiert|(?:steht fest|sicher)(?=,\s*dass\b))\b/iu.exec(
+        s,
+      );
+  if (firm && !doubt && !low && (unlikely || possible)) {
+    let fragment: string | undefined;
+    if (en && /^(?:is|are|was|were) \w+ to$/iu.test(firm[0])) {
+      if (unlikely) fragment = firm[0].replace(/ \w+ to$/iu, " unlikely to");
+    } else if (!/\b(?:that|will|steht fest|sicher)\b/iu.test(firm[0])) {
+      fragment = unlikely
+        ? en
+          ? "probably not"
+          : "wahrscheinlich nicht"
+        : en
+          ? "perhaps"
+          : "vielleicht";
+    }
+    add(
+      "certainty",
+      unlikely
+        ? "در فارسی وقوع این رویداد را بعید دانسته‌ای. این عبارت آن را قطعی نشان می‌دهد."
+        : "در فارسی از احتمال گفته‌ای، اما این عبارت قطعیت می‌رساند.",
+      firm[0],
+      fragment,
+    );
+  }
+  if (sure && (low || doubt) && !firm) {
+    const evidence = (low ?? doubt)![0];
+    add(
+      "certainty",
+      low
+        ? "در فارسی نتیجه قطعی است. این عبارت احتمال وقوع آن را کم نشان می‌دهد."
+        : "در فارسی قطعیت بیان شده است. این عبارت احتمال را می‌رساند.",
+      evidence,
+      low || /^(?:may|might|könnte\w*)$/iu.test(evidence)
+        ? undefined
+        : en
+          ? "definitely"
+          : "auf jeden Fall",
+    );
+  }
+}
+const dayWords: Readonly<Record<string, Record<Language, string>>> = {
+  پریروز: { en: "the day before yesterday", de: "vorgestern" },
+  دیروز: { en: "yesterday", de: "gestern" },
+  امروز: { en: "today", de: "heute" },
+  فردا: { en: "tomorrow", de: "morgen" },
+  پسفردا: { en: "the day after tomorrow", de: "übermorgen" },
+};
+function modality(fa: string, s: string, lang: Language, add: Alert) {
+  // Match a whole day phrase, not the "tomorrow" inside "day after tomorrow".
+  const days = fa.match(
+    /(?<!\p{L})(?:پس ?فردا|پریروز|دیروز|امروز|فردا)(?!\p{L})/gu,
+  );
+  const target =
+    lang === "en"
+      ? s.match(
+          /\b(?:(?:the )?day (?:before yesterday|after tomorrow)|yesterday|today|tomorrow)\b/giu,
+        )
+      : // In "Heute Morgen", only Heute refers to a date. Standalone
+        // references to Morgen as a time of day are not dates.
+        s
+          .replace(
+            /\b(?:am|jeden|diesem|diesen|den|einem|zum|vom|guten|nächsten|frühen|späten|heute|gestern|morgen) Morgen\b/giu,
+            (m) => m.split(" ")[0]!,
+          )
+          .match(
+            /(?<!\p{L})(?:übermorgen|vorgestern|gestern|heute|morgen)(?!\p{L})/giu,
+          );
+  if (days?.length === 1 && target?.length === 1) {
+    const expected = dayWords[days[0]!.replace(" ", "")]?.[lang];
+    const word = target[0]!;
+    if (
+      expected &&
+      word.toLowerCase().replace(/^day /u, "the day ") !== expected
+    )
+      add(
+        "date",
+        "روز مشخص‌شده در جمله با منظور فارسی فرق دارد.",
+        word,
+        expected,
+      );
+  }
+  const en = lang === "en";
+  compareCertainty(fa, s, lang, add);
+  const optional =
+      /لازم نیست|ضرورتی ندارد|نیازی نیست|مجبور نیست|ضروری نیست/.test(fa),
+    forbid = /نباید|ممنوع است|اجازه ندار/.test(fa);
+  const noNeed =
+    /\b(?:(?:do|does)(?: not|n['’]t) (?:have|need) to|need(?: not|n['’]t)|(?:muss|musst|müssen|müsst) (?:\p{L}+ ){0,8}(?:nicht(?! nur\b)|nichts(?= [a-zäöüß]+(?:en|ern|eln)$)|kein(?:e|em|er|en|es)?))\b/iu.exec(
+      s,
+    );
+  const mustNot =
+    /\b(?:must(?: not|n['’]t)|(?:am|is|are|was|were)(?: not|n['’]t) (?:allowed|permitted) to|(?:I['’]m|(?:we|you|they)['’]re|(?:he|she|it)['’]s) not (?:allowed|permitted) to|(?:darf|darfst|dürfen|dürft) (?:\p{L}+ ){0,8}(?:nicht(?! nur\b)|nichts(?= [a-zäöüß]+(?:en|ern|eln)$)|kein(?:e|em|er|en|es)?))\b/iu.exec(
+      s,
+    );
+  if (optional && mustNot && !noNeed)
+    add(
+      "obligation",
+      "در فارسی انجام کار اجباری نیست. این عبارت آن را ممنوع می‌کند.",
+      mustNot[0],
+      en
+        ? /^(?:she|he|it) /iu.test(s)
+          ? "does not have to"
+          : /^(?:we|you|they|i) /iu.test(s)
+            ? "do not have to"
+            : undefined
+        : "nicht müssen",
+    );
+  if (forbid && noNeed && !mustNot)
+    add(
+      "obligation",
+      "در فارسی کار ممنوع است. این عبارت فقط اجبار را برمی‌دارد.",
+      noNeed[0],
+      en ? "must not" : "nicht dürfen",
+    );
+  const some = /فقط (?:برخی|بعضی|تعدادی)|نه همه|همگی نه/.test(fa);
+  const none = /هیچ (?:کس|کدام|یک)|هیچکس|هیچکدام/.test(fa);
+  const all =
+    /^(?:همه|تمام|هر یک) /u.test(fa) &&
+    !/(?:^| )ن(?:می|کرد|شد|بود|رفت|داشت|یامد|یا|آمد|داد|باید|گفت|توان|ماند)/u.test(
+      fa,
+    );
+  const partial =
+    /\b(?:not (?:all|every(?:one|body)?)|only some|nicht alle|nicht jeder|nur einige)\b/iu.exec(
+      s,
+    );
+  const empty =
+    /\b(?:none|nobody|no one|niemand|keiner|keine der|keiner der)\b/iu.exec(s);
+  const full =
+    /^(?:all|every|everybody|everyone|alle|jede[rsm]?|es \p{L}+ alle|(?:i|we|you|he|she|they)(?:['’]ll| will| have| has)? \p{L}+ all of)\b/iu.exec(
+      s,
+    ) && !/\b(?:not|nicht|never|nie)\b/iu.test(s);
+  if (some && (empty || full) && !partial)
+    add(
+      "quantifier",
+      "در فارسی فقط بخشی از گروه را گفته‌ای. پاسخ دربارهٔ همه یا هیچ‌کس است.",
+      s,
+      en ? "only some" : "nur einige",
+    );
+  if (none && (partial || full) && !empty)
+    add(
+      "quantifier",
+      "در فارسی هیچ‌یک از گروه منظور نیست. تعداد افراد مشمول نفی را بررسی کن.",
+      partial?.[0] ?? s,
+      en ? "no one" : "niemand",
+    );
+  if (all && (empty || partial))
+    add(
+      "quantifier",
+      "در فارسی همهٔ گروه منظور است. دامنهٔ نفی را دوباره بررسی کن.",
+      s,
+    );
+}
+
+// Offer a fragment only when the change is local and preserves tense,
+// agreement and clause order. Never delete not from a guessed paraphrase.
+function polarityPhrase(
+  s: string,
+  lang: Language,
+  negate: boolean,
+  subordinate: boolean,
+) {
+  if (lang === "en") {
+    if (negate) {
+      if (
+        /^(?:I|we|you|he|she|they|[A-Z]\p{Ll}+) watched (?:TV|television|a film|a movie|the film|the news)(?: (?:last (?:night|week)|yesterday|together))?$/iu.test(
+          s,
+        )
+      )
+        return s.replace(/ watched /iu, " did not watch ");
+      const part =
+        /\b(?:will|would|could|can|did|should|have|has|had|is|was|were|are|am)\b/iu.exec(
+          s,
+        );
+      if (
+        !part ||
+        part.index === 0 ||
+        /\b(?:has|have|had) (?:to|a|an|the|my|our|two)\b/iu.test(s)
+      )
+        return;
+      return s.replace(part[0], (x) =>
+        x.toLowerCase() === "can" ? "cannot" : x + " not",
+      );
+    }
+    if (
+      /\b(?:would|can|could|should|will|have|has|had|is|was|were|are|am) not\b/iu.test(
+        s,
+      )
+    )
+      return s.replace(/ not\b/iu, "");
+    if (
+      /\b(?:won['’]t|wouldn['’]t|can['’]t|cannot|couldn['’]t|isn['’]t|aren['’]t)\b/iu.test(
+        s,
+      )
+    )
+      return s.replace(
+        /\b(?:won['’]t|wouldn['’]t|can['’]t|cannot|couldn['’]t|isn['’]t|aren['’]t)\b/iu,
+        (x) => (/^won/iu.test(x) ? "will" : x.replace(/(?:n['’]t|not)$/iu, "")),
+      );
+    return;
+  }
+  if (
+    !negate &&
+    /\s+nicht\b/iu.test(s) &&
+    !/\bnicht (?:mehr|einmal|ganz|immer|unbedingt|so|oft)\b/iu.test(s)
+  )
+    return s.replace(/\s+nicht\b/iu, "");
+  if (negate) {
+    const final =
+      /\s(?:verloren|gespeichert|abgesagt|gegangen|gekommen|gekauft|geschickt|bezahlt|ab|an|kommen|gehen|absagen|fahren|bleiben|fern|ferngesehen|fernsehen)(?: (?:hätte|hätten|hat|haben|bin|ist|sind))?$/iu.exec(
+        s,
+      );
+    if (final) return s.slice(0, final.index) + " nicht" + final[0];
+    if (
+      subordinate &&
+      /^(?:es regnet|ich komme|wir gehen|wir fahren)$/iu.test(s)
+    )
+      return s.replace(" ", " nicht ");
+  }
+}
+// A recipient can describe the same transfer from the other end. Only
+// flag a reversal when both clauses point to the same active participant.
+function sameParticipant(plan: string, response: string, lang: Language) {
+  if (
+    /(?:فرستاده|ارسال|فروخته|خریده) (?:شد|می شود|شده)|توسط/u.test(plan) ||
+    /\b(?:was|were|been|being|is|are|wurde|wurden|worden|vom|von|by)\b/iu.test(
+      response,
+    )
+  )
+    return false;
+  const person =
+    /^(من|ما|او|آنها|آن ها|تو|شما) /u.exec(plan)?.[1] ??
+    (/(?:فرستاد|خرید|فروخت|دریافت کرد|می خر|می فروش|می فرست|بخر|بفروش|بفرست)م$/u.test(
+      plan,
+    )
+      ? "من"
+      : /(?:فرستاد|خرید|فروخت|دریافت کرد|می خر|می فروش|می فرست|بخر|بفروش|بفرست)یم$/u.test(
+            plan,
+          )
+        ? "ما"
+        : undefined);
+  if (
+    person === "او" &&
+    lang === "de" &&
+    /^sie (?:hat|wird|erhält|bekommt|erhielt|bekam|schickt|schickte|sendet|sendete|kauft|kaufte|verkauft|verkaufte)\b/iu.test(
+      response,
+    )
+  )
+    return true;
+  const subjects: Record<string, RegExp> =
+    lang === "en"
+      ? {
+          من: /^I\b/u,
+          ما: /^we\b/iu,
+          تو: /^you\b/iu,
+          شما: /^you\b/iu,
+          او: /^(?:he|she)\b/iu,
+          آنها: /^they\b/iu,
+        }
+      : {
+          من: /\bich\b/iu,
+          ما: /\bwir\b/iu,
+          تو: /\bdu\b/iu,
+          شما: /\b(?:Sie|ihr)\b/u,
+          او: /\ber\b/iu,
+        };
+  if (person) return subjects[person.replace(" ", "")]?.test(response) ?? false;
+  return people.some(
+    ([name, pattern]) =>
+      plan.startsWith(name + " ") && pattern.exec(response)?.index === 0,
+  );
+}
+const labels: Record<string, string> = {
+  send: "فرستادن",
+  receive: "دریافت کردن",
+  buy: "خریدن",
+  sell: "فروختن",
+  increase: "افزایش",
+  decrease: "کاهش",
+  open: "باز کردن",
+  close: "بستن",
+  win: "بردن",
+  lose: "از دست دادن یا باخت",
+  approve: "پذیرش",
+  reject: "رد",
+  postpone: "تعویق",
+  cancel: "لغو",
+  start: "شروع",
+  finish: "پایان",
+  switchOn: "روشن کردن",
+  switchOff: "خاموش کردن",
+};
+function compare(
+  a: Frame,
+  b: Frame,
+  scope: string,
+  lang: Language,
+  add: Alert,
+  canNegate = true,
+) {
+  if (!a.event || !b.event || a.negative === null || b.negative === null)
+    return;
+  if (a.event === b.event && a.negative !== b.negative) {
+    const alt = canNegate
+      ? polarityPhrase(b.text, lang, a.negative, scope === "شرط")
+      : undefined;
+    add(
+      "polarity",
+      "نفی را در " +
+        scope +
+        " بررسی کن. در فارسی این کار " +
+        (a.negative
+          ? "انجام نمی‌شود، اما این بخش مثبت است."
+          : "انجام می‌شود، اما این بخش منفی است."),
+      b.text,
+      alt,
+    );
+  } else if (opposite(a, b) && !a.negative && !b.negative) {
+    if (
+      ["buy", "sell", "receive", "send"].includes(a.event) &&
+      !sameParticipant(a.text, b.text, lang)
+    )
+      return;
+    add(
+      "action",
+      "در " +
+        scope +
+        "، منظور فارسی «" +
+        labels[a.event] +
+        "» است. از عبارت مقابل «" +
+        labels[b.event] +
+        "» برداشت می‌شود.",
+      b.text,
+    );
+  }
+}
+// Compare a single, explicit weekday. Alternatives, lists and ranges need
+// clause alignment; never silently replace a learner's chosen wording.
+const weekdays = [
+  ["شنبه", "Saturday", "Samstag"],
+  ["یکشنبه", "Sunday", "Sonntag"],
+  ["دوشنبه", "Monday", "Montag"],
+  ["سهشنبه", "Tuesday", "Dienstag"],
+  ["چهارشنبه", "Wednesday", "Mittwoch"],
+  ["پنجشنبه", "Thursday", "Donnerstag"],
+  ["جمعه", "Friday", "Freitag"],
+] as const;
+function weekdayContrast(fa: string, s: string, lang: Language, add: Alert) {
+  const faDays = fa.match(
+    /(?<!\p{L})(?:(?:یک|دو|سه|چهار|پنج) ?شنبه|شنبه|جمعه)(?!\p{L})/gu,
+  );
+  const days = s.match(
+    lang === "en"
+      ? /\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b/giu
+      : /\b(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonnabend|Sonntag)\b/giu,
+  );
+  if (faDays?.length !== 1 || days?.length !== 1) return;
+  const faDay = faDays[0]!,
+    actual = days[0]!;
+  const want = weekdays.find((d) => d[0] === faDay.replace(" ", ""))?.[
+    lang === "en" ? 1 : 2
+  ];
+  if (
+    !want ||
+    want.toLowerCase() ===
+      actual.toLowerCase().replace(/^sonnabend$/u, "samstag")
+  )
+    return;
+  add(
+    "date",
+    "در فارسی «" + faDay + "» نوشته‌ای. روز هفته را در پاسخ بررسی کن.",
+    actual,
+    want,
+  );
+}
+
+// Lend and borrow describe the same transfer from opposite perspectives.
+// Require a single explicit sibling and an unambiguous direction of money.
+function loanContrast(fa: string, s: string, lang: Language, add: Alert) {
+  const fromRelative =
+    /^(خواهرم|برادرم) (?:پول (?:را )?به من|به من پول(?: را)?) قرض داد$/u.exec(
+      fa,
+    );
+  const fromSelf =
+    /^(?:من )?(?:پول (?:را )?)?به (خواهرم|برادرم) (?:پول (?:را )?)?قرض دادم$/u.exec(
+      fa,
+    );
+  const relative = (fromRelative ?? fromSelf)?.[1];
+  if (!relative || !fa.includes("پول")) return;
+  const sister = relative === "خواهرم";
+  const matches = (english: RegExp, german: RegExp) => {
+    const name = (lang === "en" ? english : german).exec(s)?.[1]?.toLowerCase();
+    return (
+      !!name &&
+      name ===
+        (lang === "en"
+          ? sister
+            ? "sister"
+            : "brother"
+          : sister
+            ? "schwester"
+            : "bruder")
+    );
+  };
+  const self = matches(
+    /^I lent my (sister|brother) (?:(?:the|some) )?money$/iu,
+    /^Ich habe meine(?:r|m) (Schwester|Bruder) (?:das )?Geld geliehen$/iu,
+  );
+  const other =
+    matches(
+      /^My (sister|brother) lent me (?:(?:the|some) )?money$/iu,
+      /^Mein(?:e)? (Schwester|Bruder) hat mir (?:das )?Geld geliehen$/iu,
+    ) ||
+    matches(
+      /^I borrowed (?:(?:the|some) )?money from my (sister|brother)$/iu,
+      /^Ich habe mir (?:das )?Geld von meine(?:r|m) (Schwester|Bruder) geliehen$/iu,
+    );
+  if ((fromRelative && self) || (fromSelf && other))
+    add(
+      "roles",
+      "چه کسی به چه کسی پول قرض داد؟ در فارسی، قرض‌دهنده «" +
+        (fromSelf ? "من" : relative) +
+        "» است و در پاسخ، جای دو نفر عوض شده است.",
+      s,
+    );
+}
+function checkOne(fa: string, s: string, lang: Language, add: Alert) {
+  const a = splitFrame(fa, "fa"),
+    b = splitFrame(s, lang);
+  weekdayContrast(fa, s, lang, add);
+  loanContrast(fa, s, lang, add);
+  roleContrast(fa, s, lang, add);
+  temporal(fa, s, lang, add);
+  if (a && b) {
+    // An equivalent timeline can reverse both the verbs and the connector.
+    const timeline = (x: string) => x === "before" || x === "after";
+    if (timeline(a.relation) && timeline(b.relation)) {
+      const { dependent: x, main: y } = a,
+        { dependent: u, main: v } = b;
+      if (!x.event || !y.event || x.event === y.event) return;
+      // Anchor at least one exact event. If both orders fit, don't guess.
+      const aligned = (first: Frame, second: Frame) =>
+        (x.event === first.event &&
+          (y.event === second.event || opposite(y, second))) ||
+        (y.event === second.event && opposite(x, first));
+      const flipped = aligned(v, u);
+      if (flipped === aligned(u, v)) return;
+      if ((a.relation !== b.relation) !== flipped)
+        add(
+          "time",
+          "جای دو رویداد در زمان تغییر کرده است. بررسی کن کدام کار پیش از دیگری رخ داده است.",
+          s,
+        );
+      compare(x, flipped ? v : u, "بند زمانی", lang, add, false);
+      compare(y, flipped ? u : v, "بند دیگر", lang, add, false);
+      return;
+    }
+    if (
+      a.relation === "if" &&
+      b.relation === "if" &&
+      a.dependent.event &&
+      a.dependent.event === b.dependent.event
+    ) {
+      const past =
+        /ه بود(?:م|ی|یم|ید|ند)?$/u.test(a.dependent.text) &&
+        /(?:^| )ن?می \S+(?: |$)/u.test(a.main.text);
+      const future =
+        /\b(?:will|won['’]t|werde|wird|wirst|werden|werdet)\b/iu.test(
+          b.main.text,
+        ) &&
+        !/\b(?:would|had|have|hätte\w*|wäre\w*|würde\w*|gewesen|haben)\b/iu.test(
+          s,
+        );
+      if (past && future)
+        add(
+          "hypothesis",
+          "در فارسی از فرضی دربارهٔ گذشته گفته‌ای، اما نتیجهٔ این شرط به آینده اشاره دارد. زمان هر دو فعل را با هم بررسی کن.",
+          s,
+          lang === "en"
+            ? "If … had + past participle, … would have + past participle"
+            : "Wenn … Partizip II + hätte/wäre, hätte/wäre … Partizip II",
+        );
+    }
+    if (a.relation !== b.relation) {
+      const names = {
+        before: "ترتیب زمانی",
+        after: "ترتیب زمانی",
+        if: "شرط",
+        cause: "علت",
+        contrast: "تضاد",
+      };
+      add(
+        "relation",
+        "رابطهٔ دو بخش در فارسی " +
+          names[a.relation] +
+          " است. در این عبارت " +
+          names[b.relation] +
+          " می‌خوانم.",
+        s,
+      );
+      return;
+    }
+    if (
+      a.relation === "if" &&
+      a.only !== b.only &&
+      !b.inverted &&
+      !/\bunless\b/iu.test(s)
+    ) {
+      add(
+        "condition",
+        a.only
+          ? "در فارسی تحقق شرط ضروری است. بدون «فقط» رابطه عوض می‌شود."
+          : "در پاسخ شرط را ضروری کرده‌ای، اما در فارسی «فقط» نیامده است.",
+        s,
+        lang === "en"
+          ? a.only
+            ? "only if"
+            : "if"
+          : a.only
+            ? "nur wenn"
+            : "wenn",
+      );
+    }
+    if (
+      a.relation !== "contrast" &&
+      a.dependent.event &&
+      a.main.event &&
+      a.main.event !== a.dependent.event &&
+      a.dependent.event === b.main.event &&
+      a.main.event === b.dependent.event
+    ) {
+      add(
+        "relation",
+        a.relation === "if"
+          ? "جای شرط و نتیجه عوض شده است. آنچه در فارسی شرط بود، در پاسخ نتیجه شده است."
+          : "رابطهٔ دو رخداد جابه‌جا شده است. بررسی کن کدام بخش دلیل یا زمینهٔ بخش دیگر است.",
+        s,
+      );
+      return;
+    }
+    const dep =
+      a.relation === "if"
+        ? "شرط"
+        : a.relation === "cause"
+          ? "دلیل"
+          : "بند بیان تضاد";
+    compare(
+      a.dependent,
+      b.dependent,
+      dep,
+      lang,
+      add,
+      !b.inverted && !/\bunless\b/iu.test(s),
+    );
+    compare(
+      a.main,
+      b.main,
+      a.relation === "if" ? "نتیجهٔ شرط" : "بند اصلی",
+      lang,
+      add,
+    );
+    for (const [x, y] of [
+      [a.dependent.text, b.dependent.text],
+      [a.main.text, b.main.text],
+    ] as const) {
+      modality(x, y, lang, add);
+      quantity(x, y, lang, add);
+    }
+  } else if (!a && !b) {
+    modality(fa, s, lang, add);
+    quantity(fa, s, lang, add);
+    if (
+      !/اگر|مگر|نباید|لازم نیست|فقط بعضی|هرگز/.test(fa) &&
+      !/\b(?:if|wenn|unless|falls|without|instead of|statt|rather than|before|after)\b/iu.test(
+        s,
+      )
+    )
+      compare(frame(fa, "fa"), frame(s, lang), "این بخش", lang, add);
+  }
+}
+function clarification(
+  fa: string,
+  s: string,
+  lang: Language,
+): string | undefined {
+  // A correct sentence can still refer to a different object. Only ask
+  // about simple explicit intentions with one object on each side.
+  if (
+    !/(?:^| )(?:یا|نه|نمی|هرگز|بلکه|نیست|بدون|هم|و)(?: |$)/u.test(fa) &&
+    !/\b(?:nicht|kein\p{L}*|oder|sondern|und|not|never|or|and)\b/iu.test(s)
+  ) {
+    const seat = fa.match(
+      /^(?:من )?(?:روی|بر روی) (?:یک |این |آن )?(میز|صندلی) (?:می نشینم|نشستم|نشسته ام|نشسته هستم)$/u,
+    );
+    const object =
+      lang === "de"
+        ? s.match(
+            /^(?:Ich )?(?:sitze|saß|setze mich|setzte mich) auf (?:dem|den|einem|einen) (Stuhl|Tisch)$/u,
+          )
+        : s.match(
+            /^I (?:am sitting|sat|sit|sit down) on (?:the|a) (chair|table)$/u,
+          );
+    if (
+      seat &&
+      object &&
+      (seat[1] === "صندلی") !== /^(?:Stuhl|chair)$/u.test(object[1]!)
+    )
+      return lang === "de"
+        ? "منظورت صندلی بود یا میز؟ Stuhl یعنی صندلی و Tisch یعنی میز. فقط واژهٔ موردنظرت را بررسی کن."
+        : "منظورت صندلی بود یا میز؟ chair یعنی صندلی و table یعنی میز.";
+    const destination = fa.match(
+      /^(?:من )?به (?:یک |این |آن )?(کتابخانه|اتاق) (?:می روم|رفتم)$/u,
+    );
+    const place =
+      lang === "de"
+        ? s.match(
+            /^Ich (?:gehe|ging) (?:ins|in (?:das|die|ein|eine)) (Zimmer|Bibliothek)$/u,
+          )
+        : s.match(/^I (?:go|went|am going) to (?:the|a) (room|library)$/u);
+    if (
+      destination &&
+      place &&
+      (destination[1] === "اتاق") !== /^(?:Zimmer|room)$/u.test(place[1]!)
+    )
+      return lang === "de"
+        ? "مقصدت اتاق بود یا کتابخانه؟ Zimmer یعنی اتاق و Bibliothek یعنی کتابخانه."
+        : "مقصدت اتاق بود یا کتابخانه؟ room یعنی اتاق و library یعنی کتابخانه.";
+  }
+  if (/(?:^| )بعید نیست(?: |$)/u.test(fa))
+    return "«بعید نیست» یعنی این اتفاق ممکن است رخ بدهد. منظورت امکان وقوع است یا اطمینان از وقوع؟";
+  if (
+    /^(?:همه|تمام) .{0,55}ن(?:یامدند|رفتند|کردند|داشتند|شدند|بودند|دیدند|پذیرفتند|گفتند|می \S+ند)$/u.test(
+      fa,
+    ) &&
+    /\b(?:everyone|all|everybody|nobody|none|no one|alle|niemand|keiner)\b/iu.test(
+      s,
+    )
+  ) {
+    return "منظورت این است که هیچ‌کس این کار را نکرد یا این‌که فقط بعضی‌ها انجامش دادند؟ در متن فارسی تعداد افراد را روشن کن.";
+  }
+  const pair = /^(\p{L}+) به (\p{L}+) گفت (?:که )?او /u.exec(fa);
+  if (!pair || pair[1] === pair[2]) return;
+  const reported =
+    lang === "en"
+      ? /\b(?:told|tells) .{1,32}? (?:that )?(?:he|she) /iu.exec(s)
+      : /\b(?:sagte|sagt) .{1,32}?,?\s+dass (?:er|sie) /iu.exec(s);
+  if (!reported) return;
+  const first = people.find(([name]) => name === pair[1]),
+    second = people.find(([name]) => name === pair[2]);
+  if (
+    !first ||
+    !second ||
+    !first[1].test(s.slice(0, reported.index)) ||
+    !second[1].test(reported[0])
+  )
+    return;
+  return (
+    "منظور از «او» " +
+    first[0] +
+    " است یا " +
+    second[0] +
+    "؟ برای روشن شدن معنی، یک بار نام شخص را به جای ضمیر بنویس."
+  );
+}
+
+export function reviewIntentFeedback(
+  plan: string,
+  response: string,
+  language: Language,
+): { meaningIssues?: MeaningIssue[]; meaningQuestion?: string } {
+  const issues: MeaningIssue[] = [];
+  if (
+    !plan ||
+    !response ||
+    plan.length > 2000 ||
+    response.length > 2400 ||
+    !/[\u0621-\u06cc]/u.test(plan) ||
+    !/[a-z]/iu.test(response) ||
+    /["«»„“”‘<>@\u202a-\u202e\u2066-\u2069]|https?:\/\/|(?:^|\s)['’]|['’](?:\s|$)/iu.test(
+      plan + " " + response,
+    )
+  )
+    return {};
+  const sentences = (s: string) =>
+    s
+      .split(/[.!?؟؛;]+(?:\s+|$)/u)
+      .map((v) => v.trim())
+      .filter(Boolean);
+  const plans = sentences(normalizePlan(plan)),
+    answers = sentences(response.normalize("NFC"));
+  if (!plans.length || plans.length !== answers.length || plans.length > 6)
+    return {};
+  const add: Alert = (kind, note, evidence, alternative) => {
+    if (
+      issues.length >= 2 ||
+      issues.some((i) => i.kind === kind && i.evidence === evidence)
+    )
+      return;
+    issues.push({
+      kind,
+      note,
+      evidence,
+      ...(alternative && alternative !== evidence ? { alternative } : {}),
+    });
+  };
+  // Reordered episodes cannot safely be aligned by sentence index.
+  for (const [i, p] of plans.entries()) {
+    const answer = answers[i]!;
+    if (mentionsEventTime(p, answer)) {
+      const event = reviewEventTime(p, answer, language, amount);
+      if (plans.length === 1 && event.status === "conflict")
+        add(event.kind, event.note, event.evidence);
+      // Do not turn "did not start until" or an unidentified second episode
+      // into a polarity or action warning after the event check abstained.
+      if (event.status !== "unrelated") continue;
+    }
+    checkOne(p, answer, language, add);
+  }
+  if (issues.length) return { meaningIssues: issues };
+  for (const [i, p] of plans.entries()) {
+    const question = clarification(p, answers[i]!, language);
+    if (question) return { meaningQuestion: question };
+  }
+  return {};
+}
+
+// Keep issue-only consumers independent of neutral clarification prompts.
+export function reviewIntent(
+  plan: string,
+  response: string,
+  language: Language,
+): MeaningIssue[] {
+  return reviewIntentFeedback(plan, response, language).meaningIssues ?? [];
+}

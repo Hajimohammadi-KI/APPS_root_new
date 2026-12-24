@@ -13,6 +13,7 @@ import {
 } from "@automaticity/learning-core/content-revisions";
 import { gapFill, normalizeText } from "@automaticity/learning-core/text";
 import { modelSentenceCue } from "./lab-model-cues";
+import { getGrammarLessonGuide } from "./grammar-pedagogy";
 
 const MINIMUM_CONTROLLED_EXERCISES = 6;
 
@@ -209,4 +210,9 @@ export const grammarUnits: GrammarUnit[] = [
   .map(cueGaps)
   .map(recallModelSentences)
   .map(ensureSixExercises)
-  .map(repairGrammarUnitLinks);
+  .map(repairGrammarUnitLinks)
+  // هدف ارتباطی راهنمای موجود را نمایش می‌دهیم؛ کلید و ترتیب هیچ تمرینی عوض نمی‌شود.
+  .map((unit) => ({
+    ...unit,
+    canDoGoal: `Lesson goal: ${getGrammarLessonGuide(unit).canDo}`,
+  }));

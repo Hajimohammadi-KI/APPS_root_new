@@ -51,6 +51,8 @@ export interface GrammarUnit {
   recallTest: string;
   repairTest: string;
   transferTest: string;
+  /** هدف نمایشی درس؛ تعریف تاریخی تمرین انتقال یا معیار نمره‌دهی نیست. */
+  canDoGoal?: string;
 }
 
 export interface OnlineResource {

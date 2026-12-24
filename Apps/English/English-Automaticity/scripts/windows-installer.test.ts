@@ -42,10 +42,31 @@ const desktopPackage = JSON.parse(
     "utf8",
   ),
 ) as {
+  version: string;
   build: { extraResources: Array<{ from: string }>; win: { icon: string } };
 };
 
 describe("Windows installation roadmap", () => {
+  test("uses one release version and returns to the local app on retry", () => {
+    const readVersion = (file: string) =>
+      JSON.parse(readFileSync(resolve(projectRoot, file), "utf8")).version;
+    expect(desktopPackage.version).toBe(
+      readVersion("apps/web/public/release-manifest.json"),
+    );
+    expect(setupConfig.version).toBe(desktopPackage.version);
+    expect(
+      readVersion("distribution/windows-modern/language-release-config.json"),
+    ).toBe(desktopPackage.version);
+    expect(desktopMain).toContain("const DESKTOP_VERSION = app.getVersion()");
+    expect(desktopMain).toContain("--desktop-dark=" + setupConfig.darkColor);
+    const offline = readFileSync(
+      resolve(projectRoot, "distribution/windows-desktop/offline.html"),
+      "utf8",
+    );
+    expect(offline).toContain('href="http://127.0.0.1:3202/"');
+    expect(offline).not.toMatch(/vercel\.app|location\.reload/);
+  });
+
   function desktopHarness(
     environment: Record<string, string>,
     fileSystem: Record<string, unknown> = {},
@@ -56,6 +77,7 @@ describe("Windows installation roadmap", () => {
     const configuredPaths: Array<{ name: string; value: string }> = [];
     const startupOrder: string[] = [];
     const app = {
+      getVersion: () => desktopPackage.version,
       getPath: (name: string) => {
         expect(name).toBe("appData");
         return "C:\\Users\\Fixture\\AppData\\Roaming";
@@ -204,8 +226,13 @@ describe("Windows installation roadmap", () => {
       expect(written).toEqual([win32.join(expectedStaging, ".payload-sha256")]);
       expect(renamed).toEqual([[expectedStaging, expectedRuntime]]);
       expect(extractionCommands).toHaveLength(1);
+      // Windows PowerShell can inherit an incompatible Expand-Archive module.
+      expect(extractionCommands[0]).not.toContain("Expand-Archive");
       expect(extractionCommands[0]).toContain(
-        `-DestinationPath '${expectedStaging}' -Force`,
+        "$ErrorActionPreference = 'Stop'",
+      );
+      expect(extractionCommands[0]).toContain(
+        `[System.IO.Compression.ZipFile]::ExtractToDirectory('C:\\Fixture\\resources\\local-app\\web.zip', '${expectedStaging}')`,
       );
     }
   });
@@ -244,15 +271,105 @@ describe("Windows installation roadmap", () => {
     expect(setupSource).toContain(
       "<Setter Property='Foreground' Value='White'/>",
     );
-    expect(setupConfig.darkColor).toBe("#493465");
-    expect(setupConfig.accentColor).toBe("#6F5296");
-    expect(setupConfig.accentSoftColor).toBe("#F1EAFA");
+    expect(setupConfig.darkColor).toBe("#123F45");
+    expect(setupConfig.accentColor).toBe("#00675E");
+    expect(setupConfig.accentSoftColor).toBe("#E7F6EF");
   });
 
-  test("launches the app and closes setup after a successful operation", () => {
-    expect(setupSource).toMatch(
-      /if \(Environment\.GetEnvironmentVariable\(Product\.EnvironmentPrefix \+ "_NO_LAUNCH"\) != "1"\)\s*\{\s*Installer\.Launch\(\);\s*if \(selectedOperation == SetupOperation\.Install && openDeepLCheckBox\.IsChecked == true\)\s*BrowserHelpers\.OpenDeepLBrowserExtensionPage\(\);\s*Close\(\);\s*\}/,
+  test("a clean first launch installs without the action picker or a companion ZIP", () => {
+    // An EXE often arrives without the other items in the release directory.
+    expect(
+      buildScript.includes('"/resource:$payloadZip,Application.zip"'),
+    ).toBe(true);
+    expect(
+      buildScript.includes(
+        "'__PAYLOAD_SHA256__' = Get-Sha256Hex -LiteralPath $payloadZip",
+      ),
+    ).toBe(true);
+    expect(
+      setupSource.includes('GetManifestResourceStream("Application.zip")'),
+    ).toBe(true);
+    expect(setupSource.includes("File.OpenRead(payloadFile)")).toBe(false);
+    expect(
+      setupSource.includes("args.Length == 0 && !Product.IsInstalled"),
+    ).toBe(true);
+    expect(setupSource.includes("!Directory.Exists(Product.InstallRoot)")).toBe(
+      true,
     );
+    expect(
+      setupSource.includes("OperationPicker.Show(window, preferredOperation)"),
+    ).toBe(true);
+    expect(setupSource.includes("hash.ComputeHash(stream)")).toBe(true);
+    expect(setupSource.includes("Product.PayloadSha256")).toBe(true);
+    expect(setupSource.includes("دوباره دانلود")).toBe(true);
+  });
+
+  test("installed repair and removal run outside the locked program directory", () => {
+    // The registered quiet command must also take the safe relaunch path.
+    expect(
+      setupSource.includes(
+        "silentUpdate || silentRepair || silentUninstall || performUninstall",
+      ),
+    ).toBe(true);
+    expect(setupSource.includes("TryRelaunchMaintenance(")).toBe(true);
+    expect(setupSource.includes("Guid.TryParseExact")).toBe(true);
+    expect(setupSource.includes("CleanupTemporaryCopy()")).toBe(true);
+    expect(setupSource.includes("MoveFileDelayUntilReboot")).toBe(false);
+  });
+
+  test("a failed directory swap never discards the original backup", () => {
+    // Recursive delete can partially succeed, leaving an unusable source behind.
+    expect(setupSource.includes("TryDeleteDirectory(destination);")).toBe(
+      false,
+    );
+    expect(setupSource.includes("DeleteDirectoryWithRetry(source);")).toBe(
+      false,
+    );
+    expect(
+      setupSource.includes(
+        "MoveDirectoryWithRetry(backup, Product.InstallRoot)",
+      ),
+    ).toBe(true);
+  });
+
+  test("a long user profile must not make the staged archive exceed legacy path limits", () => {
+    // The English desktop bundle reproduced this on a nested isolated user profile.
+    expect(
+      setupSource.includes(
+        'AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling", false)',
+      ),
+    ).toBe(true);
+    expect(
+      setupSource.includes(
+        'AppContext.SetSwitch("Switch.System.IO.BlockLongPaths", false)',
+      ),
+    ).toBe(true);
+    expect(setupSource.includes("PathTooLongException")).toBe(true);
+    expect(setupSource.includes('Product.ProductId + ".installing-"')).toBe(
+      false,
+    );
+  });
+
+  test("keeps the setup clock visible until the first desktop window appears", () => {
+    // A successful process spawn is not proof that the learner can see the app.
+    const action = setupSource.slice(
+      setupSource.indexOf("internal async Task InstallAsync()"),
+      setupSource.indexOf("private async Task UninstallAsync()"),
+    );
+    expect(action.includes('Product.EnvironmentPrefix + "_NO_LAUNCH"')).toBe(
+      true,
+    );
+    const launch = action.indexOf(
+      "await Installer.LaunchAndWaitForWindowAsync()",
+    );
+    expect(launch).toBeGreaterThan(action.indexOf("ReportProgress(98,"));
+    expect(action.indexOf("SetBusy(false)", launch)).toBeGreaterThan(launch);
+    expect(action.indexOf("Close();", launch)).toBeGreaterThan(launch);
+    expect(setupSource.includes("DispatcherTimer")).toBe(true);
+    expect(setupSource.includes("elapsed.Elapsed")).toBe(true);
+    expect(setupSource.includes("process.MainWindowHandle")).toBe(true);
+    expect(setupSource.includes("IsWindowVisible(")).toBe(true);
+    expect(setupSource.includes("TimeoutException")).toBe(true);
   });
 
   test("offers DeepL as an optional official browser helper", () => {
@@ -267,7 +384,6 @@ describe("Windows installation roadmap", () => {
   });
 
   test("packages and health-gates Research PDF Studio", () => {
-    expect(setupConfig.version).toBe("27.3.41");
     expect(setupConfig.readerProject).toContain("Reader-PDF-App");
     expect(buildScript).toContain(
       "Building the deterministic local PDF Reader",

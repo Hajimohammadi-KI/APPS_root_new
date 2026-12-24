@@ -5,6 +5,7 @@ import {
   persianCycleGoals,
   persianStageLabel,
   persianTaskSteps,
+  persianTaskSummary,
 } from "./persian-task-guide";
 
 function workspaceRoot() {
@@ -28,6 +29,50 @@ test("a German gap exercise has concrete Persian steps while the German sentence
   expect(steps.join(" ")).toContain("جملهٔ کامل");
   expect(steps.join(" ")).toContain("آلمانی");
   expect(steps.join(" ")).not.toContain("Studentin");
+});
+
+test("the brief instruction next to the prompt names the actual required response", () => {
+  expect(
+    persianTaskSummary(
+      "de",
+      "retrieve",
+      "writing",
+      "Setze die fehlende Form ein und schreibe die vollständige Antwort auf Deutsch: Ich ___ Studentin.",
+    ),
+  ).toContain("جملهٔ کامل");
+  expect(
+    persianTaskSummary(
+      "en",
+      "retrieve",
+      "writing",
+      "Write only the missing word: I ___ ready.",
+    ),
+  ).toContain("فقط واژه");
+  expect(
+    persianTaskSummary(
+      "en",
+      "repair",
+      "writing",
+      "Correct the sentence: She are ready.",
+    ),
+  ).toContain("خطا");
+});
+
+test("C2 ambiguity prompts tell Persian readers to make both meanings explicit", () => {
+  for (const [language, constructionId] of [
+    ["en", "en.c.079"],
+    ["de", "de.c.076"],
+  ] as const) {
+    const summary = persianTaskSummary(
+      language,
+      "transfer",
+      "writing",
+      "Rewrite this in two versions.",
+      `${constructionId}.transfer.0.writing.c2-transfer-20261112`,
+    );
+    expect(summary).toContain("دو نسخه");
+    expect(summary).toMatch(/معنی|مرجع/);
+  }
 });
 
 test("English correction and speaking directions are explained without supplying a solution", () => {
@@ -122,4 +167,43 @@ test("every published learning-cycle topic has specific Persian form, meaning an
       expect(goals?.use.length).toBeGreaterThan(15);
     }
   }
+});
+
+test("the first sentence tells the learner exactly what to write during the first lesson", () => {
+  const brief = (
+    language: "en" | "de",
+    stage: "produce" | "transfer" | "retain" | "vary",
+    prompt: string,
+  ) => persianTaskSummary(language, stage, "writing", prompt);
+  expect(
+    brief(
+      "en",
+      "produce",
+      "Write two short sentences introducing yourself to a new classmate. Include your name or role and how you feel today.",
+    ),
+  ).toMatch(/نام.*امروز/);
+  expect(
+    brief(
+      "en",
+      "transfer",
+      "A visitor is looking for the right room. Write a short welcome message explaining who you are, where the group is and whether everyone is ready to start.",
+    ),
+  ).toMatch(/کیستی.*کجاست.*آماده/);
+  expect(brief("de", "vary", "Schreibe zwei neue Fassungen.")).toMatch(
+    /دو نسخه.*هر بار/,
+  );
+  expect(
+    brief(
+      "de",
+      "transfer",
+      "Du schickst einem neuen Kursmitglied eine kurze Nachricht.",
+    ),
+  ).toContain("دو جملهٔ مرتبط");
+  expect(
+    brief(
+      "de",
+      "retain",
+      "Gib ohne erneute Erklärung ein neues Beispiel für Satzklammer im einfachen Hauptsatz und erkläre seine Bedeutung.",
+    ),
+  ).toMatch(/مثال.*معنی/);
 });

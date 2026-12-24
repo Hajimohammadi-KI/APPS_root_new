@@ -86,11 +86,7 @@ declare global {
 
 const PROFILE_STORAGE_KEY = "study-suite:learner-profile:v1";
 const cefrLevels = new Set<string>(CEFR_LEVELS);
-const placementModes = new Set<string>([
-  "not_set",
-  "manual",
-  "optional_test",
-]);
+const placementModes = new Set<string>(["not_set", "manual", "optional_test"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -196,10 +192,7 @@ function normalizeDailyActivity(value: unknown): DailyEvidence[] {
     .slice(-90);
 }
 
-function normalizeTrack(
-  value: unknown,
-  language: LanguageId,
-): LanguageTrack {
+function normalizeTrack(value: unknown, language: LanguageId): LanguageTrack {
   const source = isRecord(value) ? value : {};
   const selfDeclaredLevel = cefrLevels.has(String(source.selfDeclaredLevel))
     ? (source.selfDeclaredLevel as CefrLevel)
@@ -225,7 +218,7 @@ function normalizeTrack(
   };
 }
 
-export function createLearnerProfile(): LearnerProfile {
+export function createLearnerProfile(allowOnlineAI = true): LearnerProfile {
   const now = new Date().toISOString();
   return {
     schemaVersion: 1,
@@ -236,7 +229,7 @@ export function createLearnerProfile(): LearnerProfile {
     updatedAt: now,
     privacy: {
       shareAcrossApps: true,
-      allowOnlineAI: false,
+      allowOnlineAI,
       storeAudio: false,
       includeEvidenceInExport: true,
     },
@@ -247,8 +240,47 @@ export function createLearnerProfile(): LearnerProfile {
   };
 }
 
-export function normalizeLearnerProfile(value: unknown): LearnerProfile {
-  const fallback = createLearnerProfile();
+/** Persist a deliberate toggle before any debounced export or navigation can occur. */
+export function writeOnlineFeedbackChoice(
+  allowOnlineAI: boolean,
+  storage?: Pick<Storage, "getItem" | "setItem">,
+): boolean {
+  try {
+    const target = storage ?? localStorage;
+    const raw = target.getItem(PROFILE_STORAGE_KEY);
+    const current: unknown =
+      raw === null ? createLearnerProfile(allowOnlineAI) : JSON.parse(raw);
+    if (
+      !isRecord(current) ||
+      (current.privacy !== undefined && !isRecord(current.privacy))
+    )
+      return false;
+    // Keep unknown fields and both language tracks unchanged.
+    const privacy = isRecord(current.privacy) ? current.privacy : {};
+    target.setItem(
+      PROFILE_STORAGE_KEY,
+      JSON.stringify({ ...current, privacy: { ...privacy, allowOnlineAI } }),
+    );
+    return true;
+  } catch {
+    // The original record remains intact when it cannot be read or written.
+    return false;
+  }
+}
+
+/** Hydration must not enable text transmission against either current choice. */
+export function reconcileOnlineFeedbackChoice(
+  current: boolean,
+  portable: boolean,
+): boolean {
+  return current && portable;
+}
+
+export function normalizeLearnerProfile(
+  value: unknown,
+  allowOnlineAIFallback = true,
+): LearnerProfile {
+  const fallback = createLearnerProfile(allowOnlineAIFallback);
   if (!isRecord(value)) return fallback;
   const privacy = isRecord(value.privacy) ? value.privacy : {};
   const languages = isRecord(value.languages) ? value.languages : {};
@@ -263,8 +295,10 @@ export function normalizeLearnerProfile(value: unknown): LearnerProfile {
         ? value.displayName.trim().slice(0, 120)
         : "",
     avatarDataUrl: avatarDataUrl(value.avatarDataUrl),
-    createdAt: timestamp(value.createdAt, fallback.createdAt) ?? fallback.createdAt,
-    updatedAt: timestamp(value.updatedAt, fallback.updatedAt) ?? fallback.updatedAt,
+    createdAt:
+      timestamp(value.createdAt, fallback.createdAt) ?? fallback.createdAt,
+    updatedAt:
+      timestamp(value.updatedAt, fallback.updatedAt) ?? fallback.updatedAt,
     privacy: {
       shareAcrossApps:
         typeof privacy.shareAcrossApps === "boolean"
@@ -273,7 +307,7 @@ export function normalizeLearnerProfile(value: unknown): LearnerProfile {
       allowOnlineAI:
         typeof privacy.allowOnlineAI === "boolean"
           ? privacy.allowOnlineAI
-          : false,
+          : fallback.privacy.allowOnlineAI,
       storeAudio:
         typeof privacy.storeAudio === "boolean" ? privacy.storeAudio : false,
       includeEvidenceInExport:
@@ -324,17 +358,29 @@ function mergeLocally(
   });
 }
 
-export async function readLearnerProfile(): Promise<LearnerProfile> {
+export async function readLearnerProfile(
+  allowOnlineAIFallback = true,
+): Promise<LearnerProfile> {
   if (window.learnerProfile) {
-    return normalizeLearnerProfile(await window.learnerProfile.read());
+    return normalizeLearnerProfile(
+      await window.learnerProfile.read(),
+      allowOnlineAIFallback,
+    );
   }
-  try {
-    const stored = localStorage.getItem(PROFILE_STORAGE_KEY);
-    if (stored) return normalizeLearnerProfile(JSON.parse(stored));
-  } catch {
-    // A clean profile is safer than accepting malformed local data.
+  const stored = localStorage.getItem(PROFILE_STORAGE_KEY);
+  if (stored !== null) {
+    const value: unknown = JSON.parse(stored);
+    if (
+      !isRecord(value) ||
+      (value.privacy !== undefined && !isRecord(value.privacy))
+    ) {
+      throw new Error(
+        "The saved portable profile could not be read; its original data was kept.",
+      );
+    }
+    return normalizeLearnerProfile(value, allowOnlineAIFallback);
   }
-  const profile = createLearnerProfile();
+  const profile = createLearnerProfile(allowOnlineAIFallback);
   localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
   return profile;
 }

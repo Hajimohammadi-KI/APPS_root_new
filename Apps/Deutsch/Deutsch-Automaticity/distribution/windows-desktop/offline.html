@@ -3,91 +3,91 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>DeutschFlow ist offline</title>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'"
+    />
+    <title>DeutschFlow · Erneut versuchen</title>
     <style>
-      :root {
-        color-scheme: light;
-        font-family:
-          Inter,
-          ui-sans-serif,
-          system-ui,
-          -apple-system,
-          BlinkMacSystemFont,
-          "Segoe UI",
-          sans-serif;
-        background: #f5fbff;
-        color: #102a56;
+      * {
+        box-sizing: border-box;
       }
-
       body {
-        display: grid;
-        min-height: 100vh;
         margin: 0;
-        place-items: center;
-      }
-
-      main {
-        width: min(32rem, calc(100% - 3rem));
-        border: 1px solid #cde7f8;
-        border-radius: 1.5rem;
-        background: white;
-        padding: 2rem;
-        box-shadow: 0 1.5rem 4rem rgb(16 42 86 / 12%);
-        text-align: center;
-      }
-
-      .icon {
+        min-height: 100vh;
         display: grid;
-        width: 4rem;
-        height: 4rem;
-        margin: 0 auto;
-        border-radius: 1.25rem;
         place-items: center;
-        background: #e0f2fe;
-        color: #1760df;
-        font-size: 2rem;
+        padding: 1.5rem;
+        background: #f5f8f9;
+        color: #123f45;
+        font:
+          1rem/1.6 "Segoe UI",
+          sans-serif;
       }
-
+      main {
+        width: min(100%, 34rem);
+        border-radius: 1.5rem;
+        padding: clamp(1.5rem, 5vw, 3rem);
+        background: white;
+        border: 1px solid #d5e5e5;
+        box-shadow: 0 16px 48px #123f450c;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-weight: 650;
+      }
+      svg {
+        flex: none;
+        width: 2.75rem;
+        background: #123f45;
+        border-radius: 0.85rem;
+      }
       h1 {
-        margin: 1.25rem 0 0;
-        font-size: 1.75rem;
+        font-size: clamp(1.6rem, 3vw, 2rem);
+        line-height: 1.2;
+        margin: 2rem 0 0.75rem;
+        letter-spacing: -0.025em;
       }
-
       p {
-        margin: 0.75rem 0 0;
-        color: #52647c;
-        line-height: 1.7;
+        color: #435b60;
+        margin: 0 0 1.75rem;
       }
-
-      button {
-        margin-top: 1.5rem;
-        border: 0;
-        border-radius: 0.875rem;
-        background: #1760df;
-        padding: 0.8rem 1.2rem;
+      a {
+        display: inline-flex;
         color: white;
-        font: inherit;
-        font-weight: 700;
-        cursor: pointer;
+        background: #00675e;
+        font-weight: 600;
+        padding: 0.75rem 1.4rem;
+        text-decoration: none;
+        border-radius: 0.8rem;
+      }
+      a:hover {
+        background: #123f45;
+      }
+      a:focus-visible {
+        outline: 3px solid #00675e;
+        outline-offset: 4px;
       }
     </style>
   </head>
   <body>
     <main>
-      <div class="icon" aria-hidden="true">↻</div>
-      <h1>Keine Internetverbindung</h1>
+      <header>
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <path fill="#94e5c4" d="M9 12q7-1 12 3v18q-5-4-12-3z" />
+          <path fill="#fff" d="M35 12q-7-1-12 3v18q5-4 12-3z" />
+          <circle cx="31" cy="10" r="4" fill="#ffd07a" /></svg
+        >DeutschFlow
+      </header>
+      <h1>Die lokale App ist nicht erreichbar</h1>
       <p>
-        DeutschFlow konnte noch nicht geladen werden. Stelle die Verbindung
-        wieder her und versuche es erneut.
+        Warte einen Moment und versuche es erneut. Falls das Problem weiterhin
+        besteht, schließe die App und öffne sie wieder. Dein gespeicherter
+        Fortschritt bleibt auf diesem Gerät.
       </p>
-      <button
-        type="button"
-        onclick="
-          location.href = 'https://deutschflow-grammar-jjb415sn8.vercel.app/'
-        "
-      >
-        Erneut versuchen
-      </button>
+      <a href="http://127.0.0.1:3210/">Erneut versuchen</a>
     </main>
   </body>
 </html>

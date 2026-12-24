@@ -494,6 +494,7 @@ describe("scoped feedback and task selection", () => {
       withTasks,
     );
     expect(view.repairs[0]?.attemptId).toBe(attempt.id);
+    expect(view.summary).toEqual({ matched: 0, unscored: 0, needsRepair: 1 });
     expect(
       new URL(view.repairs[0]!.href, "http://localhost").searchParams.get(
         "repairOf",
@@ -520,6 +521,19 @@ describe("scoped feedback and task selection", () => {
         withTasks,
       ).repairs,
     ).toEqual([]);
+    expect(
+      evidenceOverview(
+        reduceAutomaticityEvents([wrong, judgment, replacement], "de", at),
+        withTasks,
+      ).summary,
+    ).toEqual({ matched: 1, unscored: 0, needsRepair: 0 });
+  });
+  test("saved answers without a judgment remain unscored in the progress summary", () => {
+    const view = evidenceOverview(
+      reduceAutomaticityEvents([attempt], "de", at),
+      pack,
+    );
+    expect(view.summary).toEqual({ matched: 0, unscored: 1, needsRepair: 0 });
   });
   test("lesson aliases support many-to-many mappings without changing construction IDs", () => {
     const linked: CurriculumPack = {
@@ -878,4 +892,45 @@ describe("scoped feedback and task selection", () => {
     expect(selected.task?.id).toBe(task.id);
     expect(selected.previousAttemptId).toBe(attempt.id);
   });
+});
+
+test("German beginner starts with people and sein and explicit requests stay first", () => {
+  const starter = {
+    ...pack.units[0]!,
+    prerequisites: ["de.c.086"],
+    tasks: [task],
+  };
+  const bracket = {
+    ...starter,
+    id: "de.c.086",
+    prerequisites: [],
+    tasks: [{ ...task, id: "bracket", constructionId: "de.c.086" }],
+  };
+  const offered = { ...pack, units: [bracket, starter] };
+  const empty = reduceAutomaticityEvents([], "de", at);
+  expect(selectDailyFocus(offered, [], at, "A1").focus[0]?.id).toBe("de.c.001");
+  expect(
+    selectNextLearningTask(offered, empty, at, "A1", "de.c.086")?.unit.id,
+  ).toBe("de.c.086");
+});
+test("a due review prefers a fresh sentence over a different ID with the same answer", () => {
+  const same = { ...task, id: "same", stage: "retain" as const };
+  const distinct = {
+    ...task,
+    id: "fresh",
+    itemFamily: "fresh",
+    prompt: "Ergänze: Du ___ müde.",
+    acceptedAnswers: ["Du bist müde."],
+    solution: "Du bist müde.",
+  };
+  const unit = { ...pack.units[0]!, tasks: [task, same, distinct] };
+  const state = reduceAutomaticityEvents([attempt], "de", at);
+  const progress = state.progress.map((x) => ({
+    ...x,
+    repairNeeded: false,
+    nextReviewAt: at,
+  }));
+  const next = selectDailyTask(unit, { ...state, progress }, at, "checked");
+  expect(next.reason).toBe("due_review");
+  expect(next.task?.id).toBe("fresh");
 });

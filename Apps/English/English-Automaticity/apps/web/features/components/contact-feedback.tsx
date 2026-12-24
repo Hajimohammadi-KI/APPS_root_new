@@ -1,13 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Copy, Mail } from "lucide-react";
+import { Copy, Download, Mail } from "lucide-react";
 import {
   FEEDBACK_CATEGORIES,
   FEEDBACK_MESSAGE_LIMIT,
   type FeedbackCategory,
   feedbackCategoryLabel,
   feedbackEmail,
+  localFeedbackReport,
 } from "@automaticity/learning-core/feedback";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -31,21 +32,44 @@ function previousPage(): string {
   return location.pathname;
 }
 
-/** Composes an email in the learner's own mail app; nothing is sent from the page. */
-export function ContactFeedback({ address }: { address: string }) {
+/** Download works without an account, email client or network access. */
+export function ContactFeedback({
+  address,
+  release,
+}: {
+  readonly address: string | null;
+  readonly release: string;
+}) {
   const [category, setCategory] = React.useState<FeedbackCategory>("bug");
   const [message, setMessage] = React.useState("");
   const [status, setStatus] = React.useState("");
-  const [release, setRelease] = React.useState("");
-
-  React.useEffect(() => {
-    fetch("/web-release.json", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((marker: { release?: unknown } | null) => {
-        if (typeof marker?.release === "string") setRelease(marker.release);
-      })
-      .catch(() => undefined);
-  }, []);
+  function download() {
+    const report = localFeedbackReport({
+      app: "en",
+      category,
+      message,
+      release,
+    });
+    if (!report) return setStatus(problems.empty);
+    try {
+      const href = URL.createObjectURL(
+        new Blob(["\uFEFF", report], { type: "text/plain;charset=utf-8" }),
+      );
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = "English-Automaticity-feedback.txt";
+      document.body.append(link);
+      try {
+        link.click();
+      } finally {
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(href), 30000);
+      }
+      setStatus("Check your downloads. Nothing was sent.");
+    } catch {
+      setStatus("Download unavailable. Your message is still here to copy.");
+    }
+  }
 
   const compose = () =>
     feedbackEmail(
@@ -56,7 +80,7 @@ export function ContactFeedback({ address }: { address: string }) {
         category,
         message,
       },
-      address,
+      address ?? "",
     );
 
   const openEmail = () => {
@@ -85,28 +109,42 @@ export function ContactFeedback({ address }: { address: string }) {
     <section
       aria-labelledby="contact-title"
       className="legal-card legal-contact"
-      id="contact"
+      id={address ? "contact" : "local-report"}
     >
-      <h2 id="contact-title">Contact us</h2>
+      <h2 id="contact-title">
+        {address ? "Contact us" : "Save a feedback report"}
+      </h2>
       <p>
-        Found a mistake, a wrong answer key or something confusing? Tell us.
-        Your email app opens with your message, so we can reply to you. Please
-        do not include passwords or anything you do not want to share.
+        {address ? (
+          <>
+            Found a mistake, a wrong answer key or something confusing? Tell us.
+            Your email app opens with your message, so we can reply to you.
+            Please do not include passwords or anything you do not want to
+            share.
+          </>
+        ) : (
+          "Save a text file with your message, category, app name and version. Nothing is sent. Leave out personal details, passwords and API keys."
+        )}
+      </p>
+      <p dir="rtl" lang="fa" className="mt-2 text-sm">
+        فقط متن گزارش، موضوع، نام و نسخهٔ برنامه در فایل ذخیره می‌شود. دانلود
+        چیزی ارسال نمی‌کند. مشخصات شخصی، رمز یا کلید API را ننویس.
       </p>
       <form
         className="mt-4 grid gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          openEmail();
+          download();
         }}
       >
         <div className="grid gap-2">
           <Label htmlFor="contact-category">What is it about?</Label>
           <Select
             id="contact-category"
-            onChange={(event) =>
-              setCategory(event.target.value as FeedbackCategory)
-            }
+            onChange={(event) => {
+              setCategory(event.target.value as FeedbackCategory);
+              setStatus("");
+            }}
             value={category}
           >
             {FEEDBACK_CATEGORIES.map((value) => (
@@ -120,8 +158,13 @@ export function ContactFeedback({ address }: { address: string }) {
           <Label htmlFor="contact-message">Your feedback</Label>
           <Textarea
             id="contact-message"
+            dir="auto"
+            autoComplete="off"
             maxLength={FEEDBACK_MESSAGE_LIMIT}
-            onChange={(event) => setMessage(event.target.value)}
+            onChange={(event) => {
+              setMessage(event.target.value);
+              setStatus("");
+            }}
             rows={6}
             value={message}
           />
@@ -130,22 +173,36 @@ export function ContactFeedback({ address }: { address: string }) {
           </span>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button type="submit">
-            <Mail aria-hidden className="size-4" />
-            Write email
-          </Button>
           <Button
-            onClick={() => void copyMessage()}
-            type="button"
-            variant="outline"
+            type="submit"
+            id="download-feedback"
+            disabled={!message.trim()}
           >
-            <Copy aria-hidden className="size-4" />
-            Copy message
+            <Download aria-hidden className="size-4" />
+            Download report
           </Button>
+          {address && (
+            <>
+              <Button type="button" onClick={openEmail}>
+                <Mail aria-hidden className="size-4" />
+                Write email
+              </Button>
+              <Button
+                onClick={() => void copyMessage()}
+                type="button"
+                variant="outline"
+              >
+                <Copy aria-hidden className="size-4" />
+                Copy message
+              </Button>
+            </>
+          )}
         </div>
-        <p className="text-sm">
-          Or write to <a href={`mailto:${address}`}>{address}</a>.
-        </p>
+        {address && (
+          <p className="text-sm">
+            Or write to <a href={`mailto:${address}`}>{address}</a>.
+          </p>
+        )}
         <p aria-live="polite" className="text-sm font-semibold" role="status">
           {status}
         </p>

@@ -16,12 +16,20 @@ import {
 import { applyControlledErrorRevisions } from "./lib/controlled-error-revisions";
 import { applyLearningCycles } from "./lib/learning-cycle-revisions";
 import { revisePromptClarity } from "./lib/prompt-clarity-revisions";
+import { reviseSingleGapTasks } from "./lib/single-gap-revisions";
+import { reviseC2Transfers } from "./lib/c2-transfer-revisions";
+import { reviseAcceptedAlternatives } from "./lib/accepted-alternative-revisions";
+import { reviseReportedAlternatives } from "./lib/accepted-alternative-expansion";
+import { reviseProductionScenes } from "./lib/production-revisions";
+import { validateGeneratedPractice } from "./lib/grammar-scope";
+import { readProtectedMaterial } from "./lib/grammar-scope-files";
 
 const root = resolve(import.meta.dir, "..");
 const checkOnly = Bun.argv.includes("--check");
 const sha256 = (text: string) =>
   createHash("sha256").update(text).digest("hex");
 const outputs: { path: string; contents: string }[] = [];
+const packs: CurriculumPack[] = [];
 for (const [language, app] of [
   ["en", "Apps/English/English-Automaticity"],
   ["de", "Apps/Deutsch/Deutsch-Automaticity"],
@@ -70,8 +78,19 @@ for (const [language, app] of [
     console.log(
       `${language}: decision #${row.issue} not applied: ${row.reason}`,
     );
-  const pack = revisePromptClarity(
-    applyLearningCycles(applyControlledErrorRevisions(applied.pack)),
+  // Apply the new open scenes after the existing versioned corrections.
+  const pack = reviseProductionScenes(
+    reviseReportedAlternatives(
+      reviseAcceptedAlternatives(
+        reviseC2Transfers(
+          reviseSingleGapTasks(
+            revisePromptClarity(
+              applyLearningCycles(applyControlledErrorRevisions(applied.pack)),
+            ),
+          ),
+        ),
+      ),
+    ),
   );
   const revisedIssues = validateCurriculum(pack);
   if (revisedIssues.length) throw new Error(revisedIssues.join("\n"));
@@ -87,6 +106,7 @@ for (const [language, app] of [
     )
       throw new Error(`Changed human review scope: ${scope.taskId}`);
   }
+  packs.push(pack);
   const contents = JSON.stringify(pack) + "\n";
   const updatedManifest = {
     ...manifest,
@@ -114,6 +134,14 @@ for (const [language, app] of [
   );
 }
 // Validate both languages and every pinned review before writing any output.
+// Additional evaluation fixtures must never replace the project registry.
+const protectedItems = await readProtectedMaterial(root);
+for (const argument of Bun.argv.slice(2)) {
+  if (!argument.startsWith("--protected-material=")) continue;
+  const file = argument.slice("--protected-material=".length);
+  protectedItems.push(...(await readProtectedMaterial(root, file)));
+}
+validateGeneratedPractice(packs, protectedItems);
 for (const output of outputs) {
   if (checkOnly) {
     if ((await readFile(output.path, "utf8")) !== output.contents)

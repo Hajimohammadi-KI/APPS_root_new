@@ -9,6 +9,161 @@ const labTask = (prompt: string, ...acceptedAnswers: string[]) => ({
   terminalFullStop: true,
 });
 
+test("a one-word gap answer asks for the complete sentence without a misleading list of missing words", () => {
+  for (const [language, prompt, answer, fragment] of [
+    [
+      "en",
+      "Complete and write the full sentence: I ___ ready. (be)",
+      "I am ready.",
+      "am",
+    ],
+    [
+      "de",
+      "Ergänze und schreibe den ganzen Satz: Ich ___ bereit. (sein)",
+      "Ich bin bereit.",
+      "bin",
+    ],
+  ] as const) {
+    expect(
+      checkClosedAnswer(labTask(prompt, answer), fragment, language),
+    ).toMatchObject({
+      verdict: "not_assessed",
+      reason: "incomplete",
+      spans: [],
+    });
+  }
+});
+
+test("a full declarative cloze may end in an exclamation mark without becoming a grammar error", () => {
+  for (const [language, prompt, expected, response] of [
+    [
+      "en",
+      "Complete with am, is or are. Write the full sentence: I ___ ready for the lesson.",
+      "I am ready for the lesson.",
+      "I am ready for the lesson!",
+    ],
+    [
+      "de",
+      "Setze die fehlende Form ein und schreibe die vollständige Antwort auf Deutsch: Ich ___ Studentin.",
+      "Ich bin Studentin.",
+      "Ich bin Studentin!",
+    ],
+  ] as const) {
+    expect(
+      checkClosedAnswer(labTask(prompt, expected), response, language),
+    ).toMatchObject({ verdict: "pass", reason: "accepted" });
+  }
+});
+
+test("a full-sentence gap still accepts an expressive ending when the curriculum calls it a transformation", () => {
+  for (const [language, prompt, expected, response] of [
+    [
+      "en",
+      "At a station, two friends are late. Complete with am, is or are; write the full sentence: They ___ late for the train.",
+      "They are late for the train.",
+      "They are late for the train!",
+    ],
+    [
+      "de",
+      "Ergänze die passende Form von sein und schreibe den ganzen Satz: Ihr ___ im richtigen Raum.",
+      "Ihr seid im richtigen Raum.",
+      "Ihr seid im richtigen Raum!",
+    ],
+  ] as const) {
+    const task = {
+      ...labTask(prompt, expected),
+      responseKind: "transformation" as const,
+    };
+    expect(checkClosedAnswer(task, response, language)).toMatchObject({
+      verdict: "pass",
+      reason: "accepted",
+    });
+    expect(
+      checkClosedAnswer(task, response.replace(/!$/u, "?"), language).verdict,
+    ).not.toBe("pass");
+    expect(
+      checkClosedAnswer(
+        { ...task, prompt: `${prompt} End with a full stop.` },
+        response,
+        language,
+      ).verdict,
+    ).not.toBe("pass");
+  }
+});
+
+test("an otherwise matching expressive ending outside the proven full-sentence scope is saved without a score", () => {
+  for (const [language, prompt, expected, response] of [
+    [
+      "en",
+      "Complete the sentence with is or are: My parents ___ at home today.",
+      "My parents are at home today.",
+      "My parents are at home today!",
+    ],
+    ["de", "Ergänze: Sie ___ .", "Sie kommt.", "Sie kommt!"],
+  ] as const) {
+    const task = labTask(prompt, expected);
+    expect(checkClosedAnswer(task, response, language)).toMatchObject({
+      verdict: "not_assessed",
+      reason: "unmatched",
+    });
+    expect(
+      checkClosedAnswer(
+        { ...task, prompt: `${prompt} End with a full stop.` },
+        response,
+        language,
+      ).verdict,
+    ).toBe("needs_repair");
+  }
+});
+
+test("expressive punctuation cannot excuse wrong words, an explicitly requested full stop, or a question mark", () => {
+  const task = labTask(
+    "Complete with am, is or are. Write the full sentence: I ___ ready for the lesson.",
+    "I am ready for the lesson.",
+  );
+  expect(
+    checkClosedAnswer(task, "I be ready for the lesson!", "en").verdict,
+  ).not.toBe("pass");
+  expect(
+    checkClosedAnswer(task, "I am ready for the lesson?", "en").verdict,
+  ).not.toBe("pass");
+  expect(
+    checkClosedAnswer(
+      { ...task, prompt: task.prompt + " End with a full stop." },
+      "I am ready for the lesson!",
+      "en",
+    ).verdict,
+  ).not.toBe("pass");
+  expect(
+    checkClosedAnswer(
+      { ...task, prompt: task.prompt + " Copy the punctuation exactly." },
+      "I am ready for the lesson!",
+      "en",
+    ).verdict,
+  ).not.toBe("pass");
+  expect(
+    checkClosedAnswer(task, "I am ready for the lesson!!", "en").verdict,
+  ).not.toBe("pass");
+});
+
+test("bare be cannot pass or remain unexplained in an explicitly present-tense am/is/are gap", () => {
+  const task = labTask(
+    "Complete with am, is or are. Write the full sentence: I ___ ready for the lesson.",
+    "I am ready for the lesson.",
+  );
+  expect(
+    checkClosedAnswer(task, "I be ready for the lesson.", "en"),
+  ).toMatchObject({ verdict: "needs_repair", reason: "agreement" });
+  // A different context never inherits this bounded present-tense decision.
+  expect(
+    checkClosedAnswer(
+      { ...task, prompt: "Complete: It is essential that I ___ ready." },
+      "I be ready for the lesson.",
+      "en",
+    ).verdict,
+  ).toBe("not_assessed");
+});
+
 test("a Lab prompt names its response kind as the learning path does", () => {
   expect(closedResponseKind("Complete the sentence: I ___ here.")).toBe(
     "cloze",
@@ -79,15 +234,13 @@ test("the unchanged sentence to correct and a wrong case are certainly wrong", (
 
 test("the same words with a different mark are certainly wrong; a possibly optional comma is not", () => {
   const statement = labTask("Ergänze: Sie ___.", "Sie kommt.");
-  for (const answer of [
-    "Sie kommt?",
-    "Sie kommt!",
-    "Sie kommt...",
-    "Sie kommt. .",
-  ])
+  for (const answer of ["Sie kommt?", "Sie kommt...", "Sie kommt. ."])
     expect(
       `${answer} ${checkClosedAnswer(statement, answer, "de").reason}`,
     ).toBe(`${answer} punctuation`);
+  expect(checkClosedAnswer(statement, "Sie kommt!", "de").verdict).toBe(
+    "not_assessed",
+  );
   const clause = labTask(
     "Ergänze: Ich weiß, ___ er kommt.",
     "Ich weiß, dass er kommt.",
@@ -126,4 +279,54 @@ test("the same words with a different mark are certainly wrong; a possibly optio
   expect(
     checkClosedAnswer(english, "After lunch, we went home?", "en").reason,
   ).toBe("punctuation");
+});
+
+test("a confirmed typo in fixed cloze text prompts a repair only when the rest matches", () => {
+  for (const [language, prompt, answer, typo, word] of [
+    [
+      "de",
+      "Ergänze: Ich ___ jeden Morgen um sieben Uhr auf.",
+      "Ich stehe jeden Morgen um sieben Uhr auf.",
+      "Mogen",
+      "Morgen",
+    ],
+    [
+      "en",
+      "My friend ___ coffee every morning. (drink)",
+      "My friend drinks coffee every morning.",
+      "mornig",
+      "morning",
+    ],
+  ] as const) {
+    const task = labTask(prompt, answer);
+    const response = answer.replace(word, typo);
+    const check = checkClosedAnswer(task, response, language);
+    expect(check).toMatchObject({
+      verdict: "needs_repair",
+      reason: "spelling",
+    });
+    expect(check.spans).toHaveLength(1);
+    expect(response.slice(check.spans[0]!.start, check.spans[0]!.end)).toBe(
+      typo,
+    );
+    expect(check.feedback).toContain(word);
+    expect(checkClosedAnswer(task, answer, language).verdict).toBe("pass");
+    expect(
+      checkClosedAnswer(task, response + " Again.", language).verdict,
+    ).toBe("not_assessed");
+    expect(
+      checkClosedAnswer({ ...task, modality: "speaking" }, response, language)
+        .verdict,
+    ).toBe("not_assessed");
+    expect(
+      checkClosedAnswer({ ...task, prompt: "___" }, response, language).verdict,
+    ).toBe("not_assessed");
+  }
+  expect(
+    checkClosedAnswer(
+      labTask("I ___ every morning.", "I walk every morning."),
+      "I talk every morning.",
+      "en",
+    ).verdict,
+  ).toBe("not_assessed");
 });

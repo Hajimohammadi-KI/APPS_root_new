@@ -1,5 +1,4 @@
 import { normalizeText } from "../text";
-import { discourseFeedback } from "../discourse";
 import { checkClosedAnswer } from "./closed-answer";
 import {
   parseAutomaticityEvent,
@@ -8,7 +7,13 @@ import {
 } from "./contracts";
 import type { PracticeTask } from "./curriculum";
 import { resolveRepresentativeTask } from "./representative-tasks";
+import { openWritingObservation } from "./writing-task-guidance";
 import { auditClosedTask } from "./curriculum-audit";
+import {
+  c2OneSentenceNotice,
+  c2TransferGuidance,
+  c2WrittenObservation,
+} from "./c2-transfer-guidance";
 import {
   CONSTRUCTION_RULE_VERSION,
   constructionFeedback,
@@ -48,7 +53,7 @@ export function assessControlledTask(
     },
     evaluator: {
       id: "controlled-answer",
-      version: "1.0.0",
+      version: "1.1.0",
       kind: "rule",
       scopeApproved: false,
       reviewId: null,
@@ -86,9 +91,16 @@ export function assessControlledTask(
     return base;
   }
   if (task.modality === "speaking") {
-    base.feedback = english
-      ? "Saved for review of the original recording. Typed text cannot establish spoken accuracy."
-      : "Zur Prüfung der Originalaufnahme gespeichert. Getippter Text belegt keine mündliche Richtigkeit.";
+    base.feedback = attempt.audio?.persisted
+      ? english
+        ? "Saved for review of the original recording. Typed text cannot establish spoken accuracy."
+        : "Zur Prüfung der Originalaufnahme gespeichert. Getippter Text belegt keine mündliche Richtigkeit."
+      : english
+        ? "Text only. No recording was saved. Pronunciation and fluency have not been assessed."
+        : "Nur Text. Es wurde keine Aufnahme gespeichert. Aussprache und Sprechfluss wurden nicht bewertet.";
+    const c2 =
+      task.answerPolicy === "open" ? c2TransferGuidance(task.id) : null;
+    if (c2) base.feedback += ` ${c2.target}`;
     return base;
   }
   if (!attempt.response.text.trim()) {
@@ -116,6 +128,12 @@ export function assessControlledTask(
       base.feedback = english
         ? "Saved for review. Check the requested pattern, who does what, and whether the meaning fits the situation. For speech, a reviewer must listen to the original recording; typed text cannot establish spoken accuracy."
         : "Zur Prüfung gespeichert. Prüfe das gefragte Muster, die Rollen und die Bedeutung im Kontext. Bei einer Sprechaufgabe muss eine prüfende Person die Originalaufnahme anhören; getippter Text belegt keine mündliche Richtigkeit.";
+      const observation = openWritingObservation(
+        task,
+        attempt.response.text,
+        attempt.language,
+      );
+      if (observation) base.feedback += ` ${observation}`;
       return base;
     }
     const value = normaliseAnswer(attempt.response.text, task);
@@ -152,10 +170,25 @@ export function assessControlledTask(
     return parseAutomaticityEvent(base, attempt.language) as AssessmentEvent;
   }
   if (task.answerPolicy !== "closed") {
-    base.feedback +=
-      " " +
-      discourseFeedback(attempt.response.text, attempt.language, "")
-        .description;
+    const c2 =
+      task.answerPolicy === "open" ? c2TransferGuidance(task.id) : null;
+    const observation =
+      openWritingObservation(task, attempt.response.text, attempt.language) ??
+      (c2
+        ? c2WrittenObservation(
+            task.id,
+            attempt.response.text,
+            attempt.language,
+            { includeSpecificFacts: false },
+          )
+        : null);
+    base.feedback += c2
+      ? ` ${c2.target}${c2.twoVersions ? ` ${c2OneSentenceNotice(attempt.language, attempt.response.text)}` : ""}${observation ? ` ${observation}` : ""}`
+      : observation
+        ? ` ${observation}`
+        : english
+          ? " Check whether your message answers the task and uses the requested pattern."
+          : " Prüfe, ob deine Antwort zur Aufgabe passt und das gefragte Muster verwendet.";
     return base;
   }
   if (auditClosedTask(task).some((issue) => issue.severity === "error")) {
@@ -200,6 +233,15 @@ export function assessControlledTask(
               relevance: "unknown",
               opportunities: 1,
             };
+  }
+  if (check.reason === "spelling") {
+    // The local check found a spelling issue, not a demonstrated grammar failure.
+    base.dimensions = {
+      grammar: "unknown",
+      target: "unknown",
+      relevance: "unknown",
+      opportunities: null,
+    };
   }
   if (check.feedback) base.feedback = check.feedback;
   base.spans = check.spans;

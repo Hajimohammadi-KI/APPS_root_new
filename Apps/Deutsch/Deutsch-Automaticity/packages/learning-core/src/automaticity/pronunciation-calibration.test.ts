@@ -144,3 +144,134 @@ test("W26 an entirely unusable cohort returns coverage without inventing scores 
     },
   });
 });
+
+test("W26 ambiguous identifiers cannot split speakers or duplicate samples", () => {
+  for (const field of ["speakerId", "sampleId"] as const) {
+    for (const invalid of [
+      "  ",
+      "\u200b",
+      "p\u0000q",
+      42,
+      "a\u0308",
+      "evaluation-0 ",
+      " evaluation-0-c",
+      "al\u200bice",
+      "p\nq",
+    ]) {
+      const cohort = rows();
+      cohort[0] = { ...cohort[0]!, [field]: invalid };
+      expect(() => evaluatePronunciationCalibration(cohort, config)).toThrow(
+        /speaker|sample/u,
+      );
+    }
+  }
+  const valid = rows();
+  valid[0] = { ...valid[0]!, speakerId: "گوینده ۱۲", sampleId: "Probe-ä" };
+  expect(
+    evaluatePronunciationCalibration(valid, config).readyForProduction,
+  ).toBe(false);
+});
+
+test("W26 a small cohort can pass numerical checks but still falls short of R99 coverage in each language", () => {
+  for (const language of ["en", "de"] as const) {
+    const data = rows()
+      .filter((_, index) => index % 160 < 120)
+      .map((r) => ({ ...r, language }));
+    const report = evaluatePronunciationCalibration(data, {
+      ...config,
+      language,
+    });
+    expect(report.recordingCoverage).toEqual({
+      scored: 240,
+      minimum: 200,
+      missing: 0,
+    });
+    const minimal = data.filter(
+      (r) => r.label === "correct" || Number(r.speakerId.split("-")[1]) < 20,
+    );
+    const sparse = evaluatePronunciationCalibration(minimal, {
+      ...config,
+      language,
+    });
+    expect(sparse.recordingCoverage).toEqual({
+      scored: 160,
+      minimum: 200,
+      missing: 40,
+    });
+    expect(sparse.meetsStatisticalGate).toBe(false);
+    expect(sparse.readyForProduction).toBe(false);
+  }
+});
+
+test("W26 unrelated speakers and unscored observations cannot fill the requested group's gap", () => {
+  const data = rows().map((r, index) => ({
+    ...r,
+    score: index < 125 ? null : r.score,
+  }));
+  const other = rows("other").map((r) => ({
+    ...r,
+    speakerId: "other-" + r.speakerId,
+    sampleId: "other-" + r.sampleId,
+  }));
+  const result = evaluatePronunciationCalibration([...data, ...other], config);
+  expect(result.recordingCoverage).toEqual({
+    scored: 195,
+    minimum: 200,
+    missing: 5,
+  });
+  expect(result.meetsStatisticalGate).toBe(false);
+});
+
+test("W26 rejects an invalid source and duplicate population definitions", () => {
+  for (const bad of [
+    { sourceUrl: "https://" },
+    { requiredGroups: ["fa", "fa"] },
+    { requiredGroups: ["fa", null] },
+    { modelSha256: ["a".repeat(64)] },
+  ])
+    expect(() =>
+      evaluatePronunciationCalibration(rows(), {
+        ...config,
+        ...bad,
+      } as typeof config),
+    ).toThrow();
+});
+test("W26 reports the actual remaining evidence separately by speaker split and class", () => {
+  const tiny = rows().slice(0, 6);
+  const result = evaluatePronunciationCalibration(tiny, config);
+  expect(result.slices[0]?.remainingSpeakers).toEqual({
+    calibration: { correct: 57, error: 17 },
+    evaluation: { correct: 60, error: 20 },
+  });
+  expect(result.slices[0]?.unscored).toBe(0);
+  expect(result.recordingCoverage.missing).toBe(194);
+  expect(result.readyForProduction).toBeFalse();
+});
+
+for (const language of ["en", "de"] as const) {
+  test(
+    language +
+      " W26 refuses to echo private invitation links into a shareable calibration report",
+    () => {
+      const data = rows().map((row) => ({ ...row, language }));
+      for (const suffix of [
+        "?signature=private",
+        "#token",
+        "/\nprivate",
+        "?user=private#token",
+      ]) {
+        expect(() =>
+          evaluatePronunciationCalibration(data, {
+            ...config,
+            language,
+            sourceUrl: config.sourceUrl + suffix,
+          }),
+        ).toThrow();
+      }
+      expect(
+        evaluatePronunciationCalibration(data, { ...config, language })
+          .readyForProduction,
+      ).toBeFalse();
+    },
+  );
+}

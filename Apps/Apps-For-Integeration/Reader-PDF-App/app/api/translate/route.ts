@@ -17,7 +17,7 @@ function centralHeaders(request: Request) {
   return headers;
 }
 
-async function translateCentral(request: Request, body: { text?: string; target?: string; mode?: "translate" | "test" }) {
+async function translateCentral(request: Request, body: { text?: string; source?: string; target?: string; mode?: "translate" | "test" }) {
   try {
     const response = await fetch(`${centralStudyApp}/api/translate`, {
       method: "POST",
@@ -38,10 +38,17 @@ async function translateCentral(request: Request, body: { text?: string; target?
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as { text?: string; target?: string; mode?: "translate" | "test" };
+    const body = (await request.json()) as { text?: string; source?: string; target?: string; mode?: "translate" | "test" };
+    if (body.source !== undefined && typeof body.source !== "string") {
+      return Response.json({ message: "Bitte eine gültige Ausgangssprache auswählen." }, { status: 400 });
+    }
+    const source = body.source?.trim().toUpperCase();
+    if (source && source !== "AUTO" && !/^[A-Z]{2,3}(?:-[A-Z]{2,4})?$/.test(source)) {
+      return Response.json({ message: "Bitte eine gültige Ausgangssprache auswählen." }, { status: 400 });
+    }
     const apiKey = process.env.DEEPL_API_KEY;
     if (!apiKey) {
-      return translateCentral(request, body);
+      return translateCentral(request, { ...body, source: source && source !== "AUTO" ? source : undefined });
     }
     const host = apiKey.endsWith(":fx") ? "https://api-free.deepl.com" : "https://api.deepl.com";
 
@@ -65,15 +72,19 @@ export async function POST(request: Request) {
     const response = await fetch(`${host}/v2/translate`, {
       method: "POST",
       headers: { Authorization: `DeepL-Auth-Key ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ text: [text], target_lang: target, preserve_formatting: true }),
+      body: JSON.stringify({ text: [text], target_lang: target, preserve_formatting: true, ...(source && source !== "AUTO" ? { source_lang: source } : {}) }),
       signal: AbortSignal.timeout(30_000),
     });
     const data = (await response.json()) as { translations?: Array<{ text: string; detected_source_language?: string }>; message?: string };
     if (!response.ok) {
       return Response.json({ message: deeplMessage(response.status, data.message) }, { status: response.status, headers: { "Cache-Control": "no-store" } });
     }
+    const translatedText = data.translations?.[0]?.text;
+    if (typeof translatedText !== "string" || !translatedText.trim()) {
+      return Response.json({ message: "DeepL hat keine Übersetzung zurückgegeben." }, { status: 502, headers: { "Cache-Control": "no-store" } });
+    }
     return Response.json(
-      { translation: data.translations?.[0]?.text || "Keine Übersetzung empfangen.", detectedLanguage: data.translations?.[0]?.detected_source_language },
+      { translation: translatedText, detectedLanguage: data.translations?.[0]?.detected_source_language },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {

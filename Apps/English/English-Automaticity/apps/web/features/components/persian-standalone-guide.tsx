@@ -9,6 +9,7 @@ import {
   type SupportLanguage,
 } from "@automaticity/learning-core/automaticity";
 import { isAppShellPath } from "@/features/navigation/screen-routes";
+import { PersianRouteHelp } from "@/components/persian-route-help";
 
 export function PersianStandaloneGuide() {
   const pathname = usePathname();
@@ -29,6 +30,13 @@ export function PersianStandaloneGuide() {
 
   useEffect(() => {
     if (isAppShellPath(pathname)) return;
+    const toolbar = document.querySelector<HTMLElement>(
+      "[data-standalone-guide]",
+    );
+    if (toolbar) {
+      setHost(toolbar);
+      return () => setHost(null);
+    }
     const main = document.querySelector<HTMLElement>(
       "main#main-content, main.studio-main, main",
     );
@@ -48,26 +56,5 @@ export function PersianStandaloneGuide() {
       ? persianRouteGuide(pathname ?? "", "en")
       : null;
   if (!guide || !host) return null;
-  return createPortal(
-    <section
-      className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-right leading-7"
-      lang="fa"
-      dir="rtl"
-      aria-label="راهنمای فارسی این صفحه"
-    >
-      <h2 className="mb-2 font-bold">{guide.title}</h2>
-      <ol className="list-decimal space-y-1 ps-6">
-        {guide.steps.map((step) => (
-          <li key={step}>{step}</li>
-        ))}
-      </ol>
-      <a
-        className="mt-3 inline-block font-semibold underline"
-        href={guide.next.href}
-      >
-        {guide.next.label} ←
-      </a>
-    </section>,
-    host,
-  );
+  return createPortal(<PersianRouteHelp guide={guide} />, host);
 }

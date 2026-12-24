@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   prepareLearnerRepair,
   practiceFeedbackCategory,
+  practiceFeedbackAction,
 } from "./repair-session";
 import type { AssessmentEvent, AttemptEvent } from "./contracts";
 import type { PracticeSession } from "./practice-session";
@@ -32,6 +33,21 @@ test("repair copies the learner's original error, never a model, into a distinct
   );
   expect(session.draft).toBe("");
   expect(JSON.stringify(original)).toBe(before);
+});
+test("unscored responses offer optional editing, confirmed errors offer a repair", () => {
+  expect(practiceFeedbackAction("unscored", "en")).toEqual({
+    label: "Edit my response",
+    primary: false,
+  });
+  expect(practiceFeedbackAction("unscored", "de")).toEqual({
+    label: "Meine Antwort bearbeiten",
+    primary: false,
+  });
+  expect(practiceFeedbackAction("grammar", "en")).toEqual({
+    label: "Revise my response",
+    primary: true,
+  });
+  expect(practiceFeedbackAction("target", "de").primary).toBe(true);
 });
 test("a stored draft, completed response or different task is never overwritten", () => {
   for (const change of [

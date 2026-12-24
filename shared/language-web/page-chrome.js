@@ -1,8 +1,57 @@
-/* Presentation only. The navigation comes from navigation-config.js (generated
+// A first visit may start on a static lesson without the React app shell.
+if (
+  typeof navigator !== "undefined" &&
+  "serviceWorker" in navigator &&
+  window.isSecureContext &&
+  window.location.protocol === "https:"
+) {
+  void navigator.serviceWorker
+    .register("/sw.js", { scope: "/", updateViaCache: "none" })
+    .catch(() => {
+      // Leave the online lesson and its locally saved progress usable.
+      document.documentElement.dataset.offlineSetup = "unavailable";
+    });
+}
+/* The navigation comes from navigation-config.js (generated
    from shared/navigation-config.json); existing page controls are only moved so
    their handlers and stored state survive. */
 document.addEventListener("DOMContentLoaded", () => {
   const en = document.documentElement.lang !== "de";
+  try {
+    if (localStorage.getItem(`study-pair:secret:v1:${en ? "en" : "de"}`)) {
+      const bridge = document.createElement("script");
+      bridge.src = "/learning-core/progress-sync.js";
+      document.head.appendChild(bridge);
+    }
+  } catch {
+    // Storage can be disabled. Keep the lesson available without pairing.
+  }
+  // Static practice, grammar and day plans share the same reading choices as the app.
+  const key = en ? "grammar-automaticity:v27" : "GrammarAutomaticityV11_de";
+  function applyReadingPreferences() {
+    let settings;
+    try {
+      settings = JSON.parse(localStorage.getItem(key) ?? "null")?.settings;
+    } catch {
+      /* Missing or unreadable preferences use the app defaults without writing. */
+    }
+    const root = document.documentElement.dataset;
+    root.textScale = String(
+      [100, 112, 125].includes(settings?.textScale) ? settings.textScale : 112,
+    );
+    root.readingProfile =
+      settings?.readingProfile === "standard" ? "standard" : "dyslexia";
+    root.lowStimulation = String(
+      typeof settings?.lowStimulation === "boolean"
+        ? settings.lowStimulation
+        : en,
+    );
+  }
+  applyReadingPreferences();
+  window.addEventListener("storage", (event) => {
+    if (event.key === key || event.key === null) applyReadingPreferences();
+  });
+  window.addEventListener("pageshow", applyReadingPreferences);
   const config = window.languageNavigation?.[en ? "en" : "de"];
   if (!config) return;
   const current = location.pathname.replace(/\/$/, "") || "/";
@@ -16,6 +65,24 @@ document.addEventListener("DOMContentLoaded", () => {
       a.classList.add("active");
     }
     return a;
+  };
+  const buildBrand = (className = "") => {
+    const name = en ? "English Automaticity" : "DeutschFlow";
+    const brand = document.createElement("a");
+    brand.className = `calm-brand ${className}`.trim();
+    brand.href = "/";
+    brand.setAttribute(
+      "aria-label",
+      en ? `${name} — home` : `${name} – zur Übersicht`,
+    );
+    const icon = document.createElement("span");
+    icon.className = "calm-brand-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = en ? "EA" : "DF";
+    const title = document.createElement("strong");
+    title.textContent = name;
+    brand.append(icon, title);
+    return brand;
   };
   const buildNativeLanguagePicker = () => {
     const target = en ? "en" : "de";
@@ -87,11 +154,15 @@ document.addEventListener("DOMContentLoaded", () => {
       "aria-label",
       en ? "Learning navigation" : "Lernnavigation",
     );
+    const heading = document.createElement("p");
+    heading.className = "ln-label";
+    heading.textContent = en ? "Your learning" : "Dein Lernen";
+    nav.append(heading);
     for (const item of config.main) {
       const anchor = link(item, "");
       const icon = document.createElement("span");
       icon.setAttribute("aria-hidden", "true");
-      icon.textContent = item.icon;
+      icon.className = "nav-symbol";
       anchor.prepend(icon);
       nav.append(anchor);
     }
@@ -134,10 +205,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "aria-label",
       en ? "Learning navigation" : "Lernnavigation",
     );
-    const brand = document.createElement("a");
-    brand.className = "calm-practice-brand";
-    brand.href = "/";
-    brand.textContent = en ? "English Automaticity" : "DeutschFlow";
+    const brand = buildBrand("calm-practice-brand");
     sidebar.append(
       brand,
       buildPrimaryNav(),
@@ -201,6 +269,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const sidebar = document.querySelector(".sidebar");
   if (sidebar) {
     document.body.classList.add("language-workspace");
+    const oldBrand = sidebar.querySelector(".brand");
+    if (oldBrand) oldBrand.replaceWith(buildBrand());
+    else sidebar.prepend(buildBrand());
     const navigation = sidebar.querySelector("nav");
     if (navigation) {
       navigation.replaceChildren(
@@ -229,6 +300,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const side = document.querySelector("nav.side");
   if (!side) return;
   document.body.classList.add("language-workspace", "daily-workspace");
+  side.querySelector(".brand")?.replaceWith(buildBrand());
   const body = side.querySelector(".side-body");
   if (body)
     body.replaceChildren(

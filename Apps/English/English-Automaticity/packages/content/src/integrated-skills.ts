@@ -1,4 +1,7 @@
 import type { CefrLevel } from "./types";
+import { supplementalSkillTexts } from "./integrated-supplemental-texts";
+import { advancedReceptive } from "./advanced-receptive";
+import { levelReceptive } from "./level-receptive";
 
 export const INTEGRATED_SKILLS = [
   "listening",
@@ -38,6 +41,7 @@ export interface IntegratedSkillsUnit {
   vocabulary: readonly string[];
   pronunciation: string;
   model: string;
+  contentRevision?: string;
   listeningText: string;
   readingText: string;
   speakingPrompt: string;
@@ -922,7 +926,7 @@ export function buildAutomaticitySteps(
 
   return steps.map((step) => ({
     ...step,
-    id: `${unit.id}:${skill}:${step.stage}`,
+    id: `${unit.id}:${skill}:${step.stage}${unit.contentRevision ? `:${unit.contentRevision}` : ""}`,
     minWords: minimumWords(level, step.stage),
   }));
 }
@@ -936,101 +940,739 @@ type SupplementalTopic = {
   situation: string;
 };
 
-const supplementalTopics: Readonly<Record<CefrLevel, readonly SupplementalTopic[]>> = {
+const supplementalTopics: Readonly<
+  Record<CefrLevel, readonly SupplementalTopic[]>
+> = {
   A1: [
-    { id: "family", title: "Talk about family and friends", outcome: "Describe familiar people and ask simple personal questions.", grammar: "have got, possessives, and who questions", vocabulary: ["parent", "child", "friend", "kind", "live", "together"], situation: "a friendly conversation with a new neighbour" },
-    { id: "home", title: "Describe your home", outcome: "Name rooms, objects, and locations in a familiar home.", grammar: "there is/are and place prepositions", vocabulary: ["room", "kitchen", "table", "near", "behind", "comfortable"], situation: "showing a visitor around your home" },
-    { id: "food", title: "Order food and drink", outcome: "Choose a simple meal and make a polite request.", grammar: "would like, countable nouns, and some/any", vocabulary: ["menu", "water", "bread", "order", "please", "bill"], situation: "ordering a meal in a quiet cafe" },
-    { id: "directions", title: "Ask for and follow directions", outcome: "Ask where a place is and understand short directions.", grammar: "imperatives, where, and place prepositions", vocabulary: ["left", "right", "straight", "corner", "station", "opposite"], situation: "finding a station in an unfamiliar street" },
-    { id: "weather", title: "Talk about weather and clothes", outcome: "Describe current weather and choose suitable clothes.", grammar: "present continuous and it is", vocabulary: ["sunny", "rain", "cold", "coat", "wear", "today"], situation: "preparing to leave home in changing weather" },
-    { id: "health", title: "Explain a simple health need", outcome: "Name a common symptom and understand basic advice.", grammar: "have, feel, should, and simple negatives", vocabulary: ["headache", "pain", "rest", "medicine", "better", "appointment"], situation: "speaking to a pharmacist about a minor problem" },
-    { id: "free-time", title: "Share free-time interests", outcome: "Say what you enjoy and invite someone to join you.", grammar: "like plus -ing and can", vocabulary: ["music", "walk", "read", "weekend", "join", "enjoy"], situation: "making a simple weekend plan with a friend" },
-    { id: "transport", title: "Use local transport", outcome: "Buy a ticket and confirm a destination or departure time.", grammar: "one-way/return questions and at/to", vocabulary: ["ticket", "platform", "bus", "train", "leave", "arrive"], situation: "buying a train ticket at a station" },
+    {
+      id: "family",
+      title: "Talk about family and friends",
+      outcome: "Describe familiar people and ask simple personal questions.",
+      grammar: "have got, possessives, and who questions",
+      vocabulary: ["parent", "child", "friend", "kind", "live", "together"],
+      situation: "a friendly conversation with a new neighbour",
+    },
+    {
+      id: "home",
+      title: "Describe your home",
+      outcome: "Name rooms, objects, and locations in a familiar home.",
+      grammar: "there is/are and place prepositions",
+      vocabulary: ["room", "kitchen", "table", "near", "behind", "comfortable"],
+      situation: "showing a visitor around your home",
+    },
+    {
+      id: "food",
+      title: "Order food and drink",
+      outcome: "Choose a simple meal and make a polite request.",
+      grammar: "would like, countable nouns, and some/any",
+      vocabulary: ["menu", "water", "bread", "order", "please", "bill"],
+      situation: "ordering a meal in a quiet cafe",
+    },
+    {
+      id: "directions",
+      title: "Ask for and follow directions",
+      outcome: "Ask where a place is and understand short directions.",
+      grammar: "imperatives, where, and place prepositions",
+      vocabulary: [
+        "left",
+        "right",
+        "straight",
+        "corner",
+        "station",
+        "opposite",
+      ],
+      situation: "finding a station in an unfamiliar street",
+    },
+    {
+      id: "weather",
+      title: "Talk about weather and clothes",
+      outcome: "Describe current weather and choose suitable clothes.",
+      grammar: "present continuous and it is",
+      vocabulary: ["sunny", "rain", "cold", "coat", "wear", "today"],
+      situation: "preparing to leave home in changing weather",
+    },
+    {
+      id: "health",
+      title: "Explain a simple health need",
+      outcome: "Name a common symptom and understand basic advice.",
+      grammar: "have, feel, should, and simple negatives",
+      vocabulary: [
+        "headache",
+        "pain",
+        "rest",
+        "medicine",
+        "better",
+        "appointment",
+      ],
+      situation: "speaking to a pharmacist about a minor problem",
+    },
+    {
+      id: "free-time",
+      title: "Share free-time interests",
+      outcome: "Say what you enjoy and invite someone to join you.",
+      grammar: "like plus -ing and can",
+      vocabulary: ["music", "walk", "read", "weekend", "join", "enjoy"],
+      situation: "making a simple weekend plan with a friend",
+    },
+    {
+      id: "transport",
+      title: "Use local transport",
+      outcome: "Buy a ticket and confirm a destination or departure time.",
+      grammar: "one-way/return questions and at/to",
+      vocabulary: ["ticket", "platform", "bus", "train", "leave", "arrive"],
+      situation: "buying a train ticket at a station",
+    },
   ],
   A2: [
-    { id: "home-change", title: "Describe a change at home", outcome: "Compare a past and present living situation.", grammar: "past simple, present simple, and comparatives", vocabulary: ["move", "neighbourhood", "quieter", "rent", "space", "before"], situation: "telling a friend about a recent move" },
-    { id: "celebration", title: "Plan a celebration", outcome: "Agree on practical arrangements and divide simple responsibilities.", grammar: "going to, will, and object pronouns", vocabulary: ["invite", "prepare", "bring", "guest", "decide", "together"], situation: "planning a small family celebration" },
-    { id: "learning", title: "Explain how you learn", outcome: "Describe a learning habit and say why it helps.", grammar: "because, infinitive of purpose, and frequency adverbs", vocabulary: ["practise", "remember", "repeat", "useful", "difficult", "improve"], situation: "sharing study advice with a classmate" },
-    { id: "workday", title: "Report a workday problem", outcome: "Explain a routine problem and request a practical change.", grammar: "past simple, have to, and could", vocabulary: ["shift", "schedule", "late", "manager", "change", "solve"], situation: "speaking to a supervisor about a schedule" },
-    { id: "technology", title: "Use everyday technology", outcome: "Explain a basic device problem and follow instructions.", grammar: "imperatives, present perfect with just, and if", vocabulary: ["screen", "password", "restart", "message", "connect", "button"], situation: "asking for help with a phone" },
-    { id: "local-area", title: "Recommend a local place", outcome: "Describe a place and give reasons for a recommendation.", grammar: "comparatives, superlatives, and relative clauses with that", vocabulary: ["market", "park", "crowded", "friendly", "recommend", "nearby"], situation: "helping a visitor choose a local place" },
-    { id: "news", title: "Retell a simple news item", outcome: "Summarise the main event and two details in sequence.", grammar: "past simple and sequencing linkers", vocabulary: ["report", "happen", "first", "later", "reason", "result"], situation: "telling a friend about local news" },
-    { id: "environment", title: "Choose a greener routine", outcome: "Compare two everyday choices and make a simple commitment.", grammar: "should, can, and first conditional", vocabulary: ["waste", "reuse", "energy", "choice", "reduce", "habit"], situation: "agreeing on one greener household habit" },
+    {
+      id: "home-change",
+      title: "Describe a change at home",
+      outcome: "Compare a past and present living situation.",
+      grammar: "past simple, present simple, and comparatives",
+      vocabulary: [
+        "move",
+        "neighbourhood",
+        "quieter",
+        "rent",
+        "space",
+        "before",
+      ],
+      situation: "telling a friend about a recent move",
+    },
+    {
+      id: "celebration",
+      title: "Plan a celebration",
+      outcome:
+        "Agree on practical arrangements and divide simple responsibilities.",
+      grammar: "going to, will, and object pronouns",
+      vocabulary: ["invite", "prepare", "bring", "guest", "decide", "together"],
+      situation: "planning a small family celebration",
+    },
+    {
+      id: "learning",
+      title: "Explain how you learn",
+      outcome: "Describe a learning habit and say why it helps.",
+      grammar: "because, infinitive of purpose, and frequency adverbs",
+      vocabulary: [
+        "practise",
+        "remember",
+        "repeat",
+        "useful",
+        "difficult",
+        "improve",
+      ],
+      situation: "sharing study advice with a classmate",
+    },
+    {
+      id: "workday",
+      title: "Report a workday problem",
+      outcome: "Explain a routine problem and request a practical change.",
+      grammar: "past simple, have to, and could",
+      vocabulary: ["shift", "schedule", "late", "manager", "change", "solve"],
+      situation: "speaking to a supervisor about a schedule",
+    },
+    {
+      id: "technology",
+      title: "Use everyday technology",
+      outcome: "Explain a basic device problem and follow instructions.",
+      grammar: "imperatives, present perfect with just, and if",
+      vocabulary: [
+        "screen",
+        "password",
+        "restart",
+        "message",
+        "connect",
+        "button",
+      ],
+      situation: "asking for help with a phone",
+    },
+    {
+      id: "local-area",
+      title: "Recommend a local place",
+      outcome: "Describe a place and give reasons for a recommendation.",
+      grammar: "comparatives, superlatives, and relative clauses with that",
+      vocabulary: [
+        "market",
+        "park",
+        "crowded",
+        "friendly",
+        "recommend",
+        "nearby",
+      ],
+      situation: "helping a visitor choose a local place",
+    },
+    {
+      id: "news",
+      title: "Retell a simple news item",
+      outcome: "Summarise the main event and two details in sequence.",
+      grammar: "past simple and sequencing linkers",
+      vocabulary: ["report", "happen", "first", "later", "reason", "result"],
+      situation: "telling a friend about local news",
+    },
+    {
+      id: "environment",
+      title: "Choose a greener routine",
+      outcome: "Compare two everyday choices and make a simple commitment.",
+      grammar: "should, can, and first conditional",
+      vocabulary: ["waste", "reuse", "energy", "choice", "reduce", "habit"],
+      situation: "agreeing on one greener household habit",
+    },
   ],
   B1: [
-    { id: "travel-choice", title: "Compare travel choices", outcome: "Compare alternatives and justify a practical decision.", grammar: "comparatives, conditionals, and reason clauses", vocabulary: ["route", "cost", "reliable", "delay", "option", "prefer"], situation: "choosing transport for a group trip" },
-    { id: "community", title: "Propose a community improvement", outcome: "Explain a local need and propose a realistic solution.", grammar: "modals, purpose clauses, and relative clauses", vocabulary: ["resident", "facility", "access", "proposal", "benefit", "maintain"], situation: "speaking at a neighbourhood meeting" },
-    { id: "culture", title: "Explain a cultural custom", outcome: "Describe a custom and respond to respectful questions.", grammar: "used to, passive voice, and defining clauses", vocabulary: ["custom", "celebrate", "tradition", "meaning", "respect", "generation"], situation: "explaining a custom to an international visitor" },
-    { id: "money", title: "Make a personal budget decision", outcome: "Discuss priorities and explain a spending decision.", grammar: "quantifiers, conditionals, and contrast linkers", vocabulary: ["budget", "afford", "essential", "save", "expense", "priority"], situation: "planning monthly expenses with a partner" },
-    { id: "media", title: "Check a media claim", outcome: "Separate a claim from evidence and explain uncertainty.", grammar: "reported speech and probability modals", vocabulary: ["source", "claim", "evidence", "likely", "verify", "misleading"], situation: "checking a surprising post before sharing it" },
-    { id: "relationships", title: "Resolve a personal disagreement", outcome: "Explain feelings, listen, and negotiate a next step.", grammar: "reported speech, wish, and polite modals", vocabulary: ["misunderstanding", "interrupt", "apologise", "fair", "agree", "solution"], situation: "repairing a misunderstanding with a friend" },
-    { id: "public-service", title: "Handle a public-service request", outcome: "Describe a problem, provide details, and confirm action.", grammar: "present perfect, passive voice, and indirect questions", vocabulary: ["application", "document", "reference", "process", "confirm", "requirement"], situation: "asking an office about an application" },
-    { id: "future-goal", title: "Present a realistic future goal", outcome: "Explain a goal, obstacles, and a practical action plan.", grammar: "future forms, conditionals, and time clauses", vocabulary: ["goal", "milestone", "challenge", "strategy", "progress", "achieve"], situation: "discussing a six-month learning goal" },
+    {
+      id: "travel-choice",
+      title: "Compare travel choices",
+      outcome: "Compare alternatives and justify a practical decision.",
+      grammar: "comparatives, conditionals, and reason clauses",
+      vocabulary: ["route", "cost", "reliable", "delay", "option", "prefer"],
+      situation: "choosing transport for a group trip",
+    },
+    {
+      id: "community",
+      title: "Propose a community improvement",
+      outcome: "Explain a local need and propose a realistic solution.",
+      grammar: "modals, purpose clauses, and relative clauses",
+      vocabulary: [
+        "resident",
+        "facility",
+        "access",
+        "proposal",
+        "benefit",
+        "maintain",
+      ],
+      situation: "speaking at a neighbourhood meeting",
+    },
+    {
+      id: "culture",
+      title: "Explain a cultural custom",
+      outcome: "Describe a custom and respond to respectful questions.",
+      grammar: "used to, passive voice, and defining clauses",
+      vocabulary: [
+        "custom",
+        "celebrate",
+        "tradition",
+        "meaning",
+        "respect",
+        "generation",
+      ],
+      situation: "explaining a custom to an international visitor",
+    },
+    {
+      id: "money",
+      title: "Make a personal budget decision",
+      outcome: "Discuss priorities and explain a spending decision.",
+      grammar: "quantifiers, conditionals, and contrast linkers",
+      vocabulary: [
+        "budget",
+        "afford",
+        "essential",
+        "save",
+        "expense",
+        "priority",
+      ],
+      situation: "planning monthly expenses with a partner",
+    },
+    {
+      id: "media",
+      title: "Check a media claim",
+      outcome: "Separate a claim from evidence and explain uncertainty.",
+      grammar: "reported speech and probability modals",
+      vocabulary: [
+        "source",
+        "claim",
+        "evidence",
+        "likely",
+        "verify",
+        "misleading",
+      ],
+      situation: "checking a surprising post before sharing it",
+    },
+    {
+      id: "relationships",
+      title: "Resolve a personal disagreement",
+      outcome: "Explain feelings, listen, and negotiate a next step.",
+      grammar: "reported speech, wish, and polite modals",
+      vocabulary: [
+        "misunderstanding",
+        "interrupt",
+        "apologise",
+        "fair",
+        "agree",
+        "solution",
+      ],
+      situation: "repairing a misunderstanding with a friend",
+    },
+    {
+      id: "public-service",
+      title: "Handle a public-service request",
+      outcome: "Describe a problem, provide details, and confirm action.",
+      grammar: "present perfect, passive voice, and indirect questions",
+      vocabulary: [
+        "application",
+        "document",
+        "reference",
+        "process",
+        "confirm",
+        "requirement",
+      ],
+      situation: "asking an office about an application",
+    },
+    {
+      id: "future-goal",
+      title: "Present a realistic future goal",
+      outcome: "Explain a goal, obstacles, and a practical action plan.",
+      grammar: "future forms, conditionals, and time clauses",
+      vocabulary: [
+        "goal",
+        "milestone",
+        "challenge",
+        "strategy",
+        "progress",
+        "achieve",
+      ],
+      situation: "discussing a six-month learning goal",
+    },
   ],
   B2: [
-    { id: "health-policy", title: "Assess a public-health proposal", outcome: "Weigh evidence, consequences, and implementation constraints.", grammar: "complex conditionals, passives, and concession", vocabulary: ["prevention", "access", "outcome", "intervention", "equity", "constraint"], situation: "evaluating a local public-health proposal" },
-    { id: "education-change", title: "Debate an education reform", outcome: "Compare stakeholder views and defend a measured position.", grammar: "reporting verbs, hedging, and participle clauses", vocabulary: ["curriculum", "assessment", "stakeholder", "workload", "evidence", "reform"], situation: "contributing to an education consultation" },
-    { id: "consumer-rights", title: "Negotiate a consumer complaint", outcome: "Present evidence and negotiate an acceptable remedy.", grammar: "formal requests, conditionals, and passive reporting", vocabulary: ["refund", "warranty", "defect", "receipt", "resolve", "compensation"], situation: "resolving a disputed purchase" },
-    { id: "urban-life", title: "Compare urban development options", outcome: "Evaluate trade-offs in housing, transport, and public space.", grammar: "nominalisation, comparison, and concession", vocabulary: ["density", "infrastructure", "affordable", "commute", "resident", "trade-off"], situation: "reviewing two urban development plans" },
-    { id: "culture-review", title: "Deliver a nuanced cultural review", outcome: "Interpret choices, support judgments, and acknowledge limits.", grammar: "cleft sentences, modifiers, and stance adverbs", vocabulary: ["interpretation", "audience", "subtle", "convention", "effective", "limitation"], situation: "reviewing a film for a discussion group" },
-    { id: "risk", title: "Communicate risk responsibly", outcome: "Explain probability without exaggeration and recommend action.", grammar: "probability modals, conditionals, and hedging", vocabulary: ["probability", "exposure", "uncertain", "mitigate", "scenario", "proportionate"], situation: "briefing colleagues about a project risk" },
-    { id: "collaboration", title: "Repair a team process", outcome: "Diagnose a collaboration problem and negotiate new norms.", grammar: "mixed conditionals, reporting verbs, and emphasis", vocabulary: ["accountability", "handover", "expectation", "feedback", "coordinate", "priority"], situation: "facilitating a team process review" },
-    { id: "data-story", title: "Explain a data trend", outcome: "Describe change, qualify interpretation, and answer questions.", grammar: "trend language, approximation, and contrast clauses", vocabulary: ["increase", "decline", "fluctuate", "estimate", "correlation", "indicator"], situation: "presenting a simple dashboard to colleagues" },
+    {
+      id: "health-policy",
+      title: "Assess a public-health proposal",
+      outcome: "Weigh evidence, consequences, and implementation constraints.",
+      grammar: "complex conditionals, passives, and concession",
+      vocabulary: [
+        "prevention",
+        "access",
+        "outcome",
+        "intervention",
+        "equity",
+        "constraint",
+      ],
+      situation: "evaluating a local public-health proposal",
+    },
+    {
+      id: "education-change",
+      title: "Debate an education reform",
+      outcome: "Compare stakeholder views and defend a measured position.",
+      grammar: "reporting verbs, hedging, and participle clauses",
+      vocabulary: [
+        "curriculum",
+        "assessment",
+        "stakeholder",
+        "workload",
+        "evidence",
+        "reform",
+      ],
+      situation: "contributing to an education consultation",
+    },
+    {
+      id: "consumer-rights",
+      title: "Negotiate a consumer complaint",
+      outcome: "Present evidence and negotiate an acceptable remedy.",
+      grammar: "formal requests, conditionals, and passive reporting",
+      vocabulary: [
+        "refund",
+        "warranty",
+        "defect",
+        "receipt",
+        "resolve",
+        "compensation",
+      ],
+      situation: "resolving a disputed purchase",
+    },
+    {
+      id: "urban-life",
+      title: "Compare urban development options",
+      outcome: "Evaluate trade-offs in housing, transport, and public space.",
+      grammar: "nominalisation, comparison, and concession",
+      vocabulary: [
+        "density",
+        "infrastructure",
+        "affordable",
+        "commute",
+        "resident",
+        "trade-off",
+      ],
+      situation: "reviewing two urban development plans",
+    },
+    {
+      id: "culture-review",
+      title: "Deliver a nuanced cultural review",
+      outcome: "Interpret choices, support judgments, and acknowledge limits.",
+      grammar: "cleft sentences, modifiers, and stance adverbs",
+      vocabulary: [
+        "interpretation",
+        "audience",
+        "subtle",
+        "convention",
+        "effective",
+        "limitation",
+      ],
+      situation: "reviewing a film for a discussion group",
+    },
+    {
+      id: "risk",
+      title: "Communicate risk responsibly",
+      outcome: "Explain probability without exaggeration and recommend action.",
+      grammar: "probability modals, conditionals, and hedging",
+      vocabulary: [
+        "probability",
+        "exposure",
+        "uncertain",
+        "mitigate",
+        "scenario",
+        "proportionate",
+      ],
+      situation: "briefing colleagues about a project risk",
+    },
+    {
+      id: "collaboration",
+      title: "Repair a team process",
+      outcome: "Diagnose a collaboration problem and negotiate new norms.",
+      grammar: "mixed conditionals, reporting verbs, and emphasis",
+      vocabulary: [
+        "accountability",
+        "handover",
+        "expectation",
+        "feedback",
+        "coordinate",
+        "priority",
+      ],
+      situation: "facilitating a team process review",
+    },
+    {
+      id: "data-story",
+      title: "Explain a data trend",
+      outcome: "Describe change, qualify interpretation, and answer questions.",
+      grammar: "trend language, approximation, and contrast clauses",
+      vocabulary: [
+        "increase",
+        "decline",
+        "fluctuate",
+        "estimate",
+        "correlation",
+        "indicator",
+      ],
+      situation: "presenting a simple dashboard to colleagues",
+    },
   ],
   C1: [
-    { id: "policy-brief", title: "Deliver a policy briefing", outcome: "Synthesize competing evidence into a concise recommendation.", grammar: "nominalisation, hedging, and complex cohesion", vocabulary: ["feasibility", "implication", "criterion", "stakeholder", "recommendation", "caveat"], situation: "briefing decision-makers with limited time" },
-    { id: "research-critique", title: "Critique a research design", outcome: "Identify strengths, limitations, and warranted conclusions.", grammar: "stance structures, passives, and concessive clauses", vocabulary: ["validity", "sample", "bias", "method", "replicate", "inference"], situation: "responding to a research presentation" },
-    { id: "conflict", title: "Mediate a complex disagreement", outcome: "Reframe positions and build conditional common ground.", grammar: "distancing, conditionals, and diplomatic reformulation", vocabulary: ["underlying", "concern", "reframe", "compromise", "legitimate", "resolution"], situation: "mediating between two professional teams" },
-    { id: "ethics-case", title: "Analyse an ethical dilemma", outcome: "Distinguish principles, consequences, and uncertainty.", grammar: "inversion, modal perfects, and abstract reference", vocabulary: ["dilemma", "obligation", "consequence", "autonomy", "proportionate", "justify"], situation: "discussing an ethically difficult case" },
-    { id: "public-talk", title: "Adapt a public explanation", outcome: "Make expert content accessible without distorting it.", grammar: "apposition, reformulation, and information focus", vocabulary: ["analogy", "assumption", "accessible", "distort", "clarify", "audience"], situation: "explaining specialist work to the public" },
-    { id: "literary-view", title: "Interpret a complex text", outcome: "Develop an interpretation and address an alternative reading.", grammar: "subordination, evaluative language, and reference chains", vocabulary: ["motif", "perspective", "ambiguity", "narrative", "interpret", "counterreading"], situation: "leading a discussion of a literary passage" },
-    { id: "strategy", title: "Challenge a strategic proposal", outcome: "Test assumptions and propose a more resilient alternative.", grammar: "counterfactuals, emphasis, and embedded questions", vocabulary: ["assumption", "dependency", "resilient", "trade-off", "scenario", "contingency"], situation: "reviewing a strategic plan with senior colleagues" },
-    { id: "cross-cultural", title: "Navigate cross-cultural expectations", outcome: "Explain differing norms and prevent avoidable misunderstanding.", grammar: "nuanced modality, comparison, and metadiscourse", vocabulary: ["implicit", "norm", "expectation", "interpret", "context", "sensitivity"], situation: "preparing an international team meeting" },
+    {
+      id: "policy-brief",
+      title: "Deliver a policy briefing",
+      outcome: "Synthesize competing evidence into a concise recommendation.",
+      grammar: "nominalisation, hedging, and complex cohesion",
+      vocabulary: [
+        "feasibility",
+        "implication",
+        "criterion",
+        "stakeholder",
+        "recommendation",
+        "caveat",
+      ],
+      situation: "briefing decision-makers with limited time",
+    },
+    {
+      id: "research-critique",
+      title: "Critique a research design",
+      outcome: "Identify strengths, limitations, and warranted conclusions.",
+      grammar: "stance structures, passives, and concessive clauses",
+      vocabulary: [
+        "validity",
+        "sample",
+        "bias",
+        "method",
+        "replicate",
+        "inference",
+      ],
+      situation: "responding to a research presentation",
+    },
+    {
+      id: "conflict",
+      title: "Mediate a complex disagreement",
+      outcome: "Reframe positions and build conditional common ground.",
+      grammar: "distancing, conditionals, and diplomatic reformulation",
+      vocabulary: [
+        "underlying",
+        "concern",
+        "reframe",
+        "compromise",
+        "legitimate",
+        "resolution",
+      ],
+      situation: "mediating between two professional teams",
+    },
+    {
+      id: "ethics-case",
+      title: "Analyse an ethical dilemma",
+      outcome: "Distinguish principles, consequences, and uncertainty.",
+      grammar: "inversion, modal perfects, and abstract reference",
+      vocabulary: [
+        "dilemma",
+        "obligation",
+        "consequence",
+        "autonomy",
+        "proportionate",
+        "justify",
+      ],
+      situation: "discussing an ethically difficult case",
+    },
+    {
+      id: "public-talk",
+      title: "Adapt a public explanation",
+      outcome: "Make expert content accessible without distorting it.",
+      grammar: "apposition, reformulation, and information focus",
+      vocabulary: [
+        "analogy",
+        "assumption",
+        "accessible",
+        "distort",
+        "clarify",
+        "audience",
+      ],
+      situation: "explaining specialist work to the public",
+    },
+    {
+      id: "literary-view",
+      title: "Interpret a complex text",
+      outcome: "Develop an interpretation and address an alternative reading.",
+      grammar: "subordination, evaluative language, and reference chains",
+      vocabulary: [
+        "motif",
+        "perspective",
+        "ambiguity",
+        "narrative",
+        "interpret",
+        "counterreading",
+      ],
+      situation: "leading a discussion of a literary passage",
+    },
+    {
+      id: "strategy",
+      title: "Challenge a strategic proposal",
+      outcome: "Test assumptions and propose a more resilient alternative.",
+      grammar: "counterfactuals, emphasis, and embedded questions",
+      vocabulary: [
+        "assumption",
+        "dependency",
+        "resilient",
+        "trade-off",
+        "scenario",
+        "contingency",
+      ],
+      situation: "reviewing a strategic plan with senior colleagues",
+    },
+    {
+      id: "cross-cultural",
+      title: "Navigate cross-cultural expectations",
+      outcome:
+        "Explain differing norms and prevent avoidable misunderstanding.",
+      grammar: "nuanced modality, comparison, and metadiscourse",
+      vocabulary: [
+        "implicit",
+        "norm",
+        "expectation",
+        "interpret",
+        "context",
+        "sensitivity",
+      ],
+      situation: "preparing an international team meeting",
+    },
   ],
   C2: [
-    { id: "expert-debate", title: "Chair an expert debate", outcome: "Integrate divergent arguments and expose hidden assumptions.", grammar: "advanced cohesion, inversion, and controlled ellipsis", vocabulary: ["premise", "contention", "reconcile", "nuance", "warrant", "synthesis"], situation: "chairing a high-level expert discussion" },
-    { id: "legal-meaning", title: "Clarify precise institutional language", outcome: "Explain interpretive consequences without oversimplification.", grammar: "dense nominal groups, scope, and qualification", vocabulary: ["provision", "scope", "interpretation", "exception", "binding", "ambiguity"], situation: "clarifying a complex institutional document" },
-    { id: "crisis", title: "Communicate during a crisis", outcome: "Balance precision, reassurance, uncertainty, and accountability.", grammar: "evidentiality, controlled emphasis, and stance", vocabulary: ["verified", "provisional", "accountability", "escalate", "contain", "disclosure"], situation: "giving a time-critical public update" },
-    { id: "satire", title: "Interpret irony and implied meaning", outcome: "Explain layered intent, tone, and cultural presupposition.", grammar: "pragmatic inference, marked word order, and echo structures", vocabulary: ["irony", "allusion", "implication", "deadpan", "subvert", "presuppose"], situation: "explaining a satirical text to an international audience" },
-    { id: "multisource", title: "Reconstruct a multi-source account", outcome: "Reconcile partial sources while preserving uncertainty.", grammar: "complex attribution, tense control, and source framing", vocabulary: ["corroborate", "discrepancy", "account", "timeline", "provenance", "tentative"], situation: "reconstructing events from conflicting reports" },
-    { id: "diplomacy", title: "Draft a diplomatic intervention", outcome: "Signal disagreement while protecting relationships and options.", grammar: "mitigation, oblique reference, and rhetorical balance", vocabulary: ["reservation", "constructive", "mutual", "framework", "undertaking", "alignment"], situation: "responding in a sensitive international meeting" },
-    { id: "creative-voice", title: "Control voice and style creatively", outcome: "Shift register and rhythm while preserving exact meaning.", grammar: "stylistic fronting, ellipsis, and parallelism", vocabulary: ["cadence", "voice", "register", "compress", "evoke", "texture"], situation: "rewriting the same message for three genres" },
-    { id: "oral-defence", title: "Defend a complex position orally", outcome: "Respond spontaneously to sustained expert challenge.", grammar: "full-range reformulation, concession, and metadiscourse", vocabulary: ["objection", "distinction", "substantiate", "qualification", "framework", "implication"], situation: "defending a thesis claim before expert reviewers" },
+    {
+      id: "expert-debate",
+      title: "Chair an expert debate",
+      outcome: "Integrate divergent arguments and expose hidden assumptions.",
+      grammar: "advanced cohesion, inversion, and controlled ellipsis",
+      vocabulary: [
+        "premise",
+        "contention",
+        "reconcile",
+        "nuance",
+        "warrant",
+        "synthesis",
+      ],
+      situation: "chairing a high-level expert discussion",
+    },
+    {
+      id: "legal-meaning",
+      title: "Clarify precise institutional language",
+      outcome: "Explain interpretive consequences without oversimplification.",
+      grammar: "dense nominal groups, scope, and qualification",
+      vocabulary: [
+        "provision",
+        "scope",
+        "interpretation",
+        "exception",
+        "binding",
+        "ambiguity",
+      ],
+      situation: "clarifying a complex institutional document",
+    },
+    {
+      id: "crisis",
+      title: "Communicate during a crisis",
+      outcome:
+        "Balance precision, reassurance, uncertainty, and accountability.",
+      grammar: "evidentiality, controlled emphasis, and stance",
+      vocabulary: [
+        "verified",
+        "provisional",
+        "accountability",
+        "escalate",
+        "contain",
+        "disclosure",
+      ],
+      situation: "giving a time-critical public update",
+    },
+    {
+      id: "satire",
+      title: "Interpret irony and implied meaning",
+      outcome: "Explain layered intent, tone, and cultural presupposition.",
+      grammar: "pragmatic inference, marked word order, and echo structures",
+      vocabulary: [
+        "irony",
+        "allusion",
+        "implication",
+        "deadpan",
+        "subvert",
+        "presuppose",
+      ],
+      situation: "explaining a satirical text to an international audience",
+    },
+    {
+      id: "multisource",
+      title: "Reconstruct a multi-source account",
+      outcome: "Reconcile partial sources while preserving uncertainty.",
+      grammar: "complex attribution, tense control, and source framing",
+      vocabulary: [
+        "corroborate",
+        "discrepancy",
+        "account",
+        "timeline",
+        "provenance",
+        "tentative",
+      ],
+      situation: "reconstructing events from conflicting reports",
+    },
+    {
+      id: "diplomacy",
+      title: "Draft a diplomatic intervention",
+      outcome:
+        "Signal disagreement while protecting relationships and options.",
+      grammar: "mitigation, oblique reference, and rhetorical balance",
+      vocabulary: [
+        "reservation",
+        "constructive",
+        "mutual",
+        "framework",
+        "undertaking",
+        "alignment",
+      ],
+      situation: "responding in a sensitive international meeting",
+    },
+    {
+      id: "creative-voice",
+      title: "Control voice and style creatively",
+      outcome: "Shift register and rhythm while preserving exact meaning.",
+      grammar: "stylistic fronting, ellipsis, and parallelism",
+      vocabulary: [
+        "cadence",
+        "voice",
+        "register",
+        "compress",
+        "evoke",
+        "texture",
+      ],
+      situation: "rewriting the same message for three genres",
+    },
+    {
+      id: "oral-defence",
+      title: "Defend a complex position orally",
+      outcome: "Respond spontaneously to sustained expert challenge.",
+      grammar: "full-range reformulation, concession, and metadiscourse",
+      vocabulary: [
+        "objection",
+        "distinction",
+        "substantiate",
+        "qualification",
+        "framework",
+        "implication",
+      ],
+      situation: "defending a thesis claim before expert reviewers",
+    },
   ],
 };
 
-function buildSupplementalUnit(level: CefrLevel, topic: SupplementalTopic, number: number): IntegratedSkillsUnit {
+function buildSupplementalUnit(
+  level: CefrLevel,
+  topic: SupplementalTopic,
+  number: number,
+): IntegratedSkillsUnit {
   const words = topic.vocabulary;
+  const id = `${level.toLowerCase()}-${topic.id}`;
+  const passages = supplementalSkillTexts[id];
+  if (!passages) throw new Error(`Missing supplemental skill passages: ${id}`);
   return {
-    id: `${level.toLowerCase()}-${topic.id}`,
+    id,
     number,
     title: topic.title,
     outcome: topic.outcome,
     grammar: topic.grammar,
     vocabulary: words,
     pronunciation: `Use clear thought groups and make the key contrast audible while speaking in ${topic.situation}.`,
-    model: `In ${topic.situation}, I would first make the purpose clear, add the most useful detail, and then check that the other person has understood me.`,
-    listeningText: `You are listening to someone in ${topic.situation}. Notice the purpose, the key detail, the speaker's attitude, and the action that should happen next. Then explain the message in your own words.`,
-    readingText: `This short text concerns ${topic.situation}. It presents a main point, relevant details, and a practical consequence. Identify the evidence, infer the writer's purpose, and decide what response is appropriate.`,
+    model: passages.listening,
+    contentRevision: "content-20261113",
+    listeningText: passages.listening,
+    readingText: passages.reading,
     speakingPrompt: `Respond to ${topic.situation}. Use the target grammar, include at least three topic words, and finish with a clear next step or conclusion.`,
     writingPrompt: `Write a connected response for ${topic.situation}. Organise it clearly, use the target grammar accurately, and revise one sentence for precision.`,
   };
 }
 
-const completeLevels: readonly IntegratedSkillsLevel[] = levels.map((level) => ({
-  ...level,
-  units: [
-    ...level.units,
-    ...supplementalTopics[level.cefr].map((topic, index) =>
-      buildSupplementalUnit(level.cefr, topic, level.units.length + index + 1),
-    ),
-  ],
-}));
+const completeLevels: readonly IntegratedSkillsLevel[] = levels.map(
+  (level) => ({
+    ...level,
+    units: [
+      ...level.units,
+      ...supplementalTopics[level.cefr].map((topic, index) =>
+        buildSupplementalUnit(
+          level.cefr,
+          topic,
+          level.units.length + index + 1,
+        ),
+      ),
+    ].map((unit) => {
+      const levelMaterial = levelReceptive[unit.id];
+      if (levelMaterial)
+        return {
+          ...unit,
+          contentRevision: "content-20261113c",
+          readingText: levelMaterial.reading,
+          listeningText: levelMaterial.listening,
+          model: levelMaterial.listening,
+        };
+      const advanced = advancedReceptive[unit.id];
+      return advanced
+        ? {
+            ...unit,
+            contentRevision: "content-20261113b",
+            readingText: advanced.reading,
+            listeningText: advanced.listening,
+            model: advanced.listening,
+          }
+        : unit;
+    }),
+  }),
+);
 
 export function getIntegratedSkillsLevel(
   level: CefrLevel,
 ): IntegratedSkillsLevel {
-  return completeLevels.find((candidate) => candidate.cefr === level) ?? completeLevels[0]!;
+  return (
+    completeLevels.find((candidate) => candidate.cefr === level) ??
+    completeLevels[0]!
+  );
 }
 
 export const integratedSkillsLevels = completeLevels;

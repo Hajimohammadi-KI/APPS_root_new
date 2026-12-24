@@ -1,6 +1,7 @@
 param(
   [switch]$Launch,
   [switch]$DirectStartup,
+  [string]$InstallerDirectory,
   [ValidateSet('All','English','German')]
   [string]$ProductSelection = 'All'
 )
@@ -9,10 +10,22 @@ $ErrorActionPreference = 'Stop'
 $workspace = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $output = Join-Path $workspace ('artifacts\installed-language-update\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 $products = @(
-  @{ Name='English'; Prefix='ENGLISH_GRAMMAR'; Directory='English Grammar Automaticity Desktop'; Profile='English Grammar Automaticity'; Setup='EnglishGrammar-Setup'; Executable='English Grammar Automaticity.exe'; Version='27.3.41'; Source='Apps\English\English-Automaticity'; Port=3202 },
-  @{ Name='German'; Prefix='DEUTSCHFLOW'; Directory='DeutschFlow'; Profile='DeutschFlow'; Setup='DeutschFlow-Setup'; Executable='DeutschFlow.exe'; Version='20.8.45'; Source='Apps\Deutsch\Deutsch-Automaticity'; Port=3210 }
+  @{ Name='English'; Prefix='ENGLISH_GRAMMAR'; Directory='English Grammar Automaticity Desktop'; Profile='English Grammar Automaticity'; Setup='EnglishGrammar-Setup'; Executable='English Grammar Automaticity.exe'; Source='Apps\English\English-Automaticity'; Port=3202 },
+  @{ Name='German'; Prefix='DEUTSCHFLOW'; Directory='DeutschFlow'; Profile='DeutschFlow'; Setup='DeutschFlow-Setup'; Executable='DeutschFlow.exe'; Source='Apps\Deutsch\Deutsch-Automaticity'; Port=3210 }
 )
 $products = @($products | Where-Object { $ProductSelection -eq 'All' -or $_.Name -eq $ProductSelection })
+foreach ($product in $products) {
+  $configPath = Join-Path $workspace ($product.Source + '\distribution\windows-modern\setup.config.json')
+  $config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
+  if ($config.environmentPrefix -ne $product.Prefix -or $config.version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid release configuration for $($product.Name)" }
+  $product.Version = $config.version
+}
+function Get-LanguageSetupPath($ProductSpec, [string]$WorkspaceRoot, [string]$InstallerDirectory) {
+  if (-not [string]::IsNullOrWhiteSpace($InstallerDirectory)) {
+    return Join-Path ([IO.Path]::GetFullPath($InstallerDirectory)) ($ProductSpec.Name + '\' + $ProductSpec.Setup + '.exe')
+  }
+  return Join-Path $WorkspaceRoot ($ProductSpec.Source + '\apps\web\public\downloads\' + $ProductSpec.Setup + '-v' + $ProductSpec.Version + '.exe')
+}
 function Assert-VerifiedInstaller($ProductSpec, [string]$SetupPath, [string]$PayloadPath, [array]$Receipts) {
   $setupHash = (Get-FileHash -LiteralPath $SetupPath -Algorithm SHA256).Hash
   $payloadHash = (Get-FileHash -LiteralPath $PayloadPath -Algorithm SHA256).Hash
@@ -42,8 +55,8 @@ $cycleReports = @(Get-ChildItem -LiteralPath (Join-Path $workspace 'artifacts\in
   }
 })
 foreach ($product in $products) {
-  $candidateSetup = Join-Path $workspace ($product.Source + '\apps\web\public\downloads\' + $product.Setup + '-v' + $product.Version + '.exe')
-  Assert-VerifiedInstaller $product $candidateSetup ([IO.Path]::ChangeExtension($candidateSetup, '.payload.zip')) $cycleReports
+  $product.SetupPath = Get-LanguageSetupPath $product $workspace $InstallerDirectory
+  Assert-VerifiedInstaller $product $product.SetupPath ([IO.Path]::ChangeExtension($product.SetupPath, '.payload.zip')) $cycleReports
 }
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 function Get-TreeManifest([string]$Root) {
@@ -63,7 +76,7 @@ try {
     }
     $install = Join-Path $env:LOCALAPPDATA ('Programs\' + $product.Directory)
     $profile = Join-Path $env:APPDATA $product.Profile
-    $setup = Join-Path $workspace ($product.Source + '\apps\web\public\downloads\' + $product.Setup + '-v' + $product.Version + '.exe')
+    $setup = $product.SetupPath
     $payload = [IO.Path]::ChangeExtension($setup, '.payload.zip')
     foreach ($required in @($install,$profile,$setup,$payload)) { if (-not (Test-Path -LiteralPath $required)) { throw "Required path missing: $required" } }
     $prefix = [IO.Path]::GetFullPath($install).TrimEnd('\') + '\'

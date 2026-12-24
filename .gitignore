@@ -79,3 +79,4 @@ Apps/English/English-Automaticity/apps/web/public/local-transcription/wasm/ort-w
 # Generated from local-transcription-worker.ts during the English build.
 # Keeping the minified bundle out of Git avoids false secret matches in its vendored model code.
 Apps/English/English-Automaticity/apps/web/public/local-transcription/worker.js
+Apps/Deutsch/Deutsch-Automaticity/apps/web/public/local-transcription/worker.js

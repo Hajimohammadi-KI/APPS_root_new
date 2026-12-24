@@ -345,3 +345,352 @@ test("Vercel upload includes only the two roadmap source files from root docs an
     );
   }
 });
+
+test("each review priority is readable and escaped in the roadmap summary", () => {
+  const data = fixture();
+  data.summary = "Finding & context\n\nPriority <one>\n\nPriority two";
+  expect(renderRoadmap(data)).toContain(
+    "<p>Finding &amp; context</p><p>Priority &lt;one&gt;</p><p>Priority two</p>",
+  );
+});
+
+test("the English and German checklists use verified publication, never a local build or self assessment", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  for (const language of ["en", "de"]) {
+    const html = renderRoadmap(data, language);
+    expect(html).toContain('<html lang="' + language + '" dir="ltr">');
+    expect(html).toContain('id="checklist-en"');
+    expect(html).toContain('id="checklist-de"');
+    expect(html).toContain("Release checklist");
+    expect(html).toContain("Checkliste zur Veröffentlichung");
+    expect(html).toContain('lang="fa" dir="rtl"');
+    expect(html).toContain("Tagescoach");
+    expect(html).toContain("Daily coach");
+  }
+  const task = data.work.batches
+    .flatMap((b) => b.items)
+    .find((w) => w.id === "W29");
+  for (const status of ["todo", "doing", "tested", "published"]) {
+    task.status = status;
+    const match = renderRoadmap(data, "en").match(
+      /data-work="W29"[^>]*>\s*<input[^>]+>/,
+    );
+    expect(match).not.toBeNull();
+    expect(match[0].includes(" checked")).toBe(status === "published");
+  }
+  const md = renderRoadmapMarkdown(data);
+  expect(md).toContain("- [x] W29");
+  expect(md).toContain("- [ ] W26");
+  expect(md).toContain("- [ ] W32");
+});
+
+test("R86 book icon check follows the verified release", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  const item = data.items.find((i) => i.id === "R86");
+  for (const [status, state, tick] of [
+    ["doing", "local", false],
+    ["tested", "local", false],
+    ["published", "published", true],
+  ]) {
+    item.status = status;
+    data.changes[0].state = state;
+    const html = renderRoadmap(data);
+    expect(
+      html.includes(item.label.en) && html.includes(item.label.de),
+    ).toBeTrue();
+    const row = html.match(
+      /<input type="checkbox" aria-label="Match the app icon to the green book"[^>]+>/,
+    );
+    expect(row?.[0].includes(" checked")).toBe(tick);
+    expect(
+      renderRoadmapMarkdown(data).includes(
+        "- [" + (tick ? "x" : " ") + "] R86",
+      ),
+    ).toBeTrue();
+  }
+});
+
+test("the public release checklist describes the sentence and connector practice in both languages", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  const html = renderRoadmap(data);
+  for (const text of [
+    "10 sentence",
+    "10 Themen",
+    "Only then",
+    "obwohl",
+    "Konnektoren",
+    "connectors",
+  ])
+    expect(html.includes(text), text).toBeTrue();
+});
+
+test("W26 and W32 distinguish deployed tools from independent validation in both checklists", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  for (const item of data.work.batches
+    .flatMap((b) => b.items)
+    .filter((w) => ["W26", "W32"].includes(w.id))) {
+    item.status = "doing";
+    for (const [status, state, tick] of [
+      ["tested", "local", false],
+      ["published", "local", false],
+      ["published", "published", true],
+    ]) {
+      item.implementation = { release: data.release, status };
+      data.changes[0].state = state;
+      const html = renderRoadmap(data);
+      const tools = [
+        ...html.matchAll(
+          new RegExp(
+            'data-implementation="' + item.id + '"[^>]*>\\s*<input[^>]+>',
+            "gu",
+          ),
+        ),
+      ];
+      // A checked tool should land on the action, even on a small Studio screen.
+      const hash = item.id === "W26" ? "review-speech" : "review-writing";
+      for (const app of data.apps) {
+        expect(html.includes(app.url + "studio#" + hash)).toBe(tick);
+        if (item.id === "W32")
+          expect(html.includes(app.url + "studio#review-days")).toBe(tick);
+      }
+      expect(tools.length).toBe(2);
+      expect(tools.every((t) => t[0].includes(" checked") === tick)).toBe(true);
+      expect(renderRoadmapMarkdown(data)).toContain("- [ ] " + item.id);
+      expect(
+        html.includes("Persian-speaking") && html.includes("persischsprachig"),
+      ).toBe(true);
+    }
+  }
+});
+
+test("W04 eight coach criteria use their verified release, apart from the parent and research statuses", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  const checks = data.work.batches
+    .flatMap((b) => b.items)
+    .find((w) => w.id === "W04").coachChecks;
+  expect(checks).toHaveLength(8);
+  const change = data.changes.find((ch) => ch.ref === checks[0].release);
+  for (const [state, tick] of [
+    ["local", 0],
+    ["published", 7],
+  ]) {
+    change.state = state;
+    checks.forEach((v, i) => {
+      v.status = i === 7 ? "tested" : "published";
+    });
+    for (const language of ["en", "de"]) {
+      const html = renderRoadmap(data, language);
+      const rows = [
+        ...html.matchAll(/data-coach-check="[1-8]"[^>]*>\s*<input[^>]+>/gu),
+      ];
+      expect(rows.length).toBe(16);
+      expect(rows.filter((r) => r[0].includes(" checked"))).toHaveLength(
+        tick * 2,
+      );
+    }
+    const lines = renderRoadmapMarkdown(data)
+      .split("\n")
+      .filter((l) => l.includes("W04 · ") && l.includes(checks[0].en));
+    expect(lines.some((l) => l.startsWith("- [x]"))).toBe(tick > 0);
+  }
+});
+
+// Mark the personal tool only when its own release is live, apart from the still-open research goal.
+test("W32 links directly to the four personal coach checks only after verification", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  const item = data.work.batches
+    .flatMap((b) => b.items)
+    .find((w) => w.id === "W32");
+  item.personalCoach = { release: data.release, status: "published" };
+  for (const state of ["local", "published"]) {
+    data.changes[0].state = state;
+    const html = renderRoadmap(data);
+    const matches = [
+      ...html.matchAll(/data-personal-tool="W32"[^>]*>\s*<input[^>]+>/gu),
+    ];
+    expect(matches.length).toBe(2);
+    expect(
+      matches.every(
+        (m) => m[0].includes(" checked") === (state === "published"),
+      ),
+    ).toBeTrue();
+    for (const app of data.apps)
+      expect(html.includes(app.url + "coach#personal-check")).toBe(
+        state === "published",
+      );
+  }
+});
+
+// The public view must never inherit staff notes, paths or unchecked claims.
+test("a learner can follow the same review on either site without staff access", async () => {
+  const root = await makeRoot();
+  const data = fixture();
+  data.items[0].review = {
+    order: 1,
+    anchor: "install",
+    label: "نصب",
+    score: 3,
+    issue: "دسترسی",
+    gaps: ["بررسی روی دستگاه واقعی"],
+    related: [],
+  };
+  data.changes = [
+    {
+      date: data.updated,
+      ref: data.release,
+      title: "SECRET TITLE",
+      detail: "STAFF ONLY",
+      state: "local",
+      proofs: [
+        {
+          area: "R87",
+          fix: "<i>راهنما</i>",
+          proof: "بررسی لینک",
+          verified: { en: data.updated, de: data.updated },
+        },
+      ],
+    },
+  ];
+  data.handoff = { prompt: "PRIVATE HANDOFF" };
+  await saveSource(root, data);
+  const pages = outputs
+    .slice(1, 3)
+    .map((p) => p.replace("/roadmap.html", "/improvements.html"));
+  const rendered = await synchronizeRoadmap({ root });
+  for (const p of pages) {
+    expect(rendered).toContain(p);
+    const html = await readFile(resolve(root, p), "utf8");
+    expect(html).toContain('id="install"');
+    expect(html).toContain("&lt;i&gt;راهنما&lt;/i&gt;");
+    expect(html).not.toMatch(
+      /PRIVATE HANDOFF|STAFF ONLY|SECRET TITLE|<script|<i>|data-score=|Stale files|Check\s*<\//,
+    );
+    expect(html).not.toContain('data-done="true"');
+  }
+  // The last verified fix may leave a criterion with no remaining gaps.
+  data.items[0].review.gaps = [];
+  data.changes[0].state = "published";
+  await saveSource(root, data);
+  await synchronizeRoadmap({ root });
+  const p = resolve(root, pages[0]);
+  expect(await readFile(p, "utf8")).toContain('data-done="true"');
+  expect(renderRoadmap(data)).toContain('data-score="3"');
+  expect(renderRoadmapMarkdown(data)).toContain("- [x] <i>راهنما</i>");
+  expect(await readFile(p, "utf8")).not.toContain('class="pending"');
+  const badOrder = structuredClone(data);
+  badOrder.items[0].review.order = "<i>not a number</i>";
+  expect(() => renderRoadmap(badOrder)).toThrow("Invalid review mapping");
+  delete data.changes[0].proofs[0].verified.de;
+  await saveSource(root, data);
+  await synchronizeRoadmap({ root });
+  expect(await readFile(p, "utf8")).not.toContain('data-done="true"');
+  await writeFile(p, "stale");
+  await expect(
+    synchronizeRoadmap({ root, app: "en", check: true }),
+  ).rejects.toThrow("improvements.html");
+  await synchronizeRoadmap({ root, app: "de", check: true });
+});
+
+test("ten review areas keep their original ratings private and separate open work from released fixes", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  const areas = [
+    ...data.items,
+    ...data.work.batches.flatMap((b) => b.items),
+  ].filter((x) => x.review);
+  expect(areas).toHaveLength(10);
+  expect(areas.map((x) => x.review.score).sort((a, b) => a - b)).toEqual([
+    3, 4, 5.5, 6, 6.5, 7, 7, 7.5, 8, 8.5,
+  ]);
+  expect(new Set(areas.map((x) => x.review.anchor)).size).toBe(10);
+  for (const a of areas) {
+    expect(a.review.gaps.every((gap) => gap.trim().length > 0)).toBe(true);
+    expect(
+      data.changes.some((c) => c.proofs?.some((p) => p.area === a.id)),
+    ).toBe(true);
+  }
+  const rows = renderRoadmap(data);
+  expect(rows).toContain('id="quality"');
+  expect(rows).toContain("improvements.html");
+  expect(rows).toContain("W26");
+  expect(rows).toContain("W32");
+});
+
+// Every existing reference remains discoverable; internal titles stay private.
+test("a public release shows only approved reference names, with the original scope and status", async () => {
+  const root = await makeRoot();
+  const data = fixture();
+  data.items[0].review = {
+    order: 1,
+    anchor: "install",
+    label: "نصب",
+    score: 3,
+    issue: "آغاز",
+    gaps: [],
+    related: [],
+  };
+  data.items[0].publicLabel = "نمونهٔ قابل نمایش";
+  data.items[0].title = "internal-only note";
+  data.work = {
+    batches: [
+      {
+        title: "Archive",
+        items: [
+          {
+            id: "W03",
+            status: "published",
+            app: "en",
+            publicLabel: "دامنهٔ انگلیسی",
+            title: "hidden note",
+            detail: "STAFF",
+            label: { en: "label", de: "label" },
+          },
+        ],
+      },
+    ],
+  };
+  await saveSource(root, data);
+  await synchronizeRoadmap({ root });
+  const html = await readFile(
+    resolve(root, outputs[1].replace("/roadmap.html", "/improvements.html")),
+    "utf8",
+  );
+  expect(html).toContain('data-ref="R87" data-status="tested"');
+  expect(html).toContain('data-ref="W03" data-status="published"');
+  expect(html).toContain("دامنهٔ انگلیسی");
+  expect(html).not.toMatch(/internal-only note|hidden note|STAFF/);
+});

@@ -9,8 +9,12 @@ import {
   useState,
 } from "react";
 
-export type InstallPlatform =
-  "windows" | "android" | "iphone" | "ipad" | "other";
+import {
+  devicePlatform,
+  launchedAsApp,
+  type InstallPlatform,
+} from "@/components/device-platform";
+export type { InstallPlatform } from "@/components/device-platform";
 
 export type InstallPromptResult = "accepted" | "dismissed" | "unavailable";
 
@@ -22,10 +26,6 @@ interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
 }
 
-interface StandaloneNavigator extends Navigator {
-  readonly standalone?: boolean;
-}
-
 interface PwaContextValue {
   readonly platform: InstallPlatform;
   readonly installed: boolean;
@@ -35,35 +35,6 @@ interface PwaContextValue {
 }
 
 const PwaContext = createContext<PwaContextValue | undefined>(undefined);
-
-function detectPlatform(): InstallPlatform {
-  const userAgent = navigator.userAgent;
-  const iPadDesktopMode =
-    navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
-
-  if (/iPad/i.test(userAgent) || iPadDesktopMode) {
-    return "ipad";
-  }
-  if (/iPhone|iPod/i.test(userAgent)) {
-    return "iphone";
-  }
-  if (/Android/i.test(userAgent)) {
-    return "android";
-  }
-  if (/Windows/i.test(userAgent)) {
-    return "windows";
-  }
-  return "other";
-}
-
-function isStandalone(): boolean {
-  const standaloneNavigator = navigator as StandaloneNavigator;
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    standaloneNavigator.standalone === true ||
-    navigator.userAgent.includes("DeutschFlowDesktop/")
-  );
-}
 
 export function PwaProvider({
   children,
@@ -78,7 +49,7 @@ export function PwaProvider({
     const displayMode = window.matchMedia("(display-mode: standalone)");
 
     function updateInstalledState() {
-      setInstalled(isStandalone());
+      setInstalled(launchedAsApp());
     }
 
     function captureInstallPrompt(event: Event) {
@@ -92,7 +63,7 @@ export function PwaProvider({
     }
 
     const initialStateTimer = window.setTimeout(() => {
-      setPlatform(detectPlatform());
+      setPlatform(devicePlatform(navigator));
       updateInstalledState();
     }, 0);
     displayMode.addEventListener("change", updateInstalledState);

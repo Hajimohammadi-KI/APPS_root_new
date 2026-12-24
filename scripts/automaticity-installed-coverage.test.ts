@@ -1,8 +1,19 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { SCOPE_INPUTS, SCOPE_OUTPUT } from "./lib/grammar-scope-files";
+import {
+  PACK_PATHS,
+  SCOPE_INPUTS,
+  SCOPE_OUTPUT,
+} from "./lib/grammar-scope-files";
 import {
   auditInstalledCoverage,
   missingGrammarScopeFiles,
@@ -36,26 +47,57 @@ test("installed-only verifies real active coverage without inventing human appro
   expect(result.exitCode).toBe(0);
   const report = JSON.parse(result.stdout);
   expect(report.structuralCoverage).toBe("verified");
-  expect(report.expandedGrammarScope).toBe("unavailable");
-  expect(report.missingGrammarScopeFiles).toEqual([
-    ...SCOPE_INPUTS,
-    SCOPE_OUTPUT,
-  ]);
+  expect(report.missingGrammarScopeFiles).toEqual([]);
+  expect(report.expandedGrammarScope.requiredCells).toBe(coverage.cells.length);
   expect(report.cells).toBe(coverage.cells.length);
   expect(report.reviewedCells).toBe(0);
   expect(report.evaluatorApprovedCells).toBe(0);
   expect(report.fullCurriculumRelease).toBe("not_qualified");
 });
-test("full mode reports all missing prerequisites and cannot qualify release", () => {
-  for (const args of [[], ["--release"], ["--installed-only", "--release"]]) {
+test("expanded scope matches all active tasks but cannot substitute for real approvals", async () => {
+  const full = run();
+  expect(full.exitCode).toBe(0);
+  const report = JSON.parse(full.stdout);
+  expect(report.coverageScope).toBe("expanded_grammar_scope");
+  expect(report.missingGrammarScopeFiles).toEqual([]);
+  expect(report.expandedGrammarScope.requiredCells).toBe(coverage.cells.length);
+  expect(report.expandedGrammarScope.missingTaskCells).toBe(0);
+  expect(report.expandedGrammarScope.qualifiedReleaseCells).toBe(0);
+  expect(report.totalUnqualifiedRequiredCells).toBe(coverage.cells.length);
+  for (const args of [["--release"], ["--installed-only", "--release"]]) {
     const result = run(...args);
     expect(result.exitCode).toBe(2);
-    const report = JSON.parse(result.stdout);
+    expect(JSON.parse(result.stdout).fullCurriculumRelease).toBe(
+      "not_qualified",
+    );
+  }
+});
+test("no scope is invented for partial checkouts", async () => {
+  const fixture = join(temp, "partial");
+  for (const file of [
+    ...PACK_PATHS,
+    "docs/automaticity-coverage.json",
+    "docs/automaticity-release-reviews.json",
+  ]) {
+    await mkdir(dirname(join(fixture, file)), { recursive: true });
+    await copyFile(join(root, file), join(fixture, file));
+  }
+  for (const options of [
+    { installedOnly: true },
+    {},
+    { release: true },
+    { installedOnly: true, release: true },
+  ]) {
+    const { exitCode, report } = await auditInstalledCoverage(fixture, options);
+    expect(exitCode).toBe(options.installedOnly && !options.release ? 0 : 2);
     expect(report.missingGrammarScopeFiles).toEqual([
       ...SCOPE_INPUTS,
       SCOPE_OUTPUT,
     ]);
+    expect(report.expandedGrammarScope).toBe("unavailable");
     expect(report.fullCurriculumRelease).toBe("not_qualified");
+    expect(report.missingExpandedScopeCells).toBeNull();
+    expect(report.totalUnqualifiedRequiredCells).toBeNull();
   }
 });
 test.each(["version", "tasks", "orphan", "duplicate", "review"])(
@@ -114,8 +156,10 @@ test("partial or complete corrupt scope sources are errors even in installed-onl
 test("direct installed audit reports its limited scope and never enables full release", async () => {
   const result = await auditInstalledCoverage(root, { installedOnly: true });
   expect(result.report.coverageScope).toBe("installed_active_tasks");
-  expect(result.report.missingExpandedScopeCells).toBeNull();
-  expect(result.report.totalUnqualifiedRequiredCells).toBeNull();
+  expect(result.report.missingExpandedScopeCells).toBe(0);
+  expect(result.report.totalUnqualifiedRequiredCells).toBe(
+    coverage.cells.length,
+  );
   expect(result.report.fullCurriculumRelease).toBe("not_qualified");
   expect(result.report.reviewedCells).toBe(0);
   expect(result.report.evaluatorApprovedCells).toBe(0);

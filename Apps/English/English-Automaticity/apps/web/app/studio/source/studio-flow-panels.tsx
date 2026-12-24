@@ -12,12 +12,14 @@ export function ListenPanel({
   task,
   onPlay,
   onReady,
+  audioDisabled = false,
 }: Readonly<{
   language: StudioLanguage;
   stepLabel: string;
   task: string;
   onPlay: () => void;
   onReady: () => void;
+  audioDisabled?: boolean;
 }>) {
   return (
     <section className="flow-panel listen-panel">
@@ -32,7 +34,9 @@ export function ListenPanel({
       </div>
       <blockquote>{task}</blockquote>
       <div className="flow-actions">
-        <button onClick={onPlay}>▶ Play</button>
+        <button disabled={audioDisabled} onClick={onPlay}>
+          ▶ Play
+        </button>
         <button className="primary" onClick={onReady}>
           {language === "de" ? "Ich bin bereit →" : "I’m ready →"}
         </button>

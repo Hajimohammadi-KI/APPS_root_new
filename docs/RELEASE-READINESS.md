@@ -14,18 +14,33 @@ Pick a release id `YYYY.MM.DD.N` and set it in each app's
 notes, and history for this deployment before generating or building. Keep
 new changes at `tested` until the canonical release marker is confirmed;
 previously verified changes can retain `published`. Then regenerate all
-three roadmap pages and the Markdown copy:
+five HTML views and the Markdown copy.
 
 ```powershell
 bun scripts/language-apps-roadmap.mjs
 bun scripts/language-apps-roadmap.mjs --check
 ```
 
-`--check` compares all four outputs byte for byte with the JSON and never
+`--check` compares all six outputs byte for byte with the JSON and never
 writes files. It fails with the stale or missing paths and the regeneration
 command. Each app's build runs `--check --app=en` or `--check --app=de`, which
-checks only that app's public roadmap page. App selection is available only
+checks that app's restricted archive and public improvements page. App selection is available only
 for checks; generation always updates every output.
+
+### Keep the review and checklist in sync
+
+Use the existing W or R id. Keep the original estimate in its private
+`review.score` field. The two learner views show only the approved
+labels, problems, changes, proof and remaining work. Keep names, test accounts,
+paths and operational notes out of those fields. Update the existing
+`review.gaps` when a fix ships. Attach the public wording to the release's
+`proofs` array with the owning `area` id, `fix` and `proof`. Keep related
+open issues visible. Each reference keeps its original app scope.
+
+After testing both canonical deployments, add the actual ISO verification
+dates under `verified.en` and `verified.de` and mark the release published.
+The public check mark depends on both confirmations. The developer archive
+at `/roadmap.html` must stay protected even when the learner view is cached.
 
 ## 2. Verify locally
 
@@ -81,9 +96,14 @@ alias alone does not establish publication.
 Only after confirming the release marker set the roadmap item to `published`
 and record the confirmation in its history. Finalize these notes together,
 regenerate and check all outputs, and redeploy both projects to publish the
-updated roadmap. Verify both markers and hosted roadmap pages again. Do not
-append another history line after this final regeneration unless it will be
-included in another deployment; that causes the hosted copy to lag again.
+updated roadmap. Verify both markers and hosted roadmap pages again.
+Check anonymous access to both `/improvements.html` pages against the local
+output with the following command.
+
+    node scripts/verify-improvements.mjs https://english-grammar-automaticity-pwa.vercel.app https://deutschflow-grammar.vercel.app
+
+Only append another history line if it will be included in another deployment.
+This keeps the hosted copy current.
 
 If deployment access is unavailable, finish the local work, keep the item at
 `tested`, and record the exact outstanding publication and verification steps.
@@ -169,10 +189,10 @@ release rights):
 
 ## 8. Private personal-study preparation
 
-This writing-only preparation does not score responses, collect observations
-or replace `evaluate-learning-study.ts`. The existing v1 evaluator is unchanged;
-do not pass a frozen personal plan to it as a v1 study. Real reviews and actual
-follow-up still need to be collected and evaluated explicitly.
+The personal workflow records independent human judgments on writing. Keep
+these plans separate from the v1 evaluator in `evaluate-learning-study.ts`.
+The 12 public examples at `/studio#review-writing` test the quality of advice.
+Using them as unseen writing prompts would compromise the follow-up.
 
 Start with `bun scripts/prepare-personal-study.ts --empty`. The owner prepares
 a draft matching `PersonalStudyDraft` in `scripts/lib/personal-study-setup.ts`
@@ -197,6 +217,33 @@ timeline context and only writes the due form privately. Withdrawal persists
 across revisions and is reflected in `--status`. Neither the status export nor
 the public readiness page exposes future questions or participant identity.
 
+After delivery and before the learner writes, issue one blank for that phase.
+Use an active, freshly verified context for each command. Supply the actual
+plan path returned by the freeze step. Run these steps separately for each
+language, in order, at the real pre, post, day 7 and day 30 sessions.
+
+```powershell
+$plan = 'artifacts/learning-study/personal-plans/STUDY-UUID.v1.json'
+$private = 'artifacts/learning-study/private'
+$context = @('--catalog', "$private/catalog.json", '--context', "$private/current-context.json")
+bun scripts/prepare-personal-study.ts --template $plan --phase pre @context
+# Collect independent returns before recording. Keep the original blank unchanged.
+bun scripts/prepare-personal-study.ts --record $plan --first "$private/teacher.json" --second "$private/reviewer.json" @context
+bun scripts/prepare-personal-study.ts --report $plan @context
+```
+
+Give each reviewer a separate copy of the blank and the same privately
+held writing labelled with each assigned `responseCode`. Both fill in their
+own `reviewerId`, `role`, `reviewedAt` and `independent` declaration. Mark
+each row `correct`, `error`, `assisted`, `uncertain` or `missing`. Keep learner
+text and names out of the returns. The registered teacher fills the session
+fields, including actual times with a UTC offset, current consent, unseen
+tasks and intervening activities. Training is null at baseline. Use the same
+actual training interval in all subsequent phases. The second reviewer sets
+`session` to null. Only agreements on unassisted responses count for accuracy.
+
+Use `/studio#review-days` to calculate the earliest follow-ups from the
+actual training end. Check the frozen window as well before issuing any task.
 Record both time since training and intervening practice/testing. A day-30
 follow-up after a day-7 test is not 30 days without retrieval. Local timestamps
 need teacher attestation; one learner's change does not establish causal or
@@ -243,6 +290,22 @@ offline cached execution, asset corruption and zero audio network requests.
 Neither software tests nor public-corpus examples prove this learner's halo will
 be detected reliably; the user's actual recording and teacher review remain
 necessary. Keep upstream provenance and all license notices with the assets.
+
+For both languages open `/studio#review-speech`. Assign one pseudonymous
+speaker code and one fixed group before collection. Obtain consent for
+recording, research and separate private reviews. Each reviewer listens to
+the same offline HTML and returns one JSON. Preserve all three files. The
+organizer can save an index and resume by reselecting the original files.
+If consent changes, exclude the withdrawn codes before reopening, omit
+their files, save the replacement index and handle old copies separately.
+
+Run `bun scripts/language-review.ts calibrate <private-config.json>` in
+the repository with local filenames relative to the config. Supply
+`language`, `model`, `modelSha256`, `sourceUrl` and `intake` (the saved
+index filename). The optional `scores` array binds each `sampleId` to
+the same `modelSha256` and its actual `score` or null. Omit unmeasured
+scores. Keep each language and its files in a private folder. The index
+alone cannot qualify an acoustic model or enable warnings.
 
 ## 10. Private teacher and developer workspace
 

@@ -1,0 +1,121 @@
+.ac-ref {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  max-width: 100%;
+  min-width: 0;
+  line-height: 1.6;
+  text-align: left;
+  color: #173641;
+}
+.ac-ref [lang="fa"] {
+  text-align: right;
+  line-height: 1.9;
+  display: block;
+}
+.ac-ref .ac-ref-scroll {
+  overflow-x: auto;
+  border-radius: 10px;
+  min-width: 0;
+  scrollbar-gutter: auto;
+}
+.ac-ref .ac-ref-scroll:focus-visible {
+  outline: 3px solid #00685b;
+  outline-offset: 2px;
+}
+.ac-ref table {
+  width: 100%;
+  border-collapse: collapse;
+  color: inherit;
+  background-color: #fff;
+  font-size: 0.94rem;
+  line-height: 1.4;
+  text-align: left;
+}
+.ac-ref table[data-reference-table] {
+  white-space: nowrap;
+}
+.ac-ref caption {
+  padding: 8px;
+  text-align: left;
+  font-size: 1rem;
+  font-weight: 700;
+  background-color: #eef6f4;
+  white-space: normal;
+}
+.ac-ref :is(th, td) {
+  text-align: left;
+  border: 1px solid #c9dcd7;
+  padding: 6px 8px;
+  vertical-align: middle;
+}
+.ac-ref th {
+  background-color: #f6f9f8;
+}
+.ac-ref small {
+  display: block;
+  color: #405764;
+  font-weight: 500;
+  font-size: 0.875rem;
+  margin-block-start: 4px;
+}
+.ac-ref .ac-ref-form,
+.ac-ref .ac-ref-suffix {
+  display: block;
+}
+.ac-ref [data-gender] {
+  font-weight: 700;
+}
+.ac-ref [data-gender="m"] {
+  color: #1654ab;
+}
+.ac-ref [data-gender="f"] {
+  color: #b12335;
+}
+.ac-ref [data-gender="n"] {
+  color: #006436;
+}
+.ac-ref [data-gender="p"] {
+  color: #835c00;
+}
+.ac-ref [data-ending] {
+  color: #7536aa;
+  font-weight: 700;
+}
+.ac-ref [data-case] {
+  display: inline-block;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: #163440;
+}
+.ac-ref [data-case="nom"] {
+  background-color: #86e5db;
+}
+.ac-ref [data-case="akk"] {
+  background-color: #c5edb8;
+}
+.ac-ref [data-case="dat"] {
+  background-color: #bcdefa;
+}
+.ac-ref [data-case="gen"] {
+  background-color: #ffdbaf;
+}
+.ac-ref ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+}
+.ac-ref li {
+  padding: 10px;
+  border: 1px solid #d5e0dc;
+  border-radius: 10px;
+  background: #fff;
+}
+@media (max-width: 500px) {
+  .ac-ref :is(th, td) {
+    padding: 4px 6px;
+  }
+}

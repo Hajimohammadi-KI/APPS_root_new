@@ -5,8 +5,30 @@ import {
   recordingDownloadName,
   matchesLocalRecordingDuration,
   preparePronunciationAudio,
+  selectMirroredStereoChannel,
   wordReplayRange,
 } from "./pronunciation-audio";
+
+test("mirrored stereo keeps one channel while silent or different channels are rejected", () => {
+  const first = new Float32Array([0.25, -0.18, 0.4, -0.22]);
+  const nearCopy = Float32Array.from(first, (value) => value * 0.999);
+  expect(selectMirroredStereoChannel(first, nearCopy)).toEqual(first);
+  expect(() =>
+    selectMirroredStereoChannel(first, new Float32Array(first.length)),
+  ).toThrow(/mono|channel/i);
+  expect(() =>
+    selectMirroredStereoChannel(
+      first,
+      Float32Array.from(first, (value) => -value),
+    ),
+  ).toThrow(/mono|channel/i);
+  expect(() =>
+    selectMirroredStereoChannel(first, new Float32Array([NaN, 0, 0, 0])),
+  ).toThrow();
+  expect(() =>
+    selectMirroredStereoChannel(first, new Float32Array(3)),
+  ).toThrow();
+});
 
 test("encodes actual samples as mono 16 kHz PCM16 WAV without inventing text", () => {
   const samples = new Float32Array([0, 0.5, -0.5, 1, -1]);
@@ -152,7 +174,9 @@ test("browser decoder and renderer process the real blob and always close audio 
   let closed = 0,
     started = 0,
     connections = 0,
+    monoCopies = 0,
     fail = false,
+    mirrored = false,
     channels = 1;
   const samples = new Float32Array(16000).fill(0.1);
   let sourceBytes = 0;
@@ -160,7 +184,25 @@ test("browser decoder and renderer process the real blob and always close audio 
     async decodeAudioData(bytes: ArrayBuffer) {
       sourceBytes = bytes.byteLength;
       if (fail) throw new Error("bad encoding");
-      return { numberOfChannels: channels, sampleRate: 48000, length: 48000 };
+      return {
+        numberOfChannels: channels,
+        sampleRate: 48000,
+        length: 48000,
+        getChannelData: (index: number) =>
+          new Float32Array(48000).fill(index ? (mirrored ? 0.0999 : 0) : 0.1),
+      };
+    }
+    createBuffer(count: number, length: number, rate: number) {
+      expect([count, length, rate]).toEqual([1, 48000, 48000]);
+      return {
+        getChannelData: (index: number) => ({
+          set: (channel: Float32Array) => {
+            expect(index).toBe(0);
+            expect(channel[0]).toBeCloseTo(0.1);
+            monoCopies++;
+          },
+        }),
+      };
     }
     async close() {
       closed++;
@@ -207,11 +249,18 @@ test("browser decoder and renderer process the real blob and always close audio 
       preparePronunciationAudio(new Blob(["stereo"])),
     ).rejects.toThrow(/mono/);
     expect(closed).toBe(2);
+    mirrored = true;
+    const stereoResult = await preparePronunciationAudio(
+      new Blob(["mirrored stereo"]),
+    );
+    expect(stereoResult.type).toBe("audio/wav");
+    expect(monoCopies).toBe(1);
+    expect(closed).toBe(3);
     fail = true;
     await expect(
       preparePronunciationAudio(new Blob(["invalid"])),
     ).rejects.toThrow(/decode/);
-    expect(closed).toBe(3);
+    expect(closed).toBe(4);
   } finally {
     if (oldContext)
       Object.defineProperty(globalThis, "AudioContext", oldContext);

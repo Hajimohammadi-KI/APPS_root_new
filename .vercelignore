@@ -16,6 +16,7 @@ research/
 /scripts/*
 !/scripts/language-apps-roadmap.mjs
 !/scripts/build-local-transcription.mjs
+!/scripts/build-german-transcription.mjs
 shared/
 tmp/
 Apps/Apps-For-Integeration/

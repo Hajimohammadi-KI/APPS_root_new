@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { SCOPE_INPUTS, SCOPE_OUTPUT } from "./lib/grammar-scope-files";
 
 for (const [language, app] of [
   ["en", "English/English-Automaticity"],
@@ -12,9 +13,11 @@ for (const [language, app] of [
     expect(data.reviewReadiness?.contentReviewedTasks).toBe(0);
     expect(data.reviewReadiness?.evaluatorApprovedTasks).toBe(0);
     expect(data.reviewReadiness?.selectedCycleReviewLinks).toHaveLength(6);
-    expect(data.reviewReadiness?.missingExpandedScopeFiles).toContain(
-      "docs/grammar-scope/references.json",
-    );
+    // The full reference inventory is now present. Verify it directly so that
+    // a stale readiness report can neither invent nor hide a missing file.
+    for (const file of [...SCOPE_INPUTS, SCOPE_OUTPUT])
+      expect(await Bun.file(file).exists(), file).toBeTrue();
+    expect(data.reviewReadiness?.missingExpandedScopeFiles).toEqual([]);
     for (const link of data.reviewReadiness.selectedCycleReviewLinks) {
       expect(link.url).toBe(
         `/learning-core/content-review.html?unit=${link.unitId}&focus=cycle`,

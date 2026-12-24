@@ -18,6 +18,8 @@ import {
   INTEGRATED_SKILLS,
   buildAutomaticitySteps,
   getIntegratedSkillsLevel,
+  integratedSkillsLevels,
+  getIntegratedDetailChecks,
   type CefrLevel,
   type IntegratedSkill,
   type IntegratedSkillsUnit,
@@ -40,6 +42,12 @@ import { useAppStore } from "@/features/store/app-store";
 import { requiredFirst, todayKey } from "@/lib/utils";
 import { LessonNavigator } from "./integrated-skills/lesson-navigator";
 import { skillMeta } from "./integrated-skills/display-meta";
+import { defaultIntegratedSupport } from "./integrated-support";
+import { IntegratedDetailCheckCard } from "./integrated-detail-check";
+import { previousIntegratedResponses } from "./integrated-history";
+import { ReceptiveReviewSummary } from "@/features/components/receptive-review-summary";
+import { ContextVocabulary } from "./context-vocabulary";
+import { HumanSpeechPractice } from "./human-speech-practice";
 
 type SpeechRecognitionResultLike = {
   isFinal: boolean;
@@ -65,6 +73,16 @@ type SpeechRecognitionLike = {
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 
 const REVIEW_DELAY_MS = 86_400_000;
+const selfReview: Record<IntegratedSkill, string> = {
+  listening:
+    "Replay the recording or open the script. Does your answer include the main point and a detail you heard?",
+  reading:
+    "Find the words in the passage that support your answer. Did you include the requested details?",
+  speaking:
+    "Listen to your recording and compare it with the task. Did you answer every part clearly?",
+  writing:
+    "Read your response against the task. Did you include the requested information and make your meaning clear?",
+};
 
 function wordCount(value: string) {
   return value.trim().split(/\s+/).filter(Boolean).length;
@@ -109,6 +127,29 @@ export function IntegratedSkillsScreen({
   navigate: (screen: string, params?: Record<string, string | null>) => void;
 }) {
   const { state, hydrated, mutate } = useAppStore();
+  const reviewLinkApplied = React.useRef(false);
+  React.useEffect(() => {
+    if (!hydrated || reviewLinkApplied.current) return;
+    reviewLinkApplied.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const unitId = params.get("unit");
+    const requestedSkill = params.get("skill");
+    const target = integratedSkillsLevels.find((level) =>
+      level.units.some((unit) => unit.id === unitId),
+    );
+    if (
+      !target ||
+      !unitId ||
+      (requestedSkill !== "reading" && requestedSkill !== "listening")
+    )
+      return;
+    mutate((draft) => {
+      draft.integratedSkills.activeLevel = target.cefr;
+      draft.integratedSkills.activeUnitId = unitId;
+      draft.integratedSkills.activeSkill = requestedSkill;
+      draft.integratedSkills.activeStep = 0;
+    });
+  }, [hydrated, mutate]);
   const progressState = state.integratedSkills;
   const level = getIntegratedSkillsLevel(progressState.activeLevel);
   const unit =
@@ -124,7 +165,7 @@ export function IntegratedSkillsScreen({
   const [message, setMessage] = React.useState(
     "Choose one level, one unit, and one skill. The app will show only the next action.",
   );
-  const [supportVisible, setSupportVisible] = React.useState(true);
+  const [supportVisible, setSupportVisible] = React.useState(false);
   const [missionMode, setMissionMode] = React.useState<"standard" | "rescue">(
     "standard",
   );
@@ -139,6 +180,8 @@ export function IntegratedSkillsScreen({
   ]);
   const [unitQuery, setUnitQuery] = React.useState("");
   const [dictating, setDictating] = React.useState(false);
+  const [browserSpeechAllowed, setBrowserSpeechAllowed] = React.useState(false);
+  const browserSpeechAllowedRef = React.useRef(false);
   const recognitionRef = React.useRef<SpeechRecognitionLike | null>(null);
   const unitPickerRef = React.useRef<HTMLDetailsElement | null>(null);
   const currentUnitIdRef = React.useRef(unit.id);
@@ -147,8 +190,12 @@ export function IntegratedSkillsScreen({
   React.useEffect(() => {
     if (!hydrated) return;
     setDraftResponse(progressState.responses[step.id] ?? "");
-    setSupportVisible(step.supportAvailable);
   }, [hydrated, progressState.responses, step.id, step.supportAvailable]);
+
+  React.useEffect(() => {
+    if (!hydrated) return;
+    setSupportVisible(defaultIntegratedSupport(skill, step.supportAvailable));
+  }, [hydrated, skill, step.id, step.supportAvailable]);
 
   React.useEffect(() => {
     if (unit.id === progressState.activeUnitId) return;
@@ -168,8 +215,10 @@ export function IntegratedSkillsScreen({
 
   React.useEffect(
     () => () => {
+      const recognition = recognitionRef.current;
+      recognitionRef.current = null;
       try {
-        recognitionRef.current?.stop();
+        recognition?.stop();
       } catch {
         // The browser already stopped recognition.
       }
@@ -178,6 +227,17 @@ export function IntegratedSkillsScreen({
   );
 
   const material = lessonMaterial(unit, skill);
+  const detailChecks =
+    step.stage === "understand" &&
+    (skill === "listening" || skill === "reading")
+      ? getIntegratedDetailChecks(unit.id, skill)
+      : [];
+  const previousResponses = previousIntegratedResponses(
+    unit,
+    skill,
+    steps,
+    progressState.responses,
+  );
   const completedInPath = steps.filter(
     (candidate) => progressState.completedAt[candidate.id],
   ).length;
@@ -302,7 +362,7 @@ export function IntegratedSkillsScreen({
     }
     if (responseWords < step.minWords) {
       setMessage(
-        `Add a little more evidence: ${responseWords}/${step.minWords} words. Dictation is available if typing is difficult.`,
+        `Add a little more to your response: ${responseWords}/${step.minWords} words.`,
       );
       return;
     }
@@ -325,12 +385,12 @@ export function IntegratedSkillsScreen({
     });
     setMessage(
       step.stage === "transfer"
-        ? "Transfer evidence saved. Tomorrow’s delayed recall has been scheduled."
+        ? "Response saved without a correctness check. Tomorrow’s delayed recall has been scheduled."
         : step.stage === "review"
-          ? "Delayed recall saved. This skill now has retention evidence."
+          ? "Delayed recall response saved without a correctness check; retention has not been measured."
           : missionMode === "rescue"
-            ? "Rescue mission complete. One real step is enough for today."
-            : "Evidence saved. Continue when you feel ready.",
+            ? "Response saved without a correctness check. One practice step is enough for today."
+            : "Response saved without a correctness check. Continue when you feel ready.",
     );
   }
 
@@ -344,7 +404,7 @@ export function IntegratedSkillsScreen({
     }
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "en-US";
+    utterance.lang = state.settings.englishVariant;
     utterance.rate = options.rate ?? state.settings.ttsRate;
     utterance.onstart = () =>
       setMessage(
@@ -368,6 +428,7 @@ export function IntegratedSkillsScreen({
   }
 
   function startDictation() {
+    if (!browserSpeechAllowedRef.current) return;
     const Recognition = getSpeechRecognition();
     if (!Recognition) {
       setMessage(
@@ -376,12 +437,17 @@ export function IntegratedSkillsScreen({
       return;
     }
     const recognition = new Recognition();
-    recognition.lang = "en-US";
+    recognition.lang = state.settings.englishVariant;
     recognition.continuous = true;
     recognition.interimResults = true;
     const startingText = draftResponse.trim();
     let finalText = startingText;
     recognition.onresult = (event) => {
+      if (
+        recognitionRef.current !== recognition ||
+        !browserSpeechAllowedRef.current
+      )
+        return;
       let interim = "";
       for (
         let index = event.resultIndex;
@@ -398,13 +464,25 @@ export function IntegratedSkillsScreen({
       }
       setDraftResponse(`${finalText} ${interim}`.trim());
     };
-    recognition.onend = () => setDictating(false);
+    recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
+      setDictating(false);
+    };
     recognition.onerror = () => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
       setDictating(false);
       setMessage("Dictation stopped. Your existing text is still safe.");
     };
     recognitionRef.current = recognition;
-    recognition.start();
+    try {
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+      setMessage("Speech-to-text could not start. You can type your response.");
+      return;
+    }
     setDictating(true);
     setMessage(
       "Listening now. Speak naturally; you can correct the transcript afterward.",
@@ -412,8 +490,12 @@ export function IntegratedSkillsScreen({
   }
 
   function stopDictation() {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
     try {
-      recognitionRef.current?.stop();
+      recognition?.stop();
+    } catch {
+      // The browser may already have stopped recognition.
     } finally {
       setDictating(false);
     }
@@ -454,6 +536,10 @@ export function IntegratedSkillsScreen({
         chooseUnit={chooseUnit}
         chooseSkill={chooseSkill}
       />
+      <ReceptiveReviewSummary language="en" />
+      <a className="text-sm font-bold underline" href="#human-speech-practice">
+        Practise with human recordings and compare your pronunciation
+      </a>
 
       <Card
         className="overflow-hidden border-2 border-worksheet-line!"
@@ -473,11 +559,11 @@ export function IntegratedSkillsScreen({
               </CardDescription>
             </div>
             <Badge className="bg-white text-worksheet-teal!">
-              {pathProgress}% path
+              {pathProgress}% stages recorded
             </Badge>
           </div>
           <Progress
-            aria-label={`${completedInPath} of 7 skill stages completed`}
+            aria-label={`${completedInPath} of 7 practice stages recorded`}
             className="mt-4 bg-white/20"
             value={pathProgress}
           />
@@ -510,7 +596,7 @@ export function IntegratedSkillsScreen({
             <Badge variant="secondary">Step {activeStep + 1} of 7</Badge>
             {progressState.completedAt[step.id] ? (
               <Badge variant="success">
-                <Check aria-hidden /> Evidence saved
+                <Check aria-hidden /> Response saved, not graded
               </Badge>
             ) : null}
           </div>
@@ -603,40 +689,59 @@ export function IntegratedSkillsScreen({
                   </Button>
                 </div>
               </div>
-              {supportVisible ? (
+              <div hidden={!supportVisible}>
                 <div className="mt-4 space-y-4 text-base leading-7">
-                  <p className="rounded-xl bg-slate-50 p-4">{material}</p>
+                  <p className="whitespace-pre-line rounded-xl bg-slate-50 p-4">
+                    {material}
+                  </p>
                   <div>
                     <strong>Language base</strong>
                     <p className="text-slate-700">{unit.grammar}</p>
                   </div>
                   <div>
-                    <strong>Word bank</strong>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {unit.vocabulary.map((word) => (
-                        <Badge key={word} variant="secondary">
-                          {word}
-                        </Badge>
-                      ))}
-                    </div>
+                    <ContextVocabulary
+                      language="en"
+                      words={unit.vocabulary}
+                      text={material}
+                      sourceId={`${unit.id}:${skill}:${unit.contentRevision ?? "base"}`}
+                      destination={`/integrated-skills?unit=${encodeURIComponent(unit.id)}&skill=${skill}`}
+                    />
                   </div>
                   <div>
                     <strong>Pronunciation focus</strong>
                     <p className="text-slate-700">{unit.pronunciation}</p>
                   </div>
                 </div>
-              ) : (
+              </div>
+              {!supportVisible ? (
                 <p className="mt-4 rounded-xl bg-slate-50 p-4 text-base leading-7 text-slate-700">
                   Support is hidden. Retrieve what you can before opening it
                   again.
                 </p>
-              )}
+              ) : null}
+              {detailChecks.map((detailCheck) => (
+                <IntegratedDetailCheckCard
+                  key={`${unit.id}:${skill}:${detailCheck.question}`}
+                  check={detailCheck}
+                  unitId={unit.id}
+                  title={`${level.cefr} · ${unit.title} · ${skill}`}
+                  skill={skill}
+                  revision={material}
+                />
+              ))}
             </section>
 
             <section className="rounded-2xl border border-worksheet-line! bg-white p-5">
-              <h3 className="text-base font-black">Your evidence</h3>
+              <h3 className="text-base font-black">Your response</h3>
               <p className="mt-2 text-base leading-7 text-slate-700">
                 {step.responsePrompt}
+              </p>
+              <p className="mt-3 text-sm leading-6 text-slate-700">
+                Responses are saved but not automatically checked for
+                correctness or meaning. Recorded steps do not prove mastery.
+              </p>
+              <p className="mt-2 text-sm font-semibold leading-6 text-slate-700">
+                {selfReview[skill]}
               </p>
               {reviewLocked ? (
                 <Notice className="mt-4 font-bold" tone="warning">
@@ -649,7 +754,10 @@ export function IntegratedSkillsScreen({
                 aria-label="Integrated skills evidence"
                 className="mt-4 min-h-44 text-base leading-7"
                 disabled={reviewLocked}
-                onChange={(event) => setDraftResponse(event.target.value)}
+                onChange={(event) => {
+                  if (recognitionRef.current) stopDictation();
+                  setDraftResponse(event.target.value);
+                }}
                 placeholder="Type here, or use speech-to-text below. Short, clear evidence is enough."
                 value={draftResponse}
               />
@@ -668,8 +776,26 @@ export function IntegratedSkillsScreen({
                     Studio
                   </Button>
                 ) : null}
+                <label className="flex w-full items-start gap-3 rounded-xl border p-3 text-sm leading-6">
+                  <input
+                    checked={browserSpeechAllowed}
+                    className="mt-1 size-4 shrink-0"
+                    name="integratedBrowserSpeech"
+                    onChange={(event) => {
+                      browserSpeechAllowedRef.current = event.target.checked;
+                      setBrowserSpeechAllowed(event.target.checked);
+                      if (!event.target.checked) stopDictation();
+                    }}
+                    type="checkbox"
+                  />
+                  <span>
+                    Optional browser speech-to-text may send your voice to the
+                    browser provider. Editing your response stops it. You can
+                    type without enabling it.
+                  </span>
+                </label>
                 <Button
-                  disabled={dictating || reviewLocked}
+                  disabled={dictating || reviewLocked || !browserSpeechAllowed}
                   onClick={startDictation}
                   variant="outline"
                 >
@@ -684,11 +810,33 @@ export function IntegratedSkillsScreen({
                   <Save aria-hidden /> Save and continue later
                 </Button>
                 <Button disabled={reviewLocked} onClick={completeStep}>
-                  <Check aria-hidden /> Save evidence and complete
+                  <Check aria-hidden /> Save response and continue
                 </Button>
               </div>
             </section>
           </div>
+
+          {previousResponses.length > 0 && (
+            <details className="rounded-xl border bg-white p-4">
+              <summary className="cursor-pointer font-bold">
+                Earlier responses to the previous material
+              </summary>
+              <p className="mt-2 text-sm leading-6 text-slate-700">
+                These responses are preserved from the earlier material and are
+                not counted as answers to the revised passages.
+              </p>
+              <ul className="mt-3 space-y-3">
+                {previousResponses.map((response) => (
+                  <li key={response.title}>
+                    <strong>{response.title}</strong>
+                    <p className="whitespace-pre-wrap">
+                      {response.text || "(No written text)"}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
 
           <p
             aria-live="polite"
@@ -715,6 +863,8 @@ export function IntegratedSkillsScreen({
           </div>
         </CardContent>
       </Card>
+
+      <HumanSpeechPractice level={level.cefr} />
 
       <details className="overflow-hidden rounded-2xl border border-worksheet-line! bg-worksheet-cyan/70 shadow-sm">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 marker:content-none">

@@ -8,7 +8,10 @@ import { ContactFeedback } from "@/features/components/contact-feedback";
 
 test("the contact form names its fields, limit and address", () => {
   const html = renderToStaticMarkup(
-    createElement(ContactFeedback, { address: "feedback@example.org" }),
+    createElement(ContactFeedback, {
+      address: "feedback@example.org",
+      release: "2026.12.19.1",
+    }),
   );
   expect(html).toContain('id="contact"');
   expect(html).toContain("Contact us");
@@ -28,6 +31,9 @@ test("support and privacy pages hide contact until an address is configured", ()
     expect(privacy).toContain(FEEDBACK_EMAIL);
   } else {
     expect(support).not.toContain('id="contact"');
+    expect(support).toContain('id="local-report"');
+    expect(support).toContain('id="download-feedback"');
+    expect(privacy).toContain("/support#local-report");
     expect(support).not.toContain("mailto:");
     expect(privacy).not.toContain("mailto:");
     expect(privacy).toContain("Open installation and support guide");

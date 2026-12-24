@@ -156,8 +156,30 @@ export function selectDailyTask(
       ? repairTaskForAttempt(unit, original, scope)
       : undefined;
     const stage = row.repairNeeded ? "repair" : "retain";
+    // A different task ID need not mean a different sentence. A due item
+    // remains due under the existing clock and evidence policy.
+    let unseen: PracticeTask | undefined;
+    if (!row.repairNeeded && row.modality === "writing") {
+      const prior = new Set(history.map((h) => h.attempt.task.id));
+      const key = (value: string) =>
+        value.toLowerCase().replace(/[^\p{L}\d]/gu, "");
+      const used = new Set(
+        unit.tasks
+          .filter((t) => prior.has(t.id))
+          .flatMap((t) => t.acceptedAnswers.map(key)),
+      );
+      const candidates = tasks.filter(
+        (t) =>
+          isCheckedTask(t) &&
+          ["retrieve", "vary", "retain"].includes(t.stage) &&
+          !prior.has(t.id) &&
+          !t.acceptedAnswers.some((x) => used.has(key(x))),
+      );
+      unseen = candidates.find((t) => t.stage === "retain") ?? candidates[0];
+    }
     const selected =
       originalTask ??
+      unseen ??
       rankedTasks(
         tasks.filter(
           (candidate) =>
@@ -292,6 +314,20 @@ function rankDailyFocus(
             row.nextReviewAt && Date.parse(row.nextReviewAt) <= Date.parse(now),
         ),
   );
+  // A beginner can introduce themselves before tackling the verb bracket.
+  // Repairs, due reviews, explicit topics and drafts still take precedence.
+  const beginner =
+    pack.language === "de" && level === "A1" && known.has("de.c.086")
+      ? [
+          "de.c.001",
+          "de.c.002",
+          "de.c.003",
+          "de.c.005",
+          "de.c.006",
+          "de.c.086",
+          "de.c.013",
+        ]
+      : [];
   const ranked = (eligible.length ? eligible : pack.units)
     .map((unit, curriculumOrder) => {
       const rows = byId.get(unit.id) ?? [];
@@ -307,6 +343,10 @@ function rankDailyFocus(
       return {
         unit,
         curriculumOrder,
+        introduction:
+          !tried && beginner.includes(unit.id)
+            ? beginner.indexOf(unit.id)
+            : beginner.length,
         due,
         dueAt,
         repair,
@@ -329,6 +369,7 @@ function rankDailyFocus(
         Number(b.due) - Number(a.due) ||
         (a.dueAt !== null && b.dueAt !== null ? a.dueAt - b.dueAt : 0) ||
         Number(b.repair) - Number(a.repair) ||
+        a.introduction - b.introduction ||
         a.unexploredPreparation - b.unexploredPreparation ||
         (newLearner ? a.curriculumOrder - b.curriculumOrder : 0) ||
         a.score - b.score ||

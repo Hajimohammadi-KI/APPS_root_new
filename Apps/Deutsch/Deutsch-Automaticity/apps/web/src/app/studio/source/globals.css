@@ -336,7 +336,7 @@
   margin: 0 0 8px;
 }
 .conversation-page .ready {
-  font-size: 10px;
+  font-size: 0.875rem;
   margin-left: 10px;
   background: var(--mint);
   padding: 6px;
@@ -374,7 +374,7 @@
 }
 .conversation-page .record-controls button {
   padding: 9px;
-  font-size: 10px;
+  font-size: 0.875rem;
 }
 .conversation-page .record-controls em {
   display: inline-block;

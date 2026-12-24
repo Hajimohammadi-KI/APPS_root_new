@@ -1,10 +1,16 @@
 "use client";
 
 import { FERTIGKEITEN, cefrCurriculum } from "@grammar/content";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  readSupportLanguage,
+  type SupportLanguage,
+} from "@automaticity/learning-core/automaticity";
 
 import { Button } from "@/components/ui/button";
 import { IntegratedSkillsPathCards } from "./integrated-skills-path-cards";
+import { ReceptiveReviewSummary } from "./receptive-review-summary";
+import { HumanSpeechPractice } from "./human-speech-practice";
 
 type LevelId = (typeof cefrCurriculum)[number]["stufe"];
 type SkillId = (typeof FERTIGKEITEN)[number];
@@ -28,6 +34,26 @@ export function IntegratedSkillsCatalog() {
   const [visibleSkills, setVisibleSkills] = useState<SkillId[]>([
     ...FERTIGKEITEN,
   ]);
+  const [initialLevelReady, setInitialLevelReady] = useState(false);
+  const [language, setLanguage] = useState<SupportLanguage>("de");
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("level");
+    if (requested && ALL_LEVELS.includes(requested as LevelId)) {
+      setVisibleLevels([requested as LevelId]);
+      setPendingLevels([requested as LevelId]);
+    }
+    setInitialLevelReady(true);
+  }, []);
+  useEffect(() => {
+    const refresh = () => setLanguage(readSupportLanguage("de"));
+    refresh();
+    window.addEventListener("storage", refresh);
+    window.addEventListener("automaticity:support-language", refresh);
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("automaticity:support-language", refresh);
+    };
+  }, []);
 
   const matchingLevels = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase("de");
@@ -55,6 +81,14 @@ export function IntegratedSkillsCatalog() {
 
   return (
     <div className="space-y-4">
+      <ReceptiveReviewSummary language="de" />
+      <a className="text-sm font-bold underline" href="#human-speech-practice">
+        {language === "fa"
+          ? "تمرین با صدای انسانی و مقایسهٔ تلفظ خودت"
+          : language === "en"
+            ? "Practise with human recordings and compare your pronunciation"
+            : "Mit menschlichen Aufnahmen üben und die eigene Aussprache vergleichen"}
+      </a>
       {/* This compact multi-select replaces the always-expanded catalogue so
           learners can choose several levels and skills without scrolling past
           unrelated content. Apply keeps tentative checkbox changes reversible. */}
@@ -206,7 +240,11 @@ export function IntegratedSkillsCatalog() {
       <IntegratedSkillsPathCards
         levels={selectedLevels}
         skills={visibleSkills}
+        language={language}
       />
+      {initialLevelReady && (
+        <HumanSpeechPractice level={visibleLevels[0] ?? "A1"} />
+      )}
     </div>
   );
 }

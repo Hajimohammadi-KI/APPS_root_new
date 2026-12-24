@@ -1,3 +1,4 @@
+import { recordingQuality } from "./recording-quality";
 export const LOCAL_PRONUNCIATION_MODEL_ID = "hama-js@1.7.0/asr-v3" as const;
 export const localModelAssetManifest = [
   {
@@ -39,7 +40,9 @@ const isPhone = (value: unknown): value is string =>
   typeof value === "string" &&
   value.length > 0 &&
   value.length <= 20 &&
-  /^[a-zA-Z\u00c0-\u02ff\u0300-\u036fβθχᵊᵝ‿⁰¹²³⁴⁵⁻⁽⁾꜔]+$/u.test(value);
+  /^[a-zA-Z\u00c0-\u02ff\u0300-\u036fβθχᵊᵝ‿⁰¹²³⁴⁵⁻⁽⁾꜔]+$/u.test(
+    value.normalize("NFD"),
+  );
 function duration(value: unknown): number {
   if (
     typeof value !== "number" ||
@@ -62,12 +65,8 @@ export function validateLocalPronunciationSamples(
     samples.length > 480000
   )
     return fail();
-  let power = 0;
-  for (const sample of samples) {
-    if (!Number.isFinite(sample) || Math.abs(sample) > 1) return fail();
-    power += sample * sample;
-  }
-  if (Math.sqrt(power / samples.length) < 0.0005) return fail();
+  const signal = recordingQuality(samples, sampleRate);
+  if (!signal || signal.issue) return fail();
   return samples.length / 16;
 }
 /** CTC emissions only; no target sentence, word dictionary or text ASR is an input. */
@@ -97,6 +96,8 @@ export function decodeLocalPhonemeFrames(
   for (let i = 0; i < emissions.length; i++) {
     const item = emissions[i]!;
     if (item.phoneme === "<wb>") continue;
+    // قاب افزودهٔ مدل پس از پایان صوت زمان واقعی ندارد؛ آوا یا بازپخش نساز.
+    if (item.frame * 20 >= durationMs) continue;
     const startMs = Math.min(durationMs, item.frame * 20),
       endMs = Math.min(
         durationMs,

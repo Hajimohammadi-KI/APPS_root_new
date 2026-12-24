@@ -19,27 +19,33 @@ test("saves one automaticity step and restores the exact next step", async ({
     .getByLabel("Integrated skills evidence")
     .fill("This lesson is about introducing myself clearly.");
   await page
-    .getByRole("button", { name: "Save evidence and complete" })
+    .getByRole("button", { name: "Save response and continue" })
     .click();
 
   await expect(page.getByText("Step 2 of 7", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Evidence saved/)).toBeVisible();
+  await expect(
+    page.getByText(/saved without a correctness check/),
+  ).toBeVisible();
 
   await page.reload();
   await expect(page.getByText("Step 2 of 7", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("progressbar", { name: "1 of 7 skill stages completed" }),
+    page.getByRole("progressbar", { name: "1 of 7 practice stages recorded" }),
   ).toBeVisible();
 });
 
-test("save for later confirms and restores the exact draft", async ({ page }) => {
+test("save for later confirms and restores the exact draft", async ({
+  page,
+}) => {
   const draft = "My draft stays local until I return to this exact step.";
   const evidence = page.getByLabel("Integrated skills evidence");
   await evidence.fill(draft);
   await page.getByRole("button", { name: "Save and continue later" }).click();
 
   await expect(
-    page.getByText("Saved locally. You can stop and continue from this exact step."),
+    page.getByText(
+      "Saved locally. You can stop and continue from this exact step.",
+    ),
   ).toBeVisible();
   await page.reload();
   await expect(evidence).toHaveValue(draft);

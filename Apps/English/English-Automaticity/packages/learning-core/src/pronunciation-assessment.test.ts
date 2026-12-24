@@ -36,6 +36,20 @@ test("CTC repeats separated by blank are real repeats and word separators are no
     ).phonemes,
   ).toEqual(["h", "h", "ɑ"]);
 });
+test("a padded CTC frame beyond the recording cannot invalidate or invent a sound", () => {
+  const tokens = ["<blank>", "h", "m"];
+  const endPadding = decodeLocalPhonemeFrames([1, 0, 2], tokens, 40);
+  expect(endPadding.phonemes).toEqual(["h"]);
+  expect(endPadding.spans).toEqual([{ phoneme: "h", startMs: 0, endMs: 40 }]);
+  const partialFrame = decodeLocalPhonemeFrames([1, 0, 2], tokens, 50);
+  expect(partialFrame.phonemes).toEqual(["h", "m"]);
+  expect(partialFrame.spans[1]).toEqual({
+    phoneme: "m",
+    startMs: 40,
+    endMs: 50,
+  });
+  expect(() => decodeLocalPhonemeFrames([0, 0, 2], tokens, 40)).toThrow();
+});
 test("no speech, invalid frame IDs, excessive duration and unknown tokens fail closed", () => {
   for (const frames of [[], [0, 0], [9], [1.2]])
     expect(() =>
@@ -51,11 +65,18 @@ test("no speech, invalid frame IDs, excessive duration and unknown tokens fail c
 });
 test("PCM must be finite audible16k waveform within30seconds", () => {
   expect(
-    validateLocalPronunciationSamples(new Float32Array(16000).fill(0.1), 16000),
+    validateLocalPronunciationSamples(
+      Float32Array.from(
+        { length: 16000 },
+        (_, i) => (0.1 + 0.06 * Math.cos(i * 0.003)) * Math.sin(i * 0.085),
+      ),
+      16000,
+    ),
   ).toBe(1000);
   for (const samples of [
     new Float32Array(),
     new Float32Array(16000),
+    new Float32Array(16000).fill(0.1),
     new Float32Array(480001).fill(0.1),
     new Float32Array(16000).fill(NaN),
     new Float32Array(16000).fill(2),
@@ -94,4 +115,20 @@ test("only three pinned ASR assets are needed; there is no cloud endpoint or P2G
   expect(localModelAssetManifest.reduce((n, x) => n + x.bytes, 0)).toBeLessThan(
     5_000_000,
   );
+});
+
+test("the nasal vowel in the German A2 human recording survives in both Unicode forms without accepting unknown symbols", () => {
+  for (const phone of ["ẽ", "e\u0303"]) {
+    const result = decodeLocalPhonemeFrames(
+      [1, 1, 0, 2],
+      ["<blank>", "d", phone],
+      80,
+    );
+    expect(result.phonemes).toEqual(["d", phone]);
+    expect(parseLocalPronunciationObservation(result)).toEqual(result);
+  }
+  for (const invalid of ["一", "<unk>", "%", "<script>"])
+    expect(() =>
+      decodeLocalPhonemeFrames([1, 2], ["<blank>", "d", invalid], 40),
+    ).toThrow();
 });

@@ -7,6 +7,7 @@ import {
   calibrateWarningThreshold,
   pronunciationWarning,
   describeWaveform,
+  describeRecording,
   spokenPracticeEvidence,
   splitSpokenSentences,
 } from "./speech";
@@ -66,6 +67,75 @@ test("W27 waveform descriptions count interior quiet intervals without giving a 
   );
   expect(describeWaveform(new Float32Array([NaN]), 1000)).toBeNull();
 });
+
+test("quiet signal spans point to the original recording without counting leading or trailing silence", () => {
+  const samples = new Float32Array(2400);
+  samples.fill(0.2, 200, 600);
+  samples.fill(0.2, 1000, 1400);
+  samples.fill(0.2, 1700, 2000);
+  const result = describeWaveform(samples, 1000);
+  expect(result?.quietSpans).toEqual([
+    { startSeconds: 0.6, endSeconds: 1 },
+    { startSeconds: 1.4, endSeconds: 1.7 },
+  ]);
+  expect(result?.quietIntervals).toBe(2);
+  expect(result?.fluencyScore).toBeNull();
+  expect(describeWaveform(new Float32Array(1000), 1000)?.quietSpans).toEqual(
+    [],
+  );
+});
+
+test("recording descriptions accept mirrored microphone channels but reject different or silent channels", async () => {
+  const originalAudioContext = globalThis.AudioContext;
+  const samples = new Float32Array(1000).fill(0.2);
+  let channels = [
+    samples,
+    Float32Array.from(samples, (sample) => sample * 0.999),
+  ];
+  let closes = 0;
+  class FakeAudioContext {
+    async decodeAudioData() {
+      return {
+        numberOfChannels: channels.length,
+        sampleRate: 1000,
+        getChannelData: (index: number) => channels[index]!,
+      };
+    }
+    async close() {
+      closes++;
+    }
+  }
+  globalThis.AudioContext = FakeAudioContext as unknown as typeof AudioContext;
+  try {
+    const blob = new Blob(["recording"]);
+    expect(await describeRecording(blob)).toMatchObject({
+      durationSeconds: 1,
+      activeSeconds: 1,
+      fluencyScore: null,
+    });
+    channels = [new Float32Array(samples.length).fill(1.09)];
+    expect(await describeRecording(blob)).toMatchObject({
+      durationSeconds: 1,
+      activeSeconds: 1,
+      clipped: true,
+      fluencyScore: null,
+    });
+    channels = [samples, new Float32Array(samples.length)];
+    expect(await describeRecording(blob)).toBeNull();
+    channels = [samples, Float32Array.from(samples, (sample) => -sample)];
+    expect(await describeRecording(blob)).toBeNull();
+    channels = [samples, new Float32Array(1)];
+    expect(await describeRecording(blob)).toBeNull();
+    channels = [
+      new Float32Array(samples.length),
+      new Float32Array(samples.length),
+    ];
+    expect(await describeRecording(blob)).toBeNull();
+    expect(closes).toBe(6);
+  } finally {
+    globalThis.AudioContext = originalAudioContext;
+  }
+});
 test("W26 asymmetric calibration abstains without reviewed acoustic evidence", () => {
   expect(calibrateWarningThreshold([])).toBeNull();
   const sample = [
@@ -112,6 +182,30 @@ test("W25 phonetic contrast exercises are optional practice, never an audio diag
     pronunciationScore: null,
   });
   expect(compareSpeechSounds("unknown", "invented", "en")).toEqual([]);
+});
+test("additional vowel contrasts remain optional and never diagnose a recording", () => {
+  expect(phoneticPractice("cat", "en")).toContainEqual({
+    words: ["cat", "cut"],
+    phonemes: ["kæt", "kʌt"],
+    diagnosis: null,
+  });
+  expect(phoneticPractice("bieten", "de")).toContainEqual({
+    words: ["bieten", "bitten"],
+    phonemes: ["ˈbiːtən", "ˈbɪtən"],
+    diagnosis: null,
+  });
+  expect(phoneticPractice("unlistedword", "en")).toEqual([]);
+});
+
+test("transcript sound comparisons use reviewed pairs, not unrelated known words", () => {
+  expect(compareSpeechSounds("thin", "sheep", "en")).toEqual([]);
+  expect(compareSpeechSounds("schön", "fühlen", "de")).toEqual([]);
+  expect(compareSpeechSounds("tin", "thin", "en")[0]).toMatchObject({
+    recognizedWord: "tin",
+    targetWord: "thin",
+    source: "transcript-only",
+    pronunciationScore: null,
+  });
 });
 test("W24 spoken target alignment ignores punctuation and cannot certify pronunciation", () => {
   expect(compareSpeechTarget("I think", "I think.")).toMatchObject({

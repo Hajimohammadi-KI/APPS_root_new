@@ -1,0 +1,925 @@
+import {
+  spellingExplanation,
+  spellingHint,
+} from "./automaticity/spelling-feedback";
+import type { SpellingChoice } from "./spelling-context";
+import { usageNote, type UsageNote } from "./writing-guidance";
+import { freeWritingHints } from "./free-writing";
+import { compatibleTutorEdits } from "./writing-conflicts";
+import { reviewIntentFeedback, type MeaningIssue } from "./intent-review";
+import { alignAnswers, type AnswerEdit } from "./automaticity/answer-alignment";
+
+export interface CorrectionPoint {
+  readonly category: string;
+  readonly original: string;
+  readonly corrected: string;
+  readonly explanation: string;
+  readonly kind?: "error" | "style" | "comparison";
+  readonly checkName?: boolean;
+}
+export interface CorrectionFeedbackInput {
+  readonly language: "en" | "de";
+  readonly supportLanguage?: "fa" | "en" | "de";
+  readonly response: string;
+  readonly verdict: "needs_repair" | "not_assessed" | "pass";
+  readonly correction?: string | null;
+  /** Explicitly supplied translation, never inferred from the learner's intent. */
+  readonly translationFa?: string;
+  readonly intendedMeaningFa?: string;
+  readonly rule?: string;
+  readonly topic?: string;
+  readonly feedback?: string;
+  readonly points?: readonly CorrectionPoint[];
+  readonly openWriting?: boolean;
+  /** Existing task context only affects examples, never grammar or grading. */
+  readonly domain?: "study" | "thesis" | "work" | "life";
+  readonly comparison?: readonly AnswerEdit[];
+  readonly reminders?: readonly string[];
+  readonly nextExercise?: string;
+  /** An AI suggestion remains a suggestion and never changes the verdict. */
+  readonly source?: "ai" | "human";
+}
+export interface CorrectionFeedback {
+  readonly language: "en" | "de";
+  readonly supportLanguage: "fa" | "en" | "de";
+  readonly verdict: CorrectionFeedbackInput["verdict"];
+  readonly response: string;
+  readonly correction: string | null;
+  readonly meaningFa: string | null;
+  readonly intendedMeaningFa: string | null;
+  readonly feedback: string;
+  readonly points: readonly CorrectionPoint[];
+  readonly rule: string;
+  readonly reminders: readonly string[];
+  readonly nextExercise: string;
+  readonly example?: string;
+  readonly exampleMeaningFa?: string;
+  readonly graphRelations?: readonly {
+    from: string;
+    to: string;
+    rule: string;
+  }[];
+  readonly offlineModel?: boolean;
+  readonly draftHint?: string;
+  readonly usageNote?: UsageNote;
+  readonly spellingChoice?: SpellingChoice;
+  readonly otherSpellings?: readonly SpellingChoice[];
+  readonly requestAlternative?: boolean;
+  readonly meaningIssues?: readonly MeaningIssue[];
+  readonly meaningQuestion?: string;
+  readonly source: "ai" | "human" | "bounded" | "reference" | "unavailable";
+}
+
+const text = (value: unknown, limit = 12_000) =>
+  typeof value === "string" ? value.trim().slice(0, limit) : "";
+const escape = (value: string) =>
+  value.replace(
+    /[&<>"']/gu,
+    (character) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        character
+      ]!,
+  );
+
+const copy = {
+  fa: {
+    errors: "تحلیل خطاها",
+    category: "بخش",
+    original: "اشتباه شما",
+    corrected: "اصلاح",
+    why: "چرا؟",
+    style: "پیشنهاد سبکی",
+    missing: "حذف شده",
+    remove: "حذف شود",
+    noCorrection:
+      "هنوز نمی‌توان درستی این جمله را تأیید کرد. برای بررسی دقیق‌تر به بازبینی نیاز است.",
+    noErrors: "خطای مشخصی تأیید نشد. این به معنی درست بودن تمام جمله نیست.",
+    noTranslation: "ترجمهٔ فارسیِ اصلاح هنوز در دسترس نیست.",
+    intent: "معنی موردنظر تو",
+    response: "پاسخ اولیهٔ تو",
+    noRule: "ابتدا باید خطای مشخص و قاعدهٔ مرتبط با همین جمله بازبینی شود.",
+    reminder: "معنی اصلی را حفظ کن و پاسخ خودت را پس از بازخورد دوباره بساز.",
+    next: "با همین ساختار، یک جملهٔ تازه دربارهٔ موقعیتی متفاوت بنویس.",
+    reference:
+      "این بخش را با صورت پذیرفته‌شدهٔ همین تمرین مقایسه کن؛ تفاوت با نمونه به‌تنهایی دلیل یک خطای عمومی دستوری نیست.",
+    order: "ترتیب واژه‌ها با پاسخ پذیرفته‌شدهٔ همین تمرین متفاوت است.",
+    ai: "اصلاح پیشنهادی هوش مصنوعی؛ معنی و توضیح را بررسی کن. این بازخورد، نمرهٔ تأییدشدهٔ تسلط نیست.",
+    bounded: "راهنمای محدود برای همین جمله؛ این توضیح نمره یا تأیید تسلط نیست.",
+  },
+  en: {
+    errors: "Error analysis",
+    category: "Area",
+    original: "Your wording",
+    corrected: "Correction",
+    why: "Why?",
+    style: "Style suggestion",
+    missing: "Missing",
+    remove: "Remove",
+    noCorrection:
+      "A reliable correction is not available yet. This wording may be correct and needs a suitable review.",
+    noErrors:
+      "No specific, explained error has been established by this check.",
+    noTranslation:
+      "A Persian translation of the correction is not available yet.",
+    intent: "Your intended meaning",
+    response: "Your original response",
+    noRule:
+      "The specific issue and the rule relevant to this sentence still need review.",
+    reminder:
+      "Keep the intended meaning and revise your own response using the feedback.",
+    next: "Write one new sentence using this pattern in a different situation.",
+    reference:
+      "Compare this part with the accepted form for this task. A difference from a model alone does not establish a general grammar error.",
+    order: "The word order differs from the accepted form for this task.",
+    ai: "AI correction suggestion: check the meaning and explanation. This feedback is not a verified mastery score.",
+    bounded:
+      "Bounded guidance for this sentence; this is not a score or confirmation of mastery.",
+  },
+  de: {
+    errors: "Fehleranalyse",
+    category: "Bereich",
+    original: "Deine Formulierung",
+    corrected: "Korrektur",
+    why: "Warum?",
+    style: "Stilvorschlag",
+    missing: "Fehlt",
+    remove: "Entfällt",
+    noCorrection:
+      "Eine verlässliche Korrektur liegt noch nicht vor. Die Formulierung kann richtig sein und benötigt eine passende Prüfung.",
+    noErrors:
+      "Diese Prüfung hat keinen bestimmten, erklärten Fehler festgestellt.",
+    noTranslation:
+      "Eine persische Übersetzung der Korrektur liegt noch nicht vor.",
+    intent: "Deine beabsichtigte Bedeutung",
+    response: "Deine ursprüngliche Antwort",
+    noRule:
+      "Der konkrete Fehler und die passende Regel müssen noch geprüft werden.",
+    reminder:
+      "Bewahre die beabsichtigte Bedeutung und überarbeite deine eigene Antwort mit dem Feedback.",
+    next: "Schreibe mit diesem Muster einen neuen Satz über eine andere Situation.",
+    reference:
+      "Vergleiche diesen Teil mit der zulässigen Form dieser Aufgabe. Eine Abweichung vom Beispiel allein belegt keinen allgemeinen Grammatikfehler.",
+    order: "Die Wortfolge weicht von der zulässigen Form dieser Aufgabe ab.",
+    ai: "KI-Korrekturvorschlag: Prüfe Bedeutung und Erklärung. Dieses Feedback ist kein bestätigter Beherrschungswert.",
+    bounded:
+      "Begrenzte Hilfe zu diesem Satz; dies ist keine Bewertung oder Bestätigung der Beherrschung.",
+  },
+} as const;
+
+/** An authored explanation of one reported sentence, never a grading rule. */
+function teilnehmenExample(input: CorrectionFeedbackInput): boolean {
+  return (
+    input.language === "de" &&
+    text(input.response).replace(/\s+/gu, " ").replace(/\.$/u, "") ===
+      "Ich bin bis B2 in Deutschkurs teilgenommen" &&
+    !input.source
+  );
+}
+
+/** Only this literal present-tense statement; no rewriting of other tenses. */
+function agreeExample(input: CorrectionFeedbackInput): boolean {
+  return (
+    input.language === "en" &&
+    text(input.response).replace(/\s+/gu, " ").replace(/\.$/u, "") ===
+      "I am agree" &&
+    !input.source
+  );
+}
+
+/** Presentation only: does not write storage, accept answers or change a verdict. */
+export function buildCorrectionFeedback(
+  input: CorrectionFeedbackInput,
+): CorrectionFeedback {
+  const supportLanguage = input.supportLanguage ?? "fa";
+  // A stale or contradictory AI summary must not survive in its error
+  // table or example either. Re-evaluate the untouched draft locally.
+  if (
+    input.source === "ai" &&
+    !compatibleTutorEdits(
+      input.response,
+      input.correction ?? undefined,
+      (input.points ?? []).map((p) => ({
+        original: p.original,
+        correction: p.corrected,
+      })),
+      input.language,
+      input.verdict === "pass",
+    )
+  ) {
+    return buildCorrectionFeedback({
+      language: input.language,
+      response: input.response,
+      supportLanguage,
+      verdict: "not_assessed",
+      openWriting: true,
+      ...(input.intendedMeaningFa
+        ? { intendedMeaningFa: input.intendedMeaningFa }
+        : {}),
+    });
+  }
+  const labels = copy[supportLanguage];
+  const teilnehmen = teilnehmenExample(input);
+  const agree = agreeExample(input);
+  const authored = teilnehmen || agree;
+  const supplied = text(input.correction);
+  const candidate =
+    !input.openWriting && !input.source && input.verdict !== "pass"
+      ? spellingHint(text(input.response), input.language)
+      : null;
+  // Do not override a supplied assessment or manufacture an open-task model.
+  const spelling =
+    candidate &&
+    (input.verdict === "not_assessed" ||
+      !supplied ||
+      supplied === candidate.correction)
+      ? candidate
+      : null;
+  const mayReview =
+    input.openWriting &&
+    input.verdict === "not_assessed" &&
+    !input.source &&
+    !supplied &&
+    !authored &&
+    !input.comparison &&
+    !input.points;
+  const local = mayReview
+    ? freeWritingHints(
+        input.response,
+        input.language,
+        supportLanguage,
+        input.intendedMeaningFa,
+        input.domain === "life" ? "everyday" : input.domain,
+      )
+    : null;
+  const correction = local
+    ? local.correction
+    : spelling
+      ? spelling.correction
+      : teilnehmen
+        ? "Ich habe an einem Deutschkurs bis zum Niveau B2 teilgenommen."
+        : agree
+          ? "I agree."
+          : supplied && (input.verdict !== "not_assessed" || input.source)
+            ? supplied
+            : null;
+  const points: CorrectionPoint[] = [];
+  const meaning =
+    input.openWriting &&
+    input.verdict === "not_assessed" &&
+    !input.source &&
+    !supplied &&
+    !input.comparison &&
+    input.intendedMeaningFa
+      ? reviewIntentFeedback(
+          input.intendedMeaningFa,
+          input.response,
+          input.language,
+        )
+      : {};
+  const note =
+    mayReview &&
+    !meaning.meaningQuestion &&
+    !meaning.meaningIssues?.length &&
+    !(
+      local &&
+      ("draftHint" in local ||
+        "spellingChoice" in local ||
+        "requestAlternative" in local)
+    )
+      ? usageNote(correction ?? input.response, input.language, supportLanguage)
+      : undefined;
+  if (
+    input.verdict !== "pass" &&
+    (correction || (local && "spellingChoice" in local && local.spellingChoice))
+  ) {
+    if (spelling) {
+      points.push({
+        category:
+          supportLanguage === "fa"
+            ? "املا"
+            : supportLanguage === "de"
+              ? "Rechtschreibung"
+              : "Spelling",
+        original: spelling.original,
+        corrected: spelling.corrected,
+        explanation: spellingExplanation(
+          spelling.original,
+          spelling.corrected,
+          supportLanguage,
+        ),
+        kind: "error",
+      });
+      if (local) points.push(...local.points);
+    } else if (local) {
+      points.push(...local.points);
+    } else if (teilnehmen && supportLanguage === "fa") {
+      points.push(
+        {
+          category: "فعل کمکی",
+          original: "Ich bin … teilgenommen",
+          corrected: "Ich habe … teilgenommen",
+          explanation:
+            "فعل teilnehmen در Perfekt با haben ساخته می‌شود: ich habe teilgenommen.",
+          kind: "error",
+        },
+        {
+          category: "حرف اضافه",
+          original: "in Deutschkurs",
+          corrected: "an einem Deutschkurs",
+          explanation:
+            "برای شرکت‌کردن در یک دوره، teilnehmen با an + Dativ می‌آید؛ انتخاب حرف اضافه را از ساختار آلمانی بگیر، نه ترجمهٔ واژه‌به‌واژهٔ «در».",
+          kind: "error",
+        },
+        {
+          category: "آرتیکل و حالت",
+          original: "Deutschkurs",
+          corrected: "einem Deutschkurs",
+          explanation:
+            "Deutschkurs مذکر است. برای یک دورهٔ نامشخص با این فعل، an حالت Dativ می‌خواهد و ein به einem تبدیل می‌شود.",
+          kind: "error",
+        },
+        {
+          category: "بیان سطح",
+          original: "bis B2",
+          corrected: "bis zum Niveau B2",
+          explanation:
+            "bis B2 در بیان کوتاه قابل فهم است؛ bis zum Niveau B2 در این جمله روشن‌تر است. این یک پیشنهاد سبکی است، نه الزام دستوری.",
+          kind: "style",
+        },
+      );
+    } else if (agree) {
+      points.push({
+        category:
+          supportLanguage === "fa"
+            ? "فعل اصلی"
+            : supportLanguage === "en"
+              ? "Main verb"
+              : "Vollverb",
+        original: "am agree",
+        corrected: "agree",
+        explanation:
+          supportLanguage === "fa"
+            ? "agree خودش فعل است؛ در این جملهٔ مثبتِ حال ساده با I مستقیماً agree می‌آید و am لازم نیست."
+            : supportLanguage === "en"
+              ? "agree is already a verb. In this affirmative simple-present statement, I takes agree without am."
+              : "agree ist bereits ein Verb. In dieser bejahten Aussage im Simple Present steht I agree ohne am.",
+        kind: "error",
+      });
+    } else if (Array.isArray(input.points) && input.points.length) {
+      for (const point of input.points.slice(0, 12)) {
+        if (!point || !text(point.explanation)) continue;
+        points.push({
+          category: text(point.category, 100),
+          original: text(point.original),
+          corrected: text(point.corrected),
+          explanation: text(point.explanation, 2000),
+          kind: point.kind === "style" ? "style" : "error",
+        });
+      }
+    } else if (correction && input.verdict === "needs_repair") {
+      for (const edit of alignAnswers(text(input.response), correction).slice(
+        0,
+        12,
+      )) {
+        points.push({
+          category: labels.corrected,
+          original: edit.original,
+          corrected: edit.expected,
+          explanation: edit.type === "order" ? labels.order : labels.reference,
+          kind: "error",
+        });
+      }
+    }
+  }
+  if (
+    input.verdict === "not_assessed" &&
+    !correction &&
+    !input.source &&
+    input.comparison
+  ) {
+    for (const edit of input.comparison.slice(0, 12))
+      points.push({
+        kind: "comparison",
+        category:
+          supportLanguage === "fa"
+            ? "تفاوت"
+            : supportLanguage === "de"
+              ? "Unterschied"
+              : "Difference",
+        original: text(edit.original),
+        corrected: text(edit.expected),
+        explanation: edit.type === "order" ? labels.order : labels.reference,
+      });
+  }
+  const sampleRule = agree
+    ? supportLanguage === "fa"
+      ? "agree در حال ساده فعل اصلی است: I agree. برای گفتن اینکه با چه کسی یا چه پیشنهادی موافقی از agree with استفاده کن. I am agree درست نیست؛ شکل استمراری، در بافت مناسب، به agreeing نیاز دارد."
+      : supportLanguage === "en"
+        ? "agree is a main verb: I agree. Use agree with to name the person or proposal. I am agree is not a valid form; a continuous form would require agreeing in a suitable context."
+        : "agree ist ein Vollverb: I agree. Mit agree with benennst du die Person oder den Vorschlag. I am agree ist keine gültige Form; eine Verlaufsform benötigt agreeing in einem passenden Kontext."
+    : supportLanguage === "fa"
+      ? "teilnehmen فعلی جداشدنی است: Ich nehme … teil. در Perfekt: Ich habe … teilgenommen. برای شرکت در دوره یا رویداد: teilnehmen an + Dativ؛ مانند an einem Kurs، an einer Konferenz و an dem Seminar."
+      : supportLanguage === "en"
+        ? "teilnehmen is separable: Ich nehme … teil. Its perfect is Ich habe … teilgenommen. Participation in an event or course takes an + Dativ: an einem Kurs, an einer Konferenz, an dem Seminar."
+        : "teilnehmen ist trennbar: Ich nehme … teil. Das Perfekt lautet Ich habe … teilgenommen. Die Teilnahme an einem Kurs oder einer Veranstaltung steht mit an + Dativ: an einem Kurs, an einer Konferenz, an dem Seminar.";
+  const reminders = Array.isArray(input.reminders)
+    ? input.reminders
+        .map((line) => text(line, 2000))
+        .filter(Boolean)
+        .slice(0, 5)
+    : [];
+  return {
+    language: input.language,
+    supportLanguage,
+    verdict: input.verdict,
+    response: text(input.response),
+    correction,
+    meaningFa: correction
+      ? text(input.translationFa) ||
+        (input.language === "de" &&
+        correction === "Ich stehe jeden Morgen um sieben Uhr auf."
+          ? "من هر روز صبح ساعت هفت از خواب بلند می‌شوم."
+          : null) ||
+        (input.language === "en" &&
+        correction === "My friend drinks coffee every morning."
+          ? "دوستم هر روز صبح قهوه می‌نوشد."
+          : null) ||
+        (teilnehmen
+          ? "من در یک دورهٔ زبان آلمانی تا سطح B2 شرکت کرده‌ام."
+          : agree
+            ? "من موافقم."
+            : null)
+      : null,
+    intendedMeaningFa: text(input.intendedMeaningFa) || null,
+    feedback: text(input.feedback, 4000),
+    ...(local && "spellingChoice" in local && local.spellingChoice
+      ? {
+          spellingChoice: local.spellingChoice,
+          ...(local.otherSpellings.length
+            ? { otherSpellings: local.otherSpellings }
+            : {}),
+        }
+      : {}),
+    ...(local && "draftHint" in local && local.draftHint
+      ? { draftHint: local.draftHint }
+      : {}),
+    ...(local?.model ? { offlineModel: true } : {}),
+    ...(local && "requestAlternative" in local && local.requestAlternative
+      ? { requestAlternative: true }
+      : {}),
+    ...meaning,
+    ...(note ? { usageNote: note } : {}),
+    points,
+    ...(local?.example && local.example !== correction
+      ? { example: local.example }
+      : {}),
+    ...(local && "graphRelations" in local
+      ? {
+          graphRelations: local.graphRelations,
+          exampleMeaningFa: local.exampleMeaningFa,
+        }
+      : {}),
+    rule: authored
+      ? sampleRule
+      : text(input.rule, 4000) ||
+        local?.points[0]?.explanation ||
+        labels.noRule,
+    reminders: reminders.length
+      ? reminders
+      : agree
+        ? [
+            supportLanguage === "fa"
+              ? "در همین جملهٔ حال ساده: I agree؛ نه I am agree."
+              : "Simple present: I agree, not I am agree.",
+            "agree with + person / proposal",
+          ]
+        : teilnehmen
+          ? [
+              "teilnehmen → haben + an + Dativ",
+              supportLanguage === "fa"
+                ? "ساختار «شرکت‌کردن در» را در آلمانی با an … teilnehmen بساز."
+                : "teilnehmen an einem Kurs / an einer Konferenz",
+            ]
+          : [labels.reminder],
+    nextExercise:
+      text(input.nextExercise, 4000) ||
+      (local && "followup" in local ? local.followup : undefined) ||
+      (agree
+        ? supportLanguage === "fa"
+          ? "یک جمله بنویس که بگوید با کدام پیشنهاد برای پروژه موافقی و یک دلیل کوتاه بیاور. از agree with استفاده کن.\nمثال فارسی برای راهنمایی: «من با تغییر زمان جلسه موافقم، چون فرصت بیشتری برای آماده‌شدن داریم.»"
+          : supportLanguage === "en"
+            ? "Write one sentence saying which proposal for a project you agree with and give one short reason. Use agree with."
+            : "Schreibe einen englischen Satz darüber, welchem Projektvorschlag du zustimmst, und nenne einen kurzen Grund. Verwende agree with."
+        : teilnehmen
+          ? supportLanguage === "fa"
+            ? "یک جمله بنویس که بگوید در کدام سمینار یا کنفرانس علمی شرکت کرده‌ای. از teilgenommen و an + Dativ استفاده کن.\nمثال فارسی برای راهنمایی: «من در یک سمینار درباره یادگیری ماشین شرکت کرده‌ام.»"
+            : supportLanguage === "en"
+              ? "Write one sentence about a seminar or conference you attended. Use teilgenommen and an + Dativ."
+              : "Schreibe einen Satz über ein Seminar oder eine Konferenz, an der du teilgenommen hast. Verwende teilgenommen und an + Dativ."
+          : labels.next),
+    source:
+      input.source ??
+      (authored ||
+      local ||
+      note ||
+      (spelling && input.verdict === "not_assessed")
+        ? "bounded"
+        : correction
+          ? "reference"
+          : "unavailable"),
+  };
+}
+
+/** Preserve logical order and escape each piece exactly once. A Persian note
+ * can start with an English verb or contain a formula such as an + Dativ. */
+function correctionText(target: "de" | "en") {
+  const language = (value: string) =>
+    /\p{Script=Arabic}/u.test(value) ? "fa" : target;
+  const attrs = (lang: string) =>
+    `lang="${lang}" dir="${lang === "fa" ? "rtl" : "ltr"}"`;
+  const inline = (value: string) => {
+    if (language(value) !== "fa") return escape(value);
+    return value
+      .split(
+        /([\p{Script=Latin}][\p{Script=Latin}\p{N}\p{M}'’.,?!:+/·–…()→ -]*)/gu,
+      )
+      .map((part, i) => {
+        if (i % 2 === 0) return escape(part);
+        const word = part.trimEnd();
+        return `<bdi ${attrs(target)}>${escape(word)}</bdi>${escape(part.slice(word.length))}`;
+      })
+      .join("");
+  };
+  const block = (tag: "p" | "li", value: string, cls = "") =>
+    `<${tag}${cls ? ` class="${cls}"` : ""} ${attrs(language(value))}>${value
+      .split("\n")
+      .map((line) =>
+        language(line) === language(value)
+          ? inline(line)
+          : `<bdi ${attrs(language(line))}>${inline(line)}</bdi>`,
+      )
+      .join("<br>")}</${tag}>`;
+  return { attrs, inline, block, language };
+}
+
+/** All response/model text is escaped; headings and table order are shared by both apps. */
+export function renderCorrectionFeedback(report: CorrectionFeedback): string {
+  const support = report.supportLanguage,
+    labels = copy[support],
+    german = report.language === "de";
+  const { attrs, inline, block, language } = correctionText(report.language);
+  const tr = (fa: string, en: string, de: string) =>
+    support === "fa" ? fa : support === "en" ? en : de;
+  const confirmName = report.points.some((point) => point.checkName);
+  const compare = report.points.some(
+    (point) => point.kind === "comparison" && !point.checkName,
+  );
+  const title = report.requestAlternative
+    ? tr(
+        "اگر منظور درخواست است",
+        "If this is a demand",
+        "Wenn eine Forderung gemeint ist",
+      )
+    : report.source === "bounded"
+      ? tr("پیشنهاد بازنویسی", "Suggested revision", "Änderungsvorschlag")
+      : compare
+        ? german
+          ? "Vergleich"
+          : "Comparison"
+        : german
+          ? "Korrektur"
+          : "Correction";
+  const rule = german ? "Grammatikregel" : "Grammar rule",
+    remember = german ? "Merke" : "Remember",
+    next = german ? "Nächste Übung" : "Next exercise";
+  const section = (
+    name: string,
+    heading: string,
+    content: string,
+    lang: "en" | "de" | "fa" = report.language,
+  ) =>
+    `<section data-correction-section="${name}"><h3 ${attrs(lang)}>${escape(heading)}</h3>${content}</section>`;
+  const sentence = (value: string) =>
+    `<span ${attrs(language(value))}>${inline(value)}</span>`;
+  const note = report.usageNote;
+  const noteTitle =
+    note?.kind === "style"
+      ? labels.style
+      : note?.kind === "meaning"
+        ? tr("تفاوت معنی", "Compare meanings", "Bedeutungen vergleichen")
+        : note?.kind === "clarify"
+          ? tr("منظورت چیست؟", "What did you mean?", "Was meinst du?")
+          : tr("یک نمونه برای تمرین", "Practice example", "Übungsbeispiel");
+  const usage = note
+    ? '<aside class="meaning-review" data-usage-note="' +
+      escape(note.kind) +
+      '" ' +
+      attrs(support) +
+      ">" +
+      "<p " +
+      attrs(support) +
+      ">" +
+      inline(note.message) +
+      "</p>" +
+      '<p class="usage-example" ' +
+      attrs(report.language) +
+      ">" +
+      escape(note.example) +
+      "</p></aside>"
+    : "";
+  if (note && !report.correction) {
+    const original =
+      '<p class="correction-original"><strong>' +
+      escape(labels.response) +
+      "</strong>" +
+      sentence(report.response) +
+      "</p>";
+    const status = tr(
+      "این نمونه نمره ندارد. متن خودت را با توجه به منظورت بازبینی کن.",
+      "This is an ungraded example. Check it against what you meant.",
+      "Dieses Beispiel ist unbewertet. Vergleiche es mit deiner Absicht.",
+    );
+    return (
+      '<div class="correction-feedback" ' +
+      attrs(support) +
+      ' data-correction-verdict="' +
+      report.verdict +
+      '">' +
+      (report.feedback
+        ? block("p", report.feedback, "correction-summary")
+        : "") +
+      section(
+        "correction",
+        noteTitle,
+        original + usage + block("p", status),
+        support,
+      ) +
+      "</div>"
+    );
+  }
+  const comparisonNote = usage
+    ? section("usage", noteTitle, usage, support)
+    : "";
+  if (report.draftHint) {
+    const original =
+      '<p class="correction-original"><strong>' +
+      escape(labels.response) +
+      "</strong>" +
+      sentence(report.response) +
+      "</p>";
+    const help =
+      '<aside class="meaning-review" data-draft-hint ' +
+      attrs(support) +
+      ">" +
+      block("p", report.draftHint) +
+      block(
+        "p",
+        tr(
+          "این راهنما نمره را تغییر نمی‌دهد.",
+          "Your score is unchanged.",
+          "Die Bewertung bleibt unverändert.",
+        ),
+      ) +
+      "</aside>";
+    return (
+      '<div class="correction-feedback" ' +
+      attrs(support) +
+      ' data-correction-verdict="' +
+      report.verdict +
+      '">' +
+      section(
+        "correction",
+        tr("یک قدم کوتاه", "One small step", "Ein kleiner Schritt"),
+        original + help,
+        support,
+      ) +
+      "</div>"
+    );
+  }
+  const question = report.spellingChoice;
+  const fullReadings =
+    question?.options.every((o) => o.sentence) &&
+    !report.otherSpellings?.length;
+  const choiceList = (entry: SpellingChoice) =>
+    fullReadings
+      ? "<strong>" +
+        tr(
+          "دو معنی ممکن است. جمله‌ها را با منظورت مقایسه کن.",
+          "Compare these two possible meanings.",
+          "Vergleiche die beiden möglichen Bedeutungen.",
+        ) +
+        "</strong><ul>" +
+        entry.options
+          .map(
+            (o) =>
+              "<li " +
+              attrs(support) +
+              ">" +
+              escape(o.meaning) +
+              "<p data-spelling-reading " +
+              attrs(report.language) +
+              ">" +
+              escape(o.sentence!) +
+              "</p></li>",
+          )
+          .join("") +
+        "</ul>"
+      : "<strong>" +
+        tr(
+          "منظورت کدام است؟",
+          "Which meaning did you intend?",
+          "Welche Bedeutung meinst du?",
+        ) +
+        " <bdi " +
+        attrs(report.language) +
+        ">" +
+        escape(entry.original) +
+        "</bdi>" +
+        "</strong><ul>" +
+        entry.options
+          .map(
+            ({ word, meaning }) =>
+              "<li " +
+              attrs(support) +
+              "><bdi " +
+              attrs(report.language) +
+              ">" +
+              escape(word) +
+              "</bdi> · " +
+              escape(meaning) +
+              "</li>",
+          )
+          .join("") +
+        "</ul>";
+  const options = question
+    ? '<aside class="meaning-review" data-spelling-choice ' +
+      attrs(support) +
+      ">" +
+      [question, ...(report.otherSpellings ?? [])].map(choiceList).join("") +
+      block(
+        "p",
+        fullReadings
+          ? tr(
+              "این‌ها پیشنهادند. متن و نمره‌ات تغییر نکرده‌اند.",
+              "These are suggestions. Your text and score are unchanged.",
+              "Das sind Vorschläge. Dein Text und deine Bewertung bleiben unverändert.",
+            )
+          : tr(
+              "واژهٔ مناسب را در متن خودت بنویس و دوباره بررسی کن. نمره تغییر نکرد.",
+              "Type the word you mean and check again. Your score is unchanged.",
+              "Schreib das passende Wort und prüfe erneut. Die Bewertung bleibt unverändert.",
+            ),
+      ) +
+      "</aside>"
+    : "";
+  const correction =
+    (report.response
+      ? `<p class="correction-original"><strong>${escape(labels.response)}</strong>${sentence(report.response)}</p>`
+      : "") +
+    (question
+      ? options
+      : report.correction
+        ? `<p class="correction-sentence" ${attrs(language(report.correction))}>${sentence(report.correction)}</p>` +
+          (report.meaningFa
+            ? block("p", report.meaningFa, "correction-translation")
+            : "")
+        : block(
+            "p",
+            compare
+              ? tr(
+                  "این تفاوت با یک پاسخ پذیرفته‌شدهٔ تمرین است. پاسخ تو هنوز نمره نگرفته است.",
+                  "This compares your wording with one accepted answer. Your response is unscored.",
+                  "Vergleich mit einer zulässigen Lösung. Deine Antwort bleibt unbewertet.",
+                )
+              : report.meaningIssues?.length || report.meaningQuestion
+                ? "معنی را با منظورت مقایسه کن. این پیشنهاد نمره نیست."
+                : labels.noCorrection,
+          ));
+  const nameNotice = confirmName
+    ? '<aside class="meaning-review" data-name-check ' +
+      attrs(support) +
+      ">" +
+      block(
+        "p",
+        tr(
+          "نام خانوادگی پیشنهادی را حتماً بررسی کن. ممکن است املای خودت درست باشد.",
+          "Please check the suggested surname. Your spelling may be correct.",
+          "Prüfe den vorgeschlagenen Nachnamen. Deine Schreibweise kann richtig sein.",
+        ),
+      ) +
+      "</aside>"
+    : "";
+  const sourceNotice = report.offlineModel
+    ? block(
+        "p",
+        tr(
+          "پیشنهاد مدل آفلاین • معنی جمله را خودت بررسی کن. نمره تغییر نکرد.",
+          "Offline model suggestion. Check the meaning. Your score is unchanged.",
+          "Vorschlag des Offline-Modells. Prüfe die Bedeutung. Deine Bewertung bleibt unverändert.",
+        ),
+        "correction-source",
+      )
+    : report.source === "ai" || report.source === "bounded"
+      ? block("p", labels[report.source], "correction-source")
+      : "";
+  const analysis = report.requestAlternative
+    ? tr("تفاوت دو معنی", "Two possible meanings", "Zwei mögliche Bedeutungen")
+    : compare
+      ? tr(
+          "تفاوت با نمونه",
+          "Comparison with the reference",
+          "Vergleich mit der Vorlage",
+        )
+      : labels.errors;
+  const headers = report.requestAlternative
+    ? [
+        labels.category,
+        tr("متن تو", "Your wording", "Dein Text"),
+        tr("برای درخواست", "For a demand", "Für eine Forderung"),
+        labels.why,
+      ]
+    : compare
+      ? [
+          labels.category,
+          tr("متن تو", "Your wording", "Dein Text"),
+          tr("متن نمونه", "Reference", "Vorlage"),
+          labels.why,
+        ]
+      : [labels.category, labels.original, labels.corrected, labels.why];
+  function cell(pos: number, content: string, lang: string = support) {
+    const tag = pos ? "td" : "th";
+    return `<${tag}${pos ? "" : ' scope="row"'} ${attrs(lang)}><span class="correction-cell-label" ${attrs(support)} aria-hidden="true">${escape(headers[pos]!)}</span>${content}</${tag}>`;
+  }
+  const table = report.points.length
+    ? `<div class="correction-table-wrap" tabindex="0" role="region" aria-label="${escape(analysis)}"><table><thead><tr>${headers.map((h) => `<th scope="col">${escape(h)}</th>`).join("")}</tr></thead><tbody>${report.points
+        .map((point) => {
+          const kind =
+            point.kind === "style"
+              ? "style"
+              : point.kind === "comparison"
+                ? "comparison"
+                : "error";
+          return `<tr data-correction-kind="${kind}">${cell(0, inline(point.category) + (kind === "style" ? `<br><small>${escape(labels.style)}</small>` : ""), language(point.category))}${cell(1, sentence(point.original || labels.missing), language(point.original || labels.missing))}${cell(2, sentence(point.corrected || labels.remove), language(point.corrected || labels.remove))}${cell(3, inline(point.explanation), language(point.explanation))}</tr>`;
+        })
+        .join("")}</tbody></table></div>`
+    : block("p", labels.noErrors);
+  const intent = report.intendedMeaningFa
+    ? `<p ${attrs("fa")}><strong ${attrs(support)}>${escape(labels.intent)}</strong> ${inline(report.intendedMeaningFa)}</p>`
+    : "";
+  const meaning = report.meaningIssues?.length
+    ? '<aside class="meaning-review" lang="fa" dir="rtl"><strong>بازبینی معنی روی دستگاه</strong>' +
+      report.meaningIssues
+        .map(
+          (issue) =>
+            '<div data-meaning-kind="' +
+            escape(issue.kind) +
+            '">' +
+            block("p", issue.note) +
+            '<p class="meaning-evidence" ' +
+            attrs(report.language) +
+            ">" +
+            escape(issue.evidence) +
+            "</p>" +
+            (issue.alternative
+              ? '<p lang="fa" dir="rtl">گزینه‌ای برای مقایسه</p><p class="meaning-option" ' +
+                attrs(report.language) +
+                ">" +
+                escape(issue.alternative) +
+                "</p>"
+              : "") +
+            "</div>",
+        )
+        .join("") +
+      "</aside>"
+    : report.meaningQuestion
+      ? '<aside class="meaning-review" data-meaning-clarification lang="fa" dir="rtl"><strong>یک سؤال برای روشن شدن معنی</strong>' +
+        block("p", report.meaningQuestion) +
+        "</aside>"
+      : "";
+  if (question)
+    return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${section("correction", fullReadings ? tr("مقایسهٔ جمله‌ها", "Compare sentences", "Sätze vergleichen") : tr("املای واژه", "Word spelling", "Schreibweise"), correction + meaning, support)}${report.points.length ? section("errors", tr("پیشنهاد املایی دیگر", "Other spelling suggestions", "Weitere Schreibvorschläge"), table, support) : ""}</div>`;
+  // Keep the source words in their own direction, even within Persian help.
+  const proof = report.graphRelations?.length
+    ? '<ul data-graph-relations="">' +
+      report.graphRelations
+        .map(
+          (row) =>
+            "<li><bdi " +
+            attrs(report.language) +
+            ">" +
+            escape(row.from) +
+            " → " +
+            escape(row.to) +
+            "</bdi>" +
+            block("p", row.rule) +
+            "</li>",
+        )
+        .join("") +
+      "</ul>"
+    : "";
+  const illustration = report.example
+    ? block("p", report.example) +
+      (report.exampleMeaningFa ? block("p", report.exampleMeaningFa) : "")
+    : "";
+  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${nameNotice}${section("correction", title, correction + intent + meaning, report.source === "bounded" ? support : report.language)}${comparisonNote}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), proof + illustration, support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
+}

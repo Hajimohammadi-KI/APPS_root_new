@@ -205,6 +205,72 @@ function attempt(overrides: Partial<TaskIdentity> = {}): AttemptEvent {
     previousAttemptId: null,
   };
 }
+test("open personal messages in either language do not receive unrelated argument counts", () => {
+  for (const language of ["en", "de"] as const) {
+    const open: PracticeTask = {
+      ...task,
+      constructionId: `${language}.c.001`,
+      answerPolicy: "open",
+      responseKind: "free_output",
+      prompt: "Write a short welcome message.",
+      acceptedAnswers: [],
+      solution: null,
+    };
+    const response = {
+      ...attempt(),
+      language,
+      task: open,
+      response: {
+        ...attempt().response,
+        text: language === "en" ? "I am ready." : "Ich bin bereit.",
+      },
+    };
+    const result = assessControlledTask(
+      response,
+      open,
+      at,
+      `personal-${language}`,
+    );
+    expect(result.verdict).toBe("not_assessed");
+    expect(result.feedback).not.toMatch(
+      /claim cues|reason cues|Behauptungssignale|Begründungssignale/,
+    );
+  }
+});
+test("C2 ambiguous-reference tasks offer a specific unscored self-check for both versions", () => {
+  for (const language of ["en", "de"] as const) {
+    const constructionId = language === "en" ? "en.c.079" : "de.c.076";
+    const open: PracticeTask = {
+      ...task,
+      id: `${constructionId}.transfer.0.writing.c2-transfer-20261112`,
+      constructionId,
+      stage: "transfer",
+      answerPolicy: "open",
+      responseKind: "free_output",
+      acceptedAnswers: [],
+      solution: null,
+    };
+    const response = {
+      ...attempt(),
+      language,
+      task: open,
+      response: {
+        ...attempt().response,
+        text: language === "en" ? "I agree." : "Ja.",
+      },
+    };
+    const result = assessControlledTask(response, open, at, `c2-${language}`);
+    expect(result.verdict).toBe("not_assessed");
+    expect(result.uncertainty).toBe(true);
+    expect(result.feedback).toMatch(
+      language === "en" ? /two versions/i : /zwei Fassungen/i,
+    );
+    expect(result.feedback).toMatch(
+      language === "en" ? /one sentence/i : /ein(?:en|em)? Satz/i,
+    );
+    expect(result.dimensions.grammar).toBe("unknown");
+  }
+});
 test("closed-answer assessment requires matching task context, version, language and review status", () => {
   expect(assessControlledTask(attempt(), task, at, "match").verdict).toBe(
     "pass",
@@ -276,6 +342,43 @@ test("even an accidentally closed speaking task cannot grade its typed transcrip
   expect(result.uncertainty).toBe(true);
 });
 
+test("C2 line observations never promote free writing or transcripts to a pass", () => {
+  const openTask: PracticeTask = {
+    ...task,
+    id: "en.c.079.transfer.0.writing.clarity-202611064.c2-transfer-20261112",
+    constructionId: "en.c.079",
+    stage: "transfer",
+    answerPolicy: "open",
+    responseKind: "free_output",
+    acceptedAnswers: [],
+    solution: null,
+  };
+  const response = { ...attempt(), task: openTask };
+  response.response.text =
+    "The researcher approved the report.\nThe supervisor approved the report.";
+  const result = assessControlledTask(response, openTask, at, "open-c2");
+  expect(result.verdict).toBe("not_assessed");
+  expect(result.dimensions.grammar).toBe("unknown");
+  expect(result.feedback).toContain("researcher");
+  expect(result.feedback).toContain("supervisor");
+  expect(result.feedback).toContain("does not assess meaning or grammar");
+  const spoken = {
+    ...openTask,
+    id: openTask.id.replace(".0.writing", ".1.speaking"),
+    modality: "speaking" as const,
+  };
+  const speechResult = assessControlledTask(
+    { ...response, task: spoken },
+    spoken,
+    at,
+    "spoken-c2",
+  );
+  expect(speechResult.verdict).toBe("not_assessed");
+  expect(speechResult.feedback).not.toContain(
+    "Text differences between the two lines",
+  );
+});
+
 test.each([
   ["Are you ready?.", "Are you ready?"],
   ["You are ready!.", "You are ready!"],
@@ -345,4 +448,40 @@ test("W33 a key that ends in a placeholder ellipsis is withheld as content needi
   );
   expect(result.verdict).toBe("not_assessed");
   expect(result.feedback).toContain("needs content repair");
+});
+
+test("a typed transcript without audio never promises a recording for review", () => {
+  for (const lang of ["en", "de"] as const) {
+    const target = {
+      ...task,
+      constructionId: lang + ".c.001",
+      modality: "speaking" as const,
+      answerPolicy: "open" as const,
+      acceptedAnswers: [],
+    };
+    const typed = { ...attempt(), task: target, language: lang, audio: null };
+    const saved = assessControlledTask(typed, target, at, "text");
+    expect(saved.verdict).toBe("not_assessed");
+    expect(saved.feedback).toContain(lang === "en" ? "Text only" : "Nur Text");
+    const recorded = assessControlledTask(
+      {
+        ...typed,
+        audio: {
+          id: "local",
+          sha256: "f".repeat(64),
+          bytes: 2500,
+          durationMs: 1200,
+          mime: "audio/webm",
+          persisted: true,
+        },
+      },
+      target,
+      at,
+      "recorded",
+    );
+    expect(recorded.verdict).toBe("not_assessed");
+    expect(recorded.feedback).toContain(
+      lang === "en" ? "original recording" : "Originalaufnahme",
+    );
+  }
 });

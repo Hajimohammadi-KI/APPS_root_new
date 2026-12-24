@@ -1,5 +1,20 @@
+import { recordingQuality, type RecordingIssue } from "./recording-quality";
+export { recordingAdvice } from "./recording-quality";
 import { normalizeText, tokenizeText } from "./text";
 import { alignAnswers } from "./automaticity/answer-alignment";
+import { pronunciationContrasts as contrasts } from "./pronunciation-coach";
+export {
+  pronunciationPracticePlan,
+  canKeepSpeechTake,
+  canCompareSpeechTakes,
+  type SpeechPracticeTake,
+} from "./pronunciation-coach";
+export { auditPacket } from "./review-audit";
+export { makePronunciationSheet, makeDiscourseSheet } from "./review-sheet";
+export {
+  makeSpeechReviewDocument,
+  hasSpeechTarget,
+} from "./speech-review-document";
 export { describeAnswerEdits } from "./automaticity/answer-alignment";
 /** Legacy numeric accuracy is a placeholder on unverified evidence, never a grade. */
 export function spokenPracticeEvidence() {
@@ -31,9 +46,14 @@ export function splitSpokenSentences(
   return result;
 }
 export interface WaveformDescription {
+  readonly recordingIssue?: RecordingIssue | null;
   readonly durationSeconds: number;
   readonly activeSeconds: number;
   readonly quietIntervals: number;
+  readonly quietSpans?: readonly {
+    readonly startSeconds: number;
+    readonly endSeconds: number;
+  }[];
   readonly clipped: boolean;
   readonly fluencyScore: null;
 }
@@ -50,7 +70,7 @@ export function describeWaveform(
   )
     return null;
   const windowSize = Math.max(1, Math.round(sampleRate * 0.02));
-  const frames: { active: boolean; samples: number }[] = [];
+  const frames: { active: boolean; samples: number; start: number }[] = [];
   let clipped = false,
     active = 0;
   for (let start = 0; start < samples.length; start += windowSize) {
@@ -64,14 +84,23 @@ export function describeWaveform(
     }
     const audible = Math.sqrt(sum / (end - start)) >= 0.01;
     if (audible) active += end - start;
-    frames.push({ active: audible, samples: end - start });
+    frames.push({ active: audible, samples: end - start, start });
   }
   let quiet = 0,
     quietIntervals = 0,
     heard = false;
+  const quietSpans: { startSeconds: number; endSeconds: number }[] = [];
   for (const frame of frames) {
     if (frame.active) {
-      if (heard && quiet / sampleRate >= 0.3) quietIntervals++;
+      if (heard && quiet / sampleRate >= 0.3) {
+        quietIntervals++;
+        // زمان‌ها فقط برای بازشنوی خود ضبط هستند؛ بخش آغاز و پایان و نمره حذف‌اند.
+        if (quietSpans.length < 12)
+          quietSpans.push({
+            startSeconds: (frame.start - quiet) / sampleRate,
+            endSeconds: frame.start / sampleRate,
+          });
+      }
       heard = true;
       quiet = 0;
     } else quiet += frame.samples;
@@ -80,30 +109,100 @@ export function describeWaveform(
     durationSeconds: samples.length / sampleRate,
     activeSeconds: active / sampleRate,
     quietIntervals,
+    quietSpans,
     clipped,
     fluencyScore: null,
   };
 }
-/** Decode and describe on this device; no raw audio leaves this function. */
-export async function describeRecording(
-  blob: Blob,
-): Promise<WaveformDescription | null> {
+
+/** Duplicate microphone channels can be read without mixing distinct signals. */
+export function selectMirroredMicrophoneChannel(
+  first: Float32Array,
+  second: Float32Array,
+): Float32Array | null {
+  if (!first.length || first.length !== second.length) return null;
+  let firstEnergy = 0,
+    secondEnergy = 0,
+    differenceEnergy = 0;
+  for (let i = 0; i < first.length; i++) {
+    const a = first[i]!,
+      b = second[i]!;
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+    firstEnergy += a * a;
+    secondEnergy += b * b;
+    differenceEnergy += (a - b) ** 2;
+  }
+  const referenceEnergy = Math.max(firstEnergy, secondEnergy);
+  return referenceEnergy > 0 && differenceEnergy <= referenceEnergy * 0.0001
+    ? first
+    : null;
+}
+/** Decoded samples are transient and stay on this device. Request 16 kHz
+ * from the browser decoder for local speech inference, never drop frames. */
+export async function decodeRecordingSignal(blob: Blob, at16k = false) {
   if (
     typeof AudioContext === "undefined" ||
     !blob.size ||
     blob.size > 20_000_000
   )
     return null;
-  const context = new AudioContext();
+  const context = at16k
+    ? new OfflineAudioContext(1, 1, 16000)
+    : new AudioContext();
   try {
     const audio = await context.decodeAudioData(await blob.arrayBuffer());
-    if (audio.numberOfChannels !== 1) return null; // Do not hide a silent channel by averaging.
-    return describeWaveform(audio.getChannelData(0), audio.sampleRate);
+    // کانال‌ها فقط اگر نسخهٔ تقریباً یکسان باشند پذیرفته می‌شوند؛ میانگین‌گیری
+    // می‌تواند کانال خاموش یا متفاوت را پنهان و مشاهده را گمراه‌کننده کند.
+    const samples =
+      audio.numberOfChannels === 1
+        ? audio.getChannelData(0)
+        : audio.numberOfChannels === 2
+          ? selectMirroredMicrophoneChannel(
+              audio.getChannelData(0),
+              audio.getChannelData(1),
+            )
+          : null;
+    if (!samples) return null;
+    // رمزگشایی Opus ممکن است قله‌ای کمی بالاتر از یک بسازد؛ کاهش یکسان
+    // کل سیگنال مانع حذف ضبط می‌شود و نسبت دامنه‌ها را نگه می‌دارد.
+    let peak = 1;
+    for (const sample of samples) {
+      if (!Number.isFinite(sample)) return null;
+      peak = Math.max(peak, Math.abs(sample));
+    }
+    const bounded =
+      peak > 1
+        ? Float32Array.from(samples, (sample) => sample / peak)
+        : samples;
+    return { samples: bounded, rate: audio.sampleRate };
   } catch {
     return null;
   } finally {
-    await context.close();
+    if ("close" in context) await context.close();
   }
+}
+export async function describeRecording(
+  blob: Blob,
+): Promise<WaveformDescription | null> {
+  const signal = await decodeRecordingSignal(blob);
+  if (!signal) return null;
+  const { samples, rate } = signal;
+  const quality = recordingQuality(samples, rate);
+  if (!quality) return describeWaveform(samples, rate);
+  return {
+    recordingIssue: quality.issue,
+    durationSeconds: quality.durationSeconds,
+    activeSeconds: quality.activeSeconds,
+    quietIntervals: quality.issue ? 0 : quality.gapCount,
+    quietSpans: quality.issue
+      ? []
+      : quality.gaps.map(({ start, end }) => ({
+          startSeconds: start,
+          endSeconds: end,
+        })),
+    clipped: quality.issue === "clipped",
+    fluencyScore: null,
+  };
 }
 export interface WarningCalibration {
   readonly threshold: number;
@@ -163,21 +262,163 @@ export function pronunciationWarning(
   // has been published for the target language and speaker population.
   return null;
 }
-const contrasts = {
-  en: [
-    { words: ["thin", "tin"], phonemes: ["θɪn", "tɪn"] },
-    { words: ["think", "sink"], phonemes: ["θɪŋk", "sɪŋk"] },
-    { words: ["wet", "vet"], phonemes: ["wɛt", "vɛt"] },
-    { words: ["west", "vest"], phonemes: ["wɛst", "vɛst"] },
-    { words: ["ship", "sheep"], phonemes: ["ʃɪp", "ʃiːp"] },
-  ],
-  de: [
-    { words: ["schön", "schon"], phonemes: ["ʃøːn", "ʃoːn"] },
-    { words: ["fühlen", "fielen"], phonemes: ["ˈfyːlən", "ˈfiːlən"] },
-    { words: ["drücken", "drucken"], phonemes: ["ˈdʁʏkən", "ˈdʁʊkən"] },
-    { words: ["ich", "ach"], phonemes: ["ɪç", "ax"] },
-  ],
-} as const;
+
+// مالکیت پخش جلوی قطع‌شدن صدای تازه توسط لغوِ درخواست قدیمی را می‌گیرد.
+const activeLocalReferences = new WeakMap<object, { release: () => void }>();
+
+/** Only a voice explicitly marked local can read an entered reference aloud.
+ * This is a listening aid, not a pronunciation assessment. */
+export function playLocalSpeechReference(
+  text: string,
+  locale: string,
+  onError: () => void,
+  environment: {
+    readonly speechSynthesis?: Pick<
+      SpeechSynthesis,
+      "getVoices" | "speak" | "cancel"
+    > &
+      Partial<
+        Pick<SpeechSynthesis, "addEventListener" | "removeEventListener">
+      >;
+    readonly SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance;
+  } | null = typeof window === "undefined" ? null : window,
+  options: {
+    readonly signal?: AbortSignal;
+    readonly waitForVoicesMs?: number;
+    readonly rate?: number;
+    readonly maxTextLength?: number;
+    readonly onEnd?: () => void;
+  } = {},
+): boolean {
+  const maxTextLength =
+    options.maxTextLength === undefined ? 500 : options.maxTextLength;
+  if (
+    !text.trim() ||
+    !Number.isInteger(maxTextLength) ||
+    maxTextLength < 1 ||
+    maxTextLength > 10000 ||
+    text.length > maxTextLength ||
+    !environment ||
+    options.signal?.aborted ||
+    (options.rate !== undefined &&
+      (!Number.isFinite(options.rate) ||
+        options.rate < 0.5 ||
+        options.rate > 2))
+  )
+    return false;
+  const synthesis = environment.speechSynthesis;
+  const Utterance = environment.SpeechSynthesisUtterance;
+  if (!synthesis || !Utterance) return false;
+  const matchingVoice = (voices: SpeechSynthesisVoice[]) =>
+    voices.find(
+      (candidate) =>
+        candidate.localService === true &&
+        candidate.lang.toLowerCase() === locale.toLowerCase(),
+    );
+  const speak = (voice: SpeechSynthesisVoice) => {
+    const utterance = new Utterance(text);
+    utterance.lang = locale;
+    utterance.voice = voice;
+    utterance.rate = options.rate ?? 1;
+    const release = () => {
+      options.signal?.removeEventListener("abort", abortPlayback);
+      if (activeLocalReferences.get(synthesis) === owner)
+        activeLocalReferences.delete(synthesis);
+    };
+    const abortPlayback = () => {
+      const ownsPlayback = activeLocalReferences.get(synthesis) === owner;
+      release();
+      if (ownsPlayback) synthesis.cancel();
+    };
+    const owner = { release };
+    utterance.onend = () => {
+      const ownsPlayback = activeLocalReferences.get(synthesis) === owner;
+      release();
+      if (ownsPlayback && !options.signal?.aborted) options.onEnd?.();
+    };
+    utterance.onerror = (event) => {
+      const ownsPlayback = activeLocalReferences.get(synthesis) === owner;
+      release();
+      if (
+        ownsPlayback &&
+        !options.signal?.aborted &&
+        event.error !== "canceled" &&
+        event.error !== "interrupted"
+      )
+        onError();
+    };
+    activeLocalReferences.get(synthesis)?.release();
+    synthesis.cancel();
+    activeLocalReferences.set(synthesis, owner);
+    options.signal?.addEventListener("abort", abortPlayback, { once: true });
+    if (options.signal?.aborted) {
+      abortPlayback();
+      return;
+    }
+    try {
+      synthesis.speak(utterance);
+    } catch (error) {
+      release();
+      throw error;
+    }
+  };
+  try {
+    const voices = synthesis.getVoices();
+    const voice = matchingVoice(voices);
+    if (voice) {
+      speak(voice);
+      return true;
+    }
+    // فهرست ممکن است از پیش دارای صداهای دیگر باشد و صدای هدف دیرتر برسد.
+    if (!synthesis.addEventListener || !synthesis.removeEventListener)
+      return false;
+
+    let done = false;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const cleanup = () => {
+      synthesis.removeEventListener?.("voiceschanged", onVoicesChanged);
+      options.signal?.removeEventListener("abort", onAbort);
+      if (timeout !== undefined) clearTimeout(timeout);
+    };
+    const onAbort = () => {
+      if (done) return;
+      done = true;
+      cleanup();
+    };
+    const onVoicesChanged = () => {
+      if (done) return;
+      if (options.signal?.aborted) {
+        onAbort();
+        return;
+      }
+      try {
+        const available = matchingVoice(synthesis.getVoices());
+        if (!available) return;
+        done = true;
+        cleanup();
+        speak(available);
+      } catch {
+        done = true;
+        cleanup();
+        if (!options.signal?.aborted) onError();
+      }
+    };
+    synthesis.addEventListener("voiceschanged", onVoicesChanged);
+    options.signal?.addEventListener("abort", onAbort, { once: true });
+    timeout = setTimeout(() => {
+      if (done) return;
+      done = true;
+      cleanup();
+      if (!options.signal?.aborted) onError();
+    }, options.waitForVoicesMs ?? 1500);
+    // A voice may arrive between the first read and registering the listener.
+    onVoicesChanged();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A small reviewed pronunciation lexicon; no G2P guess for unknown words. */
 export function phoneticPractice(text: string, language: "en" | "de") {
   const words = new Set(
@@ -195,25 +436,30 @@ export function compareSpeechSounds(
   target: string,
   language: "en" | "de",
 ) {
-  const lexicon = new Map<string, string>();
-  for (const pair of contrasts[language])
-    pair.words.forEach((word, i) => lexicon.set(word, pair.phonemes[i]!));
   return compareSpeechTarget(transcript, target).edits.flatMap((edit) => {
     if (edit.type !== "replace") return [];
-    const recognizedPhonemes = lexicon.get(edit.original),
-      targetPhonemes = lexicon.get(edit.expected);
-    return recognizedPhonemes && targetPhonemes
-      ? [
-          {
-            recognizedWord: edit.original,
-            targetWord: edit.expected,
-            recognizedPhonemes,
-            targetPhonemes,
-            source: "transcript-only" as const,
-            pronunciationScore: null,
-          },
-        ]
-      : [];
+    const pair = contrasts[language].find(
+      (candidate) =>
+        candidate.words.some((word) => word === edit.original) &&
+        candidate.words.some((word) => word === edit.expected),
+    );
+    if (!pair) return [];
+    return [
+      {
+        recognizedWord: edit.original,
+        targetWord: edit.expected,
+        recognizedPhonemes:
+          pair.phonemes[
+            pair.words.findIndex((word) => word === edit.original)
+          ]!,
+        targetPhonemes:
+          pair.phonemes[
+            pair.words.findIndex((word) => word === edit.expected)
+          ]!,
+        source: "transcript-only" as const,
+        pronunciationScore: null,
+      },
+    ];
   });
 }
 
@@ -317,3 +563,8 @@ export class RecognitionCollector {
     };
   }
 }
+
+// Share the offline validation and teacher forms with both browsers and the CLI.
+export * from "./review-intake";
+export { makeStandardReview } from "./standard-review";
+export { reviewDates } from "./review-calendar";

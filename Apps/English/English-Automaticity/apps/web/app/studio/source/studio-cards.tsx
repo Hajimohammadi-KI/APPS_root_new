@@ -12,6 +12,7 @@ import {
 } from "./studio-helpers";
 import {
   persianTaskSteps,
+  rehearsal,
   readSupportLanguage,
   type SupportLanguage,
 } from "@automaticity/learning-core/automaticity";
@@ -111,8 +112,10 @@ export function StepPicker({
       dir={persian ? "rtl" : "ltr"}
     >
       <summary>
-        {persian ? "گام" : "Step"} {active + 1} / {stepLabels.length} ·{" "}
-        {labels[active]}
+        {persian
+          ? `گام ${active + 1} از ${labels.length}`
+          : `Step ${active + 1} / ${stepLabels.length}`}{" "}
+        · {labels[active]}
       </summary>
       <div
         className="steps"
@@ -140,15 +143,51 @@ export function CoachCard({
   matchedChunkTexts,
   onSpeak,
   supportLanguage,
+  audioDisabled = false,
 }: Readonly<{
   language: StudioLanguage;
   selected: ConversationTopic;
   matchedChunkTexts: ReadonlySet<string>;
   onSpeak: (text: string) => void;
   supportLanguage?: SupportLanguage;
+  audioDisabled?: boolean;
 }>) {
   const selectedLanguage = useStudioSupportLanguage(language);
   const persian = (supportLanguage ?? selectedLanguage) === "fa";
+  const [progress, setProgress] = useState({ id: selected.id, step: 1 });
+  const warm = rehearsal(
+    selected.language,
+    persian ? "fa" : selected.language,
+    selected.topic,
+    selected.task,
+    progress.id === selected.id ? progress.step : 1,
+  );
+  const changeStep = (step: number) => setProgress({ id: selected.id, step });
+  const promptControls = (
+    <>
+      <button
+        type="button"
+        className="prompt-audio"
+        disabled={audioDisabled}
+        onClick={() => onSpeak(selected.task)}
+      >
+        {persian
+          ? selected.language === "de"
+            ? "متن سؤال را به آلمانی بشنو"
+            : "متن سؤال را به انگلیسی بشنو"
+          : selected.language === "de"
+            ? "Aufgabe anhören"
+            : "Hear prompt"}
+      </button>
+      <a className="studio-record-link" href="#studio-recording">
+        {persian
+          ? "برو به ضبط پاسخ"
+          : selected.language === "de"
+            ? "Zur Aufnahme"
+            : "Go to recording"}
+      </a>
+    </>
+  );
   return (
     <div className="coach-card">
       <div className="coach-topic">
@@ -168,23 +207,82 @@ export function CoachCard({
               ? "Deine Sprechtrainerin"
               : "Your speaking coach"}
           </strong>
-          <p>{selected.task}</p>
-          <button
-            className="prompt-audio"
-            onClick={() => onSpeak(selected.task)}
-          >
-            ▶{" "}
-            {persian
-              ? `متن سؤال را به ${language === "de" ? "آلمانی" : "انگلیسی"} بشنو`
-              : language === "de"
-                ? "Aufgabe anhören"
-                : "Hear prompt"}
-          </button>
+          <div className="studio-rehearsal" data-rehearsal-step={warm.step}>
+            <div aria-live="polite" aria-atomic="true">
+              <div
+                className="rehearsal-cue"
+                dir={persian ? "rtl" : "ltr"}
+                lang={warm.lang}
+              >
+                <span dir="ltr">
+                  {persian
+                    ? String(warm.step).replace(
+                        /\d/g,
+                        (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)] ?? d,
+                      ) + " / ۵"
+                    : warm.step + " / 5"}
+                </span>{" "}
+                {warm.cue}
+              </div>
+              {warm.model ? (
+                <p lang={selected.language} dir="ltr">
+                  {warm.model}
+                </p>
+              ) : null}
+            </div>
+            <div
+              className="rehearsal-actions"
+              lang={warm.lang}
+              dir={persian ? "rtl" : "ltr"}
+            >
+              {warm.step === 5 ? (
+                promptControls
+              ) : warm.model ? (
+                <button
+                  type="button"
+                  className="prompt-audio"
+                  disabled={audioDisabled}
+                  onClick={() => {
+                    if (warm.model) onSpeak(warm.model);
+                  }}
+                >
+                  {warm.listen}
+                </button>
+              ) : null}
+              {warm.canRepeat ? (
+                <button
+                  className="rehearsal-advance"
+                  type="button"
+                  data-rehearsal-next={warm.step < 5 ? "" : undefined}
+                  data-rehearsal-reset={warm.step === 5 ? "" : undefined}
+                  onClick={() =>
+                    changeStep(warm.step === 5 ? 1 : warm.step + 1)
+                  }
+                >
+                  {warm.step === 5 ? warm.reset : warm.next}
+                </button>
+              ) : null}
+            </div>
+            {warm.step < 5 ? (
+              <details
+                key={selected.id}
+                className="rehearsal-skip"
+                lang={warm.lang}
+                dir={persian ? "rtl" : "ltr"}
+              >
+                <summary>{warm.skip}</summary>
+                <p dir="ltr" lang={selected.language}>
+                  {selected.task}
+                </p>
+                <div className="rehearsal-actions">{promptControls}</div>
+              </details>
+            ) : null}
+          </div>
         </div>
       </div>
       {persian ? (
-        <section className="studio-persian-task-guide" lang="fa" dir="rtl">
-          <h3>این گفت‌وگو را چگونه انجام دهم؟</h3>
+        <details className="studio-persian-task-guide" lang="fa" dir="rtl">
+          <summary>این گفت‌وگو را چگونه انجام دهم؟</summary>
           <ol>
             {persianTaskSteps(
               language,
@@ -195,12 +293,12 @@ export function CoachCard({
               <li key={step}>{step}</li>
             ))}
           </ol>
-        </section>
+        </details>
       ) : null}
-      <section
-        className="spoken-chunk-bank"
-        aria-labelledby="spoken-chunk-title"
-      >
+      <details className="spoken-chunk-bank">
+        <summary>
+          {persian ? "عبارت‌های کمکی اختیاری" : "Optional speaking phrases"}
+        </summary>
         <div className="spoken-chunk-heading">
           <div>
             <small>NATURAL SPOKEN ENGLISH</small>
@@ -234,6 +332,7 @@ export function CoachCard({
                 <div className="spoken-chunk-actions">
                   <button
                     type="button"
+                    disabled={audioDisabled}
                     onClick={() => onSpeak(chunk.example)}
                     aria-label={`Hear ${chunk.text}`}
                   >
@@ -245,7 +344,7 @@ export function CoachCard({
             );
           })}
         </ul>
-      </section>
+      </details>
     </div>
   );
 }
@@ -271,6 +370,7 @@ export function RecordCard({
   onContinueTyping,
   onReplay,
   onRecord,
+  onCancelMicrophoneRequest,
   onPauseOrResume,
   onStop,
   onEvaluate,
@@ -301,6 +401,7 @@ export function RecordCard({
   onContinueTyping: () => void;
   onReplay: () => void;
   onRecord: () => void;
+  onCancelMicrophoneRequest: () => void;
   onPauseOrResume: () => void;
   onStop: () => void;
   onEvaluate: () => void;
@@ -310,8 +411,9 @@ export function RecordCard({
   onConfirmTranscript: () => void;
   onClearTranscriptForRecording: () => void;
 }>) {
+  const persian = useStudioSupportLanguage("en") === "fa";
   return (
-    <div className="record-card">
+    <div className="record-card" id="studio-recording" tabIndex={-1}>
       <div
         className={`mic ${recordingState === "recording" ? "recording" : ""}`}
         aria-hidden="true"
@@ -390,6 +492,17 @@ export function RecordCard({
           >
             <em /> Record
           </button>
+          {starting && (
+            <button
+              type="button"
+              data-cancel-microphone-request=""
+              onClick={onCancelMicrophoneRequest}
+              lang={persian ? "fa" : "en"}
+              dir={persian ? "rtl" : "ltr"}
+            >
+              {persian ? "لغو درخواست میکروفون" : "Cancel microphone request"}
+            </button>
+          )}
           <button
             onClick={onPauseOrResume}
             disabled={recordingState === "idle"}
@@ -429,6 +542,7 @@ export function RecordCard({
         <b>{text.transcript}</b>
         <textarea
           ref={transcriptRef}
+          data-no-context-help=""
           aria-describedby="studio-transcript-basis"
           value={`${displayTranscript}${interimTranscript ? ` ${interimTranscript}` : ""}`}
           placeholder={text.transcriptPlaceholder}

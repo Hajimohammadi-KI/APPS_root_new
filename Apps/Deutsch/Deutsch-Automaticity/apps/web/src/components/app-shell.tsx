@@ -11,6 +11,7 @@ import { LearningNavigation } from "@/components/learning-navigation";
 import { navigationConfig } from "@/components/navigation-config";
 import { ApiConnectionStatus } from "@/components/api-connection-status";
 import { Brand } from "@/components/brand";
+import { PersianRouteHelp } from "@/components/persian-route-help";
 import { Disclosure } from "@/components/ui/disclosure";
 import { MobileNavigation } from "@/components/mobile-navigation";
 import { InstallAppButton } from "@/features/pwa/install-app-button";
@@ -65,9 +66,6 @@ export function AppShell({
     ) ?? primaryNavigation[0];
   const extraTitle: Record<string, string> = {
     "/automatik": "Automatik",
-    "/themen": "Themen",
-    "/klassik": "Klassische Übungen",
-    "/deutsch-mit-marija": "Deutsch mit Marija",
     "/offline": "Offline",
   };
   const currentLabel =
@@ -75,11 +73,9 @@ export function AppShell({
       (item) => item.href === pathname,
     )?.label ??
     extraTitle[pathname] ??
-    (pathname.startsWith("/deutsch-mit-marija/uebung/")
-      ? "Übung mit Marija"
-      : pathname === navigationConfig.de.settings
-        ? "Einstellungen"
-        : current.label);
+    (pathname === navigationConfig.de.settings
+      ? "Einstellungen"
+      : current.label);
   if (
     pathname === "/staff" ||
     pathname.startsWith("/staff/") ||
@@ -109,59 +105,62 @@ export function AppShell({
               </div>
               <strong className="topbar-title text-sm">{currentLabel}</strong>
             </div>
-            <details className="app-tools">
-              <summary>Hilfe & Werkzeuge</summary>
-              <div className="app-tools-panel">
-                <p>Lesen, Installation und Verbindung</p>
-                <label className="flex w-full flex-col gap-2 rounded-xl border border-slate-200 p-3">
-                  <span className="font-semibold">
-                    زبان مادری برای راهنما · Muttersprache
-                  </span>
-                  <select
-                    className="min-h-11 rounded-lg border border-slate-300 bg-white px-3"
-                    data-native-language-select=""
-                    value={supportLanguage ?? "fa"}
-                    onChange={(event) => {
-                      const selected = event.currentTarget.value;
-                      if (
-                        selected !== "fa" &&
-                        selected !== "en" &&
-                        selected !== "de"
-                      )
-                        return;
-                      if (!saveSupportLanguage("de", selected)) {
-                        setLanguageSaveFailed(true);
-                        return;
-                      }
-                      setLanguageSaveFailed(false);
-                      setSupportLanguage(selected);
-                      window.dispatchEvent(
-                        new CustomEvent("automaticity:support-language", {
-                          detail: { target: "de", language: selected },
-                        }),
-                      );
-                    }}
-                  >
-                    <option value="fa">فارسی</option>
-                    <option value="en">English</option>
-                    <option value="de">Deutsch</option>
-                  </select>
-                </label>
-                {languageSaveFailed ? (
-                  <p role="status">زبان راهنما در این مرورگر ذخیره نشد.</p>
-                ) : null}
-                <ApiConnectionStatus />
-                <NeuroReader
-                  onOpenSettings={() => router.push("/einstellungen")}
-                  onToggleReadingRuler={(readingRuler) =>
-                    updateSettings({ readingRuler })
-                  }
-                  settings={state.settings}
-                />
-                <UserGuideButton />
-                <InstallAppButton surface="header" />
-              </div>
-            </details>
+            <div className="learner-actions">
+              {persianGuide ? <PersianRouteHelp guide={persianGuide} /> : null}
+              <details className="app-tools" name="learner-actions">
+                <summary>Hilfe & Werkzeuge</summary>
+                <div className="app-tools-panel">
+                  <p>Lesen, Installation und Verbindung</p>
+                  <label className="flex w-full flex-col gap-2 rounded-xl border border-slate-200 p-3">
+                    <span className="font-semibold">
+                      زبان مادری برای راهنما · Muttersprache
+                    </span>
+                    <select
+                      className="min-h-11 rounded-lg border border-slate-300 bg-white px-3"
+                      data-native-language-select=""
+                      value={supportLanguage ?? "fa"}
+                      onChange={(event) => {
+                        const selected = event.currentTarget.value;
+                        if (
+                          selected !== "fa" &&
+                          selected !== "en" &&
+                          selected !== "de"
+                        )
+                          return;
+                        if (!saveSupportLanguage("de", selected)) {
+                          setLanguageSaveFailed(true);
+                          return;
+                        }
+                        setLanguageSaveFailed(false);
+                        setSupportLanguage(selected);
+                        window.dispatchEvent(
+                          new CustomEvent("automaticity:support-language", {
+                            detail: { target: "de", language: selected },
+                          }),
+                        );
+                      }}
+                    >
+                      <option value="fa">فارسی</option>
+                      <option value="en">English</option>
+                      <option value="de">Deutsch</option>
+                    </select>
+                  </label>
+                  {languageSaveFailed ? (
+                    <p role="status">زبان راهنما در این مرورگر ذخیره نشد.</p>
+                  ) : null}
+                  <ApiConnectionStatus />
+                  <NeuroReader
+                    onOpenSettings={() => router.push("/einstellungen")}
+                    onToggleReadingRuler={(readingRuler) =>
+                      updateSettings({ readingRuler })
+                    }
+                    settings={state.settings}
+                  />
+                  <UserGuideButton />
+                  <InstallAppButton surface="header" />
+                </div>
+              </details>
+            </div>
           </div>
         </header>
         <main
@@ -181,27 +180,6 @@ export function AppShell({
                 onPinToggle={() => updateHomeMenuPin(false)}
                 pinned
               />
-            </section>
-          ) : null}
-          {persianGuide ? (
-            <section
-              className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-right leading-7"
-              lang="fa"
-              dir="rtl"
-              aria-label="راهنمای فارسی این صفحه"
-            >
-              <h2 className="mb-2 font-bold">{persianGuide.title}</h2>
-              <ol className="list-decimal space-y-1 ps-6">
-                {persianGuide.steps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-              <a
-                className="mt-3 inline-block font-semibold underline"
-                href={persianGuide.next.href}
-              >
-                {persianGuide.next.label} ←
-              </a>
             </section>
           ) : null}
           {children}

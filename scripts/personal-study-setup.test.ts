@@ -13,6 +13,10 @@ import {
 } from "./lib/reviewed-curriculum";
 import { sha256, type CoverageCell } from "./lib/automaticity-release-reviews";
 import {
+  personalWritingStudy,
+  type ObservationRequest,
+} from "./lib/personal-study-observations";
+import {
   personalStudyReadiness,
   freezePersonalStudy,
   personalStudyStatus,
@@ -33,12 +37,13 @@ let catalog: {
   reviews: unknown[];
 };
 let draft: PersonalStudyDraft;
-beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "personal-study-synthetic-"));
+// Isolate each language and its synthetic review files from learner data.
+async function buildFixture(language: "en" | "de") {
+  const root = await mkdtemp(join(tmpdir(), "personal-study-synthetic-"));
   const task: PracticeTask = {
     id: "practice",
     version: "1",
-    constructionId: "en.c.001",
+    constructionId: `${language}.c.001`,
     familyId: "G01",
     itemFamily: "practice-family",
     contextId: "practice-context",
@@ -63,13 +68,13 @@ beforeAll(async () => {
     sourceId: "practice-source",
   };
   const pack: CurriculumPack = {
-    language: "en",
+    language,
     version: "1",
     mappingVersion: "1",
     units: [
       {
-        id: "en.c.001",
-        language: "en",
+        id: task.constructionId,
+        language,
         title: "Engineering fixture only",
         level: "A1",
         familyIds: ["G01"],
@@ -84,7 +89,7 @@ beforeAll(async () => {
       },
     ],
   };
-  practice = [pack];
+  const practice = [pack];
   const privatePack = structuredClone(pack);
   privatePack.units[0]!.tasks = ["pre", "post", "day7", "day30"].map(
     (phase) => ({
@@ -100,7 +105,7 @@ beforeAll(async () => {
   const unit = privatePack.units[0]!;
   const cells: CoverageCell[] = [
     {
-      language: "en",
+      language,
       constructionId: unit.id,
       contentVersion: "1",
       mappingVersion: "1",
@@ -144,7 +149,7 @@ beforeAll(async () => {
       contentReviews: [review(packet.contentEvidenceDraft)],
       evaluatorReviews: [evaluator],
     },
-    new Map([["en", privatePack]]),
+    new Map([[language, privatePack]]),
     cells,
     [],
     "artifacts/curriculum-review-import/synthetic",
@@ -156,13 +161,13 @@ beforeAll(async () => {
   }
   const applied = await applyCurriculumReviews(
     root,
-    new Map([["en", privatePack]]),
+    new Map([[language, privatePack]]),
     cells,
     prepared.reviews,
     now,
   );
-  const reviewedPack = applied.packs.get("en")!;
-  catalog = {
+  const reviewedPack = applied.packs.get(language)!;
+  const catalog = {
     schemaVersion: 1,
     packs: [reviewedPack],
     reviews: prepared.reviews,
@@ -173,11 +178,11 @@ beforeAll(async () => {
     ["day7", "2026-11-13T12:00:00Z", "2026-11-13T13:00:00Z"],
     ["day30", "2026-12-06T12:00:00Z", "2026-12-06T13:00:00Z"],
   ] as const;
-  draft = {
+  const draft: PersonalStudyDraft = {
     schemaVersion: 2,
     id: "11111111-1111-4111-8111-111111111111",
     version: 1,
-    language: "en",
+    language,
     participantKey: "22222222-2222-4222-8222-222222222222",
     consent: { at: now, purpose: "personal_transfer_retention" },
     training: {
@@ -209,15 +214,20 @@ beforeAll(async () => {
       ],
     })),
   };
+  return { root, practice, catalog, draft };
+}
+beforeAll(async () => {
+  ({ root, practice, catalog, draft } = await buildFixture("en"));
 });
-afterAll(async () => {
+async function removeFixture(root: string) {
   if (
     !resolve(root).startsWith(resolve(tmpdir()) + "/") &&
     !resolve(root).startsWith(resolve(tmpdir()) + "\\")
   )
     throw Error("Unsafe test cleanup");
   await rm(root, { recursive: true, force: true });
-});
+}
+afterAll(() => removeFixture(root));
 const freeze = (value: unknown = draft, bank: unknown = catalog, at = now) =>
   freezePersonalStudy(root, value, bank, practice, at);
 const consent = (checkedAt: string) => ({
@@ -308,6 +318,51 @@ test.each([
   if (kind === "missing") value.forms.pop();
   if (kind === "speech") Object.assign(value, { modality: "speaking" });
   await expect(freeze(value)).rejects.toThrow();
+});
+// Reject timing and identity inputs that would strand a study only after its write-once prompts were exposed.
+test("strict study timestamps and teacher identity apply before freeze and delivery, without blocking legacy withdrawal", async () => {
+  const candidate = structuredClone(draft);
+  candidate.id = crypto.randomUUID();
+  candidate.training.endsAt = "2026-11-06T12:00Z";
+  candidate.forms[0]!.closesAt = "2026-11-05T12:00+01:00";
+  const frozen = await freeze(candidate);
+  for (const endsAt of ["2026-11-06T12:00", "2026-11-06T12:00:00"]) {
+    await expect(
+      freeze({ ...candidate, training: { ...candidate.training, endsAt } }),
+    ).rejects.toThrow();
+  }
+  for (const teacher of [
+    { reviewerId: "bad/id" },
+    { reviewerId: "A".repeat(101) },
+    { role: "a".repeat(101) },
+  ])
+    await expect(
+      freeze({ ...candidate, teacher: { ...candidate.teacher, ...teacher } }),
+    ).rejects.toThrow("teacher procedure");
+  const at = "2026-11-05T10:15Z";
+  for (const invalid of ["2026-11-05T10:10", "2026-02-30T10:10Z"]) {
+    await expect(
+      deliverPersonalStudyForm(root, frozen, catalog, practice, "pre", at, {
+        currentConsent: consent(at),
+        targetActivities: [
+          { at: invalid, kind: "practice", constructionId: "en.c.001" },
+        ],
+      }),
+    ).rejects.toThrow();
+  }
+  const legacy = structuredClone(frozen);
+  legacy.study.training.endsAt = "2026-11-06T11:00";
+  legacy.study.teacher.reviewerId = "legacy/teacher";
+  legacy.planSha256 = sha256(JSON.stringify(legacy.study));
+  await expect(
+    deliverPersonalStudyForm(root, legacy, catalog, practice, "pre", at, {
+      currentConsent: consent(at),
+    }),
+  ).rejects.toThrow();
+  await withdrawPersonalStudy(root, legacy, at);
+  expect((await currentPersonalStudyStatus(root, legacy)).currentConsent).toBe(
+    "withdrawn",
+  );
 });
 test("due form never exposes future prompts and refuses early, late, withdrawal, changed snapshot or clock rollback", async () => {
   const frozen = await freeze();
@@ -542,3 +597,292 @@ test("safe status, delivery and writer reject tampered or extra-field envelopes"
   injected.planSha256 = sha256(JSON.stringify(injected.study));
   expect(() => personalStudyStatus(injected)).toThrow();
 });
+
+// Exercise the real frozen files on both paths. These temporary records never qualify as learner evidence.
+for (const language of ["en", "de"] as const)
+  test(`${language} private writing evidence requires prospective, independent, attested follow-ups`, async () => {
+    const { root, practice, catalog, draft } = await buildFixture(language);
+    try {
+      const frozen = await freezePersonalStudy(
+        root,
+        draft,
+        catalog,
+        practice,
+        now,
+      );
+      await writeFrozenPersonalStudy(root, frozen);
+      const ctx = (at: string) => ({ currentConsent: consent(at) });
+      const run = (at: string, action: ObservationRequest, context = ctx(at)) =>
+        personalWritingStudy(
+          root,
+          frozen,
+          catalog,
+          practice,
+          at,
+          context,
+          action,
+        );
+      const report = { kind: "report" } as const;
+      expect(await run(now, report)).toMatchObject({
+        actualObservations: 0,
+        phases: [],
+      });
+      let deliveryPath = "";
+      const training = { ...draft.training, endsAt: "2026-11-06T12:01:00Z" };
+      for (const { phase, opensAt } of draft.forms) {
+        const time = (minute: number) =>
+          new Date(Date.parse(opensAt) + minute * 60000).toISOString();
+        const template = { kind: "template", phase } as const;
+        await expect(run(time(2), template)).rejects.toThrow();
+        const at = time(2);
+        // A delayed training end changes the first safe delivery minute even after the planned window opens.
+        if (phase === "day7" || phase === "day30")
+          await expect(
+            deliverPersonalStudyForm(
+              root,
+              frozen,
+              catalog,
+              practice,
+              phase,
+              time(0),
+              ctx(time(0)),
+            ),
+          ).rejects.toThrow("actual training end");
+        // A logged post-training activity cannot be hidden on the later follow-ups.
+        const activities =
+          phase === "day7" || phase === "day30"
+            ? [
+                {
+                  at: "2026-11-09T08:30:00Z",
+                  kind: "practice" as const,
+                  constructionId: language + ".c.001",
+                },
+              ]
+            : [];
+        // A teacher can later attest an earlier training end than planned. Keep even the non-latest event.
+        const preEnd =
+          phase === "post"
+            ? ["11:50", "11:55"].map((t) => ({
+                at: "2026-11-06T" + t + "Z",
+                kind: "practice" as const,
+                constructionId: language + ".c.001",
+              }))
+            : [];
+        const delivery = await deliverPersonalStudyForm(
+          root,
+          frozen,
+          catalog,
+          practice,
+          phase,
+          at,
+          { ...ctx(at), targetActivities: [...preEnd, ...activities] },
+        );
+        deliveryPath = await writePersonalStudyDelivery(root, frozen, delivery);
+        await expect(run(time(3), template, ctx(now))).rejects.toThrow();
+        const { templatePath } = await run(time(3), template);
+        await expect(run(time(3), template)).rejects.toThrow();
+        const text = await readFile(templatePath!, "utf8");
+        expect(text).not.toContain("Synthetic unseen");
+        expect(text).not.toContain(draft.participantKey);
+        const blank = JSON.parse(text);
+        expect(blank.rows[0].verdict).toBeNull();
+        const first = {
+          ...blank,
+          reviewerId: draft.teacher.reviewerId,
+          role: draft.teacher.role,
+          reviewedAt: time(10),
+          independent: true,
+          session: {
+            startedAt: time(4),
+            completedAt: time(9),
+            activeConsentAtSession: true,
+            unseenTasks: true,
+            timingConfirmed: true,
+            training: phase === "pre" ? null : training,
+            otherTargetActivities: activities,
+          },
+          rows: blank.rows.map((row: object) => ({
+            ...row,
+            verdict:
+              phase === "post"
+                ? "assisted"
+                : phase === "pre"
+                  ? "error"
+                  : "correct",
+          })),
+        };
+        const second = {
+          ...first,
+          reviewerId: "Reviewer B",
+          session: null,
+          rows:
+            phase === "day7"
+              ? [{ ...first.rows[0], verdict: "error" }]
+              : first.rows,
+        };
+        const record = { kind: "record", first, second } as const;
+        if (phase === "post") {
+          for (const otherTargetActivities of [[], preEnd.slice(1)]) {
+            await expect(
+              run(time(11), {
+                ...record,
+                first: {
+                  ...first,
+                  session: {
+                    ...first.session,
+                    training: { ...training, endsAt: "2026-11-06T11:45:00Z" },
+                    otherTargetActivities,
+                  },
+                },
+              }),
+            ).rejects.toThrow("omits a known");
+          }
+        }
+        // Disallow invented labels, unconsented observations, copied reviews, and raw learner data.
+        for (const bad of [
+          { ...first, reviewerId: "Wrong teacher" },
+          { ...first, reviewedAt: time(17) },
+          {
+            ...first,
+            session: { ...first.session, activeConsentAtSession: false },
+          },
+          { ...first, session: { ...first.session, timingConfirmed: false } },
+          { ...first, session: { ...first.session, unseenTasks: false } },
+          { ...first, session: { ...first.session, startedAt: time(1) } },
+          {
+            ...first,
+            session: { ...first.session, startedAt: time(4).slice(0, -1) },
+          },
+          { ...first, rows: [{ ...first.rows[0], answer: "private" }] },
+          {
+            ...first,
+            rows: [{ ...first.rows[0], responseCode: crypto.randomUUID() }],
+          },
+          { ...first, rows: [{ ...first.rows[0], verdict: "passed" }] },
+          { ...first, rows: [] },
+        ])
+          await expect(
+            run(time(11), { ...record, first: bad }),
+          ).rejects.toThrow();
+        await expect(
+          run(time(11), {
+            ...record,
+            second: { ...second, reviewerId: "reviewer   A" },
+          }),
+        ).rejects.toThrow();
+        if (activities.length)
+          await expect(
+            run(time(11), {
+              ...record,
+              first: {
+                ...first,
+                session: { ...first.session, otherTargetActivities: [] },
+              },
+            }),
+          ).rejects.toThrow();
+        // A disputed missing response cannot count as an observed answer even when one teacher marked it correct.
+        if (phase === "day30")
+          await expect(
+            run(time(11), {
+              ...record,
+              second: {
+                ...second,
+                rows: [{ ...second.rows[0], verdict: "missing" }],
+              },
+            }),
+          ).rejects.toThrow();
+        if (phase === "post")
+          await expect(
+            run(time(11), {
+              ...record,
+              first: {
+                ...first,
+                session: {
+                  ...first.session,
+                  training: { ...training, endsAt: time(5) },
+                },
+              },
+            }),
+          ).rejects.toThrow();
+        if (phase === "day7")
+          await expect(
+            run(time(11), {
+              ...record,
+              first: {
+                ...first,
+                session: { ...first.session, training: draft.training },
+              },
+            }),
+          ).rejects.toThrow();
+        // A valid recording should read its packets once, only after live consent has been checked.
+        let opened = 0;
+        const readReviews = async () => {
+          opened++;
+          return record;
+        };
+        await expect(run(time(11), readReviews, ctx(now))).rejects.toThrow(
+          "consent",
+        );
+        expect(opened).toBe(0);
+        await run(time(11), readReviews);
+        expect(opened).toBe(1);
+        await expect(run(time(12), record)).rejects.toThrow();
+        await expect(run(time(10), report)).rejects.toThrow();
+      }
+      const after = "2026-12-07T12:00:00Z";
+      const result = await run(after, report);
+      expect(result).toMatchObject({
+        language,
+        actualObservations: 4,
+        automaticMasteryGranted: false,
+        causalBenefitEstablished: false,
+        untouchedRetentionClaim: false,
+        phases: [
+          { phase: "pre", correct: 0, assessed: 1 },
+          { phase: "post", assisted: 1, assessed: 0 },
+          {
+            phase: "day7",
+            unresolved: 1,
+            assessed: 0,
+            earlierFollowUpTests: 1,
+          },
+          {
+            phase: "day30",
+            correct: 1,
+            assessed: 1,
+            earlierFollowUpTests: 2,
+            hoursSinceTraining: 720.05,
+            otherPracticeOrTests: 1,
+          },
+        ],
+      });
+      for (const secret of [
+        "Reviewer",
+        draft.id,
+        draft.participantKey,
+        "probe-",
+        "Synthetic unseen",
+      ])
+        expect(JSON.stringify(result)).not.toContain(secret);
+      // Re-check the underlying artifacts and withdrawal every time, including on an already completed study.
+      const original = await readFile(deliveryPath, "utf8");
+      await writeFile(
+        deliveryPath,
+        original.replace("Synthetic unseen", "changed"),
+      );
+      await expect(run(after, report)).rejects.toThrow();
+      await writeFile(deliveryPath, original);
+      await withdrawPersonalStudy(root, frozen, after);
+      await expect(run(after, report)).rejects.toThrow();
+      // Durable withdrawal must veto even opening private reviewer files under a fresh-looking context.
+      let openedAfterWithdrawal = false;
+      const sentinel = async () => {
+        openedAfterWithdrawal = true;
+        throw Error("Unexpected review access");
+      };
+      await expect(run(after, sentinel)).rejects.toThrow("withdrawn");
+      expect(openedAfterWithdrawal).toBe(false);
+    } finally {
+      await removeFixture(root);
+    }
+  }, 30000);

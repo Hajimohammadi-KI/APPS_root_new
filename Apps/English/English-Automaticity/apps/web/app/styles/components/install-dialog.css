@@ -55,6 +55,7 @@
 }
 
 .install-dialog-header {
+  margin-bottom: 16px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -151,39 +152,6 @@
   line-height: 1.5;
 }
 
-.install-step-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 20px;
-}
-
-.install-platform-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 10px;
-}
-
-.install-platform-card {
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr);
-  align-content: start;
-  gap: 10px;
-  min-height: 230px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  background: rgba(247, 250, 254, 0.88);
-  padding: 16px;
-}
-
-.install-platform-card[data-current="true"] {
-  border-color: #b9c9ff;
-  background: #f5f8ff;
-  box-shadow: 0 10px 28px rgba(23, 96, 223, 0.11);
-}
-
 .install-platform-icon {
   display: grid;
   width: 38px;
@@ -192,32 +160,6 @@
   border-radius: 13px;
   background: #eaf2ff;
   color: #155edf;
-}
-
-.install-platform-title {
-  display: flex;
-  min-height: 38px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.install-platform-title h3 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 850;
-}
-
-.install-platform-card ol {
-  margin: 10px 0 0;
-  padding-left: 18px;
-  color: #54647a;
-  font-size: 12px;
-  line-height: 1.55;
-}
-
-.install-platform-card li + li {
-  margin-top: 7px;
 }
 
 .install-dialog-footer {
@@ -237,12 +179,20 @@
 }
 
 .install-browser-hint {
+  white-space: normal;
+  overflow-wrap: anywhere;
   color: var(--muted-foreground);
   font-weight: 700;
-  white-space: nowrap;
 }
 
 .mobile-menu {
   display: none;
 }
 
+@supports (height: 100dvh) {
+  .install-dialog .install-dialog-panel {
+    max-height: calc(
+      100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    );
+  }
+}

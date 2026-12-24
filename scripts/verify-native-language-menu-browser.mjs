@@ -51,9 +51,7 @@ try {
         await page
           .locator(".app-tools [data-native-language-select]")
           .selectOption("fa");
-        await expect(
-          page.getByRole("region", { name: "راهنمای فارسی این صفحه" }),
-        ).toBeVisible();
+        await expect(page.locator("[data-persian-route-guide]")).toBeVisible();
 
         const staticPath = language === "de" ? "heute" : "daily";
         await page.goto(`${base}/${staticPath}`, { waitUntil: "networkidle" });

@@ -1,5 +1,9 @@
-import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import {
+  personalWritingStudy,
+  readStudyJSON,
+  type ObservationRequest,
+} from "./lib/personal-study-observations";
 import { loadRepresentativeRuntime } from "./lib/representative-model-candidate";
 import {
   PERSONAL_STUDY_PHASES,
@@ -12,6 +16,7 @@ import {
   withdrawPersonalStudy,
   writePersonalStudyDelivery,
   type PersonalStudyPhase,
+  type DeliveryContext,
 } from "./lib/personal-study-setup";
 
 const root = resolve(import.meta.dir, "..");
@@ -21,22 +26,21 @@ const option = (name: string) => {
   const index = args.indexOf(name);
   return index >= 0 ? args[index + 1] : undefined;
 };
-const json = async (path: string): Promise<unknown> => {
-  const bytes = await readFile(resolve(root, path), "utf8");
-  if (bytes.length > 100_000_000)
-    throw Error("Private study input is too large");
-  return JSON.parse(bytes);
-};
+// Validate private files before reading them, including both independent review packets.
+const json = (path: string) => readStudyJSON(resolve(root, path));
 const actions = [
   "--empty",
   "--freeze",
   "--status",
   "--deliver",
   "--withdraw",
+  "--template",
+  "--record",
+  "--report",
 ].filter((action) => args.includes(action));
 if (actions.length !== 1)
   throw Error(
-    "Choose one preparation action: --empty, --freeze <draft.json> --catalog <private-catalog.json>, --status <frozen.json>, --deliver <frozen.json> --catalog <private-catalog.json> --phase pre|post|day7|day30 --context <current-consent-and-timeline.json>, or --withdraw <frozen.json>.",
+    "Choose --empty, --freeze <draft.json> --catalog <private-catalog.json>, --status <frozen.json>, --withdraw <frozen.json>, or a private study action. Use --deliver|--template|--record|--report <frozen.json> --catalog <catalog.json> --context <live-consent.json>. Delivery and template require --phase pre|post|day7|day30. Record requires --first <teacher.json> --second <independent-reviewer.json>.",
   );
 const action = actions[0]!;
 if (action === "--empty")
@@ -89,32 +93,84 @@ else {
       const phase = option("--phase");
       const contextPath = option("--context");
       if (
-        !PERSONAL_STUDY_PHASES.includes(phase as PersonalStudyPhase) ||
+        ((action === "--deliver" || action === "--template") &&
+          !PERSONAL_STUDY_PHASES.includes(phase as PersonalStudyPhase)) ||
         !contextPath ||
         contextPath.startsWith("--")
       )
         throw Error(
-          "Due delivery requires its exact phase plus fresh current consent and a teacher-verified timeline context file",
+          "Private actions require a fresh current consent context file, plus an exact phase for delivery or template",
         );
-      const context = await json(contextPath);
-      const delivery = await deliverPersonalStudyForm(
-        root,
-        input,
-        catalog,
-        packs,
-        phase as PersonalStudyPhase,
-        now,
-        context as Parameters<typeof deliverPersonalStudyForm>[6],
-      );
-      console.log(
-        JSON.stringify({
-          status: "due_teacher_form_written_privately",
-          path: await writePersonalStudyDelivery(root, input, delivery),
-          evaluationPerformed: false,
-          automaticMasteryGranted: false,
-          causalBenefitEstablished: false,
-        }),
-      );
+      const context = (await json(contextPath)) as DeliveryContext;
+      // Separate blank copies allow independent marking without printing identities or participant responses.
+      if (action !== "--deliver") {
+        let request: ObservationRequest;
+        if (action === "--record") {
+          const first = option("--first"),
+            second = option("--second");
+          if (
+            !first ||
+            !second ||
+            first.startsWith("--") ||
+            second.startsWith("--") ||
+            resolve(root, first) === resolve(root, second)
+          )
+            throw Error(
+              "Supply two different files with --first <teacher.json> --second <independent-reviewer.json>",
+            );
+          // Validate paths now but defer both reads so expired or withdrawn consent prevents file access.
+          request = async () => ({
+            kind: "record",
+            first: await json(first),
+            second: await json(second),
+          });
+        } else
+          request =
+            action === "--template"
+              ? { kind: "template", phase: phase as PersonalStudyPhase }
+              : { kind: "report" };
+        const summary = await personalWritingStudy(
+          root,
+          input,
+          catalog,
+          packs,
+          now,
+          context,
+          request,
+        );
+        console.log(
+          JSON.stringify(
+            {
+              ...summary,
+              instructions:
+                action === "--template"
+                  ? "Keep the original blank unchanged. Give each reviewer a copy. Label each writing with its responseCode offline. Both reviewers fill reviewerId, role, reviewedAt, independent=true and verdicts correct/error/assisted/uncertain/missing. The registered teacher confirms the session and actual training after baseline. List otherTargetActivities since training as {at,constructionId,kind}, excluding these study forms. The second reviewer sets session=null. Use ISO timestamps with a time zone. Never attach text or audio."
+                  : undefined,
+            },
+            null,
+            2,
+          ),
+        );
+      } else {
+        const delivery = await deliverPersonalStudyForm(
+          root,
+          input,
+          catalog,
+          packs,
+          phase as PersonalStudyPhase,
+          now,
+          context,
+        );
+        console.log(
+          JSON.stringify({
+            status: "due_teacher_form_written_privately",
+            path: await writePersonalStudyDelivery(root, input, delivery),
+            evaluationPerformed: false,
+            automaticMasteryGranted: false,
+            causalBenefitEstablished: false,
+          }),
+        );
+      }
     }
   }
 }

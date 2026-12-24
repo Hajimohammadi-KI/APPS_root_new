@@ -21,7 +21,11 @@ export function ScreenHeading({
       <div className="relative flex flex-wrap items-start justify-between gap-4">
         <div className="learning-page-intro-copy min-w-0">
           {eyebrow ? (
-            <Badge className="mb-3" variant="secondary">
+            <Badge
+              className="mb-3"
+              style={{ whiteSpace: "normal", overflowWrap: "anywhere" }}
+              variant="secondary"
+            >
               {eyebrow}
             </Badge>
           ) : null}

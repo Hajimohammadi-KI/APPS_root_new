@@ -1,0 +1,17 @@
+Local German transcription assets
+
+The model and tokenizer are onnx-community/whisper-base at revision
+27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c:
+https://huggingface.co/onnx-community/whisper-base/tree/27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c
+It was converted from openai/whisper-base, licensed Apache-2.0:
+https://huggingface.co/openai/whisper-base
+See LICENSE-APACHE-2.0.txt.
+
+The worker uses @huggingface/transformers 4.3.2, licensed Apache-2.0:
+https://github.com/huggingface/transformers.js
+The wasm files are from onnxruntime-web 1.31.0-dev.20260914-8d85527a0,
+licensed MIT: https://github.com/microsoft/onnxruntime
+See LICENSE-ONNXRUNTIME-MIT.txt.
+
+The local transcript is an editable suggestion, not a pronunciation grade.
+The worker processes audio locally and can only connect to this app's origin.

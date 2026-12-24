@@ -10,9 +10,9 @@ const german: Record<string, PersianRouteGuide> = {
   "/": {
     title: "از اینجا شروع کن",
     steps: [
-      "سطح و گام پیشنهادی خودت را در بالای صفحه ببین.",
-      "روی «ادامهٔ برنامه» بزن و به سؤال بعدی برو.",
-      "بعد از ثبت پاسخ، فعالیت همان روز را در تقویم ببین.",
+      "برای بار اول «شروع اولین تمرین» را بزن.",
+      "برای برگشت، «ادامهٔ تمرین نیمه‌کاره» یا دکمهٔ گام بعدی را بزن. در راهنمای آلمانی «Plan fortsetzen» یعنی ادامهٔ برنامه.",
+      "بعد از ثبت پاسخ، هر وقت آماده بودی یک جملهٔ تازه را از حافظه بگو.",
     ],
     next: { href: "/practice", label: "شروع تمرین" },
   },
@@ -127,7 +127,15 @@ const german: Record<string, PersianRouteGuide> = {
 };
 
 const english: Record<string, PersianRouteGuide> = {
-  "/": { ...german["/"]!, next: { href: "/practice", label: "شروع تمرین" } },
+  "/": {
+    ...german["/"]!,
+    steps: [
+      german["/"]!.steps[0],
+      "برای برگشت، «ادامهٔ تمرین نیمه‌کاره» یا دکمهٔ گام بعدی را بزن. در راهنمای انگلیسی «Continue my plan» یعنی ادامهٔ برنامه.",
+      german["/"]!.steps[2],
+    ],
+    next: { href: "/practice", label: "شروع تمرین" },
+  },
   "/daily": {
     ...german["/heute"]!,
     next: { href: "/practice", label: "بازکردن تمرین" },

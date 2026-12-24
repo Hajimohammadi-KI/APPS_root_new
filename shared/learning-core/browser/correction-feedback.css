@@ -1,0 +1,216 @@
+.correction-feedback {
+  --correction-border: #b7d0d2;
+  margin-block: 1.25rem;
+  color: inherit;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+.correction-feedback section {
+  margin-block: 1rem;
+}
+.correction-feedback h3 {
+  margin-block: 1rem 0.4rem;
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+.correction-feedback h3,
+.correction-feedback p,
+.correction-feedback ul {
+  max-inline-size: 100%;
+}
+.correction-feedback .correction-sentence {
+  font-weight: 750;
+  font-size: 1.1rem;
+}
+.correction-feedback .correction-source {
+  border-inline-start: 3px solid #087c84;
+  padding-inline-start: 0.75rem;
+}
+.correction-feedback .meaning-review {
+  margin-block: 0.9rem;
+  padding: 0.85rem 1rem;
+  color: #233948;
+  background: #fff7da;
+  border-inline-start: 4px solid #96600e;
+  border-radius: 0.7rem;
+  text-align: start;
+}
+.correction-feedback .meaning-review p {
+  margin-block: 0.35rem;
+  text-align: start;
+  unicode-bidi: isolate;
+}
+.correction-feedback .meaning-review .meaning-option {
+  font-weight: 700;
+  color: #005b57;
+}
+.correction-feedback .correction-table-wrap {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--correction-border);
+  border-radius: 0.65rem;
+}
+.correction-feedback .correction-table-wrap:focus-visible {
+  outline: 3px solid #087c84;
+  outline-offset: 3px;
+}
+.correction-feedback .correction-table-wrap table {
+  inline-size: 100%;
+  min-inline-size: 46rem;
+  table-layout: auto;
+  border-collapse: collapse;
+  text-align: start;
+  background: transparent;
+}
+.correction-feedback .correction-table-wrap th,
+.correction-feedback .correction-table-wrap td {
+  padding: 0.7rem 0.8rem;
+  border-block-end: 1px solid var(--correction-border);
+  text-align: start;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  min-inline-size: 8rem;
+  background: #fff;
+  color: #173a40;
+}
+.correction-feedback th {
+  font-weight: 700;
+}
+.correction-feedback .correction-table-wrap thead th {
+  background: #eaf5f6;
+  color: #093d47;
+}
+.correction-feedback tr:last-child > * {
+  border-block-end: 0;
+}
+.correction-feedback .correction-table-wrap th:last-child,
+.correction-feedback .correction-table-wrap td:last-child {
+  min-inline-size: 18rem;
+  width: 18rem;
+}
+.correction-feedback .correction-table-wrap th:first-child {
+  width: 8rem;
+}
+.correction-feedback .correction-table-wrap td:nth-child(2),
+.correction-feedback .correction-table-wrap td:nth-child(3) {
+  width: 12rem;
+}
+.correction-feedback span[dir="ltr"] {
+  unicode-bidi: isolate;
+}
+.correction-feedback [data-correction-section="rule"] p,
+.correction-feedback [data-correction-section="next"] p {
+  white-space: pre-line;
+}
+.correction-feedback small {
+  display: inline-block;
+  font-weight: 400;
+}
+.correction-feedback [data-correction-section="remember"] {
+  border-radius: 0.65rem;
+  padding: 0.15rem 0.9rem 0.6rem;
+  background: #fff7db;
+  color: #173a40;
+}
+.correction-feedback [data-correction-section="next"] {
+  padding-block-start: 0.5rem;
+  border-block-start: 1px solid var(--correction-border);
+}
+
+/* A Persian container may contain several full target-language paragraphs.
+   Their start edge must follow the paragraph, not the surrounding page. */
+.correction-feedback {
+  container: correction-card / inline-size;
+  min-inline-size: 0;
+}
+html body .correction-feedback :is(h3, p, td, th, li, span, bdi)[dir="ltr"] {
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: isolate;
+}
+html body .correction-feedback :is(h3, p, td, th, li, span, bdi)[dir="rtl"] {
+  direction: rtl;
+  text-align: right;
+  unicode-bidi: isolate;
+}
+.correction-feedback .correction-original > span,
+.correction-feedback .correction-sentence > span {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.correction-feedback .correction-cell-label {
+  display: none;
+}
+.correction-feedback .correction-sentence {
+  border-inline-start: 4px solid #166857;
+  background: #f6faf8;
+  color: #153e37;
+  border-radius: 0.45rem;
+  padding: 0.55rem 0.8rem;
+}
+.correction-feedback [data-correction-section="remember"] ul {
+  padding-inline: 1.45rem;
+}
+@container correction-card (max-width: 49rem) {
+  .correction-feedback .correction-table-wrap table,
+  .correction-feedback .correction-table-wrap tbody {
+    display: block;
+    min-inline-size: 0;
+    inline-size: 100%;
+  }
+  .correction-feedback .correction-table-wrap thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .correction-feedback .correction-table-wrap tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    background: white;
+  }
+  .correction-feedback .correction-table-wrap tbody tr + tr {
+    border-block-start: 2px solid var(--correction-border);
+  }
+  .correction-feedback
+    .correction-table-wrap
+    tbody
+    tr
+    > :is(th, td):nth-child(n) {
+    display: block;
+    padding: 0.5rem 0.8rem;
+    min-inline-size: 0;
+    width: auto;
+    overflow-wrap: anywhere;
+    border: none;
+  }
+  .correction-feedback .correction-table-wrap tbody tr > :first-child,
+  .correction-feedback .correction-table-wrap tbody tr > :last-child {
+    grid-column: 1/-1;
+  }
+  .correction-feedback .correction-table-wrap tbody tr > th:first-child {
+    background: #eaf5f6;
+  }
+  .correction-feedback :is(td, th) .correction-cell-label {
+    display: block;
+    font-size: 0.9rem;
+    color: #345854;
+    font-weight: 600;
+  }
+  .correction-feedback th .correction-cell-label {
+    display: none;
+  }
+  .correction-feedback td:nth-child(3) > span:last-child {
+    font-weight: 750;
+  }
+}
+@container correction-card (max-width: 23rem) {
+  .correction-feedback .correction-table-wrap tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

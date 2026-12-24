@@ -1,0 +1,104 @@
+.card {
+  background: #fff;
+  border: 1px solid #b5ceca;
+  border-radius: 20px;
+  padding: clamp(16px, 3vw, 26px);
+  color: #183e4c;
+  scroll-margin-top: 120px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font:
+    1rem/1.95 Tahoma,
+    Arial,
+    sans-serif;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.head h2 {
+  color: #143744;
+  font-size: 1.25rem;
+  font-weight: 750;
+  margin: 0;
+}
+.head span {
+  color: #42645e;
+  font-size: 1rem;
+}
+.card p {
+  margin: 8px 0;
+}
+.card p:empty {
+  display: none;
+}
+.card .status {
+  color: #065c51;
+  font-weight: bold;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 14px 0 0;
+}
+.card details {
+  flex: 1 1 270px;
+  min-width: 0;
+}
+.card button,
+.card summary,
+.card input {
+  display: block;
+  color: #084b45;
+  background: #eff8f6;
+  padding: 10px 15px;
+  min-height: 48px;
+  line-height: 1.7;
+  border: 1px solid #598983;
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: center;
+  max-width: 100%;
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: normal;
+}
+.card summary {
+  display: list-item;
+  list-style-position: inside;
+}
+.card details[open] summary {
+  margin-bottom: 14px;
+}
+.card .primary {
+  background: #065f56;
+  color: white;
+}
+.card input {
+  width: 100%;
+  direction: ltr;
+  text-align: left;
+  background: #fff;
+  cursor: text;
+}
+.card :focus-visible {
+  outline: 3px solid #964206;
+  outline-offset: 3px;
+}
+.card a {
+  display: inline-block;
+  color: #075b54;
+  text-decoration: underline;
+  padding: 10px 0;
+  text-underline-offset: 5px;
+}
+@media (max-width: 600px) {
+  .card button {
+    width: 100%;
+  }
+}

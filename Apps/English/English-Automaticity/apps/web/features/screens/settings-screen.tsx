@@ -1,4 +1,8 @@
 "use client";
+import { ProgressSync } from "@/components/progress-sync";
+import { PersonalKey } from "@/features/settings/personal-key";
+import { personalAI } from "@automaticity/learning-core/personal-ai";
+import { LearningSupport } from "@/components/learning-support";
 
 import * as React from "react";
 import {
@@ -14,7 +18,6 @@ import {
   MonitorDown,
   PenLine,
   ShieldCheck,
-  Smartphone,
   Trash2,
   Upload,
   Wand2,
@@ -69,7 +72,10 @@ import { DeleteAllDataCard } from "@/features/settings/delete-all-data-card";
 import { ImplementationIntentionsCard } from "@/features/settings/implementation-intentions-card";
 import { MeasurementPrivacyControls } from "@/features/settings/measurement-privacy-controls";
 import { LearnerOnly, StaffOnly } from "@/components/staff-access";
-import { InstallAppControl } from "@/features/components/install-app-control";
+import {
+  InstallAppControl,
+  isStandalone,
+} from "@/features/components/install-app-control";
 
 const TEXT_SCALE_OPTIONS: Array<{
   value: Settings["textScale"];
@@ -85,8 +91,10 @@ const MEASUREMENT_APP_VERSION = "27.3.13";
 const MEASUREMENT_FILE_NAME = "automaticity-measurement-en.json";
 
 export function SettingsScreen() {
-  const { state, mutate } = useAppStore();
+  const { state, mutate, setOnlineFeedback } = useAppStore();
   const { settings } = state;
+  const [installed, setInstalled] = React.useState(false);
+  const [awaitingFile, setAwaitingFile] = React.useState(false);
   const [exportStatus, setExportStatus] = React.useState("");
   const [importStatus, setImportStatus] = React.useState("");
   const [exporting, setExporting] = React.useState(false);
@@ -105,6 +113,7 @@ export function SettingsScreen() {
   > | null>(null);
 
   React.useEffect(() => {
+    setInstalled(isStandalone());
     // This browser-only capability must be detected after hydration.
     setFolderPickerSupported(supportsBackupDirectoryPicker());
     enforceMeasurementRetention(window.localStorage, new Date().toISOString());
@@ -119,6 +128,24 @@ export function SettingsScreen() {
     );
     void persistentStorageStatus().then(setPersistence);
   }, []);
+
+  // Hydration inserts local settings above the export controls on narrow screens.
+  const backupReady = reminder !== null;
+  React.useEffect(() => {
+    if (!backupReady || window.location.hash !== "#backup") return;
+    const frame = window.requestAnimationFrame(() => {
+      const button = document.getElementById("backup");
+      if (
+        !button ||
+        (document.activeElement !== document.body &&
+          document.activeElement !== button)
+      )
+        return;
+      button.focus({ preventScroll: true });
+      button.scrollIntoView({ block: "center" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [backupReady]);
 
   function noteBackup() {
     const now = new Date();
@@ -231,8 +258,10 @@ export function SettingsScreen() {
     );
   }
 
-  /** True once a complete backup was saved or downloaded. */
-  async function exportData(): Promise<boolean> {
+  async function exportData(
+    forDeletion = false,
+  ): Promise<"failed" | "requested" | "saved"> {
+    setAwaitingFile(false);
     setExporting(true);
     setExportStatus("");
     let contents: string | null = null;
@@ -252,10 +281,14 @@ export function SettingsScreen() {
         setExportStatus(`Complete backup saved to "${directory.name}".`);
       } else {
         downloadBackup(contents);
-        setExportStatus(`Complete backup downloaded as "${BACKUP_FILE_NAME}".`);
+        setExportStatus(
+          `Download requested. Check Downloads or Files for "${BACKUP_FILE_NAME}".`,
+        );
+        setAwaitingFile(!forDeletion);
+        return "requested";
       }
       noteBackup();
-      return true;
+      return "saved";
     } catch (error) {
       if (
         contents !== null &&
@@ -264,25 +297,36 @@ export function SettingsScreen() {
       ) {
         downloadBackup(contents);
         setExportStatus(
-          "Folder access was unavailable. The complete backup was downloaded instead.",
+          "Folder access was unavailable. Check Downloads or Files for your backup.",
         );
-        noteBackup();
-        return true;
+        setAwaitingFile(!forDeletion);
+        return "requested";
       }
       setExportStatus(
         error instanceof Error ? error.message : "Backup export failed.",
       );
-      return false;
+      return "failed";
     } finally {
       setExporting(false);
     }
   }
 
+  function confirmBackup() {
+    setAwaitingFile(false);
+    noteBackup();
+    setExportStatus("You confirmed that the backup was saved.");
+  }
+
   async function selectFolderAndExport() {
     try {
       await chooseBackupDirectory();
-    } catch {
-      // A normal download remains available if the chooser is cancelled.
+    } catch (error) {
+      setExportStatus(
+        error instanceof DOMException && error.name === "AbortError"
+          ? "Folder selection cancelled. No backup was written."
+          : "Could not select the folder. No backup was written.",
+      );
+      return;
     }
     await exportData();
   }
@@ -343,6 +387,18 @@ export function SettingsScreen() {
         title="Settings"
       />
 
+      <a href="#backup" className="learner-backup-link">
+        <Download aria-hidden="true" />
+        <span>
+          <strong>Back up your progress</strong>
+          <small>Go to export and restore options</small>
+        </span>
+      </a>
+      <PersonalKey
+        allowOnline={settings.onlineFeedback}
+        onConsent={setOnlineFeedback}
+      />
+      <LearningSupport language="en" />
       <Card>
         <CardHeader>
           <CardTitle>
@@ -572,7 +628,8 @@ export function SettingsScreen() {
             Online grammar check
           </CardTitle>
           <CardDescription>
-            Optional online evaluation; practice remains available offline.
+            Local checks work offline. OpenAI also requires your personal key
+            and a separate confirmation per request.
           </CardDescription>
         </CardHeader>
         <CardContent className="settings-section">
@@ -581,19 +638,20 @@ export function SettingsScreen() {
             <label className="settings-toggle">
               <input
                 checked={settings.onlineFeedback}
-                onChange={(event) =>
-                  mutate((draft) => {
-                    draft.settings.onlineFeedback = event.target.checked;
-                  })
-                }
+                onChange={(event) => {
+                  if (!event.target.checked) void personalAI.disconnect();
+                  setOnlineFeedback(event.target.checked);
+                }}
                 type="checkbox"
               />
               <span>
-                <strong>Allow optional online grammar checks</strong>
+                <strong>Allow online feedback when I request a check</strong>
                 <small>
-                  Off by default; local practice still works. When on, your
-                  typed or transcribed text (never the recording) is sent to
-                  LanguageTool (languagetool.org) for checking.
+                  Only when you start an online check, the text you submit is
+                  sent to OpenAI with your own key or to LanguageTool
+                  (languagetool.org). This setting does not send recordings or
+                  start a check automatically. A saved choice to turn it off is
+                  kept.
                 </small>
               </span>
             </label>
@@ -653,43 +711,29 @@ export function SettingsScreen() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <MonitorDown aria-hidden className="mr-2 inline size-5" />
-            Install on your device
-          </CardTitle>
-          <CardDescription>
-            The web app works without installation. You can also add it to your
-            home screen or desktop like an app.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="settings-installation">
-          <InstallAppControl />
-          <div className="settings-device-grid">
-            <article>
-              <MonitorDown aria-hidden="true" />
-              <h3>Windows</h3>
-              <p>Choose “Install app” in the browser.</p>
-            </article>
-            <article>
-              <Smartphone aria-hidden="true" />
-              <h3>Android</h3>
-              <p>Choose “Add to Home screen” in the browser menu.</p>
-            </article>
-            <article>
-              <Smartphone aria-hidden="true" />
-              <h3>iPhone &amp; iPad</h3>
-              <p>Open Safari, tap Share, then “Add to Home Screen”.</p>
-            </article>
-          </div>
-        </CardContent>
-      </Card>
+      <ProgressSync language="en" />
+      {!installed && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <MonitorDown aria-hidden className="mr-2 inline size-5" />
+              Install on your device
+            </CardTitle>
+            <CardDescription>
+              Open the guide for Mac, iPad, iPhone, Android or Windows to add
+              the app to your desktop or home screen.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="settings-installation">
+            <InstallAppControl />
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>
             <Download aria-hidden className="mr-2 inline size-5" />
-            Backup your progress
+            Back up your progress
           </CardTitle>
           <CardDescription>
             Keep a private copy of your progress and move it back to this app
@@ -721,7 +765,11 @@ export function SettingsScreen() {
             </article>
           </div>
           <div className="settings-export-actions">
-            <Button disabled={exporting} onClick={() => void exportData()}>
+            <Button
+              id="backup"
+              disabled={exporting}
+              onClick={() => void exportData()}
+            >
               <Download aria-hidden className="size-4" />
               {exporting ? "Exporting..." : "Export data"}
             </Button>
@@ -753,7 +801,7 @@ export function SettingsScreen() {
           <p className="settings-export-status" role="status">
             {reminder?.lastBackupAt
               ? `Last backup: ${new Date(reminder.lastBackupAt).toLocaleDateString()}.`
-              : "No backup has been exported from this browser yet."}
+              : "No saved backup confirmed in this browser yet."}
             {reminder?.overdue
               ? " Export a fresh backup; progress lives only on this device."
               : ""}
@@ -777,6 +825,16 @@ export function SettingsScreen() {
               </Button>
             ) : null}
           </p>
+          {awaitingFile ? (
+            <Button
+              type="button"
+              variant="outline"
+              data-confirm-backup=""
+              onClick={confirmBackup}
+            >
+              I saved the JSON file
+            </Button>
+          ) : null}
           {exportStatus ? (
             <p
               aria-live="polite"
@@ -800,7 +858,10 @@ export function SettingsScreen() {
       <StaffOnly>
         <ContentReviewLinkCard />
       </StaffOnly>
-      <DeleteAllDataCard onExport={exportData} />
+      <DeleteAllDataCard
+        onExport={() => exportData(true)}
+        onConfirm={confirmBackup}
+      />
     </div>
   );
 }

@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-24T12:44:20.684Z",
-  "version": "20.9.65",
-  "webRelease": "2026.12.24.4",
+  "publishedAt": "2026-12-24T13:10:26.436Z",
+  "version": "20.9.66",
+  "webRelease": "2026.12.24.5",
   "changes": [
+    "Sicherheitsupdate der Web-Technik. Gespeicherte Arbeit bleibt unverändert.",
     "Auf kleinen Bildschirmen das Beispiel mit einem Tippen schließen und die Antwort weiterschreiben.",
     "Wiederholungen und Fehler offline öffnen, passende Sie-Formen verwenden und Korrekturen vor der nächsten Aufgabe lesen.",
-    "Weitere Alltagsfehler prüfen, zum Beispiel er antwortet mich oder Angst für Hunde.",
-    "Mehr Alltagsfehler prüfen, zum Beispiel gefällt mich oder älter wie du."
+    "Weitere Alltagsfehler prüfen, zum Beispiel er antwortet mich oder Angst für Hunde."
   ]
 }

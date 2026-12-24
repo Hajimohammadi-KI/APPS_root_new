@@ -1,6 +1,6 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
 // Cache public improvements with the app while keeping the staff archive private.
-const CACHE = "english-automaticity-web-2026.12.24.3";
+const CACHE = "english-automaticity-web-2026.12.24.4";
 // Every Next.js document, including the fallback, needs its own build assets.
 const APP_PAGES = [
   "/",

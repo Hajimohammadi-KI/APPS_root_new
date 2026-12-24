@@ -2526,6 +2526,8 @@ html[data-learning-aids~="text"]
 
 /* Keep the subject, prompt and primary action together on narrow screens. */
 @media (max-width: 640px) {
+  /* While help is open, keep the heading in the layout. Otherwise moving
+     focus to the close button moves it out from under the pointer. */
   html
     body.language-workspace
     #practice-root:has(form[data-short-answer])
@@ -2534,7 +2536,9 @@ html[data-learning-aids~="text"]
   html
     body.language-workspace
     #practice-root
-    .task-panel:has(form[data-short-answer])
+    .task-panel:has(form[data-short-answer]):not(
+      :has(.practice-close-reference:not([hidden]))
+    )
     .practice-prompt-heading:not(:focus) {
     position: absolute !important;
     width: 1px !important;

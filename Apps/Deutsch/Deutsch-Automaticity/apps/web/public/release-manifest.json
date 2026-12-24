@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-24T12:31:02.602Z",
-  "version": "20.9.64",
-  "webRelease": "2026.12.24.3",
+  "publishedAt": "2026-12-24T12:44:20.684Z",
+  "version": "20.9.65",
+  "webRelease": "2026.12.24.4",
   "changes": [
+    "Auf kleinen Bildschirmen das Beispiel mit einem Tippen schließen und die Antwort weiterschreiben.",
     "Wiederholungen und Fehler offline öffnen, passende Sie-Formen verwenden und Korrekturen vor der nächsten Aufgabe lesen.",
     "Weitere Alltagsfehler prüfen, zum Beispiel er antwortet mich oder Angst für Hunde.",
-    "Mehr Alltagsfehler prüfen, zum Beispiel gefällt mich oder älter wie du.",
-    "Die Verbform bei Fachbegriffen wie Sprachmodell und Parser prüfen."
+    "Mehr Alltagsfehler prüfen, zum Beispiel gefällt mich oder älter wie du."
   ]
 }

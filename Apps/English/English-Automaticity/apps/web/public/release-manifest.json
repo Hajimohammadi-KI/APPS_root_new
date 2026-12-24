@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-24T12:31:02.563Z",
-  "version": "27.4.66",
-  "webRelease": "2026.12.24.3",
+  "publishedAt": "2026-12-24T12:44:20.680Z",
+  "version": "27.4.67",
+  "webRelease": "2026.12.24.4",
   "changes": [
+    "Close an example in one tap on a small screen and continue typing your answer.",
     "Open progress and errors offline, check subject agreement, and see suggested corrections before moving on.",
     "Check more everyday errors, such as people is friendly or the cats was hungry.",
-    "Check more everyday errors, such as my parents lives or arrived to the station.",
-    "Check the verb with research terms such as knowledge graph and language models."
+    "Check more everyday errors, such as my parents lives or arrived to the station."
   ]
 }

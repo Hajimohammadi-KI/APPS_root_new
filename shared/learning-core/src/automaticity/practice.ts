@@ -274,6 +274,26 @@ export function showAssessmentFeedback(
       caption.lang = readSupportLanguage(language) === "fa" ? "fa" : language;
       caption.dir = caption.lang === "fa" ? "rtl" : "ltr";
       extra.append(caption);
+      // Keep the first reason with the suggested sentence. The detailed table
+      // still includes every edit and the original assessment remains intact.
+      const suggestion = card.querySelector(".correction-sentence");
+      const reason = lesson.points[0]?.explanation;
+      if (suggestion && reason && task.answerPolicy === "open") {
+        const explanation = element("p", reason);
+        explanation.dataset.practiceExplanation = "";
+        explanation.lang = /\p{Script=Arabic}/u.test(reason) ? "fa" : language;
+        explanation.dir = "auto";
+        suggestion.after(explanation);
+        const summary = card.querySelector(".correction-summary");
+        if (
+          summary &&
+          lesson.verdict === "not_assessed" &&
+          lesson.supportLanguage === "fa" &&
+          !/\p{Script=Arabic}/u.test(summary.textContent ?? "")
+        ) {
+          extra.append(summary);
+        }
+      }
       for (const section of Array.from(
         card.querySelectorAll<HTMLElement>("[data-correction-section]"),
       )) {
@@ -570,6 +590,10 @@ export async function mountPractice(
   const feedback = element("div", "", "feedback");
   feedback.setAttribute("role", "status");
   feedback.setAttribute("aria-live", "polite");
+  const firstResult = () =>
+    taskPanel.querySelector<HTMLElement>(
+      ".lesson-result, .feedback[data-feedback-first]",
+    );
   const errorBox = element("p", "", "error");
   errorBox.id = "practice-error";
   errorBox.setAttribute("role", "alert");
@@ -2642,8 +2666,7 @@ export async function mountPractice(
         if (!answer.disabled) {
           answer.focus({ preventScroll: true });
           answer.scrollIntoView({ block: "nearest", behavior: "instant" });
-        } else
-          showStep(taskPanel.querySelector(".lesson-result") ?? promptHeading);
+        } else showStep(firstResult() ?? promptHeading);
       },
       "practice-close-reference",
     );
@@ -3339,8 +3362,7 @@ export async function mountPractice(
               renderTask();
               renderProgress();
               renderFocus();
-              if (session.submittedId)
-                showStep(taskPanel.querySelector(".lesson-result"));
+              if (session.submittedId) showStep(firstResult());
             }
             refreshReviews();
           } catch (error) {
@@ -3358,6 +3380,7 @@ export async function mountPractice(
     outcome.lang = promptHeading.lang;
     outcome.dir = promptHeading.dir;
     outcome.setAttribute("aria-labelledby", "lesson-result-title");
+    feedback.removeAttribute("data-feedback-first");
     taskPanel.append(form, feedback);
     if (session.submittedId) {
       const saved = ledger().attempts.find(
@@ -3442,7 +3465,14 @@ export async function mountPractice(
       const followUp = nextLessonTask(unit, task, saved?.assessment?.verdict);
       const atEnd = task.stage === "transfer" || task.stage === "retain";
       if (followUp) {
-        const label = stageNames[stages.indexOf(followUp.stage)]!;
+        const label =
+          followUp.stage === "repair"
+            ? f(
+                "یک جملهٔ جدید را اصلاح کن",
+                "Correct a new sentence",
+                "Einen neuen Satz korrigieren",
+              )
+            : stageNames[stages.indexOf(followUp.stage)]!;
         const advance = button(
           f("بعدی · " + label, "Next · " + label, "Weiter · " + label),
           () => fresh(followUp),
@@ -3537,6 +3567,12 @@ export async function mountPractice(
         saved?.assessment,
         meaning?.value,
       );
+      if (
+        followUp &&
+        feedback.querySelector(".correction-sentence, .meaning-review")
+      ) {
+        feedback.dataset.feedbackFirst = "";
+      }
       if (
         saved &&
         task.modality === "writing" &&
@@ -3958,8 +3994,11 @@ export async function mountPractice(
       reference,
       closeReference,
       form,
-      ...(session.submittedId ? [outcome] : []),
-      feedback,
+      ...(!session.submittedId
+        ? [feedback]
+        : feedback.hasAttribute("data-feedback-first")
+          ? [feedback, outcome]
+          : [outcome, feedback]),
       independentNext,
       help,
       ...(repairContext && session.submittedId ? [repairContext] : []),

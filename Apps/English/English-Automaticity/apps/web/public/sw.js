@@ -1,7 +1,22 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
 // Cache public improvements with the app while keeping the staff archive private.
-const CACHE = "english-automaticity-web-2026.12.24.2";
-const APP_PAGES = ["/", "/coach", "/studio", "/settings", "/support"];
+const CACHE = "english-automaticity-web-2026.12.24.3";
+// Every Next.js document, including the fallback, needs its own build assets.
+const APP_PAGES = [
+  "/",
+  "/coach",
+  "/studio",
+  "/settings",
+  "/support",
+  "/progress",
+  "/errors",
+  "/offline",
+  "/resources",
+  "/flashcards",
+  "/integrated-skills",
+  "/library",
+  "/privacy",
+];
 const PRECACHE = [
   ...APP_PAGES,
   "/learning-core/adherence-shadow.js",
@@ -40,7 +55,6 @@ const PRECACHE = [
   "/daily",
   "/grammar",
   "/replacements/en/grammar-curriculum.js",
-  "/offline",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",

@@ -2451,8 +2451,10 @@ export const ACCEPTED_FORM_REVISIONS: readonly {
 
 /** پاسخ‌های هم‌معنیِ تألیفیِ تازه؛ نسخه‌های قبلی و کلیدهای تاریخی تغییر نمی‌کنند. */
 export const ACCEPTED_ALTERNATIVE_VERSION = "2026-11-13.3";
+const sieVersion = "2026-12-24.3";
 export const ACCEPTED_ALTERNATIVES = [
   {
+    version: ACCEPTED_ALTERNATIVE_VERSION,
     taskId:
       "en.c.048.retrieve.mastery-20261031-0.forms-202611012.errors-202611041.writing",
     prompt:
@@ -2469,6 +2471,7 @@ export const ACCEPTED_ALTERNATIVES = [
     ],
   },
   {
+    version: ACCEPTED_ALTERNATIVE_VERSION,
     taskId: "en.c.072.retrieve.mastery-20261031-1.errors-202611041.writing",
     prompt:
       "Combine all three statements using Although and a relative clause beginning which. Keep their meaning: The study was small. Its method was transparent. Its method convinced the reviewers.",
@@ -2482,6 +2485,7 @@ export const ACCEPTED_ALTERNATIVES = [
     ],
   },
   {
+    version: ACCEPTED_ALTERNATIVE_VERSION,
     taskId: "de.c.071.retrieve.mastery-20261031-0.errors-202611041.writing",
     prompt:
       "Formuliere dieselbe Möglichkeit mit könnte, ohne sie als Tatsache auszugeben: Die Maßnahme hat möglicherweise unbeabsichtigte Folgen.",
@@ -2489,6 +2493,38 @@ export const ACCEPTED_ALTERNATIVES = [
     sourceId: "authored-controlled-errors-2026-11-04.1:de.c.071",
     originalAnswers: ["Die Maßnahme könnte unbeabsichtigte Folgen haben."],
     answers: ["Unbeabsichtigte Folgen könnte die Maßnahme haben."],
+  },
+  // Sentence-initial Sie is ambiguous only where no other verb or context
+  // supplies the number. Do not extend these answers to every Sie prompt.
+  {
+    version: sieVersion,
+    taskId: "de.c.001.retrieve.3.cues-202611013.writing",
+    prompt:
+      "Wende die Form in einem zweiten kontrollierten Beispiel an. Ergänze die Lücke und schreibe die vollständige Antwort auf Deutsch: Sie ___ müde. (sein)",
+    originalVersion: "2026-11-01.3",
+    sourceId: "authored-gap-cue-2026-11-01.3:de.c.001.retrieve.3.writing",
+    originalAnswers: ["Sie ist müde."],
+    answers: ["Sie sind müde."],
+  },
+  {
+    version: sieVersion,
+    taskId: "de.c.016.retrieve.1.distinct-202611022.writing",
+    prompt:
+      "Setze die fehlende Form ein und schreibe die vollständige Antwort auf Deutsch: Sie ___ gestern nach Hause gegangen. (sein)",
+    originalVersion: "2026-11-02.2",
+    sourceId: "authored-distinct-2026-11-02.2:de.c.016.retrieve.1.writing",
+    originalAnswers: ["Sie ist gestern nach Hause gegangen."],
+    answers: ["Sie sind gestern nach Hause gegangen."],
+  },
+  {
+    version: sieVersion,
+    taskId: "de.c.111.retrieve.content-20261101-3.writing",
+    prompt:
+      "Ergänze die Form von lassen und schreibe den ganzen Satz: Sie ___ ihre Haare schneiden.",
+    originalVersion: "2026-11-01.1",
+    sourceId: "authored-content-revision-2026-11-01.1:de.c.111",
+    originalAnswers: ["Sie lässt ihre Haare schneiden."],
+    answers: ["Sie lassen ihre Haare schneiden."],
   },
 ] as const;
 

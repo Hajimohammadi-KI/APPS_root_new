@@ -67,13 +67,13 @@ export function supportedComplement(
   lead = "",
 ) {
   const phrase = phraseOf(following);
-  // In a direct first-person statement of present interest, these two
+  // In a direct first-person statement of present interest, these
   // activity frames name a goal. A past reaction to an event stays ambiguous.
   if (
     left === "interested" &&
     word === "on" &&
     /(?:^|[.!?]\s+)(?:I am|We are) interested\s*$/iu.test(lead) &&
-    /^(?:visiting [A-Z][\p{L}’-]{2,30}|learning how to [a-z]{2,24})$/u.test(
+    /^(?:visiting [A-Z][\p{L}’-]{2,30}|learning how to [a-z]{2,24}|learning (?:English|German|Spanish|French|Italian|Persian|Arabic|Portuguese|Japanese|Chinese|Russian|Turkish))$/u.test(
       phrase,
     )
   )

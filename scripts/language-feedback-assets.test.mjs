@@ -13,6 +13,25 @@ for (const app of [
     "/studio",
     de ? "/einstellungen" : "/settings",
     "/support",
+    ...(de
+      ? [
+          "/fortschritt",
+          "/fehler",
+          "/wiederholungen",
+          "/ressourcen",
+          "/audio",
+          "/fertigkeiten",
+        ]
+      : [
+          "/progress",
+          "/errors",
+          "/offline",
+          "/resources",
+          "/flashcards",
+          "/integrated-skills",
+          "/library",
+        ]),
+    "/privacy",
   ];
   const chunkFor = (path) =>
     "/_next/static/chunks/" + (path.slice(1) || "home") + ".js";

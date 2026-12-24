@@ -678,7 +678,7 @@ export const germanTransfer: Rule[] = [
     finalVerb,
   ],
   [
-    /^(?:(?:Meine|Deine|Seine|Ihre|Unsere|Die) (?:Schwester|Mutter|Tochter|Freundin|Tante|Frau)|(?:Mein|Dein|Sein|Ihr|Unser|Der) (?:Bruder|Vater|Sohn|Freund|Onkel|Mann)) (arbeiten|wohnen|leben|spielen|lernen|studieren|kommen|gehen|bleiben|reisen)(?= (?:in|bei|mit|an|nach|aus|zu|seit|jeden) | (?:heute|morgen|gerne?|oft|immer)(?: |$)|$)/du,
+    /^(?:(?:Meine|Deine|Seine|Ihre|Unsere|Die) (?:Schwester|Mutter|Tochter|Freundin|Tante|Frau)|(?:Mein|Dein|Sein|Ihr|Unser|Der) (?:Bruder|Vater|Sohn|Freund|Onkel|Mann)) (arbeiten|wohnen|leben|spielen|lernen|studieren|kommen|gehen|bleiben|reisen)(?![^,]*\bzu (?:sehen|hören|lassen|wissen)\b)(?= (?:in|bei|mit|an|nach|aus|zu|seit|jeden) | im (?:Krankenhaus|Büro|Labor|Ausland|Hotel|Homeoffice|Supermarkt)$| (?:heute|morgen|gerne?|oft|immer)(?: |$)|$)/du,
     "singlePerson",
     "Das Subjekt ist eine Person. Verwende die dritte Person Singular.",
     thirdPersonDe,

@@ -15,13 +15,13 @@ export function beforeAcceptedAlternatives(
   shipped: CurriculumPack,
 ): CurriculumPack {
   const copy = structuredClone(shipped);
-  for (const { taskId } of ACCEPTED_ALTERNATIVES.filter((row) =>
+  for (const { taskId, version } of ACCEPTED_ALTERNATIVES.filter((row) =>
     row.taskId.startsWith(copy.language + "."),
   )) {
     const unit = copy.units.find((row) => taskId.startsWith(row.id + "."))!;
     const accepted = taskId.replace(
       /\.writing$/u,
-      ".alternatives-202611133.writing",
+      `.alternatives-${version.replace(/\D/gu, "")}.writing`,
     );
     const extra = additionalAlternativeId(accepted);
     const versions = new Set([

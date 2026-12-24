@@ -7,6 +7,26 @@ import { everydayEnglish, everydayGerman } from "./everyday-patterns";
 // without any comment. Each repaired sentence must itself raise no advice.
 const repairs = {
   en: [
+    [
+      "The results of the study shows a clear pattern.",
+      "The results of the study show a clear pattern.",
+    ],
+    [
+      "The findings of this review suggests a change.",
+      "The findings of this review suggest a change.",
+    ],
+    [
+      "One of my friends live in Hamburg.",
+      "One of my friends lives in Hamburg.",
+    ],
+    [
+      "One of our colleagues work at the university.",
+      "One of our colleagues works at the university.",
+    ],
+    [
+      "We are interested on learning Spanish.",
+      "We are interested in learning Spanish.",
+    ],
     ["She can sings well.", "She can sing well."],
     ["He must finds a job.", "He must find a job."],
     ["I want that you help me.", "I want you to help me."],
@@ -50,6 +70,46 @@ const repairs = {
     ["People was very kind.", "People were very kind."],
   ],
   de: [
+    [
+      "Meine Schwester arbeiten im Krankenhaus.",
+      "Meine Schwester arbeitet im Krankenhaus.",
+    ],
+    ["Sein Bruder arbeiten in Berlin.", "Sein Bruder arbeitet in Berlin."],
+    [
+      "Ich bin gestern nach Hause gegangt.",
+      "Ich bin gestern nach Hause gegangen.",
+    ],
+    ["Wir sind zur Schule gegangt.", "Wir sind zur Schule gegangen."],
+    [
+      "Ich möchte ein Termin vereinbaren.",
+      "Ich möchte einen Termin vereinbaren.",
+    ],
+    [
+      "Wir möchten ein Termin verschieben.",
+      "Wir möchten einen Termin verschieben.",
+    ],
+    [
+      "Ich interessiere mich für die deutschen Sprache.",
+      "Ich interessiere mich für die deutsche Sprache.",
+    ],
+    [
+      "Sie interessiert sich für die englischen Sprache.",
+      "Sie interessiert sich für die englische Sprache.",
+    ],
+    ["Ich kaufe mir einen neues Fahrrad.", "Ich kaufe mir ein neues Fahrrad."],
+    ["Er kauft sich einen kleines Auto.", "Er kauft sich ein kleines Auto."],
+    ["Ich muss morgen früh aufstehe.", "Ich muss morgen früh aufstehen."],
+    ["Du musst heute arbeite.", "Du musst heute arbeiten."],
+    [
+      "Die Ergebnisse der Studie zeigt einen Unterschied.",
+      "Die Ergebnisse der Studie zeigen einen Unterschied.",
+    ],
+    [
+      "Die Resultate der Analyse zeigt eine klare Tendenz.",
+      "Die Resultate der Analyse zeigen eine klare Tendenz.",
+    ],
+    ["Ich habe keine Zeit um zu kochen.", "Ich habe keine Zeit, um zu kochen."],
+    ["Wir haben Zeit um zu lernen.", "Wir haben Zeit, um zu lernen."],
     ["Er ist ein Buch gelesen.", "Er hat ein Buch gelesen."],
     ["Wir sind einen Brief geschrieben.", "Wir haben einen Brief geschrieben."],
     ["Ich möchte trinken Wasser.", "Ich möchte Wasser trinken."],
@@ -160,6 +220,13 @@ The cats were hungry.
 People is a magazine.
 People is available online.
 The people is a legal concept.
+The results of the study show a clear pattern.
+The results of the study she shows us are surprising.
+One of my friends lives in Hamburg.
+I heard one of my friends live in concert.
+One of my friends and I live in Hamburg.
+We were interested on learning that the class was free.
+We are interested on learning that our course is full.
 This works well.
 He can use this.`,
   de: `Die Daten prüft der Forscher.
@@ -216,7 +283,19 @@ Er antwortet mir.
 Ich komme aus der Schweiz.
 Ich komme aus dem Iran.
 Ich komme aus den Niederlanden.
-Ich komme aus der Iran-Ausstellung.`,
+Ich komme aus der Iran-Ausstellung.
+Meine Schwester und ich arbeiten im Krankenhaus.
+Meine Schwester arbeiten zu sehen, macht mir Freude.
+Die Ergebnisse der Studie zeigt der Forscher.
+Die Ergebnisse der Studie zeigt eine neue Grafik.
+Die Ergebnisse der Studie zeigt ein Diagramm.
+Ich möchte ein Terminangebot bekommen.
+Ich kaufe mir einen neuen Fahrradhelm.
+Ich interessiere mich für die deutschen Sprachen.
+Ich habe keine Zeit um acht Uhr.
+Ich habe Zeit, um zu kochen.
+Ich muss morgen früh aufstehen.
+Ich bin gestern nach Hause gegangen.`,
 } as const;
 
 test("R100 everyday patterns leave similar valid sentences alone", () => {

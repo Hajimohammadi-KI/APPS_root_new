@@ -1,11 +1,11 @@
 {
-  "publishedAt": "2026-12-24T09:49:18.934Z",
-  "version": "20.9.63",
-  "webRelease": "2026.12.24.2",
+  "publishedAt": "2026-12-24T12:31:02.602Z",
+  "version": "20.9.64",
+  "webRelease": "2026.12.24.3",
   "changes": [
+    "Wiederholungen und Fehler offline öffnen, passende Sie-Formen verwenden und Korrekturen vor der nächsten Aufgabe lesen.",
     "Weitere Alltagsfehler prüfen, zum Beispiel er antwortet mich oder Angst für Hunde.",
     "Mehr Alltagsfehler prüfen, zum Beispiel gefällt mich oder älter wie du.",
-    "Die Verbform bei Fachbegriffen wie Sprachmodell und Parser prüfen.",
-    "Beziehungen zwischen Subjekt, Verb und Objekt im Satz prüfen."
+    "Die Verbform bei Fachbegriffen wie Sprachmodell und Parser prüfen."
   ]
 }

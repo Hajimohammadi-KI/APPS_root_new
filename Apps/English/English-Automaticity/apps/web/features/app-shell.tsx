@@ -12,7 +12,6 @@ import {
 } from "@automaticity/learning-core/automaticity";
 import { LearningNavigation } from "@/components/learning-navigation";
 import { navigationConfig } from "@/components/navigation-config";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   BookOpenText,
@@ -46,32 +45,6 @@ import {
 } from "@/features/navigation/screen-routes";
 import { useAppStore } from "@/features/store/app-store";
 import { UserGuideButton } from "@/features/user-guide";
-
-const AutomaticityScreen = dynamic(() =>
-  import("@/features/screens/automaticity-screen").then(
-    (module) => module.AutomaticityScreen,
-  ),
-);
-const ResourcesScreen = dynamic(() =>
-  import("@/features/screens/resources-screen").then(
-    (module) => module.ResourcesScreen,
-  ),
-);
-const IntegratedSkillsScreen = dynamic(() =>
-  import("@/features/screens/integrated-skills-screen").then(
-    (module) => module.IntegratedSkillsScreen,
-  ),
-);
-const ErrorsScreen = dynamic(() =>
-  import("@/features/screens/errors-screen").then(
-    (module) => module.ErrorsScreen,
-  ),
-);
-const AudioScreen = dynamic(() =>
-  import("@/features/screens/audio-screen").then(
-    (module) => module.AudioScreen,
-  ),
-);
 
 interface NavigationItem {
   id: ScreenId;
@@ -158,7 +131,7 @@ const navigation: NavigationItem[] = [
 ];
 
 // ── Progress screen ────────────────────────────────────────────────────────────
-function ProgressScreen() {
+export function ProgressScreen({ children }: { children: React.ReactNode }) {
   return (
     <div className="learning-progress-page">
       <header>
@@ -172,14 +145,19 @@ function ProgressScreen() {
       <AutomaticityEvidenceSummary />
       <ReceptiveReviewSummary language="en" />
       <Disclosure summary="Additional practice & earlier learning tools">
-        <AutomaticityScreen />
+        {children}
       </Disclosure>
     </div>
   );
 }
 
 // ── AppShell ───────────────────────────────────────────────────────────────────
-export function AppShell({ screen = "home" }: { screen?: ScreenId }) {
+// Each route imports its own screen so its offline HTML lists the required chunks.
+type AppShellProps =
+  | { screen?: "home"; children?: never }
+  | { screen: Exclude<ScreenId, "home">; children: React.ReactNode };
+
+export function AppShell({ screen = "home", children }: AppShellProps) {
   const { state, mutate } = useAppStore();
   const router = useRouter();
   const [supportLanguage, setSupportLanguage] =
@@ -461,14 +439,7 @@ export function AppShell({ screen = "home" }: { screen?: ScreenId }) {
             </section>
           ) : null}
 
-          {screen === "home" && <DashboardV2Screen />}
-          {screen === "progress" && <ProgressScreen />}
-          {screen === "integrated-skills" && (
-            <IntegratedSkillsScreen navigate={navigate} />
-          )}
-          {screen === "resources" && <ResourcesScreen />}
-          {screen === "errors" && <ErrorsScreen />}
-          {screen === "library" && <AudioScreen />}
+          {screen === "home" ? <DashboardV2Screen /> : children}
         </div>
 
         <AppUpdateNotice />

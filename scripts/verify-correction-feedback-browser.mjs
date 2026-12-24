@@ -84,13 +84,24 @@ try {
       let connected = false;
       page.on("pageerror", (e) => errors.push(e.message));
       await page.route("**/api/ai", async (route) => {
+        if (route.request().method() === "PUT") {
+          connected = true;
+          return route.fulfill({
+            json: {
+              proof: "a".repeat(64),
+              remaining: 3,
+              expires: Date.now() + 60000,
+            },
+          });
+        }
         if (route.request().method() === "GET")
           return route.fulfill({
             json: {
               connected,
-              reason: connected ? null : "missing_configuration",
+              remaining: connected ? 3 : 0,
             },
           });
+        assert.equal(route.request().method(), "POST");
         requests.push(route.request().postDataJSON());
         const evaluation = {
           verdict: "needs_revision",
@@ -159,14 +170,22 @@ try {
           "Ich habe an einem Deutschkurs bis zum Niveau B2 teilgenommen.",
         );
         await expect(page.locator("#feedback")).toContainText("یادگیری ماشین");
-        await expect(page.locator("#feedback")).toContainText(
-          "روی سرور تنظیم نشده",
-        );
+        await expect(page.locator("#feedback")).toContainText("روی دستگاه");
+        await expect(
+          page.locator("#feedback [data-personal-check]"),
+        ).toHaveCount(0);
+        assert.equal(requests.length, 0);
       } else {
         await page.locator("#ownWritingBtn").click();
         await page.locator("#intentInput").fill("او پژوهشگر است.");
         await page.locator("#answerInput").fill("She are a researcher.");
-        connected = true;
+        // Use the intercepted session endpoint. Ordinary checks stay local
+        // even with a session until the learner explicitly requests a review.
+        await page.evaluate(() =>
+          window.AutomaticityText.personalAI.connect(
+            "sk-" + "fixture-only-".repeat(2),
+          ),
+        );
         await page.locator("#checkBtn").click();
         await expect(page.locator("#feedback .correction-sentence")).toHaveText(
           "She is a researcher.",
@@ -174,7 +193,16 @@ try {
         await expect(
           page.locator("#feedback [data-correction-verdict]"),
         ).toHaveAttribute("data-correction-verdict", "not_assessed");
+        assert.equal(requests.length, 0);
+        const personal = page.locator("#feedback [data-personal-check]");
+        page.once("dialog", (dialog) => dialog.dismiss());
+        await personal.click();
+        assert.equal(requests.length, 0);
+        page.once("dialog", (dialog) => dialog.accept());
+        await personal.click();
+        await expect(page.locator("#feedback")).toContainText("Fixture");
         assert.equal(requests.length, 1);
+        assert.equal(requests[0].personalRequest, true);
         assert.equal(requests[0].targetLanguage, "en");
         assert.equal(requests[0].consent, true);
         const initial = await page.locator("#answerInput").inputValue();
@@ -233,8 +261,9 @@ try {
       }, language);
       const before = requests.length;
       await page.locator("#checkBtn").click();
-      await expect(page.locator("#feedback")).toContainText(
-        "در تنظیمات خاموش کرده‌ای",
+      await expect(page.locator("#feedback")).toContainText("روی دستگاه");
+      await expect(page.locator("#feedback [data-personal-check]")).toHaveCount(
+        0,
       );
       assert.equal(requests.length, before);
       const pack = JSON.parse(

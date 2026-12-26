@@ -2,8 +2,8 @@
 // Cache public improvements with the app while keeping the staff archive private.
 // Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
 // Refresh the device report layout without clearing saved learner observations.
-// Refresh the ungraded grammar examples and meaning prompts together.
-const CACHE = "deutschflow-web-2026.12.26.11";
+// Cache the revised grammar guidance and Persian meaning contrasts together.
+const CACHE = "deutschflow-web-2026.12.26.12";
 // Every Next.js document needs its own build assets.
 const APP_PAGES = [
   "/",

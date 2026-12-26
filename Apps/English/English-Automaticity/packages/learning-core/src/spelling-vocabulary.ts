@@ -92,6 +92,15 @@ const protectedForms = {
   ),
 };
 export function keepSpelling(lex: Lexicon, lang: WritingLanguage, w: string) {
+  // British spelling and ordinary technical words can be one keystroke
+  // away from an unrelated common word. Do not change their meanings.
+  if (
+    lang === "en" &&
+    /^(?:centrepieces?|slatted|laterally|treasuries|barbels?|discuses|deifications?|miliary)$/u.test(
+      w,
+    )
+  )
+    return true;
   // The conversation corpus favours "evakuieren". A one-key substitution
   // would change the meaning of the coach's academic verb "evaluieren".
   if (lang === "de" && /^evaluier(?:e|st|t|en|te|test|ten|tet)?$/u.test(w))

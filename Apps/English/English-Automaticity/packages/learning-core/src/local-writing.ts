@@ -1,3 +1,5 @@
+// Check German clause boundaries before a model reads an article as dative.
+import { startsGermanGroup } from "./advanced-german-clauses";
 // A noun after have can look like an irregular past-tense verb.
 import { possibleSpokeNoun } from "./advanced-english";
 // Preserve the explicitly plural article before inferring singular gender.
@@ -149,9 +151,17 @@ function grammatical(
       score("an") > 0.78
     )
       return { replacement: "an", kind: "article" };
+    // In a reduced object relative, had can mean possession. The next
+    // verb is then the main past predicate, not a perfect participle.
+    const relativePossession =
+      left === "had" &&
+      /\b(?:chance|chances|time|money|opportunity|opportunities|funds|savings|energy|authority|power|freedom|resources|evidence|information|attention|experience|support|cash|influence|choice|opposition|advantages?|tools?|equipment|space|hours?|options?|means|votes?|assets?|income|food|courage) (?:(?:that|which) )?(?:(?:I|she|he|we|you|they)|(?:(?:the|my|our|his|her|their) )?[a-z]+)(?: (?:ever|already|once|still|then|left|actually|finally))? had\s*$/iu.test(
+        lead,
+      );
     const p = perfect.get(word);
     if (
       p &&
+      !relativePossession &&
       /^(?:has|had|have)$/.test(left) &&
       prev &&
       !/^(?:what|that|which|who|whom|we've)$/.test(prev) &&
@@ -191,6 +201,9 @@ function grammatical(
     // A preposition can instead be part of an idiom, an infinitive, a
     // relative clause or a longer noun modifier. Do not infer gender there.
     if (
+      // A following infinitive can belong to mithelfen. A finite verb
+      // can make seit a conjunction instead of a case governor.
+      startsGermanGroup(left, lead, word + following) ||
       // In "ohne dem Kind zu helfen", helfen governs the dative.
       // Do not turn the recipient into an accusative object of ohne.
       (left === "ohne" &&

@@ -5,6 +5,11 @@ import {
 import type { SpellingChoice } from "./spelling-context";
 import { usageNote, type UsageNote } from "./writing-guidance";
 import { freeWritingHints } from "./free-writing";
+// The same wording identifies the default open practice notice in old attempts.
+import {
+  openPracticeStatus,
+  openPracticeCheck,
+} from "./automaticity/writing-task-guidance";
 // The spelling comparison comes from the same offline engine as the rewrite.
 import { predictLocalEdits } from "./local-writing";
 import { compatibleTutorEdits } from "./writing-conflicts";
@@ -649,6 +654,17 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
   const ungraded =
     report.verdict === "not_assessed" &&
     (report.source === "bounded" || report.source === "unavailable");
+  // Translate only the full standard checklist on an ungraded draft.
+  // Leave saved evidence and any exercise-specific guidance verbatim.
+  const summary =
+    ungraded &&
+    support === "fa" &&
+    report.feedback ===
+      openPracticeStatus[report.language] +
+        " " +
+        openPracticeCheck[report.language]
+      ? openPracticeStatus.fa + " " + openPracticeCheck.fa
+      : report.feedback;
   const headingLanguage = ungraded ? support : report.language;
   const rule = ungraded
       ? tr("نکتهٔ دستوری", "Grammar rule", "Grammatikregel")
@@ -719,9 +735,7 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
       ' data-correction-verdict="' +
       report.verdict +
       '">' +
-      (report.feedback
-        ? block("p", report.feedback, "correction-summary")
-        : "") +
+      (summary ? block("p", summary, "correction-summary") : "") +
       section(
         "correction",
         noteTitle,
@@ -1019,5 +1033,5 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
     ? block("p", report.example) +
       (report.exampleMeaningFa ? block("p", report.exampleMeaningFa) : "")
     : "";
-  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${nameNotice}${section("correction", title, correction + intent + meaning, report.source === "bounded" ? support : report.language)}${comparisonNote}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), proof + illustration, support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
+  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${summary ? block("p", summary, "correction-summary") : ""}${sourceNotice}${nameNotice}${section("correction", title, correction + intent + meaning, report.source === "bounded" ? support : report.language)}${comparisonNote}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), proof + illustration, support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
 }

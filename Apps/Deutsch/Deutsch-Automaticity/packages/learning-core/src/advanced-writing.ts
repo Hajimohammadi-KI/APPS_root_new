@@ -10,6 +10,457 @@ type Lesson = { note: Text; example: string; followup: Text };
 // Extra practice is tied to the first, confirmed local error. The same
 // teaching point can be used across topics without naming a learner.
 const linkedLessons = {
+  // Explain why a preposition alone does not distinguish an ordinary
+  // relative from a free one, then let the learner transfer the pattern.
+  enOnWhich: {
+    note: {
+      fa: "اینجا جملهٔ موصولی به اسم «{cue}» برمی‌گردد. پس از on از which استفاده کن. در عبارتی مثل on what we saw، خودِ what به معنی «آنچه» است و به اسم قبلی برنمی‌گردد.",
+      en: "This relative refers back to “{cue}”. Use on which. In on what we saw, what means the thing that, without a separate antecedent.",
+      de: "Der Relativsatz bezieht sich hier auf „{cue}“. Verwende on which. In on what we saw bedeutet what „das, was“ und hat kein eigenes Bezugswort davor.",
+    },
+    example: "The evidence on which the decision was based is public.",
+    followup: {
+      fa: "با on which بگو برنامه‌ات بر چه فرضی استوار است.",
+      en: "Use on which to name the assumption your plan rests on.",
+      de: "Nenne mit on which die Annahme, auf der dein Plan beruht.",
+    },
+  },
+  // Recovery of a lost item is a lexical unit. Keep the auxiliary and
+  // explain why the result contains both a participle and worden.
+  deRecovered: {
+    note: {
+      fa: "برای پیدا شدن چیزی که گم شده بود، شکل سوم فعل wiederfinden به صورت یک کلمه، یعنی wiedergefunden، نوشته می‌شود. در این مجهولِ کامل، بعد از آن worden می‌آید.",
+      en: "For recovering a lost item, write the participle of wiederfinden as one word, wiedergefunden. In this perfect passive, follow it with worden.",
+      de: "Wenn ein verlorener Gegenstand wieder auftaucht, schreibt man das Partizip von wiederfinden zusammen. Im Perfekt Passiv folgt auf wiedergefunden noch worden.",
+    },
+    example: "Die Tasche ist am Bahnhof wiedergefunden worden.",
+    followup: {
+      fa: "در Perfekt مجهول بنویس کدام وسیلهٔ گم‌شده پیدا شد و کجا.",
+      en: "Use the perfect passive to say where a missing item was recovered.",
+      de: "Berichte im Perfekt Passiv, wo ein verlorener Gegenstand wiedergefunden wurde.",
+    },
+  },
+  // A finite relative clause needs its own verb. Teach the boundary
+  // without changing the learner's tense to the perfect.
+  dePassiveRelative: {
+    note: {
+      fa: "اینجا «{cue}» جملهٔ موصولی را شروع می‌کند. قبل از آن ویرگول بگذار. فعل آخر، wurde یا wurden، مربوط به همین جملهٔ موصولی است و زمانش تغییر نمی‌کند.",
+      en: "Here “{cue}” begins a relative clause. Insert a comma before it. The final wurde or wurden belongs to that clause, so keep its tense.",
+      de: "Mit „{cue}“ beginnt ein Relativsatz. Setze davor ein Komma. Das abschließende wurde oder wurden gehört zum Relativsatz und behält seine Zeitform.",
+    },
+    example: "Das sind die Fragen, die im Kurs besprochen wurden.",
+    followup: {
+      fa: "با Das ist der Brief شروع کن. در یک جملهٔ موصولی با wurde توضیح بده نامه چه روزی فرستاده شد.",
+      en: "Begin with Das ist der Brief. Add a relative clause with wurde to say when the letter was sent.",
+      de: "Beginne mit „Das ist der Brief“. Ergänze einen Relativsatz mit wurde und sage, wann der Brief verschickt wurde.",
+    },
+  },
+  // The head noun already marks the genitive here. Never infer it from trotz alone.
+  deGenitiveAfterTrotz: {
+    note: {
+      fa: "در این گروه پس از trotz، پایان اسم نشانهٔ Genitiv است. پیش از اسم مذکر یا خنثیِ مفرد، به ein یا واژهٔ ملکی پسوند es اضافه کن.",
+      en: "Here the noun ending already marks the genitive (Genitiv) after trotz. Add -es to ein or the possessive determiner before this masculine or neuter singular noun.",
+      de: "Hier zeigt die Endung des Nomens nach trotz den Genitiv an. Ergänze bei ein oder dem Possessivartikel vor dem maskulinen oder neutralen Nomen im Singular die Endung -es.",
+    },
+    example: "Trotz eines Fehlers konnten wir den Bericht rechtzeitig abgeben.",
+    followup: {
+      fa: "با trotz eines و یک اسم بگو با وجود چه مانعی به هدفت رسیدی.",
+      en: "Use trotz eines and a noun to name an obstacle you overcame.",
+      de: "Beschreibe mit trotz eines und einem Nomen ein Hindernis, das du überwunden hast.",
+    },
+  },
+  // Pair the explanation with a transfer prompt, without setting a grade.
+  enToAction: {
+    note: {
+      fa: "بعد از «{cue}» اینجا یک کار دیگر می‌آید. برای این کار از to و شکل پایهٔ فعل استفاده کن. اگر شخصی پیش از فعل آمده، او را در همان جای جمله نگه دار.",
+      en: "Here “{cue}” leads into another action. Introduce it with to and the base verb. Keep any person named before that action in place.",
+      de: "Hier folgt auf „{cue}“ eine weitere Handlung. Verwende dafür to und die Grundform. Behalte eine davor genannte Person an ihrer Stelle.",
+    },
+    example: "I asked my neighbour to collect the parcel.",
+    followup: {
+      fa: "با ask یا decide جمله‌ای دربارهٔ یک برنامه بنویس. پیش از فعل دوم جای to را بررسی کن.",
+      en: "Use ask or decide to describe a plan. Check where to goes before the second verb.",
+      de: "Beschreibe einen Plan mit ask oder decide. Prüfe, wo to vor dem zweiten Verb steht.",
+    },
+  },
+  // Pair the explanation with a transfer prompt, without setting a grade.
+  enToAdjective: {
+    note: {
+      fa: "در این ساخت، «{cue}» با مصدر ادامه پیدا می‌کند. پیش از شکل پایهٔ فعل، to را بیاور. اگر فعل have یا be است، بقیهٔ گروه فعلی را نگه دار.",
+      en: "The expression “{cue}” introduces an infinitive here. Use to before the base verb. If that verb is have or be, keep the rest of the verb group.",
+      de: "Auf „{cue}“ folgt hier ein Infinitiv mit to. Steht dort have oder be, bleibt der Rest der Verbgruppe erhalten.",
+    },
+    example: "The document appears to have been revised.",
+    followup: {
+      fa: "با appears to یا is likely to یک احتمال را بیان کن. میزان اطمینان گوینده را تغییر نده.",
+      en: "Describe a possibility with “appears to” or “is likely to”. Keep the same degree of certainty.",
+      de: "Äußere mit appears to oder is likely to eine Vermutung und lass den Grad der Sicherheit unverändert.",
+    },
+  },
+  // Pair the explanation with a transfer prompt, without setting a grade.
+  enMe: {
+    note: {
+      fa: "در این جمله هر دو نفر در جایگاه مفعول قرار دارند. اگر نام شخص دیگر را موقتاً برداری، برای خودت me می‌ماند. برای فاعل از I استفاده کن.",
+      en: "Both people are in object position here. Leave the other person out for a moment. You would use me on its own. Use I for the subject.",
+      de: "Beide Personen stehen hier als Objekt. Lass die andere Person probeweise weg. Es bleibt me. Für das Subjekt verwendest du I.",
+    },
+    example: "The organiser wrote to Ali and me. Ali and I replied.",
+    followup: {
+      fa: "یک بار با Ali and I بگو چه کسی نوشت و یک بار با Ali and me بگو نامه به چه کسانی رسید.",
+      en: "Use Ali and I for the writers and Ali and me for the recipients.",
+      de: "Verwende Ali and I für die Absender und Ali and me für die Empfänger.",
+    },
+  },
+  // Pair the explanation with a transfer prompt, without setting a grade.
+  enThere: {
+    note: {
+      fa: "در نوشتار معیار، پس از there فعل را با گروه اسمیِ بعد از آن هماهنگ کن. «{cue}» به چند مورد اشاره دارد. زمان جمله را حفظ کن.",
+      en: "In standard written English, match the verb after there to the noun phrase that follows. “{cue}” points to more than one item. Keep the tense.",
+      de: "Im schriftlichen Standardenglisch bestimmt die nachgestellte Nomengruppe die Verbform nach there. „{cue}“ zeigt hier den Plural an. Behalte die Zeitform bei.",
+    },
+    example: "There were two tickets left. There has been one cancellation.",
+    followup: {
+      fa: "با there بنویس دیروز چند جای خالی وجود داشت و امروز چند جای خالی مانده است.",
+      en: "Use there to describe the seats available yesterday and the seats left today.",
+      de: "Beschreibe mit there die freien Plätze von gestern und die noch freien Plätze heute.",
+    },
+  },
+  // Pair the explanation with a transfer prompt, without setting a grade.
+  deCompletedPassive: {
+    note: {
+      fa: "در این مجهول، صرف زمان را فعل کمکی دیگری نشان می‌دهد. بعد از Partizip II از worden استفاده کن. در گذشتهٔ ساده با فاعل جمع، wurden می‌تواند خودش فعل صرف‌شده باشد.",
+      en: "This passive already has an auxiliary for the tense. Use worden after the past participle. In the simple past with a plural subject, wurden can itself be the finite verb.",
+      de: "In diesem Passiv gibt es schon ein Hilfsverb für die Zeitform. Nach dem Partizip II steht worden. Im Präteritum mit Plural kann wurden selbst die finite Form sein.",
+    },
+    example: "Die Anträge wurden geprüft. Die Anträge sind geprüft worden.",
+    followup: {
+      fa: "مجهولِ یک خبر را یک بار در Präteritum و بار دیگر در Perfekt بنویس و wurden و worden را مقایسه کن.",
+      en: "Report the same event in the passive in the Präteritum and Perfekt. Compare wurden and worden.",
+      de: "Berichte im Passiv einmal im Präteritum und einmal im Perfekt über dasselbe Ereignis. Vergleiche wurden und worden.",
+    },
+  },
+  // Pair the explanation with a transfer prompt, without setting a grade.
+  deAccObject: {
+    note: {
+      fa: "«{cue}» اینجا اسم مذکر مفرد و مفعول مستقیم است. در حالت آکوزاتیو واژه‌ای مانند ein یا mein به en ختم می‌شود. صاحب یا نفی را عوض نکن.",
+      en: "Here “{cue}” is masculine singular and the direct object. Use the ending -en on a determiner such as ein or mein. Keep the same owner or negation.",
+      de: "„{cue}“ steht hier als maskulines Akkusativobjekt im Singular. Setze bei einem Begleiter wie ein oder mein die Endung -en. Behalte Besitz oder Verneinung bei.",
+    },
+    example: "Ich habe meinen Ausweis gefunden, aber keinen Reisepass dabei.",
+    followup: {
+      fa: "با haben و یک اسم مذکر بگو چه چیزی همراهت هست و چه چیزی همراهت نیست.",
+      en: "Use haben and masculine nouns to say what you have with you and what you do not have.",
+      de: "Sage mit haben und maskulinen Nomen, was du dabeihast und was nicht.",
+    },
+  },
+  // Pair the explanation with a transfer prompt, without setting a grade.
+  deAccGoal: {
+    note: {
+      fa: "در «sich auf etwas einigen» آنچه درباره‌اش توافق می‌شود پس از auf در حالت آکوزاتیو می‌آید. برای اسم مذکر مفرد از einen استفاده کن.",
+      en: "With sich auf etwas einigen, use the accusative after auf for what is agreed on. Use einen with this masculine singular noun.",
+      de: "Bei sich auf etwas einigen steht das Ziel der Einigung im Akkusativ. Zu diesem maskulinen Nomen im Singular passt einen.",
+    },
+    example: "Die Parteien haben sich auf einen Kompromiss geeinigt.",
+    followup: {
+      fa: "با sich einigen بگو برای چه روزی توافق کردید.",
+      en: "Use sich einigen to describe which day you agreed on.",
+      de: "Schreibe mit sich einigen, auf welchen Tag ihr euch geeinigt habt.",
+    },
+  },
+  // Pair the explanation with a transfer prompt, without setting a grade.
+  deDatFrame: {
+    note: {
+      fa: "در ساخت «{cue}» این گروه اسمی داتیو است. برای اسم مذکر یا خنثی مفرد، پسوند em را به ein یا واژهٔ ملکی اضافه کن.",
+      en: "Here “{cue}” governs the dative. Use -em on ein or the possessive determiner for this masculine or neuter singular noun.",
+      de: "Hier verlangt „{cue}“ den Dativ. Bei einem maskulinen oder neutralen Nomen im Singular endet der Begleiter ein oder der Possessivartikel auf -em.",
+    },
+    example: "Die Aussage beruht auf einem Irrtum.",
+    followup: {
+      fa: "با beruhen auf بنویس نتیجه‌گیری تو بر چه چیزی استوار است.",
+      en: "Use beruhen auf to explain what your conclusion is based on.",
+      de: "Erkläre mit beruhen auf, worauf deine Schlussfolgerung beruht.",
+    },
+  },
+  // Pair the explanation with a transfer prompt, without setting a grade.
+  deLargeNumber: {
+    note: {
+      fa: "عددِ پیش از «{cue}» بزرگ‌تر از یک است. Million و Milliarde اسم‌اند و در این ساخت، جمع آن‌ها Millionen و Milliarden است.",
+      en: "The number before “{cue}” is greater than one. Million and Milliarde are nouns. Use their plural forms Millionen and Milliarden here.",
+      de: "Die Zahl vor „{cue}“ ist größer als eins. Million und Milliarde sind Nomen. Hier stehen die Pluralformen Millionen und Milliarden.",
+    },
+    example: "Eine Million Menschen kamen im Mai, zwei Millionen im Juni.",
+    followup: {
+      fa: "با یک میلیون و چند میلیون، تعداد بازدیدکنندگان دو سال را مقایسه کن.",
+      en: "Compare visitor numbers for two years. Begin with “eine Million” and give a larger number for the next year.",
+      de: "Vergleiche Besucherzahlen aus zwei Jahren. Beginne mit „Eine Million“ und nenne dann eine größere Zahl.",
+    },
+  },
+  // Explain the boundary and then practise it with a different example.
+  deIntroBoundary: {
+    note: {
+      fa: "جملهٔ وابسته با «{cue}» آغاز شده است. فعل صرف‌شدهٔ آخرِ این بند را پیدا کن و پیش از فعل جملهٔ اصلی ویرگول بگذار. هر فعل به بند خودش تعلق دارد.",
+      en: "“{cue}” begins the subordinate clause. Find its final finite verb, then put a comma before the main verb. Each verb belongs to its own clause.",
+      de: "„{cue}“ leitet den Nebensatz ein. Suche sein abschließendes finites Verb. Vor dem Verb des Hauptsatzes steht ein Komma. Jedes Verb gehört zu seinem eigenen Teilsatz.",
+    },
+    example: "Was ich noch brauche, ist ein genauer Plan.",
+    followup: {
+      fa: "با Was ich gern mache یک جمله بساز. پایان جملهٔ وابسته را با ویرگول مشخص کن.",
+      en: "Start with Was ich gern mache and mark the end of the subordinate clause with a comma.",
+      de: "Beginne mit Was ich gern mache und setze das Komma am Ende des Nebensatzes.",
+    },
+  },
+  // Explain the boundary and then practise it with a different example.
+  deHelpBoundary: {
+    note: {
+      fa: "در این جمله mit بخشی از فعل mithelfen است. پیش از گروه مصدریِ دارای متمم ویرگول بگذار. حرف تعریف را با توجه به فعلِ داخل همان گروه انتخاب کن.",
+      en: "Here mit belongs to mithelfen. Put a comma before the expanded infinitive phrase. Its verb determines the case of the object.",
+      de: "Hier gehört mit zu mithelfen. Setze vor die erweiterte Infinitivgruppe ein Komma. Das Verb der Infinitivgruppe bestimmt den Kasus des Objekts.",
+    },
+    example: "Wir helfen mit, den Saal zu schmücken.",
+    followup: {
+      fa: "با mithelfen بگو برای آماده کردن جشن چه کمکی می‌کنی. ویرگولِ پیش از گروه مصدری را فراموش نکن.",
+      en: "Say how you help prepare a party. Use mithelfen and a comma before the expanded infinitive phrase.",
+      de: "Schreibe mit mithelfen, was du für ein Fest tust. Setze vor die erweiterte Infinitivgruppe ein Komma.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  enDid: {
+    note: {
+      fa: "بعد از فعل کمکی «{cue}» زمان گذشته مشخص است. فعل اصلی را به شکل پایه برگردان و نفی را نگه دار.",
+      en: "The auxiliary “{cue}” already marks past time. Keep the negative and use the base form of the main verb.",
+      de: "„{cue}“ trägt hier schon die Vergangenheitsform. Behalte die Verneinung bei und verwende die Grundform des Vollverbs.",
+    },
+    example: "We didn't reach the station before the last train left.",
+    followup: {
+      fa: "با didn’t بگو در سفر قبلی چه کاری را نتوانستی به‌موقع انجام بدهی.",
+      en: "Use didn’t to describe something you failed to do on time during a trip.",
+      de: "Beschreibe mit didn’t, was du auf einer Reise nicht rechtzeitig geschafft hast.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  enPastDate: {
+    note: {
+      fa: "«{cue}» زمان تمام‌شده‌ای را مشخص می‌کند. این رویداد را در گذشتهٔ ساده بنویس. اگر به بازه‌ای تا امروز اشاره داری، عبارت زمان را هم بررسی کن.",
+      en: "“{cue}” puts this event in a finished period. Use the simple past. If you mean a period up to now, check the time phrase too.",
+      de: "„{cue}“ legt das Ereignis in einen abgeschlossenen Zeitraum. Verwende das Simple Past. Meinst du die Zeit bis heute, prüfe auch die Zeitangabe.",
+    },
+    example: "I lost my keys yesterday, but I have found them now.",
+    followup: {
+      fa: "یک رویداد را با yesterday تعریف کن و بعد نتیجهٔ امروزش را بنویس.",
+      en: "Describe one event with yesterday and then say what has changed since.",
+      de: "Erzähle mit yesterday von einem Ereignis und beschreibe anschließend, was sich seitdem geändert hat.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  enActionIng: {
+    note: {
+      fa: "در این کاربرد «{cue}» با حرف اضافه تمام می‌شود. برای نام بردن از کاری که پس از آن می‌آید، شکل ing را به کار ببر. اگر کار روی شخص انجام می‌شود، از being و شکل سوم فعل استفاده کن.",
+      en: "In this use “{cue}” ends in a preposition. Name the following action with the -ing form. For a passive action use being and the past participle.",
+      de: "Hier endet „{cue}“ mit einer Präposition. Nenne die folgende Handlung mit der ing-Form. Im Passiv folgt being mit dem Partizip.",
+    },
+    example: "They objected to being filmed without permission.",
+    followup: {
+      fa: "با حرف اضافهٔ همین عبارت، جملهٔ تازه‌ای دربارهٔ یک تصمیم در محل کار بنویس.",
+      en: "Keep this preposition and describe a different decision at work using an -ing form.",
+      de: "Beschreibe mit derselben Präposition und einer ing-Form eine andere Entscheidung am Arbeitsplatz.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  enWrittenPassive: {
+    note: {
+      fa: "در اینجا کار روی فاعل انجام می‌شود. برای مجهول، شکل مناسب be را کنار شکل سوم فعل قرار بده و زمان و نفی را حفظ کن.",
+      en: "Here the subject receives the action. Form the passive with the appropriate form of be and the past participle. Keep the time and any negation.",
+      de: "Das Subjekt ist hier von der Handlung betroffen. Bilde das Passiv mit der passenden Form von be und dem Partizip. Behalte Zeit und Verneinung bei.",
+    },
+    example: "The request was sent yesterday but has not been approved.",
+    followup: {
+      fa: "بگو یک درخواست چه زمانی فرستاده شد و کدام کار هنوز انجام نشده است.",
+      en: "Say when a request was sent and what has not yet been done.",
+      de: "Schreibe, wann ein Antrag verschickt wurde und was noch nicht erledigt ist.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  enModalEarlier: {
+    note: {
+      fa: "«{cue}» به زمانی تمام‌شده اشاره دارد. برای بیان احتمال دربارهٔ گذشته، بعد از فعل وجهی و نفی، have و شکل سوم فعل را بیاور. میزان اطمینان را عوض نکن.",
+      en: "“{cue}” places the possibility in the past. Keep the modal and any negation, then use have plus the past participle.",
+      de: "„{cue}“ verweist auf eine vergangene Möglichkeit. Behalte Modalverb und Verneinung bei. Es folgen have und das Partizip.",
+    },
+    example: "The invitation may not have reached them last week.",
+    followup: {
+      fa: "با might not have یک دلیل احتمالی برای غیبت دیروز کسی بنویس.",
+      en: "Use might not have to suggest why someone was absent yesterday.",
+      de: "Nenne mit might not have einen möglichen Grund, warum jemand gestern fehlte.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  enVowelSound: {
+    note: {
+      fa: "اولین صدای «{cue}» واکه است. پیش از این صدا برای اسم مفرد نامعین از an استفاده کن. صدای آغازین واژه مهم است.",
+      en: "The first sound in “{cue}” is a vowel. Use an before that sound in this singular noun phrase. Listen to the word after the article.",
+      de: "„{cue}“ beginnt mit einem Vokallaut. Vor diesem Laut steht in dieser Wortgruppe an. Achte auf die Aussprache des nächsten Wortes.",
+    },
+    example: "We faced an unexpected delay during a useful visit.",
+    followup: {
+      fa: "در یک جمله برای unexpected و useful حرف تعریف مناسب را انتخاب کن.",
+      en: "Describe a visit using unexpected and useful, each with a suitable article.",
+      de: "Beschreibe einen Besuch mit unexpected und useful und wähle jeweils den passenden Artikel.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  deInfinitiveLink: {
+    note: {
+      fa: "در این گروه مصدری با «{cue}» فاعل از جملهٔ اصلی معلوم است. پیش از مصدر ساده zu بیاور.",
+      en: "In this construction with “{cue}”, the subject of the action is understood from the main clause. Put zu before the simple infinitive.",
+      de: "Bei dieser Infinitivgruppe mit „{cue}“ ergibt sich das Subjekt aus dem Hauptsatz. Setze zu vor den einfachen Infinitiv.",
+    },
+    example: "Statt zu warten, rief ich direkt im Büro an.",
+    followup: {
+      fa: "با statt و zu بگو به‌جای منتظر ماندن چه کردی.",
+      en: "Use statt and zu to say what you did instead of waiting.",
+      de: "Beschreibe mit statt und zu, was du getan hast, anstatt zu warten.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  deBoundary: {
+    note: {
+      fa: "با «{cue}» یک جملهٔ وابسته شروع می‌شود که فعل صرف‌شده دارد. بین جملهٔ اصلی و این جمله ویرگول بگذار.",
+      en: "“{cue}” begins a subordinate clause with its own finite verb. Separate it from the main clause with a comma.",
+      de: "„{cue}“ leitet hier einen Nebensatz mit eigenem finiten Verb ein. Trenne ihn durch ein Komma vom Hauptsatz.",
+    },
+    example: "Noch ist unklar, ob der Termin feststeht.",
+    followup: {
+      fa: "یک بار با dass خبری بده و یک بار با ob دربارهٔ همان موضوع ابراز تردید کن. جای ویرگول را بررسی کن.",
+      en: "Use dass to report a fact and ob to express uncertainty. Check the commas.",
+      de: "Teile mit dass etwas mit und drücke mit ob Unsicherheit aus. Prüfe die Kommas.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  deWait: {
+    note: {
+      fa: "در «warten auf» چیزی که منتظرش هستی در حالت آکوزاتیو می‌آید. برای محل انتظار ممکن است داتیو لازم باشد. در این جمله «{cue}» چیزی است که منتظرش هستی.",
+      en: "For the object of warten auf use the accusative. A location can take the dative. Here “{cue}” is what you are waiting for.",
+      de: "Worauf wartest du? Bei warten auf steht das Erwartete im Akkusativ. Ein Ort kann im Dativ stehen. Hier wartest du auf „{cue}“.",
+    },
+    example: "Ich warte auf dem Bahnsteig auf einen Zug.",
+    followup: {
+      fa: "با دو بار استفاده از auf بگو کجا و منتظر چه چیزی هستی.",
+      en: "Use auf twice to say where you are waiting and what you are waiting for.",
+      de: "Schreibe mit zweimal auf, wo und worauf du wartest.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  deApply: {
+    note: {
+      fa: "در «sich um etwas bewerben» چیزی که برایش درخواست می‌دهی در حالت آکوزاتیو است. اینجا برای اسم مذکر مفرد einen بیاور.",
+      en: "In sich um etwas bewerben, um takes the accusative. Use einen with this masculine singular noun.",
+      de: "Bei sich um etwas bewerben verlangt um den Akkusativ. Vor diesem maskulinen Nomen im Singular steht einen.",
+    },
+    example: "Sie bewirbt sich bei einem Verlag um einen Ausbildungsplatz.",
+    followup: {
+      fa: "با bei و um بگو برای چه موقعیتی و نزد چه سازمانی درخواست می‌دهی.",
+      en: "Use bei and um to say where you are applying and for what.",
+      de: "Nenne mit bei und um die Organisation und die Stelle, für die du dich bewirbst.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  deBescheid: {
+    note: {
+      fa: "در عبارت «jemandem Bescheid geben» گیرندهٔ خبر در حالت داتیو می‌آید. ضمیر را با همان شخص هماهنگ کن.",
+      en: "In jemandem Bescheid geben the recipient takes the dative. Keep the same person when choosing the pronoun.",
+      de: "Bei jemandem Bescheid geben steht die Person, die informiert wird, im Dativ. Behalte beim Pronomen dieselbe Person bei.",
+    },
+    example: "Als Ali anrief, gab ich ihm sofort Bescheid.",
+    followup: {
+      fa: "با Bescheid geben بگو دیروز به چه کسی دربارهٔ تغییر برنامه خبر دادی.",
+      en: "Use Bescheid geben to tell a friend whom you notified about a change yesterday.",
+      de: "Schreibe mit Bescheid geben, wen du gestern über eine Änderung informiert hast.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  deFind: {
+    note: {
+      fa: "فعل finden در این جمله مفعول مستقیم دارد. برای ساخت Perfekt از haben و gefunden استفاده کن و شخصِ فاعل را نگه دار.",
+      en: "Here finden has a direct object. Use haben with gefunden for the Perfekt and keep the subject's person.",
+      de: "Finden hat hier ein Akkusativobjekt. Bilde das Perfekt mit der passenden Form von haben und gefunden.",
+    },
+    example: "Nach langer Suche habe ich eine Lösung gefunden.",
+    followup: {
+      fa: "در Perfekt بگو پس از جست‌وجو بالاخره چه چیزی پیدا کردی.",
+      en: "Use the Perfekt to describe what you found after a long search.",
+      de: "Beschreibe im Perfekt, was du nach langer Suche gefunden hast.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  deAdjEn: {
+    note: {
+      fa: "در این گروه اسمی «{cue}» حالت دستوری و شمار را روشن می‌کند. صفتِ پیش از اسم پسوند en می‌گیرد.",
+      en: "In this noun group the frame “{cue}” identifies the case and number. The adjective before the noun takes -en.",
+      de: "In dieser Nomengruppe ergibt sich der Kasus aus „{cue}“ und dem Nomen. Das Adjektiv vor dem Nomen endet hier auf -en.",
+    },
+    example: "Die Zahl der offenen Fragen ist gesunken.",
+    followup: {
+      fa: "با die Zahl der و یک صفت بگو تعداد کدام موارد تغییر کرده است.",
+      en: "Use die Zahl der with an adjective to say what has changed in number.",
+      de: "Sage mit die Zahl der und einem Adjektiv, wovon es jetzt mehr oder weniger gibt.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  deObjectRelative: {
+    note: {
+      fa: "اسم پیش از جملهٔ موصولی، جنس و شمارِ ضمیر را مشخص می‌کند. در خود جملهٔ موصولی، ساخت «{cue}» آکوزاتیو می‌خواهد.",
+      en: "The antecedent gives the relative pronoun its gender and number. Inside this relative clause “{cue}” requires the accusative.",
+      de: "Das Bezugswort bestimmt Genus und Numerus des Relativpronomens. In diesem Relativsatz verlangt „{cue}“ den Akkusativ.",
+    },
+    example: "Die Gäste, die ich um Hilfe bat, blieben noch eine Stunde.",
+    followup: {
+      fa: "با jemanden um Hilfe bitten بگو از چه کسانی کمک خواستی. آن‌ها را در یک جملهٔ موصولی توصیف کن.",
+      en: "Use jemanden um Hilfe bitten and a relative clause to describe the people you asked.",
+      de: "Beschreibe mit einem Relativsatz und jemanden um Hilfe bitten die Personen, die du gefragt hast.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  deObjectDative: {
+    note: {
+      fa: "اینجا فعل «{cue}» داتیو می‌خواهد. اسمِ پیش از جملهٔ موصولی جمع است، پس برای ضمیر داتیو جمع از denen استفاده کن.",
+      en: "Here “{cue}” takes the dative. The antecedent is plural, so the dative relative pronoun is denen.",
+      de: "„{cue}“ verlangt hier den Dativ. Das Bezugswort steht im Plural. Das Relativpronomen im Dativ Plural lautet denen.",
+    },
+    example: "Die Behauptungen, denen ich widerspreche, sind unbelegt.",
+    followup: {
+      fa: "با widersprechen و denen بگو با کدام ادعاها مخالفی.",
+      en: "Use widersprechen and denen to identify claims you disagree with.",
+      de: "Beschreibe mit widersprechen und denen die Behauptungen, die du ablehnst.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  deModalTwo: {
+    note: {
+      fa: "وقتی «{cue}» در این ساخت با یک مصدر دیگر می‌آید، به‌جای شکل Partizip II فعل وجهی، خود مصدر را بیاور. در این صورت هر دو مصدر کنار هم می‌مانند.",
+      en: "Here “{cue}” governs another infinitive. Use the infinitive of the modal in place of its past participle. Keep both infinitives together.",
+      de: "„{cue}“ regiert hier einen weiteren Infinitiv. Verwende beim Modalverb den Ersatzinfinitiv anstelle des Partizips II. Beide Infinitive bleiben zusammen.",
+    },
+    example: "Der Brief hätte gestern verschickt werden müssen.",
+    followup: {
+      fa: "با hätte و werden müssen بگو چه کاری باید زودتر انجام می‌شد.",
+      en: "Use hätte and werden müssen to describe a task that should have been completed earlier.",
+      de: "Schreibe mit hätte und werden müssen, was früher hätte geschehen sollen.",
+    },
+  },
+  // Explain the observed construction, then transfer it to a different context.
+  deAuxiliaryOnce: {
+    note: {
+      fa: "هستهٔ فاعل «{cue}» جمع است. در این جملهٔ خبریِ اصلی یک فعل کمکی صرف‌شده لازم است. آن را با فاعل هماهنگ کن و در پایان فقط Partizip II را نگه دار.",
+      en: "The subject “{cue}” is plural. This main clause needs just one finite auxiliary. Match it to the subject and leave the participle at the end.",
+      de: "Das Subjekt „{cue}“ steht im Plural. Dieser Hauptsatz braucht nur ein finites Hilfsverb. Stimme es auf das Subjekt ab. Am Ende steht das Partizip II.",
+    },
+    example: "Die Bewerbungen sind vor einer Woche eingegangen.",
+    followup: {
+      fa: "با eingehen و Perfekt بگو درخواست‌ها چه زمانی رسیدند.",
+      en: "Use eingehen in the Perfekt to say when several applications arrived.",
+      de: "Berichte im Perfekt mit eingehen, wann mehrere Anträge eingegangen sind.",
+    },
+  },
   // The question checks transfer of the form to a new idea.
   enInsist: {
     note: {

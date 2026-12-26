@@ -1,3 +1,5 @@
+// Verb frames tie an infinitive, pronoun or plural to its own governor.
+import { reviewEnglishFrames } from "./advanced-verb-patterns";
 import type { Offer } from "./advanced-writing";
 
 // Preserve the original auxiliary chain. There is no guessing from -ed or
@@ -316,7 +318,61 @@ export function englishRegisterQuestion(
   text: string,
   support: "fa" | "en" | "de",
 ) {
-  if (text.length > 500 || /[.!?;].+/u.test(text)) return;
+  if (text.length > 500) return;
+  // Only an explicit payment object licenses this comparison. In
+  // "objected to pay cuts", pay is a noun modifier, not an action.
+  if (
+    /\bobject(?:s|ed)? to pay (?:an? |the |another |any |this |that )(?:(?:additional|extra|higher|annual|monthly|registration|admission|service|late|full|entire) ){0,2}(?:fee|fine|charge|deposit|tax|bill|rent|surcharge|sum)(?= |[.,!?;]|$)/u.test(
+      text,
+    )
+  )
+    return {
+      fa: "به پرداخت اعتراض داشتی یا اعتراضی کردی تا بتوانی پول بدهی؟ برای اعتراض به خودِ پرداخت، object to paying را با بیان هدف به کمک in order to pay مقایسه کن.",
+      en: "Are you objecting to the payment, or explaining why you objected? Compare object to paying with the purpose phrase in order to pay.",
+      de: "Wendest du dich gegen die Zahlung oder erklärst du den Zweck deines Einwands? Vergleiche object to paying mit der Zweckangabe in order to pay.",
+    }[support];
+  // A purpose infinitive and an objection to the action are different
+  // readings. Offer both only with an explicit, human passive complement.
+  const intention =
+    /\bobject(?:s|ed)? to be (photographed|filmed|recorded|interviewed|monitored|quoted|identified)(?=$|[, .!?])/u.exec(
+      text,
+    );
+  if (intention) {
+    const part = intention[1]!;
+    return {
+      fa:
+        "به خودِ این کار اعتراض داشتی یا اعتراضی کردی تا این کار انجام شود؟ برای اولی object to being " +
+        part +
+        " و برای دومی object in order to be " +
+        part +
+        " را مقایسه کن.",
+      en:
+        "Was this the action you objected to, or your purpose in objecting? Compare object to being " +
+        part +
+        " with object in order to be " +
+        part +
+        ".",
+      de:
+        "War diese Handlung der Grund für den Einwand oder sein Zweck? Vergleiche object to being " +
+        part +
+        " mit object in order to be " +
+        part +
+        ".",
+    }[support];
+  }
+  // A personal subject can describe a habit or people assigned to do a
+  // job. Ask which reading was intended instead of making a silent change.
+  if (
+    /^(?:[Ww]e|[Tt]hey|(?:Many|Some|The|Our|Most|These|Those) (?:employees|patients|participants|applicants|students|drivers|volunteers|workers|nurses|doctors|people|teachers|staff members|researchers)) (?:are|were) used to work (?:at night|on weekends|at weekends|long hours|late|early|in shifts|from home)(?:[,.!?]|$)/u.test(
+      text,
+    )
+  )
+    return {
+      fa: "منظورت عادت به کار کردن است یا استفاده از افراد برای انجام کار؟ برای عادت، are used to working را با are used to work برای شرح به‌کارگیری افراد مقایسه کن. زمان جمله را حفظ کن.",
+      en: "Do you mean a habit or assigning people to a task? Compare are used to working for a habit with are used to work for that use of people. Keep your time frame.",
+      de: "Geht es um Gewohnheit oder um den Einsatz von Personen? Vergleiche are used to working für die Gewohnheit mit are used to work für den Einsatz. Behalte die Zeitform bei.",
+    }[support];
+  if (/[.!?;].+/u.test(text)) return;
   if (
     /^Each of the (?:applicants|members|students|teachers|guests|participants|proposals|files|reports|requests|entries|candidates|authors|witnesses|winners|teams|groups) have been (?:asked|given|told|invited|contacted|sent|informed|notified|chosen|submitted|reviewed|received|selected|examined|assigned|listed|checked|accepted|rejected|considered)\b/u.test(
       text,
@@ -343,14 +399,16 @@ export function englishRegisterQuestion(
 // to the chair" is a recipient, not a verb. A finite following clause in
 // "agreed helping was useful" must likewise keep its subject intact.
 function complements(sentence: string, offer: Offer) {
+  // Include groups of people actively making a proposal, without
+  // treating a recipient introduced by to as an infinitive.
   for (const m of sentence.matchAll(
-    /\b([Ss]uggest(?:s|ed)?|[Dd]espite|[Ff]ar from) (to (book|take|have|postpone|change|order|use|leave|move|visit|contact|discuss|meet|start|check|review|verify|rent|wait|invite|resolve|undermine|help|explain|read|reduce|increase|improve|replace))(?= (?:the|a|an|our|my|this|these|their|another|access|more|less|some|two|three|all|your|his|her|us|them|him|me|until|for|at|on)\b)/dgu,
+    /\b([Ss]uggest(?:s|ed)?|[Dd]espite|[Ff]ar from) (to (book|take|have|postpone|change|order|use|leave|move|visit|contact|discuss|meet|start|check|review|verify|rent|wait|invite|resolve|undermine|help|explain|read|reduce|increase|improve|replace))(?= (?:the|a|an|our|my|this|these|their|another|access|more|less|some|two|three|all|your|his|her|us|them|him|me|until|for|outside|inside|at|on)\b)/dgu,
   )) {
     // A noun before an embedded subject may be the object of suggested.
     // In that reading "to improve…" already expresses the purpose.
     if (
       /^suggest/iu.test(m[1]!) &&
-      !/(?:^|, (?:so |but |then )?)(?:I|[Ww]e|[Tt]hey|[Ss]he|[Hh]e|\p{Lu}\p{Ll}+|(?:[Tt]he|[Mm]y|[Oo]ur|[Hh]er|[Hh]is|[Tt]heir) [a-z]+) $/u.test(
+      !/(?:^|, (?:so |but |then )?)(?:I|[Ww]e|[Tt]hey|[Ss]he|[Hh]e|\p{Lu}\p{Ll}+|(?:[Tt]he|[Mm]y|[Oo]ur|[Hh]er|[Hh]is|[Tt]heir) [a-z]+|(?:[Ss]everal|[Mm]any|[Ss]ome|[Tt]wo|[Tt]hree|[Mm]ost|[Aa] few|[Aa]ll|[Tt]he) (?:members|colleagues|participants|students|teachers|researchers|residents|people|employees|officials|witnesses)(?: (?:of|from|in) (?:our|my|the|their|his|her) (?:team|group|committee|company|class|department|school|office))?) $/u.test(
         sentence.slice(0, m.index),
       )
     )
@@ -427,10 +485,12 @@ function linkedClauses(sentence: string, offer: Offer) {
       m[1],
     );
   }
+  // A completed passive counts as a full first event too. The next
+  // event can have a possessive subject such as its opponents.
   // The first complete verb group delimits the pair. Do not edit an
   // embedded when-question after reporting verbs ("asked when...").
   const pair =
-    /^(No sooner|Scarcely|Hardly) had (?:I|she|he|we|they|(?:the )?[a-z]+) (began|begun|started|finished|ended|arrived|left|closed|opened|dried)(?: (?:the|a|an|on the) (?:[a-z]+ ){0,2}[a-z]+)? (when|than) (?=(?:the|a|an|we|they|she|he|it|I) )/du.exec(
+    /^(No sooner|Scarcely|Hardly) had (?:I|she|he|we|they|(?:the )?[a-z]+) (began|begun|started|finished|ended|arrived|left|closed|opened|dried|been (?:adopted|approved|announced|published|signed|passed|accepted|rejected|delivered|introduced|released|closed|completed|opened|reported|made|declared|implemented|submitted|filed))(?: (?:the|a|an|on the) (?:[a-z]+ ){0,2}[a-z]+)? (when|than) (?=(?:the|a|an|we|they|she|he|it|I|its|my|her|his|our|their|your|this|that|several|some|many|another) )/du.exec(
       sentence,
     );
   if (pair) {
@@ -441,8 +501,9 @@ function linkedClauses(sentence: string, offer: Offer) {
   }
   // Require a complete embedded predicate. In "the extent to which the
   // findings remain valid is unclear", remain belongs to findings.
+  // A completed apply-to phrase can precede a nominal predicate.
   const extent =
-    /^The extent to which (?:the|these|our) (?:findings|results|figures|conclusions|observations|estimates|recommendations) (?:(?:can|could|may|might|should) be (?:applied|replicated|generalised|generalized|transferred|verified|reproduced)|apply|differ|vary)(?: (?:to|across|between) (?:other |different |the )?(?:groups|populations|samples|settings|countries|contexts|patients|participants))? (remain) (?:open to (?:debate|question)|uncertain|unknown|unclear|controversial|disputed|unresolved)\b/du.exec(
+    /^The extent to which (?:the|these|our) (?:findings|results|figures|conclusions|observations|estimates|recommendations) (?:(?:can|could|may|might|should) be (?:applied|replicated|generalised|generalized|transferred|verified|reproduced)|apply|differ|vary)(?: (?:to|across|between) (?:other |different |the )?(?:groups|populations|samples|settings|countries|contexts|adults|children|students|patients|participants))? (remain) (?:a matter of (?:dispute|debate|concern|discussion)|open to (?:debate|question)|uncertain|unknown|unclear|controversial|disputed|unresolved)\b/du.exec(
       sentence,
     );
   if (extent)
@@ -525,7 +586,317 @@ function englishLinks(sentence: string, offer: Offer) {
   }
 }
 
+// Do-support already carries tense. Match the complete negated auxiliary,
+// not adjectives in descriptions like "managed services" or a noun phrase
+// following lexical "did". Exclude forms with a competing base verb.
+const afterDid: Readonly<Record<string, string>> = {
+  understood: "understand",
+  made: "make",
+  wrote: "write",
+  knew: "know",
+  replied: "reply",
+  managed: "manage",
+  wanted: "want",
+  meant: "mean",
+  met: "meet",
+  spoke: "speak",
+  tried: "try",
+  took: "take",
+  decided: "decide",
+  got: "get",
+  sent: "send",
+  agreed: "agree",
+  bought: "buy",
+  thought: "think",
+  said: "say",
+  believed: "believe",
+  gave: "give",
+  applied: "apply",
+  explained: "explain",
+  recognised: "recognise",
+  recognized: "recognize",
+  remembered: "remember",
+  changed: "change",
+  needed: "need",
+  asked: "ask",
+  expected: "expect",
+  went: "go",
+  arrived: "arrive",
+  became: "become",
+  received: "receive",
+  paid: "pay",
+  told: "tell",
+  completed: "complete",
+  considered: "consider",
+  visited: "visit",
+  declined: "decline",
+  published: "publish",
+  discovered: "discover",
+  chose: "choose",
+  accepted: "accept",
+  submitted: "submit",
+  answered: "answer",
+};
+
+function pastAuxiliaries(sentence: string, offer: Offer) {
+  // A contracted negative can be followed by an irregular past. A
+  // determiner or pronoun after saw rules out a tool such as saw blades.
+  for (const m of sentence.matchAll(
+    /\b(?:ha(?:ve|s|d)n['’]t|have not|has not|had not) (?:yet |even |ever |actually |really |quite )?(saw|wrote|gave|took|chose|ate|drew|forgot|knew|wore|broke|threw|drove|did)(?= (?:either|neither|any|all|both|the|my|your|our|their|his|her|its|a|an|this|that|these|those|them|him|us|it|you|anything|anyone|some|such|much|enough)\b)/dgu,
+  )) {
+    if (Object.hasOwn(forms, m[1]!))
+      offer("enPart", m.indices![1]![0], m[1]!, forms[m[1]!]!, forms[m[1]!]!);
+  }
+  for (const m of sentence.matchAll(
+    /\b(did not|didn['’]t) (?:(?:actually|really|even|ever|quite|fully|immediately|initially|yet|necessarily|completely) ){0,2}([a-z]+)(?=$|[, ])/dgu,
+  )) {
+    const word = m[2]!;
+    // Competing auxiliaries leave tense and polarity unresolved.
+    if (
+      /\b(?:have|has|had|can|could|will|would|must|might|should|[A-Za-z]+['’](?:ve|ll|d)) $/u.test(
+        sentence.slice(0, m.index),
+      )
+    )
+      continue;
+    if (!Object.hasOwn(afterDid, word)) continue;
+    offer("enDid", m.indices![2]![0], word, afterDid[word]!, m[1]);
+  }
+  // With a completed period at the end of this exact event, the time phrase
+  // belongs to the event itself. Never remove a perfect before since or a
+  // reporting clause, where the past date may belong to a different action.
+  // A named destination followed by a finished year dates a move.
+  // Never touch "since", an unfinished calendar year or a relative
+  // clause referring to an earlier address rather than to the move.
+  const move =
+    /^(?:I|She|They|We|He|You|My (?:family|sister|brother|parents)) ((?:has|have) moved) (?:to|from) \p{Lu}\p{Ll}+(?: \p{Lu}\p{Ll}+)? (in ((?:19|20)\d{2}))(?=$|,| and (?:still |now )?(?:live|lives|work|works|study|studies|remain|remains)\b)/du.exec(
+      sentence,
+    );
+  if (move && Number(move[3]) < new Date().getUTCFullYear())
+    offer("enPastDate", move.indices![1]![0], move[1]!, "moved", move[2]);
+  const dated =
+    /^(?:I|We|They|You|She|He|(?:My|Our|His|Her|Their|The) (?:brother|sister|friend|family|parents|company|team|manager|neighbour|neighbours|colleague|colleagues)) ((?:has|have) (lost|moved|travelled|traveled|arrived|left|returned|graduated|started|changed|bought|visited)) ((?:(?:my|our|her|his|their|the|a|an) (?:student |new |first |old |last )?(?:card|key|keys|wallet|passport|bag|luggage|car|ticket|job|course|class|school|clinic|flat|apartment|office|company|project|exam|address|phone|laptop|computer|home)|(?:to|from|in|at) (?:[A-Z][a-z]+(?: [A-Z][a-z]+)?|the [a-z]+)|home|abroad) )?(yesterday(?: morning| evening| afternoon)?|last (?:week|month|year|summer|winter|spring|autumn|night|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December)|(?:two|three|four|five|six|seven|eight|nine|ten|\d+) (?:days|weeks|months|years) ago)(?=,|$)/du.exec(
+      sentence,
+    );
+  if (dated)
+    offer("enPastDate", dated.indices![1]![0], dated[1]!, dated[2]!, dated[4]);
+  // Explicit perfect with a transitive verb and object. Do not repair have
+  // followed by a bare noun such as "finish options" or "design skills".
+  for (const m of sentence.matchAll(
+    /\b(?:have not|has not|had not|ha(?:ve|s|d)n['’]t|have already|has already|had already) (?:yet |quite |ever )?(finish|complete|submit|receive|send|sign|approve|discuss|prepare|return|review|publish|write|pay|answer|solve)(?= (?:the|my|a|an|his|her|our|their|this|your|it|them|any|these|those|all|both)\b)/dgu,
+  )) {
+    const word = m[1]!;
+    const part =
+      word === "send"
+        ? "sent"
+        : word === "write"
+          ? "written"
+          : word === "pay"
+            ? "paid"
+            : word +
+              (word.endsWith("e") ? "d" : word === "submit" ? "ted" : "ed");
+    offer("enPart", m.indices![1]![0], word, part, part);
+  }
+  // A past time phrase licences the perfect reading of a modal. With no
+  // explicit past time, a base form might describe a future outcome instead.
+  const past =
+    /\b(?:may|might|could|must|should|would) (?:not |never )?(achieved|reached|met|exceeded|missed|fulfilled|changed|affected|influenced|reduced|increased) (?:its|our|their|your|his|her|the|a) (?:original |initial |financial |annual )?(?:aims?|goals?|targets?|objectives?|deadline|budget|results?|outcome|total|price|costs?|demand) (last (?:year|week|month|quarter|summer|winter)|yesterday)(?=$|,)/du.exec(
+      sentence,
+    );
+  if (past)
+    offer(
+      "enModalEarlier",
+      past.indices![1]![0],
+      past[1]!,
+      "have " + past[1]!,
+      past[2],
+    );
+}
+
+// Intentionally exclude object to. Its following infinitive can express
+// the purpose of objecting, which would reverse the proposed meaning.
+// An explicit preposition and the following object identify an action.
+// Without the object, review, risk and issue can all be ordinary nouns.
+function actionComplements(sentence: string, offer: Offer) {
+  for (const m of sentence.matchAll(
+    /\b((?:apologi[sz](?:e|es|ed|ing) for|[Ii]nstead of|refrain(?:ed|s|ing)? from|accus(?:e|es|ed|ing) (?:us|me|you|them|him|her|the (?:panel|board|agency|company|government|author|committee|police|minister|team|council)) of|succeed(?:ed|s|ing)? in)) (?:not )?(arrive|risk|ignore|issue|persuade|convince|find|publish|accept|submit|sign|approve|provide|disclose|deliver|discuss|consult|reject|consider|make|change|refuse|prevent|delay|choose|hold|build|save|secure|organise|organize|be)(?=$|[, ])/dgu,
+  )) {
+    const cue = m[1]!,
+      word = m[2]!,
+      tail = sentence.slice(m.indices![2]![1]);
+    if (
+      word === "be"
+        ? !/^ (?:filmed|photographed|judged|treated|interviewed|quoted|criticised|criticized|ignored|named|identified|charged|excluded|heard|seen|called|asked|described|recorded|observed|monitored)\b/u.test(
+            tail,
+          )
+        : word === "arrive"
+          ? !/^ (?:late|early|after|before|on|at|without)\b/u.test(tail)
+          : !/^ (?:the|some|a|an|enough|this|that|my|their|his|her|your|its|our|both|these|those|more|all|any|them|us|him|me|you|two|three|four|five|each)\b/u.test(
+              tail,
+            )
+    )
+      continue;
+    const ing =
+      word === "be"
+        ? "being"
+        : word === "submit"
+          ? "submitting"
+          : word.replace(/e$/u, "") + "ing";
+    offer(
+      cue.startsWith("succeed") ? "enSucceed" : "enActionIng",
+      m.indices![2]![0],
+      word,
+      ing,
+      cue,
+    );
+  }
+  // With these known vowel sounds choose the article by pronunciation.
+  // Never apply a blanket rule to unit, one, acronyms or proper names.
+  for (const m of sentence.matchAll(
+    /\b(a) (unnecessary|unexpected|unusual|unacceptable|unfortunate|unreasonable|unreliable|urgent|important|interesting|essential|effective|obvious|unavoidable|unfair|independent|inadequate|insufficient|unjustified|accurate|expensive|inaccurate|unlikely|unprecedented|inevitable) (?=[a-z]{3,}\b)/dgu,
+  ))
+    offer("enVowelSound", m.indices![1]![0], "a", "an", m[2]);
+}
+
+// Retain tense and number in the matrix verb even when a relative clause
+// or a long noun phrase separates it from the head noun.
+function linkedHeads(sentence: string, offer: Offer) {
+  // A short, finished relative clause can intervene between a plural
+  // subject and its own verb. Require a clear boundary before is/was/has.
+  const interrupted =
+    /^(?:The|These|Those|Our|My|Many|Several|Some) (people|students|teachers|guests|staff members|researchers|workers|employees|colleagues|residents|neighbours|neighbors|children|applicants|members|customers|friends|participants|witnesses) (?:who|that) (?:work|live|study|sit|stay|teach|play|meet|train|come|wait|arrive|leave|worked|lived|studied|sat|visited|came|arrived|left) (?:here|there|nearby|next door|abroad|late|early|yesterday|every day|at home|on campus|in (?:this|the|our) (?:area|team|class|office|building|city|company|department|school)) (is|was|has) (?=(?:already|now|not|normally|usually|also|mostly|still|all|always|often|especially|generally|particularly|very|really|quite|unlikely|likely|happy|willing|ready|able|expected|invited|asked|concerned|aware|eligible|required|been|had|become|received|made|seen)\b)/du.exec(
+      sentence,
+    );
+  if (interrupted)
+    offer(
+      "enHead",
+      interrupted.indices![2]![0],
+      interrupted[2]!,
+      interrupted[2] === "is"
+        ? "are"
+        : interrupted[2] === "was"
+          ? "were"
+          : "have",
+      interrupted[1],
+    );
+  // In a singular of-phrase the plural object of replacing or repairing
+  // is not the subject of risen. Exclude coordinated heads and clauses
+  // containing another finite verb.
+  const singular =
+    /^The (cost|price|risk|difficulty|expense|importance|value) of (?:replacing|installing|repairing|maintaining|running|providing|building|changing|hiring|using|producing|developing|implementing|reviewing|buying|selling|removing|introducing|improving|taking|training) (?:all |both )?(?:these |those |the |our |their |its |new |more |additional |several |many |older |existing ){0,3}(?!and |or |who |which )[a-z]+s (have) (?=(?:already |recently |also |now |almost |nearly |never )?(?:risen|fallen|increased|grown|become|decreased|changed|doubled|declined|dropped|been|reached)\b)/du.exec(
+      sentence,
+    );
+  if (singular)
+    offer("enHead", singular.indices![2]![0], "have", "has", singular[1]);
+  // What can head its own free relative ("on what we observed"). Only
+  // propose which with an explicit noun and an incomplete relative that
+  // points back to it. Do not infer this from the preposition alone.
+  const relative =
+    /\b(?:The|the|This|this|An|an|A|a) (assumption|assumptions|premise|premises|principle|principles|data|evidence|basis|theory|foundation|claim|argument|hypothesis|grounds|framework|model|ideas?|facts?|studies|research|information|documents?|conditions?) on (what) (?:the|his|her|our|my|their|this|these|that|such a) (?:entire |whole |main |original |initial |final |central |legal |proposed |underlying )?(?:proposal|claim|case|analysis|argument|reasoning|conclusion|conclusions|decision|model|approach|assessment|theory|study|policy|report|recommendations?|findings|judgment|judgement) (?:is based|was based|are based|were based|rests?|depends?|relies|rely|is founded|was founded)(?=,| (?:is|are|has|have|had|was|were|can|could|seems?|remains?|may|must|should|will|would)\b|$)/du.exec(
+      sentence,
+    );
+  if (relative)
+    offer("enOnWhich", relative.indices![2]![0], "what", "which", relative[1]);
+  const main =
+    /^(?:What|All that) (?:the|these|those|our) (figures|results|records|studies|data points|reports|findings|observations|documents|trends|authors|witnesses) (suggests|reveals|indicates|implies|shows|demonstrates|says|confirms|proves|explains) (?:is|was) (?:that|how|why|the|a|an) /du.exec(
+      sentence,
+    );
+  if (main)
+    offer(
+      "enHead",
+      main.indices![2]![0],
+      main[2]!,
+      main[2]!.slice(0, -1),
+      main[1],
+    );
+  // Explicitly plural antecedents only. Avoid "one of the people who…".
+  const rel =
+    /^(?:The|Those|Many|All the|Some|Several|All those) (people|students|children|applicants|members|participants|parents|staff members|workers|residents|families|passengers|employees|patients|volunteers) who (was) (?:directly |most |personally |recently )?(?:affected|invited|present|admitted|interviewed|involved|selected|injured|excluded|included|informed|waiting|working|responsible)\b/du.exec(
+      sentence,
+    );
+  if (rel) offer("enHead", rel.indices![2]![0], "was", "were", rel[1]);
+  const plural =
+    /^(?:The|These) (implications|consequences|effects|benefits|advantages|disadvantages|costs|risks|causes|results|findings|limitations|details|impacts) of (?:this|the|our|that|their|these|such|those|an?) (?:[a-z]+ ){0,3}(?:study|decision|judge?ment|policy|proposal|project|change|changes|reform|reforms|trial|evidence|agreement|research|experiment|approach|measure|measures|report|analysis|intervention) (is|was|has) (?=(?:far|not|still|hardly|barely|unknown|uncertain|obvious|clear|unclear|visible|significant|serious|substantial|considerable|evident|important|been|changed|become|yet|more|less|difficult|easy|widely|well|limited)\b)/du.exec(
+      sentence,
+    );
+  if (plural)
+    offer(
+      "enHead",
+      plural.indices![2]![0],
+      plural[2]!,
+      plural[2] === "is" ? "are" : plural[2] === "was" ? "were" : "have",
+      plural[1],
+    );
+  // In a witness examination the court may be the following subject.
+  // A finite passive completes the opening time clause. Restrict its endpoint
+  // so an object of that clause is never relocated into the main clause.
+  const emphasis =
+    /^((?:Only after|Not until) (?:the|our|their|his|her|my) (?:[a-z]+ ){0,2}(?:appeal|decision|archive|archives|application|applications|report|reports|investigation|case|results|documents|accounts|notes|records|files|papers|proposal|evidence|letter|review|survey|trial|data|meeting|interview|vote|details|witness|witnesses|suspects|participants|experts|parties|applicants) (?:was|were|had been) (?:finally |formally |first |officially )?(?:published|dismissed|announced|completed|opened|closed|rejected|accepted|released|filed|finished|reviewed|approved|submitted|made public|disclosed|examined|revealed|questioned|interviewed|heard)),? ((I|he|she|we|they|researchers|officials|analysts|investigators|scientists|witnesses|(?:the|our) (?:researchers|investigators|authors|team|company|minister|witness|author|chair|board|committee|judge|jury|court|lawyer|investigator|police)) ([a-z]+))(?= (?:that|how|why|the|what|just|to what extent|a|an|their|our)\b)/du.exec(
+      sentence,
+    );
+  if (emphasis && Object.hasOwn(pastFront, emphasis[4]!))
+    offer(
+      "enPastFronted",
+      emphasis.indices![2]![0],
+      emphasis[2]!,
+      "did " + emphasis[3] + " " + pastFront[emphasis[4]!]!,
+      emphasis[1],
+    );
+}
+
+// An explicit passive auxiliary plus a reporting or delivery context
+// distinguishes the action from a noun after be, as in "was cause for...".
+function actionPassive(sentence: string, offer: Offer) {
+  for (const m of sentence.matchAll(
+    /\b(?:(?:was|were|is|are|has been|have been|had been) (?:not |never |already |also |first |later |often |widely )?)(send|cite|quote|refer|write|publish|approve|reject|submit|deliver|mention|identify|report|choose|select|use|describe)(?= (?:by|in|to|on|at|as|for|from|anonymously|yesterday|last|earlier|again|without|during|before|after|directly|via)\b)/dgu,
+  )) {
+    // A bare infinitive can be the complement of an entire what/all
+    // clause. In "what I did was write", did is not a passive subject.
+    if (
+      /\b(?:do|did|done|does)(?: (?:then|next|first|there|yesterday|now|later|instead|afterwards|today))? $/u.test(
+        sentence.slice(0, m.index),
+      )
+    )
+      continue;
+    const word = m[1]!,
+      part =
+        word === "send"
+          ? "sent"
+          : word === "write"
+            ? "written"
+            : word === "choose"
+              ? "chosen"
+              : word === "refer"
+                ? "referred"
+                : word === "submit"
+                  ? "submitted"
+                  : word === "identify"
+                    ? "identified"
+                    : word + (word.endsWith("e") ? "d" : "ed");
+    offer("enWrittenPassive", m.indices![1]![0], word, part);
+  }
+  // An inanimate singular head and explicit evidence support the passive.
+  // Leave the active base verb and all independent modals alone.
+  const passive =
+    /^(?:That|The|This|Such a) (?:(?:familiar|specific|common|frequent|initial|original|proposed|recent) )?(?:criticism|claim|conclusion|decision|judgement|judgment|policy|proposal|intervention|statement|argument|assumption|finding|view|approach|measure) (?:cannot|can['’]t|could not|couldn['’]t|should not|must not|would not|may not) (justified|supported|defended|explained|accepted|established|confirmed|dismissed|rejected) (?:by|on|without|with|in|as) /du.exec(
+      sentence,
+    );
+  if (passive)
+    offer(
+      "enWrittenPassive",
+      passive.indices![1]![0],
+      passive[1]!,
+      "be " + passive[1],
+    );
+}
+
 export function reviewEnglishAuxiliaries(sentence: string, offer: Offer) {
+  // Match each dependency on the untouched sentence before resolving overlaps.
+  // Keep the frame-level review advisory and aligned to the original.
+  reviewEnglishFrames(sentence, offer);
+  pastAuxiliaries(sentence, offer);
+  actionComplements(sentence, offer);
+  actionPassive(sentence, offer);
+  linkedHeads(sentence, offer);
   // Resolve each constrained verb group separately, retaining the original offsets.
   // Recognize a completed relative clause before pairing distant verbs.
   englishLinks(sentence, offer);

@@ -72,14 +72,86 @@ function possibleState(action: string, context: string) {
   );
 }
 
+// With "Das sind die Pakete die … verschickt wurden" the finite verb
+// after the participle belongs to a relative clause. Diagnose the comma
+// only if both number and the local pronoun fit. Never borrow sein from
+// the main clause, even if a more complex phrase prevents a suggestion.
+function relativePassive(
+  clause: string,
+  part: number,
+  word: string,
+  start: number,
+  offer: Offer,
+) {
+  const opening = clause.slice(0, part).trimEnd();
+  const head =
+    /^(?:(?:Das|Es|Dies) (ist|war|wäre|sei|sind|waren|wären|seien)|(?:Ist|War|Wäre|Sei|Sind|Waren|Wären|Seien) (?:es|das|dies)) (?:\p{Ll}+ ){0,3}(der|dieser|ein|derselbe|einziger|die|eine|diese|dieselbe|dieselben|das|dieses|dasselbe)(?: \p{Ll}+){0,3} (\p{Lu}[\p{L}-]+) (die|der|das)(?= |$)/du.exec(
+      opening,
+    );
+  if (!head) return false;
+  // Keep the noun and pronoun together so a spacing-only change cannot
+  // disappear from the original side of the learner’s comparison.
+  const [nounAt, relativeAt] = [head.indices![3]![0], head.indices![4]![0]];
+  const plural = /^(sind|waren|wären|seien)$/iu.test(
+    head[1] ?? opening.split(" ")[0]!,
+  );
+  const marker = head[2]!,
+    rel = head[4]!;
+  const singular =
+    rel === "der"
+      ? /^(?:der|dieser|ein|derselbe)$/u
+      : rel === "das"
+        ? /^(?:das|dieses|ein|dasselbe)$/u
+        : /^(?:die|eine|diese|dieselbe)$/u;
+  if (
+    plural
+      ? word === "wurden" &&
+        rel === "die" &&
+        /^(?:die|diese|dieselben)$/u.test(marker)
+      : word === "wurde" && singular.test(marker)
+  ) {
+    // Do not mistake a second article before a subject for a relative pronoun.
+    const rest = opening.slice(relativeAt + rel.length);
+    if (
+      !/^ \p{Lu}/u.test(rest) &&
+      !/\b(?:hat|hatten|haben|ist|war|sind|waren|werden|und|oder)\b/u.test(rest)
+    )
+      offer(
+        "dePassiveRelative",
+        start + nounAt,
+        opening.slice(nounAt, relativeAt + rel.length),
+        head[3]! + ", " + rel,
+        rel,
+      );
+  }
+  return true;
+}
+
 // A comma delimits the local evidence. In "Es kann sein, dass der Brief
 // geprüft wird", the finite modal does not govern the embedded passive.
 function passive(clause: string, start: number, offer: Offer) {
   const tail =
-    /(?:^|\s)(\p{Ll}+)\s+(geworden|wird|wurde|wurden|werden|wirst|werdet)(?:\s+(\p{Ll}+))?$/du.exec(
+    /(?:^|\s)(\p{Ll}+)\s+(geworden|wird|wurde|wurden|werden|wirst|werdet)(?:\s+(zu sein|\p{Ll}+))?$/du.exec(
       clause,
     );
   if (!tail) return;
+  // Limit the compound reading to recovering a lost item. Neither a
+  // simple past passive nor an adverb elsewhere in the clause is edited.
+  const recovered = /(?:^| )(wieder gefunden (?:wurde|wurden))$/du.exec(clause);
+  if (
+    recovered &&
+    /(?:^| )(?:Schlüssel|Ausweis|Reisepass|Fahrrad|Geldbeutel|Tasche|Handy|Uhr|Koffer|Brille|Geldbörse|Rucksack) (?:ist|war|sei|wäre|sind|waren|seien|wären) (?:endlich |gestern |später |inzwischen |erst |heute |doch |nun |zum Glück |vor kurzem ){0,3}wieder gefunden /u.test(
+      clause,
+    )
+  ) {
+    offer(
+      "deRecovered",
+      start + recovered.indices![1]![0],
+      recovered[1]!,
+      "wiedergefunden worden",
+    );
+    return;
+  }
   const [part, form] = [tail.indices![1]![0], tail.indices![2]![0]];
   // "gerissen" may describe a shrewd person. Require the governed phrase
   // for tearing something out of context. Likewise "gerechtfertigt" can
@@ -90,6 +162,14 @@ function passive(clause: string, start: number, offer: Offer) {
     !(
       action === "gerissen" &&
       /aus dem Zusammenhang\s+$/u.test(clause.slice(0, part))
+    ) &&
+    // Gefasst can mean calm. Limit its verbal reading to a resolution.
+    !(
+      action === "gefasst" &&
+      /\b(?:Beschluss|Beschlüsse|Entschluss|Entschlüsse)\b/u.test(
+        clause.slice(0, part),
+      ) &&
+      /^(?:wurde|wurden)$/u.test(tail[2]!)
     ) &&
     !(action === "gerechtfertigt" && tail[2] !== "geworden")
   )
@@ -107,6 +187,26 @@ function passive(clause: string, start: number, offer: Offer) {
     return;
   if (before.includes("aber") && !before.some((w) => finiteSein.test(w)))
     return;
+  // A finite past passive is correct without another auxiliary. Only
+  // recommend worden where the same clause already supplies sein or
+  // a complete modal or infinitive frame. Do not change tense or mood.
+  if (word === "wurden" || word === "wurde") {
+    // Resolve a possible missing relative boundary before matching sein.
+    if (!after && relativePassive(clause, part, word, start, offer)) return;
+    const complete =
+      after === "zu sein"
+        ? before.some((w) =>
+            /^(?:scheint|schien|scheinen|schienen|schienest)$/iu.test(w),
+          )
+        : after
+          ? finiteSein.test(after) ||
+            (after === "sein" && before.some((w) => modal.test(w)))
+          : before.some((w) => finiteSein.test(w));
+    if (complete) {
+      offer("deCompletedPassive", start + form, word, "worden");
+      return;
+    }
+  }
   if (word === "geworden") {
     // Abstain before touching a potentially adjectival reading.
     if (possibleState(action, clause.slice(0, part))) return;
@@ -138,8 +238,9 @@ function passive(clause: string, start: number, offer: Offer) {
 // A reporting frame and a conjunction are both required. Do not treat
 // a free-standing W-question, an alternative headed by wer/was, or a
 // directly quoted question as an embedded clause.
+// Darlegen can introduce an embedded question in a formal explanation.
 const frame =
-  /(?:\b(?:wissen|weiß|weißt|wusste|wussten|sagen|sagt|sagte|fragt|fragte|fragen|fragten|gefragt|erklären|erklärt|erklärte|zeigt|zeigen|feststellen|prüfen|klären|untersuchen|verstehen|beurteilen|diskutieren|erfahren|Frage|unklar|offen|fraglich|ungewiss|abzuwarten|dahingestellt|geklärt|strittig|umstritten))(?=\s|$)/iu;
+  /(?:\b(?:wissen|weiß|weißt|wusste|wussten|sagen|sagt|sagte|fragt|fragte|fragen|fragten|gefragt|erklären|erklärt|erklärte|zeigt|zeigen|feststellen|prüfen|klären|darlegen|dargelegt|untersuchen|verstehen|beurteilen|diskutieren|erfahren|Frage|unklar|offen|fraglich|ungewiss|abzuwarten|dahingestellt|geklärt|strittig|umstritten))(?=\s|$)/iu;
 const subject =
   /^(?:ich|du|er|sie|es|wir|ihr|man|(?:der|die|das|mein|meine|dein|deine|sein|seine|ihre|unser|unsere|dieser|diese|dieses)\s+(?:\p{Ll}+e(?:n|s|r)?\s+)?\p{Lu}[\p{L}-]+)(?:\s|$)/u;
 const finite =
@@ -216,6 +317,20 @@ function embedded(matrix: string, clause: string, start: number, offer: Offer) {
   }
   // A recognizable predicate must close the entire clause. Moving an
   // auxiliary in an incomplete question could make it look like an answer.
+  // Wo with sein can ask for a location without an extra predicate.
+  // Require a reporting frame (above) and only the complete noun phrase.
+  // A direct "Wo ist …?" never enters this branch.
+  if (
+    cue === "wo" &&
+    /^(?:ist|sind|war|waren)$/u.test(verb) &&
+    !tail.length &&
+    /^(?:der|die|das|mein|meine|dein|deine|unser|unsere|ihr|ihre|sein|seine) (?:\p{Ll}+e(?:n|s|r)? )?\p{Lu}[\p{L}-]+$/u.test(
+      body,
+    )
+  ) {
+    offer("deEmbedded", at, original, body + " " + verb, cue);
+    return;
+  }
   const passiveEnd = actions.has(last);
   const predicative =
     /^(?:offen|geschlossen|möglich|nötig|bereit|fertig|sicher|gültig|wichtig|richtig|zulässig|wahr|erforderlich|notwendig|vergleichbar|ausgefallen|angekommen|abgefahren|gestiegen|gesunken)$/u.test(
@@ -266,13 +381,122 @@ const adjectiveEnd =
 const dativeEnd =
   /^(?:$|[,:;]| (?:und|oder|aber|zusammen|allein|sprechen|gesprochen|gespielt|gemalt|spielen|gelernt|lernen|getanzt|gerechnet|getroffen|besprochen|diskutiert|geplant|verhandelt|über|in|an|im|am|auf|um|ins|ans|nach|für|vor|aus|von|bei|mit|zu|zum|zur|durch|seit|arbeite|arbeiten|arbeitet|bin|ist|sind|war|waren|kann|können|habe|hat|haben|fahre|fahren|will|wollen|werde|werden|lasse|lässt|mussten|wurde|wurden|ging|gingen|kommen|kommt|kam|kamen)(?= |,|$))/u;
 
+// Check the governing verb and a separate subject before assigning an
+// accusative object. "Gestern hat mein Arbeitgeber …" begins with the
+// subject instead. Gender variants such as der/das Laptop stay untouched.
+function germanDeterminers(clause: string, offer: Offer) {
+  for (const match of clause.matchAll(
+    /\b(ein|kein|mein|dein|sein|ihr|Ihr|unser) (?:(?:neuen|gültigen|wichtigen|dringenden|ersten|zweiten|nächsten|langfristigen|festen|eigenen|gemeinsamen|weiteren|weitreichenden|falschen|alten|persönlichen|konkreten|vollen|kurzen|aktuellen|guten|anderen|besseren|kostenlosen|deutschen) )?(Termin|Regenschirm|Ausweis|Reisepass|Führerschein|Fahrschein|Koffer|Vertrag|Beruf|Vorschlag|Antrag|Plan|Kurs|Platz|Pass|Brief|Bericht|Beitrag|Schluss|Beschluss|Handlungsspielraum|Standpunkt|Kompromiss|Weg|Tag|Entwurf|Job|Auftrag|Zugang|Arbeitsplatz|Nachweis|Eindruck)(?= |$)/dgu,
+  )) {
+    const lead = clause.slice(0, match.index);
+    const rest = clause.slice(match.index! + match[0].length);
+    const article = match[1]!,
+      noun = match[2]!;
+    if (
+      article === "ein" &&
+      /(?:^| )(?:sich|uns|euch) auf $/u.test(lead) &&
+      /^ (?:einigen|geeinigt)(?=$| )/u.test(rest) &&
+      /^(?:Standpunkt|Kompromiss|Tag|Termin|Plan|Entwurf|Weg|Vorschlag|Vertrag)$/u.test(
+        noun,
+      )
+    ) {
+      offer("deAccGoal", match.index!, article, "einen");
+      continue;
+    }
+    const subject =
+      /(?:^| )(?:[Ii]ch|[Dd]u|[Ee]r|[Ss]ie|[Ww]ir|[Ii]hr|[Mm]an|(?:[Dd]er|[Dd]ie|[Dd]as) (?:Verfasser|Behörde|Stadt|Schule|Arzt|Minister|Firma|Gericht|Gemeinderat|Vorsitzende|Partei|Regierung|Verwaltung|Autor|Ausschuss)) (?:habe|hast|hat|haben|habt|hatte|hatten|brauche|brauchen|braucht|benötige|benötigen|benötigt|zieht|ziehe|ziehen|muss|musst|müssen|müsst|will|wollen|kann|können|möchte|möchten|bekomme|bekommen|bekommt|suche|suchen|sucht) $/u;
+    // Counterfactual hätte … gewählt has the same accusative object
+    // as the perfect. Preserve the mood and every modifying word.
+    const inverted =
+      /(?:^| )(?:[Hh]abe|[Hh]ast|[Hh]at|[Hh]aben|[Hh]atte|[Hh]atten|[Hh]ätte|[Hh]ättest|[Hh]ätten|[Kk]ann|[Kk]annst|[Kk]önnen|[Mm]uss|[Mm]üssen|[Bb]rauche|[Bb]rauchen|[Bb]raucht|[Mm]öchte|[Mm]öchten) (?:ich|du|er|sie|wir|Sie|man|die (?:Vorsitzende|Regierung|Behörde|Schule|Stadt|Firma)) $/u;
+    const frame = lead.replace(
+      /(?:(?:immer noch|noch|schon|bereits|gestern|heute|dringend|leider|schließlich|endlich|mir|dir|ihm|ihnen|uns|für die Reise|für den Urlaub|für den Kurs|auf jeden Fall|offenbar|bisher|bislang|bald|nun|auch) ){1,4}$/u,
+      "",
+    );
+    if (!subject.test(frame) && !inverted.test(frame)) continue;
+    // A modal can introduce a predicate nominative. Require the lexical
+    // verb in that case, just as when haben forms the perfect tense.
+    if (
+      !/\b(?:brauche|brauchen|braucht|benötige|benötigen|benötigt|zieht|ziehe|ziehen|bekomme|bekommen|bekommt|suche|suchen|sucht) /iu.test(
+        frame,
+      ) &&
+      !/^(?: [\p{L}-]+){0,7} (?:bekommen|finden|gefunden|suchen|gesucht|vereinbart|vereinbaren|unterschrieben|unterschreiben|beantragt|beantragen|gekauft|kaufen|buchen|gebucht|verloren|verlieren|leihen|ausleihen|geliehen|ausgeliehen|mitbringen|mitgebracht|zeigen|gezeigt|vorlegen|vorgelegt|machen|gemacht|überschätzt|unterschätzt|erhalten|geschrieben|schreiben|erstellen|erstellt|gewählt|eingereicht|einreichen|gestellt|stellen|geschickt|schicken|gelesen|lesen|vorgeschlagen|genutzt|nutzen|erweitert|einschränken|eingeschränkt|erzielt|gezogen|bestellt|bestellen)(?= |$)/u.test(
+        rest,
+      )
+    )
+      continue;
+    offer("deAccObject", match.index!, article, article + "en", noun);
+  }
+
+  // A singular example or case governed by aus takes dative. Check
+  // the existing adjective ending before modifying the determiner.
+  for (const m of clause.matchAll(
+    /\b([Aa]us) (ein|kein|mein|dein|sein|ihr|unser) (?:einzigen|einzelnen|isolierten|konkreten|typischen|früheren|anderen|aktuellen|vergangenen|einfachen) (?:Beispiel|Fall|Vorfall|Versuch|Bericht|Dokument|Ereignis|Ergebnis|Verfahren|Gespräch|Vortrag|Vergleich|Experiment|Urteil)(?=$| )/dgu,
+  ))
+    offer("deDatFrame", m.indices![2]![0], m[2]!, m[2]! + "em", m[1]);
+  // Include a fundamental misunderstanding with the same dative evidence.
+  // With two-way prepositions a direction cannot be inferred merely
+  // from auf or in. Require a known governing phrase and matching noun.
+  for (const match of clause.matchAll(
+    /\b(beruht auf|beruhte auf|beruhen auf|basiert auf|basierte auf|basieren auf|steht in|stand in|stehen in) (ein|kein|mein|dein|sein|ihr|unser) (?:(?:methodischen|systematischen|auffälligen|einfachen|offenen|offensichtlichen|grundlegenden|grundsätzlichen|direkten|klaren|scheinbaren|deutlichen|einzigen|erheblichen|logischen|schweren|engen|kleinen|großen) )?(Fehler|Irrtum|Missverständnis|Bericht|Gutachten|Modell|Vergleich|Prinzip|Widerspruch|Zusammenhang|Gegensatz)(?= |$)/dgu,
+  )) {
+    const cue = match[1]!,
+      det = match[2]!,
+      noun = match[3]!;
+    if (
+      cue.endsWith(" in") !==
+      /^(?:Widerspruch|Zusammenhang|Gegensatz)$/u.test(noun)
+    )
+      continue;
+    offer("deDatFrame", match.indices![2]![0], det, det + "em", cue);
+  }
+  // An existing genitive noun ending gives independent evidence for
+  // the article. Leave "trotz allem" and dative variants as written.
+  for (const match of clause.matchAll(
+    /\b[Tt]rotz (ein|kein|mein|dein|sein|ihr|unser) (?:(?:erheblichen|hohen|großen|deutlichen|geringen|offensichtlichen|gewissen|erkennbaren|bestehenden|schweren|einzigen|klaren|rechtlichen|erhöhten|beträchtlichen|bekannten|früheren|unvorhergesehenen) )?(?:Risikos|Fehlers|Unfalls|Problems|Erfolgs|Mangels|Verbots|Verlusts|Widerspruchs|Einwands|Hindernisses|Rückschlags|Hinweises|Versprechens|Irrtums|Konflikts|Ausfalls)(?= |$)/dgu,
+  ))
+    offer(
+      "deGenitiveAfterTrotz",
+      match.indices![1]![0],
+      match[1]!,
+      match[1]! + "es",
+    );
+
+  // Million and Milliarde are count nouns. A hyphenated compound such
+  // as "Zwei-Millionen-Projekt" is outside this rule.
+  for (const match of clause.matchAll(
+    /(?:^| )(?:[Zz]wei|[Dd]rei|[Vv]ier|[Ff]ünf|[Ss]echs|[Ss]ieben|[Aa]cht|[Nn]eun|[Zz]ehn|[Ee]lf|[Zz]wölf|[Ff]ünfzehn|[Zz]wanzig|[Dd]reißig|[Ff]ünfzig|[Hh]undert|[2-9]|[1-9]\d{1,2}) (Million|Milliarde)(?= |$)/dgu,
+  )) {
+    const value = match[1]!;
+    offer(
+      "deLargeNumber",
+      match.indices![1]![0],
+      value,
+      value === "Million" ? "Millionen" : "Milliarden",
+      value,
+    );
+  }
+}
+
 function governedCases(sentence: string, offer: Offer) {
+  // Restrict object and quantity edits to the same local clause.
+  germanDeterminers(sentence, offer);
   for (const m of sentence.matchAll(
     /(?:^| )[Mm]it ((den|meine[n]?|deine[n]?|seine[n]?|ihre[n]?|unsere[n]?|eure[n]?|diese[n]?|keine[n]?|mehreren|allen)(?: (\p{Ll}+))? (\p{Lu}\p{Ll}+))(?= |$)/dgu,
   )) {
     const [, phrase, det, adj, noun] = m;
     if (!phrase || !det || !noun || (adj && !adjectiveEnd.test(adj))) continue;
     if (!dativeEnd.test(sentence.slice(m.indices![1]![1]))) continue;
+    // In "sie sind mit meine besten Freunde" mit can mean "among".
+    // A journey or activity with friends still takes its ordinary dative.
+    if (
+      adj === "besten" &&
+      /(?:^| )(?:sind|seid|waren|wart)(?: (?:auch|weiterhin|immer|noch|heute|eindeutig|wohl|sicher|damals|zweifellos)){0,4}$/u.test(
+        sentence.slice(0, m.index).trim(),
+      ) &&
+      /^(?:,|$)/u.test(sentence.slice(m.indices![1]![1]))
+    )
+      continue;
     // Already marked weak nouns can be singular. Only an independent
     // plural determiner licenses an adjective change beside them.
     const addN = dativePlurals.has(noun);
@@ -427,8 +651,10 @@ function linkedVerbs(clause: string, start: number, offer: Offer) {
 // The verb of the opening clause is already final. Move only a matching
 // main-clause pair. Direct speech and a parenthetical comma are excluded.
 function afterOpening(sentence: string, offer: Offer) {
+  // With erst als the whole preceding time clause fills position one.
+  // Change only the order of the finite verb and its local pronoun.
   const m =
-    /^(Obwohl|Obgleich|Nachdem|Obschon|Sobald) [^,:;]{1,125} (?:hatte|hatten|hat|haben|war|waren|ist|sind|dauerten?|vorlag|vorlagen|kam|kamen|wurde|wurden|musste|mussten), ((wir|sie|er|ich) (erreichten?|verzichteten?|kamen|kam|gingen|ging|entschied|entschieden|blieben|blieb|fuhren|fuhr|fanden|fand|konnten|konnte|schrieben|schrieb|nahmen|nahm|schafften|schaffte|meldeten|meldete))(?= |$)/du.exec(
+    /^(Obwohl|Obgleich|Nachdem|Obschon|Sobald|Erst als|Als|Während|Solange|Bevor) [^,:;]{1,125} (?:hatte|hatten|hat|haben|war|waren|ist|sind|dauerten?|vorlag|vorlagen|kam|kamen|wurde|wurden|musste|mussten), ((wir|sie|er|ich) (erreichten?|verzichteten?|kamen|kam|gingen|ging|entschied|entschieden|erkannten|erkannte|bemerkten|bemerkte|blieben|blieb|fuhren|fuhr|fanden|fand|konnten|konnte|schrieben|schrieb|nahmen|nahm|schafften|schaffte|meldeten|meldete))(?= |$)/du.exec(
       sentence,
     );
   if (!m) return;
@@ -604,6 +830,39 @@ export function germanReadingQuestion(
   support: "fa" | "en" | "de",
 ) {
   if (text.length > 2400) return;
+  // Number and, for the dative, gender change the meaning. The same
+  // written noun can represent either object. Ask before inflecting it
+  // and keep the original possessive and any existing modifier.
+  const owner =
+    /\b(?:(?:[Hh]at|habe|haben|hast|[Mm]öchte|[Mm]öchten|will|wollen|[Kk]ann|[Kk]önnen)(?: (?:ich|du|er|sie|man|wir|Sie|heute|gestern|leider|schon|auch|noch|endlich|erst|offenbar|vermutlich|damals)){0,3}) (mein|dein|sein|ihr|Ihr|unser) (Schlüssel|Nachbarn|(?:bisherigen |früheren |ehemaligen |neuen )?Arbeitgeber)(?: [\p{L}-]+){0,10} (?:verloren|verlieren|gefunden|finden|besuchen|besucht|eingeladen|einladen|gefragt|fragen|bitten|gebeten|informiert|informieren|kontaktiert|kontaktieren|anrufen|angerufen)(?= |[.,!?;]|$)/u.exec(
+      text,
+    );
+  if (owner) {
+    const determiner = owner[1]!,
+      noun = owner[2]!;
+    const one = determiner + "en " + noun,
+      many = determiner + "e " + noun;
+    return {
+      fa: `منظورت یکی است یا چند تا؟ در این جمله مفعول مستقیم به آکوزاتیو نیاز دارد. برای مفرد ${one} و برای جمع ${many} را مقایسه کن.`,
+      de: `Geht es um eine Person oder Sache oder um mehrere? Vergleiche für das Akkusativobjekt den Singular „${one}“ mit dem Plural „${many}“.`,
+      en: `Do you mean one or several? Compare the accusative forms “${one}” for one and “${many}” for several.`,
+    }[support];
+  }
+  const supervisor =
+    /(?:^| )(?:bei|mit|von|zu|[Bb]ei|[Mm]it|[Vv]on|[Zz]u) (mein|dein|sein|ihr|Ihr|unser) Vorgesetzten(?= |[.,!?;]|$)/u.exec(
+      text,
+    );
+  if (supervisor) {
+    const det = supervisor[1]!;
+    const masc = det + "em Vorgesetzten",
+      fem = det + "er Vorgesetzten",
+      plural = det + "en Vorgesetzten";
+    return {
+      fa: `به کدام مدیر یا مدیران اشاره می‌کنی؟ در داتیو برای یک مرد ${masc}، برای یک زن ${fem} و برای چند نفر ${plural} به کار می‌رود.`,
+      de: `Wen meinst du? Im Dativ steht „${masc}“ für einen Mann, „${fem}“ für eine Frau und „${plural}“ für mehrere Personen.`,
+      en: `Who do you mean? The dative forms are “${masc}” for one man, “${fem}” for one woman and “${plural}” for several people.`,
+    }[support];
+  }
   // A noun like Lehrer has identical singular and plural forms. Choosing
   // dem or adding -n after den would otherwise silently decide the number.
   const recipient =

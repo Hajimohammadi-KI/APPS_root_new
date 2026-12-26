@@ -94,8 +94,10 @@ const english: Rule[] = [
   ],
   // Limit agreement to plain, sentence-initial declaratives. A subordinate
   // subject may legitimately have the base form ("I insist that she go").
+  // In "she need only ask" and "it need not follow", modal need
+  // has neither third-person -s nor a following to-infinitive.
   [
-    /^(?:He|She|It) (go|work|live|want|like|speak|study|play|need|know|eat|drink|watch|enjoy|learn|come|take|write|drive|teach|walk|sleep|try|make|understand|seem|prefer|visit|run|use|travel|depend|look|start|finish|say|think|believe)(?= |$)/u,
+    /^(?:He|She|It) (go|work|live|want|like|speak|study|play|need(?! (?:not|never|only|hardly|scarcely|merely|just|no longer|neither)\b)|know|eat|drink|watch|enjoy|learn|come|take|write|drive|teach|walk|sleep|try|make|understand|seem|prefer|visit|run|use|travel|depend|look|start|finish|say|think|believe)(?= |$)/u,
     "EN_PRESENT_S",
     "With he, she or it in a simple present statement, add -s or -es to the verb.",
     (word) =>

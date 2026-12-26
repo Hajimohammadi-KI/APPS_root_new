@@ -1179,6 +1179,18 @@ export function englishClauseReview(
         (start && !boundary.test(prior)))
     )
       continue;
+    // A pronoun after as well as belongs to the aside. Before can
+    // introduce a location, not the subject of the following copula.
+    if (
+      pronoun.has(term) &&
+      ((prior === "as" &&
+        words[start - 2] === "well" &&
+        words[start - 3] === "as") ||
+        (prior === "before" &&
+          term === "you" &&
+          /^(?:is|was|has)$/u.test(next)))
+    )
+      continue;
     const subject =
       (!auxiliaryQuestion && !coordinated && prior !== "as" && prior !== "how"
         ? explicitSubject(words, start)
@@ -1340,6 +1352,16 @@ export function englishClauseReview(
       !auxiliaryQuestion &&
       !modal.has(verb) &&
       !/^(?:do|does|did)(?:n't)?$/u.test(verb)
+    )
+      continue;
+    // Two hypothetical predicates can share one if or wish. Stop at
+    // punctuation so a later factual clause can still be checked.
+    if (
+      verb === "were" &&
+      coordinated &&
+      /\b(?:if|unless|whether|wish|wishes|wished|suppose|supposing|though)\b[^,;.!?]{1,100}\bwere\b[^,;.!?]{0,80}\b(?:and|or)$/u.test(
+        words.slice(Math.max(0, start - 24), start).join(" "),
+      )
     )
       continue;
     if (/^(?:is|am|are|was|were)$/u.test(verb)) {

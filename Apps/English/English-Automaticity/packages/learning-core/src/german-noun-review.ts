@@ -1,3 +1,5 @@
+// The statistical and noun checks must agree on phrase boundaries.
+import { startsGermanGroup } from "./advanced-german-clauses";
 import { germanArticle } from "./grammar-lexicon";
 import type { WritingIssue } from "./writing-rules";
 
@@ -365,6 +367,16 @@ export function germanNounReview(
       continue;
     const before =
       words.slice(Math.max(0, i - 10), i).join(" ") + (i ? " " : "");
+    // Leave the object of a following infinitive and the subject of
+    // a seit-clause to the verb within their own group.
+    if (
+      startsGermanGroup(
+        prep,
+        before,
+        text.slice(tokens[i]!.index!, tokens[i]!.index! + 180),
+      )
+    )
+      continue;
     let kind = governedCase(before, prep, capital);
     // In an ohne ... zu clause the infinitive governs the object. Only
     // unambiguous transitive verbs license overriding a possible dative.

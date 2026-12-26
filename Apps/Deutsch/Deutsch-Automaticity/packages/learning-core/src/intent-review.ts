@@ -239,6 +239,149 @@ function amount(s: string, col: number) {
   );
   return matches.length === 1 ? matches[0] : undefined;
 }
+// An open limit excludes the number itself. Keep direction and
+// inclusion separate so "at least" is not confused with "more than".
+type Limit = "above" | "minimum" | "below" | "maximum";
+function planLimit(fa: string): Limit | undefined {
+  // A cap can place the number before or after the comparison.
+  if (/نباید (?:بیشتر|بیش) از (?:\S+ ){1,4}(?:باشد|شود)/u.test(fa))
+    return "maximum";
+  if (/نباید کمتر از (?:\S+ ){1,4}(?:باشد|شود)/u.test(fa)) return "minimum";
+  if (
+    /نباید (?:از )?(?:\S+ ){1,4}بیشتر (?:باشد|شود)|(?:بیش|بیشتر) از (?:\S+ ){1,4}(?:نباشد|مجاز نیست|اجازه ندار)/u.test(
+      fa,
+    )
+  )
+    return "maximum";
+  if (
+    /نباید (?:از )?(?:\S+ ){1,4}کمتر (?:باشد|شود)|کمتر از (?:\S+ ){1,4}(?:نباشد|مجاز نیست|اجازه ندار)/u.test(
+      fa,
+    )
+  )
+    return "minimum";
+  const terms = fa.match(
+    /(?:^|[ ،])(?:حد ?اقل|دست کم|حد ?اکثر|نهایتا|بیشتر از|بیش از|کمتر از)(?= )/gu,
+  );
+  if (
+    terms?.length !== 1 ||
+    /نباش|نمی |نیست|نه بیشتر|نه کمتر|نباید|نه بیش|لزومی ندارد|نیازی نیست|نه حد/u.test(
+      fa,
+    )
+  )
+    return;
+  const value = terms[0]!.replace(/^[ ،]/u, "");
+  if (/حد ?اقل|دست کم/u.test(value)) return "minimum";
+  if (/حد ?اکثر|نهایتا/u.test(value)) return "maximum";
+  return value === "کمتر از" ? "below" : "above";
+}
+function writtenLimit(s: string, lang: Language) {
+  // Match a whole expression. Never pull "more than" out of "no more
+  // than" and never impose a minimum in a hedged or negated comparison.
+  const markers =
+    lang === "en"
+      ? s.match(
+          /\b(?:at least|at most|no (?:more|fewer|less) than|more than|less than|fewer than)\b/giu,
+        )
+      : s.match(
+          /\b(?:mindestens|höchstens|maximal|minimal|nicht (?:mehr|weniger) als|mehr als|weniger als)\b/giu,
+        );
+  if (
+    markers?.length !== 1 ||
+    /\b(?:not (?:even |necessarily )?(?:more|less|fewer|at)|no longer|nicht (?:mindestens|höchstens|maximal|minimal)|at least as|at most as|(?:more|less|fewer) than (?:ever|expected|before|usual)|(?:mehr|weniger) als (?:je|erwartet|früher))\b/iu.test(
+      s,
+    )
+  )
+    return;
+  const evidence = markers[0]!;
+  // The number must actually be governed by the marker. In particular
+  // "at least I have five friends" makes no numerical comparison.
+  const adjacent =
+    s
+      .slice(s.indexOf(evidence) + evidence.length)
+      .trimStart()
+      .split(" ")[0] ?? "";
+  if (amount(adjacent, lang === "en" ? 1 : 2) === undefined) return;
+  const limit: Limit = /^(?:more than|mehr als)$/iu.test(evidence)
+    ? "above"
+    : /^(?:fewer than|less than|weniger als)$/iu.test(evidence)
+      ? "below"
+      : /^(?:at least|no fewer than|no less than|mindestens|minimal|nicht weniger als)$/iu.test(
+            evidence,
+          )
+        ? "minimum"
+        : "maximum";
+  return { evidence, limit };
+}
+function compareLimits(
+  fa: string,
+  s: string,
+  lang: Language,
+  n: number,
+  m: number,
+  add: Alert,
+) {
+  const expected = planLimit(fa),
+    actual = writtenLimit(s, lang);
+  if (!expected || !actual) return false;
+  const lower = (x: Limit) => x === "above" || x === "minimum";
+  const included = (x: Limit) => x === "minimum" || x === "maximum";
+  if (n !== m) {
+    // Fewer than six people and at most five people are equivalent.
+    // Abstain only for the corresponding adjacent integers. Currency,
+    // durations and percentages need not be whole numbers.
+    const discrete =
+      /(?:^| )(?:نفر|نفرات|شرکت کننده|دانشجو|دانش آموز|عضو|اعضا|تخت|صندلی|اتاق|درخواست|دانشگاه|کتاب|بلیت|بلیط|کارمند|نماینده|پرونده|نمونه|کودک|مهمان|مقاله|مدرک|بار|رأی|رای)(?: |$)/u.test(
+        fa,
+      ) &&
+      /\b(?:people|persons?|participants?|students?|members?|beds?|chairs?|seats?|rooms?|applications?|universities|books?|tickets?|employees?|representatives?|cases?|samples?|children|guests?|articles?|documents?|times?|votes?|Personen|Menschen|Teilnehmer(?:innen)?|Studierende[n]?|Studenten|Mitglieder[n]?|Betten|Stühle|Plätze|Zimmer|Anträge[n]?|Universitäten|Bücher|Tickets?|Mitarbeiter|Vertreter|Fälle|Proben|Kinder|Gäste|Artikel|Dokumente|Stimmen)\b/iu.test(
+        s,
+      ) &&
+      !/(?:درصد|یورو|دلار|دقیقه|ساعت|روز|هفته|ماه|سال|[%٪]|\b(?:percent|Prozent|euros?|dollars?|days?|Tage|Stunden|hours?)\b)/iu.test(
+        fa + " " + s,
+      );
+    const edge = (x: Limit, k: number) =>
+      k + (x === "above" ? 1 : x === "below" ? -1 : 0);
+    return (
+      discrete &&
+      lower(expected) === lower(actual.limit) &&
+      edge(expected, n) === edge(actual.limit, m)
+    );
+  }
+  if (expected === actual.limit) return true;
+  const value = n.toLocaleString("fa-IR");
+  const note =
+    lower(expected) !== lower(actual.limit)
+      ? lower(expected)
+        ? "در فارسی حد پایین تعیین کرده‌ای، اما این عبارت سقف می‌گذارد. جهت مقایسه را بررسی کن."
+        : "در فارسی سقف تعیین کرده‌ای، اما این عبارت حد پایین می‌گذارد. جهت مقایسه را بررسی کن."
+      : included(expected)
+        ? "در فارسی خودِ عدد " +
+          value +
+          " هم در بازه است، اما در این عبارت از بازه بیرون می‌ماند. بررسی کن که حدِ بازه را هم می‌خواهی یا نه."
+        : "در فارسی خودِ عدد " +
+          value +
+          " در بازه نیست، اما این عبارت آن را هم شامل می‌شود. بررسی کن که حدِ بازه را هم می‌خواهی یا نه.";
+  const en = lang === "en";
+  const alternative =
+    expected === "minimum"
+      ? en
+        ? "at least"
+        : "mindestens"
+      : expected === "maximum"
+        ? en
+          ? "at most"
+          : "höchstens"
+        : expected === "above"
+          ? en
+            ? "more than"
+            : "mehr als"
+          : en
+            ? undefined
+            : "weniger als";
+  add("bound", note, actual.evidence, alternative);
+  return true;
+}
+
 function quantity(fa: string, s: string, lang: Language, add: Alert) {
   // Event dates and lengths need aligned subjects and matching time roles.
   // If that evidence is missing, a raw number mismatch is not a fallback.
@@ -280,6 +423,8 @@ function quantity(fa: string, s: string, lang: Language, add: Alert) {
     !Number.isSafeInteger(m)
   )
     return;
+  // Compare whole limits before treating adjacent numbers as an error.
+  if (compareLimits(fa, s, lang, n, m, add)) return;
   if (n !== m) {
     if (
       /ساعت|دقیقه|هفته|ماه|روز|سال/u.test(fa) &&
@@ -312,60 +457,6 @@ function quantity(fa: string, s: string, lang: Language, add: Alert) {
     );
     return;
   }
-  const strict = /(?:^| )(بیشتر|بیش|کمتر) از /u.exec(fa);
-  const comparison =
-    /\b(more than|less than|fewer than|mehr als|weniger als)\b/iu.exec(s);
-  if (
-    strict &&
-    comparison &&
-    !/نباش|نمی|نیست|نه بیشتر|نه کمتر/.test(fa) &&
-    !/\b(?:no|not|nicht|never) (?:more|less|fewer|mehr|weniger)\b/iu.test(s)
-  ) {
-    const above = strict[1] !== "کمتر";
-    if (above !== /^(?:more than|mehr als)$/iu.test(comparison[0])) {
-      add(
-        "bound",
-        above
-          ? "در فارسی مقدار بیشتر از این عدد است، ولی این عبارت مقدار کمتری را نشان می‌دهد."
-          : "در فارسی مقدار کمتر از این عدد است، ولی این عبارت مقدار بیشتری را نشان می‌دهد.",
-        comparison[0],
-        lang === "de"
-          ? above
-            ? "mehr als"
-            : "weniger als"
-          : above
-            ? "more than"
-            : undefined,
-      );
-    }
-    return;
-  }
-  const low = /حداقل|دست کم|کمتر از .{1,12} نباشد/u.test(fa),
-    high = /حداکثر|حد اکثر|نهایتا|بیشتر از .{1,12} نباشد/u.test(fa);
-  if (low === high) return;
-  const marker =
-    /\b(at most|at least|no more than|no less than|höchstens|mindestens|maximal|minimal)\b/iu.exec(
-      s,
-    );
-  if (
-    !marker ||
-    low === /^(?:at least|no less than|mindestens|minimal)$/iu.test(marker[0])
-  )
-    return;
-  add(
-    "bound",
-    low
-      ? "منظور فارسی حداقل است. در پاسخ سقف تعیین کرده‌ای."
-      : "منظور فارسی حداکثر است. در پاسخ حد پایین تعیین کرده‌ای.",
-    marker[0],
-    lang === "en"
-      ? low
-        ? "at least"
-        : "at most"
-      : low
-        ? "mindestens"
-        : "höchstens",
-  );
 }
 // Compare the degree of belief for a single aligned claim. "Unlikely to
 // happen" and "certain not to happen" can express the same expectation.
@@ -374,7 +465,7 @@ function compareCertainty(fa: string, s: string, lang: Language, add: Alert) {
   // The strength of the inference belongs to the matrix clause. A word
   // after "that" or "dass" may instead modify the embedded proposition.
   if (
-    /(?:^| )(?:لزوما (?:ثابت نمی کن|نشان نمی ده|دلالت نمی کن)|(?:لزوما )?به این (?:معنا|معنی) نیست)/u.test(
+    /(?:^| )(?:لزوما (?:ثابت نمی کن|نشان نمی ده|دلالت نمی کن)|(?:لزوما )?به این (?:معنا|معنی) نیست|لزوما به (?:معنا|معنی)(?:ی)? [^،.!؟]{1,60} نیست)/u.test(
       fa,
     )
   ) {
@@ -390,7 +481,8 @@ function compareCertainty(fa: string, s: string, lang: Language, add: Alert) {
         ? /\b(?:conclusively|definitely|necessarily|certainly|unambiguously|clearly|unequivocally) (?:prove[sd]?|show[sn]?|mean[st]?|demonstrate[sd]?|impl(?:ies|y)|establish(?:es|ed)?)\b/iu.exec(
             head,
           )
-        : /\b(?:beweist|beweisen|zeigt|zeigen|bedeutet|bedeuten|belegt|belegen) (?:zweifelsfrei|zweifellos|unzweifelhaft|eindeutig|zwingend|mit Sicherheit)\b/iu.exec(
+        : // A speaker can explicitly withhold a causal inference even if a link exists.
+          /\b(?:beweist|beweisen|zeigt|zeigen|bedeutet|bedeuten|belegt|belegen|deutet|deuten) (?:zweifelsfrei|zweifellos|unzweifelhaft|eindeutig|zwingend|zwangsläufig|mit Sicherheit)\b/iu.exec(
             head,
           );
     if (evidence)
@@ -499,13 +591,29 @@ const optionalPlan =
   /(?:^|[ ،])(?:لازم نیست|ضرورتی ندارد|نیازی نیست|مجبور نیست|ضروری نیست|الزامی نیست|الزامی (?:به [^،.!؟]{1,60} )?ندار)/u;
 const forbiddenPlan = /(?:^|[ ،])(?:نباید|ممنوع است|مجاز نیست|اجازه ندار)/u;
 
+// Compare an explicit requirement, not a speculation such as "must have".
+// A condition embedded in the Persian text has to be aligned first.
+const requiredPlan =
+  /(?:^|[ ،])(?:باید|موظف(?: است| هست|یم|ند|م|ید|ی)|ملزم(?: است| هست|یم|ند|م|ید|ی)|الزامی است|لازم است که)(?= |$|،)/u;
 function obligation(fa: string, s: string, lang: Language, add: Alert) {
   const optional = optionalPlan.test(fa),
-    forbid = forbiddenPlan.test(fa);
+    forbid = forbiddenPlan.test(fa),
+    required = requiredPlan.test(fa);
   // Two competing actions, reported negation, and double negatives cannot
   // safely be resolved by a single expression on each side.
   if (
-    optional === forbid ||
+    // Conflicting requirements or coordinated actions cannot be aligned
+    // reliably from the wording of a single modal.
+    Number(optional) + Number(forbid) + Number(required) !== 1 ||
+    // "Must not be less than" is a lower limit, not a ban on the action.
+    !!planLimit(fa) ||
+    /(?:^| )(?:اما|ولی|بلکه|شاید|احتمالا|مگر|ممکن است|نه تنها|گویا)(?: |$)|نباید (?:از )?\d+|(?:بیش|کمتر) از \d+ \S+ مجاز نیست/u.test(
+      fa,
+    ) ||
+    (required &&
+      /(?:^| )(?:نکن|نرو|نیا|نفرست|نمی |نه |خودداری|بدون نیاز|پرهیز|جلوگیری)/u.test(
+        fa,
+      )) ||
     /(?:لازم نیست|نباید|ضرورتی ندارد|نیازی نیست) (?:نکن|نرو|نیا|نفرست|نمی |نه |خودداری)|(?:نگفت|نپذیرفت|انکار کرد|درست نیست)\S* (?:که )?/u.test(
       fa,
     )
@@ -540,6 +648,54 @@ function obligation(fa: string, s: string, lang: Language, add: Alert) {
         s,
       );
 
+  // A positive requirement is distinct from permission or a prohibition.
+  // Exclude deduction ("must have left"), focus negation, and a negative
+  // infinitive. Neither must nor müssen establishes the intended action
+  // on its own. A question about the force of the modal is safer than an edit.
+  const positive = en
+    ? /\b(?:must (?!not\b|have\b|surely\b|certainly\b|probably\b|never\b|only\b|be (?:the|very|here|there|true|home|right|wrong|tired|ready|late|about|a|an|able|willing|possible|necessary)\b)|(?:am|is|are) (?:required|obliged|obligated) to |(?:have|has) to )(?=[a-z])/iu.exec(
+        s,
+      )
+    : /\b(?:(?:muss|musst|müssen|müsst) (?=(?:[\p{L}-]+ ){0,12}[\p{Ll}]+(?:en|ern|eln)(?:$|[ ,]))|(?:bin|bist|ist|sind|seid) (?:dazu )?verpflichtet\b)/iu.exec(
+        s,
+      );
+  if (required && (noNeed || mustNot)) {
+    const cue = noNeed ?? mustNot!;
+    add(
+      "obligation",
+      noNeed
+        ? en
+          ? "در فارسی انجام کار الزامی است. این عبارت انگلیسی اجبار را برمی‌دارد. تفاوت must و do not have to را بررسی کن."
+          : "در فارسی کار الزامی است. این عبارت آلمانی اجبار را برمی‌دارد. تفاوت müssen و nicht müssen را بررسی کن."
+        : en
+          ? "در فارسی انجام کار الزامی است. این عبارت انگلیسی آن را منع می‌کند. تفاوت must و must not را بررسی کن."
+          : "در فارسی انجام کار الزامی است. این عبارت آلمانی آن را منع می‌کند. تفاوت müssen و nicht dürfen را بررسی کن.",
+      cue[0],
+    );
+    return;
+  }
+  if (
+    positive &&
+    !required &&
+    !noNeed &&
+    !mustNot &&
+    !/\b(?:not|never|no|cannot|might|may|should|perhaps|probably|possibly|seems?|appear|rather|instead|without|only|nicht|kein(?:e|em|er|en|es)?|niemand|nie|vielleicht|wohl|angeblich|anscheinend|vermutlich|bloß|nur|ohne|gewesen|haben|sein)\b|n['’]t\b/iu.test(
+      s,
+    )
+  ) {
+    add(
+      "obligation",
+      optional
+        ? en
+          ? "در فارسی انجام کار اجباری نیست، اما در این عبارت انگلیسی انجام آن را الزامی کرده‌ای. تفاوت must و need not را بررسی کن."
+          : "در فارسی انجام کار اجباری نیست، اما در این عبارت آلمانی انجام آن را الزامی کرده‌ای. تفاوت müssen و nicht müssen را بررسی کن."
+        : en
+          ? "در فارسی انجام کار ممنوع است، اما در این عبارت انگلیسی آن را الزامی کرده‌ای. تفاوت must not و must را بررسی کن."
+          : "در فارسی انجام کار ممنوع است، اما در این عبارت آلمانی آن را الزامی کرده‌ای. تفاوت nicht dürfen و müssen را بررسی کن.",
+      positive[0].trim(),
+    );
+    return;
+  }
   // A short comparison illustrates the difference without offering a
   // mechanical swap that could lose the passive voice, subject or tense.
   // One comparison per line keeps the negative and modal in the same
@@ -787,6 +943,16 @@ function compare(
 ) {
   if (!a.event || !b.event || a.negative === null || b.negative === null)
     return;
+  // Negative words modifying a numerical limit do not negate the event.
+  // Obligation is also compared separately from action polarity.
+  if (
+    /\b(?:no fewer than|nicht (?:mehr|weniger) als)\b/iu.test(b.text) ||
+    /\b(?:not|n['’]t) (?:have to|need to|required to|obliged to)\b/iu.test(
+      b.text,
+    ) ||
+    /(?:^| )(?:باید|موظف|ملزم)(?= )/u.test(a.text)
+  )
+    return;
   if (a.event === b.event && a.negative !== b.negative) {
     const alt = canNegate
       ? polarityPhrase(b.text, lang, a.negative, scope === "شرط")
@@ -839,7 +1005,8 @@ function weekdayContrast(fa: string, s: string, lang: Language, add: Alert) {
   const days = s.match(
     lang === "en"
       ? /\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b/giu
-      : /\b(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonnabend|Sonntag)\b/giu,
+      : // Keep the time of day in German compounds such as Dienstagabend.
+        /\b(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonnabend|Sonntag)(?=(?:morgen|vormittag|nachmittag|mittag|abend|nacht)?\b)/giu,
   );
   if (faDays?.length !== 1 || days?.length !== 1) return;
   const faDay = faDays[0]!,
@@ -1053,7 +1220,24 @@ function checkOne(fa: string, s: string, lang: Language, add: Alert) {
       modality(x, y, lang, add);
       quantity(x, y, lang, add);
     }
-  } else if (!a && !b) {
+  } else if (a || b) {
+    // One side can describe a single time or condition with a noun phrase
+    // ('before approval') rather than a full clause. Compare only a lone
+    // explicit quantity or requirement, never the order of its events.
+    if (
+      !/(?:^| )(?:یا|بلکه|اما|ولی|مگر|اگر نه|به جای)(?: |$)/u.test(fa) &&
+      !/\b(?:or|but|instead|unless|oder|aber|sondern|anstatt)\b/iu.test(s)
+    ) {
+      if (
+        planLimit(fa) ||
+        /(?:^|[ ،])\d+ (?:مورد|پرونده|نمونه|درخواست|دانشجو|نفر)(?: |$)/u.test(
+          fa,
+        )
+      )
+        quantity(fa, s, lang, add);
+      if (!/\b(?:if|wenn|falls)\b/iu.test(s)) obligation(fa, s, lang, add);
+    }
+  } else {
     modality(fa, s, lang, add);
     quantity(fa, s, lang, add);
     if (
@@ -1181,8 +1365,10 @@ export function reviewIntentFeedback(
   // have changed. Keep other checks without guessing an action alignment.
   const mixedObligations =
     plans.length > 1 &&
-    plans.some((p) => optionalPlan.test(p)) &&
-    plans.some((p) => forbiddenPlan.test(p));
+    // Reordering a required action and an optional one is valid too.
+    [optionalPlan, forbiddenPlan, requiredPlan].filter((pattern) =>
+      plans.some((p) => pattern.test(p)),
+    ).length > 1;
   const add: Alert = (kind, note, evidence, alternative) => {
     if (kind === "obligation" && mixedObligations) return;
     if (
@@ -1197,6 +1383,37 @@ export function reviewIntentFeedback(
       ...(alternative && alternative !== evidence ? { alternative } : {}),
     });
   };
+  // A following statement about some attendees can resolve the scope
+  // of "not all". Require both explicit statements in the same order;
+  // an isolated negative Persian universal still gets a neutral question.
+  if (
+    plans.length === 2 &&
+    /^(?:همه|تمام) .{1,55} (?:شرکت نکردند|نیامدند|حاضر نشدند)$/u.test(
+      plans[0]!,
+    ) &&
+    /^(?:بعضی|برخی|چند نفر) (?:از آن ها |از آنها )?(?:آمدند|شرکت کردند|حاضر شدند)$/u.test(
+      plans[1]!,
+    ) &&
+    /^(?:some|a few|einige|manche) .{0,32}(?:came|attended|were present|kamen|waren anwesend|nahmen teil)$/iu.test(
+      answers[1]!,
+    )
+  ) {
+    const nobody = /^(?:none of|no one|nobody|keine[rs]?|niemand)\b/iu.exec(
+      answers[0]!,
+    );
+    if (
+      nobody &&
+      /\b(?:attended|came|was present|nahm|kamen|kam|anwesend)\b/iu.test(
+        answers[0]!,
+      )
+    )
+      add(
+        "quantifier",
+        "جملهٔ دوم از حضور بعضی افراد خبر می‌دهد. عبارت شروع جملهٔ اول حضور همه را نفی می‌کند، گویی هیچ‌کس نیامده است. تفاوت «نه همه» و «هیچ‌کس» را بررسی کن.",
+        nobody[0],
+        language === "en" ? "not all" : "nicht alle",
+      );
+  }
   // Reordered episodes cannot safely be aligned by sentence index.
   for (const [i, p] of plans.entries()) {
     const answer = answers[i]!;

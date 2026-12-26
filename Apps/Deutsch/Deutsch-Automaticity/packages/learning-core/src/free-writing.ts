@@ -436,6 +436,20 @@ function reviewDraft(
                 de: "Für eine Frage passt What is the …? Für einen Punkt im Gespräch kannst du in this conversation ergänzen.",
               }[support]
             : undefined;
+  // A verified report such as "er habe … bekommen hat" needs the
+  // Konjunktiv I explanation. The generic hint about adding weil would
+  // invent a cause. Keep it as fallback for unrelated drafts only.
+  if (
+    hint &&
+    language === "de" &&
+    /, (?:er|sie|man) habe [\p{L} ]+ hat[.!?]?$/u.test(response)
+  ) {
+    const issues = revisionIssues(response, language, support);
+    if (issues.length === 1 && issues[0]?.ruleId === "deReport") {
+      const precise = ruleHints(response, language, support);
+      if (precise && !draftPrompt(precise.correction, support)) return precise;
+    }
+  }
   if (hint)
     return {
       correction: null,

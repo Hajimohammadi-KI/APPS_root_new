@@ -7,7 +7,12 @@ import {
 } from "./contracts";
 import type { PracticeTask } from "./curriculum";
 import { resolveRepresentativeTask } from "./representative-tasks";
-import { openWritingObservation } from "./writing-task-guidance";
+// Keep the assessment text stable across changes to the learner’s display language.
+import {
+  openWritingObservation,
+  openPracticeStatus,
+  openPracticeCheck,
+} from "./writing-task-guidance";
 import { auditClosedTask } from "./curriculum-audit";
 import {
   c2OneSentenceNotice,
@@ -60,9 +65,7 @@ export function assessControlledTask(
     },
     uncertainty: true,
     confidence: null,
-    feedback: english
-      ? "Saved for practice. This open response needs a suitable grammar review before it can count as checked evidence."
-      : "Als Übung gespeichert. Diese offene Antwort benötigt eine passende Grammatikprüfung, bevor sie als geprüfter Nachweis zählt.",
+    feedback: openPracticeStatus[attempt.language],
     correction: null,
     spans: [],
     supersedes: null,
@@ -186,9 +189,7 @@ export function assessControlledTask(
       ? ` ${c2.target}${c2.twoVersions ? ` ${c2OneSentenceNotice(attempt.language, attempt.response.text)}` : ""}${observation ? ` ${observation}` : ""}`
       : observation
         ? ` ${observation}`
-        : english
-          ? " Check whether your message answers the task and uses the requested pattern."
-          : " Prüfe, ob deine Antwort zur Aufgabe passt und das gefragte Muster verwendet.";
+        : " " + openPracticeCheck[attempt.language];
     return base;
   }
   if (auditClosedTask(task).some((issue) => issue.severity === "error")) {

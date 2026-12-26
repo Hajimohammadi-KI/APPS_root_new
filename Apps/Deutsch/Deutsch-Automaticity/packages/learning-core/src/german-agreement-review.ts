@@ -1,3 +1,5 @@
+// A complete relative clause can be the subject of the next verb.
+import { freeRelativeEnd } from "./advanced-german-clauses";
 import type { WritingIssue } from "./writing-rules";
 import {
   modals,
@@ -353,6 +355,14 @@ function checkClause(
   if (!antecedent && verbAt < subj.next && !verbFirst) return;
   const token = words[verbAt];
   if (!token) return;
+  // Missing punctuation after a free relative does not license a
+  // second agreement change on the following matrix verb.
+  if (
+    dependent &&
+    token.value === "ist" &&
+    freeRelativeEnd(words.map((w) => w.value).join(" "))
+  )
+    return;
   const form = token.value.toLowerCase();
   if (token.value !== form && verbAt !== 0) return;
   const verb = forms.get(form);
@@ -363,6 +373,22 @@ function checkClause(
   const rest = dependent
     ? words.slice(subj.next, verbAt).map((w) => w.value)
     : tail;
+  // In a subordinate clause such as "dass du hättest bleiben können"
+  // the earlier auxiliary already carries agreement. A final modal in
+  // a complete double infinitive must not become a second finite verb.
+  if (
+    dependent &&
+    modal.has(form) &&
+    /^(?:[a-zäöüß]+(?:en|ern|eln)|sein|tun)$/u.test(rest.at(-1) ?? "") &&
+    rest
+      .slice(0, -1)
+      .some((w) =>
+        /^(?:habe|hast|hat|haben|habt|hatte|hattest|hattet|hatten|hätte|hättest|hätten|hättet|werde|wirst|wird|werden|werdet|würde|würdest|würden|würdet)$/u.test(
+          w,
+        ),
+      )
+  )
+    return;
   // An isolated noun phrase followed by a transitive infinitive is
   // also a normal task label ("eine Sprache lernen"). Without another
   // clause element, its object gives no evidence for finite agreement.

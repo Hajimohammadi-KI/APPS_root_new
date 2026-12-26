@@ -469,12 +469,31 @@ export function grammarGraph(text: string, language: Lang) {
   return spans(text).flatMap((unit) => extract(unit, language) ?? []);
 }
 
+// Konjunktiv I can be the *only* modal after a redundant final kann is
+// removed. Use an exact signature of this narrow reported construction.
+// The two optional finite duplicates are the only tokens that can differ.
+function reportedModal(text: string, language: Lang) {
+  if (language !== "de" || text.length > 600) return;
+  const m =
+    /^([^,;:]{1,130}, (?:er|sie|man) (?:habe (?:\p{L}+ ){1,10}?(?:hat )?und )?könne (?:\p{L}+ ){0,9}\p{Ll}+en)( kann)?$/u.exec(
+      text,
+    );
+  if (!m) return;
+  // No added duplicate may pass the check in reverse. Preserve the full
+  // predicate and every speaker, time and negation marker in the key.
+  return {
+    key: m[1]!.replace(/ hat und könne /u, " und könne "),
+    duplicate: !!m[2] || m[1]!.includes(" hat und könne "),
+  };
+}
+
 // An adverb or a longer object may prevent a complete reading. A missing
 // object edge cannot authorize changing an explicit speaker or polarity.
 function partialFacts(text: string, language: Lang) {
   const tokens = tokenizeText(text).map((t) => folded(t.text));
   const modal = tokens.findIndex((w) => lookupVerb(modals[language], w));
-  if (modal < 0) return;
+  // A report with könne still has modality and its negation must match.
+  if (modal < 0 && !reportedModal(text, language)) return;
   const actor = [tokens[modal - 1], tokens[modal + 1]].find(
     (w) => w && subjectPerson(w, language),
   );
@@ -511,7 +530,12 @@ export function compatibleGrammarEdit(
     b = spans(corrected);
   for (const lang of language ? [language] : (["en", "de"] as const)) {
     if (a.length !== b.length) {
-      if (a.some((x) => extract(x, lang)) || b.some((x) => extract(x, lang)))
+      // Splitting or merging an indirect report makes its actors and
+      // polarity impossible to align against the original sentence.
+      if (
+        a.some((x) => extract(x, lang) || reportedModal(x.text, lang)) ||
+        b.some((x) => extract(x, lang) || reportedModal(x.text, lang))
+      )
         return false;
       continue;
     }
@@ -525,6 +549,17 @@ export function compatibleGrammarEdit(
       if (unit.text === next.text && !changeOfIntent) continue;
       const before = extract(unit, lang);
       const after = extract(next, lang);
+      // In an identified modal report, require the very same claim.
+      // Keep every existing graph and polarity check below in force.
+      const sourceReport = reportedModal(unit.text, lang);
+      const targetReport = reportedModal(next.text, lang);
+      if (
+        (sourceReport || targetReport) &&
+        (changeOfIntent ||
+          sourceReport?.key !== targetReport?.key ||
+          targetReport?.duplicate)
+      )
+        return false;
       if (!before) {
         const left = partialFacts(
             withoutConditionalWill(unit.text, next.text),

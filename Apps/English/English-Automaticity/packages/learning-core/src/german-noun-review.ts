@@ -1,0 +1,558 @@
+import { germanArticle } from "./grammar-lexicon";
+import type { WritingIssue } from "./writing-rules";
+
+type Gender = "m" | "f" | "n";
+type Case = "acc" | "dat" | "nom";
+type Support = "fa" | "de" | "en";
+type Noun = { singular: string; plural: string; gender: Gender };
+
+// Keep gender and number together. A form such as Zimmer can name one
+// room or several. Neither the spelling nor a plural article settles case.
+const singulars = new Map<string, Noun>();
+const plurals = new Map<string, Noun>();
+const dativePlurals = new Map<string, string>([["eltern", "Eltern"]]);
+function dativePluralOf(plural: string) {
+  return /[ans]$/u.test(plural) ? plural : plural + "n";
+}
+function register(gender: Gender, entries: string) {
+  for (const pair of entries.trim().split(/\s+/u)) {
+    const [singular, plural = ""] = pair.split("/");
+    const noun = { gender, singular: singular!, plural };
+    singulars.set(singular!.toLowerCase(), noun);
+    if (plural) {
+      plurals.set(plural.toLowerCase(), noun);
+      const dative = dativePluralOf(plural);
+      dativePlurals.set(dative.toLowerCase(), dative);
+    }
+  }
+}
+register(
+  "f",
+  `
+  Wohnung/Wohnungen Zeit/Zeiten Freizeit Arbeit/Arbeiten Stadt/Städte Woche/Wochen
+  Stunde/Stunden Minute/Minuten Schule/Schulen Küche/Küchen Wand/Wände Tür/Türen
+  Heizung/Heizungen Straße/Straßen Miete/Mieten Familie/Familien Mutter/Mütter
+  Schwester/Schwestern Freundin/Freundinnen Frau/Frauen Tochter/Töchter
+  Reise/Reisen Bahn/Bahnen Fahrkarte/Fahrkarten Haltestelle/Haltestellen
+  Nachricht/Nachrichten Frage/Fragen Antwort/Antworten Information/Informationen
+  Einladung/Einladungen Prüfung/Prüfungen Aufgabe/Aufgaben Stelle/Stellen
+  Firma/Firmen Versicherung/Versicherungen Rechnung/Rechnungen Bewerbung/Bewerbungen
+  Beratung/Beratungen Anmeldung/Anmeldungen Hilfe Möglichkeit/Möglichkeiten
+  Sprache/Sprachen Universität/Universitäten Ausbildung/Ausbildungen Hausaufgabe/Hausaufgaben
+  Idee/Ideen Lösung/Lösungen Veranstaltung/Veranstaltungen Party/Partys
+  Adresse/Adressen Telefonnummer/Telefonnummern Polizei Gesundheit Apotheke/Apotheken
+  Straßenbahn/Straßenbahnen U-Bahn/U-Bahnen S-Bahn/S-Bahnen Haltestation/Haltestationen
+  Nachbarin/Nachbarinnen Tante/Tanten Tasche/Taschen Hochzeit/Hochzeiten Lieferung/Lieferungen
+  Kindheit Reisezeit/Reisezeiten Verspätung/Verspätungen
+  Stadtbibliothek/Stadtbibliotheken Zeitung/Zeitungen Halbpension Karte/Karten
+`,
+);
+register(
+  "m",
+  `
+  Tag/Tage Monat/Monate Abend/Abende Morgen/Morgen Freund/Freunde Bruder/Brüder
+  Vater/Väter Sohn/Söhne Mann/Männer Arzt/Ärzte Lehrer/Lehrer Chef/Chefs
+  Termin/Termine Tisch/Tische Stuhl/Stühle Balkon/Balkone Garten/Gärten
+  Zug/Züge Bus/Busse Bahnhof/Bahnhöfe Flug/Flüge Koffer/Koffer Schlüssel/Schlüssel
+  Brief/Briefe Bericht/Berichte Antrag/Anträge Job/Jobs Beruf/Berufe Kurs/Kurse
+  Deutschkurs/Deutschkurse Sprachkurs/Sprachkurse Vertrag/Verträge Pass/Pässe
+  Ausweis/Ausweise Urlaub/Urlaube Preis/Preise Plan/Pläne Fehler/Fehler
+  Computer/Computer Geburtstag/Geburtstage Besuch/Besuche Unterricht Umzug/Umzüge
+  Blumenstrauß/Blumensträuße Strauß/Sträuße Kaffee/Kaffees Regenschirm/Regenschirme
+  Stadtplan/Stadtpläne Ausflug/Ausflüge Parkplatz/Parkplätze Schreibtisch/Schreibtische
+  Reisepass/Reisepässe Fahrplan/Fahrpläne Führerschein/Führerscheine Busfahrer/Busfahrer
+  Schrank/Schränke Sitzplatz/Sitzplätze Flugplatz/Flugplätze Flughafen/Flughäfen
+  Anruf/Anrufe Terminplan/Terminpläne Vorschlag/Vorschläge Drucker/Drucker
+  Platz/Plätze Kindergarten/Kindergärten Rucksack/Rucksäcke Zahnarzt/Zahnärzte
+`,
+);
+register(
+  "n",
+  `
+  Problem/Probleme Zimmer/Zimmer Bild/Bilder Jahr/Jahre Wochenende/Wochenenden
+  Kind/Kinder Haus/Häuser Fenster/Fenster Büro/Büros Bad/Bäder Geld Auto/Autos
+  Fahrrad/Fahrräder Hotel/Hotels Ticket/Tickets Formular/Formulare Foto/Fotos
+  Handy/Handys Telefon/Telefone Paket/Pakete Angebot/Angebote Geschäft/Geschäfte
+  Projekt/Projekte Dokument/Dokumente Ergebnis/Ergebnisse Gespräch/Gespräche
+  Beispiel/Beispiele Thema/Themen Praktikum/Praktika Krankenhaus/Krankenhäuser
+  Geschenk/Geschenke Taxi/Taxis Geschäftsjahr/Geschäftsjahre Bürogebäude/Bürogebäude
+  Vorstellungsgespräch/Vorstellungsgespräche Visum/Visa Ausland
+`,
+);
+
+// Abstract nouns are common in academic arguments. Record gender and
+// number explicitly. Do not infer either from a suffix or a final -e.
+register(
+  "f",
+  `
+  Gesellschaft/Gesellschaften Theorie/Theorien Diskussion/Diskussionen
+  Welt/Welten Seite/Seiten Generation/Generationen Statistik/Statistiken
+  Entscheidung/Entscheidungen Entwicklung/Entwicklungen Situation/Situationen
+  Maßnahme/Maßnahmen Meinung/Meinungen Erfahrung/Erfahrungen Chance/Chancen
+  Regel/Regeln Strategie/Strategien Rolle/Rollen Geschichte/Geschichten
+  Behörde/Behörden Ausgabe/Ausgaben Wahl/Wahlen Sicht/Sichten Mehrheit/Mehrheiten
+  Bedingung/Bedingungen Leistung/Leistungen Qualifikation/Qualifikationen
+  Forschung Bildung Praxis Politik Zukunft Öffentlichkeit Kriminalität
+  Entlohnung Absicht/Absichten Universitätsausbildung
+  Geburt/Geburten Freiheit/Freiheiten Verantwortung Bevölkerung Wirtschaft
+  Ursache/Ursachen Gelegenheit/Gelegenheiten Reform/Reformen Initiative/Initiativen
+`,
+);
+register(
+  "m",
+  `
+  Grund/Gründe Beitrag/Beiträge Vorteil/Vorteile Nachteil/Nachteile
+  Einfluss/Einflüsse Effekt/Effekte Unterschied/Unterschiede Schritt/Schritte
+  Wert/Werte Bereich/Bereiche Fall/Fälle Markt/Märkte Arbeitsmarkt/Arbeitsmärkte
+  Abschluss/Abschlüsse Hochschulabschluss/Hochschulabschlüsse Universitätsabschluss/Universitätsabschlüsse
+  Lebenslauf/Lebensläufe Aspekt/Aspekte Eindruck/Eindrücke Faktor/Faktoren
+  Zugang/Zugänge Vortrag/Vorträge Text/Texte Aufsatz/Aufsätze Standpunkt/Standpunkte
+  Kampf/Kämpfe Grundsatz/Grundsätze Lohn/Löhne Erfolg/Erfolge Weg/Wege
+  Schutz Feminismus Lebensstil/Lebensstile
+`,
+);
+register(
+  "n",
+  `
+  System/Systeme Land/Länder Seminar/Seminare Ziel/Ziele Argument/Argumente
+  Gefühl/Gefühle Recht/Rechte Leben/Leben Studium/Studien Geschlecht/Geschlechter
+  Gesetz/Gesetze Ding/Dinge Team/Teams Mittel/Mittel Studienziel/Studienziele
+  Gewissen Unternehmen/Unternehmen Fach/Fächer Feld/Felder Gebiet/Gebiete
+`,
+);
+// These forms can also be oblique singular nouns, substantivized adjectives
+// or plural-only nouns. Use them only when the article already fixes the
+// adjective ending. Never change their number or invent a singular.
+const adjectiveOnly =
+  /^(?:Menschen|Studenten|Kollegen|Kosten|Leute|Leuten|Geschäftsleute|Ferien|Mitarbeiter|Arbeitgeber|Schüler|Arbeiter|Feministen|Beschäftigten|Studierenden)$/u;
+
+const explanations = {
+  capital: {
+    fa: "این واژه در این عبارت اسم است و در آلمانی با حرف بزرگ شروع می‌شود.",
+    de: "Hier steht ein Nomen. Schreibe seinen Anfangsbuchstaben groß.",
+    en: "This word is a noun here. Start German nouns with a capital letter.",
+  },
+  article: {
+    fa: "حرف تعریف را با جنس و حالت دستوری اسم هماهنگ کن.",
+    de: "Passe den Artikel an das Geschlecht und den Fall des Nomens an.",
+    en: "Match the determiner to the gender and case of the noun.",
+  },
+  adjective: {
+    fa: "پایانهٔ صفت به حرف تعریف، جنس و حالت اسم بستگی دارد.",
+    de: "Die Adjektivendung richtet sich nach Artikel, Geschlecht und Fall.",
+    en: "The adjective ending depends on the determiner, gender and case.",
+  },
+  plural: {
+    fa: "این اسم جمع در حالت داتیو به پسوند n نیاز دارد.",
+    de: "Im Dativ Plural bekommt dieses Nomen ein zusätzliches n.",
+    en: "Add n to this plural noun in the dative.",
+  },
+};
+
+// Alle and dieser-type articles also govern a weak adjective ending.
+const determiner =
+  /^(?:der|die|das|dem|den|des|alle|allen|aller|(?:ein|kein|mein|dein|sein|ihr|unser|dies|jed)(?:e|er|em|en|es)?|euer|eure[nmrs]?|im|am|beim|vom|zum|zur|ins)$/u;
+const number =
+  /^(?:[2-9]|[1-9]\d+|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|mehreren|vielen|einigen|wenigen|beiden)$/u;
+// Only reviewed stems may lose an ending. A generic suffix rule could
+// strip the end of an unrelated word, or the umlaut in a comparative.
+const adjective =
+  /^(neu|alt|älter|jünger|schön|klein|groß|gut|wichtig|richtig|falsch|frei|teuer|teur|günstig|billig|lang|kurz|warm|hell|schnell|freundlich|nett|passend|gemütlich|ruhig|dringend|eigen|nächst|letzt|erst|zweit|modern|privat|persönlich|ander|offen|einfach|ganz|weiter|zusätzlich|klar|kalt|jung|sozial|politisch|wirtschaftlich|finanziell|wissenschaftlich|unterschiedlich|verschieden|zuständig|verantwortlich|schlecht|positiv|negativ|spezifisch|allgemein|beruflich|zentral|einzeln|besonder|gering|gleich|hoh|entscheidend|notwendig|öffentlich|tatsächlich|wirklich|größer|größt|kleiner|ähnlich|aktuell|traditionell|echt|beid|möglich|besser|heutig|relevant|gesamt|fachlich|täglich|europäisch|erfolgreich|wesentlich|gemeinsam)(?:e|en|es|em|er)$/u;
+const pluralArticle =
+  /^(?:den|meinen|deinen|seinen|ihren|unseren|euren|keinen|diesen)$/u;
+const directObject =
+  /(?:^| )(?:ich|du|er|sie|es|wir|ihr|man) (?:hab(?:e|en|t)|hat|hast|möchte(?:st|n|t)?|(?:brauch|such|kauf|bestell|buch|miet|schreib|bekomm|wünsch|plan|mach|besuch|reservier|find|seh|les|bezahl)(?:e|st|t|en|est|et)|will|wollen|willst|wollt|hätte(?:st|n|t)?) (?:heute |morgen |gestern |jetzt |noch |schon |lange |gern |gerne |auch |nur |unbedingt |dringend |endlich |wieder |leider |nicht |mir |uns ){0,4}$/u;
+const invertedObject =
+  /(?:^| )(?:habe|hast|hat|haben|habt|brauche|braucht|brauchen|suche|sucht|suchen|möchte|möchten|möchtest|will|wollen) (?:ich|du|wir|er|sie|ihr|man) (?:noch |heute |morgen |auch |gern |gerne ){0,2}$/u;
+
+// A separated auxiliary and lexical verb can enclose the recipient, a
+// time and the object. Require an overt subject as well as an action so
+// "Gestern hat mir ein Freund geschrieben" keeps its nominative.
+const objectFrame =
+  /(?:^| )(?:(?:ich|du|er|sie|wir|ihr) (?:habe|hast|hat|haben|habt|hatte|hatten|möchte|möchten|will|wollen|muss|müssen|kann|können)|(?:habe|haben|hat|habt|möchte|möchten|können|könnten|kannst|könntest|würden) (?:ich|du|er|sie|wir|ihr)) (?:[\p{L}-]+ ){1,7}$/u;
+const objectAction =
+  /^(?:für (?:den |die |das )?[\p{L}-]+ )?(?:kaufen|gekauft|bestellen|bestellt|reservieren|reserviert|buchen|gebucht|finden|gefunden|schenken|geschenkt|geben|gegeben|bekommen|schicken|geschickt|schreiben|geschrieben|bringen|gebracht|machen|gemacht|mieten|gemietet|vereinbaren|vereinbart|brauchen|gebraucht|suchen|gesucht|abholen|abgeholt|beantragen|beantragt|erhalten|nehmen|genommen|besuchen|besucht|anrufen|angerufen)(?: |$)/u;
+
+// Keep only bounded time and purpose adjuncts after a transitive verb.
+const transitiveWithAdjunct =
+  /\b(?:(?:ich|wir|er|sie|du|ihr) (?:such|buch|brauch|bestell|kauf|schreib|reservier)(?:e|st|t|en)|(?:suche|suchen|brauche|brauchen|braucht|kaufen|kaufe|buchen|buche) (?:ich|du|er|sie|wir|ihr)) (?:schon |noch )?(?:für (?:heute|morgen|übermorgen|später|(?:die|das|den) \p{L}+)|(?:nächste|letzte|diese|jede) woche|(?:jeden|diesen|nächsten|letzten) (?:tag|monat|abend)|seit (?:\d+|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn) (?:tagen|wochen|monaten|jahren)) $/u;
+
+function governedCase(
+  before: string,
+  prep: string,
+  noun: string,
+): Case | undefined {
+  if (prep === "für" && /\bwas\b/u.test(before)) return;
+  if (prep === "aus" && /\b(?:von|vom)\b/u.test(before)) return;
+  if (prep === "um" && !/\b(?:gehen|geht|ging|bitte|bitten) um $/u.test(before))
+    return;
+  // An article after a preposition can instead be a relative pronoun.
+  if (/^(?:mit|bei|von|aus|seit|zu|für|ohne|gegen|um|durch)$/u.test(prep)) {
+    if (
+      /(?:,|\bund|\boder) \p{L}+ $/u.test(before) &&
+      !(
+        prep === "mit" &&
+        /^(?:Zug|Bus|Straßenbahn|U-Bahn|S-Bahn|Bahn|Auto|Taxi|Fahrrad)$/u.test(
+          noun,
+        )
+      )
+    )
+      return;
+    return /^(?:mit|bei|von|aus|seit|zu)$/u.test(prep) ? "dat" : "acc";
+  }
+  if (
+    !/\bes hat\b/u.test(before) &&
+    (directObject.test(before) || invertedObject.test(before))
+  )
+    return "acc";
+  return;
+}
+
+function inflect(article: string, gender: Gender | "p", kind: Case) {
+  // Dieser and jeder carry the strong determiner ending, including
+  // nominative masculine and the neuter nominative/accusative pair.
+  const strong = /^(dies|jed)(?:e|er|en|em|es)$/u.exec(article);
+  if (strong) {
+    if (strong[1] === "jed" && gender === "p") return;
+    const form = germanArticle("der", gender, kind);
+    if (form)
+      return (
+        strong[1]! +
+        (
+          { der: "er", die: "e", das: "es", den: "en", dem: "em" } as Record<
+            string,
+            string
+          >
+        )[form]!
+      );
+  }
+  if (/^(?:euer|eure[nmrs]?)$/u.test(article)) {
+    const form = germanArticle("dein", gender, kind);
+    return form === "dein" ? "euer" : form?.replace(/^dein/u, "eur");
+  }
+  if (article.startsWith("kein")) {
+    const result = germanArticle(article.slice(1), gender, kind);
+    return result && "k" + result;
+  }
+  return germanArticle(article, gender, kind);
+}
+
+// On its own, a non-directional preposition or verb may not identify
+// the case. Use the ending only if all readings of this determiner and
+// head agree, leaving ambiguous masculine ein + noun phrases alone.
+function sharedEnding(
+  article: string,
+  gender: Gender | undefined,
+  plural: boolean,
+) {
+  if (
+    plural &&
+    /^(?:die|der|den|alle|allen|aller|diese|diesen|dieser|(?:kein|mein|dein|sein|ihr|unser|eur)e(?:n|r)?)$/u.test(
+      article,
+    )
+  )
+    return "en";
+  // An article with incompatible gender can itself be the error. Leave
+  // that group to a rule that can identify the object or recipient.
+  if ((article === "einen" || article === "den") && gender !== "m") return;
+  if (
+    /^(?:den|dem|des|einen|einem|einer|eines|beim|vom|im|am|zum|zur)$/u.test(
+      article,
+    )
+  )
+    return "en";
+  if (gender === "f") {
+    // Der may itself be the error. A true dative is handled separately
+    // once the governing preposition establishes the case.
+    if (/^(?:die|eine|keine|jede|diese)$/u.test(article)) return "e";
+  }
+  if (gender === "n") {
+    if (article === "das" || article === "dieses") return "e";
+    if (article === "ein" || article === "kein") return "es";
+  }
+  if (gender === "m" && article === "der") return "e";
+  return;
+}
+
+export function germanNounReview(
+  text: string,
+  support: Support,
+): WritingIssue[] {
+  if (text.length > 2400 || !/\s/u.test(text)) return [];
+  const tokens = [...text.matchAll(/\p{L}+(?:-\p{L}+)*|\d+|[^\s]/gu)];
+  const words = tokens.map((t) => t[0].toLowerCase());
+  const result: WritingIssue[] = [];
+  function add(
+    i: number,
+    replacement: string,
+    kind: keyof typeof explanations,
+  ) {
+    const start = tokens[i]!.index!;
+    const original = tokens[i]![0];
+    if (original === replacement) return;
+    result.push({
+      start,
+      end: start + original.length,
+      original,
+      replacement,
+      ruleId: "draftNoun." + kind,
+      message: explanations[kind][support],
+    });
+  }
+  for (let i = 0; i + 1 < tokens.length && result.length < 7; i++) {
+    const article = words[i]!;
+    // A comma before die can open a relative clause, leaving the
+    // adjective article-free: Menschen, die neue Kurse besuchen.
+    if (words[i - 1] === "," && /^(?:die|der|das|den|dem)$/u.test(article))
+      continue;
+    const counted = number.test(article);
+    if (!counted && !determiner.test(article)) continue;
+    // An intensifier changes the adjective offset but never its case.
+    const adj =
+      i +
+      (/^(?:sehr|besonders|wirklich|relativ|äußerst)$/u.test(words[i + 1]!)
+        ? 2
+        : 1);
+    const stem = adjective.exec(tokens[adj]?.[0] ?? "")?.[1];
+    const head = stem ? adj + 1 : i + 1;
+    const word = words[head];
+    if (!word) continue;
+    const singular = singulars.get(word);
+    const plural = plurals.get(word);
+    const dativePlural = dativePlurals.get(word);
+    const token = tokens[head]![0];
+    // Neither a modifier nor a preposition should be promoted to a
+    // homographic noun (Gewissen or the dative plural Wegen).
+    if (token === "gewissen" || token === "wegen") continue;
+    // A neuter article can introduce an activity. The same spelling
+    // in the plural lexicon is insufficient evidence to change number.
+    if (
+      /^(?:das|dem|des|ein|einem|eines|beim|vom|zum|im|ins|am)$/u.test(
+        article,
+      ) &&
+      /^(?:arbeiten|reisen|fragen|antworten|mieten|leben|schreiben|unternehmen|kosten|lieben|zielen|fällen)$/u.test(
+        word,
+      )
+    )
+      continue;
+    const endingOnly = !!stem && adjectiveOnly.test(token);
+    if (!singular && !plural && !dativePlural && !endingOnly) continue;
+    const capital =
+      singular?.singular ?? plural?.plural ?? dativePlural ?? token;
+    const following = tokens[head + 1]?.[0] ?? "";
+    if (token !== capital && token !== word) continue;
+    if (
+      /^[-‐‑'’]$/u.test(following) ||
+      /\r|\n/u.test(text.slice(tokens[i]!.index!, tokens[head]!.index!))
+    )
+      continue;
+    const modifier =
+      counted &&
+      /^(?:fast|etwa|ungefähr|rund|knapp|über|mehreren|meinen|seinen|ihren|deinen|unseren|euren|den)$/u.test(
+        words[i - 1] ?? "",
+      );
+    const prep = words[i - (modifier ? 2 : 1)] ?? "";
+    if (tokens[i - 1]?.[0] === "MIT") continue;
+    // A noun can be inside an attribute ("bei das Kind betreffenden
+    // Fragen"). The article belongs to that attribute, not to bei. A
+    // following determiner or inverted question with Sie starts a new group.
+    if (
+      /\p{Ll}+(?:e|en|em|er|es)$/u.test(following) &&
+      !determiner.test(following) &&
+      tokens[head + 2]?.[0] !== "Sie" &&
+      /^\p{Lu}/u.test(tokens[head + 2]?.[0] ?? "")
+    )
+      continue;
+    const before =
+      words.slice(Math.max(0, i - 10), i).join(" ") + (i ? " " : "");
+    let kind = governedCase(before, prep, capital);
+    // In an ohne ... zu clause the infinitive governs the object. Only
+    // unambiguous transitive verbs license overriding a possible dative.
+    // Both öffnen and zahlen can leave an object implicit and name
+    // only the recipient. Require a concrete door or financial object.
+    const infinitive = words[head + 2] ?? "";
+    const infinitiveObject =
+      prep === "ohne" &&
+      words[head + 1] === "zu" &&
+      (/^(?:lesen|kennen|prüfen|beachten|verstehen|kaufen|unterschreiben|verlassen|besuchen)$/u.test(
+        infinitive,
+      ) ||
+        (infinitive === "öffnen" &&
+          /^(?:tür|fenster|brief|paket|tor)$/u.test(word)) ||
+        (/^(?:bezahlen|zahlen)$/u.test(infinitive) &&
+          /^(?:preis|betrag|rechnung|gebühr|miete|kosten|geld)$/u.test(word)));
+    if (infinitiveObject) kind = "acc";
+    // For feminine heads the passive subject and the direct object
+    // share die. Require both the weak -e and a local verb frame so
+    // recipients and genitive modifiers keep der.
+    if (
+      !kind &&
+      article === "der" &&
+      singular?.gender === "f" &&
+      stem &&
+      words[adj] === stem + "e" &&
+      token === capital &&
+      ((/^(?:wird|wurde)$/u.test(prep) &&
+        /^(?:besprochen|dargestellt|präsentiert|gezeigt|beschrieben|untersucht|diskutiert|vorgestellt|bewertet|erklärt)$/u.test(
+          following,
+        )) ||
+        (/\b(?:weil|wenn|dass|obwohl) (?:ich|du|er|sie|wir|ihr) $/u.test(
+          before,
+        ) &&
+          /^(?:(?:wie|als) (?:ein|eine|der|die|das) \p{L}+ )?(?:mach|leist|erledig|übernehm|prüf)(?:e|st|t|en|et)(?: |$)/u.test(
+            words.slice(head + 1, head + 5).join(" "),
+          )))
+    ) {
+      add(i, "die", "article");
+      continue;
+    }
+    if (
+      !kind &&
+      (article === "ein" || article === "kein") &&
+      singular?.gender === "m" &&
+      !/\b(?:als|wie|dass|ob|wenn|weil|oder|aber)\b/u.test(before) &&
+      ((objectFrame.test(before) &&
+        objectAction.test(words.slice(head + 1, head + 5).join(" "))) ||
+        transitiveWithAdjunct.test(before))
+    ) {
+      kind = "acc";
+    }
+    // Lower-case verbs can also be the plural spelling of a noun. Avoid
+    // reading "sie fragen" or a nominalized activity into the learner's text.
+    const ambiguous =
+      /^(?:fragen|antworten|reisen|arbeiten|mieten|berichte|morgen|reise|hilfe|besuche|stelle|leben|recht|wert|mittel|unternehmen|ziele|leiste|lohne|wege|fühle|fälle|schutz|studien|wahl|rechte|kosten|grund|seiten|fällen|werte|zielen|lieben)$/u.test(
+        word,
+      );
+    // A definite plural after für/durch/gegen has an accusative article.
+    // Do not guess on invariant forms (Zimmer) or weak nouns (Studenten).
+    if (
+      !singular &&
+      plural &&
+      kind === "acc" &&
+      /^(?:für|durch|gegen)$/u.test(prep) &&
+      /^(?:den|die|dem|der|das|des)$/u.test(article) &&
+      token === capital
+    ) {
+      add(i, "die", "article");
+      if (stem) add(adj, stem + "en", "adjective");
+      continue;
+    }
+    if (
+      (plural || dativePlural) &&
+      (counted ||
+        pluralArticle.test(article) ||
+        (!singular &&
+          /^(?:die|der|dem|das|diese|dieser|meine|deine|ihre|seine|unsere|eure|keine)$/u.test(
+            article,
+          ))) &&
+      (kind === "dat" ||
+        (prep === "vor" &&
+          counted &&
+          /^(?:Tage|Monate|Jahre)$/u.test(capital))) &&
+      (token === capital || !ambiguous) &&
+      !/^(?:alten?|lange[nmr]?|dauernde[nmr]?)$/u.test(following)
+    ) {
+      if (!counted) {
+        const next = inflect(article, "p", "dat");
+        if (next)
+          add(
+            i,
+            /^[A-Z]/u.test(tokens[i]![0])
+              ? next[0]!.toUpperCase() + next.slice(1)
+              : next,
+            "article",
+          );
+      }
+      if (stem) add(adj, stem + "en", "adjective");
+      const target = dativePlural ?? dativePluralOf(capital);
+      add(head, target, target === capital ? "capital" : "plural");
+      continue;
+    }
+    if (token === word && !ambiguous) add(head, capital, "capital");
+    // Plurals and embedded genitives often have no governing preposition.
+    // Their visible article is enough to check a weak adjective directly.
+    const sharedNomAcc =
+      singular &&
+      singular.gender !== "m" &&
+      /^(?:ein|eine|kein|keine)$/u.test(article);
+    if (
+      stem &&
+      !counted &&
+      // Leben and Zimmer do not reveal whether the intended head was
+      // singular or plural. A mismatched determiner cannot settle it.
+      !(singular && plural) &&
+      (!singular || (!kind && !sharedNomAcc)) &&
+      token === capital
+    ) {
+      const ending = sharedEnding(
+        article,
+        singular?.gender,
+        Boolean(plural || dativePlural || endingOnly),
+      );
+      if (ending) add(adj, stem + ending, "adjective");
+    }
+    if (
+      !singular ||
+      counted ||
+      // Bare ihr can be the recipient of a separate object: ihr Zeit geben.
+      article === "ihr" ||
+      (plural && !/^(?:ein|eine|einen|einem|einer)$/u.test(article))
+    )
+      continue;
+    const gender = singular.gender;
+    // A finite verb alone cannot rule out a recipient, a dative
+    // experiencer ("der Frau ist kalt") or a predicative nominative.
+    // A recipient after a verb is possible. Only a clear accusative
+    // preposition can overrule this dative form in a simple noun group.
+    const clearAcc =
+      kind === "acc" &&
+      (infinitiveObject || /^(?:für|durch|gegen)$/u.test(prep)) &&
+      !/^\p{Lu}/u.test(following);
+    if (
+      kind !== "dat" &&
+      !clearAcc &&
+      /^(?:der|dem|\p{L}+(?:er|em))$/u.test(article)
+    )
+      continue;
+    if (
+      kind === "acc" &&
+      /\b(?:sein|werden|bleiben|heißen)\b/u.test(
+        words.slice(head + 1, head + 8).join(" "),
+      )
+    )
+      continue;
+    // Possessive + adjective is reviewed as one phrase by transfer-patterns.
+    if (
+      stem &&
+      kind !== "dat" &&
+      /^(?:mein|dein|sein|ihr|unser|euer|eur)/u.test(article)
+    )
+      continue;
+    // Sentence-initial phrases can be fronted objects. In the absence of
+    // a governor only use endings shared by nominative and accusative.
+    const nounCase = kind ?? (sharedNomAcc ? "nom" : undefined);
+    if (!nounCase || /^(?:des|eines|keines)$/u.test(article)) continue;
+    const next = inflect(article, gender, nounCase);
+    if (!next) continue;
+    const original = tokens[i]![0];
+    if (original !== article && !/^\p{Lu}\p{Ll}+$/u.test(original)) continue;
+    add(
+      i,
+      original === article ? next : next[0]!.toUpperCase() + next.slice(1),
+      "article",
+    );
+    if (stem) {
+      const ending =
+        nounCase === "dat" || (nounCase === "acc" && gender === "m")
+          ? "en"
+          : /^(?:der|die|das|dies(?:er|e|es)|jed(?:er|e|es))$/u.test(next) ||
+              gender === "f"
+            ? "e"
+            : gender === "m"
+              ? "er"
+              : "es";
+      add(adj, stem + ending, "adjective");
+    }
+  }
+  return result;
+}

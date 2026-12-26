@@ -5,6 +5,8 @@ import {
 import type { SpellingChoice } from "./spelling-context";
 import { usageNote, type UsageNote } from "./writing-guidance";
 import { freeWritingHints } from "./free-writing";
+// The spelling comparison comes from the same offline engine as the rewrite.
+import { predictLocalEdits } from "./local-writing";
 import { compatibleTutorEdits } from "./writing-conflicts";
 import { reviewIntentFeedback, type MeaningIssue } from "./intent-review";
 import { alignAnswers, type AnswerEdit } from "./automaticity/answer-alignment";
@@ -40,6 +42,8 @@ export interface CorrectionFeedbackInput {
   readonly source?: "ai" | "human";
 }
 export interface CorrectionFeedback {
+  // An intermediate draft for comparison only. Never an accepted answer.
+  readonly spellingRevision?: string;
   readonly language: "en" | "de";
   readonly supportLanguage: "fa" | "en" | "de";
   readonly verdict: CorrectionFeedbackInput["verdict"];
@@ -464,6 +468,22 @@ export function buildCorrectionFeedback(
       ? { draftHint: local.draftHint }
       : {}),
     ...(local?.model ? { offlineModel: true } : {}),
+    // Only show a spelling pass when all of its changes also appear
+    // in the ungraded full suggestion, even if capitalization came first.
+    ...(local?.model &&
+    correction &&
+    input.language === "en" &&
+    points.length > 1 &&
+    !meaning.meaningQuestion &&
+    !meaning.meaningIssues?.length
+      ? spellingComparison(
+          input.response,
+          correction,
+          points,
+          supportLanguage,
+          input.intendedMeaningFa,
+        )
+      : {}),
     ...(local && "requestAlternative" in local && local.requestAlternative
       ? { requestAlternative: true }
       : {}),
@@ -479,11 +499,15 @@ export function buildCorrectionFeedback(
           exampleMeaningFa: local.exampleMeaningFa,
         }
       : {}),
+    // Free writing can start from an unrelated lesson. Explain the actual
+    // edit or abstain. A provided assessment or fixed task keeps its own rule.
     rule: authored
       ? sampleRule
-      : text(input.rule, 4000) ||
-        local?.points[0]?.explanation ||
-        labels.noRule,
+      : mayReview
+        ? local?.points[0]?.explanation || labels.noRule
+        : text(input.rule, 4000) ||
+          local?.points[0]?.explanation ||
+          labels.noRule,
     reminders: reminders.length
       ? reminders
       : agree
@@ -562,6 +586,37 @@ function correctionText(target: "de" | "en") {
   return { attrs, inline, block, language };
 }
 
+// Recheck the original words only for mixed drafts. Reusing the complete
+// rewrite here would silently include grammar changes in the spelling view.
+function spellingComparison(
+  response: string,
+  correction: string,
+  points: readonly CorrectionPoint[],
+  support: "en" | "de" | "fa",
+  intent?: string,
+) {
+  const spelling = predictLocalEdits(response, "en", support, intent);
+  if (
+    !spelling?.correction ||
+    !spelling.spellingOnly ||
+    spelling.correction === correction ||
+    spelling.points.length >= points.length ||
+    points.some((p) => p.checkName)
+  )
+    return {};
+  // Matching both sides prevents a second reading of the same word from
+  // appearing as an extra correction in the spelling-only disclosure.
+  const remaining = [...points];
+  for (const s of spelling.points) {
+    const index = remaining.findIndex(
+      (p) => p.original === s.original && p.corrected === s.corrected,
+    );
+    if (index < 0) return {};
+    remaining.splice(index, 1);
+  }
+  return { spellingRevision: spelling.correction };
+}
+
 /** All response/model text is escaped; headings and table order are shared by both apps. */
 export function renderCorrectionFeedback(report: CorrectionFeedback): string {
   const support = report.supportLanguage,
@@ -589,14 +644,33 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
         : german
           ? "Korrektur"
           : "Correction";
-  const rule = german ? "Grammatikregel" : "Grammar rule",
-    remember = german ? "Merke" : "Remember",
-    next = german ? "Nächste Übung" : "Next exercise";
+  // The learner's support setting controls the headings of open practice.
+  // Leave the actual example and the original response in the target language.
+  const ungraded =
+    report.verdict === "not_assessed" &&
+    (report.source === "bounded" || report.source === "unavailable");
+  const headingLanguage = ungraded ? support : report.language;
+  const rule = ungraded
+      ? tr("نکتهٔ دستوری", "Grammar rule", "Grammatikregel")
+      : german
+        ? "Grammatikregel"
+        : "Grammar rule",
+    remember = ungraded
+      ? tr("یادت بماند", "Remember", "Merke")
+      : german
+        ? "Merke"
+        : "Remember",
+    next = ungraded
+      ? tr("تمرین بعدی", "Next exercise", "Nächste Übung")
+      : german
+        ? "Nächste Übung"
+        : "Next exercise";
   const section = (
     name: string,
     heading: string,
     content: string,
-    lang: "en" | "de" | "fa" = report.language,
+    // Section defaults apply to the practice headings, never to the draft.
+    lang: "en" | "de" | "fa" = headingLanguage,
   ) =>
     `<section data-correction-section="${name}"><h3 ${attrs(lang)}>${escape(heading)}</h3>${content}</section>`;
   const sentence = (value: string) =>
@@ -660,6 +734,41 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
   const comparisonNote = usage
     ? section("usage", noteTitle, usage, support)
     : "";
+  // A grammar question can coexist with a warning about the intended meaning.
+  // Prepare the shared, escaped comparison before the early return.
+  const intent = report.intendedMeaningFa
+    ? `<p ${attrs("fa")}><strong ${attrs(support)}>${escape(labels.intent)}</strong> ${inline(report.intendedMeaningFa)}</p>`
+    : "";
+  const meaning = report.meaningIssues?.length
+    ? '<aside class="meaning-review" lang="fa" dir="rtl"><strong>بازبینی معنی روی دستگاه</strong>' +
+      report.meaningIssues
+        .map(
+          (issue) =>
+            '<div data-meaning-kind="' +
+            escape(issue.kind) +
+            '">' +
+            block("p", issue.note) +
+            '<p class="meaning-evidence" ' +
+            attrs(report.language) +
+            ">" +
+            escape(issue.evidence) +
+            "</p>" +
+            (issue.alternative
+              ? '<p lang="fa" dir="rtl">گزینه‌ای برای مقایسه</p><p class="meaning-option" ' +
+                attrs(report.language) +
+                ">" +
+                escape(issue.alternative) +
+                "</p>"
+              : "") +
+            "</div>",
+        )
+        .join("") +
+      "</aside>"
+    : report.meaningQuestion
+      ? '<aside class="meaning-review" data-meaning-clarification lang="fa" dir="rtl"><strong>یک سؤال برای روشن شدن معنی</strong>' +
+        block("p", report.meaningQuestion) +
+        "</aside>"
+      : "";
   if (report.draftHint) {
     const original =
       '<p class="correction-original"><strong>' +
@@ -690,7 +799,8 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
       section(
         "correction",
         tr("یک قدم کوتاه", "One small step", "Ein kleiner Schritt"),
-        original + help,
+        // Keep the unresolved tense and the independent warning visible together.
+        original + (meaning ? intent + meaning : "") + help,
         support,
       ) +
       "</div>"
@@ -772,6 +882,26 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
       ) +
       "</aside>"
     : "";
+  // Native disclosure keeps the main revision prominent and leaves
+  // the partial example out of the editor and all assessment actions.
+  const spellingOnly =
+    report.verdict === "not_assessed" &&
+    report.source === "bounded" &&
+    report.spellingRevision &&
+    report.correction &&
+    !question
+      ? '<details class="correction-spelling-only"><summary>' +
+        escape(
+          tr(
+            "فقط تغییرات املایی",
+            "Spelling changes only",
+            "Nur Rechtschreibänderungen",
+          ),
+        ) +
+        "</summary>" +
+        block("p", report.spellingRevision, "correction-spelling-draft") +
+        "</details>"
+      : "";
   const correction =
     (report.response
       ? `<p class="correction-original"><strong>${escape(labels.response)}</strong>${sentence(report.response)}</p>`
@@ -780,6 +910,7 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
       ? options
       : report.correction
         ? `<p class="correction-sentence" ${attrs(language(report.correction))}>${sentence(report.correction)}</p>` +
+          spellingOnly +
           (report.meaningFa
             ? block("p", report.meaningFa, "correction-translation")
             : "")
@@ -863,39 +994,6 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
         })
         .join("")}</tbody></table></div>`
     : block("p", labels.noErrors);
-  const intent = report.intendedMeaningFa
-    ? `<p ${attrs("fa")}><strong ${attrs(support)}>${escape(labels.intent)}</strong> ${inline(report.intendedMeaningFa)}</p>`
-    : "";
-  const meaning = report.meaningIssues?.length
-    ? '<aside class="meaning-review" lang="fa" dir="rtl"><strong>بازبینی معنی روی دستگاه</strong>' +
-      report.meaningIssues
-        .map(
-          (issue) =>
-            '<div data-meaning-kind="' +
-            escape(issue.kind) +
-            '">' +
-            block("p", issue.note) +
-            '<p class="meaning-evidence" ' +
-            attrs(report.language) +
-            ">" +
-            escape(issue.evidence) +
-            "</p>" +
-            (issue.alternative
-              ? '<p lang="fa" dir="rtl">گزینه‌ای برای مقایسه</p><p class="meaning-option" ' +
-                attrs(report.language) +
-                ">" +
-                escape(issue.alternative) +
-                "</p>"
-              : "") +
-            "</div>",
-        )
-        .join("") +
-      "</aside>"
-    : report.meaningQuestion
-      ? '<aside class="meaning-review" data-meaning-clarification lang="fa" dir="rtl"><strong>یک سؤال برای روشن شدن معنی</strong>' +
-        block("p", report.meaningQuestion) +
-        "</aside>"
-      : "";
   if (question)
     return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${section("correction", fullReadings ? tr("مقایسهٔ جمله‌ها", "Compare sentences", "Sätze vergleichen") : tr("املای واژه", "Word spelling", "Schreibweise"), correction + meaning, support)}${report.points.length ? section("errors", tr("پیشنهاد املایی دیگر", "Other spelling suggestions", "Weitere Schreibvorschläge"), table, support) : ""}</div>`;
   // Keep the source words in their own direction, even within Persian help.

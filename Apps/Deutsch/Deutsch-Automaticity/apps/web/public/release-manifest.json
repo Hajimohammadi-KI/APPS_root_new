@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-26T20:00:31.550Z",
+  "publishedAt": "2026-12-26T21:52:59.840Z",
   "version": "20.9.67",
-  "webRelease": "2026.12.26.10",
+  "webRelease": "2026.12.26.11",
   "changes": [
+    "Beim freien Schreiben helfen weitere Erklärungen zu Satzbau, Fällen und Verbformen. Beispiele und kurze Übungen ergänzen den Vergleich mit deiner persischen Aussage. Die Hinweise sind unbenotet.",
     "Beim direkten Öffnen des Geräteberichts bleibt die Überschrift auf dem Computer unter der Symbolleiste sichtbar.",
     "In der Installationshilfe und im Gerätebericht bleibt neben dem Auswahlpfeil jetzt Platz für persische Gerätenamen.",
     "Mit „Offline“ kannst du die Lektionsdateien in der App prüfen. Starte direkt aus der Android-Hilfe. Bei kurzen Aufgaben ist die Schaltfläche zum Prüfen auf dem Handy leichter erreichbar.",

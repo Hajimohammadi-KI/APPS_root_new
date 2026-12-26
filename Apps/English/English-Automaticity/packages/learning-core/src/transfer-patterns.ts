@@ -4,6 +4,10 @@ import { germanInterestRole } from "./preposition-roles";
 import type { Rule } from "./revision-patterns";
 import { academicObject, invertedModal } from "./local-writing-clauses";
 const duration = String.raw`(?:[1-9]\d?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)`;
+const countBeforeModifier = new RegExp(
+  String.raw`\b(?:${duration}|\d+|an?|zero|thirteen|fourteen|sixteen|seventeen|eighteen|nineteen|hundred|thousand|few|many|several|both|each|every|these|those)(?: (?:very|really|extremely|especially|other|important|new|more|useful|additional|helpful|different|further|detailed)){0,3} $`,
+  "iu",
+);
 const jobs =
   "accountant|architect|artist|actor|engineer|electrician|assistant|author|editor|interpreter|doctor|driver|designer|dentist|teacher|nurse|student|journalist|lawyer|mechanic|musician|programmer|researcher|scientist|translator|waiter|waitress";
 const subjects =
@@ -464,7 +468,12 @@ export const englishTransfer: Rule[] = [
     /\b(?:more|much|some|any|additional|further|enough|useful|detailed) (informations)(?= |$)/du,
     "information",
     "For facts and details use information as a mass noun.",
-    () => "information",
+    // A word like "useful" can follow a number. Only a separate rule
+    // that supplies a unit can fix that phrase without losing the count.
+    (noun, match) =>
+      countBeforeModifier.test(match.input.slice(0, match.index))
+        ? noun
+        : "information",
   ],
   [
     /\b(?:insist|insisted|insists|insisting) (in)(?= [a-z]{2,}ing (?:our|the|a|an|this|that|my|her|his|their|your|it|all) )/du,

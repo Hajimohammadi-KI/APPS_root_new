@@ -493,6 +493,75 @@ const dayWords: Readonly<Record<string, Record<Language, string>>> = {
   فردا: { en: "tomorrow", de: "morgen" },
   پسفردا: { en: "the day after tomorrow", de: "übermorgen" },
 };
+// Compare a single, explicit requirement in the same aligned clause. The
+// text remains the learner's. These labels describe meaning, never a mark.
+const optionalPlan =
+  /(?:^|[ ،])(?:لازم نیست|ضرورتی ندارد|نیازی نیست|مجبور نیست|ضروری نیست|الزامی نیست|الزامی (?:به [^،.!؟]{1,60} )?ندار)/u;
+const forbiddenPlan = /(?:^|[ ،])(?:نباید|ممنوع است|مجاز نیست|اجازه ندار)/u;
+
+function obligation(fa: string, s: string, lang: Language, add: Alert) {
+  const optional = optionalPlan.test(fa),
+    forbid = forbiddenPlan.test(fa);
+  // Two competing actions, reported negation, and double negatives cannot
+  // safely be resolved by a single expression on each side.
+  if (
+    optional === forbid ||
+    /(?:لازم نیست|نباید|ضرورتی ندارد|نیازی نیست) (?:نکن|نرو|نیا|نفرست|نمی |نه |خودداری)|(?:نگفت|نپذیرفت|انکار کرد|درست نیست)\S* (?:که )?/u.test(
+      fa,
+    )
+  )
+    return;
+  const en = lang === "en";
+  if (
+    en
+      ? /\b(?:not only|not just|not necessarily|not forbidden|not prohibited|not barred|must(?: not|n['’]t) have|must(?: not|n['’]t) be (?:true|there|home)|need(?: not|n['’]t) have|refrain from|avoid|never said|not to|not obliged not|but|instead of|rather than)\b/iu.test(
+          s,
+        )
+      : /\b(?:nicht (?:nur|bloß|unbedingt|notwendigerweise|verboten|untersagt)|aber|sondern|anstatt|abzulehnen|unterlassen|verzichten|vermeiden|nie gesagt)\b/iu.test(
+          s,
+        )
+  )
+    return;
+
+  // Require the infinitive or the complete predicate, not a free-standing
+  // word such as "required" in a noun phrase or brauchen plus a noun.
+  const noNeed = en
+    ? /\b(?:(?:do|does)(?: not|n['’]t) (?:have|need) to|need(?: not|n['’]t)|(?:am|is|are|was|were)(?: not|n['’]t) (?:obliged|required|obligated) to|(?:I['’]m|(?:we|you|they)['’]re|(?:he|she|it)['’]s) not (?:required|obliged|obligated) to|(?:under |there is )no obligation to|(?:is|was)(?: not|n['’]t) necessary to)\b/iu.exec(
+        s,
+      )
+    : /\b(?:(?:muss|musst|müssen|müsst) (?:\p{L}+ ){0,8}(?:nicht(?! nur\b)|nichts(?= [a-zäöüß]+(?:en|ern|eln)$)|kein(?:e|em|er|en|es)?)|(?:bin|bist|ist|sind|seid) (?:dazu )?nicht (?:dazu )?verpflichtet|(?:ist|war) nicht (?:nötig|notwendig|erforderlich)|(?:besteht|bestand) keine (?:Pflicht|Verpflichtung)|(?:brauche|brauchst|braucht|brauchen) (?:\p{L}+ ){0,8}nicht(?= (?:\p{L}+ ){0,4}(?:zu [a-zäöüß]+|[a-zäöüß]+zu[a-zäöüß]+)(?:$|[ ,])))\b/iu.exec(
+        s,
+      );
+  const mustNot = en
+    ? /\b(?:must(?: not|n['’]t)|(?:am|is|are|was|were)(?: not|n['’]t) (?:allowed|permitted) to|(?:I['’]m|(?:we|you|they)['’]re|(?:he|she|it)['’]s) not (?:allowed|permitted) to|(?:am|is|are|was|were) (?:forbidden(?: to| from)?|prohibited(?: from)?|barred from))\b/iu.exec(
+        s,
+      )
+    : /\b(?:(?:darf|darfst|dürfen|dürft) (?:\p{L}+ ){0,8}(?:nicht(?! nur\b)|nichts(?= [a-zäöüß]+(?:en|ern|eln)$)|kein(?:e|em|er|en|es)?)|(?:ist|war|sind|waren) (?:(?:mir|dir|ihm|ihr|uns|euch|ihnen) )?(?:(?:verboten|untersagt)|nicht (?:gestattet|erlaubt|zulässig)))\b/iu.exec(
+        s,
+      );
+
+  // A short comparison illustrates the difference without offering a
+  // mechanical swap that could lose the passive voice, subject or tense.
+  // One comparison per line keeps the negative and modal in the same
+  // LTR run, even on a narrow phone with Persian explanations.
+  if (optional && mustNot && !noNeed)
+    add(
+      "obligation",
+      en
+        ? "منظورت نبودنِ اجبار است. در جملهٔ انگلیسی این کار را منع کرده‌ای.\nneed not یعنی «لازم نیست».\nmust not یعنی «نباید»."
+        : "منظورت نبودنِ اجبار است. در جملهٔ آلمانی این کار را منع کرده‌ای.\nnicht müssen یعنی «لازم نیست».\nnicht dürfen یعنی «اجازه نداری».",
+      mustNot[0],
+    );
+  if (forbid && noNeed && !mustNot)
+    add(
+      "obligation",
+      en
+        ? "منظورت ممنوعیت است. در جملهٔ انگلیسی فقط اجبار را برداشته‌ای.\nmust not یعنی «نباید».\nneed not یعنی «لازم نیست»."
+        : "منظورت ممنوعیت است. در جملهٔ آلمانی فقط اجبار را برداشته‌ای.\nnicht dürfen یعنی «اجازه نداری».\nnicht müssen یعنی «لازم نیست».",
+      noNeed[0],
+    );
+}
+
 function modality(fa: string, s: string, lang: Language, add: Alert) {
   // Match a whole day phrase, not the "tomorrow" inside "day after tomorrow".
   const days = fa.match(
@@ -529,37 +598,8 @@ function modality(fa: string, s: string, lang: Language, add: Alert) {
   }
   const en = lang === "en";
   compareCertainty(fa, s, lang, add);
-  const optional =
-      /لازم نیست|ضرورتی ندارد|نیازی نیست|مجبور نیست|ضروری نیست/.test(fa),
-    forbid = /نباید|ممنوع است|اجازه ندار/.test(fa);
-  const noNeed =
-    /\b(?:(?:do|does)(?: not|n['’]t) (?:have|need) to|need(?: not|n['’]t)|(?:muss|musst|müssen|müsst) (?:\p{L}+ ){0,8}(?:nicht(?! nur\b)|nichts(?= [a-zäöüß]+(?:en|ern|eln)$)|kein(?:e|em|er|en|es)?))\b/iu.exec(
-      s,
-    );
-  const mustNot =
-    /\b(?:must(?: not|n['’]t)|(?:am|is|are|was|were)(?: not|n['’]t) (?:allowed|permitted) to|(?:I['’]m|(?:we|you|they)['’]re|(?:he|she|it)['’]s) not (?:allowed|permitted) to|(?:darf|darfst|dürfen|dürft) (?:\p{L}+ ){0,8}(?:nicht(?! nur\b)|nichts(?= [a-zäöüß]+(?:en|ern|eln)$)|kein(?:e|em|er|en|es)?))\b/iu.exec(
-      s,
-    );
-  if (optional && mustNot && !noNeed)
-    add(
-      "obligation",
-      "در فارسی انجام کار اجباری نیست. این عبارت آن را ممنوع می‌کند.",
-      mustNot[0],
-      en
-        ? /^(?:she|he|it) /iu.test(s)
-          ? "does not have to"
-          : /^(?:we|you|they|i) /iu.test(s)
-            ? "do not have to"
-            : undefined
-        : "nicht müssen",
-    );
-  if (forbid && noNeed && !mustNot)
-    add(
-      "obligation",
-      "در فارسی کار ممنوع است. این عبارت فقط اجبار را برمی‌دارد.",
-      noNeed[0],
-      en ? "must not" : "nicht dürfen",
-    );
+  // Keep the scope of an optional or forbidden action separate from quantity.
+  obligation(fa, s, lang, add);
   const some = /فقط (?:برخی|بعضی|تعدادی)|نه همه|همگی نه/.test(fa);
   const none = /هیچ (?:کس|کدام|یک)|هیچکس|هیچکدام/.test(fa);
   const all =
@@ -1137,7 +1177,14 @@ export function reviewIntentFeedback(
     answers = sentences(response.normalize("NFC"));
   if (!plans.length || plans.length !== answers.length || plans.length > 6)
     return {};
+  // If both strengths occur in separate sentences, their order may
+  // have changed. Keep other checks without guessing an action alignment.
+  const mixedObligations =
+    plans.length > 1 &&
+    plans.some((p) => optionalPlan.test(p)) &&
+    plans.some((p) => forbiddenPlan.test(p));
   const add: Alert = (kind, note, evidence, alternative) => {
+    if (kind === "obligation" && mixedObligations) return;
     if (
       issues.length >= 2 ||
       issues.some((i) => i.kind === kind && i.evidence === evidence)

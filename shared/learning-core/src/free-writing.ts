@@ -9,12 +9,20 @@ import {
 import { adjacentSwap } from "./spelling-swaps";
 import { isTeachingPair } from "./spelling-context";
 import { draftPrompt, phrasePractice } from "./german-phrases";
+// The practice prompt follows the rule that survived the draft review.
+import { advancedPractice } from "./advanced-writing";
+// Some passive and agreement conflicts need an explicit learner choice.
+import { germanReadingQuestion } from "./advanced-german";
 import { normalizePlan } from "./intent-frames";
-import { writingIssues } from "./writing-rules";
+import { writingIssues, type WritingIssue } from "./writing-rules";
 import { predictLocalEdits } from "./local-writing";
 import { revisionIssues } from "./revision-patterns";
 import type { CorrectionPoint } from "./correction-feedback";
 import { everydayExamples, everydayPersian } from "./everyday-patterns";
+import { englishMechanics } from "./english-mechanics";
+// Register questions give a choice without scoring a spoken variant.
+import { englishRegisterQuestion } from "./advanced-english";
+import { conditionalTimeHint } from "./complex-clauses";
 
 const persian: Readonly<Record<string, string>> = {
   ...everydayPersian,
@@ -76,6 +84,11 @@ const persian: Readonly<Record<string, string>> = {
 
 const examples: Readonly<Record<string, string>> = {
   ...everydayExamples,
+  // A parallel example makes the parenthetical boundary visible without
+  // repeating the explanation or borrowing a rule from the current lesson.
+  parentheticalSubject: "The letter, written in May, arrived in June.",
+  pluralAfterRelative:
+    "Die Fotos, die wir gemacht haben, zeigen den ganzen Raum.",
   EN_AGREE: "I agree with my friend.",
   EN_BASE_AGREEMENT: "They play football every week.",
   EN_BE_AGREEMENT: "I am here. She is here. They are here.",
@@ -274,9 +287,113 @@ function draftHints(
     return null;
   if (isTeachingPair(response))
     return language === "de" ? contrastSpelling(response, support) : null;
+  const preparation =
+    language === "en" ? englishMechanics(response, support) : undefined;
+  if (preparation) {
+    const review = reviewDraft(
+      preparation.text,
+      language,
+      support,
+      intendedMeaningFa,
+      domain,
+    );
+    // Keep an ambiguous reading as a hint. A mechanical change must
+    // never turn an unresolved choice into a complete rewrite.
+    if (review && !review.correction)
+      return reviewDraft(
+        response,
+        language,
+        support,
+        intendedMeaningFa,
+        domain,
+      );
+    const correction = review?.correction ?? preparation.text;
+    const points = [...preparation.points];
+    // Restoring an apostrophe preserves the word index. Merge only if
+    // the same occurrence was changed again (e.g. "I dont ... he dont").
+    const words = correction.match(/[A-Za-z]+(?:['’][A-Za-z]+)*/gu) ?? [];
+    for (const point of review?.points ?? []) {
+      const index =
+        words.length === preparation.wordCount
+          ? preparation.positions.findIndex(
+              (pos, i) =>
+                points[i]?.corrected === point.original &&
+                words[pos] === point.corrected,
+            )
+          : -1;
+      if (index >= 0) {
+        const first = points[index]!;
+        points[index] = {
+          ...point,
+          original: first.original,
+          explanation: first.explanation + " " + point.explanation,
+        };
+      } else points.push(point);
+    }
+    if (points.length <= 8 && correction !== response)
+      return {
+        ...review,
+        correction,
+        points,
+        model: review?.model ?? false,
+        example: review?.example,
+      };
+  }
+  return reviewDraft(response, language, support, intendedMeaningFa, domain);
+}
+function reviewDraft(
+  response: string,
+  language: "en" | "de",
+  support: "fa" | "en" | "de",
+  intendedMeaningFa: string,
+  domain?: GraphContext,
+) {
+  // Ask about the intended time instead of committing to a single tense.
+  // This remains confined to ungraded writing after the quote and URL guard.
+  // Keep the immediate question ahead of optional spelling and verb edits.
+  const reading =
+    language === "en"
+      ? // A time ambiguity takes precedence over a note about formal style.
+        (conditionalTimeHint(response, support) ??
+        englishRegisterQuestion(response, support))
+      : germanReadingQuestion(response, support);
+  if (reading)
+    return {
+      correction: null,
+      points: [],
+      example: undefined,
+      model: false,
+      draftHint: reading,
+    };
   // Resolve the complete local dependency chain before a narrower pattern
   // can rearrange a verb in isolation or propose a different participant.
   const graph = graphAdvice(response, language, support, domain);
+  // A modal question can have a complete parse while a nearby imperative
+  // has none. Require a verified object edit for *every* request before
+  // combining them. Never attach a single clause's recall model to the pair.
+  if (graph === null && language === "en") {
+    const parts = response.split(/(?<=[.!?])\s+/u);
+    if (
+      parts.length >= 2 &&
+      parts.length <= 4 &&
+      parts.every((part) => {
+        const edits = revisionIssues(part, "en", support);
+        if (
+          edits.length !== 1 ||
+          !["imperativeObject", "objectRequest"].includes(edits[0]!.ruleId)
+        )
+          return false;
+        const local = ruleHints(part, "en", support);
+        const parsed = graphAdvice(part, "en", support, domain);
+        return (
+          !!local &&
+          parsed !== null &&
+          (!parsed || parsed.correction === local.correction)
+        );
+      })
+    )
+      return ruleHints(response, "en", support);
+  }
   if (graph !== undefined) return graph;
   // Direct questions and indirect requests can express the same intent.
   // Check their structure before any generic rule rearranges the words.
@@ -366,38 +483,160 @@ function draftHints(
   };
 }
 
+// The first noun can be what is shown, given or sent. A later dative
+// plural ("den Hund meinen Freunden") means that changing den to dem
+// would invent a second recipient. Both detectors can suggest this edit.
+function possibleLaterRecipient(text: string, issue: WritingIssue) {
+  if (
+    (issue.ruleId !== "DE_RECIPIENT_DATIVE" &&
+      issue.ruleId !== "dativeRecipient") ||
+    issue.original !== "den"
+  )
+    return false;
+  // A second clause can follow a complete recipient phrase. Keep the
+  // accusative object even when the learner joins the clauses.
+  const second =
+    /^\s+([\p{L}-]+)\s+(?:(?:heute|morgen|jetzt|noch)\s+)?(?:den|meinen|seinen|ihren)\s+(?:\p{Ll}+\s+)?(\p{Lu}[\p{L}-]*[ns])(?=\s*[.!?,;:]|\s*$)/u.exec(
+      text.slice(issue.end),
+    );
+  if (!second) return false;
+  // A neuter singular first noun cannot take accusative den. A known
+  // inanimate masculine object can end in -n without being plural.
+  return !(
+    /^(?:Kind|Baby|Kleinkind|Schulkind|Enkelkind)$/u.test(second[1]!) &&
+    /^(?:Kuchen|Wagen|Ballon|Schlitten|Plan|Gutschein|Stiftkasten|Bus|Pass|Ausweis|Reisepass|Kompass|Rasen|Besen|Regenbogen|Bogen|Briefkasten|Garten|Laden|Hafen|Schein)$/u.test(
+      second[2]!,
+    )
+  );
+}
+
+// A dependent clause moves its first verb behind the remaining words.
+// Apply compatible word-level fixes at their original offsets *before*
+// the move. Never search and replace by word value (it may recur).
+function combineVerbMoves(issues: WritingIssue[]) {
+  if (issues.length < 2 || issues.length > 6) return issues;
+  const result: WritingIssue[] = [];
+  for (let i = 0; i < issues.length; i++) {
+    const move = issues[i]!;
+    const words = move.original.split(" ");
+    const rotate = () => [...words.slice(1), words[0]].join(" ");
+    if (move.ruleId !== "dependentFinite" || rotate() !== move.replacement) {
+      result.push(move);
+      continue;
+    }
+    let message = move.message;
+    let previousEnd = move.start;
+    while (i + 1 < issues.length) {
+      const fix = issues[i + 1]!;
+      if (fix.start >= move.end) break;
+      if (
+        fix.start < previousEnd ||
+        fix.end > move.end ||
+        !/^(?:draftNoun\.article|finiteAgreement|participlePerfect|modalInfinitive|movementPerfect)$/u.test(
+          fix.ruleId,
+        ) ||
+        !/^\p{L}+$/u.test(fix.replacement)
+      )
+        return issues;
+      const offset = fix.start - move.start;
+      const prefix = move.original.slice(0, offset);
+      const index = prefix.split(" ").length - 1;
+      if (
+        (offset && !prefix.endsWith(" ")) ||
+        words[index] !== fix.original ||
+        fix.end - fix.start !== fix.original.length
+      )
+        return issues;
+      words[index] = fix.replacement;
+      previousEnd = fix.end;
+      message += " " + fix.message;
+      i++;
+    }
+    result.push({ ...move, replacement: rotate(), message });
+  }
+  return result;
+}
+
 function ruleHints(
   response: string,
   language: "en" | "de",
   support: "fa" | "en" | "de",
 ) {
-  const issues = [
-    ...writingIssues(response, language),
-    ...revisionIssues(response, language, support),
-  ].sort((a, b) => a.start - b.start || b.end - a.end);
-  if (!issues.length || issues.length > 6) return null;
+  // Prefer the clause reading of "das mann" over noun capitalization
+  // only at the same token. Keep the existing graded checks unchanged.
+  const revisions = revisionIssues(response, language, support);
+  // A complete location fixes the dative article and adjective together.
+  // Ignore only a competing adjective edit inside the same verified span.
+  const locations = revisions.filter((issue) => issue.ruleId === "dePlace");
+  // A governed phrase can contain several smaller noun edits. Prefer its
+  // contextual explanation only when the token at this exact position
+  // would be replaced in exactly the same way. Conflicts still abstain.
+  const cases = revisions.filter(
+    (issue) => issue.ruleId === "deMitPlural" || issue.ruleId === "deFuer",
+  );
+  const coveredWord = (issue: WritingIssue) =>
+    /^(?:draftNoun\.(?:article|adjective|plural))$/u.test(issue.ruleId) &&
+    cases.some((phrase) => {
+      if (issue.start < phrase.start || issue.end > phrase.end) return false;
+      const tokens = [...phrase.original.matchAll(/\S+/gu)];
+      const index = tokens.findIndex(
+        (word) =>
+          word.index === issue.start - phrase.start &&
+          word[0] === issue.original,
+      );
+      return (
+        index >= 0 && phrase.replacement.split(" ")[index] === issue.replacement
+      );
+    });
+  const genericSubjects = new Set(
+    revisions
+      .filter((issue) => issue.ruleId === "genericSubject")
+      .map((issue) => issue.start),
+  );
+  const issues = combineVerbMoves(
+    [...writingIssues(response, language), ...revisions]
+      // Preserve competing analyses wherever the phrase cannot confirm them.
+      .filter((issue) => !coveredWord(issue))
+      .filter(
+        (issue) =>
+          issue.ruleId !== "draftNoun.adjective" ||
+          !locations.some(
+            (place) => issue.start >= place.start && issue.end <= place.end,
+          ),
+      )
+      .filter(
+        (issue) =>
+          !genericSubjects.has(issue.start) ||
+          issue.original !== "mann" ||
+          issue.replacement !== "Mann",
+      )
+      .filter((issue) => !possibleLaterRecipient(response, issue))
+      .sort((a, b) => a.start - b.start || b.end - a.end),
+  );
+  if (!issues.length) return null;
   let cursor = 0;
   let correction = "";
   const points: CorrectionPoint[] = [];
   let previous: (typeof issues)[number] | undefined;
   for (const issue of issues) {
     const { start, end, replacement, original, ruleId, message } = issue;
-    // Two detectors may annotate a whole subordinate clause and its shorter
-    // verb group. Coalesce only if they produce byte-identical edits.
-    if (
-      previous &&
-      start < cursor &&
-      start >= previous.start &&
-      end <= cursor &&
-      previous.replacement ===
+    // A phrase and its verb may describe the same change. A comma can
+    // also be anchored to either of two touching spans. Compare the
+    // complete result on their union before counting a second edit.
+    if (previous && start <= cursor) {
+      const limit = Math.max(cursor, end);
+      if (
+        previous.replacement + response.slice(cursor, limit) ===
         response.slice(previous.start, start) +
           replacement +
-          response.slice(end, cursor)
-    )
-      continue;
+          response.slice(end, limit)
+      )
+        continue;
+    }
     previous = issue;
     if (
       start < cursor ||
+      points.length >= 6 ||
       end <= start ||
       response.slice(start, end) !== original ||
       !replacement ||
@@ -409,6 +648,9 @@ function ruleHints(
     // Narrative present and conversational V2 after "weil"/"obwohl" can
     // be intentional. Present the written alternative as register guidance.
     const style =
+      // Colloquial weil with verb-second is a register issue in a draft.
+      ruleId === "deReason" ||
+      ruleId === "essay.transition" ||
       ruleId === "finishedReport" ||
       (ruleId === "writtenCopula" &&
         /(?:^|, )(?:weil|obwohl) [^,;.!?\n]{1,65}$/iu.test(
@@ -442,6 +684,8 @@ function ruleHints(
     points,
     example: examples[issues[0]!.ruleId],
     ...phrasePractice(issues, support),
+    // Supply a new example and a related task without rewriting the draft.
+    ...advancedPractice(issues, support),
     model: false,
   };
 }

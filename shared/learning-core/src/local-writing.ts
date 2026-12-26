@@ -1,4 +1,13 @@
+// A noun after have can look like an irregular past-tense verb.
+import { possibleSpokeNoun } from "./advanced-english";
+// Preserve the explicitly plural article before inferring singular gender.
+import { markedPlural } from "./advanced-german";
 import { germanInterestRole, supportedComplement } from "./preposition-roles";
+import {
+  academicSpelling,
+  spellingFrame,
+  stressedForm,
+} from "./english-spelling";
 import {
   hasContrast,
   contrastInContext,
@@ -148,6 +157,8 @@ function grammatical(
       !/^(?:what|that|which|who|whom|we've)$/.test(prev) &&
       // Present-tense homographs (a saw, a fall, etc.) need independent evidence.
       !/^(?:saw|fell|wore|broke)$/.test(word) &&
+      // Protect the noun in a compound before a model can rewrite it.
+      !possibleSpokeNoun(word, next) &&
       (score(p) > 0.65 ||
         lex.association(lex.id("have"), lex.id(p)) >= 5 ||
         (left === "have" &&
@@ -180,10 +191,17 @@ function grammatical(
     // A preposition can instead be part of an idiom, an infinitive, a
     // relative clause or a longer noun modifier. Do not infer gender there.
     if (
+      // In "ohne dem Kind zu helfen", helfen governs the dative.
+      // Do not turn the recipient into an accusative object of ohne.
+      (left === "ohne" &&
+        /^\s+\p{Lu}[\p{L}-]+(?:\s+[\p{L}-]+){0,5}\s+zu\s+\p{Ll}+(?:en|ern|eln)\b/u.test(
+          following,
+        )) ||
       prev === "," ||
       prev === "was" ||
       (left === "zu" && prev === "und") ||
-      (left === "aus" && before[0] === "von") ||
+      (left === "aus" &&
+        /\b(?:von|vom) (?:[\p{L}-]+ ){1,4}aus\s+$/iu.test(lead)) ||
       after === "-" ||
       /end(?:e|en|er|es|em)$/u.test(after)
     )
@@ -196,6 +214,8 @@ function grammatical(
         ? "f"
         : observed;
     const dat = /^(?:aus|bei|mit|nach|seit|von|zu)$/u.test(left);
+    // Let the clause reviewer choose den, or abstain on a nested modifier.
+    if (dat && markedPlural(word, right)) return null;
     if (
       !(dat ? /^(?:die|das|ein|eine|einen)$/ : /^(?:dem|einem|einer)$/).test(
         word,
@@ -255,6 +275,21 @@ function spell(
   const w = token.toLowerCase(),
     capital = w !== token;
 
+  // Transliteration is common on keyboards without umlauts. Mapping
+  // koennen to kennen would change ability into acquaintance.
+  if (
+    lang === "de" &&
+    /^(?:koenn(?:en|t|te|ten|test|tet)|duerf(?:en|t|te|ten|test|tet)|muess(?:en|t|te|ten|test|tet)|moechte(?:n|st|t)?)$/u.test(
+      w,
+    )
+  )
+    return null;
+
+  // An inverted modal followed by du is stronger evidence than the
+  // adjacent-letter swap that would yield the unrelated noun Knast.
+  if (lang === "de" && w === "kanst" && right === "du")
+    return { replacement: capital ? "Kannst" : "kannst", kind: "spelling" };
+
   if (
     (w.length < 3 && !(lang === "en" && token === "gp")) ||
     w.length > 26 ||
@@ -288,6 +323,11 @@ function spell(
       ? { replacement: sense, kind: "spelling" }
       : sense;
   if (w.length < 3 || keepSpelling(lex, lang, w)) return null;
+  if (lang === "en" && !capital) {
+    const specific =
+      spellingFrame(w, left, right, context) ?? stressedForm(lex, w);
+    if (specific) return { replacement: specific, kind: "spelling" };
+  }
   if (lang === "de" && !capital) {
     const adjective = droppedAdjectiveVowel(w);
     if (adjective) return { replacement: adjective, kind: "spelling" };
@@ -370,6 +410,7 @@ function spell(
   const choices = new Map<string, number>();
   const rivals = new Map<string, number>();
   const nounRepairs = new Set<string>();
+  const academic = new Set<string>();
 
   // Two adjacent letter swaps can move a single letter two positions.
   // Restrict this wider search to a named language in a language-learning phrase.
@@ -456,6 +497,13 @@ function spell(
     const frequency = lex.frequency(id);
     const a = lex.association(lex.id(left), id),
       b = lex.association(id, lex.id(right));
+    if (
+      lang === "en" &&
+      !capital &&
+      frequency >= 6 &&
+      academicSpelling(w, y, t, position)
+    )
+      academic.add(correct);
     const repeated =
       t === "double" ||
       (t === "insert" &&
@@ -783,6 +831,16 @@ function spell(
     }
   }
   const [first, second] = [...choices].sort((a, b) => b[1] - a[1]);
+  // A swap with a rare or unrelated initial can outrank a missing
+  // nasal consonant. Require agreement among all frequent neighbours.
+  if (
+    academic.size === 1 &&
+    [...rivals.keys()].every(
+      (word) => academic.has(word) || word[0] !== w[0],
+    ) &&
+    (!first || first[0][0] !== w[0] || academic.has(first[0]))
+  )
+    return { replacement: [...academic][0]!, kind: "spelling" };
   if (
     !first &&
     nounRepairs.size === 1 &&
@@ -1095,6 +1153,22 @@ export function predictLocalEdits(
         choice: change,
       });
       continue;
+    }
+    // Block only deletion of the e in a valid keyboard spelling of an
+    // umlaut. A real swap such as Huete → Heute still needs correction.
+    if (lang === "de" && change.kind === "spelling" && /[aou]e/iu.test(stem)) {
+      const lowerStem = stem.toLowerCase();
+      const restored = lowerStem
+        .replace(/ae/gu, "ä")
+        .replace(/oe/gu, "ö")
+        .replace(/ue/gu, "ü");
+      if (
+        change.replacement.toLowerCase() ===
+          lowerStem.replace(/([aou])e/gu, "$1") &&
+        (lex.protectedWord(restored) ||
+          lex.words[lex.id(restored)] === restored)
+      )
+        continue;
     }
     if (
       (i === previous + 1 &&

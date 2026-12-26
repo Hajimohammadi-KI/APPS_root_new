@@ -11,10 +11,35 @@ assert.equal(bases.length, 2);
 const data = JSON.parse(
   readFileSync("docs/language-apps-roadmap.json", "utf8"),
 );
-const published = data.changes
-  .filter((c) => c.state === "published")
-  .flatMap((c) => c.proofs ?? [])
-  .filter((p) => p.verified?.en && p.verified?.de).length;
+// Cross-check the browser against the release that carried each change,
+// even when its original local revision never shipped independently.
+const releases = new Map(data.changes.map((c) => [c.ref, c]));
+const proofs = data.changes.flatMap((c) =>
+  (c.proofs ?? []).map((p) => ({
+    proof: p,
+    build: releases.get(p.verified?.release ?? c.ref),
+  })),
+);
+const published = proofs.filter(
+  ({ proof, build }) =>
+    !proof.scope &&
+    build?.state === "published" &&
+    ["en", "de"].every((lang) => {
+      const date = proof.verified?.[lang];
+      return (
+        date >= build.date &&
+        date <= data.updated &&
+        Number.isFinite(Date.parse(date)) &&
+        new Date(date).toISOString().slice(0, 10) === date
+      );
+    }),
+).length;
+// An out-of-scope proof must be visible as an explanation, never as the
+// raw local test report or a request to enable private services online.
+const outside = proofs.filter(({ proof }) => proof.scope);
+const local = proofs.filter(
+  ({ proof, build }) => proof.scope || build.state === "local",
+);
 for (const [type, profile, label] of [
   [webkit, devices["iPad Pro 11"], "tablet"],
   [chromium, { viewport: { width: 375, height: 812 } }, "mobile"],
@@ -78,6 +103,26 @@ for (const [type, profile, label] of [
         ).toHaveCount(2);
         await expect(p.locator('[data-done="true"]')).toHaveCount(published);
         await expect(p.locator("[data-score],script,iframe")).toHaveCount(0);
+        // Inspect the actual local filter, including its private/desktop rows.
+        if (local.length) {
+          await p.locator("label[for=show-local]").click();
+          await expect(p.locator(".board li:visible")).toHaveCount(
+            local.length,
+          );
+          await expect(p.locator(".board li:visible .open-reason")).toHaveCount(
+            local.length,
+          );
+          await expect(p.locator(".board .owner-request:visible")).toHaveCount(
+            0,
+          );
+          const text = await p.locator(".board").innerText();
+          for (const { proof } of outside) {
+            assert(text.includes(proof.openReason));
+            assert(!text.includes(proof.proof));
+          }
+          await fit();
+          await p.locator("label[for=show-all]").click();
+        }
         await fit();
         if (process.env.COACH_SCREENSHOTS)
           await p.screenshot({

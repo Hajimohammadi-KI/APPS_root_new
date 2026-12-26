@@ -428,6 +428,8 @@ function checklistMarkdown(data) {
   ];
 }
 const checklistStyle = `.qa-jump,.qa-sites a{display:inline-block;background:#e3f3eb;padding:10px 14px;border-radius:12px;margin:0 10px 12px 0;color:#075147}.qa{padding:18px;background:white;border:1px solid #c4d6ce;border-radius:16px;margin:20px auto}.qa summary{cursor:pointer;min-height:46px;color:#174e4c;padding:10px 0;border-top:1px solid #dce5e1}.qa li{list-style:none;margin:8px 0}.qa ul{padding:0 8px}.qa input{accent-color:#05604e;opacity:1}body{background:#f5f6f2}
+/* Keep open explanations visible in the private checklist as well. */
+.qa .open-reason{display:block;color:#a51c2d;font-size:14px;line-height:1.9}
 .cl,.cl-switch{font-family:system-ui,"Segoe UI",sans-serif;line-height:1.55;color:#163742}
 .cl{display:none}
 #list-en:checked ~ #checklist-en,#list-de:checked ~ #checklist-de{display:block}
@@ -492,6 +494,9 @@ function reviewAreas(data) {
   const known = new Set(sources.map((x) => x.id));
   const results = new Map(areas.map((x) => [x.id, []]));
   const anchors = new Set();
+  // A local revision can ship later as part of a named, combined web build.
+  // Never infer its publication from whichever release happens to be latest.
+  const releases = new Map((data.changes ?? []).map((c) => [c.ref, c]));
   for (const { id, review: r } of areas) {
     if (
       // Order is localized as a number before it appears in the link list.
@@ -515,23 +520,52 @@ function reviewAreas(data) {
         !/^\d{4}\.\d{2}\.\d{2}\.\d+$/.test(entry.ref)
       )
         throw Error("Incomplete proof in " + entry.ref);
-      const dates = ["de", "en"].map((lang) => p.verified?.[lang]);
+      // Private reviews and desktop installers cannot be verified by a web
+      // deployment, even if a pair of dates is accidentally copied to them.
+      if (p.scope !== undefined && !["private", "desktop"].includes(p.scope))
+        throw Error("Unknown proof scope in " + entry.ref);
+      const outsideWeb = p.scope !== undefined;
+      const release = releases.get(p.verified?.release ?? entry.ref);
+      if (!release || release.date < entry.date)
+        throw Error("Invalid verification release in " + entry.ref);
+      const local = outsideWeb || release.state === "local";
+      // Both dates must be valid for the build that learners actually tested.
+      const languages = ["de", "en"];
+      const dates = languages.map((lang) => p.verified?.[lang]);
+      const valid = (day) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+        day >= release.date &&
+        day <= data.updated &&
+        Number.isFinite(Date.parse(day)) &&
+        new Date(day).toISOString().slice(0, 10) === day;
+      const missing = languages.filter((_, i) => !valid(dates[i]));
       const done =
-        entry.state === "published" &&
-        dates.every(
-          (day) =>
-            /^\d{4}-\d{2}-\d{2}$/.test(day) &&
-            day >= entry.date &&
-            day <= data.updated &&
-            Number.isFinite(Date.parse(day)) &&
-            new Date(day).toISOString().slice(0, 10) === day,
-        );
+        !outsideWeb && release.state === "published" && !missing.length;
+      const missingApps = missing
+        .map((l) => (l === "en" ? "انگلیسی" : "آلمانی"))
+        .join(" و ");
       results.get(p.area).push({
-        ref: entry.ref,
+        // Keep the original revision in the archive and show the checked
+        // version to learners only once both canonical checks succeeded.
+        ref: done ? release.ref : entry.ref,
         done,
+        local,
+        outsideWeb,
+        reason: done
+          ? ""
+          : outsideWeb
+            ? p.openReason || "این بخش در نسخهٔ وب ارائه نمی‌شود."
+            : local
+              ? p.openReason ||
+                "این تغییر فعلاً محلی است و در هر دو نسخهٔ عمومی بررسی نشده است."
+              : release.state === "published"
+                ? `تأیید نسخهٔ عمومی ${missingApps} هنوز ثبت نشده است.`
+                : "پیاده‌سازی و بررسی این تغییر در هر دو برنامه هنوز کامل نشده است.",
         when: done ? dates.sort()[1] : null,
         fix: p.fix,
-        proof: p.proof,
+        // A combined release can report a fresh, public check without
+        // relabelling older measurements from the original local revision.
+        proof: done ? p.verified.summary?.trim() || p.proof : "",
       });
     }
   }
@@ -542,6 +576,16 @@ function reviewAreas(data) {
   }));
 }
 const faCount = (n) => n.toLocaleString("fa-IR");
+// Older files store gaps as strings. Match the explanation to the exact text
+// so that moving or deleting another row cannot attach the wrong reason.
+const gapReason = (area, gap) =>
+  area.gapReasons?.[gap] ??
+  "نتیجهٔ این بررسی برای هر دو برنامه هنوز ثبت نشده است.";
+// Requests are public-safe copy attached only to a current gap. Never use
+// private evidence as a fallback or show a request on a local-only proof.
+const ownerRequest = (area, gap) => area.ownerRequests?.[gap]?.trim() || "";
+const reasonHtml = (reason, request = "") =>
+  `<span class="open-reason" lang="fa" dir="rtl"><strong>چرا باز است؟</strong> ${escape(reason)}${request ? `<span class="owner-request"><strong>از شما می‌خواهیم</strong> ${escape(request)}</span>` : ""}</span>`;
 const reviewPriority = (n) =>
   n <= 3 ? "اولویت اول" : n <= 7 ? "اولویت دوم" : "پیش از عرضه";
 const reviewLinks = {
@@ -564,10 +608,20 @@ function reviewMarkdown(data) {
       a.issue,
       ...a.results.map(
         (p) =>
-          `- [${p.done ? "x" : " "}] ${p.fix} (${p.ref}) ${p.done ? p.when + " · " + p.proof : "در انتظار تأیید هر دو برنامه"}`,
+          `- [${p.done ? "x" : " "}] ${p.fix} (${p.ref}) ${p.done ? p.when + " · " + p.proof : "چرا باز است؟ " + p.reason}`,
       ),
       ...(a.target ? ["هدف ۱۰ از ۱۰ · " + a.criteria] : []),
-      ...a.gaps.map((g) => "- [ ] " + g),
+      // Keep the text export usable without a color display.
+      ...a.gaps.map(
+        (g) =>
+          "- [ ] " +
+          g +
+          " — چرا باز است؟ " +
+          gapReason(a, g) +
+          (ownerRequest(a, g)
+            ? " — از شما می‌خواهیم " + ownerRequest(a, g)
+            : ""),
+      ),
     ]),
   ];
 }
@@ -586,30 +640,47 @@ function privateReview(data) {
      ) => `<details data-score="${escape(a.score)}"><summary>${escape(a.label)} · <bdi dir="ltr">${escape(a.score)}/10</bdi> · ${faCount(a.results.filter((x) => x.done).length)} تأییدشده · ${faCount(a.gaps.length + a.results.filter((x) => !x.done).length)} باز</summary>
  ${a.target ? `<p>هدف ۱۰ از ۱۰ · ${escape(a.criteria)}</p>` : ""}
  <p>${escape(a.issue)}</p><p><bdi dir="ltr">${[a.id, ...a.related].map(escape).join(" · ")}</bdi></p>
- <ul>${a.results.map((p) => `<li><input type="checkbox" disabled aria-label="${escape(p.fix)}" ${p.done ? "checked" : ""}> ${escape(p.fix)} <bdi>${escape(p.ref)}</bdi> · ${p.done ? escape(p.when) + " · " + escape(p.proof) : "در انتظار تأیید هر دو برنامه"}</li>`).join("")}
- ${a.gaps.map((g) => `<li><input type="checkbox" disabled aria-label="${escape(g)}"> ${escape(g)}</li>`).join("")}</ul></details>`,
+ <ul>${a.results.map((p) => `<li><input type="checkbox" disabled aria-label="${escape(p.fix)}" ${p.done ? "checked" : ""}> ${escape(p.fix)} <bdi>${escape(p.ref)}</bdi> · ${p.done ? escape(p.when) + " · " + escape(p.proof) : reasonHtml(p.reason)}</li>`).join("")}
+ ${a.gaps.map((g) => `<li><input type="checkbox" disabled aria-label="${escape(g)}"> ${escape(g)} ${reasonHtml(gapReason(a, g), ownerRequest(a, g))}</li>`).join("")}</ul></details>`,
    )
    .join("")}</section>`;
+}
+// A local-only tool is not waiting to go live. Use the same distinction
+// in the filter and the heading, including when both kinds share a section.
+function localTitle(rows) {
+  if (rows.every((p) => p.outsideWeb)) return "خارج از نسخهٔ وب";
+  if (rows.some((p) => p.outsideWeb)) return "تغییرهای محلی";
+  return "در انتظار انتشار";
 }
 function publicArea(a, lang) {
   const link = reviewLinks[a.anchor];
   const marked = a.results.filter((p) => p.done);
   const pending = a.results.filter((p) => !p.done);
+  // Keep the reason beside its task at desktop widths and directly below it
+  // on a phone. Local evidence and staff notes are never included in the HTML.
+  // Show the local version as an unconfirmed change. Its verification
+  // notes are still restricted to the staff archive until both checks pass.
   const entry = (
     text,
     proof = null,
-    waiting = false,
-  ) => `<li data-done="${!!proof}"><span class="mark" aria-hidden="true">${proof ? "✓" : ""}</span><div><span class="sr">${proof ? "تأییدشده" : "باز"} </span>${escape(text)}
- ${proof ? `<small>بررسی هر دو برنامه · <bdi dir="ltr">${escape(proof.when)}</bdi> · نسخهٔ <bdi dir="ltr">${escape(proof.ref)}</bdi></small><p class="proof">${escape(proof.proof)}</p>` : waiting ? "<small>در انتظار تأیید هر دو برنامه</small>" : ""}</div></li>`;
+    reason = "",
+    request = "",
+    local = false,
+  ) =>
+    `<li data-done="${!!proof}"${!proof && request ? ' data-owner-request="true"' : ""}${!proof && local ? ' data-local-change="true"' : ""}><span class="mark" aria-hidden="true">${proof ? "✓" : ""}</span><div><span class="sr">${proof ? "تأییدشده" : local ? "تغییر محلی" : "باز"} </span>${escape(text)}
+ ${proof ? `<small>بررسی هر دو برنامه · <bdi dir="ltr">${escape(proof.when)}</bdi> · نسخهٔ <bdi dir="ltr">${escape(proof.ref)}</bdi></small><p class="proof">${escape(proof.proof)}</p>` : ""}</div>${proof ? "" : reasonHtml(reason, request)}</li>`;
   // Empty sections must leave no whitespace-only markers when a category closes.
   const remaining = pending.length + a.gaps.length;
+  // Filter counts must describe the rows on screen, even for mixed sections.
+  const requests = a.gaps.filter((g) => ownerRequest(a, g)).length;
+  const local = pending.filter((p) => p.local);
   return `<article id="${a.anchor}" data-area="${escape(a.id)}" tabindex="-1">
  <header><span class="number">${faCount(a.order)}</span><div><h2>${escape(a.label)}</h2><span class="kicker" dir="ltr" lang="${lang}">${escape(a[lang] ?? a.label)}</span></div>
  <span class="priority">${reviewPriority(a.order)}</span></header>
  <p class="issue">${escape(a.issue)}</p>
  ${a.target ? `<p data-goal="10"><strong>هدف ۱۰ از ۱۰</strong> · ${escape(a.criteria)}</p>` : ""}
 ${marked.length ? `<section class="delivered"><h3>اصلاحات تأییدشده <span>${faCount(marked.length)}</span></h3><ul>${marked.map((p) => entry(p.fix, p)).join("")}</ul></section>` : ""}
-${remaining ? `<section class="pending"><h3>کارهای باز <span>${faCount(remaining)}</span></h3><ul>${pending.map((p) => entry(p.fix, null, true)).join("")}${a.gaps.map((g) => entry(g)).join("")}</ul></section>` : ""}
+${remaining ? `<section class="pending"><h3 class="pending-title">کارهای باز <span>${faCount(remaining)}</span></h3>${requests ? `<h3 class="owner-title">نیاز به شما <span>${faCount(requests)}</span></h3>` : ""}${local.length ? `<h3 class="local-title">${localTitle(local)} <span>${faCount(local.length)}</span></h3>` : ""}<ul>${pending.map((p) => entry(p.fix, null, p.reason, "", p.local)).join("")}${a.gaps.map((g) => entry(g, null, gapReason(a, g), ownerRequest(a, g))).join("")}</ul></section>` : ""}
  <footer>${link ? `<a href="${link[0]}">${link[1]} <span aria-hidden="true">←</span></a>` : ""}<a href="#overview">فهرست معیارها ↑</a></footer>
  </article>`;
 }
@@ -646,7 +717,15 @@ function publicReferences(data) {
              ? "هر دو"
              : "";
      const title = scope ? e.publicLabel + " (" + scope + ")" : e.publicLabel;
-     return `<li data-ref="${escape(e.id)}" data-status="${escape(e.status)}"><bdi>${escape(e.id)}</bdi><span>${escape(title)}</span><b>${e.status === "published" ? "✓ " : ""}${escape(labels[e.status] ?? labels.todo)}</b></li>`;
+     // Public reference summaries are separately authored. Never fall back
+     // to private findings or handoff notes when a legacy row has no reason.
+     const explanation =
+       e.status === "published"
+         ? ""
+         : reasonHtml(
+             e.publicReason || "تکمیل و تأیید این مورد هنوز ثبت نشده است.",
+           );
+     return `<li data-ref="${escape(e.id)}" data-status="${escape(e.status)}"><bdi>${escape(e.id)}</bdi><span>${escape(title)}${explanation}</span><b>${e.status === "published" ? "✓ " : ""}${escape(labels[e.status] ?? labels.todo)}</b></li>`;
    })
    .join("")}</ul></details>`;
    })
@@ -661,6 +740,25 @@ function learnerReview(data, lang) {
     (n, a) => n + a.gaps.length + a.results.filter((p) => !p.done).length,
     0,
   );
+  // Count each local proof once. Intentional exclusions are not web blockers.
+  const localRows = areas.flatMap((a) => a.results).filter((p) => p.local);
+  const outsideWeb = localRows.filter((p) => p.outsideWeb).length;
+  const local = localRows.length - outsideWeb;
+  // Derive the number from active requests rather than hardcoding a total.
+  const requests = areas.reduce(
+    (n, a) => n + a.gaps.filter((g) => ownerRequest(a, g)).length,
+    0,
+  );
+  // Recalculate all parts of the open total, even if a future
+  // publication has reached just one language or a gap has no owner action.
+  const waiting = open - requests - localRows.length;
+  const parts = [
+    local &&
+      `${faCount(local)} تغییر محلی منتظر انتشار و بررسی در هر دو سایت است.`,
+    outsideWeb && `${faCount(outsideWeb)} مورد خارج از نسخهٔ وب است.`,
+    requests && `${faCount(requests)} مورد به کمک شما نیاز دارد.`,
+    waiting && `${faCount(waiting)} مورد هنوز در دست بررسی است.`,
+  ].filter(Boolean);
   const de = lang === "de";
   const title = de ? "DeutschFlow" : "English Automaticity";
   return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>رودمپ اصلاحات · ${title}</title><style>${reviewCSS}</style></head>
@@ -668,13 +766,18 @@ function learnerReview(data, lang) {
  <nav><a href="/"><span aria-hidden="true">→</span> بازگشت به برنامه</a><bdi class="brand" dir="ltr">${title}</bdi></nav>
  <div class="top"><div class="edition"><span>پایلوت رایگان</span><bdi dir="ltr">${escape(data.updated)} · v${escape(data.release)}</bdi></div>
  <h1>رودمپ اصلاحات</h1>
- <p>برای هر دو برنامهٔ آلمانی و انگلیسی. فقط اصلاحی تیک می‌خورد که در هر دو برنامه تأیید شده باشد.</p>
- <div class="counts"><span><strong>${faCount(confirmed)}</strong> اصلاح تأییدشده</span><span><strong>${faCount(open)}</strong> کار باز</span></div></div>
+ <p>هر تیک یعنی اصلاح را در هر دو سایت انگلیسی و آلمانی بررسی کرده‌ایم.</p>
+ <div class="counts"><span><strong>${faCount(confirmed)}</strong> اصلاح تأییدشده</span><span><strong>${faCount(open)}</strong> کار باز</span></div>
+ ${parts.length ? `<p class="breakdown">${parts.join(" ")}</p>` : ""}</div>
  <details class="index"><summary>رفتن به یکی از ${faCount(areas.length)} معیار</summary><div>${areas.map((a) => `<a href="#${a.anchor}">${faCount(a.order)}. ${escape(a.label)}</a>`).join("")}<a href="#references">همهٔ شناسه‌ها و سوابق</a></div></details>
  <div class="board">
  ${[
    ["all", "همه"],
    ["open", "کارهای باز"],
+   ...(requests ? [["owner", `نیاز به شما (${faCount(requests)})`]] : []),
+   ...(localRows.length
+     ? [["local", `${localTitle(localRows)} (${faCount(localRows.length)})`]]
+     : []),
    ["done", "اصلاح‌شده‌ها"],
  ]
    .map(
@@ -710,6 +813,18 @@ h1{font-size:clamp(26px,4vw,35px);margin:10px 0 2px;line-height:1.55}
 .index a{padding:5px 10px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
 label{cursor:pointer;display:inline-flex;align-items:center;min-height:44px;padding:6px clamp(9px,2.2vw,20px);border:1px solid #c2d4d0;margin:3px 0 3px 3px;border-radius:24px;color:#254852;font-size:14px;background:white}
 input:checked+label{background:#076354;color:white;border-color:#076354}
+/* Use native keyboard navigation and show just the selected part of the
+   open count. Each article heading must count the rows that remain. */
+.top .breakdown{margin-top:8px;max-width:none;font-size:15px}
+.local-title,#show-local:checked~article .delivered,#show-local:checked~article .pending-title,#show-local:checked~article .pending li:not([data-local-change]),#show-local:checked~article:not(:has([data-local-change])):not(:target){display:none}
+#show-local:checked~article .local-title{display:flex}
+/* Keep the five filters on one line on desktop and let them wrap on phones. */
+.board>label{padding-inline:clamp(10px,1.3vw,15px)}
+input:focus-visible+label{outline:3px solid #6f3800;outline-offset:3px}
+.owner-title,#show-owner:checked~article .delivered,#show-owner:checked~article .pending-title,#show-owner:checked~article .pending li:not([data-owner-request]),#show-owner:checked~article:not(:has([data-owner-request])):not(:target){display:none}
+#show-owner:checked~article .owner-title{display:flex}
+label[for=show-owner]{color:#a51c2d;border-color:#c98089;font-weight:bold}
+#show-owner:checked+label{background:#981e30;border-color:#981e30;color:white}
 #show-open:checked~article .delivered,#show-done:checked~article .pending{display:none}
 #show-open:checked~article:not(:has(.pending)):not(:target),#show-done:checked~article:not(:has(.delivered)):not(:target){display:none}
 article{border:1px solid #d5e0dc;background:white;border-radius:18px;padding:clamp(15px,3.8vw,28px);margin:16px 0}
@@ -723,6 +838,19 @@ h2{font-size:clamp(19px,3vw,23px);line-height:1.55}
 section{padding:14px 0 3px;border-top:1px solid #e1ebe7}
 h3{font-size:16px;color:#096353}h3 span{color:inherit;background:#e2f5ee;padding:0 8px;line-height:24px;border-radius:8px;font-size:14px}
 .pending h3{color:#80500e}.pending h3 span{background:#fff1d2}
+/* Place the reason in the same list item, with a readable label even in monochrome. */
+.top .breakdown{font-size:14px;margin-top:8px;max-width:none}
+.open-reason{display:block;color:#a51c2d;font-size:14px;line-height:1.9;text-align:start}
+.open-reason strong{white-space:nowrap}.refs .open-reason{margin-block:4px 8px}
+/* Distinguish the requested action from the reason by both its label
+   and spacing. The same dark red remains legible on a phone. */
+.owner-request{display:block;color:#a51c2d;margin-block-start:9px}
+.owner-request strong{display:block}
+.pending li[data-owner-request]{grid-template-columns:20px minmax(0,1fr) minmax(0,1.15fr)}
+.pending li{display:grid;grid-template-columns:20px minmax(0,1.35fr) minmax(0,1fr);column-gap:12px;row-gap:5px;margin:0;padding:14px 0}
+.pending li+li{border-top:1px solid #e1ebe7}
+.pending .open-reason{border-inline-start:2px solid #f0c4c6;padding-inline-start:12px}
+@media(max-width:700px){.pending li,.pending li[data-owner-request]{grid-template-columns:20px minmax(0,1fr);column-gap:9px}.pending .open-reason{grid-column:2;padding-inline-start:8px}}
 ul{list-style:none;padding:0}
 li{margin:10px 0;display:flex;gap:10px;align-items:flex-start}
 .mark{min-width:20px;height:20px;margin-top:5px;border:2px solid #8e754a;border-radius:6px;text-align:center;font:bold 16px/16px Arial,sans-serif;color:white}

@@ -2668,3 +2668,64 @@ html .conversation-page .studio-rehearsal .rehearsal-skip summary {
 html body a[href$="support#daily-plan"] {
   color: #005750 !important;
 }
+
+/* A short phone viewport can reopen a finished lesson at the top after
+   a Safari reload. Keep the next activity within reach without clipping
+   the takeaway, reducing body text or shrinking the 44px navigation targets. */
+@media (max-width: 700px) and (max-height: 780px) {
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel.learner-first-task:has(.lesson-completion) {
+    /* Override the shared card's important inset for completed lessons only. */
+    padding: 10px !important;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel
+    .lesson-result.lesson-completion {
+    padding: 9px;
+    gap: 7px;
+  }
+  #practice-root .lesson-completion .completion-overview {
+    padding: 7px 9px;
+    gap: 6px;
+  }
+  /* The count and target share the label row. Long translations and
+     large text can wrap above the full-width progress bar. */
+  #practice-root .lesson-completion .completion-progress:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, max-content);
+    gap: 4px 8px;
+    padding-top: 5px;
+  }
+  #practice-root .lesson-completion .completion-progress strong {
+    grid-column: auto;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .lesson-completion
+    .completion-actions
+    a.completion-next {
+    padding: 8px 12px;
+  }
+}
+/* Leave the next and home links together in their original tab order.
+   With little vertical space, the non-interactive timing tip follows
+   the actions. On the smallest screens the detailed recap does, too. */
+@media (max-width: 700px) and (max-height: 720px) {
+  #practice-root
+    .lesson-completion[data-result="accepted"]
+    > .completion-actions:has(.completion-next) {
+    grid-row: 3;
+  }
+}
+@media (max-width: 359px) and (max-height: 780px),
+  (max-width: 700px) and (max-height: 650px) {
+  #practice-root
+    .lesson-completion[data-result="accepted"]
+    > .completion-actions:has(.completion-next) {
+    grid-row: 2;
+  }
+}

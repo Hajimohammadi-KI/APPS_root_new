@@ -3,7 +3,14 @@
 import { DeviceCheck } from "./device-check";
 import { useEffect, useRef, useState } from "react";
 // The shortcut and guide share the native offer with the header and Settings.
-import { ChevronDown, Copy, Download, MonitorSmartphone } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronDown,
+  Copy,
+  Download,
+  MonitorSmartphone,
+  Share,
+} from "lucide-react";
 import { useDeviceInstall } from "./use-device-install";
 import {
   devicePlatform,
@@ -23,9 +30,12 @@ const names = {
 } as const;
 const instructions = {
   en: {
+    // On iPhone the share action can be hidden. On iPad the full list of
+    // actions may instead be behind View More. Do not mix the two paths.
     iphone: [
-      "In Safari, tap Share. If hidden, open the page menu first.",
-      "Choose Add to Home Screen. Turn on Open as Web App if shown, then tap Add.",
+      "Tap Share in Safari or its page menu.",
+      "Tap Add to Home Screen. If missing, add it under Edit Actions at the bottom.",
+      "Turn on Open as Web App if shown. Tap Add.",
     ],
     ipad: [
       "In Safari, tap Share, then View More if needed.",
@@ -45,6 +55,11 @@ const instructions = {
       "In Chrome, use ⋮ → Cast, save and share → Install page as app. Confirm Install.",
     ],
     other: ["Choose your device above or continue in this browser."],
+    // Opening the lesson never triggers an installation or a transfer.
+    browserPractice: "Continue in browser",
+    // A one-word picker label keeps the current iPhone or iPad visible at 320px.
+    mobileDevice: "Device",
+    mobileTitle: "Install this app",
     title: "Install or open on another device",
     device: "Choose a device",
     // An accepted prompt is distinct from a confirmed installation.
@@ -74,12 +89,14 @@ const instructions = {
     roadmap: "App improvements",
   },
   de: {
+    // Use the German Safari action names shown on the phone and tablet.
     iphone: [
-      "In Safari auf „Teilen“ tippen. Bei Bedarf zuerst das Seitenmenü öffnen.",
-      "„Zum Home-Bildschirm“ wählen. Falls angezeigt, „Als Web-App öffnen“ aktivieren. Auf „Hinzufügen“ tippen.",
+      "In Safari „Teilen“ wählen, ggf. im Seitenmenü.",
+      "„Zu Home-Bildschirm hinzufügen“ antippen. Fehlt die Option? Unten „Aktionen bearbeiten“ öffnen.",
+      "Wenn verfügbar, „Als Web-App öffnen“ aktivieren. „Hinzufügen“ antippen.",
     ],
     ipad: [
-      "In Safari auf „Teilen“ und bei Bedarf auf „Mehr“ tippen.",
+      "In Safari auf „Teilen“ und bei Bedarf auf „Mehr anzeigen“ tippen.",
       "„Zum Home-Bildschirm“ wählen. Falls angezeigt, „Als Web-App öffnen“ aktivieren. Auf „Hinzufügen“ tippen.",
     ],
     mac: [
@@ -96,6 +113,11 @@ const instructions = {
       "In Chrome unter ⋮ → „Streamen, speichern und teilen“ → „Seite als App installieren“ auswählen und bestätigen.",
     ],
     other: ["Oben ein Gerät wählen oder im Browser weiterlernen."],
+    // Keep browser practice distinct from accepting a system install prompt.
+    browserPractice: "Im Browser weiter",
+    // Preserve the full menu commands and reduce the picker label instead.
+    mobileDevice: "Gerät",
+    mobileTitle: "App installieren",
     title: "Installieren oder auf einem anderen Gerät öffnen",
     device: "Gerät auswählen",
     // Keep cancellation neutral and leave the manual installation route open.
@@ -132,6 +154,8 @@ type Language = keyof typeof instructions;
 // Keep action labels in the selected support language, but menu names in the
 // original guide stay recognizable when the OS itself uses German or English.
 const persian = {
+  // The shared installation link can also be the learner's first visit.
+  browserPractice: "ادامه در مرورگر بدون نصب",
   // Use Persian for feedback and keep operating-system commands in isolation.
   installed: "برنامه روی این دستگاه نصب شده است. آن را از آیکونش باز کن.",
   now: "نصب روی این دستگاه",
@@ -156,17 +180,32 @@ const persian = {
   fixes: "پیگیری رفع مشکل نصب",
   roadmap: "رودمپ اصلاحات",
 };
-// Isolate each real browser menu path from right-to-left punctuation. Keep
-// older labels discoverable when the menu differs across browser versions.
-// Short verbs and intact menu names keep the last Apple action visible
-// even when the phone is only 320 CSS pixels wide.
-const appleSteps = [
+// Keep the phone and tablet paths distinct. Isolate Safari's English
+// commands so the Persian steps are readable even on a narrow phone.
+const appleSteps = (device: "iphone" | "ipad") => [
   <>
     در{" "}
     <bdi lang="en" dir="ltr">
       Safari
     </bdi>{" "}
-    «اشتراک‌گذاری» را بزن. در صورت نیاز منوی صفحه یا «بیشتر» را باز کن.
+    {/* Keep independent LTR labels in natural reading order inside Persian. */}
+    روی{" "}
+    <bdi lang="en" dir="ltr">
+      Share
+    </bdi>{" "}
+    (اشتراک‌گذاری) بزن.
+    {device === "ipad" ? (
+      <>
+        {" "}
+        در صورت نیاز{" "}
+        <bdi lang="en" dir="ltr">
+          View More
+        </bdi>{" "}
+        را بزن.
+      </>
+    ) : (
+      " اگر نبود، منوی صفحه را باز کن."
+    )}
   </>,
   <>
     «افزودن به صفحهٔ اصلی»{" "}
@@ -174,6 +213,16 @@ const appleSteps = [
       (Add to Home Screen)
     </bdi>{" "}
     را بزن.
+    {device === "iphone" ? (
+      <>
+        {" "}
+        اگر نبود، پایین منو با{" "}
+        <bdi lang="en" dir="ltr">
+          Edit Actions
+        </bdi>{" "}
+        آن را اضافه کن.
+      </>
+    ) : null}
   </>,
   <>
     اگر{" "}
@@ -184,8 +233,8 @@ const appleSteps = [
   </>,
 ];
 const helpFa = {
-  ipad: appleSteps,
-  iphone: appleSteps,
+  ipad: appleSteps("ipad"),
+  iphone: appleSteps("iphone"),
   mac: [
     <>
       در{" "}
@@ -297,16 +346,49 @@ export function InstallShortcut({
   );
 }
 
+// In mobile WebKit the saved guidance language and the lesson path can
+// resize Home after the initial fragment jump. Keep the disclosure clear
+// of the fixed toolbar only while the jump still owns keyboard focus.
+function followHomeLayout(panel: HTMLDetailsElement) {
+  const home = panel.closest(".learning-home");
+  const summary = panel.querySelector("summary");
+  if (!home || !summary || typeof ResizeObserver === "undefined") return;
+  const observer = new ResizeObserver(() => {
+    if (!panel.open || document.activeElement !== summary) {
+      stop();
+      return;
+    }
+    // Let the existing scroll padding account for the safe area and zoom.
+    panel.scrollIntoView({ block: "start", behavior: "instant" });
+  });
+  // A swipe, a keystroke or a pointer action always takes precedence. Do
+  // not reopen a closed guide or pull a reader back to the first step.
+  const inputs = ["touchstart", "wheel", "pointerdown", "keydown"];
+  function stop() {
+    observer.disconnect();
+    for (const event of inputs) window.removeEventListener(event, stop, true);
+    summary?.removeEventListener("blur", stop);
+  }
+  for (const event of inputs)
+    window.addEventListener(event, stop, { passive: true, capture: true });
+  summary.addEventListener("blur", stop);
+  observer.observe(home);
+  return stop;
+}
+
 export function DeviceGuide({
   language,
   surface = "inline",
   support,
+  browserHref,
   onOpenBackup,
 }: Readonly<{
   language: Language;
   surface?: "inline" | "home";
   onOpenBackup?: () => void;
   support?: Language | "fa";
+  // Only Home knows the current personalised lesson or daily plan.
+  browserHref?: string;
 }>) {
   const [device, setDevice] = useState<InstallPlatform>();
   const [selected, setSelected] = useState<InstallPlatform>();
@@ -319,7 +401,10 @@ export function DeviceGuide({
   // A fragment scroll alone leaves the home accordion closed. Support pages
   // expose the same anchor, so a link works even when opened outside the app.
   useEffect(() => {
+    // Release the previous observer on a new fragment, rerender or unmount.
+    let stopFollowing: (() => void) | undefined;
     const reveal = () => {
+      stopFollowing?.();
       // The report lives only on Home, even when opened from device settings.
       const report =
         window.location.hash === "#device-report" && surface === "home";
@@ -348,6 +433,11 @@ export function DeviceGuide({
           .querySelector<HTMLElement>("summary")
           ?.focus({ preventScroll: true });
       target.scrollIntoView({ block: "start" });
+      if (
+        (device === "iphone" || device === "ipad") &&
+        target instanceof HTMLDetailsElement
+      )
+        stopFollowing = followHomeLayout(target);
     };
     reveal();
     // A repeat Home shortcut has no hash change, so handle its explicit request too.
@@ -355,6 +445,7 @@ export function DeviceGuide({
     window.addEventListener("hashchange", reveal);
     window.addEventListener("automaticity:device-report", reveal);
     return () => {
+      stopFollowing?.();
       window.removeEventListener("automaticity:open-install", reveal);
       window.removeEventListener("hashchange", reveal);
       window.removeEventListener("automaticity:device-report", reveal);
@@ -372,6 +463,15 @@ export function DeviceGuide({
   // Only this device can accept this browser's prompt. Manual paths stay
   // visible on cancellation, failure, and while awaiting browser confirmation.
   const here = device === choice;
+  // A shared #install link lands below the Home action. Offer the same path
+  // in an Apple browser, never in the installed app or a chat web view.
+  const appleMobile = choice === "iphone" || choice === "ipad";
+  const showBrowserLink =
+    surface === "home" &&
+    here &&
+    !installed &&
+    !embedded &&
+    (appleMobile || choice === "mac");
   const steps = fa ? helpFa[choice] : t[choice];
   const message =
     here && status !== "manual" && status !== "ready" ? actions[status] : null;
@@ -436,7 +536,8 @@ export function DeviceGuide({
         dir={fa ? "rtl" : "ltr"}
       >
         <label>
-          <span>{fa ? "دستگاه" : t.device}</span>
+          {/* A visible label is still needed when the device is preselected. */}
+          <span>{fa ? "دستگاه" : appleMobile ? t.mobileDevice : t.device}</span>
           <select
             value={choice}
             onChange={(e) =>
@@ -476,9 +577,26 @@ export function DeviceGuide({
         {!(here && installed) ? (
           <ol dir={fa ? "rtl" : "ltr"}>
             {steps.map((step, index) => (
-              <li key={choice + index}>{step}</li>
+              <li key={choice + index}>
+                {/* Safari's square and arrow are easier to find beside the action name. */}
+                {appleMobile && index === 0 ? (
+                  <Share
+                    className="device-share"
+                    aria-hidden="true"
+                    size={18}
+                  />
+                ) : null}
+                {step}
+              </li>
             ))}
           </ol>
+        ) : null}
+        {/* Follow the same local link as Home. Keep installation optional. */}
+        {showBrowserLink && browserHref ? (
+          <a data-browser-practice="" href={browserHref}>
+            {actions.browserPractice}
+            <ArrowRight size={18} aria-hidden="true" />
+          </a>
         ) : null}
         <p className="device-online">{actions.online}</p>
         {/* Settings and Support may not have a selected help language yet. */}
@@ -547,7 +665,10 @@ export function DeviceGuide({
               {installed ? "نصب روی دستگاه دیگر" : "نصب روی این دستگاه"}
             </span>
           ) : (
-            <span>{t.title}</span>
+            // Keep the last action visible in the smallest Safari window.
+            <span>
+              {appleMobile && here && !installed ? t.mobileTitle : t.title}
+            </span>
           )}
           <ChevronDown aria-hidden="true" />
         </summary>

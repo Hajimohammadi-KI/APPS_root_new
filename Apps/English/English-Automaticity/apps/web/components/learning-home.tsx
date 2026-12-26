@@ -692,7 +692,13 @@ export function LearningHome({
               : "Devices and learning tools"}
         </h2>
         <ProgressSync language={language} support={support} />
-        <DeviceGuide language={language} support={support} surface="home" />
+        {/* A Safari visit to #install must resume the same lesson or coach as Home. */}
+        <DeviceGuide
+          language={language}
+          support={support}
+          surface="home"
+          browserHref={toCoach ? "/coach" : mainHref}
+        />
         <LearningSupport language={language} />
       </section>
       <div className="lh-bottom-grid">

@@ -1,5 +1,5 @@
-// Run with Node and two origins. A fresh, read-only browser profile per
-// device keeps the host's shortcuts, student work and installed apps intact.
+// Run with Node and two origins. Disposable profiles keep the host's shortcuts,
+// student work and installed apps intact. Only loopback receives lesson fixtures.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -52,6 +52,67 @@ const menu = {
   android: /Install and create shortcut/,
   windows: /Install this site as an app/,
 };
+
+// A Safari reload can restore a finished review at the top. Use a long
+// takeaway and the actual authored answer in this isolated, local tab.
+async function checkPhoneReview(tab, origin, lang) {
+  assert.equal(new URL(origin).hostname, "127.0.0.1");
+  const answer =
+    lang === "en"
+      ? "Although the survey was local, its sample, which was diverse, strengthened the analysis."
+      : "Amir berichtet, er sei wieder gesund.";
+  const response = await fetch(
+    origin + "/learning-core/curriculum-" + lang + ".json",
+    {
+      redirect: "error",
+    },
+  );
+  assert.equal(response.status, 200);
+  const { units } = await response.json();
+  const unit = units.find(
+    (u) =>
+      u.learningCycle &&
+      u.tasks.some((t) => t.acceptedAnswers.includes(answer)),
+  );
+  const taskId = unit.learningCycle.steps.find(
+    (s) => s.stage === "retain",
+  ).taskId;
+  assert(
+    unit.tasks.find((t) => t.id === taskId).acceptedAnswers.includes(answer),
+  );
+  await tab.goto(origin + "/practice?task=" + encodeURIComponent(taskId));
+  await tab.locator("#practice-response").fill(answer);
+  await tab.locator(".task-panel form button[type=submit]").tap();
+  const next = tab.locator("[data-next-lesson]");
+  await expect(next).toBeVisible();
+  // Use the available page area with browser controls, not just screen size.
+  // Both the named destination and the recap must survive a fresh render.
+  for (const [width, height] of [
+    [390, 664],
+    [375, 635],
+    [320, 568],
+  ]) {
+    await tab.setViewportSize({ width, height });
+    await tab.reload();
+    await expect(tab.locator(".lesson-completion")).toHaveAttribute(
+      "data-result",
+      "accepted",
+    );
+    await expect(tab.locator(".completion-skill")).toBeVisible();
+    await expect(tab.locator(".completion-progress progress")).toBeVisible();
+    await expect(next).toBeInViewport({ ratio: 1 });
+    assert(
+      await tab.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    );
+  }
+  await next.tap();
+  await expect(tab.locator(".worksheet-lesson-title")).toHaveText(
+    units[units.indexOf(unit) + 1].title,
+  );
+  await expect(tab.locator("#practice-response")).toBeEditable();
+}
 
 async function journey(
   browser,
@@ -129,6 +190,66 @@ async function journey(
       Math.round(el.getBoundingClientRect().bottom),
     );
 
+    // A student who opens the shared link in Safari can start the exact
+    // recommended lesson without installing or scrolling back to the top.
+    const practice = guide.locator("[data-browser-practice]");
+    if (["iphone", "ipad", "mac"].includes(platform)) {
+      // The phone's hidden action and the tablet's extra sharing menu are
+      // distinct. The Persian guide must keep their actual labels legible.
+      if (platform !== "mac") {
+        await expect(steps).toContainText(
+          platform === "ipad" ? "View More" : "Edit Actions",
+          { timeout: 1500 },
+        );
+        await expect(steps).toContainText("Share");
+        await expect(steps).toContainText("Open as Web App");
+        // Adjacent English words formed a reversed "Share Safari" phrase
+        // in WebKit. A Persian verb or preposition separates the commands.
+        await expect(steps).not.toContainText(/Safari\s+Share/u);
+      }
+      await expect(practice).toBeVisible();
+      await expect(practice).toHaveAttribute(
+        "href",
+        await start.getAttribute("href"),
+      );
+      await expect(practice).toContainText("بدون نصب");
+      assert(
+        (await practice.boundingBox()).height >= 44,
+        "browser practice tap target",
+      );
+      await expect(guide.locator("[data-install-now]")).toHaveCount(0);
+      await guide.locator("select").selectOption("android");
+      await expect(practice).toHaveCount(0);
+      await guide.locator("select").selectOption(platform);
+      await expect(practice).toBeVisible();
+      // iPhone SE and split-screen tablets have limited height. A longer
+      // support language must not hide the last step or the browser action.
+      if (name === "small") {
+        const key =
+          lang === "en"
+            ? "english-explanation-language"
+            : "deutsch-automaticity:explanation-language";
+        for (const [locale, word] of [
+          ["de", "Aktionen bearbeiten"],
+          ["en", "Edit Actions"],
+          ["fa", "Edit Actions"],
+        ]) {
+          await page.evaluate(
+            ([key, value]) => {
+              localStorage.setItem(key, value);
+              window.dispatchEvent(new Event("automaticity:support-language"));
+            },
+            [key, locale],
+          );
+          await expect(link).toHaveAttribute("lang", locale);
+          await expect(steps).toContainText(word);
+          await expect(steps).toBeInViewport({ ratio: 0.99 });
+          await expect(practice).toBeInViewport({ ratio: 0.99 });
+          assert((await overflow()) <= 1, "Apple help overflow");
+        }
+      }
+    } else await expect(practice).toHaveCount(0);
+
     // The same anchor should work again after manually closing it, including
     // when the learner opened the shared link with #install in the first place.
     await summary.press("Enter");
@@ -193,6 +314,36 @@ async function journey(
       await expect(steps).toContainText(menu[platform]);
       await expect(steps).toBeInViewport({ ratio: 0.99 });
       await expect(summary).toBeFocused();
+      if (name === "small") {
+        // A late Home recommendation or translated heading changes the
+        // height above the fragment. Reproduce the shift without network
+        // timing, using the isolated page and the real WebKit layout.
+        await expect(page.locator(".lh-primary[href*=task]")).toHaveCount(1);
+        const heading = page.locator(".lh-heading");
+        await heading.evaluate((el) => {
+          el.style.paddingBottom = "90px";
+        });
+        await expect
+          .poll(async () => (await summary.boundingBox()).y)
+          .toBeLessThan(130);
+        await expect(practice).toBeInViewport({ ratio: 0.99 });
+        // Once the learner scrolls, restoring the height must not take
+        // control back. Mobile WebKit has no mouse wheel in Playwright.
+        await page.evaluate(() => {
+          window.dispatchEvent(new Event("touchstart"));
+          window.scrollBy(0, 170);
+        });
+        await heading.evaluate((el) => {
+          el.style.removeProperty("padding-bottom");
+        });
+        await page.evaluate(
+          () =>
+            new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            ),
+        );
+        assert((await summary.boundingBox()).y < 0, "respected manual scroll");
+      }
       if (name === "iphone") {
         await page.addInitScript(() =>
           Object.defineProperty(navigator, "standalone", { value: true }),
@@ -200,6 +351,8 @@ async function journey(
         await page.reload({ waitUntil: "domcontentloaded" });
         await expect(guide).toHaveAttribute("data-install-state", "installed");
         await expect(link).toHaveCount(0);
+        // The installed app should never ask the learner to switch to a browser.
+        await expect(practice).toHaveCount(0);
         await expect(guide.locator(".device-transfer a")).toBeVisible();
         await guide.locator("select").selectOption("android");
         await expect(steps).toContainText(menu.android);
@@ -235,6 +388,47 @@ async function journey(
           preferred,
         );
         assert((await overflow()) <= 1, "translated overflow");
+      }
+    }
+    // Open the lesson by touch or keyboard on a fresh WebKit visit. It must
+    // remain usable on the website without submitting a real learner answer.
+    if (["ipad", "mac", "iphone"].includes(name)) {
+      const tab = await context.newPage();
+      try {
+        tab.on("pageerror", (e) => errors.push(e.message.slice(0, 200)));
+        await tab.goto(origin + "/#install", {
+          waitUntil: "domcontentloaded",
+          timeout: 60000,
+        });
+        const direct = tab.locator("#install [data-browser-practice]");
+        const main = tab.locator(".lh-primary[href*=task]").first();
+        await expect(main).toHaveCount(1, { timeout: 20000 });
+        await expect(direct).toHaveAttribute(
+          "href",
+          await main.getAttribute("href"),
+        );
+        await expect(
+          tab.locator('link[rel="apple-touch-icon"]'),
+        ).toHaveAttribute("sizes", "180x180");
+        const target = new URL(await main.getAttribute("href"), origin);
+        assert.equal(target.origin, origin);
+        if (profile.hasTouch) await direct.tap();
+        else await direct.press("Enter");
+        await tab.waitForURL(target.href);
+        await expect(tab.locator("#practice-response")).toBeVisible({
+          timeout: 20000,
+        });
+        assert(
+          await tab.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth + 1,
+          ),
+          "Apple lesson overflow",
+        );
+        // Never submit an exercise to a public preview or to a learner account.
+        if (name === "iphone" && target.hostname === "127.0.0.1")
+          await checkPhoneReview(tab, origin, lang);
+      } finally {
+        await tab.close();
       }
     }
     assert.deepEqual(errors, []);

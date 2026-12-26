@@ -112,6 +112,44 @@
   text-align: left;
   unicode-bidi: isolate;
 }
+/* The iOS icon is a visual hint beside a written step, not a browser control. */
+.device-guide .device-steps .device-share {
+  display: inline-block;
+  margin-inline-end: 0.4em;
+  vertical-align: -0.15em;
+  color: #005e53;
+}
+/* Keep a single tap back to the recommended lesson within the guide, even
+   on the shared phone link. Mirror only the forward arrow for Persian. */
+.device-guide .device-steps a[data-browser-practice] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  max-width: 100%;
+  margin-block-end: 12px;
+  padding: 8px 14px;
+  border: 1px solid #347569;
+  border-radius: 12px;
+  background: #fff;
+  color: #00574d;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.device-guide
+  .device-steps
+  a[data-browser-practice]:is(:hover, :focus-visible) {
+  background: #e0f3ed;
+}
+.device-guide [data-browser-practice] svg {
+  flex: none;
+}
+.device-guide [dir="rtl"] [data-browser-practice] svg {
+  transform: scaleX(-1);
+}
 .device-guide .device-steps .device-online {
   margin: 0;
   border-inline-start: 3px solid #6aae9c;
@@ -260,6 +298,21 @@
   .device-guide .device-steps ol {
     margin: 10px 0;
     line-height: 1.75;
+  }
+  /* A narrow Apple screen can fit the picker and its label side by side.
+     Bound the select instead of shrinking the text or disabling page zoom. */
+  .device-guide:is([data-platform="iphone"], [data-platform="ipad"])
+    .device-steps
+    label {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(6.5em, 1fr);
+    column-gap: 12px;
+  }
+  .device-guide:is([data-platform="iphone"], [data-platform="ipad"])
+    .device-steps[dir="ltr"]
+    ol
+    > li {
+    line-height: 1.45;
   }
 }
 .device-guide figure {

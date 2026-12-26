@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-26T19:07:25.562Z",
+  "publishedAt": "2026-12-26T19:39:38.047Z",
   "version": "20.9.67",
-  "webRelease": "2026.12.26.8",
+  "webRelease": "2026.12.26.9",
   "changes": [
+    "In der Installationshilfe und im Gerätebericht bleibt neben dem Auswahlpfeil jetzt Platz für persische Gerätenamen.",
     "Mit „Offline“ kannst du die Lektionsdateien in der App prüfen. Starte direkt aus der Android-Hilfe. Bei kurzen Aufgaben ist die Schaltfläche zum Prüfen auf dem Handy leichter erreichbar.",
     "In Safari kannst du direkt aus der Installationshilfe weiterlernen. Die Anleitung zeigt, wie du die App auf dem iPhone oder iPad zum Home-Bildschirm hinzufügst.",
     "Über „Installieren“ auf der Startseite erhältst du die Anleitung für iPhone, iPad, Mac, Windows-PCs und -Tablets sowie Android-Smartphones und -Tablets. Je nach Browser kannst du die App direkt installieren.",

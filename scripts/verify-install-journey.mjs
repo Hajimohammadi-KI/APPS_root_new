@@ -179,7 +179,20 @@ async function journey(
           1,
         );
     }
-    await expect(guide.locator("select")).toHaveValue(platform);
+    const devicePicker = guide.locator("select");
+    await expect(devicePicker).toHaveValue(platform);
+    // Let the browser reserve its own arrow on the correct side. A fixed
+    // right-hand image used to cover the selected Persian device name.
+    const nativePicker = (picker) =>
+      picker.evaluate((node) => {
+        const style = getComputedStyle(node);
+        return (
+          style.appearance !== "none" &&
+          style.backgroundImage === "none" &&
+          node.getBoundingClientRect().height >= 44
+        );
+      });
+    assert(await nativePicker(devicePicker), "Native device picker in Persian");
     assert.equal(new URL(page.url()).hash, "#install");
     const overflow = () =>
       page.evaluate(
@@ -457,6 +470,11 @@ async function journey(
           [key, preferred],
         );
         await expect(link).toHaveAttribute("lang", preferred);
+        // Switching the support language must keep the menu arrow usable.
+        assert(
+          await nativePicker(devicePicker),
+          "Native device picker in " + preferred,
+        );
         await expect(guide.locator("select")).toHaveValue("windows");
         await expect(steps).toContainText(
           preferred === "de" ? "Weitere Tools" : "More tools",

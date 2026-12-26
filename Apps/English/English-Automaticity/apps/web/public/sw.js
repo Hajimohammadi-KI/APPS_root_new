@@ -1,8 +1,8 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
 // Cache public improvements with the app while keeping the staff archive private.
 // Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
-// Keep the guide and cache check on the same release without touching learner data.
-const CACHE = "english-automaticity-web-2026.12.26.8";
+// Refresh the native device picker with its offline pages. Leave learner data untouched.
+const CACHE = "english-automaticity-web-2026.12.26.9";
 // Every Next.js document, including the fallback, needs its own build assets.
 const APP_PAGES = [
   "/",

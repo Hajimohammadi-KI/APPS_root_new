@@ -486,3 +486,12 @@ html body #backup {
   background: #f0f3f2;
   cursor: wait;
 }
+
+/* Native menus reserve their own arrow space, including on the left of
+   a Persian select. The shell's right-hand icon would cover the text. */
+.device-guide .device-steps select,
+.device-panel .device-check select {
+  -webkit-appearance: auto;
+  appearance: auto;
+  background-image: none;
+}

@@ -9,9 +9,15 @@ import {
   Copy,
   Download,
   MonitorSmartphone,
+  RefreshCw,
+  WifiOff,
   Share,
 } from "lucide-react";
-import { useDeviceInstall } from "./use-device-install";
+import {
+  useAppWindow,
+  useDeviceInstall,
+  useLessonCache,
+} from "./use-device-install";
 import {
   devicePlatform,
   insideMessageBrowser,
@@ -132,7 +138,8 @@ const instructions = {
       "Das Installationsfenster ist nicht mehr verfügbar. Nutze das Menü unten.",
     // Provide the same browser handoff on German support pages.
     chat: "Kopiere zur Installation die Adresse. Öffne sie auf dem iPhone oder iPad in Safari und unter Android in Chrome.",
-    phones: "Android-Smartphone oder -Tablet",
+    // The full label must fit beside the select arrow on a narrow phone.
+    phones: "Android · Handy/Tablet",
     computers: "Windows-PC oder -Tablet",
     online:
       "Vor dem Offline-Üben die App einmal über das Symbol mit Internetzugang öffnen.",
@@ -279,11 +286,12 @@ const helpFa = {
   ],
   android: [
     <>
-      روی گوشی یا تبلت، لینک را در{" "}
+      {/* Keep the direct lesson link within reach below the Android menu steps. */}
+      در{" "}
       <bdi lang="en" dir="ltr">
         Chrome
       </bdi>{" "}
-      باز کن و منوی سه‌نقطه را بزن.
+      منوی سه‌نقطه را باز کن.
     </>,
     <>
       «نصب و ایجاد میان‌بر»{" "}
@@ -293,8 +301,8 @@ const helpFa = {
       و سپس «نصب» را بزن.
     </>,
     <>
-      در نسخه‌های قدیمی‌تر، «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را بزن و نصب
-      را تأیید کن.
+      نسخه‌های قدیمی‌تر · «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را بزن و نصب را
+      تأیید کن.
     </>,
   ],
   other: [
@@ -305,25 +313,132 @@ const helpFa = {
   ],
 };
 
-// Leave the guide and transfer links available even when the current device
-// runs in app mode. Hide only the extra invitation to install on Home.
+// Report only this window's cached files. The optional device report remains
+// separate so a successful check cannot stand in for a real offline launch.
+const offlineText = {
+  fa: {
+    title: "آمادگی تمرین آفلاین",
+    share: "برای باز کردن برنامه روی دستگاه دیگر، این نشانی را کپی کن.",
+    restore: "دریافت فایل‌های ناقص",
+    restoring: "در حال دریافت فایل‌های درس…",
+    failed:
+      "دریافت کامل نشد. اینترنت را بررسی کن و دوباره تلاش کن. اگر نسخهٔ تازه‌ای هست، ابتدا آن را باز کن.",
+    running: "این پنجره در حالت برنامهٔ مستقل باز است.",
+    browser:
+      "این بررسی فقط برای همین مرورگر است. اگر برنامه را نصب کرده‌ای، آن را از آیکونش باز کن و «آفلاین» را بزن.",
+    checking: "در حال بررسی فایل‌های درس…",
+    ready: "فایل‌های تمرین در این پنجره ذخیره شده‌اند.",
+    missing:
+      "بعضی فایل‌ها روی دستگاه نیستند. برای دریافتشان به اینترنت وصل شو.",
+    unavailable:
+      "ذخیره شدن درس‌ها هنوز تأیید نشد. با اینترنت صفحه را باز کن و کمی بعد دوباره بررسی کن.",
+    test: "برای اطمینان، ابتدا پاسخت را ذخیره کن. اینترنت را قطع کن، برنامه را ببند و دوباره از آیکون باز کن. یک درس را شروع کن و بعد اینترنت را وصل کن.",
+    retry: "بررسی دوباره",
+  },
+  en: {
+    title: "Check offline practice",
+    share: "Copy the address to open the app on another device.",
+    restore: "Download missing files",
+    restoring: "Downloading lesson files…",
+    failed:
+      "Download incomplete. Check your connection and try again. If an update is available, open it first.",
+    running: "This window is running as an app.",
+    browser:
+      "This check applies to this browser only. If installed, open the app from its icon and select Offline there.",
+    checking: "Checking lesson files…",
+    ready: "Practice files are stored for this window.",
+    missing:
+      "Some files are missing. Connect to the internet to download them.",
+    unavailable:
+      "Lesson files could not be verified yet. Open this page online and check again in a moment.",
+    test: "Save any work first. Disconnect, close the app and reopen it from its icon. Try opening a lesson, then reconnect.",
+    retry: "Check again",
+  },
+  de: {
+    title: "Offline-Übungen prüfen",
+    share: "Kopiere die Adresse, um die App auf einem anderen Gerät zu öffnen.",
+    restore: "Fehlende Dateien laden",
+    restoring: "Lektionsdateien werden geladen…",
+    failed:
+      "Download unvollständig. Prüfe deine Verbindung und versuche es erneut. Falls ein Update verfügbar ist, öffne es zuerst.",
+    running: "Dieses Fenster ist als App geöffnet.",
+    browser:
+      "Diese Prüfung gilt nur für diesen Browser. Falls du die App installiert hast, öffne sie über das Symbol und wähle dort „Offline“.",
+    checking: "Lektionsdateien werden geprüft…",
+    ready: "Die Übungsdateien sind für dieses Fenster gespeichert.",
+    missing: "Einige Dateien fehlen. Verbinde dich zum Laden mit dem Internet.",
+    unavailable:
+      "Die Lektionsdateien konnten noch nicht geprüft werden. Öffne die Seite mit Internetverbindung und prüfe sie gleich noch einmal.",
+    test: "Speichere zuerst deine Arbeit. Trenne die Internetverbindung, schließe die App und öffne sie über das Symbol. Starte eine Lektion und verbinde dich danach wieder mit dem Internet.",
+    retry: "Erneut prüfen",
+  },
+};
+
+function OfflineCheck({
+  support,
+  appWindow,
+}: Readonly<{ support: Language | "fa"; appWindow: boolean }>) {
+  const [open, setOpen] = useState(false);
+  const { state, retry, restore } = useLessonCache(open);
+  const busy = state === "checking" || state === "restoring";
+  const text = offlineText[support];
+  return (
+    <details
+      id="offline-ready"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary>{text.title}</summary>
+      {!appWindow && <p>{text.browser}</p>}
+      <p role="status" data-lesson-cache={open ? state : undefined}>
+        {open ? text[state] : null}
+      </p>
+      {/* Only an installed window can ask the learner to relaunch the icon.
+          Keep the manual steps outside the status announcement. */}
+      {appWindow && open && state === "ready" && <p>{text.test}</p>}
+      {/* Reading the status never initiates a download. Give the learner
+          a separate choice, including after a failed or offline attempt. */}
+      {(state === "missing" || state === "restoring" || state === "failed") && (
+        <button
+          type="button"
+          data-restore-lessons=""
+          onClick={restore}
+          disabled={busy}
+        >
+          <Download size={17} aria-hidden="true" />
+          {text.restore}
+        </button>
+      )}
+      <button type="button" onClick={retry} disabled={busy}>
+        <RefreshCw size={17} aria-hidden="true" />
+        {text.retry}
+      </button>
+    </details>
+  );
+}
+
+// Keep installation and an actual standalone launch distinct on Home.
 export function InstallShortcut({
   support,
 }: Readonly<{ support: Language | "fa" }>) {
   const { installed } = useDeviceInstall();
-  if (installed) return null;
+  const appWindow = useAppWindow();
+  if (installed && !appWindow) return null;
+  const target = appWindow ? "offline-ready" : "install";
+  const Icon = appWindow ? WifiOff : Download;
   return (
     <a
       className="lh-install"
-      href="#install"
-      aria-controls="install"
+      href={"#" + target}
+      data-offline-shortcut={appWindow ? "" : undefined}
+      aria-controls={target}
+      aria-label={appWindow ? offlineText[support].title : undefined}
       lang={support}
       dir={support === "fa" ? "rtl" : "ltr"}
       onClick={(event) => {
         // Tapping the same fragment again does not fire hashchange. Reopen
         // a closed guide but preserve normal modified clicks and history.
         if (
-          window.location.hash === "#install" &&
+          window.location.hash === "#" + target &&
           !event.ctrlKey &&
           !event.metaKey &&
           !event.shiftKey &&
@@ -334,13 +449,17 @@ export function InstallShortcut({
         }
       }}
     >
-      <Download size={18} aria-hidden="true" />
+      <Icon size={18} aria-hidden="true" />
       <span>
-        {support === "fa"
-          ? "نصب"
-          : support === "de"
-            ? "Installieren"
-            : "Install"}
+        {appWindow
+          ? support === "fa"
+            ? "آفلاین"
+            : "Offline"
+          : support === "fa"
+            ? "نصب"
+            : support === "de"
+              ? "Installieren"
+              : "Install"}
       </span>
     </a>
   );
@@ -396,6 +515,8 @@ export function DeviceGuide({
   const [embedded, setEmbedded] = useState(false);
   // Use the browser's real state even if the learner previews another device.
   const { installed, status, canPrompt, promptInstall } = useDeviceInstall();
+  // Installation in a tab does not prove a launch from the app icon.
+  const appWindow = useAppWindow();
   const [copied, setCopied] = useState<"copied" | "manual" | null>(null);
   const guideRef = useRef<HTMLDivElement>(null);
   // A fragment scroll alone leaves the home accordion closed. Support pages
@@ -408,15 +529,19 @@ export function DeviceGuide({
       // The report lives only on Home, even when opened from device settings.
       const report =
         window.location.hash === "#device-report" && surface === "home";
-      if (!report && window.location.hash !== "#install") return;
-      if (report && !device) return;
+      // Direct checks work even after the learner has looked at instructions
+      // for another device. They always describe this window only.
+      const offline =
+        window.location.hash === "#offline-ready" && surface === "home";
+      if (!report && !offline && window.location.hash !== "#install") return;
+      if ((report || offline) && !device) return;
       const target = guideRef.current?.closest("#install");
       if (!target || target.closest("dialog:not([open])")) return;
       const details = target.closest("details");
       if (details) details.open = true;
-      if (report) {
+      if (report || offline) {
         const observations = target.querySelector<HTMLDetailsElement>(
-          "[data-device-check]",
+          offline ? "#offline-ready" : "[data-device-check]",
         );
         if (observations) {
           observations.open = true;
@@ -424,6 +549,7 @@ export function DeviceGuide({
             .querySelector<HTMLElement>("summary")
             ?.focus({ preventScroll: true });
           observations.scrollIntoView({ block: "start" });
+          if (offline) stopFollowing = followHomeLayout(observations);
           return;
         }
       }
@@ -464,17 +590,21 @@ export function DeviceGuide({
   // visible on cancellation, failure, and while awaiting browser confirmation.
   const here = device === choice;
   // A shared #install link lands below the Home action. Offer the same path
-  // in an Apple browser, never in the installed app or a chat web view.
+  // in Apple and Android browsers, excluding app windows and chat web views.
   const appleMobile = choice === "iphone" || choice === "ipad";
   const showBrowserLink =
     surface === "home" &&
     here &&
     !installed &&
     !embedded &&
-    (appleMobile || choice === "mac");
+    (appleMobile || choice === "mac" || choice === "android");
   const steps = fa ? helpFa[choice] : t[choice];
   const message =
-    here && status !== "manual" && status !== "ready" ? actions[status] : null;
+    here && appWindow
+      ? offlineText[support ?? language].running
+      : here && status !== "manual" && status !== "ready"
+        ? actions[status]
+        : null;
   const url =
     language === "en"
       ? "https://english-grammar-automaticity-pwa.vercel.app/"
@@ -503,7 +633,14 @@ export function DeviceGuide({
       lang={fa ? "fa" : undefined}
       dir={fa ? "rtl" : "ltr"}
     >
-      <p>{handoffFirst ? actions.chat : actions.sameDevice}</p>
+      {/* Once installed, the link is useful on a second device. */}
+      <p>
+        {installed
+          ? offlineText[support ?? language].share
+          : handoffFirst
+            ? actions.chat
+            : actions.sameDevice}
+      </p>
       <div className="device-address">
         <bdi dir="ltr" translate="no">
           {url}
@@ -598,7 +735,14 @@ export function DeviceGuide({
             <ArrowRight size={18} aria-hidden="true" />
           </a>
         ) : null}
-        <p className="device-online">{actions.online}</p>
+        {/* Only the current window can check its own cache. Keep this available
+            for direct links without changing the learner's device selection. */}
+        {!(appWindow && here) && (
+          <p className="device-online">{actions.online}</p>
+        )}
+        {surface === "home" && (
+          <OfflineCheck support={support ?? language} appWindow={appWindow} />
+        )}
         {/* Settings and Support may not have a selected help language yet. */}
         {!support && !(here && installed) ? (
           <p lang="fa" dir="rtl">
@@ -679,7 +823,8 @@ export function DeviceGuide({
             key={language + ":" + device}
             language={language}
             device={device}
-            installed={installed}
+            // The report names this window, not the result of an install prompt.
+            installed={appWindow}
           />
         ) : null}
       </details>

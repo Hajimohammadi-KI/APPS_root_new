@@ -14,6 +14,139 @@ for (const [lang, web, manifest] of [
 ] as const)
   describe(lang, () => {
     const src = web + (lang === "de" ? "/src" : "");
+    // Test the actual worker without a browser or network. A registration
+    // alone says nothing about an evicted lesson, page or Next.js script.
+    test("offline check is read-only and explicit recovery fills only missing files in this release", async () => {
+      const origin = "https://course.test";
+      const href = (path: string) => new URL(path, origin).href;
+      const listeners: ((event: unknown) => void)[] = [];
+      const files = new Set<string>();
+      const script = "/_next/static/home.js?v=3";
+      const style = "/_next/static/lesson.css";
+      let exists = true;
+      let accessible = true;
+      let html =
+        '<script src="' + script + '"></script><link href="' + style + '">';
+      const opened: string[] = [];
+      // Only a separate, explicit restore may download missing public files.
+      const requested: string[] = [];
+      const writes: string[] = [];
+      let release = "old";
+      let assetType = "text/javascript";
+      const context = {
+        URL,
+        fetch: async (url: string, init: RequestInit) => {
+          expect(new URL(url).origin).toBe(origin);
+          expect(init.credentials).toBe("omit");
+          expect(init.redirect).toBe("error");
+          const path = new URL(url).pathname;
+          requested.push(path);
+          return path === "/web-release.json"
+            ? Response.json({ release, language: lang })
+            : new Response("fixture", {
+                headers: { "content-type": assetType },
+              });
+        },
+        self: {
+          location: { origin },
+          addEventListener(type: string, handler: (event: unknown) => void) {
+            if (type === "message") listeners.push(handler);
+          },
+        },
+        // Record every write, so even a silent overwrite fails the test.
+        caches: {
+          has: async () => {
+            if (!accessible) throw new Error("storage denied");
+            return exists;
+          },
+          open: async (name: string) => {
+            opened.push(name);
+            return {
+              keys: async () => [...files].map((url) => ({ url })),
+              put: async (url: string) => {
+                writes.push(url);
+                files.add(url);
+              },
+              match: async (path: string) =>
+                files.has(href(path)) ? { text: async () => html } : undefined,
+            };
+          },
+        },
+      };
+      const list = lang === "en" ? "PRECACHE" : "CORE";
+      const { name, paths } = runInNewContext(
+        read(web + "/public/sw.js") + "\n;({name: CACHE, paths: " + list + "})",
+        context,
+      ) as { name: string; paths: string[] };
+      for (const asset of [...paths, script, style]) files.add(href(asset));
+      // Only a private reply channel receives the answer to an explicit check.
+      async function probe(type = "LESSON_CACHE_STATUS", source = href("/")) {
+        const pending: Promise<unknown>[] = [];
+        const replies: unknown[] = [];
+        for (const send of listeners)
+          send({
+            // The page cannot supply a repair URL or request a private path.
+            data: { type, path: "/staff/private.js" },
+            source: { url: source },
+            ports: [{ postMessage: (reply: unknown) => replies.push(reply) }],
+            waitUntil: (p: Promise<unknown>) => pending.push(p),
+          });
+        await Promise.all(pending);
+        return replies;
+      }
+      expect(await probe("UNRELATED")).toEqual([]);
+      expect(opened).toEqual([]);
+      expect(await probe()).toEqual(["ready"]);
+      expect(opened).toEqual([name]);
+      for (const file of [
+        "/",
+        "/practice",
+        "/learning-core/curriculum-" + lang + ".json",
+        script,
+        style,
+      ]) {
+        expect(files.delete(href(file))).toBe(true);
+        expect(await probe()).toEqual(["missing"]);
+        files.add(href(file));
+      }
+      // Checking never downloads or edits anything. Restoration must refuse
+      // a replacement release and a response disguised as a script.
+      expect(requested).toEqual([]);
+      expect(writes).toEqual([]);
+      const path = "/learning-core/practice.js";
+      const repair = "RESTORE_LESSON_FILES";
+      files.delete(href(path));
+      // A foreign document cannot request any storage change or download.
+      expect(await probe(repair, "https://other.invalid/")).toEqual([]);
+      expect(requested).toEqual([]);
+      expect(await probe(repair)).toEqual(["failed"]);
+      expect(requested).toEqual(["/web-release.json"]);
+      expect(writes).toEqual([]);
+      release = name.split("-").pop()!;
+      assetType = "text/html";
+      expect(await probe(repair)).toEqual(["failed"]);
+      expect(writes).toEqual([]);
+      requested.length = 0;
+      assetType = "text/javascript";
+      expect(await probe(repair)).toEqual(["ready"]);
+      expect(writes).toEqual([href(path)]);
+      expect(requested.filter((p) => p !== "/web-release.json")).toEqual([
+        path,
+      ]);
+      // Missing chunks are read from cached HTML, including the query string.
+      files.delete(href(script));
+      expect(await probe(repair)).toEqual(["ready"]);
+      expect(writes).toEqual([href(path), href(script)]);
+      expect(await probe()).toEqual(["ready"]);
+      html = "<html></html>";
+      expect(await probe()).toEqual(["missing"]);
+      exists = false;
+      opened.length = 0;
+      expect(await probe()).toEqual(["missing"]);
+      accessible = false;
+      expect(await probe()).toEqual(["unavailable"]);
+      expect(opened).toEqual([]);
+    });
     test("the public address and direct installation help work on one device without a QR reader", () => {
       // Exercise shared UI before rebuilding both mirrors. Server markup must also
       // offer a usable address before hydration or if clipboard access is denied.

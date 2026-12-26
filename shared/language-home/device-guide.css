@@ -418,3 +418,71 @@ html body #backup {
   flex-wrap: wrap;
   gap: 0.55rem;
 }
+
+/* Home replaces the install shortcut with an optional offline check when
+   opened as an app. Retain the same position, contrast and touch target. */
+.learning-home .lh-install[data-offline-shortcut] {
+  display: inline-flex;
+}
+.device-guide #offline-ready {
+  margin-block-start: 10px;
+  padding-inline: 12px;
+  border: 1px solid #afcec6;
+  border-radius: 12px;
+  background: #fff;
+  scroll-margin-top: 5rem;
+}
+.device-guide #offline-ready summary {
+  padding-block: 9px;
+  min-height: 46px;
+  color: #00574d;
+  font-weight: 700;
+  cursor: pointer;
+}
+.device-guide #offline-ready summary:focus-visible {
+  outline: 3px solid #005e53;
+  outline-offset: 3px;
+}
+/* Use words for every result. Colour is a secondary cue only. */
+.device-guide #offline-ready [data-lesson-cache] {
+  color: #124e46;
+  font-weight: 650;
+}
+.device-guide #offline-ready [data-lesson-cache="missing"],
+.device-guide #offline-ready [data-lesson-cache="unavailable"] {
+  color: #83400c;
+}
+.device-guide #offline-ready button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-block: 5px 12px;
+  padding: 6px 12px;
+  min-height: 46px;
+  max-width: 100%;
+  border: 1px solid #347569;
+  border-radius: 10px;
+  background: #e9f5ef;
+  color: #00574d;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+/* Separate download and recheck actions without reducing the tap area. */
+.device-guide #offline-ready button[data-restore-lessons] {
+  margin-inline-end: 10px;
+  background: #00574d;
+  color: #fff;
+}
+.device-guide #offline-ready button svg {
+  flex: none;
+}
+.device-guide #offline-ready [data-lesson-cache="failed"] {
+  color: #83400c;
+}
+.device-guide #offline-ready button:disabled {
+  color: #3a5550;
+  background: #f0f3f2;
+  cursor: wait;
+}

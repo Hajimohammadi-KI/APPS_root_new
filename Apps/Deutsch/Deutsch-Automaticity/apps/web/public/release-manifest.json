@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-26T17:10:43.187Z",
+  "publishedAt": "2026-12-26T19:07:25.562Z",
   "version": "20.9.67",
-  "webRelease": "2026.12.26.7",
+  "webRelease": "2026.12.26.8",
   "changes": [
+    "Mit „Offline“ kannst du die Lektionsdateien in der App prüfen. Starte direkt aus der Android-Hilfe. Bei kurzen Aufgaben ist die Schaltfläche zum Prüfen auf dem Handy leichter erreichbar.",
     "In Safari kannst du direkt aus der Installationshilfe weiterlernen. Die Anleitung zeigt, wie du die App auf dem iPhone oder iPad zum Home-Bildschirm hinzufügst.",
     "Über „Installieren“ auf der Startseite erhältst du die Anleitung für iPhone, iPad, Mac, Windows-PCs und -Tablets sowie Android-Smartphones und -Tablets. Je nach Browser kannst du die App direkt installieren.",
     "In Schreibvorschlägen sind geänderte Wörter unterstrichen. Vergleiche den Vorschlag mit deinem Text und entscheide selbst. Freie Texte bleiben unbewertet.",

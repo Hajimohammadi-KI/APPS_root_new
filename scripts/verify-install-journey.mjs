@@ -248,6 +248,15 @@ async function journey(
           assert((await overflow()) <= 1, "Apple help overflow");
         }
       }
+    } else if (platform === "android") {
+      // Android users who decline a prompt still need a direct route to
+      // the same activity, including tablets without a native offer.
+      await expect(practice).toHaveAttribute(
+        "href",
+        await start.getAttribute("href"),
+      );
+      await expect(practice).toBeVisible();
+      assert((await practice.boundingBox()).height >= 44);
     } else await expect(practice).toHaveCount(0);
 
     // The same anchor should work again after manually closing it, including
@@ -264,6 +273,52 @@ async function journey(
           lang + "-" + name + ".png",
         ),
       });
+
+    // Real hit testing catches an open guide painted over a sticky toolbar.
+    // Checking only target dimensions missed both 44-pixel controls on tablets.
+    if (["ipad", "mac", "tablet", "iphone", "phone"].includes(name)) {
+      await summary.evaluate((node) => {
+        window.dispatchEvent(new Event("touchstart"));
+        window.scrollBy(0, node.getBoundingClientRect().top - 9);
+      });
+      const tools = page.locator(
+        "header :is(.mobile-menu,.app-tools > summary,.calm-header-tools > summary,.learner-actions details > summary):visible",
+      );
+      assert((await tools.count()) > 0);
+      await expect
+        .poll(
+          () =>
+            tools.evaluateAll((nodes) =>
+              nodes.every((node) => {
+                const box = node.getBoundingClientRect();
+                return node.contains(
+                  document.elementFromPoint(
+                    box.x + box.width / 2,
+                    box.y + box.height / 2,
+                  ),
+                );
+              }),
+            ),
+          {
+            timeout: 2000,
+            message: "The installation panel must stay below the header",
+          },
+        )
+        .toBe(true);
+      // A real tap opens the navigation without closing the install guide.
+      const menu = page
+        .locator("header .mobile-menu[aria-expanded]:visible")
+        .first();
+      if (profile.hasTouch && (await menu.count())) {
+        await menu.tap();
+        await expect(menu).toHaveAttribute("aria-expanded", "true");
+        await page.keyboard.press("Escape");
+        await expect(menu).toHaveAttribute("aria-expanded", "false");
+        await expect(guide).toBeVisible();
+      }
+      await open();
+      await expect(summary).toBeFocused();
+    }
 
     // Inject only a simulated, single-use browser prompt. This never triggers
     // the operating system, and an accepted choice alone cannot claim success.
@@ -305,6 +360,16 @@ async function journey(
       await expect(guide).toHaveAttribute("data-install-state", "installed");
       await expect(steps).toHaveCount(0);
       await expect(link).toHaveCount(0);
+      // The install event fires in the browser tab. It does not open the
+      // installed window and must never manufacture a standalone observation.
+      const report = page.locator("[data-device-check]");
+      await expect(report).toContainText("حالت فعلی این پنجره · مرورگر");
+      // After installation offer the address for another device. Do not
+      // tell an already installed learner they can practise before installing.
+      await expect(guide.locator(".device-direct > p")).toContainText(
+        "دستگاه دیگر",
+      );
+      await expect(page.locator("[data-offline-shortcut]")).toHaveCount(0);
     }
     // Exercise a fresh share link on reload as well as a shortcut click.
     // A real iOS standalone session must still offer cross-device transfer.
@@ -354,6 +419,23 @@ async function journey(
         // The installed app should never ask the learner to switch to a browser.
         await expect(practice).toHaveCount(0);
         await expect(guide.locator(".device-transfer a")).toBeVisible();
+        // A simulated iOS launch identifies this window only. Workers are
+        // blocked here, so the app must not claim that lessons are cached.
+        await expect(page.locator("[data-device-check]")).toContainText(
+          "حالت فعلی این پنجره · برنامهٔ مستقل",
+        );
+        const offline = page.locator("[data-offline-shortcut]");
+        await expect(offline).toHaveAttribute("href", "#offline-ready");
+        await offline.tap();
+        await expect(page.locator("#offline-ready")).toBeInViewport();
+        await expect(page.locator("[data-lesson-cache]")).toHaveAttribute(
+          "data-lesson-cache",
+          "unavailable",
+          { timeout: 13000 },
+        );
+        await expect(
+          page.locator('[data-observation="offlineLaunch"]'),
+        ).toHaveValue("not-tested");
         await guide.locator("select").selectOption("android");
         await expect(steps).toContainText(menu.android);
       }
@@ -392,7 +474,7 @@ async function journey(
     }
     // Open the lesson by touch or keyboard on a fresh WebKit visit. It must
     // remain usable on the website without submitting a real learner answer.
-    if (["ipad", "mac", "iphone"].includes(name)) {
+    if (["ipad", "mac", "iphone", "phone", "tablet"].includes(name)) {
       const tab = await context.newPage();
       try {
         tab.on("pageerror", (e) => errors.push(e.message.slice(0, 200)));
@@ -412,6 +494,8 @@ async function journey(
         ).toHaveAttribute("sizes", "180x180");
         const target = new URL(await main.getAttribute("href"), origin);
         assert.equal(target.origin, origin);
+        // Continue by touch on Android and iOS, including a phone with
+        // no native install prompt. Opening a lesson must not trigger one.
         if (profile.hasTouch) await direct.tap();
         else await direct.press("Enter");
         await tab.waitForURL(target.href);
@@ -422,8 +506,23 @@ async function journey(
           await tab.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth + 1,
           ),
-          "Apple lesson overflow",
+          "Direct lesson overflow",
         );
+        // Measure the usable window with browser chrome while the keyboard
+        // is closed. Keep both the exercise and the check action readable.
+        if (name === "iphone" || name === "phone") {
+          await tab.setViewportSize(
+            name === "iphone"
+              ? { width: 390, height: 664 }
+              : { width: 360, height: 740 },
+          );
+          await expect(tab.locator("#practice-prompt")).toBeInViewport({
+            ratio: 1,
+          });
+          await expect(
+            tab.locator(".task-panel form button[type=submit]"),
+          ).toBeInViewport({ ratio: 1 });
+        }
         // Never submit an exercise to a public preview or to a learner account.
         if (name === "iphone" && target.hostname === "127.0.0.1")
           await checkPhoneReview(tab, origin, lang);
@@ -595,6 +694,59 @@ if (process.env.INSTALL_WINDOWS_BROWSERS === "1") {
           "Install this site as an app",
           { timeout: 30000 },
         );
+        // Inspect the active worker, still offline. A browser tab must never
+        // count as a standalone launch, even when all files are present.
+        const panel = page.locator("#offline-ready");
+        await panel.locator("summary").click();
+        const result = panel.locator("[data-lesson-cache]");
+        await expect(result).toHaveAttribute("data-lesson-cache", "ready", {
+          timeout: 15000,
+        });
+        await expect(
+          page.locator('[data-observation="offlineLaunch"]'),
+        ).toHaveValue("not-tested");
+        // Exercise eviction in the disposable loopback profile only. Deleting
+        // a single public script must invalidate the previous positive answer.
+        if (new URL(origin).hostname === "127.0.0.1") {
+          const removed = await page.evaluate(async () => {
+            const names = (await caches.keys()).filter((name) =>
+              /^(?:english-automaticity|deutschflow)-web-/.test(name),
+            );
+            if (names.length !== 1) return false;
+            return (await caches.open(names[0])).delete(
+              "/learning-core/practice.js",
+            );
+          });
+          assert(removed, "missing local test fixture");
+          await panel.locator("button").click();
+          await expect(result).toHaveAttribute("data-lesson-cache", "missing");
+          // Offline recovery cannot pass. With connectivity restored, the
+          // explicit repair must recover the script for a second offline launch.
+          const repair = panel.locator("[data-restore-lessons]");
+          await repair.click();
+          await expect(result).toHaveAttribute("data-lesson-cache", "failed", {
+            timeout: 16000,
+          });
+          await ctx.setOffline(false);
+          await repair.click();
+          await expect(result).toHaveAttribute("data-lesson-cache", "ready", {
+            timeout: 26000,
+          });
+          await ctx.setOffline(true);
+          // Open the same recommended task in a new document so an in-memory
+          // exercise cannot accidentally pass the offline recovery assertion.
+          const lesson = await page
+            .locator(".lh-primary[href*=task]")
+            .first()
+            .getAttribute("href");
+          assert(lesson && new URL(lesson, origin).origin === origin);
+          await page.goto(new URL(lesson, origin).href, {
+            waitUntil: "domcontentloaded",
+          });
+          await expect(page.locator("#practice-response")).toBeVisible({
+            timeout: 15000,
+          });
+        }
         console.log(channel, origin, "real install offer and offline guide OK");
       } finally {
         await ctx.close();

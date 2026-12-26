@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-26T17:10:43.187Z",
+  "publishedAt": "2026-12-26T19:07:25.562Z",
   "version": "27.4.69",
-  "webRelease": "2026.12.26.7",
+  "webRelease": "2026.12.26.8",
   "changes": [
+    "Select Offline in the app to check lesson files. Start practising directly from the Android guide, with the short answer and its check button closer together on phones.",
     "In Safari, continue with your current lesson straight from the install guide. Follow the updated iPhone or iPad steps to add the app to your Home Screen.",
     "Use Install at the top of Home for device-specific instructions on iPhone, iPad, Mac, Windows PCs and tablets, and Android phones and tablets. Your browser may offer a direct install.",
     "Writing suggestions now underline changed words. You can compare the original and choose how to revise it. Open writing stays ungraded.",

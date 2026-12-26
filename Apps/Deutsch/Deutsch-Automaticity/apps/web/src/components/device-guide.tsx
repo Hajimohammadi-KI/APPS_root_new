@@ -2,14 +2,18 @@
 
 import { DeviceCheck } from "./device-check";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Copy, MonitorSmartphone } from "lucide-react";
+// The shortcut and guide share the native offer with the header and Settings.
+import { ChevronDown, Copy, Download, MonitorSmartphone } from "lucide-react";
+import { useDeviceInstall } from "./use-device-install";
 import {
   devicePlatform,
-  launchedAsApp,
+  insideMessageBrowser,
   type InstallPlatform,
 } from "./device-platform";
 import "./device-guide.css";
 
+// Keep menu text recognizable across device languages. The public path is
+// the browser installation and never requires a downloaded Windows package.
 const names = {
   ipad: "iPad",
   iphone: "iPhone",
@@ -28,22 +32,33 @@ const instructions = {
       "Choose Add to Home Screen. Turn on Open as Web App if shown, then tap Add.",
     ],
     mac: [
-      "Open this page in Safari on macOS Sonoma 14 or later.",
-      "Choose File → Add to Dock, then Add. On earlier versions, use the browser.",
+      "In Safari on macOS Sonoma 14 or later, choose File → Add to Dock, then Add.",
+      "In Chrome, use ⋮ → Cast, save and share → Install page as app if offered.",
     ],
     android: [
-      "Open this page in Chrome and tap the ⋮ menu.",
-      "Choose Install app or Add to Home screen, then Install if available.",
+      "Open the link in Chrome on your phone or tablet. Tap ⋮.",
+      "Choose Install and create shortcut → Install. On older versions, choose Install app or Add to Home screen → Install.",
     ],
     windows: [
-      "Open this page in Edge or Chrome.",
-      "Use the install icon in the address bar if available and confirm. If it is missing, bookmark the page and keep practising in the browser.",
-      "For the new standalone Windows installer, open the setup EXE. For older ZIP packages, extract all files and keep the matching .payload.zip alongside the EXE.",
+      "On your PC or tablet, use the install icon in the Edge or Chrome address bar if shown.",
+      "In Edge, use … → More tools → Apps → Install this site as an app.",
+      "In Chrome, use ⋮ → Cast, save and share → Install page as app. Confirm Install.",
     ],
     other: ["Choose your device above or continue in this browser."],
     title: "Install or open on another device",
     device: "Choose a device",
-    installed: "Already open as an app on this device.",
+    // An accepted prompt is distinct from a confirmed installation.
+    installed: "Installed on this device. Open the app from its icon.",
+    now: "Install on this device",
+    waiting: "Check the installation window in your browser.",
+    accepted: "Follow the browser prompts to finish installing.",
+    dismissed:
+      "Installation cancelled. You can practise here or use the menu later.",
+    failed: "The prompt is no longer available. Use the menu below.",
+    // An embedded browser may hide the system install menu.
+    chat: "To install, copy the address and open it in Safari on iPhone or iPad, or Chrome on Android.",
+    phones: "Android phone or tablet",
+    computers: "Windows PC or tablet",
     online:
       "Open the app from its icon while online before practising offline.",
     qr: "Scan with your phone or tablet. Only the public app address is in this code.",
@@ -68,22 +83,35 @@ const instructions = {
       "„Zum Home-Bildschirm“ wählen. Falls angezeigt, „Als Web-App öffnen“ aktivieren. Auf „Hinzufügen“ tippen.",
     ],
     mac: [
-      "Diese Seite in Safari ab macOS Sonoma 14 öffnen.",
-      "„Ablage → Zum Dock hinzufügen“ und dann „Hinzufügen“ wählen. Auf älteren Systemen im Browser üben.",
+      "Ab macOS Sonoma 14 in Safari „Ablage → Zum Dock hinzufügen“ wählen und mit „Hinzufügen“ bestätigen.",
+      "In Chrome unter ⋮ → „Streamen, speichern und teilen“ die Option „Seite als App installieren“ wählen, falls verfügbar.",
     ],
     android: [
-      "Diese Seite in Chrome öffnen und auf das Menü ⋮ tippen.",
-      "„App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen und die Installation bestätigen, falls angeboten.",
+      "Den Link auf dem Smartphone oder Tablet in Chrome öffnen und auf ⋮ tippen.",
+      "„Installieren und Verknüpfung erstellen“ → „Installieren“ wählen. In älteren Versionen „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen und die Installation bestätigen.",
     ],
     windows: [
-      "Diese Seite in Edge oder Chrome öffnen.",
-      "Falls angeboten, auf das Installationssymbol in der Adressleiste klicken und bestätigen. Sonst die Seite als Lesezeichen speichern und im Browser üben.",
-      "Für das neue eigenständige Windows-Programm die Setup-EXE öffnen. Bei älteren Paketen zuerst das ganze ZIP entpacken. Die Setup-EXE und die passende .payload.zip müssen im selben Ordner bleiben.",
+      "Am PC oder Tablet das Installationssymbol in der Adressleiste von Edge oder Chrome nutzen, falls vorhanden.",
+      "In Edge über … → „Weitere Tools“ → „Apps“ → „Diese Website als App installieren“ gehen.",
+      "In Chrome unter ⋮ → „Streamen, speichern und teilen“ → „Seite als App installieren“ auswählen und bestätigen.",
     ],
     other: ["Oben ein Gerät wählen oder im Browser weiterlernen."],
     title: "Installieren oder auf einem anderen Gerät öffnen",
     device: "Gerät auswählen",
-    installed: "Auf diesem Gerät bereits als App geöffnet.",
+    // Keep cancellation neutral and leave the manual installation route open.
+    installed:
+      "Auf diesem Gerät installiert. Du kannst die App über das Symbol öffnen.",
+    now: "Auf diesem Gerät installieren",
+    waiting: "Prüfe das Installationsfenster im Browser.",
+    accepted: "Schließe die Installation im Browser ab.",
+    dismissed:
+      "Installation abgebrochen. Du kannst hier üben oder die App später über das Menü installieren.",
+    failed:
+      "Das Installationsfenster ist nicht mehr verfügbar. Nutze das Menü unten.",
+    // Provide the same browser handoff on German support pages.
+    chat: "Kopiere zur Installation die Adresse. Öffne sie auf dem iPhone oder iPad in Safari und unter Android in Chrome.",
+    phones: "Android-Smartphone oder -Tablet",
+    computers: "Windows-PC oder -Tablet",
     online:
       "Vor dem Offline-Üben die App einmal über das Symbol mit Internetzugang öffnen.",
     qr: "Mit dem Handy oder Tablet scannen. Der Code enthält nur die öffentliche App-Adresse.",
@@ -104,6 +132,22 @@ type Language = keyof typeof instructions;
 // Keep action labels in the selected support language, but menu names in the
 // original guide stay recognizable when the OS itself uses German or English.
 const persian = {
+  // Use Persian for feedback and keep operating-system commands in isolation.
+  installed: "برنامه روی این دستگاه نصب شده است. آن را از آیکونش باز کن.",
+  now: "نصب روی این دستگاه",
+  waiting: "پنجرهٔ نصب را در مرورگر ببین.",
+  accepted: "مراحل نصب را در مرورگر کامل کن.",
+  dismissed:
+    "نصب را لغو کردی. می‌توانی همین‌جا تمرین کنی یا بعداً از منوی مرورگر نصب کنی.",
+  failed: "پنجرهٔ نصب در دسترس نیست. از مراحل زیر استفاده کن.",
+  online:
+    "برای تمرین آفلاین، یک بار برنامه را از آیکونش با اینترنت باز کن و صبر کن تا درس‌ها بارگیری شوند.",
+  // Explain the copy action before showing operating-system menu labels.
+  chat: "برای نصب، نشانی را کپی کن. در آیفون و آیپد آن را در سافاری و در اندروید در کروم باز کن.",
+  phones: "گوشی یا تبلت اندرویدی",
+  computers: "کامپیوتر یا تبلت ویندوزی",
+  qr: "برای باز کردن روی دستگاه دیگر، کد را با دوربین گوشی یا تبلت اسکن کن.",
+  backup: "پشتیبان‌گیری و انتقال پیشرفت",
   sameDevice:
     "اگر داخل چت هستی، این نشانی را در مرورگر همین دستگاه باز کن. برای تمرین به نصب یا اسکن کد نیازی نداری.",
   copy: "کپی نشانی",
@@ -112,18 +156,146 @@ const persian = {
   fixes: "پیگیری رفع مشکل نصب",
   roadmap: "رودمپ اصلاحات",
 };
-const appleHint =
-  "نشانی را در سافاری باز کن. از منوی اشتراک‌گذاری، «افزودن به صفحهٔ اصلی» را بزن. اگر لازم بود «بیشتر» را باز کن. در صورت نمایش، «باز کردن به‌عنوان برنامهٔ وب» را روشن و «افزودن» را انتخاب کن.";
-const helpFa: Record<InstallPlatform, string> = {
-  ipad: appleHint,
-  iphone: appleHint,
-  mac: "در مک با سونوما ۱۴ یا جدیدتر، نشانی را در سافاری باز کن و از منوی فایل «افزودن به داک» را بزن.",
-  windows:
-    "در اج یا کروم از آیکون نصب استفاده کن. اگر نبود، صفحه را نشانک بگذار. در نسخهٔ مستقل جدید فقط فایل نصب را باز کن. اگر بستهٔ فشردهٔ قبلی ویندوز را داری، همهٔ فایل‌ها را استخراج کن و فایل نصب را کنار بستهٔ همراهش نگه دار.",
-  android:
-    "در کروم از منوی سه‌نقطه «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را بزن.",
-  other: "برای دیدن مراحل نصب، دستگاهت را انتخاب کن.",
+// Isolate each real browser menu path from right-to-left punctuation. Keep
+// older labels discoverable when the menu differs across browser versions.
+// Short verbs and intact menu names keep the last Apple action visible
+// even when the phone is only 320 CSS pixels wide.
+const appleSteps = [
+  <>
+    در{" "}
+    <bdi lang="en" dir="ltr">
+      Safari
+    </bdi>{" "}
+    «اشتراک‌گذاری» را بزن. در صورت نیاز منوی صفحه یا «بیشتر» را باز کن.
+  </>,
+  <>
+    «افزودن به صفحهٔ اصلی»{" "}
+    <bdi lang="en" dir="ltr">
+      (Add to Home Screen)
+    </bdi>{" "}
+    را بزن.
+  </>,
+  <>
+    اگر{" "}
+    <bdi lang="en" dir="ltr">
+      Open as Web App
+    </bdi>{" "}
+    را دیدی، روشنش کن و «افزودن» را بزن.
+  </>,
+];
+const helpFa = {
+  ipad: appleSteps,
+  iphone: appleSteps,
+  mac: [
+    <>
+      در{" "}
+      <bdi lang="en" dir="ltr">
+        macOS Sonoma 14
+      </bdi>{" "}
+      یا جدیدتر، لینک را در{" "}
+      <bdi lang="en" dir="ltr">
+        Safari
+      </bdi>{" "}
+      باز کن. از{" "}
+      <bdi lang="en" dir="ltr">
+        File → Add to Dock
+      </bdi>{" "}
+      گزینهٔ افزودن را بزن.
+    </>,
+    <>
+      در کروم، اگر گزینهٔ نصب را دیدی، از این مسیر استفاده کن.{" "}
+      <bdi lang="en" dir="ltr">
+        ⋮ → Cast, save and share → Install page as app
+      </bdi>
+    </>,
+  ],
+  windows: [
+    <>
+      در کامپیوتر یا تبلت، اگر آیکون نصب کنار نشانی هست، آن را بزن. در غیر این
+      صورت از منوی مرورگرت نصب کن.
+    </>,
+    <>
+      در اج{" "}
+      <bdi lang="en" dir="ltr">
+        Edge … → More tools → Apps → Install this site as an app
+      </bdi>
+    </>,
+    <>
+      در کروم{" "}
+      <bdi lang="en" dir="ltr">
+        Chrome ⋮ → Cast, save and share → Install page as app
+      </bdi>{" "}
+      را بزن و نصب را تأیید کن.
+    </>,
+  ],
+  android: [
+    <>
+      روی گوشی یا تبلت، لینک را در{" "}
+      <bdi lang="en" dir="ltr">
+        Chrome
+      </bdi>{" "}
+      باز کن و منوی سه‌نقطه را بزن.
+    </>,
+    <>
+      «نصب و ایجاد میان‌بر»{" "}
+      <bdi lang="en" dir="ltr">
+        (Install and create shortcut)
+      </bdi>{" "}
+      و سپس «نصب» را بزن.
+    </>,
+    <>
+      در نسخه‌های قدیمی‌تر، «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را بزن و نصب
+      را تأیید کن.
+    </>,
+  ],
+  other: [
+    <>
+      برای دیدن مراحل نصب، نوع دستگاه را از فهرست انتخاب کن. تمرین در مرورگر هم
+      امکان‌پذیر است.
+    </>,
+  ],
 };
+
+// Leave the guide and transfer links available even when the current device
+// runs in app mode. Hide only the extra invitation to install on Home.
+export function InstallShortcut({
+  support,
+}: Readonly<{ support: Language | "fa" }>) {
+  const { installed } = useDeviceInstall();
+  if (installed) return null;
+  return (
+    <a
+      className="lh-install"
+      href="#install"
+      aria-controls="install"
+      lang={support}
+      dir={support === "fa" ? "rtl" : "ltr"}
+      onClick={(event) => {
+        // Tapping the same fragment again does not fire hashchange. Reopen
+        // a closed guide but preserve normal modified clicks and history.
+        if (
+          window.location.hash === "#install" &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.shiftKey &&
+          !event.altKey
+        ) {
+          event.preventDefault();
+          window.dispatchEvent(new Event("automaticity:open-install"));
+        }
+      }}
+    >
+      <Download size={18} aria-hidden="true" />
+      <span>
+        {support === "fa"
+          ? "نصب"
+          : support === "de"
+            ? "Installieren"
+            : "Install"}
+      </span>
+    </a>
+  );
+}
 
 export function DeviceGuide({
   language,
@@ -138,7 +310,10 @@ export function DeviceGuide({
 }>) {
   const [device, setDevice] = useState<InstallPlatform>();
   const [selected, setSelected] = useState<InstallPlatform>();
-  const [installed, setInstalled] = useState(false);
+  // Browser hints never leave this page and do not enter a backup or report.
+  const [embedded, setEmbedded] = useState(false);
+  // Use the browser's real state even if the learner previews another device.
+  const { installed, status, canPrompt, promptInstall } = useDeviceInstall();
   const [copied, setCopied] = useState<"copied" | "manual" | null>(null);
   const guideRef = useRef<HTMLDivElement>(null);
   // A fragment scroll alone leaves the home accordion closed. Support pages
@@ -167,30 +342,39 @@ export function DeviceGuide({
           return;
         }
       }
+      // Keyboard users should arrive at the visible disclosure after a jump.
+      if (target instanceof HTMLDetailsElement)
+        target
+          .querySelector<HTMLElement>("summary")
+          ?.focus({ preventScroll: true });
       target.scrollIntoView({ block: "start" });
     };
     reveal();
+    // A repeat Home shortcut has no hash change, so handle its explicit request too.
+    window.addEventListener("automaticity:open-install", reveal);
     window.addEventListener("hashchange", reveal);
     window.addEventListener("automaticity:device-report", reveal);
     return () => {
+      window.removeEventListener("automaticity:open-install", reveal);
       window.removeEventListener("hashchange", reveal);
       window.removeEventListener("automaticity:device-report", reveal);
     };
   }, [surface, device]);
   useEffect(() => {
-    const sync = () => {
-      setDevice(devicePlatform(navigator));
-      setInstalled(launchedAsApp());
-    };
-    sync();
-    const mode = window.matchMedia("(display-mode: standalone)");
-    mode.addEventListener("change", sync);
-    return () => mode.removeEventListener("change", sync);
+    // Detection supplies a default only. Never replace a manual selection.
+    setDevice(devicePlatform(navigator));
+    setEmbedded(insideMessageBrowser(navigator.userAgent));
   }, []);
   const choice = selected ?? device ?? "other";
   const t = instructions[support === "fa" ? language : (support ?? language)];
   const fa = support === "fa";
   const actions = fa ? persian : t;
+  // Only this device can accept this browser's prompt. Manual paths stay
+  // visible on cancellation, failure, and while awaiting browser confirmation.
+  const here = device === choice;
+  const steps = fa ? helpFa[choice] : t[choice];
+  const message =
+    here && status !== "manual" && status !== "ready" ? actions[status] : null;
   const url =
     language === "en"
       ? "https://english-grammar-automaticity-pwa.vercel.app/"
@@ -206,6 +390,32 @@ export function DeviceGuide({
       setCopied("manual");
     }
   }
+  // Keep the address in the real reading order for both touch and keyboard.
+  // An actual native offer takes precedence over a messenger hint.
+  const handoffFirst =
+    embedded &&
+    status === "manual" &&
+    here &&
+    (device === "android" || device === "iphone" || device === "ipad");
+  const address = (
+    <div
+      className="device-direct"
+      lang={fa ? "fa" : undefined}
+      dir={fa ? "rtl" : "ltr"}
+    >
+      <p>{handoffFirst ? actions.chat : actions.sameDevice}</p>
+      <div className="device-address">
+        <bdi dir="ltr" translate="no">
+          {url}
+        </bdi>
+        <button type="button" data-copy-address="" onClick={copyAddress}>
+          <Copy aria-hidden="true" size={17} />
+          {actions.copy}
+        </button>
+      </div>
+      <div role="status">{copied && actions[copied]}</div>
+    </div>
+  );
   const guide = (
     <div
       ref={guideRef}
@@ -213,35 +423,20 @@ export function DeviceGuide({
       id={surface === "inline" && !onOpenBackup ? "install" : undefined}
       className="device-guide"
       data-platform={choice}
+      data-install-state={status}
       lang={support === "fa" ? language : (support ?? language)}
       dir="ltr"
     >
+      {/* Only embedded browsers need to hand off to Safari or Chrome first. */}
+      {handoffFirst && address}
+      {/* Put the actionable steps before transfer links on a single phone. */}
       <div
-        className="device-direct"
+        className="device-steps"
         lang={fa ? "fa" : undefined}
         dir={fa ? "rtl" : "ltr"}
       >
-        <p>{actions.sameDevice}</p>
-        <div className="device-address">
-          <bdi dir="ltr" translate="no">
-            {url}
-          </bdi>
-          <button type="button" data-copy-address="" onClick={copyAddress}>
-            <Copy aria-hidden="true" size={17} />
-            {actions.copy}
-          </button>
-        </div>
-        <div role="status">{copied && actions[copied]}</div>
-      </div>
-      <div>
         <label>
-          {fa ? (
-            <span lang="fa" dir="rtl">
-              انتخاب دستگاه
-            </span>
-          ) : (
-            t.device
-          )}
+          <span>{fa ? "دستگاه" : t.device}</span>
           <select
             value={choice}
             onChange={(e) =>
@@ -253,37 +448,59 @@ export function DeviceGuide({
             ) : null}
             {Object.entries(names).map(([id, name]) => (
               <option key={id} value={id}>
-                {name}
+                {id === "android"
+                  ? actions.phones
+                  : id === "windows"
+                    ? actions.computers
+                    : name}
               </option>
             ))}
           </select>
         </label>
-        <div aria-live="polite">
-          {device === choice && installed ? (
-            <p>{t.installed}</p>
-          ) : (
-            <>
-              {fa || !support ? (
-                <p lang="fa" dir="rtl">
-                  {helpFa[choice]}
-                </p>
-              ) : null}
-              <ol>
-                {t[choice].map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-            </>
-          )}
+        {/* No automatic prompts. Show the real action only after the browser
+            supplies an offer, and only for the device it belongs to. */}
+        {here && canPrompt ? (
+          <button
+            type="button"
+            className="device-now"
+            data-install-now=""
+            onClick={() => void promptInstall()}
+          >
+            <Download aria-hidden="true" size={18} />
+            {actions.now}
+          </button>
+        ) : null}
+        <div className="device-status" role="status">
+          {message}
         </div>
-        <p>{t.online}</p>
+        {!(here && installed) ? (
+          <ol dir={fa ? "rtl" : "ltr"}>
+            {steps.map((step, index) => (
+              <li key={choice + index}>{step}</li>
+            ))}
+          </ol>
+        ) : null}
+        <p className="device-online">{actions.online}</p>
+        {/* Settings and Support may not have a selected help language yet. */}
+        {!support && !(here && installed) ? (
+          <p lang="fa" dir="rtl">
+            {helpFa[choice].map((step, index) => (
+              <span key={choice + index}>{step} </span>
+            ))}
+          </p>
+        ) : null}
       </div>
+      {/* In ordinary browsers transfer follows the current device steps. */}
+      {!handoffFirst && address}
       <figure>
         <a href={url} aria-label={url} className="device-code">
           <span aria-hidden="true" />
           <bdi>{new URL(url).hostname}</bdi>
         </a>
-        <figcaption>{t.qr}</figcaption>
+        {/* Keep the QR explanation in the same language as the steps. */}
+        <figcaption lang={fa ? "fa" : undefined} dir={fa ? "rtl" : "ltr"}>
+          {actions.qr}
+        </figcaption>
       </figure>
       <a
         className="device-fixes"
@@ -293,7 +510,7 @@ export function DeviceGuide({
       >
         {actions.fixes}
       </a>
-      <div className="device-transfer">
+      <div className="device-transfer" dir={fa ? "rtl" : "ltr"}>
         {fa ? (
           <p lang="fa" dir="rtl">
             نصب یا اسکن کد، پیشرفت را منتقل نمی‌کند. برای همگام‌سازی از کد خصوصی
@@ -305,12 +522,15 @@ export function DeviceGuide({
           <p>{t.transfer}</p>
         )}
         <a
+          lang={fa ? "fa" : undefined}
+          dir={fa ? "rtl" : "ltr"}
           onClick={onOpenBackup}
           href={
             language === "en" ? "/settings#backup" : "/einstellungen#backup"
           }
         >
-          {t.backup}
+          {/* Let the learner choose to transfer progress separately. */}
+          {actions.backup}
         </a>
       </div>
     </div>
@@ -323,7 +543,8 @@ export function DeviceGuide({
           <MonitorSmartphone aria-hidden="true" />
           {fa ? (
             <span lang="fa" dir="rtl">
-              نصب روی این دستگاه یا دستگاه دیگر
+              {/* Avoid a second title line on small phones and acknowledge installed mode. */}
+              {installed ? "نصب روی دستگاه دیگر" : "نصب روی این دستگاه"}
             </span>
           ) : (
             <span>{t.title}</span>

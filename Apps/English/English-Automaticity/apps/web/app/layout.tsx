@@ -1,4 +1,6 @@
 import { SyncRuntime } from "@/components/sync-runtime";
+// Capture the first browser offer before the client component tree hydrates.
+import { installBootstrap } from "@/components/install-bootstrap";
 import { SupportDisplay } from "@/components/learning-support";
 import { LearningRecoveryBoundary } from "@/features/components/learning-recovery-boundary";
 import type { Metadata, Viewport } from "next";
@@ -66,6 +68,10 @@ export default function RootLayout({
     // Keep the English application LTR at the document boundary; Persian
     // learning aids opt into RTL only on their own scoped containers.
     <html lang="en" dir="ltr">
+      <head>
+        {/* Only hold the event. The learner explicitly opens the native dialog. */}
+        <script id="install-offer">{installBootstrap}</script>
+      </head>
       <body>
         <LearningRecoveryBoundary>
           <AppStoreProvider>

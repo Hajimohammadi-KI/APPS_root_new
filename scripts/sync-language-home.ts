@@ -9,6 +9,10 @@ const files = {
   "device-check-model.ts": "components/device-check-model.ts",
   "device-check.tsx": "components/device-check.tsx",
   "device-platform.ts": "components/device-platform.ts",
+  // Keep the single-use browser prompt shared by Home, Settings and the shell.
+  "install-bootstrap.ts": "components/install-bootstrap.ts",
+  "install-controller.ts": "components/install-controller.ts",
+  "use-device-install.ts": "components/use-device-install.ts",
   "placement.tsx": "components/placement.tsx",
   "placement.css": "components/placement.css",
   "progress-sync.tsx": "components/progress-sync.tsx",
@@ -54,6 +58,19 @@ const files = {
   "studio-calm.css": "app/studio/source/calm.css",
 };
 const check = Bun.argv.includes("--check");
+// Limit installation work to the header, device guide and its browser helpers.
+const installOnly = Bun.argv.includes("--install");
+const installFiles = new Set([
+  // The head script must be delivered together with its one-shot consumer.
+  "install-bootstrap.ts",
+  "install-controller.ts",
+  "use-device-install.ts",
+  "device-platform.ts",
+  "device-guide.tsx",
+  "device-guide.css",
+  "learning-home.tsx",
+  "learning-home.css",
+]);
 
 // shared/navigation-config.json is the one list of learner routes; the React
 // navigation reads it through this generated module.
@@ -73,10 +90,12 @@ if (check) {
     throw Error(
       "Home mirror differs: shared/language-home/navigation-config.ts",
     );
-} else await Bun.write(generatedPath, generated);
+} else if (!installOnly) await Bun.write(generatedPath, generated);
 
 for (const target of targets)
   for (const [source, destination] of Object.entries(files)) {
+    // Keep write and verification scopes identical.
+    if (installOnly && !installFiles.has(source)) continue;
     const bytes = await Bun.file(
       resolve(root, "shared/language-home", source),
     ).text();

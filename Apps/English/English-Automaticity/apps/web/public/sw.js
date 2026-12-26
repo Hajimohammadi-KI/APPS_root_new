@@ -1,6 +1,8 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
 // Cache public improvements with the app while keeping the staff archive private.
-const CACHE = "english-automaticity-web-2026.12.24.5";
+// Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
+// Refresh the cached Home and install guide together. Keep learner storage intact.
+const CACHE = "english-automaticity-web-2026.12.26.6";
 // Every Next.js document, including the fallback, needs its own build assets.
 const APP_PAGES = [
   "/",
@@ -39,7 +41,8 @@ const PRECACHE = [
   "/practice",
   "/learning-core/practice.js",
   "/learning-core/progress-sync.js",
-  "/learning-core/local-pronunciation-worker.js",
+  // The optional phoneme experiment loads on demand on the local workstation.
+  // Installing the student lessons must never require this excluded worker.
   "/learning-core/overview.js",
   "/learning-core/practice.css",
   "/learning-core/support-language.js",
@@ -195,6 +198,8 @@ self.addEventListener("fetch", (event) => {
   if (
     url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/") ||
+    // Never serve an old pilot document after a local review session ends.
+    url.pathname === "/writing" ||
     // These optional checks require fresh data, even in an installed app.
     url.pathname === "/release-manifest.json" ||
     /^\/learning-core\/scheduler-pilot-(?:en|de)\.json$/u.test(url.pathname) ||

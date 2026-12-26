@@ -1,6 +1,8 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
 // Cache public improvements with the app while keeping the staff archive private.
-const CACHE = "deutschflow-web-2026.12.24.5";
+// Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
+// Refresh the cached Home and install guide together. Keep learner storage intact.
+const CACHE = "deutschflow-web-2026.12.26.6";
 // Every Next.js document needs its own build assets.
 const APP_PAGES = [
   "/",
@@ -27,7 +29,8 @@ const CORE = [
   "/device-access/grammar-tutor.js",
   "/learning-core/task-guide.js",
   "/local-transcription/worker.js",
-  "/replacements/de/grammar-runtime.js?v=2026.12.24.3",
+  // Keep the offline grammar preview in step with the German page.
+  "/replacements/de/grammar-runtime.js?v=2026.12.24.11",
   "/replacements/de/grammar-catalog.js?v=20261102-content-2",
   "/device-access/learning-path.js",
   "/device-access/grammar-drafts.js",
@@ -41,7 +44,8 @@ const CORE = [
   "/practice",
   "/learning-core/practice.js",
   "/learning-core/progress-sync.js",
-  "/learning-core/local-pronunciation-worker.js",
+  // The optional phoneme experiment loads on demand on the local workstation.
+  // Installing the student lessons must never require this excluded worker.
   "/learning-core/overview.js",
   "/learning-core/practice.css",
   "/learning-core/support-language.js",
@@ -191,6 +195,8 @@ self.addEventListener("fetch", (event) => {
   if (
     url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/") ||
+    // Never serve an old pilot document after a local review session ends.
+    url.pathname === "/writing" ||
     // These optional checks require fresh data, even in an installed app.
     url.pathname === "/release-manifest.json" ||
     /^\/learning-core\/scheduler-pilot-(?:en|de)\.json$/u.test(url.pathname) ||

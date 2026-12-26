@@ -1,11 +1,17 @@
 {
-  "publishedAt": "2026-12-24T13:10:26.436Z",
-  "version": "20.9.66",
-  "webRelease": "2026.12.24.5",
+  "publishedAt": "2026-12-26T16:22:06.848Z",
+  "version": "20.9.67",
+  "webRelease": "2026.12.26.6",
   "changes": [
-    "Sicherheitsupdate der Web-Technik. Gespeicherte Arbeit bleibt unverändert.",
-    "Auf kleinen Bildschirmen das Beispiel mit einem Tippen schließen und die Antwort weiterschreiben.",
-    "Wiederholungen und Fehler offline öffnen, passende Sie-Formen verwenden und Korrekturen vor der nächsten Aufgabe lesen.",
-    "Weitere Alltagsfehler prüfen, zum Beispiel er antwortet mich oder Angst für Hunde."
+    "Über „Installieren“ auf der Startseite erhältst du die Anleitung für iPhone, iPad, Mac, Windows-PCs und -Tablets sowie Android-Smartphones und -Tablets. Je nach Browser kannst du die App direkt installieren.",
+    "In Schreibvorschlägen sind geänderte Wörter unterstrichen. Vergleiche den Vorschlag mit deinem Text und entscheide selbst. Freie Texte bleiben unbewertet.",
+    "Der Support-Link führt direkt zum Formular. Du kannst deinen Bericht auf dem Gerät speichern. Es wird nichts automatisch gesendet.",
+    "Start und Fortschritt laden weniger Daten. Bei mehrdeutigen Bedingungssätzen kannst du beide Zeitformen vergleichen. Dein Text bleibt erhalten.",
+    "Übe offline mit genaueren Hinweisen zu komplexen Sätzen. Dein Text und deine Note bleiben unverändert. Links zum Fortschritt funktionieren in beiden Sprachen.",
+    "Zu jedem offenen Punkt siehst du, was noch fehlt. Im lokalen Test kannst du zu Texten auf B2–C2 eine Lehrkraft fragen. Note und Fortschritt bleiben unverändert.",
+    "Übe Relativsätze, Kommas und die passenden Verbformen. Dein eigener Text bleibt erhalten.",
+    "Die Seitenleiste und die Rückmeldung zum Schreiben wurden in der lokalen Vorschau geprüft.",
+    "Die Offline-Prüfung erkennt mehr Fehler in längeren Sätzen. Hinweise zu Nebensätzen, Artikeln und Kommas lassen sich zusammen prüfen.",
+    "Eigene Sätze offline prüfen. Du erhältst mehr Hinweise zu Fällen, Verbformen und Wortstellung. Dein Text bleibt erhalten."
   ]
 }

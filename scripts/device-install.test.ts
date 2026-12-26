@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+// Execute only the checked-in, constant page bootstrap in a disposable DOM stub.
+import { runInNewContext } from "node:vm";
 import { resolve } from "node:path";
 import deManifest from "../Apps/Deutsch/Deutsch-Automaticity/apps/web/src/app/manifest";
 import enManifest from "../Apps/English/English-Automaticity/apps/web/app/manifest";
@@ -22,9 +24,11 @@ for (const [lang, web, manifest] of [
           `
           import {createElement} from "react";
           import {renderToStaticMarkup} from "react-dom/server";
-          import {DeviceGuide} from "./shared/language-home/device-guide";
+          // Check both the optional shortcut and its destination before hydration.
+          import {DeviceGuide,InstallShortcut} from "./shared/language-home/device-guide";
+          const jump = renderToStaticMarkup(createElement(InstallShortcut,{support:"${lang}"}));
           const render = (props) => renderToStaticMarkup(createElement(DeviceGuide, {language:"${lang}", ...props}));
-          console.log(JSON.stringify([render({surface:"home", support:"fa"}),render({}), render({onOpenBackup:()=>{}})]));
+          console.log(JSON.stringify([render({surface:"home", support:"fa"}),render({}), render({onOpenBackup:()=>{}}),jump]));
           `,
         ],
         {
@@ -39,7 +43,7 @@ for (const [lang, web, manifest] of [
         },
       );
       if (result.exitCode) throw Error(result.stderr.toString().slice(-440));
-      const [home, support, dialog] = JSON.parse(
+      const [home, support, dialog, shortcut] = JSON.parse(
         result.stdout.toString(),
       ) as string[];
       const url =
@@ -55,7 +59,27 @@ for (const [lang, web, manifest] of [
         expect(html).toContain('href="/improvements.html#install"');
         expect(html).toContain('lang="fa"');
       }
+      // The server starts in the course language. The browser test verifies
+      // that the selected Persian support language is respected after hydration.
+      expect(shortcut).toContain('href="#install"');
+      expect(shortcut).toContain('aria-controls="install"');
+      expect(shortcut).toContain(
+        lang === "en" ? ">Install<" : ">Installieren<",
+      );
       expect(home).toContain("کپی");
+      // The first task on a phone is installation. Transfer and QR codes can
+      // follow, but neither a file download nor an account should be needed.
+      for (const markup of [home, support, dialog]) {
+        expect(markup.indexOf("<select")).toBeLessThan(
+          markup.indexOf("data-copy-address"),
+        );
+        expect(markup.indexOf("<ol")).toBeLessThan(
+          markup.indexOf("device-code"),
+        );
+        expect(markup).not.toMatch(/\.payload\.zip|\.exe\b/i);
+      }
+      expect(home).toContain("تبلت");
+      expect(home).toContain("گوشی");
       expect(home).toContain("نصب روی این دستگاه");
       // The public roadmap must remain discoverable with the accordion closed.
       expect(home.split("</details>").at(-1)).toContain(
@@ -63,6 +87,11 @@ for (const [lang, web, manifest] of [
       );
     });
     test("a standalone launcher can open Daily Coach with a real icon", () => {
+      // Real Chromium offers installation before React hydrates. An effect
+      // mounted in a provider cannot capture that first page event on its own.
+      expect(read(src + "/app/layout.tsx")).toMatch(
+        /<head>[\s\S]*?<script id="install-offer">\{installBootstrap\}<\/script>[\s\S]*?<\/head>/,
+      );
       const app = manifest();
       expect(app.start_url).toBe("/");
       expect(app.orientation).toBe("any");
@@ -143,11 +172,189 @@ test("distinguish iPad desktop browsing from macOS and preserve platform fallbac
     ["Mozilla/5.0 (iPad; CPU OS like Mac OS X)", "iPad", 5, "ipad"],
     ["Android", "Linux", 5, "android"],
     ["Windows NT", "Win32", 10, "windows"],
+    // Older phones can advertise Android compatibility, but cannot run
+    // current Windows desktop or Android installation flows.
+    ["Windows Phone 10.0; Android 6.0; Windows NT", "Win32", 5, "other"],
     ["Linux", "Linux", 0, "other"],
   ] as const)
     expect(devicePlatform({ userAgent, platform, maxTouchPoints })).toBe(
       expected,
     );
+});
+
+// Desktop mode on a tablet can strip “Android” from the user agent. Only
+// a supported platform hint should override the ambiguous Linux desktop UA.
+test("tablet desktop view can use a platform hint without guessing from screen size", async () => {
+  const { devicePlatform } =
+    await import("../shared/language-home/device-platform");
+  const desktop = {
+    userAgent: "Mozilla/5.0 (X11; Linux x86_64)",
+    platform: "Linux x86_64",
+    maxTouchPoints: 5,
+  };
+  expect(
+    devicePlatform({ ...desktop, userAgentData: { platform: "Android" } }),
+  ).toBe("android");
+  expect(devicePlatform(desktop)).toBe("other");
+});
+
+// Links sent by a teacher may open inside a messenger instead of Safari or
+// Chrome. Detect only explicit app markers so normal mobile browsing stays simple.
+test("embedded browsers get an early handoff without misclassifying Safari, Chrome or Edge", async () => {
+  const { insideMessageBrowser } =
+    await import("../shared/language-home/device-platform");
+  expect(
+    insideMessageBrowser(
+      "Mozilla/5.0 (Linux; Android 13; SM-G975F; wv) Version/4.0 Chrome/140",
+    ),
+  ).toBe(true);
+  expect(
+    insideMessageBrowser(
+      "Mozilla/5.0 (iPhone) AppleWebKit/605.1 Instagram 375.0",
+    ),
+  ).toBe(true);
+  expect(
+    insideMessageBrowser(
+      "Mozilla/5.0 (iPad) AppleWebKit/605.1 [FBAN/MessengerForiOS]",
+    ),
+  ).toBe(true);
+  expect(
+    insideMessageBrowser("Mozilla/5.0 (iPhone) Version/18 Mobile Safari/605.1"),
+  ).toBe(false);
+  expect(
+    insideMessageBrowser(
+      "Mozilla/5.0 (Linux; Android 13) Chrome/133.0 Mobile Safari/537.36",
+    ),
+  ).toBe(false);
+  expect(insideMessageBrowser("Mozilla/5.0 (Windows NT 10.0) Edg/137.0")).toBe(
+    false,
+  );
+});
+
+// In installed Edge and Chrome on Windows the first offer arrived 190–231 ms
+// before the React listener. Replay both orderings without launching an OS app.
+test("the parser catches an early offer and hands it off exactly once", async () => {
+  const { installBootstrap } =
+    await import("../shared/language-home/install-bootstrap");
+  const { createInstallController } =
+    await import("../shared/language-home/install-controller");
+  const browser = new EventTarget();
+  runInNewContext(installBootstrap, { window: browser });
+  let calls = 0;
+  const event = Object.assign(
+    new Event("beforeinstallprompt", { cancelable: true }),
+    {
+      prompt: async () => {
+        calls++;
+      },
+      userChoice: Promise.resolve({ outcome: "dismissed" }),
+    },
+  );
+  browser.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+  expect(calls).toBe(0);
+  const controller = createInstallController();
+  const stop = controller.watch(browser, () => false);
+  expect(controller.getSnapshot()).toBe("ready");
+  expect(await controller.request()).toBe("dismissed");
+  expect(calls).toBe(1);
+  stop();
+  const second = createInstallController();
+  const remove = second.watch(browser, () => false);
+  expect(await second.request()).toBe("unavailable");
+  remove();
+  // A pre-hydration installation supersedes a pending prompt. No listener
+  // from the bootstrap should remain after the live controller takes over.
+  runInNewContext(installBootstrap, { window: browser });
+  browser.dispatchEvent(event);
+  browser.dispatchEvent(new Event("appinstalled"));
+  const installed = createInstallController();
+  const end = installed.watch(browser, () => false);
+  expect(installed.getSnapshot()).toBe("installed");
+  expect(await installed.request()).toBe("unavailable");
+  end();
+  const unused = Object.assign(
+    new Event("beforeinstallprompt", { cancelable: true }),
+    {
+      prompt: async () => {},
+      userChoice: Promise.resolve({ outcome: "dismissed" }),
+    },
+  );
+  browser.dispatchEvent(unused);
+  expect(unused.defaultPrevented).toBe(false);
+});
+
+// Model two install controls sharing one browser event. Both need immediate
+// feedback, but only one may consume it, even when the first call is pending.
+test("only a browser installation event confirms success, even for rapid double taps", async () => {
+  const { createInstallController } =
+    await import("../shared/language-home/install-controller");
+  const controller = createInstallController();
+  const browser = new EventTarget();
+  const states: string[] = [];
+  const detach = controller.watch(browser, () => false);
+  const stop = controller.subscribe(() =>
+    states.push(controller.getSnapshot()),
+  );
+  let count = 0;
+  const prompt = Object.assign(
+    new Event("beforeinstallprompt", { cancelable: true }),
+    {
+      prompt: async () => {
+        count++;
+      },
+      userChoice: Promise.resolve({ outcome: "accepted" }),
+    },
+  );
+  browser.dispatchEvent(prompt);
+  expect(prompt.defaultPrevented).toBe(true);
+  expect(count).toBe(0);
+  const first = controller.request();
+  expect(await controller.request()).toBe("unavailable");
+  expect(await first).toBe("accepted");
+  expect(count).toBe(1);
+  expect(states).toEqual(["ready", "waiting", "accepted"]);
+  browser.dispatchEvent(new Event("appinstalled"));
+  expect(controller.getSnapshot()).toBe("installed");
+  stop();
+  detach();
+});
+
+// Stale, declined and unavailable prompts must leave a usable manual route.
+// Completion can also arrive before userChoice resolves on a slow browser.
+test("a stale prompt falls back safely, and late responses cannot undo installation", async () => {
+  const { createInstallController } =
+    await import("../shared/language-home/install-controller");
+  const controller = createInstallController();
+  const browser = new EventTarget();
+  const detach = controller.watch(browser, () => false);
+  const offer = (prompt: () => Promise<void>) =>
+    browser.dispatchEvent(
+      Object.assign(new Event("beforeinstallprompt"), {
+        prompt,
+        userChoice: Promise.resolve({ outcome: "dismissed" }),
+      }),
+    );
+  offer(async () => {
+    throw Error("already consumed");
+  });
+  expect(await controller.request()).toBe("unavailable");
+  expect(controller.getSnapshot()).toBe("failed");
+  offer(async () => {});
+  expect(await controller.request()).toBe("dismissed");
+  expect(controller.getSnapshot()).toBe("dismissed");
+  offer(async () => {
+    browser.dispatchEvent(new Event("appinstalled"));
+  });
+  await controller.request();
+  expect(controller.getSnapshot()).toBe("installed");
+  detach();
+  const standalone = createInstallController();
+  const unwatch = standalone.watch(browser, () => true);
+  offer(async () => {});
+  expect(standalone.getSnapshot()).toBe("installed");
+  expect(await standalone.request()).toBe("unavailable");
+  unwatch();
 });
 
 test("static launch pages and English support register for offline use", () => {

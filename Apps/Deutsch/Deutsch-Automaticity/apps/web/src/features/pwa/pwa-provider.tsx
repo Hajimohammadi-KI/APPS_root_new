@@ -1,30 +1,17 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 import {
   devicePlatform,
-  launchedAsApp,
   type InstallPlatform,
 } from "@/components/device-platform";
 export type { InstallPlatform } from "@/components/device-platform";
 
-export type InstallPromptResult = "accepted" | "dismissed" | "unavailable";
-
-interface BeforeInstallPromptEvent extends Event {
-  readonly userChoice: Promise<{
-    readonly outcome: "accepted" | "dismissed";
-    readonly platform: string;
-  }>;
-  prompt(): Promise<void>;
-}
+// The guide and all German buttons use the same one-shot browser event.
+import { useDeviceInstall } from "@/components/use-device-install";
+import type { PromptResult } from "@/components/install-controller";
+export type InstallPromptResult = PromptResult;
 
 interface PwaContextValue {
   readonly platform: InstallPlatform;
@@ -40,42 +27,16 @@ export function PwaProvider({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const [platform, setPlatform] = useState<InstallPlatform>("other");
-  const [installed, setInstalled] = useState(false);
-  const [installPrompt, setInstallPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
+  // Track actual installation independently of service-worker readiness.
+  const { installed, canPrompt, promptInstall } = useDeviceInstall();
   const [serviceWorkerReady, setServiceWorkerReady] = useState(false);
 
   useEffect(() => {
-    const displayMode = window.matchMedia("(display-mode: standalone)");
-
-    function updateInstalledState() {
-      setInstalled(launchedAsApp());
-    }
-
-    function captureInstallPrompt(event: Event) {
-      event.preventDefault();
-      setInstallPrompt(event as BeforeInstallPromptEvent);
-    }
-
-    function handleInstalled() {
-      setInstallPrompt(null);
-      setInstalled(true);
-    }
-
+    // Defer reading device hints until after server hydration.
     const initialStateTimer = window.setTimeout(() => {
       setPlatform(devicePlatform(navigator));
-      updateInstalledState();
     }, 0);
-    displayMode.addEventListener("change", updateInstalledState);
-    window.addEventListener("beforeinstallprompt", captureInstallPrompt);
-    window.addEventListener("appinstalled", handleInstalled);
-
-    return () => {
-      window.clearTimeout(initialStateTimer);
-      displayMode.removeEventListener("change", updateInstalledState);
-      window.removeEventListener("beforeinstallprompt", captureInstallPrompt);
-      window.removeEventListener("appinstalled", handleInstalled);
-    };
+    return () => window.clearTimeout(initialStateTimer);
   }, []);
 
   useEffect(() => {
@@ -113,26 +74,16 @@ export function PwaProvider({
     };
   }, []);
 
-  const promptInstall = useCallback(async (): Promise<InstallPromptResult> => {
-    if (!installPrompt) {
-      return "unavailable";
-    }
-
-    await installPrompt.prompt();
-    const choice = await installPrompt.userChoice;
-    setInstallPrompt(null);
-    return choice.outcome;
-  }, [installPrompt]);
-
+  // Forward a stable request function. Never retain a consumed event here.
   const value = useMemo<PwaContextValue>(
     () => ({
       platform,
       installed,
-      canPrompt: installPrompt !== null,
+      canPrompt,
       serviceWorkerReady,
       promptInstall,
     }),
-    [installPrompt, installed, platform, promptInstall, serviceWorkerReady],
+    [canPrompt, installed, platform, promptInstall, serviceWorkerReady],
   );
 
   return <PwaContext value={value}>{children}</PwaContext>;

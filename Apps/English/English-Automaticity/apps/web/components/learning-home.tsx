@@ -1,6 +1,7 @@
 "use client";
 import { ProgressSync } from "./progress-sync";
-import { DeviceGuide } from "./device-guide";
+// Home exposes the same guide as a shareable shortcut and a full device panel.
+import { DeviceGuide, InstallShortcut } from "./device-guide";
 import { QuickPlacement } from "./placement";
 import { LearningSupport } from "./learning-support";
 import { useEffect, useState, type ReactNode } from "react";
@@ -401,7 +402,11 @@ export function LearningHome({
       <header className="lh-heading">
         <div>
           <p className="lh-eyebrow">
-            {t.language} · {t.eyebrow}
+            {/* Keep the course identity visible when space is shared with Install. */}
+            <span>
+              {t.language}
+              <span className="lh-heading-subtitle"> · {t.eyebrow}</span>
+            </span>
           </p>
           <h1>
             {displayName && displayName !== t.fallback ? (
@@ -413,16 +418,23 @@ export function LearningHome({
             )}
           </h1>
         </div>
-        <a className="lh-settings" href="/practice?options=1#practice-options">
-          <Settings2 aria-hidden="true" />
-          <span>
-            {t.level} <strong>{nextStep?.level ?? level}</strong>
-          </span>
-          <span className="lh-sr-only">
-            {" "}
-            · {language === "en" ? "Change your level" : "Niveau ändern"}
-          </span>
-        </a>
+        {/* Treat installation as an optional utility, separate from starting a lesson. */}
+        <div className="lh-device-actions">
+          <InstallShortcut support={support} />
+          <a
+            className="lh-settings"
+            href="/practice?options=1#practice-options"
+          >
+            <Settings2 aria-hidden="true" />
+            <span>
+              {t.level} <strong>{nextStep?.level ?? level}</strong>
+            </span>
+            <span className="lh-sr-only">
+              {" "}
+              · {language === "en" ? "Change your level" : "Niveau ändern"}
+            </span>
+          </a>
+        </div>
       </header>
 
       <section className="lh-hero" aria-labelledby="lh-next-title">

@@ -53,6 +53,13 @@
 .learning-home .lh-tools :is(#install, #progress-sync) {
   scroll-margin-top: 6rem;
 }
+/* The touch shell already reserves 5rem plus its safe area. Applying both
+   offsets pushed the last installation step off a short iPhone screen. */
+@media (any-pointer: coarse) {
+  .learning-home .lh-tools #install {
+    scroll-margin-top: 0;
+  }
+}
 html body .learning-home .qp .qp-strip {
   margin-top: 12px;
   background: white;
@@ -175,6 +182,44 @@ html body .learning-home .qp .qp-strip button.qp-main:hover {
       transparent 57%
     ),
     #304888;
+}
+/* A small utility alongside the level picker leaves the lesson as the
+   single primary action. Both controls keep full-size tap targets. */
+.lh-heading .lh-device-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  gap: 8px;
+}
+.learning-home .lh-install {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #a6cfc4;
+  border-radius: 12px;
+  padding: 6px 12px;
+  min-height: 46px;
+  font-size: max(15px, 0.875rem);
+  font-weight: 650;
+  color: #00594f;
+  background: #e9f5ef;
+}
+.learning-home .lh-install:hover {
+  background: #dbf0e7;
+  border-color: #58998e;
+}
+.learning-home .lh-install:focus-visible {
+  outline: 3px solid #005e53;
+  outline-offset: 3px;
+}
+/* Avoid a flash of the shortcut on a cold launch before React checks the display mode. */
+@media (display-mode: standalone), (display-mode: window-controls-overlay) {
+  .learning-home .lh-install {
+    display: none;
+  }
 }
 .learning-home .lh-settings {
   display: inline-flex;
@@ -646,8 +691,14 @@ html body .learning-home .qp .qp-strip button.qp-main:hover {
     margin-bottom: 16px;
     gap: 12px;
   }
-  .lh-heading > div {
-    flex: 1 1 184px;
+  /* Let the course title wrap before the two actions get squeezed. */
+  .lh-heading > div:first-child {
+    flex: 1 1 7rem;
+  }
+  .learning-home .lh-install {
+    padding: 6px 9px;
+    min-height: 44px;
+    font-size: 15px;
   }
   .learning-home .lh-heading h1 {
     font-size: 1.42rem;
@@ -946,4 +997,22 @@ html[data-low-stimulation="true"] .lh-city {
 .lh-more > summary:focus-visible {
   outline: 3px solid currentColor;
   outline-offset: 3px;
+}
+
+/* On phones keep the language and greeting, and use the spare room for the
+   installation shortcut. Narrow or zoomed layouts can wrap without clipping. */
+@container dashboard (max-width: 435px) {
+  .learning-home .lh-heading-subtitle {
+    display: none;
+  }
+  .learning-home .lh-heading {
+    column-gap: 6px;
+  }
+  .learning-home .lh-device-actions {
+    gap: 5px;
+  }
+  .learning-home .lh-settings,
+  .learning-home .lh-install {
+    padding-inline: 7px;
+  }
 }

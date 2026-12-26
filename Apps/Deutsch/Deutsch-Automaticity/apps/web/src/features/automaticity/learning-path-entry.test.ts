@@ -106,6 +106,9 @@ describe("German primary learning-path entry points", () => {
         CalendarDays: "CalendarDays",
         LearningSupport: "LearningSupport",
         DeviceGuide: "DeviceGuide",
+        // The isolated renderer strips imports. Preserve the shortcut as a
+        // separate node so it cannot replace the recommended lesson action.
+        InstallShortcut: "InstallShortcut",
         ProgressSync: "ProgressSync",
         QuickPlacement: "QuickPlacement",
         Check: "Check",
@@ -129,6 +132,11 @@ describe("German primary learning-path entry points", () => {
         .href,
     ).toBe(selection.href);
     expect(JSON.stringify(tree)).toContain(selection.unit.title);
+    // Installation help should follow the chosen support language.
+    expect(
+      nodes(tree).find((node) => node.type === "InstallShortcut")?.props
+        .support,
+    ).toBe("fa");
     expect(
       nodes(tree).find((node) => node.type === "DeviceGuide")?.props.language,
     ).toBe("de");

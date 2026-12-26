@@ -1,5 +1,7 @@
 "use client";
 import { DeviceGuide } from "@/components/device-guide";
+// All English install controls and the Home guide consume one browser offer.
+import { useDeviceInstall } from "@/components/use-device-install";
 import { launchedAsApp as isStandalone } from "@/components/device-platform";
 
 import * as React from "react";
@@ -21,22 +23,11 @@ import {
 } from "@/lib/backup-directory";
 
 export { isStandalone };
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
-
-declare global {
-  interface WindowEventMap {
-    beforeinstallprompt: BeforeInstallPromptEvent;
-  }
-}
 
 export function InstallAppControl() {
   const dialogRef = React.useRef<HTMLDialogElement>(null);
-  const [installPrompt, setInstallPrompt] =
-    React.useState<BeforeInstallPromptEvent | null>(null);
-  const [installed, setInstalled] = React.useState(false);
+  // Keep the dialog opener in sync even after an installation outside Settings.
+  const { installed } = useDeviceInstall();
   const titleId = React.useId();
   const folderId = React.useId();
   const [backupFolder, setBackupFolder] = React.useState<string | null>(null);
@@ -48,42 +39,20 @@ export function InstallAppControl() {
   );
 
   React.useEffect(() => {
-    const displayMode = window.matchMedia("(display-mode: standalone)");
-    const updateInstalledState = () => setInstalled(isStandalone());
-    const handlePrompt = (event: BeforeInstallPromptEvent) => {
-      event.preventDefault();
-      setInstallPrompt(event);
-    };
-    const handleInstalled = () => {
-      setInstalled(true);
-      setInstallPrompt(null);
-      setStatus("English Automaticity is installed and ready to launch.");
-    };
-
+    // Backup-folder consent is independent of installing the app.
     setFolderPickerSupported(supportsBackupDirectoryPicker());
-    updateInstalledState();
     getBackupDirectory()
       .then((handle) => setBackupFolder(handle?.name ?? null))
       .catch(() => undefined);
-    displayMode.addEventListener("change", updateInstalledState);
-    window.addEventListener("beforeinstallprompt", handlePrompt);
-    window.addEventListener("appinstalled", handleInstalled);
-    return () => {
-      displayMode.removeEventListener("change", updateInstalledState);
-      window.removeEventListener("beforeinstallprompt", handlePrompt);
-      window.removeEventListener("appinstalled", handleInstalled);
-    };
   }, []);
 
   const openGuide = () => {
-    if (installed) {
-      setStatus("English Automaticity is already installed on this device.");
-    } else if (installPrompt) {
-      setStatus("Select Install on this device when you’re ready.");
-    } else {
-      setStatus("Follow the steps for your device.");
-    }
-    dialogRef.current?.showModal();
+    // Always reopen at the current device instructions, not a previous
+    // scroll position deep in the optional backup settings.
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    dialog?.scrollTo(0, 0);
+    dialog?.querySelector(".install-dialog-panel")?.scrollTo(0, 0);
   };
 
   const selectBackupFolder = async () => {
@@ -107,24 +76,6 @@ export function InstallAppControl() {
     } finally {
       setChoosingFolder(false);
     }
-  };
-
-  const install = async () => {
-    if (!installPrompt) {
-      openGuide();
-      return;
-    }
-    setStatus("Opening the browser's secure install dialog...");
-    await installPrompt.prompt();
-    const choice = await installPrompt.userChoice;
-    if (choice.outcome === "accepted") {
-      setStatus(
-        "Installation accepted. Follow the browser’s instructions to finish.",
-      );
-    } else {
-      setStatus("Installation canceled. You can reopen the guide anytime.");
-    }
-    setInstallPrompt(null);
   };
 
   return (
@@ -244,12 +195,8 @@ export function InstallAppControl() {
             <div aria-live="polite" role="status">
               {status}
             </div>
-            {installPrompt && !installed ? (
-              <Button onClick={install}>
-                <Download aria-hidden className="size-4" />
-                Install on this device
-              </Button>
-            ) : installed ? (
+            {/* DeviceGuide owns the single action above its instructions. */}
+            {installed ? (
               <Badge variant="success">
                 <CheckCircle2 aria-hidden className="size-4" />
                 Installed

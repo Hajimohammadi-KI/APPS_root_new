@@ -1,11 +1,17 @@
 {
-  "publishedAt": "2026-12-24T13:10:26.428Z",
-  "version": "27.4.68",
-  "webRelease": "2026.12.24.5",
+  "publishedAt": "2026-12-26T16:22:06.848Z",
+  "version": "27.4.69",
+  "webRelease": "2026.12.26.6",
   "changes": [
-    "Security update of the web framework. Your saved work stays as it is.",
-    "Close an example in one tap on a small screen and continue typing your answer.",
-    "Open progress and errors offline, check subject agreement, and see suggested corrections before moving on.",
-    "Check more everyday errors, such as people is friendly or the cats was hungry."
+    "Use Install at the top of Home for device-specific instructions on iPhone, iPad, Mac, Windows PCs and tablets, and Android phones and tablets. Your browser may offer a direct install.",
+    "Writing suggestions now underline changed words. You can compare the original and choose how to revise it. Open writing stays ungraded.",
+    "The support link now goes straight to the feedback form. Save the report on your device. Nothing is sent automatically.",
+    "Home and Progress load fewer files. When a conditional sentence has two possible meanings, choose the one you meant. Your original stays unchanged.",
+    "Practise offline with more careful feedback on complex sentences. Your wording and grade stay unchanged. Progress links work in either language.",
+    "Each open improvement now explains what is missing. In the local pilot you can ask for teacher feedback on B2–C2 writing without changing your grade or progress.",
+    "Compare spelling changes with the full draft. Check agreement, verb forms and comparisons without changing your original.",
+    "Review contractions, verb forms, comparisons and spelling together in your own writing. Suggestions stay ungraded.",
+    "Review several suggestions together in a longer sentence. Offline checks now cover more verb forms, articles and clause boundaries.",
+    "Check your writing offline for more verb forms, word order and agreement. Your original wording stays in the editor."
   ]
 }

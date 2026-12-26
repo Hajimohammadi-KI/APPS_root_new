@@ -66,7 +66,11 @@
   display: grid;
   min-width: 0;
   width: 100%;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  /* The same guide can be inside a small dialog on a large desktop.
+     Use its own width to decide when the QR code fits beside the steps. */
+  container: install-panel / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(12rem, 30%);
   padding: clamp(12px, 2.5vw, 24px);
   gap: 18px;
   font-size: 1rem;
@@ -77,14 +81,85 @@
 .device-guide > * {
   min-width: 0;
 }
-/* A learner using the same tablet cannot easily scan their own QR code. */
-.device-guide .device-direct,
-.device-guide a.device-fixes {
-  grid-column: 1/-1;
+/* Keep the current device first on a phone. On wider screens the transfer
+   code takes the right column, independent of the language direction. */
+@container install-panel (min-width: 39rem) {
+  .device-guide figure {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .device-guide .device-direct,
+  .device-guide .device-steps {
+    grid-column: 1;
+  }
+  .device-guide a.device-fixes,
+  .device-guide .device-transfer {
+    grid-column: 1/3;
+  }
 }
+.device-guide .device-steps,
+.device-guide .device-transfer {
+  text-align: start;
+}
+.device-guide .device-steps[dir="rtl"] {
+  line-height: 1.9;
+}
+.device-guide .device-steps bdi {
+  /* Group each English command in the Persian sentence. Long paths may
+     still wrap inside the group without moving their arrows around. */
+  display: inline-block;
+  max-width: 100%;
+  text-align: left;
+  unicode-bidi: isolate;
+}
+.device-guide .device-steps .device-online {
+  margin: 0;
+  border-inline-start: 3px solid #6aae9c;
+  padding: 8px 12px;
+  background: #e6f4ee;
+  border-radius: 6px;
+  color: #164e49;
+  font-size: max(0.94rem, 15px);
+}
+.device-guide .device-status:not(:empty) {
+  margin-block: 12px;
+  color: #075647;
+  font-weight: 650;
+}
+.device-guide .device-steps .device-now {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-block-start: 14px;
+  padding: 9px 16px;
+  background: #005d50;
+  color: white;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+.device-guide .device-steps .device-now:hover {
+  background: #064c43;
+}
+.device-guide .device-steps .device-now svg {
+  flex: none;
+}
+/* A learner using the same tablet cannot easily scan their own QR code. */
 .device-guide .device-direct {
-  border-bottom: 1px solid #cbdfdc;
-  padding-bottom: 14px;
+  border-block-start: 1px solid #cbdfdc;
+  padding-block-start: 10px;
+}
+/* In a chat web view the first action is opening the real browser.
+   There is no preceding step to separate from this first copy panel. */
+.device-guide .device-direct:first-child {
+  border-block-start: 0;
+  padding-block-start: 0;
+  border-block-end: 1px solid #cbdfdc;
+  padding-block-end: 12px;
 }
 .device-guide .device-direct[dir="rtl"] {
   text-align: right;
@@ -138,6 +213,8 @@
   font-weight: 650;
 }
 .device-guide label select {
+  /* Leave room for long localized tablet names at 320px and high zoom. */
+  min-width: 0;
   font: inherit;
   font-size: max(1rem, 16px);
   background-color: white;
@@ -150,8 +227,15 @@
 }
 .device-guide ol {
   margin: 14px 0;
-  padding-left: 1.4em;
+  /* Logical indentation keeps the numbers to the right in Persian. */
+  padding: 0;
+  padding-inline-start: 1.55em;
+  text-align: start;
   list-style: decimal;
+}
+.device-guide li::marker {
+  color: #00655b;
+  font-weight: 700;
 }
 .device-guide li + li {
   margin-top: 8px;
@@ -163,6 +247,20 @@
 .device-guide p[lang="fa"] {
   text-align: right;
   line-height: 1.95;
+}
+/* Allow a select and menu labels to wrap cleanly in split view. */
+@container install-panel (max-width: 23rem) {
+  /* The picker can share a row with its label when both fit. */
+  .device-guide .device-now {
+    width: 100%;
+  }
+  .device-guide .device-steps label {
+    gap: 4px;
+  }
+  .device-guide .device-steps ol {
+    margin: 10px 0;
+    line-height: 1.75;
+  }
 }
 .device-guide figure {
   display: grid;

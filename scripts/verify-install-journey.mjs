@@ -548,6 +548,38 @@ async function journey(
         await tab.close();
       }
     }
+    // The device report has its own deep link. A focused summary can still
+    // be covered by the fixed header, so check the real hit target too.
+    const reportTab = await context.newPage();
+    try {
+      reportTab.on("pageerror", (e) => errors.push(e.message.slice(0, 200)));
+      await reportTab.goto(origin + "/#device-report", {
+        waitUntil: "domcontentloaded",
+        timeout: 60000,
+      });
+      const report = reportTab.locator("[data-device-check][open]");
+      const heading = report.locator(":scope > summary");
+      await expect(heading).toBeFocused({ timeout: 20000 });
+      await expect(reportTab.locator(".lh-primary[href*=task]")).toHaveCount(1);
+      await reportTab.evaluate(() => document.fonts.ready);
+      // Repeating the jump after the lesson loads must leave the entire
+      // title reachable on pointer and touch devices, without logging a pass.
+      await report.evaluate((node) =>
+        node.scrollIntoView({ block: "start", behavior: "instant" }),
+      );
+      const reachable = await heading.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        return [box.top + 2, box.top + box.height / 2].every((y) =>
+          node.contains(document.elementFromPoint(box.left + box.width / 2, y)),
+        );
+      });
+      assert(reachable, "Device report heading hidden by the toolbar");
+      await expect(
+        report.locator('[data-observation="offlineLaunch"]'),
+      ).toHaveValue("not-tested");
+    } finally {
+      await reportTab.close();
+    }
     assert.deepEqual(errors, []);
     console.log(
       lang,

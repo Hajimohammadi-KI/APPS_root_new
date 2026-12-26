@@ -495,3 +495,11 @@ html body #backup {
   appearance: auto;
   background-image: none;
 }
+
+/* Desktop scroll containers have no touch safe-area padding. Reserve
+   space for the fixed header when opening the device report directly. */
+@media not all and (any-pointer: coarse) {
+  .device-panel .device-check {
+    scroll-margin-top: 5rem;
+  }
+}

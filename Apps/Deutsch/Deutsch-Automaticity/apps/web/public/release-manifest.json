@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-26T19:39:38.047Z",
+  "publishedAt": "2026-12-26T20:00:31.550Z",
   "version": "20.9.67",
-  "webRelease": "2026.12.26.9",
+  "webRelease": "2026.12.26.10",
   "changes": [
+    "Beim direkten Öffnen des Geräteberichts bleibt die Überschrift auf dem Computer unter der Symbolleiste sichtbar.",
     "In der Installationshilfe und im Gerätebericht bleibt neben dem Auswahlpfeil jetzt Platz für persische Gerätenamen.",
     "Mit „Offline“ kannst du die Lektionsdateien in der App prüfen. Starte direkt aus der Android-Hilfe. Bei kurzen Aufgaben ist die Schaltfläche zum Prüfen auf dem Handy leichter erreichbar.",
     "In Safari kannst du direkt aus der Installationshilfe weiterlernen. Die Anleitung zeigt, wie du die App auf dem iPhone oder iPad zum Home-Bildschirm hinzufügst.",

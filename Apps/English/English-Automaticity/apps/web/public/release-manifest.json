@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-26T19:39:38.047Z",
+  "publishedAt": "2026-12-26T20:00:31.550Z",
   "version": "27.4.69",
-  "webRelease": "2026.12.26.9",
+  "webRelease": "2026.12.26.10",
   "changes": [
+    "Open the device report directly on a computer. The form heading stays in view below the toolbar.",
     "The device menu in the installation guide and device report now leaves room for Persian device names.",
     "Select Offline in the app to check lesson files. Start practising directly from the Android guide, with the short answer and its check button closer together on phones.",
     "In Safari, continue with your current lesson straight from the install guide. Follow the updated iPhone or iPad steps to add the app to your Home Screen.",

@@ -271,7 +271,10 @@ async function checkStudio(language, base, width) {
       en ? "Target sentence (optional)" : "Zielsatz (optional)",
     );
     await target.fill("");
+    // The adjacent learner tools can stay in Persian on the same screen.
     const human = panel.locator(".human-speech-review");
+    await expect(human).toHaveAttribute("lang", en ? "en" : "de");
+    await expect(human).toHaveAttribute("dir", "ltr");
     await human.locator("summary").click();
     const format = human.locator("[data-review-format]");
     await expect(format).toHaveValue("print");
@@ -281,6 +284,8 @@ async function checkStudio(language, base, width) {
     await expect(human.locator("button")).toBeDisabled();
     await target.fill("Synthetic private target");
     const speech = await capture(human.locator("button"), "speech");
+    // The recording and learner response remain synthetic in this exercise.
+    assert.doesNotMatch(speech, /lang="fa"|dir="rtl"|\p{Script=Arabic}/u);
     assert.ok(
       speech.includes("Synthetic private target") &&
         speech.includes("data:audio/"),

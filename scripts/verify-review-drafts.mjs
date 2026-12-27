@@ -3,6 +3,12 @@ import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+// Use the protected teacher route. Never make the anonymous practice page
+// expose saved responses for a test.
+import {
+  prepareReviewBrowser,
+  serveReviewFixture,
+} from "./lib/local-review-browser.mjs";
 const root = resolve(import.meta.dirname, ".."),
   require = createRequire(
     resolve(root, "Apps/English/English-Automaticity/package.json"),
@@ -42,15 +48,21 @@ try {
       (task) => task.stage === "produce" && task.modality === "writing",
     );
     const server = createServer(async (req, res) => {
+      // Only a throwaway loopback fixture receives a synthetic staff session.
+      if (serveReviewFixture(req, res)) return;
       const path = new URL(req.url, "http://localhost").pathname;
       const file =
-        path === "/practice"
+        path === "/staff/practice"
           ? `shared/learning-core/browser/practice-${language}.html`
-          : path === `/learning-core/curriculum-${language}.json`
+          : [
+                `/learning-core/curriculum-${language}.json`,
+                `/learning-core/review-approvals-${language}.json`,
+              ].includes(path)
             ? `${app}/apps/web/public${path}`
             : [
                   "/learning-core/practice.js",
                   "/learning-core/practice.css",
+                  "/learning-core/automaticity-v2.js",
                 ].includes(path)
               ? `shared/learning-core/browser/${path.split("/").at(-1)}`
               : null;
@@ -76,6 +88,8 @@ try {
       ? `http://127.0.0.1:${language === "en" ? 3202 : 3210}`
       : `http://127.0.0.1:${server.address().port}`;
     const context = await browser.newContext({
+        // An older cached shell must not conceal a failed staff sign-in.
+        serviceWorkers: "block",
         viewport: { width: 1200, height: 1000 },
       }),
       page = await context.newPage();
@@ -84,6 +98,25 @@ try {
     const row = { language, status: "running", checks: [] };
     report.cases.push(row);
     try {
+      // Authenticate in a disposable profile only on the dedicated local ports.
+      await prepareReviewBrowser(page, base, language, installed);
+      const reviewUrl = `${base}/staff/practice?review=1`;
+      // The exercise consumes the deep link once. A reload can collapse
+      // either disclosure. Reopen through its summary, without selecting a
+      // response, so the restoration checks still use the stored choice.
+      const reopenAfterReload = async () => {
+        await page.reload();
+        const inner = page.locator("#response-review");
+        const outer = page
+          .locator("details.practice-disclosure")
+          .filter({ has: inner });
+        for (const section of [outer, inner]) {
+          await expect(section).toHaveCount(1);
+          if (!(await section.evaluate((e) => e.open)))
+            await section.locator(":scope > summary").click();
+        }
+        await expect(page.locator("#review-feedback")).toBeVisible();
+      };
       await page.addInitScript(
         ({ language, task }) => {
           if (localStorage.getItem("review-draft-fixture")) return;
@@ -129,7 +162,8 @@ try {
         },
         { language, task },
       );
-      await page.goto(`${base}/practice?review=1`);
+      // Pin the fixture to the same teacher route in both tabs.
+      await page.goto(reviewUrl);
       await page.locator("#review-attempt").selectOption("review-first");
       await page
         .locator("#review-feedback")
@@ -178,7 +212,8 @@ try {
       await expect(page.locator("#review-kind")).toHaveValue("human");
       await expect(page.locator("#review-opportunities")).toHaveValue("2");
       row.checks.push("per-response-drafts-do-not-leak");
-      await page.reload();
+      // Test restoration in a form a teacher can actually see.
+      await reopenAfterReload();
       await expect(page.locator("#review-attempt")).toHaveValue("review-first");
       await expect(page.locator("#review-feedback")).toHaveValue(
         "Unfinished feedback for the first response.",
@@ -307,6 +342,10 @@ try {
       await expect(page.locator("#review-feedback")).toHaveValue(
         "Separate second draft.",
       );
+      // Backup is an optional tool in its own disclosure on both sites.
+      const backupTools = page.locator("#backup-tools");
+      if (!(await backupTools.evaluate((el) => el.open)))
+        await backupTools.locator(":scope > summary").click();
       const backupDownload = page.waitForEvent("download");
       await page
         .getByRole("button", {
@@ -329,7 +368,8 @@ try {
       );
       row.checks.push("complete-backup-includes-review-drafts");
       const second = await context.newPage();
-      await second.goto(`${base}/practice?review=1`);
+      // The second tab must use the same authenticated context and lease.
+      await second.goto(reviewUrl);
       await expect(second.locator("#review-feedback")).toBeDisabled();
       await expect(
         second.getByRole("button", {
@@ -437,17 +477,15 @@ try {
           });
           await new Promise((resolve, reject) => {
             const transaction = db.transaction("audio", "readwrite");
-            transaction
-              .objectStore("audio")
-              .put({
-                id: "synthetic-review-audio",
-                blob,
-                sha256: sha,
-                durationMs: 25,
-                createdAt: at,
-                language,
-                taskId: task.id,
-              });
+            transaction.objectStore("audio").put({
+              id: "synthetic-review-audio",
+              blob,
+              sha256: sha,
+              durationMs: 25,
+              createdAt: at,
+              language,
+              taskId: task.id,
+            });
             transaction.oncomplete = resolve;
             transaction.onerror = () => reject(transaction.error);
           });
@@ -567,7 +605,8 @@ try {
           ),
         language,
       );
-      await page.reload();
+      // Reopen the corrupt-draft warning through the same user controls.
+      await reopenAfterReload();
       await expect(page.locator("#review-draft-status")).toContainText(
         language === "en" ? "could not be read" : "konnte nicht gelesen",
       );

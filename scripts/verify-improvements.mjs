@@ -40,6 +40,28 @@ const outside = proofs.filter(({ proof }) => proof.scope);
 const local = proofs.filter(
   ({ proof, build }) => proof.scope || build.state === "local",
 );
+// The generated public page exposes counts, not private proof text.
+const finishedLocal = outside.filter(
+  ({ proof }) => proof.localCheck?.result === "passed",
+);
+// Cross-check even when only some gaps have owner requests. Never expose the
+// private log itself to a site visitor or infer the IDs from screen order.
+const ownerRequests = [
+  ...data.items,
+  ...data.work.batches.flatMap((b) => b.items),
+].flatMap(({ review }) =>
+  (review?.gaps ?? [])
+    .map((gap) => review.ownerRequests?.[gap])
+    .filter(Boolean),
+);
+const expectedOpen =
+  proofs.length -
+  published -
+  finishedLocal.length +
+  [...data.items, ...data.work.batches.flatMap((b) => b.items)].reduce(
+    (n, area) => n + (area.review?.gaps.length ?? 0),
+    0,
+  );
 for (const [type, profile, label] of [
   [webkit, devices["iPad Pro 11"], "tablet"],
   [chromium, { viewport: { width: 375, height: 812 } }, "mobile"],
@@ -103,6 +125,37 @@ for (const [type, profile, label] of [
         ).toHaveCount(2);
         await expect(p.locator('[data-done="true"]')).toHaveCount(published);
         await expect(p.locator("[data-score],script,iframe")).toHaveCount(0);
+        // Confirm that both apps show the same red requests and left-to-right
+        // evidence codes, including on an RTL phone with wrapped lines.
+        if (ownerRequests.length) {
+          await p.locator("label[for=show-owner]").click();
+          const visible = p.locator(".board .owner-request:visible");
+          await expect(visible).toHaveCount(ownerRequests.length);
+          await expect(p.locator(".board li:visible")).toHaveCount(
+            ownerRequests.length,
+          );
+          const copy = await visible.evaluateAll((entries) =>
+            entries.map((entry) => ({
+              key: entry.querySelector("bdi")?.textContent,
+              direction: entry.querySelector("bdi")?.dir,
+              text: entry.textContent,
+              color: getComputedStyle(entry).color,
+            })),
+          );
+          for (const request of ownerRequests) {
+            const found = copy.filter((entry) => entry.text.endsWith(request));
+            assert.equal(
+              found.length,
+              1,
+              "Missing or duplicate evidence request",
+            );
+            assert.equal(found[0].key, request.split(" ")[0]);
+            assert.equal(found[0].direction, "ltr");
+            assert.equal(found[0].color, "rgb(165, 28, 45)");
+          }
+          await fit();
+          await p.locator("label[for=show-all]").click();
+        }
         // Inspect the actual local filter, including its private/desktop rows.
         if (local.length) {
           await p.locator("label[for=show-local]").click();
@@ -110,8 +163,12 @@ for (const [type, profile, label] of [
             local.length,
           );
           await expect(p.locator(".board li:visible .open-reason")).toHaveCount(
-            local.length,
+            local.length - finishedLocal.length,
           );
+          // Keep the five historical tasks inspectable in the local filter.
+          await expect(
+            p.locator('.board [data-local-check="true"]:visible'),
+          ).toHaveCount(finishedLocal.length);
           await expect(p.locator(".board .owner-request:visible")).toHaveCount(
             0,
           );
@@ -119,6 +176,8 @@ for (const [type, profile, label] of [
           for (const { proof } of outside) {
             assert(text.includes(proof.openReason));
             assert(!text.includes(proof.proof));
+            if (proof.localCheck)
+              assert(!text.includes(proof.localCheck.evidence));
           }
           await fit();
           await p.locator("label[for=show-all]").click();
@@ -132,9 +191,17 @@ for (const [type, profile, label] of [
             ),
           });
         await p.locator("label[for=show-open]").click();
+        // No local receipt should masquerade as an outstanding decision.
+        await expect(p.locator(".board .completed-local:visible")).toHaveCount(
+          0,
+        );
+        await expect(p.locator(".board li:visible")).toHaveCount(expectedOpen);
         await expect(p.locator(".delivered:visible")).toHaveCount(0);
         await expect(p.locator(".pending:visible").first()).toBeVisible();
         await p.locator("label[for=show-done]").click();
+        await expect(p.locator(".board .completed-local:visible")).toHaveCount(
+          0,
+        );
         await expect(p.locator(".pending:visible")).toHaveCount(0);
         await expect(p.locator(".delivered:visible").first()).toBeVisible();
         await p.locator("label[for=show-all]").click();

@@ -11,6 +11,7 @@ import {
   contentReviewFindings,
   contentReviewSelection,
   reviewTaskGroups,
+  showReviewerPrompt,
   safeReviewSource,
   reviewProblems,
   unitContentDigest,
@@ -434,7 +435,9 @@ async function mount(root: HTMLElement) {
       const card = node("article");
       card.dataset.reviewTask = task.id;
       if (cycleTask) card.dataset.reviewCycleTask = task.stage;
-      const prompt = node("p", task.prompt, "review-prompt");
+      // Show the meaning for a reviewer who does not read the learner's source language.
+      const prompt = node("p", undefined, "review-prompt");
+      showReviewerPrompt(prompt, task);
       prompt.lang = language;
       card.append(
         node("h3", `${task.stage} · ${task.modality}`),

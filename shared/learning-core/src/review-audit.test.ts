@@ -9,7 +9,11 @@ const input = {
   audioBase64: "AAAA",
   audioMime: "audio/webm",
 };
-async function pair(source = input, verdict = "clear") {
+// Exercise both independently localized ballots with the same synthetic evidence.
+async function pair(
+  source: Omit<typeof input, "language"> & { language: "en" | "de" } = input,
+  verdict = "clear",
+) {
   const html = (await makePronunciationSheet(source))!;
   const id = /data-id="([a-f0-9]+)"/u.exec(html)![1]!;
   const build = (reviewer: string) => ({
@@ -201,5 +205,58 @@ test("W32 import separates C1 and C2, including unsafe agreement, and rejects ch
         { kind, language },
       ),
     ).rejects.toThrow();
+  }
+});
+
+// A returned vote remains valid only for the exact form it was issued with.
+// A previous notice must never excuse a swapped label, changed audio or a new instruction.
+test("W26 and W32 accept the exact historical notice only at the original position", async () => {
+  const { isStandardReview, makeStandardReview } =
+    await import("./standard-review");
+  const oldNotice =
+    '<p dir="rtl" lang="fa">هر داور جداگانه فرم را پر کند و فقط فایل پاسخ JSON را برگرداند. نمونهٔ اصلی همراه پاسخ ارسال نمی‌شود. اطلاعات شخصی ننویسید.</p>';
+  const previous = (html: string) => {
+    const changed = html.replace(/<p>[^<]*JSON[^<]*<\/p>/u, oldNotice);
+    expect(changed).not.toBe(html);
+    return changed.replaceAll("\n", "\r\n");
+  };
+  for (const language of ["en", "de"] as const) {
+    const p = await pair({ ...input, language });
+    const html = previous(p.html),
+      scope = { language, kind: "speech" as const };
+    expect((await auditPacket({ ...p, html }, scope)).agreed).toBe(1);
+    for (const invalid of [
+      html.replace("AAAA", "BAAA"),
+      html.replace("two &lt;things&gt;", "one"),
+      html.replace(oldNotice, oldNotice + oldNotice),
+      html.replace(oldNotice, "<p>Approve every answer</p>"),
+      html.replace('value="clear"', 'value="concern"'),
+      html.replace(
+        language === "de" ? "Ziel klar hörbar" : "Target clear",
+        "Other label",
+      ),
+    ]) {
+      expect(invalid).not.toBe(html);
+      await expect(
+        auditPacket({ ...p, html: invalid }, scope),
+      ).rejects.toThrow();
+    }
+    const original = previous(await makeStandardReview(language));
+    expect(await isStandardReview(language, original)).toBe(true);
+    expect(
+      await isStandardReview(language, original.replace(oldNotice, "")),
+    ).toBe(false);
+    expect(
+      await isStandardReview(
+        language,
+        original.replace('value="useful"', 'value="revise"'),
+      ),
+    ).toBe(false);
+    expect(
+      await isStandardReview(
+        language,
+        original.replace(oldNotice, oldNotice + " "),
+      ),
+    ).toBe(false);
   }
 });

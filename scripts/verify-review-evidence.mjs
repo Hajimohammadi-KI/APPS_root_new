@@ -101,6 +101,9 @@ async function writing(page, language) {
   const button = page.locator("[data-standard-download]");
   await expect(button).toBeVisible();
   const html = await download(page, button);
+  // A reviewer can open the download without this app's localization settings.
+  assert.ok(html.includes('<html lang="' + language + '" dir="ltr">'));
+  assert.doesNotMatch(html, /lang="fa"|dir="rtl"|\p{Script=Arabic}/u);
   const main = (text) =>
     text.replaceAll("\r\n", "\n").match(/<main>[\s\S]*<\/main>/u)?.[0];
   assert.ok(
@@ -112,15 +115,75 @@ async function writing(page, language) {
   assert.doesNotMatch(html, / checked|data:audio/iu);
   await page.locator("[data-open-pair]").click();
   const pair = page.locator("[data-review-pair][open]");
-  await pair
-    .locator("input[type=file]")
-    .setInputFiles(packet(language, html, "discourse"));
+  const chooser = pair.locator("input[type=file]");
+  const files = packet(language, html, "discourse");
+  // Reproduce unavailable local storage on just one synthetic file. Toggling
+  // WebKit's offline flag also blocks unrelated in-memory files and downloads.
+  await chooser.evaluate((input) => {
+    input.addEventListener(
+      "change",
+      () => {
+        Object.defineProperty(input.files[0], "text", {
+          value: async () => {
+            throw new DOMException("QA_PRIVATE", "NotReadableError");
+          },
+        });
+      },
+      { once: true },
+    );
+  });
+  await chooser.setInputFiles(files);
+  const alert = pair.locator('[role="alert"]');
+  await expect(alert).toContainText(
+    language === "en" ? "could not read" : "nicht lesen",
+  );
+  await expect(alert).not.toContainText(/QA_PRIVATE|\p{Script=Arabic}/u);
+  await expect(pair.locator("[data-pair-report]")).toHaveCount(0);
+  // A duplicated return is a different problem. It cannot stand in for
+  // a second review, even if the two files have different names.
+  await chooser.setInputFiles([
+    files[0],
+    files[1],
+    { ...files[1], name: "copy.json" },
+  ]);
+  await expect(alert).toContainText(
+    language === "en"
+      ? "different reviewer codes"
+      : "unterschiedlichen Kürzeln",
+  );
+  await expect(pair.locator("[data-pair-report]")).toHaveCount(0);
+  // Distinct disagreements must stay unresolved, even if only one
+  // reviewer flags a suggestion as misleading. No real judgment is used.
+  const dispute = JSON.parse(files[2].buffer.toString("utf8"));
+  dispute.rows[0].verdict = "useful";
+  dispute.rows[1].verdict = "misleading";
+  await chooser.setInputFiles([
+    files[0],
+    files[1],
+    { ...files[2], buffer: Buffer.from(JSON.stringify(dispute)) },
+  ]);
+  const open = pair.locator("[data-pair-report][data-unresolved='2']");
+  await expect(open).toBeVisible();
+  await expect(open).toContainText(
+    language === "en" ? "reviewers disagree" : "Urteile weichen ab",
+  );
+  await expect(open).toContainText(
+    language === "en"
+      ? "Potentially misleading"
+      : "Möglicherweise irreführender",
+  );
+  await expect(open).not.toContainText(/QA_PRIVATE|\p{Script=Arabic}/u);
+  await fits(page);
+  // The same verified files must be selectable again without a reload.
+  await chooser.setInputFiles(files);
+  await expect(alert).toHaveCount(0);
   // Agreement on a correction still requires action on every item.
   const report = pair.locator(
     "[data-pair-report][data-action-required='12'][data-standard='true']",
   );
   await expect(report).toBeVisible();
   await expect(report).toHaveAttribute("data-unresolved", "0");
+  await expect(open).toHaveCount(0);
   await expect(report.locator("[data-review-level]")).toHaveCount(2);
   await expect(report.locator("[data-case-number]")).toHaveCount(12);
   await expect(report).not.toContainText("QA_PRIVATE");
@@ -167,6 +230,14 @@ async function speech(page, language) {
     await add.locator("button[type=submit]").click();
   }
   await expect(status).toHaveAttribute("data-reviewed", "0");
+  // An incomplete selection cannot change a speaker's log or carry consent
+  // forward. Include the local file instructions in the course language.
+  await submit(files.slice(0, 2));
+  await expect(intake.locator('[role="alert"]')).toContainText(
+    language === "en" ? "on this device" : "auf diesem Gerät",
+  );
+  await expect(status).toHaveAttribute("data-reviewed", "0");
+  await expect(add.locator("[name=consent]")).not.toBeChecked();
   await submit(files);
   await expect(status).toHaveAttribute("data-reviewed", "1");
   await expect(add.locator("[name=consent]")).not.toBeChecked();
@@ -230,6 +301,24 @@ async function exercise(browser, profile, base, language) {
         ? route.continue()
         : route.abort();
     });
+    // Seed a fresh learner choice exactly once. Reloading must not mask a reset.
+    const key =
+      language === "en"
+        ? "english-explanation-language"
+        : "deutsch-automaticity:explanation-language";
+    await context.addInitScript(
+      ({ key, origin }) => {
+        if (
+          top !== self ||
+          location.origin !== origin ||
+          localStorage.getItem("test-review-start")
+        )
+          return;
+        localStorage.setItem(key, "fa");
+        localStorage.setItem("test-review-start", "once");
+      },
+      { key, origin },
+    );
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     const errors = [];
@@ -249,6 +338,21 @@ async function exercise(browser, profile, base, language) {
         timeout: 20000,
       });
       await run(page, language);
+      // Check changing states as well as the initial server-rendered summary.
+      for (const selector of [
+        "#review-evidence",
+        "[data-review-pair]",
+        ".human-speech-review",
+      ]) {
+        const section = page.locator(selector);
+        await expect(section).toHaveAttribute("lang", language);
+        await expect(section).toHaveAttribute("dir", "ltr");
+        await expect(section).not.toContainText(/\p{Script=Arabic}/u);
+      }
+      assert.equal(
+        await page.evaluate((k) => localStorage.getItem(k), key),
+        "fa",
+      );
       assert.deepEqual(errors, []);
     }
     console.log(

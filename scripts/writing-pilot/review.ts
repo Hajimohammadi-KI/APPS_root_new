@@ -58,12 +58,23 @@ export function blindSet(
 const client = String.raw`"use strict";
 const form=document.querySelector("form"), notice=document.querySelector("[role=status]");
 const articles=Array.from(form.querySelectorAll("article"));
+// Apply one rule to the counter and the download. Compare equivalent
+// Unicode spellings without rewriting any text entered by the reviewer.
+function revisionIssue(article,choice,revision){
+  if(choice!=="change")return revision?"remove":null;
+  const source=article.querySelector("[data-source]").textContent.trim();
+  return !revision||revision.normalize("NFC")===source.normalize("NFC")?"repair":null;
+}
 function update(event){
   // Changing the judgment can also resolve a correction error. Remove
   // stale custom validity without clearing a teacher's typed explanation.
   for(const field of event.target.closest("article")?.querySelectorAll("textarea")??[])field.setCustomValidity("");
-  const n=articles.filter(a=>a.querySelector("select").value&&a.querySelector("[data-reason]").value.trim()&&
-   (a.querySelector("select").value==="change"?a.querySelector("[data-revision]").value.trim():!a.querySelector("[data-revision]").value.trim())).length;
+  // A copied source or a leftover correction cannot complete the case.
+  const n=articles.filter(a=>{
+    const choice=a.querySelector("select").value;
+    return choice&&a.querySelector("[data-reason]").value.trim()&&
+      !revisionIssue(a,choice,a.querySelector("[data-revision]").value.trim());
+  }).length;
   document.querySelector("progress").value=n;
   document.querySelector("output").textContent=n+" / "+articles.length;
   notice.textContent="";
@@ -82,8 +93,9 @@ form.addEventListener("submit",event=>{
    const choice=a.querySelector("select").value;
    const fix=a.querySelector("[data-revision]"),note=a.querySelector("[data-reason]");
    const revision=fix.value.trim(),reason=note.value.trim();
-   if(choice==="change"&&(!revision||revision===a.querySelector("[data-source]").textContent.trim()))return stop(fix,"repair");
-   if(choice!=="change"&&revision)return stop(fix,"remove");
+   // Focus the same problem that prevented this row from being counted.
+   const problem=revisionIssue(a,choice,revision);
+   if(problem)return stop(fix,problem);
    if(!reason)return stop(note,"explain");
    rows.push({id:a.dataset.id,choice,revision,reason});
  }
@@ -113,7 +125,9 @@ const copy = {
     revision: "Minimal corrected sentence, only for a necessary error",
     reason: "Why? Mention any acceptable alternative.",
     sign: "I made these judgments independently without seeing a key, a model answer or the other review.",
-    repair: "Enter a minimally corrected sentence.",
+    // Help reviewers resolve an unchanged sentence without inventing an edit.
+    repair:
+      "Enter a minimal correction that differs from the original, or change your judgment.",
     remove: "Remove the correction or choose “Needs correction”.",
     explain: "Give a reason for this judgment.",
     save: "Download decisions",
@@ -135,7 +149,9 @@ const copy = {
     revision: "Minimal korrigierter Satz, nur bei einem Fehler",
     reason: "Begründung und mögliche Alternativen",
     sign: "Ich habe unabhängig geurteilt, ohne Lösungsschlüssel, Modellvorschläge oder die andere Beurteilung zu sehen.",
-    repair: "Trage einen minimal korrigierten Satz ein.",
+    // Make it clear that a different assessment is also a valid choice.
+    repair:
+      "Ändere nur das Nötige am Originalsatz oder wähle eine andere Einschätzung.",
     remove: "Lösche den Vorschlag oder wähle „Korrektur nötig“.",
     explain: "Begründe deine Einschätzung.",
     save: "Urteile herunterladen",
@@ -196,7 +212,11 @@ function verify(set: Panel, raw: unknown, role: "A" | "B") {
     throw Error(
       "Expected an independent review for the selected packet and role",
     );
-  const source = new Map(set.items.map((item) => [item.id, item.text]));
+  // Returned files, including those from previous forms, must not count
+  // a keyboard's alternate encoding of the same sentence as a correction.
+  const source = new Map(
+    set.items.map((item) => [item.id, item.text.trim().normalize("NFC")]),
+  );
   const rows = new Map<string, { choice: string; revision: string }>();
   for (const row of raw.rows) {
     if (
@@ -214,7 +234,7 @@ function verify(set: Panel, raw: unknown, role: "A" | "B") {
       row.revision.length > 2400 ||
       (row.choice === "change"
         ? !row.revision.trim() ||
-          row.revision.trim() === source.get(row.id)!.trim()
+          row.revision.trim().normalize("NFC") === source.get(row.id)!
         : !!row.revision.trim())
     )
       throw Error("Missing, duplicate or invalid judgment");

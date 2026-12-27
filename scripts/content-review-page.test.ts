@@ -16,6 +16,8 @@ import {
   activePracticeTasks,
   type CurriculumPack,
 } from "../shared/learning-core/src/automaticity/curriculum";
+// Test the human-facing instructions separately from the original unit payload.
+import { createContentReviewPacket } from "./lib/curriculum-review-packets";
 import { unitDigest } from "./lib/automaticity-release-reviews";
 import * as evidence from "./lib/curriculum-review-evidence";
 import type { CoverageCell } from "./lib/automaticity-release-reviews";
@@ -152,4 +154,60 @@ test("an incomplete review approves nothing and becomes findings for the owner",
   expect(reviewProblems(unit, confirmed(pack, 0, "ChatGPT review"))).toEqual([
     "reviewer-not-human",
   ]);
+});
+
+// A German reviewer can compare the intended meaning without knowing
+// Persian. Do not silently rewrite the question or its release evidence.
+test("R39 the review packet explains the three Persian sources in English and retains the original tasks", async () => {
+  const pack = packs.get("de")!,
+    unit = pack.units.find((x) => x.id === "de.c.090")!;
+  const original = JSON.stringify(unit),
+    digest = unitDigest(unit);
+  const packet = createContentReviewPacket(pack, unit);
+  expect(packet.instructions.join(" ")).toContain("Prüfe");
+  expect(packet.instructions.join(" ")).toContain(
+    "There is a supermarket on my street.",
+  );
+  expect(packet.instructions.join(" ")).toContain(
+    "There is a desk in my room.",
+  );
+  expect(packet.instructions.join(" ")).not.toMatch(/\p{Script=Arabic}/u);
+  expect(JSON.stringify(packet.content)).toBe(original);
+  expect(unitDigest(unit)).toBe(digest);
+  expect(
+    packet.reviewDrafts.every((d) => d.contentReview.decision === null),
+  ).toBe(true);
+  const { reviewerPrompt } =
+    await import("../shared/learning-core/src/automaticity/content-review");
+  const originalTasks = unit.tasks.filter((t) =>
+    /\p{Script=Arabic}/u.test(t.prompt),
+  );
+  expect(originalTasks).toHaveLength(3);
+  for (const task of originalTasks) {
+    const view = reviewerPrompt(task);
+    expect(view.englishMeaning).toBe(
+      task.id.endsWith(".3.writing")
+        ? "There is a desk in my room."
+        : "There is a supermarket on my street.",
+    );
+    expect(view.instruction).toContain("persischen Satz");
+    expect(view.instruction).not.toMatch(/\p{Script=Arabic}/u);
+    // A changed source under an existing id must never receive the old meaning.
+    const other = { ...task, prompt: task.prompt + "?" };
+    expect(reviewerPrompt(other)).toEqual({ instruction: other.prompt });
+  }
+  const en = packs.get("en")!;
+  expect(createContentReviewPacket(en, en.units[0]!).instructions[0]).toContain(
+    "Retired task definitions",
+  );
+  for (const [language, curriculum] of packs) {
+    for (const lesson of curriculum.units)
+      for (const task of lesson.tasks) {
+        const preview = reviewerPrompt(task);
+        expect(preview.instruction).not.toMatch(/\p{Script=Arabic}/u);
+        if (!originalTasks.includes(task))
+          expect(preview).toEqual({ instruction: task.prompt });
+      }
+    expect(curriculum.language).toBe(language);
+  }
 });

@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-27T10:43:27.385Z",
+  "publishedAt": "2026-12-27T12:26:37.424Z",
   "version": "27.4.69",
-  "webRelease": "2026.12.27.7",
+  "webRelease": "2026.12.27.8",
   "changes": [
+    "Writing and speech review forms now use English. Your learning hints keep the language you selected.",
     "Review several linked grammar and punctuation changes in one response. Your original stays available and your writing is ungraded.",
     "Compare the meaning of your original sentence with an ungraded grammar suggestion, an example and a new exercise.",
     "Practise word order in indirect questions and agreement across clauses. Compare two possible meanings before revising an ungraded draft.",

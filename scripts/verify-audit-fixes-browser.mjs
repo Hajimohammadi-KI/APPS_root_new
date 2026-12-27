@@ -154,16 +154,26 @@ try {
         await stop.click();
         await page.locator(".speech-practice-disclosure > summary").click();
         const human = page.locator(".human-speech-review");
+        // The learner's recording controls above keep their own language.
+        await expect(human).toHaveAttribute("lang", lang);
+        await expect(human).toHaveAttribute("dir", "ltr");
         await human.locator("summary").click();
         await human.locator("textarea").fill("Please review word stress.");
         const downloadPromise = page.waitForEvent("download");
         await human
-          .getByRole("button", { name: "دریافت بستهٔ صوت برای بازبینی معلم" })
+          .getByRole("button", {
+            name:
+              lang === "de"
+                ? "Paket für die Lehrkraft herunterladen"
+                : "Download audio review packet",
+          })
           .click();
         const downloaded = await downloadPromise;
         const html = await readFile(await downloaded.path(), "utf8");
         assert.ok(html.includes("data:audio/"));
+        // Quoted notes are independent of the language used for instructions.
         assert.ok(html.includes("Please review word stress."));
+        assert.doesNotMatch(html, /lang="fa"|dir="rtl"|\p{Script=Arabic}/u);
         assert.ok(!html.includes("never-export-this"));
       }
       if (lang === "en") {
@@ -177,7 +187,17 @@ try {
         await expect(
           page.getByRole("button", { name: "Show support", exact: true }),
         ).toBeVisible();
-        const check = page.getByRole("region", { name: "Check one detail" });
+        // The family lesson now has two checks. Keep the saved answer and
+        // its feedback tied to the same question even if the order changes.
+        const check = page
+          .getByRole("region", { name: "Check one detail" })
+          .filter({
+            has: page.getByRole("group", {
+              name: "When do Sara and her sibling visit their parents?",
+              exact: true,
+            }),
+          });
+        await expect(check).toHaveCount(1);
         await check.getByLabel("On Sunday").check();
         await check.getByRole("button", { name: "Check detail" }).click();
         await expect(check.getByRole("status")).toContainText("Not yet");
@@ -189,7 +209,14 @@ try {
         await page.reload({ waitUntil: "networkidle" });
         await expect(check.getByLabel("On Saturday")).toBeChecked();
         await expect(check.getByRole("status")).toContainText("Correct.");
-        await page.locator("textarea").fill("blue banana zebra");
+        // The six vocabulary notes use their own textareas. Only the mission
+        // answer should affect the stage count tested below.
+        await page
+          .getByRole("textbox", {
+            name: "Integrated skills evidence",
+            exact: true,
+          })
+          .fill("blue banana zebra");
         await page
           .getByRole("button", {
             name: "Save response and continue",
@@ -232,23 +259,32 @@ try {
         });
         const level = page.locator('[data-level="A1"]');
         await level.locator("summary").first().click();
-        const card = level
+        // Mina's reading and listening checks share options, but their saved
+        // selections must remain independent across a reload.
+        const sampleA1 = level
           .getByText("نمونهٔ دوم خواندن و شنیدن", { exact: true })
           .locator("..");
-        await card.locator("summary").first().click();
+        const card = sampleA1.locator("[data-receptive-question]").filter({
+          has: page.getByRole("group", {
+            name: "An welchem Tag hat Mina den Termin?",
+            exact: true,
+          }),
+        });
+        await sampleA1.locator("summary").first().click();
+        await expect(card).toHaveCount(1);
         await card.getByLabel("Am Montag").check();
         await card.getByRole("button", { name: "بررسی پاسخ" }).click();
         await expect(card.getByRole("status")).toContainText("هنوز درست نیست");
         await page.reload({ waitUntil: "networkidle" });
         await level.locator("summary").first().click();
-        await card.locator("summary").first().click();
+        await sampleA1.locator("summary").first().click();
         await expect(card.getByLabel("Am Montag")).toBeChecked();
         await expect(card.getByRole("status")).toContainText("هنوز درست نیست");
         await card.getByLabel("Am Dienstag").check();
         await card.getByRole("button", { name: "بررسی پاسخ" }).click();
         await page.reload({ waitUntil: "networkidle" });
         await level.locator("summary").first().click();
-        await card.locator("summary").first().click();
+        await sampleA1.locator("summary").first().click();
         await expect(card.getByLabel("Am Dienstag")).toBeChecked();
         await expect(card.getByRole("status")).toContainText("درست است");
         await page.goto(base + "/fertigkeiten?level=C2", {

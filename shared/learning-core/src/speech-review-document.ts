@@ -54,13 +54,54 @@ export function makeSpeechReviewDocument(
 ): string | null {
   const source = speechAudioSource(input);
   if (!source) return null;
+  // A paper review can travel independently of this app. Put every prompt
+  // in the course language and keep notes exactly as the speaker wrote them.
+  const de = input.language === "de";
+  const label = (english: string, german: string) => (de ? german : english);
+  const title = label("Pronunciation review", "Aussprache beurteilen");
   const fields = [
-    "نام و صلاحیت داور انسانی / Reviewer and qualification",
-    "تاریخ بررسی / Review date",
-    "کدام بخش قابل فهم یا نامفهوم بود؟ / Intelligibility and exact span",
-    "صداهای آغاز و پایان؛ نمونهٔ اصلاحی / Beginning and final sounds; correction",
-    "تکیهٔ واژه، تأکید جمله و آهنگ / Word stress, sentence focus and intonation",
-    "یک تمرین مشخص و معیار شنیداری برای تلاش بعدی / One next exercise and what to listen for",
+    label(
+      "Reviewer code and qualifications",
+      "Kürzel und Qualifikation der Prüfperson",
+    ),
+    label("Review date", "Datum der Beurteilung"),
+    label(
+      "Which words were clear or hard to understand? Give a time or phrase.",
+      "Welche Wörter waren gut oder schwer verständlich? Nenne die Stelle oder den Zeitpunkt.",
+    ),
+    label(
+      "Initial and final sounds. Give an example if a sound needs practice.",
+      "Anlaut und Auslaut. Nenne bei Bedarf ein Beispiel zum Üben.",
+    ),
+    label(
+      "Word stress, sentence stress and intonation",
+      "Wortakzent, Satzakzent und Intonation",
+    ),
+    label(
+      "One exercise to try next and what to listen for",
+      "Eine Übung für den nächsten Versuch und worauf beim Hören zu achten ist",
+    ),
   ];
-  return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><title>بازبینی انسانی تلفظ</title><style>body{font:18px/1.7 sans-serif;max-width:850px;margin:30px auto;padding:20px}audio,textarea{width:100%}textarea{min-height:85px;font:inherit}section{break-inside:avoid;border:1px solid #aaa;padding:14px;margin:16px 0}p{white-space:pre-wrap}</style><h1>بازبینی انسانی تلفظ / Human pronunciation review</h1><p>این فایل فقط صدای انتخاب‌شده و یادداشت‌های همین بازبینی را دارد. نمرهٔ خودکار تلفظ ندارد. / No automatic pronunciation grade.</p><p>زبان تمرین / Practice language: ${input.language === "en" ? "English" : "German"}</p><audio controls src="${source}"></audio><section><h2>عبارت هدف؛ نوشتهٔ زبان‌آموز / Intended words</h2><p dir="ltr">${escapeHtml(input.intendedWords)}</p><h2>بخش مورد توجه / Review focus</h2><p>${escapeHtml(input.focus)}</p></section><p>داور با شنیدن صدای اصلی این قسمت‌ها را پر کند. سپس از چاپ مرورگر برای ذخیرهٔ PDF یا چاپ استفاده کند؛ نوشتن در این صفحه به‌تنهایی فایل را ذخیره نمی‌کند. این فایل به معنی داوری انجام‌شده یا شاهد اعتبار علمی مدل نیست.</p>${fields.map((field) => `<section><label>${field}<textarea></textarea></label></section>`).join("")}</html>`;
+  // Keep the printable packet self-contained, readable on a phone and free
+  // of scripts, network submissions and automatic assessment.
+  return `<!doctype html><html lang="${de ? "de" : "en"}" dir="ltr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>${title}</title><style>
+*{box-sizing:border-box}body{margin:0 auto;padding:clamp(16px,4vw,36px);max-width:820px;color:#103746;font:1rem/1.55 system-ui,sans-serif;overflow-wrap:anywhere}
+header{border-top:5px solid #006758}h1{font-size:clamp(1.35rem,5vw,1.9rem);margin:.5em 0}
+h2,label{font-size:1rem;font-weight:650}h2,p{margin:.5em 0}audio,textarea{width:100%;margin-top:8px}
+textarea{display:block;min-height:6rem;field-sizing:content;font:inherit;font-weight:400;padding:10px;border:1px solid #557772;border-radius:8px}
+textarea:focus-visible{outline:3px solid #006758;outline-offset:3px}section{break-inside:avoid;margin:18px 0}
+.context{background:#f1f8f6;padding:8px 14px;border-inline-start:3px solid #006758}.context p{white-space:pre-wrap}
+@media print{body{padding:0;font-size:11pt}audio{display:none}textarea{min-height:5em;border-radius:0}section{margin:12px 0}}
+</style></head>
+<body><main><header><p>${de ? "DeutschFlow · Deutsch" : "English Automaticity · English"}</p><h1>${title}</h1>
+<p>${label("Listen to the original recording. Describe what you hear and mark anything you cannot assess. No automatic pronunciation grade.", "Höre die Originalaufnahme an. Beschreibe, was du hörst, und benenne Unsicherheiten. Keine automatische Aussprachebewertung.")}</p></header>
+<audio controls aria-label="${label("Original recording", "Originalaufnahme")}" src="${source}"></audio>
+<section class="context"><h2>${label("Intended words", "Zieltext")}</h2><p dir="auto">${escapeHtml(input.intendedWords)}</p>
+<h2>${label("Review focus", "Schwerpunkt")}</h2><p dir="auto">${escapeHtml(input.focus)}</p></section>
+<p>${label("This file includes the recording and notes. Keep it private. Use Print to save a PDF or print your answers before closing. Nothing is saved or sent automatically.", "Diese Datei enthält die Aufnahme und die Notizen. Bewahre sie vertraulich auf. Drucke deine Antworten vor dem Schließen aus oder speichere sie über Drucken als PDF. Es wird nichts automatisch gespeichert oder versendet.")}</p>
+${fields.map((field) => `<section><label>${field}<textarea dir="auto" autocomplete="off"></textarea></label></section>`).join("")}
+</main></body></html>`;
 }

@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-27T10:43:27.385Z",
+  "publishedAt": "2026-12-27T12:26:37.424Z",
   "version": "20.9.67",
-  "webRelease": "2026.12.27.7",
+  "webRelease": "2026.12.27.8",
   "changes": [
+    "Die Bewertungsformulare für Schreiben und Sprechen sind jetzt auf Deutsch. Deine Lernhilfen bleiben in der gewählten Sprache.",
     "Prüfe mehrere Hinweise zu Grammatik und Zeichensetzung in einem Text. Dein Original bleibt erhalten und wird nicht benotet.",
     "Vergleiche bei freien Texten die Bedeutung deines Satzes mit dem Grammatikhinweis. Ein Beispiel und eine neue Aufgabe helfen beim Üben. Dein Text bleibt unbenotet.",
     "Übe die Wahl des Hilfsverbs, die Wortstellung in Nebensätzen und den Dativ. Vergleiche bei uneindeutiger Zeitangabe beide Möglichkeiten. Deine Antwort bleibt unbenotet.",

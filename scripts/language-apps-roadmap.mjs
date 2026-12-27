@@ -1,5 +1,7 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+// Local study receipts are bound to their exact scope, revision and evidence.
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -532,12 +534,39 @@ function reviewAreas(data) {
       // Both dates must be valid for the build that learners actually tested.
       const languages = ["de", "en"];
       const dates = languages.map((lang) => p.verified?.[lang]);
-      const valid = (day) =>
+      const valid = (day, since = release.date) =>
+        typeof day === "string" &&
         /^\d{4}-\d{2}-\d{2}$/.test(day) &&
-        day >= release.date &&
+        day >= since &&
         day <= data.updated &&
         Number.isFinite(Date.parse(day)) &&
         new Date(day).toISOString().slice(0, 10) === day;
+      // A desktop cycle or an internal study ends only with its own local
+      // receipt. An accidental web date, a stale task or a copied report
+      // cannot close it. The digest checks consistency, not reviewer identity.
+      const check = p.localCheck;
+      const checkedLocally =
+        outsideWeb &&
+        check?.result === "passed" &&
+        valid(check.en, entry.date) &&
+        valid(check.de, entry.date) &&
+        typeof check.evidence === "string" &&
+        check.evidence.trim().length > 0 &&
+        check.digest ===
+          createHash("sha256")
+            .update(
+              JSON.stringify([
+                entry.ref,
+                p.area,
+                p.scope,
+                p.fix,
+                p.proof,
+                check.en,
+                check.de,
+                check.evidence,
+              ]),
+            )
+            .digest("hex");
       const missing = languages.filter((_, i) => !valid(dates[i]));
       const done =
         !outsideWeb && release.state === "published" && !missing.length;
@@ -551,6 +580,8 @@ function reviewAreas(data) {
         done,
         local,
         outsideWeb,
+        // The learner projection may show the date and public scope only.
+        localDate: checkedLocally ? [check.en, check.de].sort()[1] : null,
         reason: done
           ? ""
           : outsideWeb
@@ -584,8 +615,15 @@ const gapReason = (area, gap) =>
 // Requests are public-safe copy attached only to a current gap. Never use
 // private evidence as a fallback or show a request on a local-only proof.
 const ownerRequest = (area, gap) => area.ownerRequests?.[gap]?.trim() || "";
+// Give the offline owner log a stable, legible cross-reference in both apps.
+// Keep it out of the reviewer forms and escape all other text as usual.
+const requestHtml = (request) =>
+  escape(request).replace(
+    /^\[([RW]\d+-[1-9]\d*)\]/,
+    '<bdi dir="ltr">[$1]</bdi>',
+  );
 const reasonHtml = (reason, request = "") =>
-  `<span class="open-reason" lang="fa" dir="rtl"><strong>چرا باز است؟</strong> ${escape(reason)}${request ? `<span class="owner-request"><strong>از شما می‌خواهیم</strong> ${escape(request)}</span>` : ""}</span>`;
+  `<span class="open-reason" lang="fa" dir="rtl"><strong>چرا باز است؟</strong> ${escape(reason)}${request ? `<span class="owner-request"><strong>مسئول و مدرک لازم برای ثبت</strong> ${requestHtml(request)}</span>` : ""}</span>`;
 const reviewPriority = (n) =>
   n <= 3 ? "اولویت اول" : n <= 7 ? "اولویت دوم" : "پیش از عرضه";
 const reviewLinks = {
@@ -606,9 +644,11 @@ function reviewMarkdown(data) {
     ...areas.flatMap((a) => [
       `### ${a.order}. ${a.label} · ${a.score}/10 · ${a.id}`,
       a.issue,
-      ...a.results.map(
-        (p) =>
-          `- [${p.done ? "x" : " "}] ${p.fix} (${p.ref}) ${p.done ? p.when + " · " + p.proof : "چرا باز است؟ " + p.reason}`,
+      // Local completion is distinct from a website tick in print too.
+      ...a.results.map((p) =>
+        p.localDate
+          ? `- تکمیل محلی · ${p.localDate} · ${p.fix} (${p.ref}) · ${p.reason}`
+          : `- [${p.done ? "x" : " "}] ${p.fix} (${p.ref}) ${p.done ? p.when + " · " + p.proof : "چرا باز است؟ " + p.reason}`,
       ),
       ...(a.target ? ["هدف ۱۰ از ۱۰ · " + a.criteria] : []),
       // Keep the text export usable without a color display.
@@ -619,7 +659,8 @@ function reviewMarkdown(data) {
           " — چرا باز است؟ " +
           gapReason(a, g) +
           (ownerRequest(a, g)
-            ? " — از شما می‌خواهیم " + ownerRequest(a, g)
+            ? // Use the same offline field label in the text export.
+              " — مسئول و مدرک لازم برای ثبت " + ownerRequest(a, g)
             : ""),
       ),
     ]),
@@ -637,10 +678,16 @@ function privateReview(data) {
    .map(
      (
        a,
-     ) => `<details data-score="${escape(a.score)}"><summary>${escape(a.label)} · <bdi dir="ltr">${escape(a.score)}/10</bdi> · ${faCount(a.results.filter((x) => x.done).length)} تأییدشده · ${faCount(a.gaps.length + a.results.filter((x) => !x.done).length)} باز</summary>
+     ) => `<details data-score="${escape(a.score)}"><summary>${escape(a.label)} · <bdi dir="ltr">${escape(a.score)}/10</bdi> · ${faCount(a.results.filter((x) => x.done).length)} تأییدشده · ${faCount(a.gaps.length + a.results.filter((x) => !x.done && !x.localDate).length)} باز</summary>
  ${a.target ? `<p>هدف ۱۰ از ۱۰ · ${escape(a.criteria)}</p>` : ""}
  <p>${escape(a.issue)}</p><p><bdi dir="ltr">${[a.id, ...a.related].map(escape).join(" · ")}</bdi></p>
- <ul>${a.results.map((p) => `<li><input type="checkbox" disabled aria-label="${escape(p.fix)}" ${p.done ? "checked" : ""}> ${escape(p.fix)} <bdi>${escape(p.ref)}</bdi> · ${p.done ? escape(p.when) + " · " + escape(p.proof) : reasonHtml(p.reason)}</li>`).join("")}
+ <ul>${a.results
+   .map((p) =>
+     p.localDate
+       ? `<li><strong>تکمیل محلی · <bdi dir="ltr">${escape(p.localDate)}</bdi></strong> · ${escape(p.fix)} <bdi>${escape(p.ref)}</bdi> · ${escape(p.reason)}</li>`
+       : `<li><input type="checkbox" disabled aria-label="${escape(p.fix)}" ${p.done ? "checked" : ""}> ${escape(p.fix)} <bdi>${escape(p.ref)}</bdi> · ${p.done ? escape(p.when) + " · " + escape(p.proof) : reasonHtml(p.reason)}</li>`,
+   )
+   .join("")}
  ${a.gaps.map((g) => `<li><input type="checkbox" disabled aria-label="${escape(g)}"> ${escape(g)} ${reasonHtml(gapReason(a, g), ownerRequest(a, g))}</li>`).join("")}</ul></details>`,
    )
    .join("")}</section>`;
@@ -655,7 +702,9 @@ function localTitle(rows) {
 function publicArea(a, lang) {
   const link = reviewLinks[a.anchor];
   const marked = a.results.filter((p) => p.done);
-  const pending = a.results.filter((p) => !p.done);
+  // Finished local work stays visible without a checkmark or a public claim.
+  const completedLocal = a.results.filter((p) => p.localDate);
+  const pending = a.results.filter((p) => !p.done && !p.localDate);
   // Keep the reason beside its task at desktop widths and directly below it
   // on a phone. Local evidence and staff notes are never included in the HTML.
   // Show the local version as an unconfirmed change. Its verification
@@ -680,6 +729,7 @@ function publicArea(a, lang) {
  <p class="issue">${escape(a.issue)}</p>
  ${a.target ? `<p data-goal="10"><strong>هدف ۱۰ از ۱۰</strong> · ${escape(a.criteria)}</p>` : ""}
 ${marked.length ? `<section class="delivered"><h3>اصلاحات تأییدشده <span>${faCount(marked.length)}</span></h3><ul>${marked.map((p) => entry(p.fix, p)).join("")}</ul></section>` : ""}
+${completedLocal.length ? `<section class="completed-local"><h3>تکمیل محلی <span>${faCount(completedLocal.length)}</span></h3><ul>${completedLocal.map((p) => `<li data-local-check="true" data-local-change="true"><div>${escape(p.fix)}<small>بررسی محلی هر دو برنامه · <bdi dir="ltr">${escape(p.localDate)}</bdi></small></div><span class="scope-note"><strong>محدودهٔ بررسی</strong> ${escape(p.reason)}</span></li>`).join("")}</ul></section>` : ""}
 ${remaining ? `<section class="pending"><h3 class="pending-title">کارهای باز <span>${faCount(remaining)}</span></h3>${requests ? `<h3 class="owner-title">نیاز به شما <span>${faCount(requests)}</span></h3>` : ""}${local.length ? `<h3 class="local-title">${localTitle(local)} <span>${faCount(local.length)}</span></h3>` : ""}<ul>${pending.map((p) => entry(p.fix, null, p.reason, "", p.local)).join("")}${a.gaps.map((g) => entry(g, null, gapReason(a, g), ownerRequest(a, g))).join("")}</ul></section>` : ""}
  <footer>${link ? `<a href="${link[0]}">${link[1]} <span aria-hidden="true">←</span></a>` : ""}<a href="#overview">فهرست معیارها ↑</a></footer>
  </article>`;
@@ -737,13 +787,20 @@ function learnerReview(data, lang) {
     .flatMap((a) => a.results)
     .filter((p) => p.done).length;
   const open = areas.reduce(
-    (n, a) => n + a.gaps.length + a.results.filter((p) => !p.done).length,
+    (n, a) =>
+      n +
+      a.gaps.length +
+      a.results.filter((p) => !p.done && !p.localDate).length,
     0,
   );
   // Count each local proof once. Intentional exclusions are not web blockers.
   const localRows = areas.flatMap((a) => a.results).filter((p) => p.local);
-  const outsideWeb = localRows.filter((p) => p.outsideWeb).length;
-  const local = localRows.length - outsideWeb;
+  // Do not inflate pending web work with verified local-only results.
+  const completedLocal = localRows.filter((p) => p.localDate).length;
+  const outsideWeb = localRows.filter(
+    (p) => p.outsideWeb && !p.localDate,
+  ).length;
+  const local = localRows.length - outsideWeb - completedLocal;
   // Derive the number from active requests rather than hardcoding a total.
   const requests = areas.reduce(
     (n, a) => n + a.gaps.filter((g) => ownerRequest(a, g)).length,
@@ -751,12 +808,14 @@ function learnerReview(data, lang) {
   );
   // Recalculate all parts of the open total, even if a future
   // publication has reached just one language or a gap has no owner action.
-  const waiting = open - requests - localRows.length;
+  const waiting = open - requests - local - outsideWeb;
   const parts = [
     local &&
       `${faCount(local)} تغییر محلی منتظر انتشار و بررسی در هر دو سایت است.`,
     outsideWeb && `${faCount(outsideWeb)} مورد خارج از نسخهٔ وب است.`,
     requests && `${faCount(requests)} مورد به کمک شما نیاز دارد.`,
+    completedLocal &&
+      "بررسی‌های محلی تمام شده‌اند و در شمار انتشار وب نیامده‌اند.",
     waiting && `${faCount(waiting)} مورد هنوز در دست بررسی است.`,
   ].filter(Boolean);
   const de = lang === "de";
@@ -767,7 +826,7 @@ function learnerReview(data, lang) {
  <div class="top"><div class="edition"><span>پایلوت رایگان</span><bdi dir="ltr">${escape(data.updated)} · v${escape(data.release)}</bdi></div>
  <h1>رودمپ اصلاحات</h1>
  <p>هر تیک یعنی اصلاح را در هر دو سایت انگلیسی و آلمانی بررسی کرده‌ایم.</p>
- <div class="counts"><span><strong>${faCount(confirmed)}</strong> اصلاح تأییدشده</span><span><strong>${faCount(open)}</strong> کار باز</span></div>
+ <div class="counts"><span><strong>${faCount(confirmed)}</strong> اصلاح تأییدشده</span><span><strong>${faCount(open)}</strong> کار باز</span>${completedLocal ? `<span><strong>${faCount(completedLocal)}</strong> تکمیل محلی</span>` : ""}</div>
  ${parts.length ? `<p class="breakdown">${parts.join(" ")}</p>` : ""}</div>
  <details class="index"><summary>رفتن به یکی از ${faCount(areas.length)} معیار</summary><div>${areas.map((a) => `<a href="#${a.anchor}">${faCount(a.order)}. ${escape(a.label)}</a>`).join("")}<a href="#references">همهٔ شناسه‌ها و سوابق</a></div></details>
  <div class="board">
@@ -825,7 +884,17 @@ input:focus-visible+label{outline:3px solid #6f3800;outline-offset:3px}
 #show-owner:checked~article .owner-title{display:flex}
 label[for=show-owner]{color:#a51c2d;border-color:#c98089;font-weight:bold}
 #show-owner:checked+label{background:#981e30;border-color:#981e30;color:white}
+/* A separately verified local result is neither a web fix nor an open task. */
+#show-open:checked~article .completed-local,#show-done:checked~article .completed-local,#show-owner:checked~article .completed-local,
 #show-open:checked~article .delivered,#show-done:checked~article .pending{display:none}
+#show-local:checked~article .pending:not(:has([data-local-change])){display:none}
+.counts span:nth-child(3) strong{color:#d7e8ff}
+.completed-local h3{color:#285276}.completed-local h3 span{background:#e5f0ff}
+.completed-local li{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;padding-block:10px}
+.completed-local li+li{border-top:1px solid #e1ebe7}
+.scope-note{color:#355776;background:#f1f6fc;border-inline-start:3px solid #a2bfd7;padding:8px 12px;font-size:14px}
+.scope-note strong{display:block}
+@media(max-width:700px){.completed-local li{grid-template-columns:minmax(0,1fr)}}
 #show-open:checked~article:not(:has(.pending)):not(:target),#show-done:checked~article:not(:has(.delivered)):not(:target){display:none}
 article{border:1px solid #d5e0dc;background:white;border-radius:18px;padding:clamp(15px,3.8vw,28px);margin:16px 0}
 article:target{border-color:#08816c;box-shadow:0 0 0 2px #bde1d6}

@@ -319,3 +319,29 @@ for (const [language, input] of [
       expect(result.correction ?? "").not.toContain("Statt");
     else expect(result.correction).toBeNull();
   });
+
+// Load one fresh document per role. Sharing a device with a Persian-speaking
+// learner must not change the reviewer's course language or rewrite the preference.
+test("The private writing review and the learner's guide choose independent languages", () => {
+  for (const language of ["en", "de"] as const) {
+    for (const mode of ["teacher", "writer"] as const) {
+      const command = `
+        globalThis.document={documentElement:{lang:"${language}"},body:{dataset:{mode:"${mode}"}},querySelector:()=>null};
+        let reads=0;
+        Object.defineProperty(globalThis,"localStorage",{value:{getItem:()=>{reads++;return "fa"},setItem:()=>{throw Error("saved choice was overwritten")}}});
+        const {support,t}=await import("./automaticity/writing-pilot-dom");
+        console.log(JSON.stringify({support,reads,label:t("en","de","fa")}));
+      `;
+      const probe = Bun.spawnSync([process.execPath, "-e", command], {
+        cwd: import.meta.dir,
+      });
+      if (probe.exitCode) throw Error(probe.stderr.toString().slice(-300));
+      const expected = mode === "teacher" ? language : "fa";
+      expect(JSON.parse(probe.stdout.toString())).toEqual({
+        support: expected,
+        reads: mode === "teacher" ? 0 : 1,
+        label: expected,
+      });
+    }
+  }
+});

@@ -1,5 +1,6 @@
 import type { AssessmentEvent, Language, Verdict } from "./contracts";
 import type { CurriculumPack } from "./curriculum";
+import { showReviewerPrompt } from "./content-review";
 import { readAutomaticityEvents, appendAutomaticityEvent } from "./storage";
 import { reduceAutomaticityEvents } from "./evidence";
 import { readRecording } from "./media";
@@ -401,11 +402,14 @@ export function mountReviewPanel(
         );
       }
     }
-    prompt.textContent =
-      pack.units
-        .flatMap((unit) => unit.tasks)
-        .find((task) => task.id === row.attempt.task.id)?.prompt ??
-      t(
+    // Keep the submitted response verbatim. Only a known translation
+    // prompt gets the same English reference used in content review.
+    const task = pack.units
+      .flatMap((unit) => unit.tasks)
+      .find((item) => item.id === row.attempt.task.id);
+    if (task) showReviewerPrompt(prompt, task);
+    else
+      prompt.textContent = t(
         "Earlier practice: the original prompt and assistance are not established. Recordings remain available in the audio library.",
         "Frühere Übung: Originalaufgabe und Hilfen sind nicht belegt. Aufnahmen bleiben in der Audiobibliothek verfügbar.",
       );

@@ -9,8 +9,10 @@ export type ReviewKind = keyof typeof verdicts;
 
 // Keep the offline form and the importer in sync. Rejecting obvious fillers
 // prevents accidental empty reports but cannot verify someone's qualifications.
+// This expression is embedded verbatim in downloaded scripts. A Unicode
+// escape preserves the historical Persian placeholder check in every locale.
 export const reviewFiller =
-  /^(?:.{0,1}|(\p{L})\1+|\p{N}+|na|tbd|todo|placeholder|test|null|none|dummy|keine|نمونه)$/iu;
+  /^(?:.{0,1}|(\p{L})\1+|\p{N}+|na|tbd|todo|placeholder|test|null|none|dummy|keine|\u0646\u0645\u0648\u0646\u0647)$/iu;
 
 function note(value: unknown) {
   return (

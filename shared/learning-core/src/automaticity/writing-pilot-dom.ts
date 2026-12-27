@@ -3,11 +3,14 @@ import { readSupportLanguage } from "./support-language";
 import { changedWords } from "./writing-pilot-client";
 import type { WritingCategory } from "../writing-pilot-contract";
 
-// This isolated document uses the existing display choice without ever storing
-// one. Writing and quoted learner text stay in their target language and direction.
+// Reviewer guidance follows the course, even on a shared device. Only the
+// learner document reads the saved explanation preference. Neither writes it.
 export const language: Language =
   document.documentElement.lang === "de" ? "de" : "en";
-export const support = readSupportLanguage(language);
+export const support =
+  document.body.dataset.mode === "teacher"
+    ? language
+    : readSupportLanguage(language);
 export const t = (en: string, de: string, fa: string) =>
   support === "fa" ? fa : support === "de" ? de : en;
 export const root = document.querySelector<HTMLElement>("#writing")!;

@@ -11,7 +11,27 @@ import {
   type IntakeErrorCode,
 } from "@automaticity/learning-core/speech";
 
-type Translate = (fa: string, en: string, de: string) => string;
+// The form is for reviewers. Its two interface languages are independent
+// of the speakers' cohort code and the learner's saved help language.
+type Translate = (en: string, de: string) => string;
+
+// A browser may lose access to a selected file before reading it. Keep
+// that failure separate from invalid JSON or a disagreement between raters.
+export class ReviewReadError extends Error {}
+export async function readReviewText(file: File) {
+  try {
+    return await file.text();
+  } catch {
+    // Never echo a local file path or a browser error into the review.
+    throw new ReviewReadError();
+  }
+}
+
+// Both the comparison and the log can retry without contacting a server.
+export const unreadableReview = {
+  en: "The browser could not read a file. Save a copy on this device and select the files again.",
+  de: "Der Browser konnte eine Datei nicht lesen. Speichere eine Kopie auf diesem Gerät und wähle die Dateien erneut aus.",
+};
 
 // Export only the explicitly requested local file. No recording belongs in a profile or sync queue.
 export function saveLocal(name: string, content: string, type: string) {
@@ -29,63 +49,55 @@ function describe(code: IntakeErrorCode, t: Translate) {
   switch (code) {
     case "consent":
       return t(
-        "رضایت معتبر گویندهٔ فارسی‌زبان لازم است.",
         "Confirm current consent for a Persian L1 speaker.",
         "Bestätige die aktuelle Einwilligung und Persisch als Erstsprache.",
       );
     case "speaker":
       return t(
-        "کد غیرشخصی با حروف لاتین، عدد، خط تیره یا زیرخط وارد کن. کد حذف باید در فهرست باشد.",
         "Use a code with Latin letters, digits, hyphens or underscores. Check withdrawal codes against the index.",
         "Nutze einen Code aus lateinischen Buchstaben, Ziffern, Bindestrich oder Unterstrich. Prüfe zurückgezogene Codes in der Liste.",
       );
     case "split":
       return t(
-        "برای هر گوینده فقط یک گروه انتخاب کن.",
         "Assign each speaker to just one group.",
         "Ordne jede Person genau einer Gruppe zu.",
       );
     case "names":
       return t(
-        "نام فایل‌ها باید یکتا، بدون مشخصات فردی و بدون پرانتز باشد.",
         "Use unique, anonymous filenames without brackets.",
         "Nutze eindeutige Dateinamen ohne Klarnamen oder Klammern.",
       );
     case "pair":
       return t(
-        "فرم اصلی همین زبان و دو داوری جداگانه با تأیید شنیدن صدا لازم است.",
         "Check the language, both reviewer codes and confirmation of playback.",
         "Prüfe Sprache, zwei verschiedene Prüfcodes und die Hörbestätigungen.",
       );
     case "duplicate":
       return t(
-        "این صدا قبلاً ثبت شده است.",
         "This recording was already added.",
         "Diese Aufnahme ist bereits erfasst.",
       );
     case "adjudication":
       return t(
-        "نتیجه با هر دو نظر سازگار نیست. مورد را باز بگذار.",
         "Both reviews must support the decision. Leave it pending.",
         "Beide Urteile müssen die Entscheidung stützen. Lass den Fall offen.",
       );
     case "changed":
       return t(
-        "فایل‌ها یا اطلاعات ثبت‌شده تغییر کرده‌اند.",
         "Files or declarations have changed.",
         "Dateien oder Angaben wurden geändert.",
       );
     case "index":
       return t(
-        "فهرست معتبر همین زبان را انتخاب کن.",
         "Select a valid index in this language.",
         "Wähle die gültige Liste dieser Sprache.",
       );
     case "files":
+      // Intake groups unreadable files, invalid sizes and missing parts.
+      // A file selection error says nothing about either reviewer's vote.
       return t(
-        "تعداد و اندازهٔ فایل‌ها را بررسی کن. برای هر ضبط یک HTML و دو JSON لازم است.",
-        "Check file count and size. Each recording needs one HTML and two JSON files.",
-        "Prüfe Anzahl und Größe. Jede Aufnahme braucht eine HTML- und zwei JSON-Dateien.",
+        "Save the files on this device and check their size. Select one HTML file and two JSON files for each recording.",
+        "Speichere die Dateien auf diesem Gerät und prüfe ihre Größe. Wähle je Aufnahme eine HTML- und zwei JSON-Dateien aus.",
       );
   }
 }
@@ -114,21 +126,12 @@ export function ReviewCohort({
   const lock = useRef(false);
   const [error, setError] = useState("");
   const summary = intakeSummary(state);
-  const pending = t(
-    "در انتظار داوری نهایی",
-    "Decision pending",
-    "Entscheidung offen",
-  );
-  const calibration = t("تنظیم", "Calibration", "Kalibrierung");
-  const evaluation = t(
-    "ارزیابی جداگانه",
-    "Held-out evaluation",
-    "Unabhängige Prüfung",
-  );
-  const correct = t("واضح", "Clear", "Deutlich");
-  const concern = t("خطای تأییدشده", "Confirmed error", "Bestätigter Fehler");
+  const pending = t("Decision pending", "Entscheidung offen");
+  const calibration = t("Calibration", "Kalibrierung");
+  const evaluation = t("Held-out evaluation", "Unabhängige Prüfung");
+  const correct = t("Clear", "Deutlich");
+  const concern = t("Confirmed error", "Bestätigter Fehler");
   const consent = t(
-    "رضایت گویندهٔ فارسی‌زبان برای ضبط، پژوهش و داوری خصوصی معتبر است.",
     "The Persian L1 speaker consents to recording, research and private review.",
     "Die Person mit Erstsprache Persisch stimmt Aufnahme, Forschung und privater Begutachtung zu.",
   );
@@ -147,7 +150,8 @@ export function ReviewCohort({
         const index = data.get("index");
         if (!(index instanceof File) || !index.size || index.size > 8000000)
           throw new IntakeError("index");
-        const parsed: unknown = JSON.parse(await index.text());
+        // Only parse the index after a successful local read.
+        const parsed: unknown = JSON.parse(await readReviewText(index));
         setState(
           await restoreIntake(
             language,
@@ -178,12 +182,15 @@ export function ReviewCohort({
       form.reset();
       setEdited(true);
     } catch (e) {
+      // A failed read must not enroll a speaker or reuse the last consent.
       clearConsent(form);
       setError(
-        describe(
-          e instanceof IntakeError ? e.code : restore ? "index" : "files",
-          t,
-        ),
+        e instanceof ReviewReadError
+          ? unreadableReview[language]
+          : describe(
+              e instanceof IntakeError ? e.code : restore ? "index" : "files",
+              t,
+            ),
       );
     } finally {
       lock.current = false;
@@ -192,16 +199,9 @@ export function ReviewCohort({
   }
   return (
     <details data-intake="">
-      <summary>
-        {t(
-          "ثبت خصوصی نمونه‌ها برای مسئول پژوهش",
-          "Private research log",
-          "Private Studienliste",
-        )}
-      </summary>
+      <summary>{t("Private research log", "Private Studienliste")}</summary>
       <p>
         {t(
-          "پیش از ضبط، به هر گوینده یک کد و یک گروه ثابت بده. در هر گروه دست‌کم ۶۰ گوینده با نمونهٔ واضح و ۲۰ گوینده با خطای تأییدشده لازم است.",
           "Before recording, assign each speaker a code and one fixed group. Each group needs at least 60 speakers with clear samples and 20 with confirmed errors.",
           "Vergib vor der Aufnahme einen festen Code und eine Gruppe pro Person. Jede Gruppe braucht mindestens 60 Personen mit deutlichen Beispielen und 20 mit bestätigten Fehlern.",
         )}
@@ -212,7 +212,7 @@ export function ReviewCohort({
         data-reviewed={summary.reviewed}
       >
         <strong>
-          {t("داوری نهایی", "Adjudicated", "Abschließend geprüft")}{" "}
+          {t("Adjudicated", "Abschließend geprüft")}{" "}
           <bdi>
             {summary.reviewed} / {summary.minimum}
           </bdi>{" "}
@@ -225,33 +225,21 @@ export function ReviewCohort({
           ] as const
         ).map(([key, title]) => (
           <div key={key}>
-            {title} ·{" "}
-            {t(
-              "گوینده‌های موردنیاز",
-              "Speakers still needed",
-              "Noch benötigte Personen",
-            )}{" "}
-            · {correct} {summary[key].missingCorrect} · {concern}{" "}
+            {title} · {t("Speakers still needed", "Noch benötigte Personen")} ·{" "}
+            {correct} {summary[key].missingCorrect} · {concern}{" "}
             {summary[key].missingError}
           </div>
         ))}
       </div>
       <p>
         {t(
-          "این شمارش فقط برای داوری انسانی است. امتیازدهی خودکار خاموش است. فهرست را پیش از خروج ذخیره کن. شامل کدها و نام فایل‌هاست و باید خصوصی بماند.",
           "Counts reflect human decisions only. Automatic scoring is off. Save before leaving. Keep the index private as it contains codes and filenames.",
           "Gezählt werden nur menschliche Entscheidungen. Die automatische Bewertung bleibt aus. Speichere vor dem Verlassen die Liste mit Codes und Dateinamen und halte sie privat.",
         )}
       </p>
       {summary.submitted === 0 ? (
         <details>
-          <summary>
-            {t(
-              "بازیابی فهرست قبلی",
-              "Resume a saved list",
-              "Liste wieder öffnen",
-            )}
-          </summary>
+          <summary>{t("Resume a saved list", "Liste wieder öffnen")}</summary>
           <form
             data-restore-intake=""
             onSubmit={(e) => void submit(e, true)}
@@ -266,12 +254,11 @@ export function ReviewCohort({
           >
             <fieldset disabled={busy}>
               <label>
-                {t("فهرست ذخیره‌شده", "Saved index", "Gespeicherte Liste")}
+                {t("Saved index", "Gespeicherte Liste")}
                 <input type="file" name="index" accept=".json" required />
               </label>
               <label>
                 {t(
-                  "کد گویندگانی که رضایت را پس گرفته‌اند، با فاصله جدا کن",
                   "Withdrawn speaker codes, separated by spaces",
                   "Zurückgezogene Personencodes mit Leerzeichen trennen",
                 )}
@@ -279,7 +266,6 @@ export function ReviewCohort({
               </label>
               <label>
                 {t(
-                  "فقط فرم‌ها و پاسخ‌های افراد باقی‌مانده، بدون فهرست",
                   "Only the remaining original forms and answers, excluding the index",
                   "Nur die verbleibenden Originale und Antworten ohne die Liste",
                 )}
@@ -293,17 +279,12 @@ export function ReviewCohort({
               <label className="re-check">
                 <input name="consent" type="checkbox" required />
                 {t(
-                  "رضایت گویندگان باقی‌مانده برای استفادهٔ پژوهشی همچنان معتبر است.",
                   "All remaining speakers still consent to research use.",
                   "Alle verbleibenden Einwilligungen zur Forschung gelten weiterhin.",
                 )}
               </label>
               <button type="submit" disabled={busy}>
-                {t(
-                  "بررسی و بازیابی",
-                  "Verify and restore",
-                  "Prüfen und öffnen",
-                )}
+                {t("Verify and restore", "Prüfen und öffnen")}
               </button>
             </fieldset>
           </form>
@@ -322,19 +303,11 @@ export function ReviewCohort({
       >
         <fieldset disabled={busy}>
           <label>
-            {t(
-              "کد گوینده، بدون نام واقعی",
-              "Speaker code, no real names",
-              "Personencode ohne Namen",
-            )}
+            {t("Speaker code, no real names", "Personencode ohne Namen")}
             <input name="speakerId" dir="ltr" maxLength={128} required />
           </label>
           <label>
-            {t(
-              "گروه از پیش تعیین‌شده",
-              "Preassigned group",
-              "Vorab festgelegte Gruppe",
-            )}
+            {t("Preassigned group", "Vorab festgelegte Gruppe")}
             <select name="split" required defaultValue="">
               <option value="">—</option>
               <option value="calibration">{calibration}</option>
@@ -342,11 +315,7 @@ export function ReviewCohort({
             </select>
           </label>
           <label>
-            {t(
-              "نتیجهٔ مستقل داوری نهایی",
-              "Independent final decision",
-              "Unabhängiges Schlussurteil",
-            )}
+            {t("Independent final decision", "Unabhängiges Schlussurteil")}
             <select name="adjudication" defaultValue="">
               <option value="">{pending}</option>
               <option value="correct">{correct}</option>
@@ -355,7 +324,6 @@ export function ReviewCohort({
           </label>
           <label>
             {t(
-              "فرم اصلی و دو پاسخ این ضبط",
               "Original form and both answers for this recording",
               "Original und zwei Antworten zu dieser Aufnahme",
             )}
@@ -372,15 +340,11 @@ export function ReviewCohort({
             {consent}
           </label>
           <button type="submit" disabled={busy}>
-            {t("بررسی و افزودن", "Check and add", "Prüfen und hinzufügen")}
+            {t("Check and add", "Prüfen und hinzufügen")}
           </button>
         </fieldset>
       </form>
-      {busy ? (
-        <p role="status">
-          {t("در حال بررسی…", "Checking…", "Prüfung läuft …")}
-        </p>
-      ) : null}
+      {busy ? <p role="status">{t("Checking…", "Prüfung läuft …")}</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       {edited ? (
         <>
@@ -396,15 +360,10 @@ export function ReviewCohort({
               )
             }
           >
-            {t(
-              "ذخیرهٔ فهرست بدون صدا",
-              "Save index without audio",
-              "Liste ohne Ton speichern",
-            )}
+            {t("Save index without audio", "Liste ohne Ton speichern")}
           </button>
           <p>
             {t(
-              "برای اصلاح یا پس‌گرفتن رضایت، مورد را حذف کن. در صورت اصلاح، دوباره ثبت کن. نسخه‌های قبلی و فایل‌های اصلی جداگانه مدیریت می‌شوند.",
               "Remove a case to withdraw it or re-enter a corrected decision. Manage any older copies and originals separately.",
               "Entferne einen Fall bei Widerruf oder erfasse ihn für eine Korrektur neu. Verwalte alte Kopien und Originale separat.",
             )}
@@ -429,7 +388,6 @@ export function ReviewCohort({
                   if (
                     window.confirm(
                       t(
-                        "این نمونه از فهرست باز حذف شود؟",
                         "Remove this sample from the open list?",
                         "Diese Aufnahme aus der offenen Liste entfernen?",
                       ),
@@ -440,7 +398,7 @@ export function ReviewCohort({
                   }
                 }}
               >
-                {t("حذف از فهرست", "Remove from list", "Aus Liste entfernen")}
+                {t("Remove from list", "Aus Liste entfernen")}
               </button>
             </div>
           ))}

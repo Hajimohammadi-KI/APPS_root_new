@@ -1,4 +1,4 @@
-import { makeDiscourseSheet } from "./review-sheet";
+import { makeDiscourseSheet, reviewReturnNotice } from "./review-sheet";
 type Language = "de" | "en";
 
 // Parallel cases for an independent teaching review. They are not learner evidence.
@@ -56,9 +56,25 @@ export function teacherForm(html: string) {
   return html.slice(start, end).replaceAll("\r\n", "\n");
 }
 
-export async function isStandardReview(language: Language, html: string) {
-  const form = teacherForm(html);
+// Older exported ballots included one extra Persian instruction. Build
+// that variant from the authoritative current form, never from untrusted
+// submitted text. No other difference in the labels or content is valid.
+const historicalNotice =
+  '<p dir="rtl" lang="fa">هر داور جداگانه فرم را پر کند و فقط فایل پاسخ JSON را برگرداند. نمونهٔ اصلی همراه پاسخ ارسال نمی‌شود. اطلاعات شخصی ننویسید.</p>';
+export function matchesTeacherForm(
+  language: Language,
+  html: string,
+  expected: string,
+) {
+  const actual = teacherForm(html),
+    current = teacherForm(expected);
+  if (actual === null || current === null) return false;
   return (
-    form !== null && form === teacherForm(await makeStandardReview(language))
+    actual === current ||
+    actual === current.replace(reviewReturnNotice(language), historicalNotice)
   );
+}
+
+export async function isStandardReview(language: Language, html: string) {
+  return matchesTeacherForm(language, html, await makeStandardReview(language));
 }

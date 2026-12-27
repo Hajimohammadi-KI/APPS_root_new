@@ -10,6 +10,13 @@ import {
 } from "./speech-review-document";
 
 type Language = "en" | "de";
+// The return notice is part of the ballot. The importer also recognizes
+// the previous version, only in this exact location and with unchanged choices.
+export function reviewReturnNotice(language: Language) {
+  return language === "de"
+    ? "<p>Gib nur die JSON-Datei mit deinen Antworten zurück. Sie enthält weder die Aufnahme noch den Originaltext.</p>"
+    : "<p>Return only the JSON file with your answers. It contains neither the recording nor the original text.</p>";
+}
 interface Case {
   id: string;
   content: string;
@@ -93,11 +100,11 @@ async function renderReviewSheet(
     )
     .join("");
   // Explain why a filled-in field can still block the offline download.
-  return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${digest}'; style-src 'unsafe-inline'; media-src data:; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>${sheetStyle}</style></head>
+  return `<!doctype html><html lang="${language}" dir="ltr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${digest}'; style-src 'unsafe-inline'; media-src data:; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>${sheetStyle}</style></head>
 <body data-required="${label("Give a specific description instead of a placeholder.", "Mache eine konkrete Angabe statt eines Platzhalters.")}" data-saved="${label("Check Downloads for the JSON file. Return only that file to the person who requested the review.", "Prüfe den Download der JSON-Datei. Gib nur diese Datei an die anfragende Person zurück.")}">
  <main><header><small>${de ? "DeutschFlow" : "English Automaticity"} · ${label("Offline review", "Offline-Begutachtung")}</small><h1>${title}</h1>
  <p>${label("Work alone. Use a reviewer code and omit names and personal details. Nothing is sent or saved automatically. Keep this page open until you have downloaded your answers.", "Arbeite unabhängig. Verwende ein Kürzel und keine Namen oder persönlichen Angaben. Es wird nichts automatisch gesendet oder gespeichert. Lass die Seite bis zum Download geöffnet.")}</p>
- <p dir="rtl" lang="fa">هر داور جداگانه فرم را پر کند و فقط فایل پاسخ JSON را برگرداند. نمونهٔ اصلی همراه پاسخ ارسال نمی‌شود. اطلاعات شخصی ننویسید.</p>
+ ${reviewReturnNotice(language)}
  ${audio ? `<p>${label("No automatic pronunciation grade. Listen before opening the intended words. Accent alone is not an error.", "Keine automatische Aussprachebewertung. Höre zuerst zu und öffne dann den Zieltext. Akzent allein ist kein Fehler.")}</p>` : `<p>${label("Evaluate the guidance, not the learner. Consider meaning, linking, register and certainty. Read each response before opening its advice.", "Beurteile die Hinweise. Achte auf Bedeutung, Verknüpfung, Register und Gewissheit. Lies erst die Antwort und öffne dann den Hinweis.")}</p>`}
  </header>
  <form data-format="${reviewFormat}" data-language="${language}" data-kind="${kind}" autocomplete="off" data-listen="${label("Listen to the complete recording before rating. If it will not play, mark it unusable.", "Höre die Aufnahme vollständig an. Ist sie nicht abspielbar, wähle „unbrauchbar“.")}" data-read="${label("Open this example and read the details before rating it.", "Öffne das Beispiel und lies die Angaben vor der Bewertung.")}">

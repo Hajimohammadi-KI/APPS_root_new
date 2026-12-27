@@ -152,12 +152,141 @@ for (const pack of runtime.packs) {
     `${app}/apps/web/public/assessment-readiness.json`,
     JSON.stringify(data, null, 2) + "\n",
   );
-  const html = `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script defer src="/learning-core/staff-guard.js"></script><title>پوشش ارزیابی تمرین‌ها</title><style>*{box-sizing:border-box}body{margin:0;background:#f5f6fb;color:#192139;font:16px/1.9 Tahoma,Arial,sans-serif}main{max-width:960px;margin:auto;padding:24px}a{color:#183ea6}a:focus-visible{outline:3px solid #7149bf}h1{font-size:28px}h2{font-size:19px}article{background:white;border:1px solid #ccd4e2;border-radius:12px;padding:18px;margin:14px 0;overflow-wrap:anywhere}.muted{color:#536176}summary{cursor:pointer;min-height:44px;padding:8px 0}bdi{unicode-bidi:isolate}@media(max-width:500px){main{padding:16px}}</style><main><a href="/practice">بازگشت به تمرین</a> · <a href="/assessment-benchmarks.html">آزمون ارزیاب‌ها</a> · <a href="/microphone-check.html">آزمون میکروفن</a><h1>پوشش ارزیابی تمرین‌ها — ${pack.language === "en" ? "انگلیسی" : "آلمانی"}</h1><p>${units.length} مبحث در نسخه محتوای <bdi>${escape(pack.version)}</bdi></p><p>هر مبحث دو وضعیت جدا دارد: بازبینی محتوای سؤال و تأیید روش ارزیابی پاسخ. عدد صفر یعنی این تأیید هنوز ثبت نشده است. بازخورد عمومی متن و خودارزیابی، تأیید دقت ۹۰ درصد یا روانی گفتار نیستند.</p><p>برای گفتار، ارزیاب باید صوت اصلی و رونویسی وفادار به آن را بررسی کند. تأیید ضبط یا متن، به‌تنهایی سنجش روانی و تلفظ نیست.</p>${units.map((unit) => `<article><h2><bdi dir="ltr">${escape(unit.level + " · " + unit.title)}</bdi></h2><details><summary>وضعیت نوشتن و گفتن</summary>${unit.modes.map((mode) => `<p><strong>${mode.modality === "writing" ? "نوشتن" : "گفتن"}:</strong> ${mode.tasks ? `${mode.tasks} تمرین فعال؛ محتوای بازبینی‌شده ${mode.contentReviewed}؛ روش ارزیابی تأییدشده ${mode.evaluatorApproved}` : "این مبحث در این شیوه تمرین ندارد."}</p>`).join("")}<p class="muted"><bdi>${escape(unit.id)}</bdi></p></details></article>`).join("")}</main></html>`;
-  const teacherGuide = `<section aria-label="بازبینی معلم"><h2>تحویل برنامه به معلم</h2><p>معلم بدون نصب، لینک یکی از مباحث زیر را باز می‌کند، نام و صلاحیت خود را می‌نویسد، هدف‌ها و تمرین‌ها را بررسی و نظر دقیق ثبت می‌کند. پس از ذخیرهٔ نظرها، دانلود فایل JSON را می‌زند و فایل را برای مالک برنامه می‌فرستد. دانلود، فایل را ارسال نمی‌کند و هیچ تغییری خودکار منتشر نمی‌شود. پیش‌نویس داوری در همان مرورگر می‌ماند.</p><p>بررسی فقط هفت قدم چرخه برای ثبت ایرادها مفید است؛ تأیید کل مبحث به بررسی همهٔ تمرین‌های فعال نوشتاری و گفتاری آن نیاز دارد. نظر یک معلم، جای دو داور مستقل برای اعتبارسنجی بانک آزمون ارزیاب را نمی‌گیرد.</p><p>تأیید محتوای ثبت‌شده: ${contentReviewedTasks} تمرین؛ روش ارزیابی تأییدشده: ${evaluatorApprovedTasks} تمرین. آماده‌بودن ابزار به معنی انجام داوری نیست.</p><ul>${selectedCycleReviewLinks.map((link) => `<li><a href="${escape(link.url)}"><bdi dir="ltr">${escape(link.level + " · " + link.title)}</bdi></a></li>`).join("")}</ul><p>بانک مستقل پاسخ‌های دیده‌نشده و فایل‌های واقعی داوری هنوز لازم‌اند. ${missingExpandedScopeFiles.length ? `ورودی‌های ممیزی دامنهٔ گسترده ناقص‌اند (${missingExpandedScopeFiles.length} فایل)؛ بررسی تمرین‌های نصب‌شده مجوز انتشار کل برنامهٔ آموزشی نیست.` : "وجود فایل‌های دامنه به‌تنهایی، تأیید انسانی نیست."}</p></section>`;
-  const studyGuide = `<section aria-label="آماده‌سازی مطالعهٔ شخصی"><h2>آماده‌سازی مطالعهٔ شخصی با معلم</h2><p>هنوز طرح فعال یا مشاهدهٔ مطالعه ثبت نشده است. این قسمت، آماده‌سازی است؛ نتیجهٔ اثربخشی برنامه نیست. مرحلهٔ فعلی برای نوشتن طراحی شده است؛ نتیجهٔ نوشتن به گفتار تعمیم داده نمی‌شود.</p><ol><li>پیش‌آزمون: توانایی فعلی پیش از دورهٔ تازه سنجیده می‌شود. تمرین‌های قبلی پنهان نمی‌شوند؛ این سنجش «بدون سابقهٔ آموزش» نیست.</li><li>پس‌آزمون: پس از تمرین، فرم جدا با موقعیت و سؤال تازه توسط معلم ارائه می‌شود.</li><li>پیگیری ۷ روز پس از پایان دوره: فرم مستقل در پنجرهٔ زمانی ازپیش‌ثبت‌شده.</li><li>پیگیری ۳۰ روز پس از پایان دوره: فرم مستقل دیگر؛ آزمون روز هفتم و هر تمرین بین دو آزمون در سابقه می‌ماند. این نتیجه، «۳۰ روز بدون بازیابی» نامیده نمی‌شود.</li></ol><p>معلم چهار فرم خصوصی و دیده‌نشده با معیار صحت گرامر، حفظ معنا و تناسب موقعیت آماده و داوری می‌کند. بانک سؤال و پاسخ‌های آینده عمومی نمی‌شوند؛ فقط فرم موعدرسیده تحویل می‌شود. طرح پیش از شروع با رضایت جداگانه و شناسهٔ مستعار قفل می‌شود؛ بدون بانک داوری‌شده فعال نمی‌شود. تأیید زمان توسط معلم هم لازم است؛ ساعت محلی اثبات مستقل زمان نیست.</p><p>پاسخ اول، کمک‌ها، تمرین‌های بین آزمون‌ها و غیبت‌ها باید ثبت شوند؛ اصلاح، جای پاسخ اول را نمی‌گیرد. بازخورد انسانی با پاسخ اصلی پیوند می‌خورد و هیچ تسلطی خودکار اعطا نمی‌شود. نتیجهٔ یک زبان‌آموز توصیف پیشرفت همان شخص است؛ دلیل اثر علّی یا اثربخشی عمومی نیست. ارسال فایل نتیجه یا صدا نیازمند رضایت جداگانه است.</p></section>`;
-  await save(
-    `${app}/apps/web/public/assessment-readiness.html`,
-    html.replace("</h1>", "</h1>" + teacherGuide + studyGuide) + "\n",
+  // Reviewer instructions belong to this curriculum, independent of the
+  // learner's support language. Keep every link inside the existing staff gate.
+  const text = (english: string, german: string) =>
+    pack.language === "de" ? german : english;
+  const title = text("English lesson review", "Deutschlektionen prüfen");
+  const heading = text("Review a lesson", "Eine Lektion prüfen");
+  const study = text("Prepare the writing study", "Schreibstudie vorbereiten");
+  const reportHeading = text(
+    "Writing and speaking by topic",
+    "Schreiben und Sprechen nach Thema",
   );
+  const links = selectedCycleReviewLinks
+    .map(
+      (link) =>
+        `<li><a href="${escape(link.url)}"><strong>${escape(link.level)}</strong><span>${escape(link.title)}</span></a></li>`,
+    )
+    .join("");
+  const directions = [
+    text(
+      "Open a lesson below. Enter your name, role and qualifications. Check the goals and the exercises against a reliable grammar reference. Record specific examples.",
+      "Öffne eine Lektion und gib deinen Namen, deine Rolle und deine Qualifikation an. Prüfe die Lernziele und Aufgaben anhand einer verlässlichen Grammatik. Notiere konkrete Beispiele.",
+    ),
+    text(
+      "Use the seven steps to report issues. Before approving a topic, check all its active writing and speaking tasks, including the additional tasks.",
+      "Melde Probleme aus den sieben Schritten. Prüfe vor der Freigabe eines Themas alle aktiven Schreib- und Sprechaufgaben, auch die zusätzlichen Aufgaben.",
+    ),
+    text(
+      "Download the JSON file and return it privately to the app owner. The draft stays in this browser. Downloading the file sends and publishes nothing.",
+      "Lade die JSON-Datei herunter und gib sie vertraulich an die für die App verantwortliche Person weiter. Der Entwurf bleibt in diesem Browser. Beim Download wird nichts verschickt oder veröffentlicht.",
+    ),
+  ];
+  // Keep the four study windows and consent requirements distinct from the
+  // review of a lesson. Never embed an answer, future task or real observation.
+  const phases = [
+    text("Before practice", "Vor dem Üben"),
+    text("After practice", "Nach dem Üben"),
+    text("Day 7", "Tag 7"),
+    text("Day 30", "Tag 30"),
+  ];
+  const descriptions = [
+    text(
+      "Record the learner’s starting point and prior practice.",
+      "Halte den Ausgangsstand und die bisherigen Übungen fest.",
+    ),
+    text(
+      "Use a different form with a new situation and prompt.",
+      "Nutze einen anderen Bogen mit einer neuen Situation und Aufgabe.",
+    ),
+    text(
+      "Give the next unseen form in the agreed time window after the course ends.",
+      "Gib den nächsten unbekannten Bogen im vereinbarten Zeitfenster nach Kursende aus.",
+    ),
+    text(
+      "Give the final form. Include the day 7 test and any practice since then when interpreting the result.",
+      "Gib den letzten Bogen aus. Berücksichtige bei der Auswertung den Test an Tag 7 und alle Übungen seitdem.",
+    ),
+  ];
+  const guide = `<section class="guide" aria-labelledby="review">
+    <h2 id="review">${heading}</h2>
+    <ol>${directions.map((line) => `<li>${line}</li>`).join("")}</ol>
+    <ul class="cycles">${links}</ul>
+    <p>${text("To evaluate correction accuracy, two independent reviewers must assess a separate set of previously unseen answers.", "Für die Prüfung der Korrekturgenauigkeit müssen zwei unabhängige Prüfpersonen einen gesonderten Satz bisher unbekannter Antworten beurteilen.")}</p>
+  </section>`;
+  const prep = `<section aria-labelledby="study">
+    <h2 id="study">${study}</h2>
+    <p>${text("There is no active study and no observations have been recorded. This study covers writing only.", "Es gibt keine aktive Studie. Bisher liegen keine Beobachtungen vor. Die Studie betrifft nur das Schreiben.")}</p>
+    <details><summary>${text("Study protocol", "Studienablauf")}</summary>
+      <p>${text("Prepare four private, unseen forms and have them reviewed for grammar, meaning and fit to the situation. Obtain separate consent and assign a participant code. Finalise the plan before starting. Start only after the task bank has been reviewed.", "Bereite vier vertrauliche, bisher unbekannte Bögen vor. Lass Grammatik, Bedeutung und Angemessenheit für die Situation prüfen. Hole eine gesonderte Einwilligung ein und vergib ein Pseudonym. Lege den Plan verbindlich fest. Beginne erst nach Prüfung der Aufgabenbank.")}</p>
+      <ol>${phases.map((phase, i) => `<li><strong>${phase}</strong> — ${descriptions[i]}</li>`).join("")}</ol>
+      <p>${text("Release only the form that is due. A teacher must confirm the timing because the device clock alone is insufficient. Keep the first answer alongside any feedback. Record help, practice between tests and absences. Obtain separate consent before sharing results or recordings.", "Gib nur den jeweils fälligen Bogen aus. Eine Lehrkraft muss den Zeitpunkt bestätigen, da die Geräteuhr allein nicht ausreicht. Bewahre die erste Antwort zusammen mit dem Feedback auf. Dokumentiere Hilfen, Übungen zwischen den Tests und Fehlzeiten. Hole vor der Weitergabe von Ergebnissen oder Aufnahmen eine gesonderte Einwilligung ein.")}</p>
+      <p>${text("A single learner’s progress cannot establish a general or causal effect. No mastery is awarded automatically. Writing results do not measure speaking ability.", "Der Fortschritt einer einzelnen Person belegt keine allgemeine Wirkung oder Ursache. Es gibt keine automatische Bestätigung der Beherrschung. Ergebnisse beim Schreiben sagen nichts über die Sprechleistung aus.")}</p>
+    </details>
+  </section>`;
+  // Report only the counts derived above. A completed exercise never
+  // substitutes for a human review of content or of the assessment method.
+  const scope = missingExpandedScopeFiles.length
+    ? text(
+        `${missingExpandedScopeFiles.length} scope files are missing. Checking installed tasks cannot clear the whole curriculum.`,
+        `${missingExpandedScopeFiles.length} Dateien zum Prüfbereich fehlen. Die Prüfung installierter Aufgaben reicht nicht für die Freigabe des gesamten Lehrplans aus.`,
+      )
+    : text(
+        "The scope files are present. Independent review is still required.",
+        "Die Unterlagen zum Prüfbereich liegen vor. Eine unabhängige Prüfung steht noch aus.",
+      );
+  const inventory = units
+    .map((unit) => {
+      const modes = unit.modes
+        .map((mode) => {
+          const label =
+            mode.modality === "writing"
+              ? text("Writing", "Schreiben")
+              : text("Speaking", "Sprechen");
+          if (!mode.tasks)
+            return `<p><strong>${label}</strong> — ${text("No active tasks.", "Keine aktiven Aufgaben.")}</p>`;
+          return `<p><strong>${label}</strong> — ${text(`Active tasks ${mode.tasks}. Content reviewed ${mode.contentReviewed}. Assessment method approved ${mode.evaluatorApproved}.`, `Aktive Aufgaben ${mode.tasks}. Inhalt geprüft ${mode.contentReviewed}. Bewertungsverfahren freigegeben ${mode.evaluatorApproved}.`)}</p>`;
+        })
+        .join("");
+      return `<article><details><summary>${escape(unit.level + " · " + unit.title)}</summary>${modes}<small>${escape(unit.id)}</small></details></article>`;
+    })
+    .join("\n");
+  // Compact links stay usable on mobile and retain the original staff guard.
+  const html = `<!doctype html><html lang="${pack.language}" dir="ltr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><script defer src="/learning-core/staff-guard.js"></script>
+<title>${title}</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f8f8f2;color:#123442;font:16px/1.55 system-ui,sans-serif}
+main{max-width:976px;margin:auto;padding:16px clamp(14px,3vw,32px) 48px;overflow-wrap:anywhere}
+nav{display:flex;flex-wrap:wrap;gap:0 20px}a{color:#006052;text-underline-offset:3px}
+nav a,summary,.cycles a{min-height:44px;padding:10px 0}
+a:focus-visible,summary:focus-visible{outline:3px solid #1855a1;outline-offset:3px}
+h1,h2{line-height:1.25}h1{font-size:clamp(1.55rem,4vw,2rem);margin:.65em 0 .25em}h2{font-size:1.19rem;margin:0 0 12px}
+section{margin-top:20px;border-top:1px solid #ccdcd5;padding-top:18px}
+.guide{background:white;border:1px solid #ccded7;border-radius:16px;padding:clamp(14px,3vw,24px)}
+p,ol{max-width:78ch;margin:8px 0 12px}ol{padding-left:24px}li+li{margin-top:8px}
+small,.meta{color:#455d66}summary{cursor:pointer;font-weight:650;color:#005d52}
+article{border-top:1px solid #d5e0dc;padding:4px 0}article p{margin:4px 0}
+.cycles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;padding:0;list-style:none;margin:20px 0}
+.cycles li{margin:0}.cycles a{display:flex;gap:10px;height:100%;align-items:center;background:#e6f4ee;padding:10px 12px;border-radius:9px}
+.cycles a:hover{background:#d6eee4}.cycles strong{flex:none}.cycles span{min-width:0}
+</style></head>
+<body><main><nav aria-label="${text("Review navigation", "Navigation zur Prüfung")}">
+<a href="/staff">${text("Staff menu", "Menü für Lehrkräfte")}</a>
+<a href="#topics">${text("All topics", "Alle Themen")}</a>
+<a href="#study">${study}</a>
+<a href="/practice">${text("Back to practice", "Zurück zum Üben")}</a>
+<a href="/microphone-check.html">${text("Microphone check", "Mikrofon testen")}</a>
+</nav>
+<h1>${title}</h1>
+<p class="meta">${units.length} ${text("topics", "Themen")} · ${text("Content version", "Inhaltsversion")} ${escape(pack.version)}</p>
+${guide}${prep}
+<section aria-labelledby="topics"><h2 id="topics">${reportHeading}</h2>
+<p>${text(`Tasks with reviewed content ${contentReviewedTasks}. Tasks with an approved assessment method ${evaluatorApprovedTasks}. Zero means no approval has been recorded.`, `Aufgaben mit geprüftem Inhalt ${contentReviewedTasks}. Aufgaben mit freigegebenem Bewertungsverfahren ${evaluatorApprovedTasks}. Null bedeutet, dass keine Freigabe vorliegt.`)}</p>
+<p>${text("For speaking, compare the original recording with an accurate transcript. A transcript alone cannot establish pronunciation or fluency. General feedback and self-assessment do not demonstrate 90% accuracy.", "Vergleiche bei Sprechaufgaben die Originalaufnahme mit einer genauen Abschrift. Die Abschrift allein belegt weder Aussprache noch Sprechflüssigkeit. Allgemeine Hinweise und Selbsteinschätzungen belegen keine Genauigkeit von 90 %.")}</p>
+<p class="meta">${scope}</p>${inventory}</section>
+</main></body></html>\n`;
+  await save(`${app}/apps/web/public/assessment-readiness.html`, html);
 }
 console.log(JSON.stringify(report.summary));

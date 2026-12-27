@@ -56,11 +56,8 @@ export function SpeechPracticePanel({
   return (
     <>
       <TopicPractice key={topicId} {...props} support={support} />
-      <ReviewReturns
-        key={language}
-        language={language}
-        locale={support ?? language}
-      />
+      {/* A reviewer works in the course language on shared devices. */}
+      <ReviewReturns key={language} language={language} />
     </>
   );
 }
@@ -574,12 +571,12 @@ function TopicPractice({
           busy={recordingBusy}
           supportLanguage={support ?? language}
         />
+        {/* Only the learner's practice tools inherit their support choice. */}
         <HumanSpeechReview
           key={audioUrl ?? "empty"}
           audioBlob={audioBlob}
           intendedWords={target}
           language={language}
-          supportLanguage={support ?? language}
           disabled={recordingBusy}
         />
       </div>

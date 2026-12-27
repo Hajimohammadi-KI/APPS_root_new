@@ -62,6 +62,7 @@ import {
 } from "./media";
 import {
   isCheckedTask,
+  nextLevelSuggestion,
   selectDailyFocus,
   selectDailyTask,
   shouldResumeSavedPractice,
@@ -109,7 +110,11 @@ import {
   practiceGoal,
   shouldOpenPracticeOptions,
 } from "./practice-journey";
-import { practiceMilestone, reviewInvitation } from "./practice-milestones";
+import {
+  nextLevelInvitation,
+  practiceMilestone,
+  reviewInvitation,
+} from "./practice-milestones";
 import { LEARNING_TARGET, learningTarget } from "./learning-target";
 import {
   mountSupportLanguageGuide,
@@ -3616,6 +3621,21 @@ export async function mountPractice(
         invitation.lang = support;
         invitation.dir = support === "fa" ? "rtl" : "ltr";
         outcome.append(invitation);
+        const upcoming = nextLevelSuggestion(pack, evidence, unit.level);
+        const start = upcoming
+          ? resolveLearningPath(pack, localStorage, now(), { level: upcoming })
+          : null;
+        if (upcoming && start?.level === upcoming) {
+          const suggestion = element(
+            "a",
+            nextLevelInvitation(unit.level, upcoming, support),
+          );
+          suggestion.href = start.href;
+          suggestion.lang = support;
+          suggestion.dir = support === "fa" ? "rtl" : "ltr";
+          suggestion.dataset.nextLevel = upcoming;
+          outcome.append(suggestion);
+        }
       }
       const finish = element(
         "a",

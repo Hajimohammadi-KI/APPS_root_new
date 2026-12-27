@@ -19,6 +19,7 @@ import type { WritingIssue } from "./writing-rules";
 import {
   generalSentenceIssues,
   guessesPresent,
+  misreads,
 } from "./general-sentence-rules";
 import { knownGermanWord } from "./local-writing";
 import { englishTransfer, germanTransfer } from "./transfer-patterns";
@@ -967,6 +968,7 @@ export function revisionIssues(
   // A bare verb beside a finished time ("He go there last week") may stand for
   // the past. Do not present the present tense as its correction.
   const specific = result.filter((issue) => {
+    if (misreads(text, language, issue, knownGermanWord)) return false;
     if (language === "en") return !guessesPresent(text, issue);
     const before = text.slice(0, issue.start);
     // A dash already separates "— bevor ich ging" and "— sondern".
@@ -975,7 +977,9 @@ export function revisionIssues(
     // "Wie auch immer, ihr braucht" is a remark, not a dependent clause.
     return !(
       issue.ruleId.endsWith("afterDependent") &&
-      /(?:^|[.!?]\s+)(?:Wie|Was|Wer|Wo) auch immer, $/u.test(before)
+      /(?:^|[.!?]\s+)(?:(?:Wie|Was|Wer|Wo) auch immer|Ob [^.!?,]* oder [^.!?,]*), $/u.test(
+        before,
+      )
     );
   });
   return [

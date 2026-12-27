@@ -43,3 +43,16 @@ export function reviewInvitation(
     de: `Für heute reicht es. Bilde am ${date} einen Satz aus dem Gedächtnis.`,
   }[support];
 }
+
+/** An offer after practising a whole level, never a claim that it is mastered. */
+export function nextLevelInvitation(
+  level: string,
+  next: string,
+  support: SupportLanguage,
+): string {
+  return {
+    fa: `همهٔ مبحث‌های ${level} را تمرین کرده‌ای. اگر خواستی، ${next} را امتحان کن.`,
+    en: `You have practised every ${level} topic. Try ${next} if you like.`,
+    de: `Du hast alle Themen auf ${level} geübt. Probiere ${next}, wenn du möchtest.`,
+  }[support];
+}

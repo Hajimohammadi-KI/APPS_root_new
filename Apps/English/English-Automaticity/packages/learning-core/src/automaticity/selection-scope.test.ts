@@ -7,6 +7,7 @@ import type {
 } from "./curriculum";
 import { reduceAutomaticityEvents } from "./evidence";
 import {
+  nextLevelSuggestion,
   repairTaskForAttempt,
   selectDailyTask,
   selectNextLearningTask,
@@ -216,4 +217,46 @@ describe("temporary checked main path", () => {
       ).task?.id,
     ).toBe(speech.id);
   });
+});
+
+test("suggests the next level only after every checked topic was practised", () => {
+  const second: ConstructionUnit = {
+    ...unit,
+    id: "en.c.002",
+    tasks: [{ ...closed, id: "second", constructionId: "en.c.002" }],
+  };
+  const later: ConstructionUnit = {
+    ...unit,
+    id: "en.c.050",
+    level: "A2",
+    tasks: [{ ...closed, id: "later", constructionId: "en.c.050" }],
+  };
+  const pack = {
+    language: "en",
+    version: "1",
+    mappingVersion: "1",
+    units: [{ ...unit, tasks: [closed] }, second, later],
+  } as CurriculumPack;
+  const state = (rows: [string, number, boolean][]) =>
+    ({
+      attempts: [],
+      rejected: [],
+      progress: rows.map(([constructionId, assessed, repairNeeded]) => ({
+        constructionId,
+        modality: "writing",
+        assessed,
+        repairNeeded,
+      })),
+    }) as unknown as ReturnType<typeof reduceAutomaticityEvents>;
+  const next = (rows: [string, number, boolean][], level = "A1") =>
+    nextLevelSuggestion(pack, state(rows), level);
+  expect(next([])).toBeNull();
+  expect(next([[unit.id, 1, false]])).toBeNull();
+  const both = (repair: boolean): [string, number, boolean][] => [
+    [unit.id, 1, false],
+    [second.id, 1, repair],
+  ];
+  expect(next(both(true))).toBeNull();
+  expect(next(both(false))).toBe("A2");
+  expect(next([[later.id, 3, false]], "A2")).toBeNull();
 });

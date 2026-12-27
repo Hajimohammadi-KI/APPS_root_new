@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import { practiceDay, type DailyPracticePlan } from "./daily-plan";
-import { practiceMilestone, reviewInvitation } from "./practice-milestones";
+import {
+  nextLevelInvitation,
+  practiceMilestone,
+  reviewInvitation,
+} from "./practice-milestones";
 
 const today = new Date(2026, 8, 5, 12).toISOString();
 const tomorrow = new Date(2026, 8, 6, 12).toISOString();
@@ -43,5 +47,14 @@ test("review invitations use a real upcoming local day and avoid promises when u
     expect(reviewInvitation(tomorrow, today, language)).toContain(date);
     for (const unavailable of [null, "invalid", today])
       expect(reviewInvitation(unavailable, tomorrow, language)).toBeNull();
+  }
+});
+
+test("a next-level offer names both levels and claims no mastery", () => {
+  for (const language of ["en", "de", "fa"] as const) {
+    const text = nextLevelInvitation("A1", "A2", language);
+    expect(text).toContain("A1");
+    expect(text).toContain("A2");
+    expect(text).not.toMatch(/master|beherrsch|مسلط/iu);
   }
 });

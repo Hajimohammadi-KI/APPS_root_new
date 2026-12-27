@@ -167,10 +167,14 @@ function grammatical(
     // In a reduced object relative, had can mean possession. The next
     // verb is then the main past predicate, not a perfect participle.
     const relativePossession =
-      left === "had" &&
-      /\b(?:chance|chances|time|money|opportunity|opportunities|funds|savings|energy|authority|power|freedom|resources|evidence|information|attention|experience|support|cash|influence|choice|opposition|advantages?|tools?|equipment|space|hours?|options?|means|votes?|assets?|income|food|courage) (?:(?:that|which) )?(?:(?:I|she|he|we|you|they)|(?:(?:the|my|our|his|her|their) )?[a-z]+)(?: (?:ever|already|once|still|then|left|actually|finally))? had\s*$/iu.test(
+      // "The ideas they have came from you."
+      /(?:^|[.!?;,] )\s*(?:the|these|those|all) (?:[a-z]+ ){1,3}(?:I|you|he|she|it|we|they) (?:has|have|had)\s*$/iu.test(
         lead,
-      );
+      ) ||
+      (left === "had" &&
+        /\b(?:chance|chances|time|money|opportunity|opportunities|funds|savings|energy|authority|power|freedom|resources|evidence|information|attention|experience|support|cash|influence|choice|opposition|advantages?|tools?|equipment|space|hours?|options?|means|votes?|assets?|income|food|courage) (?:(?:that|which) )?(?:(?:I|she|he|we|you|they)|(?:(?:the|my|our|his|her|their) )?[a-z]+)(?: (?:ever|already|once|still|then|left|actually|finally))? had\s*$/iu.test(
+          lead,
+        ));
     const p = perfect.get(word);
     if (
       p &&
@@ -349,7 +353,37 @@ function spell(
     return typeof sense === "string"
       ? { replacement: sense, kind: "spelling" }
       : sense;
+  // Proteins and similar terms are real words, not a slip for -ion.
+  if (
+    lang === "en" &&
+    /^(?:actin|myosin|biotin|lectin|pectin|keratin|chromatin|statin|tubulin|ferritin|leptin|melatonin|serotonin)s?$/u.test(
+      w,
+    )
+  )
+    return null;
   if (w.length < 3 || keepSpelling(lex, lang, w)) return null;
+  if (lang === "de" && !capital) {
+    // lügen or leugnen: only the learner knows.
+    if (w === "lugnen") return null;
+    // shön, müßen, eiwig and miten each have one regular repair. A search by
+    // distance alone reaches Söhnen, müssten, einigen and mitten.
+    const regular = /^sh[^aeiou]?[aeiouäöü]/u.test(w)
+      ? "sch" + w.slice(2)
+      : /[aeiouäöü]ßt?en$/u.test(w)
+        ? w.replace("ß", "ss")
+        : /^eiwige?[nmrs]?$/u.test(w)
+          ? w.slice(0, 1) + w.slice(2)
+          : w === "miten"
+            ? "mieten"
+            : undefined;
+    if (
+      regular &&
+      !plausibleForm(lex, lang, w, false) &&
+      (plausibleForm(lex, lang, regular, false) ||
+        /^(?:mieten|schöne[mnrs]?)$/u.test(regular))
+    )
+      return { replacement: regular, kind: "spelling" };
+  }
   if (lang === "en" && !capital) {
     const specific =
       spellingFrame(w, left, right, context) ?? stressedForm(lex, w);

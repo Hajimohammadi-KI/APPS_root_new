@@ -48,6 +48,9 @@ export interface EvidenceReduction {
   rejected: { id: string; reason: string }[];
 }
 const DAY = 86_400_000;
+/** Days between reviews of one topic; a learner may return a little early. */
+const REVIEW_GAPS = [1, 3, 7, 14, 30];
+const GAP_TOLERANCE = DAY / 4;
 const time = (at: string) => Date.parse(at);
 
 /** Keep each unresolved response until its own checked retry or repair succeeds. */
@@ -331,13 +334,26 @@ export function reduceAutomaticityEvents(
       )
       .map((row) => row.attempt.timing.firstInputMs!)
       .sort((a, b) => a - b);
-    const recent = eligible.at(-1);
     // Scheduling a practice revisit is allowed before mastery is established.
-    // The due date itself never becomes evidence of successful delayed recall.
-    const interval =
-      !recent || !recent.success
-        ? 1
-        : [1, 3, 7, 14, 30][Math.min(delays.length, 4)]!;
+    // The due date itself never becomes evidence of successful delayed recall,
+    // and content that awaits review can still be spaced. Only an unassisted
+    // checked answer at the due date widens the gap; a checked error resets it.
+    // Extra practice before that date neither postpones nor counts as a review.
+    let step = 0;
+    let anchor = time(first.attempt.at);
+    for (const row of rows) {
+      const at = time(row.attempt.at);
+      if (row.checked && !row.success) step = 0;
+      else if (at < anchor + REVIEW_GAPS[step]! * DAY - GAP_TOLERANCE) continue;
+      else if (row.independent && row.success)
+        step = Math.min(step + 1, REVIEW_GAPS.length - 1);
+      anchor = at;
+    }
+    // Reviewed evidence keeps its own spacing and can only move a date later.
+    const reviewedDue = eligible.at(-1)?.success
+      ? time(last.attempt.at) +
+        REVIEW_GAPS[Math.min(delays.length, REVIEW_GAPS.length - 1)]! * DAY
+      : 0;
     return {
       constructionId: first.attempt.task.constructionId,
       modality: first.attempt.task.modality,
@@ -374,7 +390,7 @@ export function reduceAutomaticityEvents(
             : "independent_evidence",
       lastAttemptAt: last.attempt.at,
       nextReviewAt: new Date(
-        time(last.attempt.at) + interval * DAY,
+        Math.max(anchor + REVIEW_GAPS[step]! * DAY, reviewedDue),
       ).toISOString(),
     };
   });

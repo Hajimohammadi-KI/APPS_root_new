@@ -1,4 +1,4 @@
-import { guessesPresent } from "./general-sentence-rules";
+import { guessesPresent, misreads } from "./general-sentence-rules";
 import { modalBases } from "./writing-patterns";
 import { graphAdvice } from "./grammar-graph-feedback";
 import { compatibleGrammarEdit, grammarGraph } from "./grammar-graph";
@@ -761,7 +761,9 @@ function ruleHints(
   const revisions = revisionIssues(response, language, support);
   // The tense beside a finished time is the learner's decision.
   const issues = writingIssues(response, language).filter(
-    (issue) => language !== "en" || !guessesPresent(response, issue),
+    (issue) =>
+      !misreads(response, language, issue) &&
+      (language !== "en" || !guessesPresent(response, issue)),
   );
   // One checker quotes the entire German clause, the other only the
   // verb and complement. Prefer the smaller offset when BOTH render the

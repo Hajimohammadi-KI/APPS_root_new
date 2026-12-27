@@ -47,6 +47,28 @@ const untouched = {
     "Vier fehlen noch, damit es fünfzig sind.",
     "Wie auch immer, ihr braucht euch keinen Kopf zu machen.",
     "Ich war schon einmal tot — bevor ich gezeugt wurde.",
+    // The pronoun das or einen, a fronted object, a missing comma.
+    "Ich denke, dass man eine Frage wie diese stellen kann.",
+    "Darum möchte ich ihr helfen.",
+    "Die Frauen sollten nur für das kämpfen, was ihnen wichtig ist.",
+    "Ob mieten oder kaufen, es ist Ihnen überlassen.",
+    "Wir nennen das Freiheit.",
+    "Nennst du das Gerechtigkeit?",
+    "Für mich bedeutet das Freiheit.",
+    "Ich finde das Verschwendung.",
+    "Er hat das Prüfung genannt.",
+    "Damals hat das Hoffnung gemacht.",
+    "Das kostet einen Überwindung.",
+    "So entsteht das Wohnung für Wohnung.",
+    "Anna haben wir gestern getroffen.",
+    "Tom können wir vertrauen.",
+    "Maria wollten ihre Eltern besuchen.",
+    "Niemand haben wir gesehen.",
+    "Lisa haben Freunde besucht.",
+    "Ich tanzen? Niemals!",
+    "Wenn du willst ruf mich an.",
+    "Wenn du kannst hilf mir bitte.",
+    "Ob du willst oder nicht, du kommst mit.",
   ],
   en: [
     "Notices were issued to eateries for flouting hygiene regulations.",
@@ -74,6 +96,29 @@ const untouched = {
     "If he were here, we would ask him.",
     "He is married with two children.",
     "They want to build a utopia.",
+    // Sound instead of spelling, accompaniment, relative clauses, compounds.
+    "We studied actin isoforms in normal cells.",
+    "It was an unidentified object.",
+    "She gave an uninteresting talk.",
+    "She saw a ufo.",
+    "I need a usb cable.",
+    "He sent me an sms.",
+    "She works for an ngo.",
+    "They got married with her parents present.",
+    "They got married with him in the room.",
+    "We got married with a friend as our witness.",
+    "He got married with a hat on.",
+    "Doing what I can makes me happy.",
+    "Doing all you can helps a lot.",
+    "What I do she needs to know.",
+    "Doing what you have to makes you strong.",
+    "The ideas they have came from you.",
+    "We were stuck in Sunday morning traffic.",
+    "I believe in Friday, the hero of the book.",
+    "He works in Monday.com.",
+    "The city live music scene is great.",
+    "The computer buy was a mistake.",
+    "Everybody have fun.",
   ],
 } as const;
 for (const language of ["de", "en"] as const)
@@ -97,6 +142,11 @@ const repairs = {
     ["We needs a bigger table.", "We need a bigger table."],
     ["She ate a orange and an banana.", "She ate an orange and a banana."],
     ["This is an difficult puzzle.", "This is a difficult puzzle."],
+    ["We needs an reliable printer.", "We need a reliable printer."],
+    ["It was a unidentified object.", "It was an unidentified object."],
+    ["My sister live in Porto.", "My sister lives in Porto."],
+    ["She is married with a lawyer.", "She is married to a lawyer."],
+    ["We met him in Friday.", "We met him on Friday."],
     ["I want to going home now.", "I want to go home now."],
     ["She can speaks three languages.", "She can speak three languages."],
     ["They have went to the harbour.", "They have gone to the harbour."],
@@ -117,6 +167,11 @@ const repairs = {
   de: [
     ["Ich verlangen eine Antwort.", "Ich verlange eine Antwort."],
     ["Tom haben eine Glatze.", "Tom hat eine Glatze."],
+    ["Wir müßen alles planen.", "Wir müssen alles planen."],
+    ["Sie möchte eine Wohnung miten.", "Sie möchte eine Wohnung mieten."],
+    ["Das ist ein shönes Land.", "Das ist ein schönes Land."],
+    ["Das Entscheidung war gut.", "Die Entscheidung war gut."],
+    ["Er kämpft für das Freiheit.", "Er kämpft für die Freiheit."],
     ["Maria können gut singen.", "Maria kann gut singen."],
     ["Ich suche das Wohnung.", "Ich suche die Wohnung."],
     ["Er kommt aus das Vorlesung.", "Er kommt aus der Vorlesung."],
@@ -162,6 +217,11 @@ for (const language of ["en", "de"] as const)
 for (const [language, draft] of [
   ["en", "She help me yesterday."],
   ["en", "He go there last week."],
+  ["en", "She open her eyes and the first thing she saw was the sky."],
+  ["en", "He go home because it was late."],
+  ["de", "Es ist verboten zu lugnen."],
+  ["de", "Liebe Julia, wir geht es dir?"],
+  ["de", "Ich bin froh, weil ich eine neue Arbeit bekommen."],
   ["de", "Ich gingen nach Hause."],
   // Dative, accusative or genitive: only the learner knows.
   ["de", "In eine Gespräch sagt er das, was er denkt."],
@@ -175,7 +235,7 @@ for (const [language, draft] of [
     const c = review(language, draft).correction;
     expect(
       c === null ||
-        !/\b(?:helps|goes|ginge|(?:die|der|einer) (?:Zeitung|Wissenschaft)|eine (?:Frau|Woche)|ein Gespräch)\b/u.test(
+        !/\b(?:helps|goes|opens|lungen|gehen|bekomme|ginge|(?:die|der|einer) (?:Zeitung|Wissenschaft)|eine (?:Frau|Woche)|ein Gespräch)\b/u.test(
           c,
         ),
     ).toBe(true);

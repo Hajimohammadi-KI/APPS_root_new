@@ -1,3 +1,4 @@
+import { distinctWord } from "./distinct-words";
 import type { Lexicon, WritingLanguage } from "./local-writing-model";
 
 // Reviewed spellings for everyday administration and abstract writing that
@@ -128,7 +129,7 @@ function independentSpelling(lang: WritingLanguage, w: string) {
 }
 export function keepSpelling(lex: Lexicon, lang: WritingLanguage, w: string) {
   // Check genuine competing readings before scoring the nearest word.
-  if (independentSpelling(lang, w)) return true;
+  if (independentSpelling(lang, w) || distinctWord(lang, w)) return true;
   // A funder need not be the founder. A payer need not be a player.
   // Protect possessives as well as both numbers before ranking typos.
   if (lang === "en" && /^(?:funder|payer)(?:s['’]?|['’]s)?$/u.test(w))

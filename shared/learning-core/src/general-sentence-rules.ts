@@ -567,6 +567,327 @@ function german(
   }
 }
 
+const vehicle = /^(?:bus|tram|train|line|route|flight|metro|model)$/u;
+function misreadsEnglish(
+  text: string,
+  before: string,
+  after: string,
+  { original, replacement, start }: WritingIssue,
+) {
+  const upTo = text.slice(0, start);
+  // "I was tired... but I kept walking" goes on after the dots, and so does
+  // How could he say No! when she asked?
+  if (
+    original !== "i" &&
+    !/^i['’]/u.test(original) &&
+    original.toLowerCase() === replacement.toLowerCase() &&
+    (/(?:\.{2,}|…)\s*$/u.test(upTo) ||
+      /\b(?:say|says|said|shout|shouts|shouted|cry|cried)\s+[“"']?\p{L}+![”"']?\s*$/u.test(
+        upTo,
+      ))
+  )
+    return true;
+  // "the bus we waited for for an hour", "the person you look for for this job"
+  if (
+    original === "for for" &&
+    (/\b(?:that|which|who|whom|what)\b/iu.test(before) ||
+      /\b(?:the|a|an|this) (?:\p{L}+ ){1,3}(?:I|you|we|they|he|she) /iu.test(
+        before,
+      ) ||
+      /^ (?:(?:an?|many|several|over|almost|about|ages|years|months|weeks|days|hours|so|too|\d+|two|three|four|five|ten) ?)/iu.test(
+        after,
+      ))
+  )
+    return true;
+  // what Tom and I were supposed to do
+  if (
+    original === "were" &&
+    replacement === "was" &&
+    /\band (?:I|he|she|it) $/iu.test(before)
+  )
+    return true;
+  // both day and night: "both" joins two nouns and counts nothing.
+  if (/\bboth $/iu.test(before) && /^ and\b/u.test(after)) return true;
+  // the 45 bus: a number can be a name.
+  if (/\bthe \d+ $/iu.test(before) && vehicle.test(original)) return true;
+  // "When you were a child, did you …?" opens with a clause, not a question.
+  if (
+    /^(?:I|you|he|she|it|we|they) /iu.test(original) &&
+    /^(?:am|is|are|was|were|do|does|did|have|has|had|can|could|will|would|shall|should|may|might|must) /iu.test(
+      replacement,
+    ) &&
+    /^\s*(?:When|Where|While|What|How|Why|Who|Whom|Which|Whenever)\b[^,]* $/u.test(
+      before + " ",
+    ) &&
+    (/,/u.test(after) ||
+      /\b(?:am|is|are|was|were|do|does|did|have|has|had|can|could|will|would|should) (?:I|you|he|she|it|we|they)\b/iu.test(
+        after,
+      ))
+  )
+    return true;
+  // "an from aesthetic point of view": the noun is missing, not the sound.
+  if (
+    /^an?$/iu.test(original) &&
+    /^an?$/iu.test(replacement) &&
+    /^ (?:from|of|in|on|at|for|with|to|by)\b/u.test(after)
+  )
+    return true;
+  // "What I can say is …" and "What can I say is …" are statements.
+  if (
+    /\.$/u.test(original) &&
+    /\?$/u.test(replacement) &&
+    /^\s*What (?:(?:can|could|will|would) )?(?:I|you|we|they|he|she)(?: \p{L}+){1,3} is\b/iu.test(
+      before,
+    )
+  )
+    return true;
+  // something close to a cry: an adjective after the pronoun.
+  if (
+    original === "close" &&
+    /\b(?:some|any|every|no)(?:thing|where|one|body) $/iu.test(before) &&
+    /^ to\b/u.test(after)
+  )
+    return true;
+  // "Some of my experiences as a teacher have …"
+  if (
+    original === "have" &&
+    replacement === "has" &&
+    /(?:^|[,;] )\s*(?:(?:and|but) )?(?:some|many|most|all|both|few|several|two|three) of (?:the|my|your|his|her|our|their|these|those)\b[^,;]* $/iu.test(
+      before,
+    )
+  )
+    return true;
+  // "Looking after children is …", "One of the reasons people move is …"
+  return (
+    /^(?:is|was|has)$/u.test(original) &&
+    /^(?:are|were|have)$/u.test(replacement) &&
+    /(?:^|, )\s*(?:(?:and|but) )?(?:\p{L}+ing\b(?! \p{L}+s are)|one of\b|each of\b|neither of\b)[^,;]* $/iu.test(
+      before,
+    ) &&
+    !/^\s*(?:During|According|Concerning|Regarding|Following|Something|Nothing|Anything|Everything|Evening|Morning|King|Sibling|Building|Painting|Wedding|Meeting)/iu.test(
+      before,
+    )
+  );
+}
+
+const modalAfter =
+  "(?:kann|kannst|können|könnt|konnte|konnten|könnte|könnten|muss|musst|müssen|musste|mussten|müsste|müssten|soll|sollst|sollen|sollte|sollten|will|willst|wollen|wollte|wollten|darf|darfst|dürfen|durfte|durften|dürfte|möchte|möchtest|möchten|wird|werden|würde|würden|lassen|lässt|zu lassen)";
+function misreadsGerman(
+  text: string,
+  before: string,
+  after: string,
+  { original, replacement, start }: WritingIssue,
+) {
+  const added = /^,? ?/u.test(replacement) && replacement.includes(",");
+  const word = original.trim();
+  // was man lernen muss, eine Antwort geben können: an infinitive.
+  if (
+    /^(?!werden|haben|worden)\p{Ll}+n$/u.test(original) &&
+    /(?:t|st|e)$/u.test(replacement) &&
+    !replacement.startsWith("ge" + original.slice(0, 2)) &&
+    new RegExp("^ " + modalAfter + "(?![\\p{L}])", "u").test(after)
+  )
+    return true;
+  // ich und meine Schwester haben, Wie du weißt, ich bin
+  if (
+    /^ (?:ich|du|er|sie|es|wir|ihr) und\b/u.test(after) &&
+    /n$|^sind$/u.test(original) &&
+    !/n$/u.test(replacement)
+  )
+    return true;
+  if (
+    /^(?:bin|habe)$/u.test(original) &&
+    /^(?:bist|ist|sind|hast|hat|haben)$/u.test(replacement) &&
+    /\bich $/iu.test(before)
+  )
+    return true;
+  // "Wir geht´s dir?" means wie.
+  if (original === "geht" && /^ ?[´\x60'’]?s\b/u.test(after)) return true;
+  // A lower-case verb left behind before a new capitalised sentence.
+  if (
+    /[.!?]\s+$/u.test(text.slice(0, start)) &&
+    /^\p{Ll}/u.test(original) &&
+    /^\p{Ll}/u.test(replacement) &&
+    /^ (?:Ich|Du|Er|Wir|Es)\b/u.test(after)
+  )
+    return true;
+  // "Aber Sie hat …" may be she or formal you.
+  if (
+    /^(?:hat|ist|war|wird|kann|muss|will|soll)$/u.test(original) &&
+    /(?:^|, )\s*(?:Aber|Und|Denn|Doch|aber|und|denn|doch) Sie $/u.test(before)
+  )
+    return true;
+  // der Schmerz, der Sie müde macht: Sie may be the object of the clause.
+  if (
+    /t$/u.test(original) &&
+    /n$/u.test(replacement) &&
+    /, (?:der|die|das|was|wer|welche[rs]?) Sie\b[^,]*$/u.test(before)
+  )
+    return true;
+  // "Wir wäre es mit einer Pause?" means wie.
+  if (/^ es\b/u.test(after) && /^\s*Wir $/u.test(before)) return true;
+  // Warum hat Sie das gestört? Wer hat Sie angerufen? Sie is the object.
+  if (
+    /^(?:hat|ist|war|wird|kann|muss|will|soll|hatte)$/u.test(original) &&
+    /^ Sie\b/u.test(after) &&
+    (/(?:^|, )\s*(?:Wer|Was|wer|was) $/u.test(before) ||
+      /^ Sie (?:das|dies|es|jemand|niemand|etwas|er|sie|heute|gestern|so)(?! \p{Lu})/u.test(
+        after,
+      ))
+  )
+    return true;
+  // Leg das weg! Here weg is the separated part of weglegen.
+  if (
+    original === "weg" &&
+    /^\s*(?:$|[,;])/u.test(after) &&
+    /^\s*(?!Das\b|Dies\b)\p{Lu}\p{Ll}+ /u.test(before)
+  )
+    return true;
+  // Würdest du mich um drei anrufen? A verb at the end after a modal.
+  if (
+    /^\p{Ll}+n$/u.test(original) &&
+    replacement === original[0]!.toUpperCase() + original.slice(1) &&
+    !/\b(?:das|dem|des|beim|zum|vom|am|im|ans|fürs|ins|kein|keine|viel|mehr|zwei|mit|ohne|für|und|oder|die|der|den|eine|einen|meine|deine|seine|unsere|diese|alle|viele)\s$/iu.test(
+      before,
+    ) &&
+    new RegExp(
+      "(?:^|\\s)(?:" +
+        modalAfter +
+        "|würdest|würdet|wirst|solltest|könntest|dürftest)(?![\\p{L}])",
+      "iu",
+    ).test(before) &&
+    /^\s*(?:$|,)/u.test(after)
+  )
+    return true;
+  if (
+    original === "bedanke" ||
+    /\bbedank\p{Ll}* (?:\p{Ll}+ )?bei $/iu.test(before)
+  )
+    return true;
+  // Commas that would split a particle from its conjunction.
+  if (
+    added &&
+    /^(?:weil|wenn|da|dass|ob|obwohl|als|bevor|nachdem)$/u.test(word)
+  ) {
+    if (
+      /(?:^|[\s(])(?:entweder|vielleicht|angeblich|ebenfalls|teils|teilweise|wohl|allem|außer|ausser|und|oder|denn|dass|da|also|weil|nur|auch|selbst|sogar|besonders|insbesondere|gerade|eben|nämlich|zumindest|wahrscheinlich|vermutlich|hauptsächlich)$/iu.test(
+        before,
+      ) ||
+      // lange bevor, kurz nachdem
+      (/^(?:bevor|nachdem|als)$/u.test(word) &&
+        /\b(?:lange|kurz|noch|unmittelbar|schon|bereits|erst|gleich|direkt|Tage?|Wochen?|Monate?|Jahre?|Stunden?|Minuten?|Sekunden?)$/u.test(
+          before,
+        )) ||
+      // ", nicht weil er muss, sondern …"
+      /[,;(]\s*\p{Ll}+$/u.test(before)
+    )
+      return true;
+  }
+  if (added && word === "um") {
+    // denn um das zu tun, braucht man …: the group belongs to the clause.
+    if (
+      /(?:^|[,\s])(?:denn|dass|weil|aber|doch|und|oder|sondern|da|der|die|das)$/iu.test(
+        before,
+      )
+    )
+      return true;
+    // ihn um Rat zu fragen: um belongs to the verb, not to the zu group.
+    if (
+      /,\s*(?:sich|ihn|sie|es|ihm|ihr|uns|mich|dich|euch|ihnen|Ihnen|Sie|jemanden)(?: \p{Ll}+){0,2}$/u.test(
+        before,
+      ) ||
+      /^ (?:Rat|Hilfe|Erlaubnis|Verzeihung|Entschuldigung|Auskunft|Geduld|Unterstützung|Geld|Vergebung|Aufschub) zu (?:fragen|bitten|betteln|ersuchen)/u.test(
+        after,
+      )
+    )
+      return true;
+    // um ein Jahr verlängern, sich um seine Karriere bemühen
+    if (
+      /^ (?:(?:mindestens|etwa|rund|fast|knapp|über|circa|höchstens) )?(?:ein(?:e[nrms]?)?|zwei|drei|vier|fünf|sechs|zehn|\d+)(?: \p{Ll}+)? (?:Jahre?|Monate?|Wochen?|Tage?|Stunden?|Minuten?|Prozent|Euro|Meter|Grad|Kilo)\b/u.test(
+        after,
+      ) ||
+      (/\bsich\b[^,]*$/u.test(before) &&
+        /^ [^,]+ zu (?:bemühen|kümmern|bewerben|sorgen|handeln|drehen|streiten|scheren|reißen)\b/u.test(
+          after,
+        ))
+    )
+      return true;
+  }
+  // nicht wie eine Fremde fühlen
+  if (
+    added &&
+    word === "wie" &&
+    /^ (?:ein|eine|einen|einem|einer) \p{Lu}\p{L}+ (?:fühl|benehm|benimm|verhalt|verhält|behandel|aussieh|ausseh|leb|wirk|sprech|sprich|sing|arbeit)/u.test(
+      after,
+    )
+  )
+    return true;
+  // Besonders gut ist der Turm bei Nacht zu sehen.
+  if (
+    added &&
+    /^(?:ist|sind|war|waren|bleibt|bleiben)$/u.test(word) &&
+    /^ (?!es\b)[^,]+ zu (?:sehen|hören|finden|spüren|merken|erkennen|verstehen|erreichen|lesen|sprechen|bemerken|beobachten|erklären)$/u.test(
+      after.trimEnd(),
+    )
+  )
+    return true;
+  // Also ich habe …, Auch wenn es regnet, ich gehe raus: spoken but standard
+  // openers that do not take the first position.
+  if (
+    /^(?:ich|du|er|sie|es|wir|ihr|Sie|man) \p{L}+$/u.test(original) &&
+    original.split(" ").reverse().join(" ") === replacement &&
+    (/^\s*Also,? $/u.test(before) ||
+      /^\s*(?:Auch|Selbst|Sogar) wenn\b[^,]*, $/u.test(before) ||
+      /^\s*(?:Egal|Gleich|Ganz gleich),? /u.test(before) ||
+      // Wenn du denkst, es ist zu schwer: the object of denken.
+      /(?:^|\s)(?:sag|denk|dacht|glaub|mein|find|behaupt|hoff|fürcht|fühl|schreib|erzähl|erklär|antwort|versprech|versprich|spür|weiß|wiss|merk)\p{Ll}*, $/u.test(
+        before,
+      ) ||
+      // … haben viel gespielt, sie haben viel gelernt.
+      (/, $/u.test(before) &&
+        /(?:ge\p{Ll}+(?:t|en)|\p{Ll}+iert), $/u.test(before) &&
+        !/^\s*(?:Wär\p{Ll}*|Hätt\p{Ll}*|Könnt\p{Ll}*|Würd\p{Ll}*|Sollt\p{Ll}*|Hab\p{Ll}*|Hat|Hast|Ist|Bist|Wenn|Weil|Als|Da|Obwohl|Nachdem|Bevor|Dass|Ob|Seit|Seitdem|Sobald|Solange|Während|Falls|Damit|Wie|Was|Wer|Wo)\b/u.test(
+          before,
+        )))
+  )
+    return true;
+  // Wir haben alle verschiedene Meinungen: alle belongs to wir.
+  if (
+    replacement === original + "n" &&
+    /^\p{Ll}/u.test(original) &&
+    /^\s*(?:Wir|Sie|Ihr) \p{Ll}+ alle $/u.test(before)
+  )
+    return true;
+  // für das Abholen, jeder Student, die beiden Seiten
+  if (
+    /^\p{Lu}\p{Ll}+n$/u.test(original) &&
+    replacement === original[0]!.toLowerCase() + original.slice(1) &&
+    /\b(?:das|beim|zum|vom|am|im|ans|fürs|dem|des) $/iu.test(before)
+  )
+    return true;
+  if (
+    /^\p{Lu}/u.test(original) &&
+    (replacement === original + "en" || replacement === original + "n") &&
+    /\b(?:jeder|ein|kein|mein|dein|sein|unser|ihr|dieser|welcher) $/iu.test(
+      before,
+    )
+  )
+    return true;
+  if (original === "beiden" && /\bdie $/iu.test(before)) return true;
+  // meiner Meinung nach die Welt: nach stands after its noun.
+  if (
+    /^(?:der|die|das|den|dem|des|ein|eine[mnrs]?)$/u.test(original) &&
+    /\b(?:Meinung|Ansicht|Auffassung|Einschätzung|Reihe) nach $/u.test(before)
+  )
+    return true;
+  // in drei Jahre hineinpacken
+  return (
+    replacement === original + "n" &&
+    /\bin \p{L}+ $/iu.test(before) &&
+    /\b(?:hinein|reinpack|investier)/u.test(after)
+  );
+}
+
 /**
  * True when an edit rests on a reading the sentence does not have: a relative
  * clause without a pronoun ("what I can makes me happy"), an accompanying
@@ -584,6 +905,10 @@ export function misreads(
     .split(/[.!?\n]/u)
     .at(-1)!;
   const after = text.slice(end).split(/[.!?\n]/u)[0]!;
+  if (language === "de" && misreadsGerman(text, before, after, issue))
+    return true;
+  if (language === "en" && misreadsEnglish(text, before, after, issue))
+    return true;
   if (language === "de")
     return (
       // "Er hat das Prüfung genannt" gives something a name.

@@ -1,4 +1,5 @@
 // Check German clause boundaries before a model reads an article as dative.
+import { distinctGermanName, regionalSpelling } from "./distinct-words";
 import { startsGermanGroup } from "./advanced-german-clauses";
 // A noun after have can look like an irregular past-tense verb.
 import { possibleSpokeNoun } from "./advanced-english";
@@ -362,6 +363,7 @@ function spell(
   )
     return null;
   if (w.length < 3 || keepSpelling(lex, lang, w)) return null;
+  if (lang === "de" && distinctGermanName(token, left)) return null;
   if (lang === "de" && !capital) {
     // lügen or leugnen: only the learner knows.
     if (w === "lugnen") return null;
@@ -1176,16 +1178,18 @@ export function predictLocalEdits(
         ? { replacement: hint.corrected, kind: "spelling" }
         : modal
           ? { replacement: modal, kind: "spelling" }
-          : (grammatical(
-              lex,
-              lang,
-              lower.slice(Math.max(0, i - 3), i),
-              original,
-              /^\p{L}/u.test(right) ? right : "",
-              lower[i + 2] ?? "",
-              response.slice(end, end + 128),
-              before,
-            ) ??
+          : ((/\b(?:Meinung|Ansicht|Auffassung) nach\s+$/u.test(before)
+              ? null
+              : grammatical(
+                  lex,
+                  lang,
+                  lower.slice(Math.max(0, i - 3), i),
+                  original,
+                  /^\p{L}/u.test(right) ? right : "",
+                  lower[i + 2] ?? "",
+                  response.slice(end, end + 128),
+                  before,
+                )) ??
             spell(
               lex,
               lang,
@@ -1271,6 +1275,17 @@ export function predictLocalEdits(
       });
       continue;
     }
+    // British and American spellings are both standard. A bracketed word may
+    // quote another language: "teilen (share)".
+    if (
+      change.kind === "spelling" &&
+      ((lang === "en" && regionalSpelling(stem, change.replacement)) ||
+        (lang === "de" &&
+          /^\p{Ll}+$/u.test(stem) &&
+          response[start - 1] === "(" &&
+          response[end] === ")"))
+    )
+      continue;
     // Block only deletion of the e in a valid keyboard spelling of an
     // umlaut. A real swap such as Huete → Heute still needs correction.
     if (lang === "de" && change.kind === "spelling" && /[aou]e/iu.test(stem)) {

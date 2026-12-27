@@ -202,8 +202,16 @@ export function englishMechanics(text: string, support: Support) {
       end = start + word.length;
     const next = text.slice(end).trimStart();
     const prior = words[index - 1]?.[0] ?? "";
+    const earlier = text.slice(0, start);
+    // Dots can trail off inside a sentence ("tired... but happy"), and a
+    // quoted cry can stand in its middle ("say No! when").
     const sentenceStart =
-      !text.slice(0, start).trim() || /[.?!]\s+$/u.test(text.slice(0, start));
+      !earlier.trim() ||
+      (/[.?!]\s+$/u.test(earlier) &&
+        !/\.{2,}\s+$/u.test(earlier) &&
+        !/\b(?:say|says|said|shout|shouts|shouted|cry|cried)\s+\p{L}+!\s+$/u.test(
+          earlier,
+        ));
     if (text[start - 1] === "-" || text[end] === "-") continue;
     const expanded = contraction(word, prior, next, sentenceStart);
     // A written index can end a sentence or introduce an equation.

@@ -271,6 +271,31 @@ function infinitives(s: string, add: Offer) {
     // In "Wie schwer ist es eine Arbeit zu finden?" the pronoun es still
     // belongs to the first clause, so the boundary is not before it.
     if (/ ist$/u.test(cue) && /^es /u.test(body)) continue;
+    // "Was planen Sie zu tun?": the question word belongs to the zu verb.
+    if (
+      /^\s*(?:Was|Wen|Wem|Wo|Wohin|Woher|Wann|Wie|Welche[nmrs]?)\b[^,]*$/u.test(
+        s.slice(0, m.index! + m[0].length),
+      )
+    )
+      continue;
+    // "Die Realität ist schwer von der Welt der Träume zu unterscheiden":
+    // the subject is what one distinguishes. Only es announces a zu clause.
+    if (
+      /(?:^| )(?:schwer|leicht|einfach|schwierig|gut|angenehm|kaum|interessant)$/iu.test(
+        cue,
+      ) &&
+      !/(?:^|[ ,])es(?= )/iu.test(s.slice(0, m.index! + m[0].length))
+    )
+      continue;
+    // "Besonders gut ist der Turm bei Nacht zu sehen" has one clause: ist
+    // and zu sehen form its predicate.
+    if (
+      / ist$/u.test(cue) &&
+      / zu (?:sehen|hören|finden|spüren|merken|erkennen|verstehen|erreichen|lesen|sprechen|bemerken|beobachten|erklären)$/u.test(
+        body,
+      )
+    )
+      continue;
     // With versuchen and versprechen the infinitive can form part of
     // a complex predicate (§73 E4). Preserve either reading. Close an
     // already marked clause only when the following predicate is clear.

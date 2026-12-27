@@ -24,7 +24,12 @@ import {
 import { Notice } from "@/components/ui/notice";
 import { Textarea } from "@/components/ui/textarea";
 import type { LessonOutputAssessment } from "@/lib/lesson-output-assessment";
-import { shadowingStages } from "./lesson-content";
+// Use the same lesson goal at selection, submission and review.
+import {
+  shadowingStages,
+  writingGoal,
+  writingReminder,
+} from "./lesson-content";
 
 export function Axis({ label, value }: { label: string; value: number }) {
   return (
@@ -44,19 +49,34 @@ export function Axis({ label, value }: { label: string; value: number }) {
   );
 }
 
-export function Feedback({ analysis }: { analysis: LessonOutputAssessment }) {
+export function Feedback({
+  analysis,
+  writingTopic,
+}: {
+  analysis: LessonOutputAssessment;
+  writingTopic?: string;
+}) {
+  // Speaking has a separate time requirement. Do not apply a journal goal
+  // to a transcript or assume a clean grammar check completed a short draft.
+  const reminder = writingTopic ? writingReminder(writingTopic, analysis) : "";
   return (
     <div className="space-y-3 rounded-2xl border border-worksheet-line! bg-worksheet-cyan! p-4">
-      <div className="grid grid-cols-3 gap-2 text-center text-sm">
-        <div>
+      {/* Keep singular labels grammatical and let the longer offline status
+          take its own row before it can collide with either count. */}
+      <div className="flex flex-wrap gap-2 text-center text-sm">
+        <div className="min-w-min flex-[1_1_4rem]">
           <strong className="block text-lg">{analysis.sentenceCount}</strong>
-          sentences
+          <span>{analysis.sentenceCount === 1 ? "sentence" : "sentences"}</span>
         </div>
-        <div>
-          <strong className="block text-lg">{analysis.targetUses}</strong>target
-          uses
+        <div className="min-w-min flex-[1_1_4rem]">
+          <strong className="block text-lg">{analysis.targetUses}</strong>
+          <span>
+            {analysis.targetUses === 1 ? "target use" : "target uses"}
+          </span>
         </div>
-        <div>
+        <div
+          className={analysis.verified ? "flex-[1_1_4rem]" : "flex-[1_1_9rem]"}
+        >
           <strong className="block text-lg">
             {analysis.verified ? `${analysis.score}%` : "Unassessed"}
           </strong>
@@ -66,20 +86,43 @@ export function Feedback({ analysis }: { analysis: LessonOutputAssessment }) {
       {analysis.issues.length ? (
         <ul className="space-y-2 text-sm">
           {/* Repeated words may have different decisions in the same response. */}
-          {analysis.issues.map((issue, index) => (
-            <li
-              className="rounded-xl bg-white p-3"
-              key={`${issue.code}-${index}`}
-            >
-              <strong className="text-red-800">{issue.message}</strong>
-              <span className="mt-1 block text-muted-foreground">
-                {/* An unresolved span has no replacement to display. */}
-                {issue.original}
-                {issue.corrected ? ` → ${issue.corrected}` : null}
-              </span>
-            </li>
-          ))}
+          {analysis.issues.map((issue, index) => {
+            // The common length check reports its four-sentence minimum even
+            // for a longer lesson. Show the selected goal as guidance, not a
+            // grammar error or a replacement for the learner's own sentence.
+            if (
+              writingTopic &&
+              issue.code === "unfinished_sentence" &&
+              issue.message === "Write at least 4 complete sentences."
+            ) {
+              return (
+                <li
+                  className="rounded-xl bg-white p-3 font-bold"
+                  key={`${issue.code}-${index}`}
+                >
+                  {writingGoal(writingTopic).lengthHint}
+                </li>
+              );
+            }
+            return (
+              <li
+                className="rounded-xl bg-white p-3"
+                key={`${issue.code}-${index}`}
+              >
+                <strong className="text-red-800">{issue.message}</strong>
+                <span className="mt-1 block text-muted-foreground">
+                  {/* An unresolved span has no replacement to display. */}
+                  {issue.original}
+                  {issue.corrected ? ` → ${issue.corrected}` : null}
+                </span>
+              </li>
+            );
+          })}
         </ul>
+      ) : reminder ? (
+        <p className="text-sm font-bold" role="status">
+          {reminder}
+        </p>
       ) : (
         <p className="flex items-center gap-2 text-sm font-bold text-worksheet-teal!">
           <Check className="size-4" />{" "}
@@ -134,36 +177,36 @@ export function MissionProgressCard({
   );
 }
 
-const stepCards = [
+// The second step depends on the selected lesson, including for A2 topics.
+const stepCards = (topic: string) =>
   [
-    BookOpenCheck,
-    "1. Activate & use accurately",
-    "3 min · three controlled transformations",
-  ],
-  [
-    PenLine,
-    "2. Automate & write",
-    "4 min · six sentences with four target forms",
-  ],
-  [
-    Mic,
-    "3. Speak freely & transfer",
-    "5 min · shadowing and 60 seconds without a script",
-  ],
-] as const;
+    [
+      BookOpenCheck,
+      "1. Activate & use accurately",
+      "3 min · three controlled transformations",
+    ],
+    [PenLine, "2. Automate & write", writingGoal(topic).summary],
+    [
+      Mic,
+      "3. Speak freely & transfer",
+      "5 min · shadowing and 60 seconds without a script",
+    ],
+  ] as const;
 
 export function StepCards({
+  topic,
   completion,
   activeStep,
   onSelect,
 }: {
+  topic: string;
   completion: readonly boolean[];
   activeStep: number;
   onSelect: (step: number) => void;
 }) {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      {stepCards.map(([StepIcon, title, detail], index) => (
+      {stepCards(topic).map(([StepIcon, title, detail], index) => (
         <button
           aria-pressed={activeStep === index}
           className="text-left"
@@ -224,6 +267,10 @@ export function QualityGateCard() {
   );
 }
 
+// Let an ordinary paragraph grow with its text. A very long response stays
+// within half the viewport, with four rows as a fallback on older browsers.
+const writingField = "field-sizing-content min-h-20! max-h-[50svh]";
+
 export function DelayedTransferCard({
   topic,
   value,
@@ -241,14 +288,19 @@ export function DelayedTransferCard({
     <Card className="border-worksheet-success-line!" id="delayed-transfer">
       <CardHeader>
         <CardTitle>Delayed recall and novel transfer</CardTitle>
-        <CardDescription>
-          Recall {topic} without copying your earlier answer, then use it in a
-          new situation.
+        <CardDescription id="delayed-transfer-goal">
+          {/* Review uses the same writing target in a different context. */}
+          Use {topic} in a new situation without copying your earlier answer.{" "}
+          {writingGoal(topic).instruction}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {/* Include the visible goal in the field's accessible description. */}
         <Textarea
+          aria-describedby="delayed-transfer-goal"
           aria-label={`Delayed ${topic} transfer`}
+          className={writingField}
+          rows={4}
           onChange={(event) => onChange(event.target.value)}
           placeholder="Write a new context from your life…"
           value={value}
@@ -256,7 +308,9 @@ export function DelayedTransferCard({
         <Button onClick={onSave}>
           <RotateCcw className="size-4" /> Save delayed transfer
         </Button>
-        {analysis ? <Feedback analysis={analysis} /> : null}
+        {analysis ? (
+          <Feedback analysis={analysis} writingTopic={topic} />
+        ) : null}
       </CardContent>
     </Card>
   );
@@ -352,14 +406,19 @@ export function WritingStepCard({
         <CardTitle>
           {number}. {topic} daily writing
         </CardTitle>
-        <CardDescription>
-          Write four or more connected sentences from your own life. Use the
-          lesson pattern accurately, then review the feedback.
+        <CardDescription id={`daily-activity-${number}-goal`}>
+          {/* Show the requirement before the learner starts writing. */}
+          Describe an experience from your life.{" "}
+          {writingGoal(topic).instruction}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {/* Use the step number so an embedded journal keeps its own goal. */}
         <Textarea
+          aria-describedby={`daily-activity-${number}-goal`}
           aria-label={`${topic} journal`}
+          className={writingField}
+          rows={4}
           onChange={(event) => onChange(event.target.value)}
           placeholder={grammar.examples[0] ?? "Write your own example…"}
           value={value}
@@ -367,7 +426,9 @@ export function WritingStepCard({
         <Button onClick={onSave}>
           <PenLine className="size-4" /> Analyse and save writing
         </Button>
-        {analysis ? <Feedback analysis={analysis} /> : null}
+        {analysis ? (
+          <Feedback analysis={analysis} writingTopic={topic} />
+        ) : null}
       </CardContent>
     </Card>
   );

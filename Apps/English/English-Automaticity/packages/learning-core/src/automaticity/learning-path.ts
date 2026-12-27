@@ -327,36 +327,34 @@ export function resolveLearningPath(
         ),
       );
   }
-  // Continue saves the last submitted session too. In beginner practice that
-  // receipt must not pin the same topic forever. Explicit topics and real
-  // drafts already returned above, and repairs and reviews still go first.
-  const completedBeginner =
-    (level === "A1" || level === "A2") && !!session?.submittedId;
+  // Continue also stores a receipt for the last submitted answer. At any
+  // level it must not pin that topic. Explicit choices and unfinished drafts
+  // returned above, and the selector still handles repairs and due reviews.
   const preferred =
-    draftUnit?.level === level && !completedBeginner ? draftUnit.id : undefined;
+    draftUnit?.level === level && !session?.submittedId
+      ? draftUnit.id
+      : undefined;
 
-  // Direct A2 entrants cannot visit A1 prerequisites in an A2-only session.
-  // Keep the within-level teaching order, pilot exclusions and original
-  // curriculum intact. This is a ranking view, never evidence of A1 mastery.
-  let ranking = policyPack;
-  if (level === "A2") {
-    const earlier = new Set(
-      pack.units.filter((unit) => unit.level === "A1").map((unit) => unit.id),
-    );
-    ranking = {
-      ...policyPack,
-      units: policyPack.units.map((unit) =>
-        unit.level === level
-          ? {
-              ...unit,
-              prerequisites: unit.prerequisites.filter(
-                (id) => !earlier.has(id),
-              ),
-            }
-          : unit,
-      ),
-    };
-  }
+  // A level-only path cannot visit prerequisites from another level, even
+  // a later one (several B1–C1 topics refer to C2 subordination). Exclude
+  // those links only from ranking, preserving same-level order, unknown
+  // references, pilot exclusions and every learner's original evidence.
+  const outsideLevel = new Set(
+    pack.units.filter((unit) => unit.level !== level).map((unit) => unit.id),
+  );
+  const ranking = {
+    ...policyPack,
+    units: policyPack.units.map((unit) =>
+      unit.level === level
+        ? {
+            ...unit,
+            prerequisites: unit.prerequisites.filter(
+              (id) => !outsideLevel.has(id),
+            ),
+          }
+        : unit,
+    ),
+  };
   const next = selectNextLearningTask(
     ranking,
     state,
@@ -368,7 +366,7 @@ export function resolveLearningPath(
   return next?.task
     ? withDraft(
         selected(
-          // Display the original prerequisites even for a direct A2 start.
+          // Present the original prerequisites even for a direct entry.
           policyPack.units.find((unit) => unit.id === next.unit.id) ??
             next.unit,
           next.task,

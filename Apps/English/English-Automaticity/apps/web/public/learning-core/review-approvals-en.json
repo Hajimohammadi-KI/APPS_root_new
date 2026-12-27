@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "language": "en",
-  "contentVersion": "2026-12-27.1",
+  "contentVersion": "2026-12-27.2",
   "mappingVersion": "2026-09-05.1+supplement-1",
-  "curriculumSha256": "7bd1cf3d7b72ec64b17e8cc09825b7acd6715cdf685b94dba4ae3bc8c6c64ab9",
+  "curriculumSha256": "6d5af54b015d0f51c194e2facab2856c48041646f07a0db31df7761421328654",
   "scopes": []
 }

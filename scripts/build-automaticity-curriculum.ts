@@ -28,6 +28,10 @@ import { reviseA1Practice } from "./lib/a1-practice-revisions";
 import { reviseAdvancedPractice } from "./lib/advanced-practice-revisions";
 // Add new daily exercises only after the historical replacements are resolved.
 import { addBeginnerPractice } from "./lib/beginner-practice";
+// B1–C2 is a separate append so existing A1–A2 task identities are stable.
+import { addUpperPractice } from "./lib/upper-practice";
+// Supply a separate illustration where older help would reveal the answer.
+import { addDailyExamples } from "./lib/daily-practice";
 import { validateGeneratedPractice } from "./lib/grammar-scope";
 import { readProtectedMaterial } from "./lib/grammar-scope-files";
 
@@ -100,9 +104,11 @@ for (const [language, app] of [
     ),
   );
   // Validate all replacement definitions before either app receives a new catalog.
-  const pack = addBeginnerPractice(
+  const withBeginners = addBeginnerPractice(
     reviseAdvancedPractice(reviseA1Practice(reviseSpokenSamples(scenes))),
   );
+  // Validate both additions against the same historical review boundaries.
+  const pack = addDailyExamples(addUpperPractice(withBeginners));
   const revisedIssues = validateCurriculum(pack);
   if (revisedIssues.length) throw new Error(revisedIssues.join("\n"));
   const active = pack.units.flatMap(activePracticeTasks);

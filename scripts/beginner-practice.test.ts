@@ -18,6 +18,11 @@ import {
 } from "../shared/learning-core/src/automaticity/storage";
 // Exercise the published data shape against the same validators as the live lesson.
 import { gapFill, normalizeText } from "../shared/learning-core/src/text";
+// Test the real closed-answer policy with synthetic keys and wrong options.
+// In particular, a case-sensitive spelling contrast must survive the UI.
+import { checkClosedAnswer } from "../shared/learning-core/src/automaticity/closed-answer";
+// Exercise the actual help picker without changing its fallback examples.
+import { examplesForPractice } from "../shared/learning-core/src/automaticity/practice-examples";
 import {
   auditGapCue,
   auditClosedTask,
@@ -25,6 +30,11 @@ import {
   optionDistractors,
 } from "../shared/learning-core/src/automaticity/curriculum-audit";
 import { addBeginnerPractice } from "./lib/beginner-practice";
+// Exercise the later pass independently of any existing approval metadata.
+import { addUpperPractice } from "./lib/upper-practice";
+// Teaching examples belong to the unit, outside the accepted key set.
+import { addDailyExamples } from "./lib/daily-practice";
+import { dailyExamples } from "../shared/learning-core/content/daily-examples";
 
 // Replay the same read-only resolver as Home and Continue. A completed
 // session is still in storage after submission, unlike a fresh visit.
@@ -114,8 +124,39 @@ for (const [language, app] of [
   ).json()) as CurriculumPack;
   // Pin the append-only migration. Existing content, lesson cycles, evidence
   // identities and retirement records must survive an idempotent rebuild.
-  const issued = (t: PracticeTask) =>
+  // Keep the earlier A1–A2 migration independently reproducible, while the
+  // safety checks below apply to both generations of writing exercises.
+  const beginner = (t: PracticeTask) =>
     t.sourceId.startsWith("beginner-2026-12-27.1:");
+  const upper = (t: PracticeTask) =>
+    t.sourceId.startsWith("upper-2026-12-27.2:");
+  const issued = (t: PracticeTask) => beginner(t) || upper(t);
+
+  // Replay the B1–C2 append with the original pack version. Neither a
+  // rebuild nor a subsequent edit may silently replace an issued task.
+  test(
+    language + " keeps old tasks and rejects changed upper-level rows",
+    () => {
+      const previous = {
+        ...pack,
+        version: "2026-12-27.1",
+        units: pack.units.map((unit) => ({
+          ...unit,
+          tasks: unit.tasks.filter((task) => !upper(task)),
+        })),
+      };
+      const snapshot = JSON.stringify(previous);
+      expect(addUpperPractice(previous)).toEqual(pack);
+      expect(JSON.stringify(previous)).toBe(snapshot);
+      expect(addUpperPractice(pack)).toEqual(pack);
+      const conflict = structuredClone(pack);
+      const old = conflict.units.flatMap((unit) => unit.tasks).find(upper)!;
+      old.hints = ["Edited after issue"];
+      expect(() => addUpperPractice(conflict)).toThrow(
+        "Changed upper definition",
+      );
+    },
+  );
 
   // These readings are grammatical with a different meaning. An exercise
   // must never present them as errors just because the key says something else.
@@ -132,6 +173,15 @@ for (const [language, app] of [
               "It was the better day of our trip.",
               "Very little people know this song.",
               "That was an annoyed sound.",
+              // Collective agreement and the number of the omitted noun
+              // depend on the intended reading, not the first noun alone.
+              "How long have the council been repairing this road?",
+              "The small vase cracked, but the large ones survived.",
+              "I prefer the blue mugs to the green one.",
+              "The first proposal failed, but the revised ones passed.",
+              "Our first attempt took twice as long as the second ones.",
+              "She is used to work with children.",
+              "No one has called for lunchtime.",
             ]
           : [
               "Wie geht es ihr heute?",
@@ -139,6 +189,13 @@ for (const [language, app] of [
               "Tom werde uns anrufen.",
               "Ich schiebe den Koffer unter dem Bett.",
               "Nora denkt oft für ihre Familie in Bremen.",
+              // A temporal or spatial adjunct can be grammatical where
+              // the exercise intended an object, and an absolute phrase
+              // can give a participle a different subject.
+              "Ich erinnere mich an diesem besonderen Abend.",
+              "Die Kosten berücksichtigt, entschied er sich für den Zug.",
+              "Die Brücke, über der wir jeden Morgen gehen, wird saniert.",
+              "Der Sturm, den die Küste erreichte, verlor an Kraft.",
             ];
       const mistakes = new Set(
         pack.units.flatMap((unit) =>
@@ -163,7 +220,7 @@ for (const [language, app] of [
         ...pack,
         units: pack.units.map((u) => ({
           ...u,
-          tasks: u.tasks.filter((t) => !issued(t)),
+          tasks: u.tasks.filter((t) => !beginner(t)),
         })),
       };
       const before = JSON.stringify(previous);
@@ -171,13 +228,72 @@ for (const [language, app] of [
       expect(JSON.stringify(previous)).toBe(before);
       expect(addBeginnerPractice(pack)).toEqual(pack);
       const conflict = structuredClone(pack);
-      const old = conflict.units.flatMap((u) => u.tasks).find(issued)!;
+      const old = conflict.units.flatMap((u) => u.tasks).find(beginner)!;
       old.hints = ["Changed after release"];
       expect(() => addBeginnerPractice(conflict)).toThrow(
         "Changed beginner definition",
       );
     },
   );
+
+  // A new key can consume a topic's last fallback example, leaving even
+  // older tasks without help. Cover retrieval, variation and repair.
+  test(
+    language +
+      " keeps a distinct help example for every closed writing exercise",
+    () => {
+      const missing = new Set<string>();
+      for (const unit of pack.units) {
+        for (const task of activePracticeTasks(unit).filter(
+          (task) =>
+            task.partition === "practice" &&
+            task.modality === "writing" &&
+            task.answerPolicy === "closed" &&
+            task.solution,
+        )) {
+          const examples = examplesForPractice(unit, task);
+          if (!examples.length) missing.add(unit.id);
+          for (const example of examples) {
+            expect(key(example), task.id).not.toContain(key(task.solution!));
+          }
+        }
+      }
+      expect([...missing]).toEqual([]);
+    },
+  );
+
+  // Replay only the added examples. Neither old examples nor answer lists
+  // may change, and no example can serve as its own practice key.
+  test(language + " appends independent teaching examples exactly once", () => {
+    const before = {
+      ...pack,
+      units: pack.units.map((unit) => ({
+        ...unit,
+        examples: unit.examples.filter(
+          (example) => example !== dailyExamples[unit.id],
+        ),
+      })),
+    };
+    const snapshot = JSON.stringify(before);
+    expect(addDailyExamples(before)).toEqual(pack);
+    expect(JSON.stringify(before)).toBe(snapshot);
+    expect(addDailyExamples(pack)).toEqual(pack);
+    for (const [id, example] of Object.entries(dailyExamples)) {
+      if (!id.startsWith(language + ".")) continue;
+      const unit = pack.units.find((row) => row.id === id)!;
+      expect(
+        unit.examples.filter((s) => s === example),
+        id,
+      ).toHaveLength(1);
+      for (const task of activePracticeTasks(unit).filter(
+        (row) => row.answerPolicy === "closed",
+      )) {
+        for (const answer of task.acceptedAnswers) {
+          expect(key(example), task.id).not.toContain(key(answer));
+        }
+      }
+    }
+  });
 
   // Look for repeated keys across levels and historical answers too. For a
   // distractor, spaces and apostrophes matter (its and it's are different).
@@ -197,10 +313,11 @@ for (const [language, app] of [
       );
       for (const unit of pack.units) {
         const extra = unit.tasks.filter(issued);
-        if (!["A1", "A2"].includes(unit.level)) {
-          expect(extra).toHaveLength(0);
-          continue;
-        }
+        // A later expansion must never leak across the two level ranges.
+        const fromThisBank = ["A1", "A2"].includes(unit.level)
+          ? beginner
+          : upper;
+        expect(extra.every(fromThisBank), unit.id).toBe(true);
         const active = new Set(activePracticeTasks(unit).map((t) => t.id));
         for (const stage of ["retrieve", "vary"])
           expect(
@@ -216,6 +333,16 @@ for (const [language, app] of [
           expect(t.transferCondition).toBe("none");
           expect(t.constructionAssessment).toBeUndefined();
           expect(t.acceptedAnswers).toEqual([answer]);
+          // A task's own key must work through the actual lesson contract,
+          // including capitalisation and its optional terminal full stop.
+          const closed = {
+            ...t,
+            terminalFullStop: t.normalisation.terminalFullStop,
+          };
+          expect(
+            checkClosedAnswer(closed, answer, language).verdict,
+            t.id,
+          ).toBe("pass");
           expect(t.prompt, t.id).not.toContain(answer);
           expect(known.has(key(answer)), t.id).toBe(false);
           known.add(key(answer));
@@ -229,14 +356,23 @@ for (const [language, app] of [
           else expect(gapFill(t.prompt, answer), t.id).toBeTruthy();
           if (t.prompt.includes(" / ") || t.responseKind === "correction")
             expect(other, t.id).toHaveLength(1);
-          for (const example of other)
+          for (const example of other) {
             expect(right.has(normalizeText(example)), t.id).toBe(false);
+            // Text equality alone misses alternate acceptance paths. A
+            // supplied distractor must yield a repair, never a pass.
+            expect(
+              checkClosedAnswer(closed, example, language).verdict,
+              t.id,
+            ).toBe("needs_repair");
+          }
         }
       }
     },
     30000,
   );
-  for (const level of ["A1", "A2"] as const) {
+  // Direct entrants can start at any of the six levels. A receipt left
+  // after submitting must not masquerade as an explicit subject choice.
+  for (const level of ["A1", "A2", "B1", "B2", "C1", "C2"] as const) {
     const label = language + " " + level;
     const units = pack.units.filter((u) => u.level === level);
     const start = "2026-12-27T09:00:00.000Z";
@@ -250,17 +386,26 @@ for (const [language, app] of [
           saveLearningPathChoice(store, language, { level }, start);
           const topics = new Set<string>(),
             answers = new Set<string>();
-          for (let i = 0; i < 12; i++) {
+          // Several English B1–C1 topics refer to a C2 construction. A
+          // level-only learner must be able to reach them without visiting C2.
+          for (let i = 0; i < units.length; i++) {
             const at = new Date(Date.parse(start) + i * 60_000).toISOString();
             const next = resolveLearningPath(pack, store, at)!;
             expect(next.level).toBe(level);
             expect(isCheckedTask(next.task)).toBe(true);
+            // German A1 has a deliberate introductory sequence that takes
+            // precedence over the generic ordering of prerequisite links.
+            if (language !== "de" || level !== "A1")
+              for (const id of next.unit.prerequisites) {
+                if (units.some((unit) => unit.id === id))
+                  expect(topics.has(id), next.unit.id).toBe(true);
+              }
             topics.add(next.unit.id);
             answers.add(key(next.task.solution!));
             remember(store, pack, next.task, at, session);
           }
-          expect(topics.size).toBe(12);
-          expect(answers.size).toBe(12);
+          expect(topics.size).toBe(units.length);
+          expect(answers.size).toBe(units.length);
         },
       );
     }

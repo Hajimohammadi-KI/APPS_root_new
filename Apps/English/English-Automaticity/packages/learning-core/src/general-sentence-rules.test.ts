@@ -192,6 +192,7 @@ for (const [support, notice] of [
       review("en", "She have a old car and she want to selling it.", support),
     );
     expect(html).toContain(notice);
+    expect(html.match(/class="correction-source"/gu)).toHaveLength(1);
     expect(
       renderCorrectionFeedback(
         review("en", "She has an old car and she wants to sell it.", support),

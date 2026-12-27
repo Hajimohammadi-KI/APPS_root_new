@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSupportFragment } from "@/components/use-support-fragment";
 import { Copy, Download, Mail } from "lucide-react";
 import {
   FEEDBACK_CATEGORIES,
@@ -42,6 +43,8 @@ export function ContactFeedback({
   const [category, setCategory] = React.useState<FeedbackCategory>("bug");
   const [message, setMessage] = React.useState("");
   const [status, setStatus] = React.useState("");
+  // Resolve direct and in-page support links after the usage guide loads.
+  useSupportFragment();
   function download() {
     const report = localFeedbackReport({
       app: "de",
@@ -114,7 +117,13 @@ export function ContactFeedback({
       className="mt-4 rounded-2xl border bg-card p-5 shadow-sm"
       id={address ? "contact" : "local-report"}
     >
-      <h2 className="text-lg font-semibold" id="contact-title">
+      {/* Leave room for the sticky app header and focus the heading, never the editor. */}
+      <h2
+        className="text-lg font-semibold"
+        id="contact-title"
+        tabIndex={-1}
+        style={{ scrollMarginBlockStart: "6rem" }}
+      >
         {address ? "Kontakt" : "Rückmeldung als Datei speichern"}
       </h2>
       <p className="mt-2 text-sm text-muted-foreground">
@@ -144,8 +153,17 @@ export function ContactFeedback({
           <label className="text-sm font-medium" htmlFor="contact-category">
             Worum geht es?
           </label>
+          {/* Reserve one full text line and a compact arrow. The global
+              desktop padding used to clip the chosen category on phones. */}
           <select
-            className="h-10 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
+            className="w-full rounded-lg border border-input bg-transparent outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
+            style={{
+              minHeight: "3rem",
+              height: "auto",
+              padding: "0.5rem 1.65rem 0.5rem 0.6rem",
+              backgroundPosition: "right 0.6rem center",
+              fontSize: "1rem",
+            }}
             id="contact-category"
             onChange={(event) => {
               setCategory(event.target.value as FeedbackCategory);

@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
+// A local teacher can reach the writing queue without exposing it on public sites.
+import { writingPilotAvailable } from "@automaticity/learning-core/writing-pilot";
 import {
   watchStaffSession,
   broadcastStaffLogout,
@@ -180,6 +182,17 @@ export function LearnerOnly({ children }: { children: ReactNode }) {
  */
 export function StaffPortal({ language }: { language: Language }) {
   const access = useStaffAccess();
+  const [pilot, setPilot] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if (access.role === "teacher")
+      void writingPilotAvailable(language).then((enabled) => {
+        if (active) setPilot(enabled);
+      });
+    return () => {
+      active = false;
+    };
+  }, [language, access.role]);
   const t = (en: string, de: string) => (language === "en" ? en : de);
   const [email, setEmail] = useState("");
   const [legacyRole, setLegacyRole] = useState<StaffRole>("teacher");
@@ -370,6 +383,17 @@ export function StaffPortal({ language }: { language: Language }) {
           <section>
             <h2>{t("Teacher menu", "Menü für Lehrkräfte")}</h2>
             <ul>
+              {/* Only the signed-in teacher can see a learner's voluntary request. */}
+              {pilot && access.role === "teacher" ? (
+                <li>
+                  <a href="/staff/writing">
+                    {t(
+                      "Review B2–C2 writing · Local pilot",
+                      "Texte B2–C2 prüfen · Lokaler Test",
+                    )}
+                  </a>
+                </li>
+              ) : null}
               <li>
                 <a href={language === "en" ? "/teacher" : "/lehrkraft"}>
                   {t(

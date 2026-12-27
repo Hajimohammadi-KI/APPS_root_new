@@ -78,6 +78,20 @@ export function supportedComplement(
     )
   )
     return true;
+  // A following reason belongs to a separate clause. Require a present
+  // statement of interest and a named topic before separating the two.
+  // Never reinterpret on hearing the news or on weekends as an interest.
+  if (
+    left === "interested" &&
+    word === "on" &&
+    /(?:^|[.!?]\s+)(?:I am|We are|I'm|I’m) (?:very |really |particularly |especially |quite )?interested\s*$/iu.test(
+      lead,
+    ) &&
+    /^(?:learning (?:English|German|Spanish|French|Italian|Persian|Arabic|Portuguese|Japanese|Chinese|Russian|Turkish)|(?:your|this|the|our|their) (?:new |summer |online |special |training )?(?:offer|advertisement|position|job|proposal|course|programme|program|project))(?= because (?:I|we|they|my|our|it|he|she|the|this) |$)/u.test(
+      phrase,
+    )
+  )
+    return true;
   if (word !== "from") return englishTopic(left, word, phrase);
   // 'from ... to ...' and 'from that point on' locate an event in time.
   // Unknown causes, idioms and places cannot establish an object of fear/pride.

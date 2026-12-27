@@ -500,7 +500,11 @@ function partialFacts(text: string, language: Lang) {
   const negative = tokens.filter((w) =>
     language === "de"
       ? /^(?:nicht|nie|kein(?:e|en|em|er|es)?)$/u.test(w)
-      : /^(?:not|never|cannot|[a-z]+n't)$/u.test(w),
+      : // Missing apostrophes in an earlier clause are still negative.
+        // Keep ambiguous lexical forms such as cant and wont out.
+        /^(?:not|never|cannot|[a-z]+n't|(?:do|does|did|has|have|had|is|are|was|were|should|could|would|must|need)nt)$/u.test(
+          w,
+        ),
   ).length;
   return { actor, negative };
 }
@@ -577,6 +581,23 @@ export function compatibleGrammarEdit(
       }
       if (changeOfIntent && (before || after)) return false;
       if (before) {
+        // For a known German clause opener, allow only its first letter
+        // to be capitalized on top of the exact verified revision. Do not
+        // fold names, Sie, nouns or the rest of the text to lowercase.
+        const reading =
+          before.status === "compatible" ? unit.text : before.revision;
+        if (
+          lang === "de" &&
+          unit.start === 0 &&
+          reading &&
+          after?.status === "compatible" &&
+          /^(?:ich|wir|er|es|man|heute|morgen|jetzt|gestern|danach|dann|zuerst|leider|deshalb|hier|dort) /u.test(
+            unit.text,
+          ) &&
+          reading[0] === unit.text[0] &&
+          reading[0]!.toUpperCase() + reading.slice(1) === next.text
+        )
+          continue;
         if (
           !before.revision ||
           normalize(before.revision) !== normalize(next.text) ||

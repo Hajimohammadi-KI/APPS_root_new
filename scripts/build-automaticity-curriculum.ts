@@ -21,6 +21,11 @@ import { reviseC2Transfers } from "./lib/c2-transfer-revisions";
 import { reviseAcceptedAlternatives } from "./lib/accepted-alternative-revisions";
 import { reviseReportedAlternatives } from "./lib/accepted-alternative-expansion";
 import { reviseProductionScenes } from "./lib/production-revisions";
+import { reviseSpokenSamples } from "./lib/spoken-sample-revisions";
+// Revise complete pairs after the older written and spoken samples are in place.
+import { reviseA1Practice } from "./lib/a1-practice-revisions";
+// Higher levels retain distinct task versions, independent of the A1 pass.
+import { reviseAdvancedPractice } from "./lib/advanced-practice-revisions";
 import { validateGeneratedPractice } from "./lib/grammar-scope";
 import { readProtectedMaterial } from "./lib/grammar-scope-files";
 
@@ -79,7 +84,7 @@ for (const [language, app] of [
       `${language}: decision #${row.issue} not applied: ${row.reason}`,
     );
   // Apply the new open scenes after the existing versioned corrections.
-  const pack = reviseProductionScenes(
+  const scenes = reviseProductionScenes(
     reviseReportedAlternatives(
       reviseAcceptedAlternatives(
         reviseC2Transfers(
@@ -91,6 +96,10 @@ for (const [language, app] of [
         ),
       ),
     ),
+  );
+  // Validate all replacement definitions before either app receives a new catalog.
+  const pack = reviseAdvancedPractice(
+    reviseA1Practice(reviseSpokenSamples(scenes)),
   );
   const revisedIssues = validateCurriculum(pack);
   if (revisedIssues.length) throw new Error(revisedIssues.join("\n"));

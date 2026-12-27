@@ -1,5 +1,10 @@
 "use client";
 import { PersianRouteHelp } from "@/components/persian-route-help";
+// Use the shared progress reader so the weekly view follows the same dates as Home.
+import {
+  ProgressActivity,
+  useProgressDashboard,
+} from "@/components/progress-activity";
 import { AutomaticityEvidenceSummary } from "./components/automaticity-evidence-summary";
 import { ReceptiveReviewSummary } from "./components/receptive-review-summary";
 
@@ -132,16 +137,15 @@ const navigation: NavigationItem[] = [
 
 // ── Progress screen ────────────────────────────────────────────────────────────
 export function ProgressScreen({ children }: { children: React.ReactNode }) {
+  // Lesson completions span the entire course, while the chart spans seven days.
+  const progress = useProgressDashboard("en");
   return (
     <div className="learning-progress-page">
       <header>
-        <p>YOUR LEARNING RECORD</p>
-        <h1>Progress you can see.</h1>
-        <p>
-          Review saved work, find what needs attention and check the evidence
-          behind each result.
-        </p>
+        <h1>Practice progress</h1>
       </header>
+      {/* Separate participation from the checked results in the evidence panel. */}
+      <ProgressActivity language="en" data={progress} />
       <AutomaticityEvidenceSummary />
       <ReceptiveReviewSummary language="en" />
       <Disclosure summary="Additional practice & earlier learning tools">
@@ -175,6 +179,7 @@ export function AppShell({ screen = "home", children }: AppShellProps) {
   }, []);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [homeMenuPinned, setHomeMenuPinned] = React.useState(false);
+  const pinChangedHere = React.useRef(false);
   React.useEffect(() => {
     try {
       setHomeMenuPinned(
@@ -185,7 +190,17 @@ export function AppShell({ screen = "home", children }: AppShellProps) {
       // The menu still works for this visit when storage is unavailable.
     }
   }, []);
+  // Only an explicit toggle should move focus, never restoring a saved layout.
+  React.useEffect(() => {
+    if (!pinChangedHere.current) return;
+    pinChangedHere.current = false;
+    const control = homeMenuPinned
+      ? document.querySelector<HTMLButtonElement>("[data-unpin-home-menu]")
+      : document.getElementById("mobile-menu-trigger");
+    control?.focus();
+  }, [homeMenuPinned]);
   const updateHomeMenuPin = React.useCallback((pinned: boolean) => {
+    pinChangedHere.current = true;
     setHomeMenuPinned(pinned);
     setMenuOpen(false);
     try {
@@ -198,6 +213,10 @@ export function AppShell({ screen = "home", children }: AppShellProps) {
     }
   }, []);
   const sidebarRef = React.useRef<HTMLElement>(null);
+  const closeMenu = React.useCallback(() => {
+    setMenuOpen(false);
+    document.getElementById("mobile-menu-trigger")?.focus();
+  }, []);
   const current =
     navigation.find((item) => item.id === screen) ?? homeNavigation;
   const CurrentIcon = current.icon;
@@ -208,30 +227,32 @@ export function AppShell({ screen = "home", children }: AppShellProps) {
 
   React.useEffect(() => {
     if (!menuOpen) return;
-    if (window.matchMedia("(max-width: 860px)").matches) {
-      sidebarRef.current
-        ?.querySelector<HTMLElement>(".learning-navigation a")
-        ?.focus();
-    }
+    const mobile = window.matchMedia("(max-width: 899px)");
+    const leaveMobile = () => setMenuOpen(false);
+    mobile.addEventListener("change", leaveMobile);
+    const navigation = sidebarRef.current?.querySelector(
+      ".learning-navigation",
+    );
+    const active = navigation?.querySelector<HTMLElement>(
+      '[aria-current="page"]',
+    );
+    (active ?? navigation?.querySelector("a"))?.focus();
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMenuOpen(false);
-        window.setTimeout(
-          () => document.getElementById("mobile-menu-trigger")?.focus(),
-          0,
-        );
-      }
+      if (event.key === "Escape") closeMenu();
     };
     window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [menuOpen]);
+    return () => {
+      mobile.removeEventListener("change", leaveMobile);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [menuOpen, closeMenu]);
 
   const trapMobileMenuFocus = React.useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
       if (
         event.key !== "Tab" ||
         !menuOpen ||
-        !window.matchMedia("(max-width: 860px)").matches
+        !window.matchMedia("(max-width: 899px)").matches
       ) {
         return;
       }
@@ -280,21 +301,34 @@ export function AppShell({ screen = "home", children }: AppShellProps) {
         aria-modal={menuOpen || undefined}
         className="app-sidebar"
         data-open={menuOpen}
+        id="english-menu-panel"
         onKeyDown={trapMobileMenuFocus}
         ref={sidebarRef}
         role={menuOpen ? "dialog" : undefined}
       >
-        <div
-          className="brand-mark"
-          data-context-help="Automaticity means using English accurately and quickly without rebuilding every rule in your head."
-        >
-          <span className="brand-icon">
-            <BrainCircuit aria-hidden className="size-5" />
-          </span>
-          <span className="brand-copy">
-            <strong>English Automaticity</strong>
-            <span>Measurable daily language practice</span>
-          </span>
+        <div className="navigation-brand-row">
+          <a
+            className="brand-mark"
+            href="/"
+            aria-label="English Automaticity — home"
+          >
+            <span aria-hidden="true" className="brand-icon" />
+            <span className="brand-copy">
+              <strong>English Automaticity</strong>
+            </span>
+          </a>
+          {menuOpen ? (
+            <Button
+              aria-label="Close navigation"
+              className="navigation-dismiss"
+              onClick={closeMenu}
+              size="icon"
+              type="button"
+              variant="ghost"
+            >
+              <X aria-hidden />
+            </Button>
+          ) : null}
         </div>
         <LearningNavigation
           language="en"
@@ -312,7 +346,8 @@ export function AppShell({ screen = "home", children }: AppShellProps) {
         <button
           aria-label="Close navigation"
           className="sidebar-scrim"
-          onClick={() => setMenuOpen(false)}
+          onClick={closeMenu}
+          tabIndex={-1}
           type="button"
         />
       ) : null}
@@ -322,6 +357,11 @@ export function AppShell({ screen = "home", children }: AppShellProps) {
         <header className="app-topbar">
           <div className="flex min-w-0 items-center gap-3">
             <Button
+              aria-controls={
+                screen === "home" && homeMenuPinned
+                  ? undefined
+                  : "english-menu-panel"
+              }
               aria-expanded={
                 screen === "home" && homeMenuPinned ? undefined : menuOpen
               }
@@ -336,9 +376,13 @@ export function AppShell({ screen = "home", children }: AppShellProps) {
               id="mobile-menu-trigger"
               onClick={() => {
                 if (screen === "home" && homeMenuPinned) {
-                  document
-                    .querySelector("[data-pinned-home-navigation]")
-                    ?.scrollIntoView({ block: "start" });
+                  const menu = document.querySelector(
+                    "[data-pinned-home-navigation]",
+                  );
+                  menu?.scrollIntoView({ block: "start" });
+                  menu
+                    ?.querySelector<HTMLAnchorElement>("a[href]")
+                    ?.focus({ preventScroll: true });
                   return;
                 }
                 setMenuOpen((value) => !value);
@@ -346,7 +390,7 @@ export function AppShell({ screen = "home", children }: AppShellProps) {
               size="icon"
               variant="outline"
             >
-              {menuOpen ? <X aria-hidden /> : <Menu aria-hidden />}
+              <Menu aria-hidden />
             </Button>
             <span className="topbar-screen-icon">
               <CurrentIcon aria-hidden className="size-4" />

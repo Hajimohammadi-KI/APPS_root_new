@@ -28,6 +28,8 @@ const nextConfig = {
       { source: "/grammatik", destination: "/grammar", permanent: true },
       { source: "/heute", destination: "/daily", permanent: true },
       { source: "/einstellungen", destination: "/settings", permanent: true },
+      // A shared course link should lead to this language's progress page.
+      { source: "/fortschritt", destination: "/progress", permanent: true },
     ];
   },
   async rewrites() {

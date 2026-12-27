@@ -15,8 +15,8 @@ describe("bilingual practice prompts", () => {
       new URL("./practice.ts", import.meta.url),
       "utf8",
     );
-    expect(source).toContain(
-      "appendPromptParts(updatedPrompt, replacement.prompt, language)",
+    expect(source.replace(/\s+/gu, "")).toMatch(
+      /appendPromptParts\(updatedPrompt,lessonInstructions\(language,replacement\)\.text,language,?\)/u,
     );
   });
   test("separates a German instruction from the Persian sentence", () => {

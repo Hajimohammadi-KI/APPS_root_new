@@ -2,6 +2,7 @@ import { recordingQuality, recordingAdvice } from "../recording-quality";
 import { decodeRecordingSignal } from "../speech";
 import { pronunciationPracticePlan } from "../pronunciation-coach";
 import {
+  localSoundPreview,
   parseLocalPronunciationObservation,
   type LocalPronunciationObservation,
 } from "../pronunciation-assessment";
@@ -206,6 +207,9 @@ export function mountRecordingReview(
         ),
       );
     }
+    // Keep self-listening, signal quality and pause replay on every origin.
+    // Only the local workstation offers the optional model below.
+    if (!localSoundPreview(window.location.hostname)) return;
     if (quality.durationSeconds > 30) {
       details.append(
         label(

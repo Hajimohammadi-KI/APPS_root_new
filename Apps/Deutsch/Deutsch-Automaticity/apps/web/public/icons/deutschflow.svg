@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="512" height="512" role="img" aria-label="DeutschFlow">
-  <rect width="44" height="44" rx="14" fill="#075f54" />
-  <path d='M8 13q6-1 13 4v16q-7-5-13-4Z' fill='#f8fffb'/>
-  <path d='M36 13q-6-1-13 4v16q7-5 13-4Z' fill='#91dfc8'/>
-  <path d='M22 5q0 5 5 6-5 1-5 6-1-5-6-6 5-1 6-6Z' fill='#ffcb65'/>
+  <rect width="44" height="44" rx="13" fill="#075f54" />
+  <path fill="#ffc76c" d="M10 10h24v3H10zm2-1 2-2h6l2-2 2 2h6l2 2Zm1 5h3v2.2l-3-1zm5 0h3v5.5l-3-2zm5 0h3v3.5l-3 2zm5 0h3v1.2l-3 1Z"/>
+  <path fill="#fffdf3" d="M6 17c5.8-.5 10 1.1 15 5v15c-4-3.9-9.2-5.8-15-5.4Z"/>
+  <path fill="#93e1cc" d="M38 17c-5.8-.5-10 1.1-15 5v15c4.2-3.9 9.2-5.8 15-5.4Z"/>
 </svg>

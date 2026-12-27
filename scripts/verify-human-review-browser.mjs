@@ -4,6 +4,11 @@ import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+// A learner URL never unlocks the review panel, even with review=1.
+import {
+  prepareReviewBrowser,
+  serveReviewFixture,
+} from "./lib/local-review-browser.mjs";
 const root = resolve(import.meta.dirname, ".."),
   require = createRequire(
     resolve(root, "Apps/English/English-Automaticity/package.json"),
@@ -64,10 +69,13 @@ try {
     };
     const requests = [];
     const server = createServer(async (req, res) => {
+      // The isolated static fixture owns its own session. An installed
+      // check instead signs in through the real loopback application.
+      if (serveReviewFixture(req, res)) return;
       requests.push(req.url);
       const pathname = new URL(req.url, "http://localhost").pathname,
         file =
-          pathname === "/practice"
+          pathname === "/staff/practice"
             ? resolve(
                 root,
                 `shared/learning-core/browser/practice-${language}.html`,
@@ -110,7 +118,12 @@ try {
         "unknown-reviewer",
         "offline-approval",
         "edited-during-save",
+        // A separate browser tab may save its own draft while controls
+        // in the first tab are disabled waiting for approval metadata.
+        "concurrent-draft",
       ]) {
+        const inFlight =
+          scenario === "edited-during-save" || scenario === "concurrent-draft";
         const context = await browser.newContext({ serviceWorkers: "block" }),
           page = await context.newPage(),
           errors = [];
@@ -119,6 +132,8 @@ try {
         const row = { language, scenario, status: "running", requests };
         report.cases.push(row);
         try {
+          // Pin the test profile to its own app and retain the real gate.
+          await prepareReviewBrowser(page, base, language, installed);
           const shipped = await context.request.get(
             `${base}/learning-core/review-approvals-${language}.json`,
           );
@@ -153,7 +168,7 @@ try {
             `**/learning-core/review-approvals-${language}.json`,
             async (route) => {
               requested();
-              if (scenario === "edited-during-save") await continueRequest;
+              if (inFlight) await continueRequest;
               if (scenario === "offline-approval") await route.abort();
               else
                 await route.fulfill({
@@ -163,28 +178,24 @@ try {
             },
           );
           await page.goto(
-            `${base}/practice?task=${encodeURIComponent(task.id)}&review=1`,
+            `${base}/staff/practice?task=${encodeURIComponent(task.id)}&review=1`,
             { waitUntil: "domcontentloaded", timeout: 60000 },
           );
           await page
             .locator("#practice-response")
             .fill("Synthetic learner transport fixture only.");
-          await page
-            .getByRole("button", {
-              name:
-                language === "en" ? "Save and check" : "Speichern und prüfen",
-              exact: true,
-            })
-            .click();
-          await expect(
-            page.getByRole("button", {
-              name:
-                language === "en"
-                  ? "Try again as a repair"
-                  : "Als Korrektur erneut versuchen",
-              exact: true,
-            }),
-          ).toBeVisible();
+          // An open draft can only be saved ungraded before the separate
+          // human review, regardless of the fixture's approval scenario.
+          const submit = page.locator(".task-panel form button[type=submit]");
+          await expect(submit).toHaveText(
+            language === "en" ? "Save response" : "Antwort speichern",
+          );
+          await submit.click();
+          await expect(page.locator(".lesson-result")).toHaveAttribute(
+            "data-result",
+            "unscored",
+          );
+          await expect(page.locator("[data-repair-action]")).toBeVisible();
           await page.locator("#review-kind").selectOption("human");
           await page
             .locator("#reviewer-name")
@@ -208,12 +219,43 @@ try {
               exact: true,
             })
             .click();
-          if (scenario === "edited-during-save") {
+          if (inFlight) {
             await requestArrived;
-            await page
-              .locator("#review-feedback")
-              .fill("A newer draft must be preserved.");
-            release();
+            const field = page.locator("#review-feedback");
+            try {
+              // Playwright fill waits for controls to be enabled, which
+              // would test a later edit instead of a change during saving.
+              await expect(field).toBeDisabled();
+              if (scenario === "edited-during-save") {
+                await field.evaluate((input) => {
+                  input.value = "A newer draft must be preserved.";
+                  input.dispatchEvent(new Event("input", { bubbles: true }));
+                });
+              } else {
+                // Open a second same-origin document in this throwaway
+                // profile and change only this response's synthetic draft.
+                const other = await context.newPage();
+                await other.goto(base + "/learning-core/practice.css");
+                await other.evaluate(
+                  ({ language, id }) => {
+                    const key = `automaticity:v2:${language}:review-draft:${encodeURIComponent(id)}`;
+                    const draft = JSON.parse(localStorage.getItem(key));
+                    if (!draft || draft.attemptId !== id)
+                      throw new Error("Missing synthetic draft");
+                    draft.feedback = "A different tab has a newer draft.";
+                    draft.updatedAt = new Date().toISOString();
+                    localStorage.setItem(key, JSON.stringify(draft));
+                  },
+                  {
+                    language,
+                    id: await page.locator("#review-attempt").inputValue(),
+                  },
+                );
+                await other.close();
+              }
+            } finally {
+              release();
+            }
             await expect(page.locator("#review-save-status")).toContainText(
               language === "en"
                 ? "changed while saving"
@@ -242,10 +284,7 @@ try {
               (event) =>
                 event.type === "assessment" && event.evaluator.kind === "human",
             );
-          assert.equal(
-            reviews.length,
-            scenario === "edited-during-save" ? 0 : 1,
-          );
+          assert.equal(reviews.length, inFlight ? 0 : 1);
           if (reviews.length) {
             assert.equal(
               reviews[0].evaluator.scopeApproved,
@@ -256,6 +295,35 @@ try {
                 reviews[0].evaluator.reviewId,
                 manifest.scopes[0].reviewId,
               );
+          }
+          // Neither delayed edits nor another tab can be counted as a
+          // human approval. Both versions remain available for recovery.
+          if (scenario === "concurrent-draft") {
+            const saved = await page.evaluate(
+              ({ language, id }) =>
+                JSON.parse(
+                  localStorage.getItem(
+                    `automaticity:v2:${language}:review-draft:${encodeURIComponent(id)}`,
+                  ),
+                ),
+              {
+                language,
+                id: await page.locator("#review-attempt").inputValue(),
+              },
+            );
+            assert.equal(saved.feedback, "A different tab has a newer draft.");
+            await expect(page.locator("#review-feedback")).toHaveValue(
+              /^Synthetic human review/,
+            );
+            // The first reviewer can recover their original draft separately
+            // without replacing the other tab's version or recording a grade.
+            const [file] = await Promise.all([
+              page.waitForEvent("download"),
+              page.locator("#review-export-draft").click(),
+            ]);
+            const local = JSON.parse(await readFile(await file.path(), "utf8"));
+            assert.equal(local.draft.attemptId, saved.attemptId);
+            assert.match(local.draft.feedback, /^Synthetic human review/u);
           }
           if (scenario === "edited-during-save")
             assert.equal(
@@ -298,7 +366,9 @@ try {
           row.error = String(error);
           row.url = page.url();
           row.pageErrors = errors;
-          row.body = await page.content().catch(() => "unavailable");
+          // Avoid persisting private workspace HTML in a failed report.
+          row.panelPresent =
+            (await page.locator("#response-review").count()) === 1;
           throw error;
         } finally {
           await context.close();

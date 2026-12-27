@@ -1,6 +1,6 @@
 {
   "name": "deutschflow-windows",
-  "version": "20.9.66",
+  "version": "20.9.67",
   "private": true,
   "description": "DeutschFlow als einfach installierbare Windows-Desktop-App",
   "author": "DeutschFlow",
@@ -10,8 +10,8 @@
     "dist": "bun build preload.cjs --target=node --format=cjs --external electron --outfile preload.bundle.cjs && electron-builder --win nsis"
   },
   "devDependencies": {
-    "electron": "43.2.0",
-    "electron-builder": "26.15.3"
+    "electron": "43.10.1",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "app.deutschflow.grammar.desktop",

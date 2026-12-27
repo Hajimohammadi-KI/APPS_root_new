@@ -21,8 +21,23 @@ export function dailyDashboard(
     .filter((record) => receptiveDue(record, Date.parse(at)))
     .sort((a, b) => (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity));
   const dayCounts = new Map<string, Set<string>>();
+  const deadline = Date.parse(at);
+  // Checked reading and listening choices earn activity, never written-response credit.
+  // Each validated record holds an append-only sequence of checks. An unchecked
+  // selection changes the chosen answer but does not append another attempt.
+  for (const [row, record] of receptive.records.entries()) {
+    for (const [index, attempt] of record.attempts.entries()) {
+      const checkedAt = new Date(attempt.at);
+      if (!Number.isFinite(checkedAt.getTime()) || attempt.at > deadline)
+        continue;
+      const day = practiceDay(checkedAt.toISOString());
+      const ids = dayCounts.get(day) ?? new Set<string>();
+      ids.add(`receptive:${row}:${index}`);
+      dayCounts.set(day, ids);
+    }
+  }
   for (const attempt of attempts) {
-    if (Date.parse(attempt.at) > Date.parse(at)) continue;
+    if (Date.parse(attempt.at) > deadline) continue;
     const day = practiceDay(attempt.at);
     const ids = dayCounts.get(day) ?? new Set<string>();
     ids.add(attempt.id);
@@ -37,7 +52,7 @@ export function dailyDashboard(
       languages.get(response.contentUnitId) !== language ||
       !response.inputText.trim() ||
       !Number.isFinite(Date.parse(response.submittedAt)) ||
-      Date.parse(response.submittedAt) > Date.parse(at)
+      Date.parse(response.submittedAt) > deadline
     )
       continue;
     const day = practiceDay(response.submittedAt);
@@ -66,6 +81,8 @@ export function dailyDashboard(
   }
   return {
     responses,
+    // A quiet week should not put a returning learner through onboarding again.
+    hasHistory: dayCounts.size > 0,
     goal: plan.responseGoal,
     paused: plan.paused,
     week,

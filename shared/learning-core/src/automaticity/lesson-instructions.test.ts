@@ -6,6 +6,59 @@ import { lessonInstructions } from "./lesson-instructions";
 import { persianTaskSteps, persianTaskSummary } from "./persian-task-guide";
 import { nextLessonTask } from "./learning-cycle";
 
+test("daily-life directions invite ideas and put the grammar focus on its own line", () => {
+  const prompt =
+    "Use Used to, be used to, get used to to explain something from your own life. Keep the meaning clear. Different correct answers are possible.";
+  const writing = lessonInstructions("en", { modality: "writing", prompt });
+  const speaking = lessonInstructions("en", { modality: "speaking", prompt });
+  expect(writing.text).toStartWith("Write");
+  expect(speaking.text).toStartWith("Record");
+  for (const view of [writing, speaking]) {
+    expect(view.text).toContain("You could");
+    expect(view.text).toContain("routine");
+    expect(view.text).toEndWith("\nFocus · Used to, be used to, get used to");
+    expect(view.hasExample).toBe(false);
+  }
+  const german = lessonInstructions("de", {
+    modality: "speaking",
+    prompt:
+      "Verwende Syntaktischer Rhythmus, um etwas aus deinem eigenen Alltag zu erklären. Achte auf eine klare Bedeutung. Verschiedene richtige Antworten sind möglich.",
+  });
+  expect(german.text).toContain("nimm dich auf");
+  expect(german.text).toContain("Du könntest");
+  expect(german.text).toEndWith("\nSchwerpunkt · Syntaktischer Rhythmus");
+  for (const custom of [
+    prompt + " Include two dates.",
+    "Read this aloud. " + prompt,
+    "They had had lunch. Tell me why.",
+    "Das ist das Buch, das das Kind liest.",
+  ]) {
+    expect(
+      lessonInstructions("en", { modality: "writing", prompt: custom }).text,
+    ).toBe(custom);
+  }
+});
+
+test("titles, recall constraints and actual gap sentences survive display cleanup", () => {
+  for (const form of ["tend to", "likely to"]) {
+    const gap = "Older learners ___ need more practice.";
+    const prompt = "Use " + form + " to limit the claim: " + gap;
+    expect(lessonInstructions("en", { modality: "writing", prompt }).text).toBe(
+      "Use “" + form + "” to limit the claim: " + gap,
+    );
+  }
+  const view = lessonInstructions("de", {
+    modality: "speaking",
+    prompt:
+      "Sprich deine Antwort laut und nimm sie auf. Gib ohne erneute Erklärung ein neues Beispiel für bestimmter und unbestimmter Artikel und erkläre seine Bedeutung.",
+  });
+  expect(view.text).toContain("Erklärung");
+  expect(view.text).toContain("Bedeutung");
+  expect(view.text).toEndWith(
+    "\nSchwerpunkt · bestimmter und unbestimmter Artikel",
+  );
+});
+
 test("spoken instructions change the operation, never the source sentence", () => {
   const ex =
     "Sprich deine Antwort laut und nimm sie auf. Setze die Form ein und schreibe den ganzen Satz: Ich ___ einen Brief. (schreiben)";
@@ -89,6 +142,8 @@ for (const [lang, app] of [
         speech = 0,
         rows = 0;
       const levels = new Set<string>();
+      const daily = new Map<string, Set<string>>();
+      const ideas = new Set<string>();
       for (const unit of pack.units) {
         levels.add(unit.level);
         for (const task of activePracticeTasks(unit)) {
@@ -96,6 +151,25 @@ for (const [lang, app] of [
           const original = JSON.stringify(task);
           const view = lessonInstructions(lang, task);
           expect(view.text.trim().length, task.id).toBeGreaterThan(0);
+          expect([view.text, view.expanded].join("\n"), task.id).not.toMatch(
+            /\b(?:to to|Use Using|using Using|(?:Verwende|Beispiel für) (?:bestimmter und unbestimmter Artikel|Syntaktischer Rhythmus))\b/u,
+          );
+          if (
+            task.stage === "produce" &&
+            /(?:Keep the meaning clear\. Different correct answers are possible|Achte auf eine klare Bedeutung\. Verschiedene richtige Antworten sind möglich)\.$/u.test(
+              task.prompt,
+            )
+          ) {
+            const variants = daily.get(unit.id) ?? new Set<string>();
+            variants.add(view.text);
+            daily.set(unit.id, variants);
+            expect(view.text, task.id).toEndWith(" · " + unit.title);
+            const idea = view.text
+              .split("\n")[0]!
+              .split(lang === "en" ? "You could " : "Du könntest ")[1];
+            expect(idea, task.id).toBeDefined();
+            ideas.add(idea!);
+          }
           if (view.expanded) {
             shortened++;
             expect(view.expanded, task.id).toBe(task.prompt);
@@ -145,6 +219,9 @@ for (const [lang, app] of [
         }
       }
       expect(levels.size).toBe(6);
+      expect(daily.size).toBe(lang === "en" ? 112 : 144);
+      for (const [id, variants] of daily) expect(variants.size, id).toBe(2);
+      expect(ideas.size).toBeGreaterThanOrEqual(8);
       expect(shortened).toBeGreaterThan(400);
       expect(notes).toBe(lang === "de" ? 144 : 0);
       expect(speech).toBeGreaterThan(55);

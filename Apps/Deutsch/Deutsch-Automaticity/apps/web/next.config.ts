@@ -55,6 +55,8 @@ const nextConfig: NextConfig = {
       { source: "/grammar", destination: "/grammatik", permanent: true },
       { source: "/daily", destination: "/heute", permanent: true },
       { source: "/settings", destination: "/einstellungen", permanent: true },
+      // A shared course link should lead to this language's progress page.
+      { source: "/progress", destination: "/fortschritt", permanent: true },
       {
         source: "/integrierte-fertigkeiten",
         destination: "/fertigkeiten",

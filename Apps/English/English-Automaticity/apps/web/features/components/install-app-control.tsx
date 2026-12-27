@@ -84,7 +84,7 @@ export function InstallAppControl() {
         <Button
           aria-label={
             installed
-              ? "English Automaticity is installed"
+              ? "Installed English Automaticity"
               : "Install English Automaticity"
           }
           className="install-app-button"
@@ -98,7 +98,7 @@ export function InstallAppControl() {
           ) : (
             <Download aria-hidden className="size-4" />
           )}
-          <span>{installed ? "Installed" : "Install app"}</span>
+          <span>{installed ? "Installed" : "Install"}</span>
         </Button>
         <Button
           aria-label="Open installation guide"

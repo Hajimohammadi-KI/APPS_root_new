@@ -1,5 +1,9 @@
 // Additional examples share the existing checked lesson shape.
 import { contextLessons } from "./advanced-context-lessons";
+// Linked phrases use the existing localized example and feedback contract.
+import { linkedPractice } from "./linked-lessons";
+import { linkedEnglish } from "./linked-english";
+import { linkedGerman } from "./linked-german";
 import type { WritingIssue } from "./writing-rules";
 import { reviewEnglishAuxiliaries } from "./advanced-english";
 import { reviewGermanAuxiliaries } from "./advanced-german";
@@ -1342,6 +1346,8 @@ const lessons = {
   ...linkedLessons,
   // Resolve the explanation, nearby example and retry from one entry.
   ...contextLessons,
+  // New span types share the same practice lookup as existing issues.
+  ...linkedPractice,
   // Explain where zu goes inside a separable verb. A simple verb
   // needs a separate word, even if its first syllable looks like a prefix.
   deSplitTo: {
@@ -1604,7 +1610,8 @@ export function advancedWritingIssues(
     const sentence = m[0].trim();
     if (!sentence || sentence.length > 600) continue;
     const offset = m.index! + m[0].indexOf(sentence);
-    review(sentence, (rule, at, original, replacement, cue = "") => {
+    // Each reviewer receives the original sentence and the same offset writer.
+    const add: Offer = (rule, at, original, replacement, cue = "") => {
       if (
         original === replacement ||
         at < 0 ||
@@ -1620,7 +1627,11 @@ export function advancedWritingIssues(
         replacement,
         message: lessons[rule].note[support].replace("{cue}", cue),
       });
-    });
+    };
+    review(sentence, add);
+    // Each language reports all its compatible edits on the same input.
+    if (language === "en") linkedEnglish(sentence, add);
+    else linkedGerman(sentence, add);
     // The shared six-point cap will abstain on a draft with too many edits.
     if (issues.length > 6) break;
   }

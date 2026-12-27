@@ -51,6 +51,9 @@ const server = createServer(async (req, res) => {
       const pack = JSON.parse(bytes);
       for (const unit of pack.units) {
         unit.tasks = unit.tasks.filter((task) => !checked(task));
+        // Removing the checked tasks also removes the steps addressed by
+        // these optional mappings. Test a valid optional-only curriculum.
+        delete unit.learningCycle;
         delete unit.retiredTasks;
       }
       bytes = Buffer.from(JSON.stringify(pack));
@@ -83,6 +86,17 @@ const report = {
 try {
   for (language of ["en", "de"]) {
     const context = await browser.newContext({ serviceWorkers: "block" });
+    // The default help language is Persian. These label assertions use
+    // the learner's target language in a brand new browser profile.
+    const useTargetLanguage = async (ctx) =>
+      ctx.addInitScript((lang) => {
+        const key =
+          lang === "en"
+            ? "english-explanation-language"
+            : "deutsch-automaticity:explanation-language";
+        if (localStorage.getItem(key) === null) localStorage.setItem(key, lang);
+      }, language);
+    await useTargetLanguage(context);
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
     const row = { language, checks: [], status: "running", pageErrors: [] };
@@ -102,6 +116,12 @@ try {
       taskById.get(new URL(page.url()).searchParams.get("task"));
     try {
       await page.goto(`${base}/practice`, { waitUntil: "domcontentloaded" });
+      // Optional activities now live inside lesson notes. Check their
+      // actual labels after following the learner's disclosure controls.
+      const notes = page.locator(".lesson-notes>summary");
+      const optional = page.locator(".practice-optional > details > summary");
+      await expect(optional).toHaveCount(1);
+      if (!(await optional.isVisible())) await notes.press("Enter");
       await expect(
         page.getByText(
           t("Optional writing and speaking", "Optional schreiben und sprechen"),
@@ -123,20 +143,22 @@ try {
           exact: true,
         })
         .click();
-      // Since W08 an unmatched closed answer is saved unscored, so continuation may be a repair or the next step.
-      const continuation = page.getByRole("button", {
-        name: new RegExp(
-          `^(?:${t("Repair before continuing|Continue learning path", "Vor dem Weitergehen korrigieren|Lernweg fortsetzen")})$`,
-        ),
-      });
-      await expect(continuation).toBeVisible();
-      await continuation.click();
-      await page.waitForFunction(
-        (id) =>
-          new URL(location.href).searchParams.get("task") !== id ||
-          document.querySelector("#practice-response")?.value === "",
-        (await currentTask()).id,
+      // An unknown variation stays ungraded. The repair action reopens
+      // the original response instead of clearing a learner's words.
+      const continuation = page.locator("[data-repair-action]");
+      await expect(page.locator(".lesson-result")).toHaveAttribute(
+        "data-result",
+        "unscored",
       );
+      await expect(continuation).toBeVisible();
+      const originalId = (await currentTask()).id;
+      await continuation.click();
+      await expect(page.locator("#practice-response")).toBeEditable();
+      await expect(page.locator("#practice-response")).toHaveValue(
+        "Synthetic checked-path response",
+      );
+      assert.equal((await currentTask()).id, originalId);
+      assert(new URL(page.url()).searchParams.get("repairOf"));
       assert.ok(checked(await currentTask()));
       row.checks.push(
         "main entry, reload and continuation after an unscored or failed answer stay within checked writing",
@@ -251,15 +273,17 @@ try {
       await page.goto(`${base}/practice`, { waitUntil: "domcontentloaded" });
       await page.waitForURL(/[?&]task=/u);
       assert.ok(checked(await currentTask()));
-      await expect(
-        page.getByRole("link", {
-          name: t(
-            "Resume optional saved response",
-            "Optionale gespeicherte Antwort fortsetzen",
-          ),
-          exact: true,
-        }),
-      ).toBeVisible();
+      // Match the exact task, since each saved response now includes
+      // its stage and modality after the localized resume label.
+      const resume = page.locator(
+        `.practice-optional a[href*="task=${encodeURIComponent(open.id)}"]`,
+      );
+      await expect(resume).toHaveCount(1);
+      if (!(await resume.isVisible())) await notes.press("Enter");
+      await expect(resume).toBeVisible();
+      await expect(resume).toContainText(
+        t("Resume saved response", "Gespeicherte Antwort fortsetzen"),
+      );
       const preserved = await page.evaluate(
         ({ key, id }) => ({
           task: localStorage.getItem(`${key}:task:${encodeURIComponent(id)}`),
@@ -271,15 +295,8 @@ try {
       );
       assert.equal(preserved.task, originalBytes);
       assert.ok(preserved.archives.includes(originalBytes));
-      await page
-        .getByRole("link", {
-          name: t(
-            "Resume optional saved response",
-            "Optionale gespeicherte Antwort fortsetzen",
-          ),
-          exact: true,
-        })
-        .click();
+      // Follow the same link that was checked for the saved task above.
+      await resume.click();
       await expect(page.locator("#practice-response")).toHaveValue(
         "Preserved optional production draft",
       );
@@ -327,12 +344,19 @@ try {
           exact: true,
         })
         .click();
-      await page
-        .getByRole("button", {
-          name: t("Try again as a repair", "Als Korrektur erneut versuchen"),
-          exact: true,
-        })
-        .click();
+      // Spoken responses have a retry control, separate from the
+      // writing-specific edit action. It must keep the same task.
+      const retry = page.getByRole("button", {
+        name: t("Try this task again", "Diese Aufgabe erneut versuchen"),
+        exact: true,
+      });
+      await expect(page.locator(".lesson-result")).toHaveAttribute(
+        "data-result",
+        "unscored",
+      );
+      if (!(await retry.isVisible())) await notes.press("Enter");
+      await retry.click();
+      assert.equal((await currentTask()).id, speech.id);
       await expect(
         page.getByRole("button", {
           name: t("Start recording", "Aufnahme starten"),
@@ -346,6 +370,8 @@ try {
       const emptyContext = await browser.newContext({
         serviceWorkers: "block",
       });
+      // Keep the no-checked-items branch in the same selected language.
+      await useTargetLanguage(emptyContext);
       try {
         const emptyPage = await emptyContext.newPage();
         await emptyPage.goto(`${base}/practice`, {

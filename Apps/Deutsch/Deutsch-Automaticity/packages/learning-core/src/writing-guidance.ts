@@ -565,6 +565,93 @@ function letters(s: string, n: Note) {
   }
 }
 
+// An article can identify a particular resource. Show the difference
+// between a general claim and a specific one without deleting the article.
+// Keep these prompts out of modified noun groups with an explicit referent.
+function englishChoice(s: string, n: Note) {
+  const match =
+    /\bthe (public transport|money|education) (?=(?:is|should|can|could|will|would|must|has|plays|makes|needs|helps|costs|matters|remains)\b)/iu.exec(
+      s,
+    );
+  const object =
+    /\b(?:invest|invests|invested|investing) (?:more |less |enough )?(?:money )?in the (education|public transport)[.!?]?$/iu.exec(
+      s,
+    );
+  const head = (match ?? object)?.[1]?.toLowerCase();
+  if (head) {
+    const sample =
+      head === "money"
+        ? "Money matters. · The money we raised is for books."
+        : head === "education"
+          ? "Education matters. · The education I received shaped my career."
+          : "Public transport saves space. · The public transport in my city is reliable.";
+    return n(
+      "meaning",
+      sample,
+      "منظورت یک مفهوم کلی است یا مورد مشخصی که خواننده می‌شناسد؟ در مثال اول اسم را بدون the آورده‌ایم. در مثال دوم معلوم است دربارهٔ کدام مورد صحبت می‌کنیم.",
+      "Are you speaking in general or about something the reader can identify? In the first example the noun is general. In the second, the reader knows which one you mean.",
+      "Meinst du den Begriff allgemein oder etwas Bestimmtes? Im ersten Beispiel steht das Nomen ohne the. Im zweiten ist klar, was genau gemeint ist.",
+    );
+  }
+  // The uncountable noun work and the activity working can both
+  // follow of. The second version puts the emphasis on the activity.
+  if (
+    /\b(?:advantages?|benefits?|disadvantages?|drawbacks?|risks?|challenges?|costs?) of work from home[.!?]?$/iu.test(
+      s,
+    )
+  ) {
+    return n(
+      "style",
+      "One advantage of working from home is a flexible schedule.",
+      "اگر منظورت خودِ فعالیت است، پس از of می‌توانی از working استفاده کنی. واژهٔ work هم می‌تواند اسم باشد.",
+      "To focus on the activity, you can use working after of. Work can also be a noun.",
+      "Wenn du die Tätigkeit meinst, kannst du nach of die Form working verwenden. Work kann auch ein Nomen sein.",
+    );
+  }
+}
+
+// A neutral written order is an option, not proof that a phrase in the
+// German Nachfeld is ungrammatical. Avoid replacing a possible emphasis.
+function germanChoice(s: string, n: Note) {
+  if (
+    /\bzu der Arbeit (?:gehen|fahren|laufen|kommen|gehe|fahre|laufe|komme|gegangen|gefahren)(?: (?:kann|konnte|muss|musste|möchte|will|wollte|bin|ist))?[.!?]?$/u.test(
+      s,
+    )
+  ) {
+    return n(
+      "style",
+      "Morgen fahre ich mit dem Bus zur Arbeit.",
+      "برای رفتن به محل کار، معمولاً zu و der را به صورت zur می‌نویسیم. اگر روی مورد خاصی تأکید داری، می‌توانی der را جدا بیاوری.",
+      "For the usual trip to work, zu and der normally combine as zur. Keep them separate if you want to stress a particular noun.",
+      "Für den üblichen Arbeitsweg ist die Kurzform „zur Arbeit“ üblich. Bei besonderer Betonung kann „zu der“ getrennt bleiben.",
+    );
+  }
+  const information =
+    /\bInformationen (?:brauche|brauchen|braucht|benötige|benötigen|benötigt|suche|suchen|sucht|erhalte|erhalten|erhält) über (?:die|den|das|eine?|einen) (?:[\p{Ll}]+ )?\p{Lu}[\p{L}-]+[.!?]?$/u.test(
+      s,
+    );
+  const time =
+    /\bZeit (?:verliere|verlierst|verliert|verlieren|spare|sparen|spart|verbringe|verbringt|verbringen) (?:im Verkehr|im Stau|auf dem Weg|am Bahnhof|im Zug)[.!?]?$/u.test(
+      s,
+    );
+  if (
+    (information || time) &&
+    /\b(?:weil|obwohl|wenn|dass|damit|da|falls|ob|während|bevor)\b[^.!?;:]{3,195}[.!?]?$/u.test(
+      s,
+    )
+  ) {
+    return n(
+      "style",
+      information
+        ? "Ich frage nach, weil ich Informationen über die Anmeldung brauche."
+        : "Sie fährt früher los, damit sie im Verkehr keine Zeit verliert.",
+      "در نوشتار معمول، می‌توانی این عبارت را پیش از فعل پایانیِ بند بیاوری. آوردنش پس از فعل می‌تواند برای تأکید باشد.",
+      "For a neutral written sentence, you can put the phrase before the final verb of the clause. Placing it after the verb can add emphasis.",
+      "Im neutralen Schreibstil kannst du die Wortgruppe vor das letzte Verb im Nebensatz setzen. Im Nachfeld kann sie eine besondere Betonung erhalten.",
+    );
+  }
+}
+
 export function usageNote(
   draft: string,
   language: "en" | "de",
@@ -583,7 +670,9 @@ export function usageNote(
     n = notes(support);
   // A mixed transcript may prompt a short example, never a rewrite.
   if (language === "en")
-    return /\p{Script=Arabic}/u.test(s) ? undefined : english(s, n);
+    return /\p{Script=Arabic}/u.test(s)
+      ? undefined
+      : (english(s, n) ?? englishChoice(s, n));
   const fragment = germanFragments(s, n);
   if (fragment || /\p{Script=Arabic}/u.test(s)) return fragment;
   // Preserve the original dative pronoun. The note illustrates the
@@ -625,6 +714,10 @@ export function usageNote(
       "Viel describes amount and lange duration. Add schon only if you mean already.",
       "Viel beschreibt die Menge, lange die Dauer. Schon betont, wie spät es bereits ist.",
     );
-  const note = placesAndObjects(s, n) ?? negation(s, n) ?? letters(s, n);
+  const note =
+    placesAndObjects(s, n) ??
+    negation(s, n) ??
+    letters(s, n) ??
+    germanChoice(s, n);
   return note?.example === s ? undefined : note;
 }

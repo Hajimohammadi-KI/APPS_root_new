@@ -26,8 +26,10 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   const port = Number(process.env.PORT ?? 4201);
-  /** شنونده روی درگاه و رابط فعلی باز می‌شود؛ آماده‌شدن شبکه با سنجش آموزشی اشتباه نمی‌شود. */
-  await app.listen(port, "0.0.0.0");
+  // Keep the release check on this computer when requested. Existing
+  // packaged and hosted launches retain their current network binding.
+  const host = process.env.API_LOOPBACK_ONLY === "1" ? "127.0.0.1" : "0.0.0.0";
+  await app.listen(port, host);
 }
 
 void bootstrap();

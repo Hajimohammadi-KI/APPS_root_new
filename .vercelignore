@@ -4,6 +4,16 @@
 .git/
 .git.backup-*/
 .codex-tmp/
+# Exclude developer tools and machine-specific exports from the upload root.
+/.agents/
+/.claude/
+/.github/
+/*.md
+/*.pdf
+/*.cmd
+/*.bat
+/*.code-workspace
+/skills-lock.json
 .vercel/
 .vscode/
 archive/
@@ -21,8 +31,21 @@ shared/
 tmp/
 Apps/Apps-For-Integeration/
 Apps/Starter-App/
+# Keep app packages, web assets and build configuration. The desktop
+# installer, internal notes and old standalone source have no web role.
+/Apps/*/*/distribution/
+/Apps/*/*/docs/
+/Apps/*/*/legacy/
+/Apps/*/*/plans/
+/Apps/*/*/tests/
+/Apps/*/*/apps/web/cache/
 **/node_modules/
 **/.next/
+# A clean build must not inherit the author's incremental compiler cache.
+**/*.tsbuildinfo
+# Both web builds verify pinned assets and compile the worker on the
+# target machine. Never upload an old build from a local user profile.
+**/apps/web/public/local-transcription/worker.js
 **/dist/
 **/coverage/
 **/test-results/
@@ -35,6 +58,24 @@ Apps/Starter-App/
 **/*.exe
 **/*.payload.zip
 **/*.log
+# Keep local teacher access, native signing and offline model evaluation out of web builds.
+**/.env
+**/.env.*
+**/*.local
+**/*.pfx
+**/*.p12
+**/*.pem
+**/*.key
+**/*.gguf
+**/*.sqlite
+**/*.sqlite-*
+# Distribute playback and recording quality only while the pinned experimental
+# phoneme package has conflicting license metadata. Retain the notices.
+**/learning-core/local-phoneme/assets/
+**/learning-core/browser/local-phoneme/assets/
+**/learning-core/local-pronunciation-worker.js
+**/learning-core/browser/local-pronunciation-worker.js
+**/learning-core/src/vendor/hama-js/engine.js
 Apps/English/English-Automaticity/apps/web/public/local-transcription/wasm/ort-wasm-simd-threaded.jspi.*
 Apps/English/English-Automaticity/apps/web/public/local-transcription/wasm/ort-wasm-simd-threaded.mjs
 Apps/English/English-Automaticity/apps/web/public/local-transcription/wasm/ort-wasm-simd-threaded.wasm

@@ -1,6 +1,38 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+// Exercise the actual ungraded preview guard without the page, storage
+// or a network. Neither mixed English nor a bare fragment is sufficient.
+test("conditional German drafts can keep a local preview", () => {
+  const runtime = readFileSync(
+    new URL(
+      "../Apps/Deutsch/Deutsch-Automaticity/apps/web/public/replacements/de/grammar-runtime.js",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const start = runtime.indexOf("const thesisSubject =");
+  const end = runtime.indexOf("const answerLanguageFeedback =", start);
+  expect(start).toBeGreaterThan(-1);
+  expect(end).toBeGreaterThan(start);
+  const recognizes = runInNewContext(
+    runtime.slice(start, end) + "\nhasGermanStructure",
+  );
+  for (const draft of [
+    "Wenn mann viel lernt, hat mann Erfolg.",
+    "Wenn man viel lernt, hat man Erfolg.",
+    "Wenn man früh kommt, kann man helfen.",
+    "Wenn man hier wohnt, muss man pünktlich sein.",
+  ])
+    expect(recognizes(draft)).toBe(true);
+  for (const draft of [
+    "Wenn man",
+    "Wenn man this is English, hat man Erfolg.",
+    "Wenn man viel lernt, you can learn.",
+    "Wenn man viel lernt, hat man موفقیت.",
+  ])
+    expect(recognizes(draft)).toBe(false);
+});
 for (const app of [
   "English/English-Automaticity",
   "Deutsch/Deutsch-Automaticity",
@@ -207,16 +239,18 @@ for (const app of [
       "utf8",
     );
     const teal = css.match(/--learner-teal:\s*(#[\da-f]+)/i)[1];
-    const book = decodeURIComponent(
-      css.match(/--learner-book: url\("data:image\/svg\+xml,([^"]+)"/)[1],
-    );
+    const url = `/icons/${icon}.svg`;
+    const selector = isDe ? ':root[lang="de"]' : ":root";
+    const declarations = css.split(selector + " {")[1].split("}")[0];
+    expect(declarations).toContain(`--learner-book: url("${url}")`);
+    expect(css).toContain("var(--learner-book) center/contain no-repeat");
+    expect(read("apps/web/public/sw.js")).toContain(`"${url}"`);
     const svg = read(`apps/web/public/icons/${icon}.svg`);
     expect(svg).toContain(teal);
-    for (const shape of book.matchAll(/<path [^>]+>/g))
-      expect(svg).toContain(shape[0]);
     const appDir = isDe ? "apps/web/src/app" : "apps/web/app";
     const manifest = read(appDir + "/manifest.ts");
     expect(manifest).toContain(teal);
+    expect(manifest).toContain(url);
     expect(read(appDir + "/layout.tsx")).toContain(teal);
     for (const [file, size] of [
       ["icon-512-generated.png", 512],

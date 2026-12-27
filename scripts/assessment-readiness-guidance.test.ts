@@ -8,6 +8,10 @@ for (const [language, app] of [
   test(`${language} readiness gives the teacher exact cycle links without claiming human validation`, async () => {
     const base = `Apps/${app}/apps/web/public/`;
     const data = await Bun.file(base + "assessment-readiness.json").json();
+    const catalog = await Bun.file(
+      base + "learning-core/curriculum-" + data.language + ".json",
+    ).json();
+    expect(data.contentVersion).toBe(catalog.version);
     const html = await Bun.file(base + "assessment-readiness.html").text();
     expect(data.reviewReadiness?.status).toBe("awaiting_human_evidence");
     expect(data.reviewReadiness?.contentReviewedTasks).toBe(0);

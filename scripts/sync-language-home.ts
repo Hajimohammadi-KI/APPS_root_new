@@ -5,6 +5,8 @@ const targets = [
   "Apps/Deutsch/Deutsch-Automaticity/apps/web/src",
 ];
 const files = {
+  // Both rendered support forms need the same keyboard and fragment behavior.
+  "use-support-fragment.ts": "components/use-support-fragment.ts",
   // Bundle the same voluntary device check in both courses.
   "device-check-model.ts": "components/device-check-model.ts",
   "device-check.tsx": "components/device-check.tsx",
@@ -52,12 +54,26 @@ const files = {
   "learning-home.css": "app/styles/pages/learning-home.css",
   "learning-support.tsx": "components/learning-support.tsx",
   "learning-home.tsx": "components/learning-home.tsx",
+  // Keep the level path, completion rules and navigation identical on both home screens.
+  "lesson-path.tsx": "components/lesson-path.tsx",
+  // Keep the new history reader and progress panel in both builds.
+  "lesson-history.ts": "components/lesson-history.ts",
+  "progress-activity.tsx": "components/progress-activity.tsx",
+  // Keep the daily goal and seven-day calendar identical on both Progress pages.
+  "practice-activity.tsx": "components/practice-activity.tsx",
   "learning-navigation.tsx": "components/learning-navigation.tsx",
   "navigation-config.ts": "components/navigation-config.ts",
   "learning-chrome.css": "app/styles/pages/learning-chrome.css",
   "studio-calm.css": "app/studio/source/calm.css",
 };
 const check = Bun.argv.includes("--check");
+// Local path work should never rewrite unrelated navigation or Studio files.
+const pathOnly = Bun.argv.includes("--lesson-path");
+// Device evidence belongs to a separate local release check. Do not write
+// unrelated home, navigation or Studio files when syncing just this feature.
+const deviceOnly = Bun.argv.includes("--device-check");
+// Sync this standalone hook without rewriting other home components.
+const supportOnly = Bun.argv.includes("--support-fragment");
 // Limit installation work to the header, device guide and its browser helpers.
 const installOnly = Bun.argv.includes("--install");
 const installFiles = new Set([
@@ -70,6 +86,26 @@ const installFiles = new Set([
   "device-guide.css",
   "learning-home.tsx",
   "learning-home.css",
+]);
+const deviceFiles = new Set([
+  "device-check-model.ts",
+  "device-check.tsx",
+  "device-guide.css",
+]);
+// Limit progress work to the view, its styles and the readers used by Home.
+const progressOnly = Bun.argv.includes("--progress");
+const progressFiles = new Set([
+  "progress-activity.tsx",
+  "practice-activity.tsx",
+  "learning-home.css",
+  "lesson-path.tsx",
+  "lesson-history.ts",
+]);
+const pathFiles = new Set([
+  "learning-home.tsx",
+  "learning-home.css",
+  "lesson-path.tsx",
+  "lesson-history.ts",
 ]);
 
 // shared/navigation-config.json is the one list of learner routes; the React
@@ -90,12 +126,28 @@ if (check) {
     throw Error(
       "Home mirror differs: shared/language-home/navigation-config.ts",
     );
-} else if (!installOnly) await Bun.write(generatedPath, generated);
+} else if (
+  !pathOnly &&
+  !progressOnly &&
+  !deviceOnly &&
+  !supportOnly &&
+  !installOnly
+)
+  await Bun.write(generatedPath, generated);
 
 for (const target of targets)
   for (const [source, destination] of Object.entries(files)) {
     // Keep write and verification scopes identical.
     if (installOnly && !installFiles.has(source)) continue;
+    if (supportOnly && source !== "use-support-fragment.ts") continue;
+    if (deviceOnly && !deviceFiles.has(source)) continue;
+    // Apply the same file selection to writing and parity checks.
+    if (
+      progressOnly
+        ? !progressFiles.has(source)
+        : pathOnly && !pathFiles.has(source)
+    )
+      continue;
     const bytes = await Bun.file(
       resolve(root, "shared/language-home", source),
     ).text();

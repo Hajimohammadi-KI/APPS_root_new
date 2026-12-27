@@ -675,7 +675,10 @@ namespace ModernLanguageSetup
         private static void MoveDirectoryWithRetry(string source, string destination)
         {
             Exception last = null;
-            for (int attempt = 0; attempt < 6; attempt++)
+            // Antivirus scans can hold newly extracted files for well over five seconds.
+            // Keep waiting for up to a minute before cancelling an otherwise valid update.
+            Stopwatch clock = Stopwatch.StartNew();
+            for (int attempt = 0; attempt == 0 || clock.Elapsed.TotalSeconds < 60; attempt++)
             {
                 try
                 {
@@ -685,7 +688,7 @@ namespace ModernLanguageSetup
                 catch (Exception ex)
                 {
                     last = ex;
-                    Thread.Sleep(250 * (attempt + 1));
+                    Thread.Sleep(Math.Min(250 * (attempt + 1), 2000));
                 }
             }
 

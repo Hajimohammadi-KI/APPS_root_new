@@ -1,4 +1,10 @@
 import type { CorrectionPoint } from "./correction-feedback";
+// Token positions must be shared with the second grammar pass.
+import {
+  mechanicsWords,
+  englishEmbedded,
+  englishClauseOpener,
+} from "./mechanics-casing";
 type Support = "fa" | "en" | "de";
 const explanation = {
   // Distinguish proper names from ordinary nouns such as a python at a zoo.
@@ -17,6 +23,12 @@ const explanation = {
     en: "Start a written sentence with a capital letter.",
     fa: "جملهٔ انگلیسی را با حرف بزرگ شروع کن.",
     de: "Beginne den Satz mit einem Großbuchstaben.",
+  },
+  // Inside an unmistakable finite clause a comma need not restart a sentence.
+  continuation: {
+    en: "The clause continues the sentence. Start this word with a lowercase letter.",
+    de: "Der Satz geht hier weiter. Schreibe dieses Wort klein.",
+    fa: "این بند ادامهٔ همان جمله است. این واژه را با حرف کوچک شروع کن.",
   },
   pronoun: {
     en: "Capitalize I, including when it is part of a contraction.",
@@ -150,14 +162,18 @@ function missingCopula(before: string, after: string) {
 export function englishMechanics(text: string, support: Support) {
   if (
     text.length > 650 ||
-    !/^[a-zA-Z0-9\s,.?!'’-]+$/u.test(text) ||
+    // Do not skip the rest of the sentence for a Latin name with an accent.
+    !/^[\p{Script=Latin}\p{M}0-9\s,.?!;'’-]+$/u.test(text) ||
     /\b\w+\.\w+\b|\b(?:[a-z]|Mr|Ms|Mrs|Dr|Prof|St|etc)\.\s+/iu.test(text)
   )
     return;
-  const words = [...text.matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)*/gu)];
+  const words = mechanicsWords(text);
   if (
     words.length < 3 ||
     (!englishCue.test(text) &&
+      !/\b(?:i|we|you|they|he|she|it)(?:['’](?:m|ve|d|ll|re|s))? [a-z]+/iu.test(
+        text,
+      ) &&
       !/\b(?:im|ive|dont|doesnt|didnt|youre|weve|couldnt|thats|theyre|hasnt|havent|isnt|arent|its|wouldnt)\b/iu.test(
         text,
       ))
@@ -190,6 +206,16 @@ export function englishMechanics(text: string, support: Support) {
       !text.slice(0, start).trim() || /[.?!]\s+$/u.test(text.slice(0, start));
     if (text[start - 1] === "-" || text[end] === "-") continue;
     const expanded = contraction(word, prior, next, sentenceStart);
+    // A written index can end a sentence or introduce an equation.
+    // In particular a declined "i" branch must not fall through to opener.
+    if (
+      word === "i" &&
+      (!next ||
+        /^[,;.?!\d]/u.test(next) ||
+        /^(?:is|equals|represents|stands|denotes)\b/u.test(next))
+    )
+      continue;
+    const inside = englishEmbedded(word, text.slice(0, start), next);
     // Isolated prepositional and auxiliary phrases are legitimate
     // responses to short exercises. They need no sentence casing.
     const fragment =
@@ -231,8 +257,13 @@ export function englishMechanics(text: string, support: Support) {
     ) {
       replacement = upperFirst(word);
       reason = "pronoun";
+    } else if (inside) {
+      replacement = inside;
+      reason = "continuation";
     } else if (
-      (sentenceStart && !fragment && (opener.test(word) || expanded)) ||
+      (sentenceStart &&
+        !fragment &&
+        (opener.test(word) || expanded || englishClauseOpener(word, next))) ||
       (expanded && word !== word.toLowerCase())
     )
       replacement = upperFirst(replacement);

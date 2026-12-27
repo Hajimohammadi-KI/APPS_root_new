@@ -49,16 +49,26 @@ type Add = (
   rule: RuleName,
 ) => void;
 
-const modalForms = new Set(modals.de.flatMap((v) => v.forms));
-const finiteForms = new Set([
-  ...modalForms,
-  ...verbs.de.flatMap((v) => v.forms),
-  ..."bin bist ist sind seid war waren warst wart wäre wären habe hast hat haben habt hatte hatten hätte hätten weiß wissen wusste wussten dachte dachten wird werden wurde wurden würde würden gäbe gibt geben gibst gebe nehme nimmst nimmt nehmen geht gehe gehen ging gingen kam kamen kommt kommst komme kommen fährt fahren fahre fährst lief läuft sieht sehe siehst mag müsste dürfte finde fand findet finden trifft treffen treffe gefällt gefallen bekomme bekommt bekommen schläft bleibt bleibe bleiben hält abfährt stattfindet anfängt beginnt endet funktioniert dauert fehlt steht liegt regnet schneit scheint braucht arbeitet arbeiten bezahlen bitte".split(
+// Preterite modals carry tense too. Move the original form intact.
+const modalForms = new Set([
+  ...modals.de.flatMap((v) => v.forms),
+  ..."musste mussten musstest musstet konnte konnten konntest konntet wollte wollten wolltest wolltet durfte durften durftest durftet sollte sollten solltest solltet".split(
     " ",
   ),
 ]);
+const finiteForms = new Set([
+  ...modalForms,
+  ...verbs.de.flatMap((v) => v.forms),
+  // Gab closes an es gab clause even when a comparative clause follows.
+  ..."gab gaben gabst gabt bin bist ist sind seid war waren warst wart wäre wären habe hast hat haben habt hatte hatten hätte hätten weiß wissen wusste wussten dachte dachten wird werden wurde wurden würde würden gäbe gibt geben gibst gebe nehme nimmst nimmt nehmen geht gehe gehen ging gingen kam kamen kommt kommst komme kommen fährt fahren fahre fährst lief läuft sieht sehe siehst mag müsste dürfte finde fand findet finden trifft treffen treffe gefällt gefallen bekomme bekommt bekommen schläft bleibt bleibe bleiben hält abfährt stattfindet anfängt beginnt endet funktioniert dauert fehlt steht liegt regnet schneit scheint braucht arbeitet arbeiten bezahlen bitte".split(
+    " ",
+  ),
+]);
+// A finite legen can govern the first clause before weil and an
+// embedded question, even with no punctuation in the original text.
+// Recognize reflexive requests before locating the clausal boundary.
 const simpleFinite =
-  /^(?:sag|frag|denk|glaub|hoff|mein|hör|fühl|mach|wohn|leb|bleib|kauf|such|plan|spar|brauch|spiel|schreib|lern|studier|ruf|versuch|komm|geh|fahr|bezahl|pass|schenk|zähl|freu|tanz|trink|liefer|informier|entscheid|kontaktier|erzähl|versteh|besuch|bestell|buch|beginn|schaff|klapp|stimm|fehl|dank|wünsch|miet|schick|antwort|arbeit|wart|meld|sitz|steh|lieg|geb|bekomm|bedeut|zeig|bitt|kenn|erreich|lauf|red|sprech|erklär|vergess|verdien|verbring|nutz|helf|versprech|gescheh|zieh)(?:e|st|t|en|et|est|te|ten|test)$/u;
+  /^(?:sag|frag|interessier|denk|glaub|hoff|mein|hör|fühl|mach|wohn|leb|bleib|kauf|such|plan|spar|brauch|spiel|schreib|lern|studier|ruf|versuch|komm|geh|fahr|bezahl|pass|schenk|zähl|freu|tanz|trink|liefer|informier|entscheid|kontaktier|erzähl|versteh|besuch|bestell|buch|beginn|schaff|klapp|stimm|fehl|dank|wünsch|miet|schick|antwort|arbeit|wart|meld|sitz|steh|lieg|geb|bekomm|bedeut|zeig|bitt|kenn|erreich|lauf|red|sprech|erklär|vergess|verdien|verbring|nutz|helf|versprech|gescheh|zieh|leg)(?:e|st|t|en|et|est|te|ten|test)$/u;
 const finite = (word: string) =>
   finiteForms.has(word) || simpleFinite.test(word);
 const subject =
@@ -107,6 +117,21 @@ function relativeBoundary(prefix: string, body: string) {
     return false;
   const last = body.split(" ").at(-1)!;
   return finite(last) && !/(?:en|ern|eln)$/u.test(last);
+}
+
+// Possessives such as meine and sein can look like verbs. A following
+// explicit noun phrase resolves their role inside a verbal bracket.
+function determinerSlot(words: string[], index: number) {
+  return (
+    /^(?:k?ein|mein|dein|sein|ihr|unser)(?:e|en|em|er|es)?$/u.test(
+      words[index] ?? "",
+    ) &&
+    (/^\p{Lu}/u.test(words[index + 1] ?? "") ||
+      (/^(?:neu|alt|groß|klein|gut|wichtig|interessant|lang|kurz|rot|blau|teuer|teur|günstig|eigen|nächst|letzt|schön|nett|modern|jung|liebe|passend|frei)(?:e|en|em|er|es)$/u.test(
+        words[index + 1] ?? "",
+      ) &&
+        /^\p{Lu}/u.test(words[index + 2] ?? "")))
+  );
 }
 
 // A plural finite verb can look exactly like an infinitive. Before
@@ -180,8 +205,24 @@ function auxiliaryFrame(verb: string, words: string[]) {
   )
     return false;
   const phrase = words.join(" ");
+  // Count an ordinary possession or an amount of time as one complement.
+  // A second participle or an unbounded infinitive would change the reading.
+  if (
+    /^(?:(?:genug|wenig|viel|mehr|keine) Zeit (?:zum|zum gemeinsamen) (?:Spielen|Lernen|Lesen|Essen|Kochen|Arbeiten|Üben|Schlafen)|(?:einen|keinen) (?:Garten|Balkon|Parkplatz|Keller|Hof))$/u.test(
+      phrase,
+    )
+  )
+    return true;
   if (
     /^(?:(?:noch|leider|heute|jetzt|morgen) )?(?:ein|eine|einen|kein|keine|keinen) (?:Auto|Wohnung|Fahrkarte|Ticket|Schlüssel|Zug|Platz|Termin|Zeit|Frage|Problem)$/u.test(
+      phrase,
+    )
+  )
+    return true;
+  // A bounded zu-complement, a fixed object or a time expression
+  // can be followed by haben. Do not disturb a double infinitive.
+  if (
+    /^(?:(?:heute|morgen|jetzt|noch|leider) ){0,2}(?:(?:viel|wenig|einiges|nichts|etwas|mehr) zu (?:tun|besprechen|erledigen|lernen|lesen|klären|sagen)|(?:keine|wenig) Zeit mehr|Geburtstag|[Rr]echt)$/u.test(
       phrase,
     )
   )
@@ -199,8 +240,13 @@ function auxiliaryFrame(verb: string, words: string[]) {
     words.length <= 9 &&
     words.slice(0, -1).every((w, index) => {
       // "meine" and "sein" can be possessives as well as verbs.
-      if (/^(?:k?ein|mein|dein|sein|ihr|unser)(?:e|en|em|er)?$/u.test(w))
-        return /^\p{Lu}/u.test(words[index + 1] ?? "");
+      // Allow the adjective between a determiner and the object, but
+      // never lift an intervening verb out of a second clause.
+      if (
+        determinerSlot(words, index) ||
+        (index > 0 && determinerSlot(words, index - 1) && /^\p{Ll}/u.test(w))
+      )
+        return true;
       return (
         !finite(w) &&
         /^(?:heute|morgen|gestern|leider|bereits|noch|schon|nie|nicht|mehr|hier|dort|immer|wieder|oft|sehr|gut|das|der|die|dem|den|in|am|im|mit|zu|von|gar|mich|dich|ihn|mir|dir|ihm|ihnen|uns|euch|sie|es|alles|nichts|\p{Lu}\p{Ll}+)$/u.test(
@@ -224,18 +270,48 @@ function verbFinal(body: string) {
   const frame = rest.split(" ");
   const last = frame.at(-1)!;
   let final = verb;
-  if (modalForms.has(verb)) {
+  // A reflexive interest frame has a closed prepositional object. Do not
+  // move a bare finite verb ahead of a possible second predicate.
+  if (/^interessier(?:e|st|t|en)$/u.test(verb)) {
     if (
-      !/^[a-zäöüß]{2,}(?:en|ern|eln)$/u.test(last) ||
-      frame.slice(0, -1).some(finite)
+      !/^(?:mich|dich|sich|uns|euch) für (?:(?:den|einen|das|die|ein|eine|[Ii]hr(?:e|en)?|dein(?:e|en)?|diesen|dieses|diese) )?(?:(?:neue|neuen|deutsche|deutschen|angebotenen|ausgeschriebene|ausgeschriebenen|geplante|geplanten) )?\p{Lu}[\p{L}-]+$/u.test(
+        rest,
+      )
+    )
+      return;
+  } else if (
+    /^(?:werde|wirst|wird|werden|werdet|würde|würdest|würden|würdet)$/u.test(
+      verb,
+    )
+  ) {
+    // A temporal adverb and a final infinitive distinguish this future
+    // construction from passive worden or a predicative werden.
+    if (
+      !/^(?:(?:nicht|doch|auch|wirklich|noch|dann|morgen|heute|bald|wieder|später|rechtzeitig|pünktlich|hier|hierher|dort|zurück|nach Hause|am Montag|nächste Woche) ){1,5}(?:kommen|ankommen|gehen|abfahren|bleiben|arbeiten|beginnen|anfangen|aufhören|teilnehmen|fahren|anrufen|helfen|zurückkommen)$/u.test(
+        rest,
+      )
+    )
+      return;
+  } else if (modalForms.has(verb)) {
+    if (
+      !/^(?:[a-zäöüß]{2,}(?:en|ern|eln)|tun|sein)$/u.test(last) ||
+      // A determiner-form homograph does not form an extra predicate.
+      frame.slice(0, -1).some((w, i) => finite(w) && !determinerSlot(frame, i))
     )
       return;
   } else if (/^(?:findet|finden)$/u.test(verb) && last === "statt") {
     frame.pop();
     final = "statt" + verb;
   } else if (
+    // Predicative adjectives can carry zu or sehr before a final copula.
+    !(
+      /^(?:ist|sind|war|waren|bin|bist|seid|wäre|wären)$/u.test(verb) &&
+      /^(?:(?:nicht|noch|schon|sehr|zu|wirklich|viel|immer|etwas) ){0,3}(?:kompliziert|einfach|schwierig|unverständlich|teuer|langsam|schnell|nützlich|hilfreich|praktisch|lang|kurz|weit|nah)$/u.test(
+        rest,
+      )
+    ) &&
     !auxiliaryFrame(verb, frame) &&
-    !/^(?:(?:heute|morgen|jetzt|dort|hier|gestern|oft|wirklich|noch|nicht|sehr|immer|bereits|wieder|bald|pünktlich|später|auch|lange|allein|müde|krank|fertig|bereit|wichtig|gut|schlecht|richtig|falsch|viel|wenig|genug|früher|zusammen|schnell|spät|frei|glücklich|zu Hause|nach Hause|in \p{Lu}\p{Ll}+|nach \p{Lu}\p{Ll}+|am \p{Lu}\p{Ll}+|(?:eine?|keine?|viel|wenig|genug) (?:Zeit|Arbeit|Geld|Angst|Panne|Termin|Frage|Problem)|Zeit|Geld|Arbeit)(?: |$)){1,6}$/u.test(
+    !/^(?:(?:heute|morgen|jetzt|dort|hier|gestern|oft|wirklich|noch|nicht|sehr|immer|bereits|wieder|bald|pünktlich|später|auch|lange|allein|müde|krank|fertig|bereit|teuer|zufrieden|wichtig|gut|schlecht|richtig|falsch|viel|wenig|genug|früher|zusammen|schnell|spät|frei|glücklich|zu Hause|nach Hause|in \p{Lu}\p{Ll}+|nach \p{Lu}\p{Ll}+|am \p{Lu}\p{Ll}+|(?:eine?|keine?|mehr|viel|wenig|genug) (?:Zeit|Arbeit|Geld|Angst|Panne|Termin|Frage|Problem)|Zeit|Geld|Arbeit)(?: |$)){1,6}$/u.test(
       rest,
     )
   )
@@ -246,7 +322,62 @@ function verbFinal(body: string) {
   };
 }
 
+// An opening clause can have two independent errors before the main
+// clause even begins. Locate a bounded complement first. In particular,
+// "besuche ich meine Eltern" already starts with a verb; meine is a
+// possessive here, not the next predicate. Keep the three original spans.
+function initialComplement(clause: string, start: number, add: Add) {
+  // Keep the conditional mood when moving hätte or wäre, including
+  // a separate würde construction in the main clause.
+  // An existing comma still permits the modal and V2 checks below.
+  const prefix =
+    /^(?:Wenn|Falls|Obwohl|Weil|Sobald|Solange|Als) ((?:ich|du|er|sie|es|wir|ihr|Sie|man) (?:habe|hast|hat|haben|habt|hatte|hatten|hätte|hättest|hätten|hättet|wäre|wärest|wären|wärt|bin|bist|ist|sind|seid|war|warst|waren|wart) (?:(?:heute|morgen|jetzt|noch|sehr|nicht|wieder) ){0,2}(?:(?:keine|viel|wenig|genug|mehr) )?(?:Zeit|Arbeit|Geld|müde|krank|fertig|bereit|frei|glücklich|zu Hause)),? (\p{Ll}+) (\p{L}+)(?= |$)/du.exec(
+      clause,
+    );
+  if (!prefix) return false;
+  const body = prefix[1]!,
+    first = prefix[2]!,
+    second = prefix[3]!,
+    move = verbFinal(body),
+    reverse = pronoun.test(first) && finite(second);
+  if (!move || (!reverse && !(finite(first) && pronoun.test(second))))
+    return false;
+  // Do not identify a possessive as the verb of the second clause.
+  if (
+    reverse &&
+    determinerSlot(clause.slice(prefix.indices![3]![0]).split(" "), 0)
+  )
+    return false;
+  const [offset, boundary] = prefix.indices![1]!;
+  add(
+    start + offset + move.start,
+    start + boundary,
+    move.replacement,
+    "dependentFinite",
+  );
+  if (clause[boundary] !== ",")
+    add(start + boundary, start + boundary + 1, ", ", "clauseComma");
+  if (reverse)
+    add(
+      start + prefix.indices![2]![0],
+      start + prefix.indices![3]![1],
+      second + " " + first,
+      "frontedV2",
+    );
+  return true;
+}
+
 function fronted(clause: string, start: number, add: Add) {
+  // A comma inserted during the previous attempt must not hide a
+  // remaining subjunctive. Indicatives with commas have their own reader.
+  if (
+    /^(?:Wenn|Falls|Obwohl|Weil|Sobald|Solange|Als) (?:ich|du|er|sie|es|wir|ihr|Sie|man) (?:hätte|hättest|hätten|hättet|wäre|wärest|wären|wärt) [^,]+, /u.test(
+      clause,
+    )
+  ) {
+    initialComplement(clause, start, add);
+    return;
+  }
   if (
     !/^(?:Wenn|Falls|Obwohl|Weil|Sobald|Bevor|Nachdem|Solange|Als) /u.test(
       clause,
@@ -254,6 +385,7 @@ function fronted(clause: string, start: number, add: Add) {
     clause.includes(",")
   )
     return;
+  if (initialComplement(clause, start, add)) return;
   const words = [...clause.matchAll(/\p{L}+/gu)];
   if (!subject.test(clause.slice(words[1]?.index ?? 0))) return;
   for (let i = 2; i + 2 < words.length; i++) {
@@ -261,6 +393,15 @@ function fronted(clause: string, start: number, add: Add) {
       one = words[i + 1]!,
       two = words[i + 2]!;
     if (!finite(end[0])) continue;
+    // Never invert a pronoun followed by a possessive noun phrase.
+    if (
+      determinerSlot(
+        words.map((w) => w[0]),
+        i + 2,
+      ) &&
+      pronoun.test(one[0])
+    )
+      continue;
     const reverse = pronoun.test(one[0]) && finite(two[0]);
     if (!reverse && !(finite(one[0]) && pronoun.test(two[0]))) continue;
     if (
@@ -359,15 +500,28 @@ function checkSentence(clause: string, start: number, add: Add) {
     const prefix = withComma ? left.slice(0, -1) : left;
     const word = join[2]!;
     const bodyStart = join.index! + join[0].length + 1;
-    const body = clause
-      .slice(bodyStart)
-      .split(
-        /,| (?:aber|sondern|weil|wenn|obwohl|bevor|sobald|nachdem) /u,
-        1,
-      )[0]!;
+    const body = clause.slice(bodyStart).split(
+      // Two coordinated dass clauses have different final verbs.
+      /,| und (?=dass )| (?:aber|sondern|weil|wenn|obwohl|bevor|sobald|nachdem) /u,
+      1,
+    )[0]!;
     const before = prefix.split(" "),
       after = body.split(" ");
-    if (!body || noBoundary.test(prefix) || !before.some(finite)) continue;
+    // The coordinator already joins the parallel clauses, so the
+    // second dass has no new comma but can still have a misplaced verb.
+    // A second indirect question also shares its governor. Both verbs
+    // are sentence-final, and und connects them without a new comma.
+    const sharedQuestion =
+      word === "ob" &&
+      !withComma &&
+      /\b(?:weiß|wissen|wusste|wissen möchte|fragte|frage|fragt|erklärte|verstehe|verstand)(?: mir| mich| uns| nicht| noch| genau| bitte){0,3},? (?:ob|wie|wann|wo|warum|wer) [^,;:]{2,100} (?:und|oder)$/u.test(
+        prefix,
+      );
+    const parallel =
+      sharedQuestion ||
+      (word === "dass" && /\bdass [^,;]+ und$/u.test(prefix) && !withComma);
+    if (!body || (noBoundary.test(prefix) && !parallel) || !before.some(finite))
+      continue;
     const wordAt = start + join.index! + join[1]!.length;
     const comma = (rule: RuleName) => {
       if (withComma) return;
@@ -445,6 +599,7 @@ function checkSentence(clause: string, start: number, add: Add) {
       continue;
     if (
       /^(?:ob|wo|wann|wie|was|warum|wohin)$/u.test(word) &&
+      !sharedQuestion &&
       !indirect.test(prefix)
     )
       continue;
@@ -468,7 +623,7 @@ function checkSentence(clause: string, start: number, add: Add) {
       // rule can no longer rely on a preceding article at this position.
       if (body.startsWith("mann "))
         add(start + bodyStart, start + bodyStart + 4, "man", "genericSubject");
-    } else comma("clauseComma");
+    } else if (!parallel) comma("clauseComma");
     if (
       /^(?:dass|das|ob|weil|wenn|obwohl|bevor|nachdem|falls|sobald)$/u.test(
         word,

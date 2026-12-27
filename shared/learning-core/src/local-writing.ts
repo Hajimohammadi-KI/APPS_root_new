@@ -112,6 +112,19 @@ function inPersonalName(before: string): boolean {
   }
   return false;
 }
+// An uncommon trading name or surname need not be a spelling mistake.
+// Anchor the decision to this occurrence, never to the whole response.
+function germanNameSlot(token: string, before: string, after: string) {
+  return (
+    /^(?:Hoff?|Kauff?)manns?$/u.test(token) ||
+    /(?:^|[\s,(])(?:Firma|Unternehmen|Verlag|Marke|mit dem Namen)\s+$/u.test(
+      before,
+    ) ||
+    /^\s+(?:GmbH|AG|KG|UG|OHG|GbR|Ltd|LLC|Inc|(?:&|und)\s+(?:Partner|Co))(?=$|[\s.,!?()])/u.test(
+      after,
+    )
+  );
+}
 const governed = new Map(
   Object.entries({
     interested: ["on for", "in"],
@@ -1066,7 +1079,11 @@ export function predictLocalEdits(
     // uncertainty-labelled comparison, and stop at ordinary sentence words.
     if (
       /^\p{Lu}/u.test(original) &&
-      (inPersonalName(response.slice(Math.max(0, start - 128), start)) ||
+      // Check the adjacent words before ranking possible repairs. A
+      // genuine typo with identical letters elsewhere remains eligible.
+      ((lang === "de" &&
+        germanNameSlot(original, before, response.slice(end, end + 48))) ||
+        inPersonalName(response.slice(Math.max(0, start - 128), start)) ||
         /^(?:doktor|doktorin|doctor|professorin|prof)$/u.test(left) ||
         (left === "." &&
           /^(?:mr|mrs|ms|dr|prof|fr)$/u.test(lower[i - 2] ?? "")) ||

@@ -99,8 +99,18 @@ describe("German primary learning-path entry points", () => {
       "../../components/learning-home.tsx",
       "LearningHome",
       {
+        // The isolated renderer strips imports. Supply the guidance hook separately
+        // so the coach keeps its own initial state and Persian still drives the link.
+        usePracticeLanguage: (language: string) => {
+          expect(language).toBe("de");
+          return "fa";
+        },
         useEffect: () => {},
-        useState: () => ["fa", () => {}],
+        useState: (initial: unknown) => [initial, () => {}],
+        // Home renders the icons for its collapsed panels even with no daily data.
+        FolderOpen: "FolderOpen",
+        Layers: "Layers",
+        Route: "Route",
         ArrowRight: "ArrowRight",
         BookOpen: "BookOpen",
         CalendarDays: "CalendarDays",

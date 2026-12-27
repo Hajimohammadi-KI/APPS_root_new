@@ -1,6 +1,8 @@
 import { modalBases } from "./writing-patterns";
 import { graphAdvice } from "./grammar-graph-feedback";
-import { compatibleGrammarEdit } from "./grammar-graph";
+import { compatibleGrammarEdit, grammarGraph } from "./grammar-graph";
+// Every combined suggestion must retain people, facts and scope across clauses.
+import { preservesWritingFacts } from "./writing-claims";
 import type { GraphContext } from "./grammar-examples";
 import {
   conversationAdvice,
@@ -26,6 +28,13 @@ import { revisionIssues } from "./revision-patterns";
 import type { CorrectionPoint } from "./correction-feedback";
 import { everydayExamples, everydayPersian } from "./everyday-patterns";
 import { englishMechanics } from "./english-mechanics";
+// Both language passes quote words at the original Unicode positions.
+import {
+  germanMechanics,
+  mechanicsWords,
+  originalPhrase,
+  isolatedSie,
+} from "./mechanics-casing";
 // Register questions give a choice without scoring a spoken variant.
 import { englishRegisterQuestion } from "./advanced-english";
 import { conditionalTimeHint } from "./complex-clauses";
@@ -294,7 +303,9 @@ function draftHints(
   if (isTeachingPair(response))
     return language === "de" ? contrastSpelling(response, support) : null;
   const preparation =
-    language === "en" ? englishMechanics(response, support) : undefined;
+    language === "en"
+      ? englishMechanics(response, support)
+      : germanMechanics(response, support);
   if (preparation) {
     const review = reviewDraft(
       preparation.text,
@@ -314,10 +325,24 @@ function draftHints(
         domain,
       );
     const correction = review?.correction ?? preparation.text;
+    // Do not infer formal address from the isolated first word of
+    // a line. Keep the answer and explain the two possible contexts.
+    const guidance =
+      language === "de"
+        ? isolatedSie(response, correction, support)
+        : undefined;
+    if (guidance)
+      return {
+        correction: null,
+        points: [],
+        example: undefined,
+        model: false,
+        draftHint: guidance,
+      };
     const points = [...preparation.points];
     // Restoring an apostrophe preserves the word index. Merge only if
     // the same occurrence was changed again (e.g. "I dont ... he dont").
-    const words = correction.match(/[A-Za-z]+(?:['’][A-Za-z]+)*/gu) ?? [];
+    const words = mechanicsWords(correction).map((m) => m[0]);
     for (const point of review?.points ?? []) {
       const index =
         words.length === preparation.wordCount
@@ -334,7 +359,26 @@ function draftHints(
           original: first.original,
           explanation: first.explanation + " " + point.explanation,
         };
-      } else points.push(point);
+      } else {
+        // Never display an intermediate capitalization as the learner's
+        // text when a later verb movement quotes the whole clause.
+        const original = originalPhrase(
+          response,
+          preparation.text,
+          point.original,
+        );
+        if (!original)
+          return reviewDraft(
+            response,
+            language,
+            support,
+            intendedMeaningFa,
+            domain,
+          );
+        points.push(
+          original === point.original ? point : { ...point, original },
+        );
+      }
     }
     if (points.length <= 8 && correction !== response)
       return {
@@ -347,7 +391,107 @@ function draftHints(
   }
   return reviewDraft(response, language, support, intendedMeaningFa, domain);
 }
+// Analyze each complete sentence against its own unchanged source. A graph
+// covering one clause cannot certify another clause or supply a recall model
+// for the paragraph. Only combine fully anchored and independently stable edits.
 function reviewDraft(
+  response: string,
+  language: "en" | "de",
+  support: "fa" | "en" | "de",
+  intendedMeaningFa: string,
+  domain?: GraphContext,
+) {
+  const inspect = (s: string) =>
+    reviewUnit(s, language, support, intendedMeaningFa, domain);
+  const original = inspect(response);
+  // A stated intention, an open question, or a full single-sentence repair
+  // takes precedence over interpreting a fragment outside its context.
+  if (
+    intendedMeaningFa ||
+    (original && !original.correction) ||
+    response.length > 3600 ||
+    !/[.!?]\s+\p{Lu}/u.test(response)
+  )
+    return original;
+  const units = [...response.matchAll(/[^.!?;\n\r]+[.!?]/gu)];
+  if (units.length < 2 || units.length > 6) return original;
+  const points: CorrectionPoint[] = [];
+  let cursor = 0,
+    correction = "";
+  let lead:
+    { example: string | undefined; followup?: string | undefined } | undefined;
+  let model = false;
+  for (const match of units) {
+    const text = match[0].trim();
+    const start = match.index! + match[0].indexOf(text);
+    const gap = response.slice(cursor, start);
+    // Preserve CRLF, repeated spaces and the exact occurrence. Never split
+    // decimal numbers, e-mail addresses, abbreviations or list fragments.
+    if (
+      (cursor && !gap) ||
+      gap.trim() ||
+      !/^\p{Lu}/u.test(text) ||
+      text.length > 600 ||
+      /(?:\b(?:Dr|Mr|Mrs|Ms|Vol|Prof|Nr|Art|Fig|Abs|St|No)|\b\p{Lu})\.$/u.test(
+        text,
+      )
+    )
+      return original;
+    const part = inspect(text);
+    // Keep an independently parsed clause byte for byte. Absence of
+    // feedback alone cannot validate a fragment, a name or an unknown
+    // verb. The unchanged clause contributes no points or recall example.
+    if (!part) {
+      const clauses = grammarGraph(text, language);
+      if (clauses.length !== 1 || clauses[0]?.status !== "compatible")
+        return original;
+      correction += gap + text;
+      cursor = start + text.length;
+      continue;
+    }
+    if (
+      !part.correction ||
+      !part.points.length ||
+      part.correction === text ||
+      part.points.some(
+        (p) =>
+          ("kind" in p && p.kind) ||
+          !text.includes(p.original) ||
+          !part.correction!.includes(p.corrected),
+      ) ||
+      !compatibleGrammarEdit(text, part.correction, language) ||
+      (!("graphRelations" in part) &&
+        !compatibleQuestionEdit(text, part.correction)) ||
+      !preservesWritingFacts(text, part.correction, language) ||
+      inspect(part.correction)
+    )
+      return original;
+    if (!lead) lead = part;
+    model ||= part.model;
+    points.push(...part.points);
+    if (points.length > 12) return original;
+    correction += gap + part.correction;
+    cursor = start + text.length;
+  }
+  if (!lead || response.slice(cursor).trim()) return original;
+  correction += response.slice(cursor);
+  // A whole-paragraph check prevents incompatible claims spanning two
+  // sentences. The caller still enforces the question and graph checks.
+  if (
+    !preservesWritingFacts(response, correction, language) ||
+    inspect(correction)
+  )
+    return original;
+  return {
+    correction,
+    points,
+    model,
+    example: lead.example,
+    followup: lead.followup,
+  };
+}
+
+function reviewUnit(
   response: string,
   language: "en" | "de",
   support: "fa" | "en" | "de",
@@ -581,14 +725,167 @@ function combineVerbMoves(issues: WritingIssue[]) {
   return result;
 }
 
+// An insertion can be anchored to a space internally, but a blank in the
+// correction table is not meaningful. Quote the nearest unchanged word at
+// that exact position. Never repeat a verb whose number was also repaired.
+function commaEvidence(
+  source: string,
+  at: number,
+  revised: string,
+  mark: number,
+) {
+  if (revised[mark] !== ",") return;
+  const left = source.slice(0, at).match(/[\p{L}\p{M}]+$/u)?.[0];
+  const right = source.slice(at).match(/^[ \t]+[\p{L}\p{M}]+/u)?.[0];
+  if (!left || !right) return;
+  const before = revised.slice(0, mark).match(/[\p{L}\p{M}]+$/u)?.[0];
+  const after = revised.slice(mark + 1).match(/^[ \t]+[\p{L}\p{M}]+/u)?.[0];
+  if (before === left) return { original: left, corrected: left + "," };
+  if (after === right)
+    return { original: right.trimStart(), corrected: "," + right };
+  // If both heads changed, show the pair in context. This still quotes
+  // verbatim spans of the original and the final text, not an intermediate.
+  if (before && after)
+    return { original: left + right, corrected: before + "," + after };
+}
+
+// A confirmed comma may expose agreement or the final verb within a
+// dependent clause. Never feed an arbitrary rewrite back into the rules.
+// Only comma insertions can form this one temporary parse of the draft.
 function ruleHints(
   response: string,
   language: "en" | "de",
   support: "fa" | "en" | "de",
 ) {
+  const revisions = revisionIssues(response, language, support);
+  const issues = writingIssues(response, language);
+  // One checker quotes the entire German clause, the other only the
+  // verb and complement. Prefer the smaller offset when BOTH render the
+  // very same clause; this leaves the conjunction free to receive a comma.
+  // Any disagreement or unrelated overlap still goes to conflict review.
+  const independent =
+    language === "de"
+      ? issues.filter(
+          (issue) =>
+            issue.ruleId !== "DE_SUBORDINATE_FINAL" ||
+            !revisions.some(
+              (move) =>
+                move.ruleId === "dependentFinite" &&
+                move.start > issue.start &&
+                move.end === issue.end &&
+                response.slice(move.start, move.end) === move.original &&
+                response.slice(issue.start, issue.end) === issue.original &&
+                response.slice(issue.start, move.start) + move.replacement ===
+                  issue.replacement,
+            ),
+        )
+      : issues;
+  const direct = reviewRules(
+    response,
+    language,
+    support,
+    revisions,
+    independent,
+  );
+  if (
+    direct ||
+    language !== "de" ||
+    response.length > 2400 ||
+    revisions.length + issues.length > 18
+  )
+    return direct;
+  const commas = new Map<number, WritingIssue>(),
+    other: WritingIssue[] = [];
+  for (const point of [...independent, ...revisions]) {
+    const { original, replacement, start, end } = point,
+      where = replacement.indexOf(",");
+    if (
+      where < 0 ||
+      replacement.slice(0, where) + replacement.slice(where + 1) !== original
+    ) {
+      other.push(point);
+      continue;
+    }
+    const at = start + where;
+    if (
+      start < 0 ||
+      response.slice(start, end) !== original ||
+      !/\p{L}$/u.test(response.slice(0, at)) ||
+      !/^ +\p{L}/u.test(response.slice(at))
+    )
+      return null;
+    // A preceding verb and a following subject can quote the same insertion.
+    if (!commas.has(at)) commas.set(at, point);
+  }
+  if (!commas.size || commas.size > 5) return null;
+  let punctuated = response;
+  const positions = [...commas.keys()].sort((a, b) => a - b);
+  for (const at of positions.slice().reverse())
+    punctuated = punctuated.slice(0, at) + "," + punctuated.slice(at);
+  const applied: WritingIssue[] = [];
+  const next = reviewRules(
+    punctuated,
+    language,
+    support,
+    revisionIssues(punctuated, language, support),
+    writingIssues(punctuated, language),
+    applied,
+  );
+  if (!next || next.points.length + commas.size > 8) return null;
+  // Preserve original non-punctuation diagnoses at their source offsets.
+  // Do not drop a conflicting reading just because a boundary changed.
+  const shifted = (pos: number) =>
+    pos + positions.filter((p) => p <= pos).length;
+  if (
+    other.some(
+      (i) =>
+        !applied.some(
+          (j) =>
+            j.start === shifted(i.start) &&
+            i.original === j.original &&
+            i.replacement === j.replacement,
+        ),
+    )
+  )
+    return null;
+  if (
+    !preservesWritingFacts(response, next.correction, language) ||
+    !compatibleGrammarEdit(response, next.correction, language)
+  )
+    return null;
+  // Anchor each comma to a surviving word. For example, when ist becomes
+  // sind, the correction table must not teach a second variant ending in ist.
+  const extra: CorrectionPoint[] = [];
+  for (const [index, at] of positions.entries()) {
+    const point = commas.get(at)!;
+    const pos = at + index;
+    if (applied.some((j) => j.start < pos && j.end > pos)) return null;
+    const mark = applied
+      .filter((j) => j.end <= pos)
+      .reduce((n, j) => n + j.replacement.length - j.original.length, pos);
+    const evidence = commaEvidence(response, at, next.correction, mark);
+    if (!evidence) return null;
+    extra.push({
+      category: { fa: "نشانه‌گذاری", de: "Kommasetzung", en: "Punctuation" }[
+        support
+      ],
+      ...evidence,
+      explanation: otherLanguageNote(point, support) ?? point.message,
+    });
+  }
+  return { ...next, points: [...next.points, ...extra] };
+}
+
+function reviewRules(
+  response: string,
+  language: "en" | "de",
+  support: "fa" | "en" | "de",
+  revisions: WritingIssue[],
+  grammar: WritingIssue[],
+  applied?: WritingIssue[],
+) {
   // Prefer the clause reading of "das mann" over noun capitalization
   // only at the same token. Keep the existing graded checks unchanged.
-  const revisions = revisionIssues(response, language, support);
   // A complete location fixes the dative article and adjective together.
   // Ignore only a competing adjective edit inside the same verified span.
   const locations = revisions.filter((issue) => issue.ruleId === "dePlace");
@@ -623,7 +920,8 @@ function ruleHints(
       .map((issue) => issue.start),
   );
   const issues = combineVerbMoves(
-    [...writingIssues(response, language), ...revisions]
+    // The calling pass has already collected both sources against this exact view.
+    [...grammar, ...revisions]
       // Preserve competing analyses wherever the phrase cannot confirm them.
       .filter((issue) => !coveredWord(issue))
       .filter(
@@ -646,6 +944,8 @@ function ruleHints(
   let cursor = 0;
   let correction = "";
   const points: CorrectionPoint[] = [];
+  // Retain original positions until all adjacent changes are present.
+  const spaces: { row: number; at: number; mark: number }[] = [];
   let previous: (typeof issues)[number] | undefined;
   for (const issue of issues) {
     const { start, end, replacement, original, ruleId, message } = issue;
@@ -672,6 +972,14 @@ function ruleHints(
       (ruleId === "EN_UNCOUNTABLE" && /^(?:many|few)$/iu.test(original))
     )
       return null;
+    // Retain original offsets only while the punctuation pass is assembling its rows.
+    applied?.push(issue);
+    if (!original.trim() && replacement === "," + original)
+      spaces.push({
+        row: points.length,
+        at: start,
+        mark: correction.length + start - cursor,
+      });
     correction += response.slice(cursor, start) + replacement;
     cursor = end;
     // Narrative present and conversational V2 after "weil"/"obwohl" can
@@ -705,6 +1013,19 @@ function ruleHints(
     });
   }
   correction += response.slice(cursor);
+  // This is a display transformation only. Downstream overlap checks
+  // still use the real edits and the unmodified source offsets.
+  for (const { row, at, mark } of spaces) {
+    const evidence = commaEvidence(response, at, correction, mark);
+    if (!evidence) return null;
+    points[row] = {
+      ...points[row]!,
+      ...evidence,
+      category: { fa: "نشانه‌گذاری", de: "Kommasetzung", en: "Punctuation" }[
+        support
+      ],
+    };
+  }
   // If one edit exposes another conflict, abstain instead of showing an
   // inconsistent replacement. This second check never certifies a sentence.
   if (

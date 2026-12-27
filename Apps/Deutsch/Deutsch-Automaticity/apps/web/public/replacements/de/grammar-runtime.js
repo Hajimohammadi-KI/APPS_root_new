@@ -541,6 +541,31 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       return false;
     return (
       thesisSubject(answer) ||
+      // Repeated man (or the learner spelling mann) may supply no
+      // language signal. Require two linked German clauses and inversion
+      // after the comma. This enables only the ungraded local preview.
+      /^(?:[Ww]enn|[Ff]alls) mann? (?:\p{Ll}+ ){0,6}\p{Ll}{2,}(?:t|ß|ss|nn|rf), (?:dann )?(?:hat|ist|kann|muss|darf|soll|sollte|wird|braucht|bekommt|findet|lernt|versteht|macht) mann? \p{L}/u.test(
+        answer.trim(),
+      ) ||
+      // Repeated articles can leave a noun-led sentence unidentified.
+      // Permit only a local preview, never progress or credit.
+      (/^(?:Der|Die|Das|Ein|Eine) (?:\p{Ll}+ ){0,3}\p{Lu}\p{Ll}+[ ,]/u.test(
+        answer.trim(),
+      ) &&
+        / (?:spricht|sprechen|arbeitet|arbeiten|sitzt|sitzen|wohnt|wohnen|schreibt|schreiben|kommt|kommen|liest|lesen|lernt|lernen|bleibt|bleiben|fährt|fahren|liegt|liegen|spielt|spielen|braucht|brauchen|beginnt|beginnen)\b/u.test(
+          answer,
+        )) ||
+      // A third-person clause may only contain shared words like "er".
+      // Recognize a German infinitive group both before and after the
+      // learner moves zu inside a separable verb.
+      /^(?:Er|Sie|Man) (?:versucht|plant|hofft|vergisst|beginnt|lernt|beabsichtigt|beschließt|schafft),? (?:[\p{L}-]+ ){0,9}(?:zu |(?:ab|an|auf|aus|ein|mit|los|zu|zurück|vor|weg)zu)[a-zäöüß]{2,}(?:en|ern|eln)[.!]?$/u.test(
+        answer.trim(),
+      ) ||
+      // Short timetable questions may lack pronouns. Require the
+      // question word, inverted verb and an explicit noun phrase.
+      /^(?:Wann|Wo|Wohin|Woher|Warum) (?:fährt|kommt|beginnt|endet|hält|öffnet|schließt|startet|wohnt|arbeitet|steht|liegt|fliegt|landet) (?:der|die|das|mein|meine|dein|deine) (?:\p{Ll}+ )?\p{Lu}\p{Ll}+(?: (?:heute|morgen|ab|an|am \p{Lu}\p{Ll}+))?\?$/u.test(
+        answer.trim(),
+      ) ||
       /\b(?:er|es|man) (?:lebt|wohnt|wartet|schläft|trinkt|isst|lernt|fährt|liest|arbeitet|schreibt|kommt|geht|hilft|spricht|kauft|spielt|macht|kocht|schickt|bestellt|bezahlt|besucht) \p{L}+/iu.test(
         answer,
       ) ||

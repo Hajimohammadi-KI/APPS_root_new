@@ -21,8 +21,13 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.learning-home .lh-coach-link span {
+.learning-home a.lh-coach-link {
   min-width: 0;
+  color: var(--muted-ink);
+  font-weight: 500;
+}
+.learning-home a.lh-coach-link:hover {
+  color: var(--accent-ink);
 }
 .learning-home a.lh-sync-attention {
   display: none;
@@ -60,7 +65,18 @@
     scroll-margin-top: 0;
   }
 }
-html body .learning-home .qp .qp-strip {
+html body .learning-home[data-first-visit] .qp {
+  margin-bottom: 0;
+}
+html body .learning-home[data-first-visit] .qp .qp-strip {
+  margin-top: 8px;
+  padding-inline: 8px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--edge);
+  border-radius: 0;
+}
+html body .learning-home:not([data-first-visit]) .qp .qp-strip {
   margin-top: 12px;
   background: white;
 }
@@ -73,7 +89,7 @@ html body .learning-home .qp .qp-strip button.qp-main:hover {
   background: #dcefe9;
 }
 :is(.german-app-main, .app-content):has(> .learning-home) {
-  padding: clamp(20px, 2.4vw, 36px) clamp(18px, 3.25vw, 52px) 40px !important;
+  padding: 20px clamp(18px, 3vw, 40px) 22px !important;
 }
 .learning-home {
   --ink: var(--learner-ink, #19333b);
@@ -83,7 +99,7 @@ html body .learning-home .qp .qp-strip button.qp-main:hover {
   --lift: 0 2px 4px #163c4205, 0 6px 20px #163c4204;
   color: var(--ink);
   line-height: 1.55;
-  max-width: 1240px;
+  max-width: 1056px;
   margin-inline: auto;
   overflow-wrap: anywhere;
   container: dashboard / inline-size;
@@ -275,7 +291,7 @@ html body .learning-home .qp .qp-strip button.qp-main:hover {
   pointer-events: none;
 }
 .lh-hero-copy {
-  width: 57%;
+  width: 51%;
   padding: clamp(24px, 3.2cqi, 44px) 0 clamp(24px, 3.2cqi, 44px)
     clamp(24px, 3.6cqi, 48px);
 }
@@ -300,6 +316,7 @@ html body .learning-home .qp .qp-strip button.qp-main:hover {
   font-size: max(17px, 1rem);
   line-height: 1.75;
   max-width: 42ch;
+  text-wrap: pretty;
 }
 .lh-hero-copy > p[data-learning-path-focus] {
   margin-bottom: 6px;
@@ -330,14 +347,13 @@ html body .learning-home .qp .qp-strip button.qp-main:hover {
   color: #0e5753;
 }
 .lh-today,
-.lh-bottom-grid {
+.lh-explore {
   margin-top: 1.35rem;
 }
 .lh-section-heading h2 {
   font-size: 1.16rem;
 }
 .lh-section-heading p,
-.lh-week-empty-note,
 .lh-metric-description,
 .lh-course-list strong + span,
 .lh-local,
@@ -371,14 +387,13 @@ html body .learning-home .qp .qp-strip button.qp-main:hover {
 .learning-home .lh-footer a:hover {
   text-decoration: underline;
 }
-.lh-metrics,
-.lh-bottom-grid {
+.lh-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(12px, 1.8cqi, 22px);
 }
 .lh-metric,
-.lh-bottom-grid > section,
+.lh-explore,
 .lh-evidence,
 .lh-method {
   background: #fff;
@@ -494,63 +509,120 @@ html body .learning-home .qp .qp-strip button.qp-main:hover {
 .learning-home .lh-data-notice {
   margin-bottom: 12px;
 }
-.lh-bottom-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* One mark per local day. Answer volume and correctness have separate roles. */
+.lh-week-preview > summary {
+  min-height: 46px;
+  padding: 12px 8px;
+  color: var(--accent-ink);
+  font-weight: 600;
 }
-.lh-bottom-grid .lh-section-heading {
-  margin-bottom: 1rem;
+.lh-week {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 20px;
+  align-items: center;
+  padding: 18px 4px;
+  border-bottom: 1px solid var(--edge);
+}
+.learning-home .lh-week h2 {
+  margin-block: 4px;
+  font-size: clamp(18px, 2.8cqi, 23px);
+  color: var(--accent-ink);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.learning-home .lh-week h2 svg {
+  width: 24px;
+  height: 24px;
+  color: #88540d;
+  fill: #ffedc5;
+}
+.learning-home .lh-week-key {
+  font-size: max(14px, 0.8rem);
+  color: var(--muted-ink);
+  margin-top: 6px;
+  text-align: center;
+}
+.lh-week-next,
+.lh-week-caption {
+  font-size: max(14px, 0.88rem);
+  line-height: 1.5;
+  color: var(--muted-ink);
+}
+.lh-week-caption {
+  font-weight: 600;
+}
+.lh-week:lang(fa) {
+  font-family: Tahoma, "Segoe UI", sans-serif;
+}
+.learning-home .lh-week:lang(fa) h2 {
+  line-height: 1.6;
 }
 .lh-days {
   list-style: none;
   padding: 0;
+  /* Reset prose-list margins in both shells. Their defaults otherwise move
+     the daily progress bar when the same calendar is displayed in German. */
+  margin: 0;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  color: var(--muted-ink);
 }
 .lh-days li {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
+  display: grid;
+  margin: 0;
+  justify-items: center;
+  gap: 4px;
+  position: relative;
   font-size: max(14px, 0.8rem);
   font-variant-numeric: tabular-nums;
 }
-.lh-day-count {
-  font-weight: 650;
-}
-.lh-bar {
-  display: flex;
-  align-items: flex-end;
-  background: #edf3f3;
-  width: min(24px, 60%);
-  height: 76px;
-  border-radius: 8px;
-  overflow: hidden;
-}
-.lh-bar span {
+.lh-days li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-start: calc(1.55em + 19px);
   width: 100%;
-  background: #128479;
-  border-radius: 6px;
+  height: 2px;
+  background: #b6ccc3;
 }
-.lh-days time {
+.lh-day-mark {
+  position: relative;
+  z-index: 1;
   display: grid;
-  justify-items: center;
-  line-height: 1.45;
-  color: #354b55;
+  place-items: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #79948e;
+  background: var(--learner-canvas, #f8f7f1);
 }
-.lh-date {
-  color: var(--muted-ink);
-  font-size: max(12px, 0.7rem);
+.lh-days [data-practised] .lh-day-mark {
+  border-color: var(--accent-ink);
+  background: var(--accent-ink);
+  color: white;
 }
-.learning-home .lh-week-empty-note {
-  margin-top: 1rem;
+.lh-days .lh-day-mark svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
 }
-.lh-empty {
-  padding: 1.2rem;
-  display: grid;
-  gap: 10px;
-  background: #f6faf9;
-  border-radius: 12px;
+.lh-days [aria-current="date"],
+.lh-days [data-practised] .lh-day-count {
+  font-weight: 700;
+  color: var(--accent-ink);
+}
+.lh-days [aria-current="date"] + .lh-day-mark {
+  outline: 2px solid #ad6c16;
+  outline-offset: 2px;
+}
+@container dashboard (max-width: 660px) {
+  .lh-week {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
 }
 .lh-course-list > a {
   display: flex;
@@ -672,15 +744,12 @@ html body .learning-home .qp .qp-strip button.qp-main:hover {
     flex-direction: column;
     align-items: flex-start;
   }
-  .lh-bottom-grid {
-    grid-template-columns: 1fr;
-  }
   .lh-hero-copy {
-    width: 62%;
+    width: 55%;
     padding: 24px;
   }
   .lh-city {
-    width: 51%;
+    width: 47%;
   }
   .lh-metric {
     padding: 15px;
@@ -745,7 +814,7 @@ html body .learning-home .qp .qp-strip button.qp-main:hover {
     max-width: 100%;
   }
   .lh-today,
-  .lh-bottom-grid {
+  .lh-explore {
     margin-top: 18px;
   }
   .lh-today .lh-section-heading {
@@ -798,13 +867,6 @@ html body .learning-home .qp .qp-strip button.qp-main:hover {
   .lh-footer {
     gap: 0;
   }
-  .lh-date {
-    font-size: 12px;
-    letter-spacing: 0;
-  }
-  .lh-days {
-    gap: 1px;
-  }
   .lh-days li {
     font-size: 14px;
     letter-spacing: 0;
@@ -828,11 +890,12 @@ html body .learning-home .qp .qp-strip button.qp-main:hover {
     height: 32px;
     padding: 6px;
   }
-  .lh-week {
-    padding-inline: 10px;
+  .lh-day-mark {
+    width: 26px;
+    height: 26px;
   }
-  .lh-date {
-    font-size: 11px;
+  .lh-days li:not(:last-child)::after {
+    inset-block-start: calc(1.55em + 16px);
   }
 }
 @media (max-width: 640px) {
@@ -851,12 +914,8 @@ html[data-low-stimulation="true"] .lh-city {
   filter: saturate(0.75);
 }
 @media (forced-colors: active) {
-  .lh-bar {
-    border: 1px solid CanvasText;
-  }
-  .lh-bar span {
-    background: CanvasText;
-    forced-color-adjust: none;
+  .lh-day-mark {
+    border-color: CanvasText;
   }
   .lh-city {
     display: none;
@@ -867,9 +926,9 @@ html[data-low-stimulation="true"] .lh-city {
 }
 
 .lh-description[dir="rtl"] {
-  margin-left: 0;
-  max-width: 38ch;
+  max-width: none;
   text-align: right;
+  text-wrap: balance;
   font-family: Tahoma, "Segoe UI", sans-serif;
 }
 .learning-home .lh-primary[dir="rtl"] svg {
@@ -880,22 +939,17 @@ html[data-low-stimulation="true"] .lh-city {
   line-height: 1.6;
 }
 .lh-first-steps {
-  padding: 4px 16px;
-  margin-top: 18px;
-  border: 1px solid var(--edge);
-  border-radius: 18px;
-  background: #fffefa;
-}
-.lh-first-steps summary,
-.lh-week summary h2 {
-  font-size: max(18px, 1.08rem);
-  line-height: 1.55;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--edge);
 }
 .lh-first-steps summary {
   text-align: start;
   min-height: 46px;
   padding-block: 9px;
-  font-weight: 650;
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.55;
 }
 .lh-first-steps ol {
   margin-block-end: 14px;
@@ -928,57 +982,62 @@ html[data-low-stimulation="true"] .lh-city {
   background: #ffedc5;
   color: #714911;
 }
-.lh-week summary {
-  min-height: 46px;
-  color: var(--accent-ink);
-  padding-block: 6px;
-}
-.lh-week summary h2 {
-  display: inline;
-}
-.learning-home .lh-week-caption {
-  margin-bottom: 16px;
-  line-height: 1.6;
-  color: var(--muted-ink);
-  font-size: max(15px, 0.9rem);
-}
 /* Keep the review and repair links available before the first answer. */
 .learning-home[data-first-visit]
   .lh-metric
   > :is(strong, progress, .lh-metric-description) {
   display: none;
 }
+.learning-home[data-first-visit] .lh-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.learning-home[data-first-visit] .lh-today:has(h2[dir="rtl"]) .lh-metrics {
+  justify-content: flex-end;
+}
 .learning-home[data-first-visit] .lh-metric {
+  display: flex;
   justify-content: center;
-  min-height: 62px;
-  padding: 12px 16px;
+  min-height: 46px;
+  padding: 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+}
+.learning-home[data-first-visit] .lh-metric:hover {
+  background: var(--learner-tint, #edf5ed);
 }
 .learning-home[data-first-visit] .lh-metric-label {
   font-size: max(16px, 0.96rem);
   line-height: 1.5;
   align-items: center;
   flex-direction: row;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
-.learning-home[data-first-visit] .lh-bottom-grid {
-  align-items: start;
+.learning-home[data-first-visit] .lh-metric .lh-metric-label > :first-child {
+  color: var(--accent-ink);
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  background: transparent;
 }
 @container dashboard (max-width:760px) {
   .lh-first-steps ol {
     grid-template-columns: 1fr;
     gap: 12px;
   }
-  .learning-home[data-first-visit] .lh-metrics {
-    grid-template-columns: 1fr;
-  }
 }
 @container dashboard (max-width:590px) {
+  .learning-home .lh-actions {
+    justify-content: center;
+  }
   .learning-home a.lh-primary {
     width: 100%;
     margin-top: 16px;
     min-height: 52px;
-  }
-  .lh-description[dir="rtl"] {
-    max-width: none;
   }
 }
 
@@ -999,6 +1058,266 @@ html[data-low-stimulation="true"] .lh-city {
   outline-offset: 3px;
 }
 
+/* Desktop gives the city a shallow landscape frame. The lesson text can
+   still grow when the learner uses a larger font or a long topic name. */
+@container dashboard (min-width: 760px) {
+  .learning-home .lh-heading {
+    margin-bottom: 14px;
+  }
+  .learning-home .lh-heading h1 {
+    font-size: clamp(24px, 2.8cqi, 1.65rem);
+    margin-top: 1px;
+  }
+  .lh-hero {
+    min-height: clamp(212px, 22cqi, 244px);
+    border-radius: 18px;
+  }
+  .lh-hero-copy {
+    width: 57%;
+    padding: 22px 10px 22px 28px;
+  }
+  .learning-home .lh-hero-copy h2 {
+    font-size: clamp(24px, 2.85cqi, 1.8rem);
+    margin: 7px 0;
+  }
+  .lh-hero-copy .lh-description {
+    font-size: max(16px, 0.94rem);
+    line-height: 1.6;
+    max-width: 100%;
+  }
+  .lh-city {
+    width: 43%;
+    background-size: contain;
+  }
+  .learning-home .lh-actions {
+    margin-top: 12px;
+    gap: 6px 16px;
+  }
+  .learning-home .lh-actions a.lh-primary {
+    min-height: 46px;
+    padding: 8px 18px;
+    font-size: max(16px, 0.92rem);
+  }
+  .learning-home .lh-actions a.lh-coach-link {
+    font-size: max(14px, 0.86rem);
+  }
+  .learning-home .lh-week {
+    padding: 12px 4px;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr);
+  }
+  .learning-home .lh-week-key {
+    margin: 3px 0 0;
+  }
+  .learning-home .lh-today {
+    margin-top: 14px;
+  }
+  .lh-today .lh-section-heading {
+    margin-bottom: 8px;
+  }
+  .learning-home .lh-section-heading h2 {
+    font-size: 1.02rem;
+  }
+  .learning-home[data-first-visit] .lh-today {
+    display: flex;
+    align-items: center;
+    gap: 6px 18px;
+    flex-wrap: wrap;
+  }
+  .learning-home[data-first-visit] .lh-today:has(h2[dir="rtl"]) {
+    flex-direction: row-reverse;
+  }
+  .learning-home[data-first-visit] .lh-section-heading {
+    margin: 0;
+  }
+  .learning-home[data-first-visit] .lh-metric-label {
+    font-size: max(15px, 0.88rem);
+  }
+  .learning-home:not([data-first-visit]) .lh-metric {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    align-items: center;
+    padding: 12px 14px;
+    gap: 3px 10px;
+    border-radius: 14px;
+  }
+  .lh-metric > strong {
+    margin: 0;
+    font-size: 1.4rem;
+  }
+  .lh-metric-description,
+  .lh-goal progress {
+    grid-column: 1/-1;
+  }
+  .lh-metric-description {
+    padding-left: 44px;
+  }
+  .learning-home .lh-metric-label > svg,
+  .lh-goal-icon {
+    width: 34px;
+    height: 34px;
+    padding: 7px;
+  }
+  .lh-goal progress {
+    height: 7px;
+  }
+}
+@container dashboard (max-width:590px) {
+  .learning-home .lh-hero {
+    padding-bottom: clamp(80px, 29cqi, 126px);
+  }
+  .lh-city {
+    height: clamp(80px, 29cqi, 126px);
+    background-position: center 47%;
+  }
+  .learning-home .lh-heading {
+    margin-bottom: 12px;
+  }
+  .learning-home .lh-week {
+    padding-block: 14px;
+    gap: 8px;
+  }
+  .learning-home .lh-actions {
+    gap: 0;
+  }
+}
+
+/* Two groups replace the long stack of full-width panels. Open forms and
+   evidence regain the entire line, including links reached through a hash. */
+.lh-extras {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  margin-block: 18px 0;
+}
+.lh-extras :is(.lh-tools, .lh-library) {
+  min-width: 0;
+  margin: 0;
+  display: grid;
+  align-content: start;
+  gap: 9px;
+}
+.lh-extras :is(.lh-tools, .lh-library) > h2 {
+  font-size: max(16px, 0.97rem);
+  line-height: 1.5;
+  text-align: start;
+}
+.lh-extras .lh-tools :is(#progress-sync, .device-links, #install, .ls-host) {
+  margin: 0;
+  min-width: 0;
+}
+.lh-extras .device-links {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.lh-extras .device-links .device-roadmap {
+  font-size: max(14px, 0.84rem);
+  min-height: 44px;
+  padding: 0 6px;
+}
+.lh-extras .lh-tools :is(#progress-sync, #install) > details > summary,
+.lh-extras .lh-tools #install > summary {
+  font-size: max(15px, 0.9rem);
+  line-height: 1.55;
+  padding: 9px 13px;
+  min-height: 48px;
+}
+html body .lh-tools .ls-host .ls-open {
+  padding: 9px 13px;
+  gap: 10px;
+  min-height: 62px;
+  border-radius: 14px;
+}
+html body .lh-tools .ls-open strong {
+  font-size: max(16px, 0.94rem);
+}
+html body .lh-tools .ls-open small {
+  font-size: max(14px, 0.82rem);
+}
+.lh-library :is(.lh-explore, .lh-evidence, .lh-method, .lh-week-preview) {
+  margin: 0;
+  padding: 0 14px;
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: white;
+  box-shadow: none;
+}
+.lh-library
+  :is(.lh-more, .lh-method, .lh-evidence, .lh-week-preview)
+  > summary {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  list-style: none;
+  gap: 10px;
+  min-height: 48px;
+  padding: 9px 0;
+  font-size: max(15px, 0.9rem);
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--ink);
+}
+.lh-library summary::-webkit-details-marker {
+  display: none;
+}
+.lh-library summary > svg:first-child {
+  color: var(--accent-ink);
+}
+.lh-library summary > svg:last-child {
+  margin-inline-start: auto;
+  width: 17px;
+}
+.lh-library .lh-more[open] > summary > svg:last-child {
+  transform: rotate(90deg);
+}
+.lh-library .lh-evidence summary strong {
+  font-size: inherit;
+}
+.lh-library .lh-evidence summary strong + span {
+  font-size: max(14px, 0.8rem);
+  font-weight: 400;
+}
+.lh-week-preview > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-block-end: 2px solid currentColor;
+  border-inline-end: 2px solid currentColor;
+  margin-inline: auto 5px;
+  transform: rotate(-45deg);
+}
+.lh-week-preview[dir="rtl"] > summary::after {
+  transform: rotate(45deg);
+}
+.lh-week-preview[open] > summary::after {
+  transform: rotate(45deg);
+}
+.lh-week-preview[open][dir="rtl"] > summary::after {
+  transform: rotate(-45deg);
+}
+.lh-library summary:hover {
+  color: var(--accent-ink);
+}
+.lh-library .lh-course-list {
+  padding-bottom: 12px;
+}
+.lh-extras + .lh-footer {
+  margin-top: 14px;
+  padding-block: 0;
+}
+@container dashboard (min-width: 840px) {
+  .lh-extras {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    gap: 20px;
+  }
+  .lh-extras:has(details[open]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Attach the level path to the city illustration. Keep it separate from
+   the seven-day calendar, which measures another kind of activity. */
 /* On phones keep the language and greeting, and use the spare room for the
    installation shortcut. Narrow or zoomed layouts can wrap without clipping. */
 @container dashboard (max-width: 435px) {
@@ -1014,5 +1333,760 @@ html[data-low-stimulation="true"] .lh-city {
   .learning-home .lh-settings,
   .learning-home .lh-install {
     padding-inline: 7px;
+  }
+}
+.learning-home:has(.lh-path) .lh-hero {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+.learning-home:has(.lh-path) .lh-actions a.lh-primary {
+  box-shadow: 0 4px 0 #034a41;
+  font-weight: 700;
+}
+.learning-home:has(.lh-path) .lh-actions a.lh-primary:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #034a41;
+}
+.lh-path {
+  display: grid;
+  grid-template-columns: minmax(180px, 22%) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  background: white;
+  border: 1px solid var(--edge);
+  border-top: 0;
+  border-radius: 0 0 18px 18px;
+  box-shadow: var(--lift);
+  padding: 12px 20px;
+}
+.lh-path[lang="fa"] {
+  font-family: Tahoma, "Segoe UI", sans-serif;
+}
+.lh-path-summary {
+  padding-inline: 6px 12px;
+  border-inline-end: 1px solid var(--edge);
+}
+.learning-home .lh-path h2,
+.learning-home .lh-path button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--accent-ink);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.lh-path h2 bdi {
+  font-size: 0.88rem;
+}
+.lh-path-summary p {
+  margin-block-start: 4px;
+  font-size: max(14px, 0.87rem);
+  color: var(--muted-ink);
+}
+.learning-home .lh-path button {
+  padding: 0;
+  min-height: 44px;
+  margin-block-end: -7px;
+  font-size: max(14px, 0.9rem);
+  text-underline-offset: 4px;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+.lh-path button:focus-visible {
+  outline: 3px solid #1264c0;
+  outline-offset: 3px;
+}
+.lh-path button:hover,
+.lh-path a:hover bdi {
+  text-decoration: underline;
+}
+.lh-path button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* The route reads from the guidance language's starting edge. Only lessons
+   with an actual finish get a check. A raised play button marks the current one. */
+.lh-path ol {
+  display: grid;
+  list-style: none;
+  padding: 0;
+}
+/* Ordinary German prose lists add a margin and enlarge each row. Let the
+   path own the spacing in both apps while respecting large-text mode. */
+.learning-home .lh-path li {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  font-size: max(16px, 0.94rem);
+}
+.lh-path a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-radius: 12px;
+  text-underline-offset: 3px;
+}
+.lh-path-node {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 2px solid #b5cfc7;
+  border-radius: 50%;
+  background: #f6faf8;
+  color: #42645e;
+  box-shadow: 0 3px 0 #c4d9d3;
+}
+.lh-path-node svg {
+  stroke-width: 2.2;
+}
+.lh-path a[data-path-complete] .lh-path-node {
+  background: #daf2e6;
+  border-color: #9dcfba;
+  color: var(--accent-ink);
+  box-shadow: 0 3px 0 #83baa6;
+}
+.lh-path [data-path-complete] svg {
+  stroke-width: 3;
+}
+.lh-path a[aria-current] .lh-path-node {
+  color: white;
+  background: var(--accent-ink);
+  border-color: transparent;
+  box-shadow: 0 3px 0 #034a41;
+  outline: 2px solid #e3a23d;
+  outline-offset: 4px;
+}
+.lh-path [aria-current] svg {
+  fill: currentColor;
+  margin-left: 2px;
+}
+.lh-path-text {
+  display: grid;
+  gap: 2px;
+  line-height: 1.35;
+  min-width: 0;
+  font-weight: 600;
+}
+.lh-path-text > span {
+  font-size: max(14px, 0.83em);
+  color: var(--muted-ink);
+}
+.lh-path-text bdi {
+  font-family: "Segoe UI", sans-serif;
+}
+.lh-path a[aria-current] .lh-path-text,
+.lh-path a[aria-current] .lh-path-text > span {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+/* Connect only the visible nodes. The first and last nodes have no
+   dangling line even when the last lesson links back to a review. */
+.lh-path-preview {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.lh-path-preview a {
+  flex-direction: column;
+  text-align: center;
+  gap: 9px;
+  padding: 2px 8px;
+}
+.lh-path-preview li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(50% + 33px);
+  width: calc(100% - 66px);
+  top: 21px;
+  border-top: 3px dashed #bbd5cd;
+}
+.lh-path-preview li:has([data-path-complete])::before {
+  border-color: #64a994;
+  border-top-style: solid;
+}
+
+/* All lessons are real links. Keep the same button and focus when the
+   learner switches between the short route and the complete level. */
+.lh-path-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 4px 14px;
+}
+.lh-path-list a {
+  padding: 12px;
+  height: 100%;
+}
+.lh-path-list a:is(:hover, [aria-current]) {
+  background: #edf7f2;
+}
+.lh-path:has(.lh-path-list) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lh-path:has(.lh-path-list) .lh-path-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  border-inline-end: none;
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 10px;
+}
+
+/* Bound the landscape and calendar margins so the daily response goal stays
+   visible below the route even on a short, wide desktop. Never clip a title. */
+@container dashboard (min-width: 760px) {
+  .learning-home:has(.lh-path) .lh-hero {
+    min-height: clamp(182px, 19cqi, 205px);
+  }
+  .learning-home:has(.lh-path) .lh-hero-copy {
+    padding-block: 16px 19px;
+  }
+  .learning-home:has(.lh-path) .lh-city {
+    width: min(43%, 385px);
+  }
+  .learning-home .lh-path {
+    padding-block: 10px;
+  }
+  .learning-home:has(.lh-path) .lh-week {
+    padding-block: 8px;
+  }
+  .learning-home:has(.lh-path) .lh-today {
+    margin-top: 10px;
+  }
+}
+
+/* Keep the response goal visible on a short laptop even when a German title
+   wraps. Only the space around each element changes, never the text size. */
+@media (max-height: 780px) {
+  @container dashboard (min-width: 760px) {
+    .learning-home:has(.lh-path) .lh-heading {
+      margin-bottom: 9px;
+    }
+    .learning-home:has(.lh-path) .lh-hero {
+      min-height: 160px;
+    }
+    .learning-home:has(.lh-path) .lh-hero-copy {
+      padding-block: 11px 15px;
+    }
+    .learning-home:has(.lh-path) .lh-actions {
+      margin-top: 8px;
+    }
+    .learning-home:has(.lh-path) .lh-today {
+      margin-top: 6px;
+    }
+    .learning-home:has(.lh-path) .lh-today .lh-section-heading {
+      margin-bottom: 5px;
+    }
+    .learning-home:not([data-first-visit]):has(.lh-path) .lh-metric {
+      padding-block: 8px;
+    }
+  }
+}
+
+/* Stack the stops on phones so long German titles can wrap without
+   horizontal scrolling. Native text and Persian controls stay independent. */
+@container dashboard (max-width: 730px) {
+  .lh-path {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px 16px;
+  }
+  .lh-path .lh-path-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    border-inline-end: none;
+    padding-inline: 0;
+  }
+  .lh-path .lh-path-summary button {
+    margin: 0;
+  }
+}
+@container dashboard (max-width: 550px) {
+  /* Keep the city as a short panorama between the action and the route. */
+  .learning-home:has(.lh-path) .lh-hero-copy {
+    padding: 15px 15px 0;
+  }
+  .learning-home:has(.lh-path) .lh-actions {
+    margin-top: 10px;
+    gap: 2px 8px;
+  }
+  .learning-home:has(.lh-path) .lh-hero .lh-description {
+    font-size: max(16px, 0.92rem);
+    line-height: 1.55;
+  }
+  .learning-home:has(.lh-path) .lh-hero {
+    --city-height: clamp(72px, 24cqi, 112px);
+    padding-block-end: var(--city-height);
+  }
+  .learning-home:has(.lh-path) .lh-city {
+    height: var(--city-height);
+    background-position: center 47%;
+  }
+  .learning-home .lh-path {
+    padding: 10px 14px;
+    gap: 6px;
+  }
+  .lh-path-preview {
+    grid-auto-flow: row;
+  }
+  .lh-path-preview a {
+    flex-direction: row;
+    text-align: start;
+    padding: 9px 5px;
+    gap: 16px;
+  }
+  .lh-path-preview li:not(:last-child)::before {
+    top: calc(50% + 27px);
+    inset-inline-start: 24px;
+    width: 0;
+    height: calc(100% - 54px);
+    border: 0;
+    border-inline-start: 3px dotted #9fbfb6;
+  }
+  .lh-path-preview li:has([data-path-complete])::before {
+    border-inline-start-style: solid;
+  }
+}
+/* On small phones give the full-level control space beside the caption. */
+@container dashboard (max-width: 343px) {
+  .learning-home .lh-path h2 svg {
+    display: none;
+  }
+  .learning-home .lh-path .lh-path-summary button {
+    font-size: max(14px, 0.82rem);
+    gap: 3px;
+  }
+  .learning-home .lh-path .lh-path-summary p {
+    font-size: max(14px, 0.81rem);
+  }
+  .learning-home .lh-path .lh-path-summary h2 {
+    font-size: 0.92rem;
+  }
+  .learning-home .lh-path .lh-path-summary {
+    gap: 4px;
+  }
+}
+/* System colors replace the decorative halo in high contrast. */
+@media (forced-colors: active) {
+  .lh-path a[aria-current] .lh-path-node {
+    outline-color: Highlight;
+  }
+}
+
+/* Progress keeps three different units together, above the separate answer
+   results. The same compact type scale applies to both app shells. */
+.practice-activity {
+  --activity-teal: var(--learner-teal, #075f54);
+  --activity-muted: var(--learner-muted, #455e62);
+  --activity-edge: #c9ded5;
+  container: activity / inline-size;
+  border: 1px solid var(--activity-edge);
+  border-radius: 18px;
+  background: white;
+  color: var(--learner-ink, #19333b);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.practice-activity[lang="fa"] {
+  font-family: Tahoma, "Segoe UI", sans-serif;
+}
+.practice-activity :is(p, ol, ul, li, h2) {
+  margin: 0;
+  padding: 0;
+  letter-spacing: normal;
+  list-style: none;
+}
+.activity-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: linear-gradient(110deg, #f1f6e8, #e0f1eb);
+  border-radius: 17px 17px 0 0;
+  border-bottom: 1px solid var(--activity-edge);
+  padding-block: 18px;
+}
+.activity-stats > div {
+  display: flex;
+  gap: clamp(10px, 1.5cqi, 18px);
+  padding-inline: clamp(12px, 2.4cqi, 26px);
+  align-items: center;
+  min-width: 0;
+}
+.activity-stats > div + div {
+  border-inline-start: 1px solid #bdd6ca;
+}
+.activity-copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+html body .learning-progress-page .practice-activity :is(h2, .activity-label) {
+  font-size: max(16px, 0.94rem) !important;
+  color: var(--activity-teal);
+  font-weight: 700;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.practice-activity .activity-copy strong {
+  color: var(--learner-ink, #19333b);
+  font-size: clamp(23px, 3cqi, 1.6rem);
+  font-weight: 750;
+  line-height: 1.32;
+}
+.activity-copy > span:last-child,
+.practice-activity .activity-week-copy p {
+  font-size: max(14px, 0.82rem);
+  color: var(--activity-muted);
+  line-height: 1.5;
+}
+.activity-copy button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  margin-block: -9px -10px;
+  padding: 0;
+  width: fit-content;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--activity-teal);
+  font-size: max(14px, 0.84rem);
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.activity-copy button svg {
+  flex: none;
+  width: 18px;
+}
+.activity-copy button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.practice-activity :is(button, a):focus-visible {
+  outline: 3px solid #1264c0 !important;
+  outline-offset: 2px;
+}
+
+/* The goal ring represents a chosen target. The warm streak emblem and
+   the original course book mark activity, never correct answers. */
+.activity-ring,
+.activity-fire,
+.activity-book {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(48px, 6cqi, 64px);
+  aspect-ratio: 1;
+  color: var(--activity-teal);
+}
+.activity-ring svg {
+  grid-area: 1/1;
+  width: 46%;
+  height: 46%;
+}
+.activity-ring svg.activity-arc {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #b8d7cb;
+  stroke-width: 6;
+  transform: rotate(-90deg);
+}
+.activity-arc circle + circle {
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+[data-goal-reached] .activity-ring svg:last-of-type {
+  color: #88540d;
+  fill: #ffda8b;
+}
+.activity-fire {
+  border-radius: 50%;
+  background: #fff1cf;
+  box-shadow: inset 0 -3px #f6db9f;
+}
+.activity-fire svg {
+  height: 66%;
+  width: 66%;
+  stroke: #ac5715;
+  fill: #ffbf55;
+  stroke-width: 1.75;
+}
+.activity-book {
+  position: relative;
+  background: url("/icons/automaticity.svg") no-repeat center / 88%;
+}
+.activity-book[data-book="de"] {
+  background-image: url("/icons/deutschflow.svg");
+}
+.activity-book svg {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 0;
+  width: 40%;
+  height: 40%;
+  padding: 2px;
+  stroke-width: 3;
+  background: #ffdf96;
+  border-radius: 50%;
+  border: 2px solid #e6f4ea;
+}
+
+/* Use one scale for the seven bars. Numeric values and local dates remain
+   readable without colour, hover or motion. The most recent day is labelled. */
+.activity-chart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 24px;
+  align-items: center;
+  padding: 16px clamp(14px, 2.4cqi, 26px);
+}
+.activity-week-copy h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.activity-week-copy h2 svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.activity-week-copy strong {
+  display: block;
+  font-size: max(18px, 1.09rem);
+  margin-block: 5px 2px;
+}
+.activity-week-copy > span {
+  font-size: max(14px, 0.86rem);
+  color: var(--activity-teal);
+  font-weight: 650;
+}
+.practice-activity .activity-week-copy p {
+  margin-top: 3px;
+}
+.activity-chart ol {
+  /* Let "Heute" keep its full width on small phones. Otherwise the line
+     break lifts the last bar and distorts comparisons across the week. */
+  container: week / inline-size;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(max-content, 1fr);
+}
+.practice-activity .activity-chart li {
+  display: grid;
+  grid-template-rows: auto 68px auto;
+  gap: 5px;
+  text-align: center;
+  font-size: max(14px, 0.82rem);
+  line-height: 1.45;
+  color: var(--activity-muted);
+}
+.activity-chart time {
+  grid-row: 3;
+}
+/* The labels adapt to the actual plot width, including at larger text sizes.
+   The screen reader date is always present, independent of the visual label. */
+.activity-chart time[aria-current="date"] {
+  white-space: nowrap;
+}
+.activity-full-day {
+  display: none;
+}
+/* Size against the root used by the labels. The two apps inherit different
+   list font sizes even when they have exactly the same chart width. */
+@container week (min-width: 32rem) {
+  .activity-short-day {
+    display: none;
+  }
+  .activity-full-day {
+    display: inline;
+  }
+}
+.activity-value {
+  grid-row: 1;
+  align-self: end;
+}
+.activity-column {
+  grid-row: 2;
+  display: flex;
+  align-items: end;
+  justify-self: center;
+  width: clamp(15px, 3.8cqi, 40px);
+  border-radius: 8px;
+  background: #edf3f0;
+}
+.activity-column > span {
+  width: 100%;
+  min-height: 4px;
+  border-radius: inherit;
+  background: #128476;
+  box-shadow: inset 0 -3px 0 #096659;
+}
+.activity-chart [aria-current="date"] + .activity-column {
+  outline: 2px solid #b7791a;
+  outline-offset: 2px;
+}
+.activity-chart [aria-current="date"],
+.activity-chart [data-practised] .activity-value {
+  color: var(--activity-teal);
+  font-weight: 700;
+}
+
+/* Completed lessons stay out of the way until requested. Entries use
+   the original course direction inside the learner's preferred language. */
+.activity-history {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--activity-edge);
+}
+.activity-history :is(p, time) {
+  font-size: max(14px, 0.82rem);
+  color: var(--activity-muted);
+}
+.practice-activity .activity-history ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 6px 12px;
+  margin-top: 10px;
+}
+.activity-history a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 10px;
+  background: #f3f8f6;
+  border-radius: 12px;
+  color: var(--activity-teal);
+  font-weight: 650;
+  font-size: max(16px, 0.93rem);
+  text-decoration: none;
+}
+.activity-history a:hover {
+  background: #e1f3eb;
+}
+.activity-history a > span {
+  font-size: 0.8rem;
+  grid-row: 1/3;
+}
+.activity-history bdi {
+  font-family: "Segoe UI", sans-serif;
+}
+.practice-activity[dir="rtl"] .activity-history bdi {
+  /* Match the date's right edge while keeping each title internally LTR. */
+  text-align: right;
+}
+.activity-history time {
+  grid-column: 2;
+  font-weight: 400;
+}
+.activity-history svg {
+  grid-area: 1/3/3/4;
+  width: 19px;
+}
+.practice-activity[dir="rtl"] .activity-history svg {
+  transform: rotate(180deg);
+}
+
+/* Use available card width so the sidebar and large-text modes do not
+   squeeze the same seven days into an unreadable strip. */
+@container activity (max-width:820px) {
+  .activity-stats > div {
+    flex-direction: column;
+    align-items: start;
+    gap: 8px;
+  }
+  .activity-chart {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .activity-week-copy {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    align-items: center;
+  }
+  .activity-week-copy strong,
+  .practice-activity .activity-week-copy p {
+    margin: 0;
+  }
+  .activity-week-copy p {
+    flex-basis: 100%;
+  }
+}
+@container activity (max-width:560px) {
+  .activity-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-block: 14px;
+  }
+  .activity-stats .activity-today {
+    flex-direction: row;
+    align-items: center;
+    grid-column: 1/-1;
+    gap: 14px;
+    border-bottom: 1px solid var(--activity-edge);
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+  }
+  .activity-stats .activity-streak {
+    border-inline-start: 0;
+  }
+  .activity-fire,
+  .activity-book {
+    width: 40px;
+  }
+  .activity-ring {
+    width: 60px;
+  }
+  .activity-stats > div {
+    gap: 5px;
+  }
+  .activity-chart,
+  .activity-history {
+    padding: 12px;
+  }
+  .activity-week-copy {
+    gap: 4px 10px;
+  }
+  .activity-week-copy h2 {
+    flex-basis: 100%;
+  }
+  .practice-activity .activity-chart li {
+    grid-template-rows: auto 50px auto;
+  }
+  .activity-chart time {
+    font-size: max(13px, 0.74rem);
+  }
+  .activity-copy button {
+    margin-block: -6px;
+  }
+}
+@media (forced-colors: active) {
+  /* The numeric counts still describe each day when system colours are on. */
+  .activity-arc circle {
+    stroke: GrayText;
+  }
+  .activity-arc circle + circle {
+    stroke: Highlight;
+  }
+  .activity-column > span {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+  .activity-chart [aria-current="date"] + .activity-column {
+    outline-color: Highlight;
   }
 }

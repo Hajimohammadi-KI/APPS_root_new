@@ -12,9 +12,11 @@ import {
 import type { CurriculumPack } from "../shared/learning-core/src/automaticity/curriculum";
 import { createReviewEvidenceDraft } from "./lib/curriculum-review-evidence";
 import { isRecord } from "../shared/learning-core/src/automaticity/contracts";
-import type {
-  BenchmarkCase,
-  CandidatePrediction,
+import {
+  qualificationPolicy,
+  qualifyCandidate,
+  type BenchmarkCase,
+  type CandidatePrediction,
 } from "../shared/learning-core/src/automaticity/qualification";
 const root = resolve(import.meta.dir, ".."),
   output = resolve(
@@ -49,7 +51,8 @@ const selected = rawCoverage.cells.find(
   (cell) =>
     cell.language === "en" &&
     cell.stage === "retrieve" &&
-    cell.modality === "writing" && cell.taskIds.length > 1,
+    cell.modality === "writing" &&
+    cell.taskIds.length > 1,
 )!;
 let fixtureId = 0;
 async function fixture() {
@@ -491,32 +494,52 @@ try {
     "off_target",
     "asr_corruption",
   ];
-  const cases: BenchmarkCase[] = categories.flatMap((category) =>
-    Array.from({ length: 20 }, (_, index) => ({
-      id: `${category}-${index}`,
-      language: "en" as const,
-      modality: "writing" as const,
-      contentVersion: f.pack.version,
-      sourceId: "synthetic-test",
-      license: "synthetic-test-only",
-      constructionId: f.unit.id,
-      rubricVersion: f.unit.tasks[0]!.rubricVersion,
-      partition: "final" as const,
-      itemFamily: `${category}-${index}`,
-      category,
-      expected:
-        category === "correct_alternative"
-          ? ("pass" as const)
-          : category === "grammar_error"
-            ? ("needs_repair" as const)
-            : ("not_assessed" as const),
-      humanReviewIds: ["synthetic-1", "synthetic-2"],
-      sourceGroup: `synthetic-final-${category}-${index}`,
-      templateFamily: `synthetic-final-${category}-${index}`,
-      learnerGroup: null,
-      contentFingerprint: sha256(`synthetic-final-${category}-${index}`),
-      adjudicated: true,
-    })),
+  // The original 20-per-category fixture stopped at the sample-size gate,
+  // so it could no longer exercise evidence, version and modality rejection.
+  // Use only clearly synthetic rows, with the current minimum for each class.
+  // Open and closed tasks in one cell can have separate scoring rubrics.
+  // Build independent samples per rubric, without borrowing an unrelated
+  // task's version or weakening the check for absent evaluator scope.
+  const rubrics = [
+    ...new Set(
+      f.unit.tasks
+        .filter((task) => f.cell.taskIds.includes(task.id))
+        .map((task) => task.rubricVersion),
+    ),
+  ];
+  const cases: BenchmarkCase[] = rubrics.flatMap((rubricVersion, rubricIndex) =>
+    categories.flatMap((category) =>
+      Array.from(
+        { length: qualificationPolicy.minimumPerCategory[category] },
+        (_, index) => ({
+          id: `${rubricIndex}-${category}-${index}`,
+          language: "en" as const,
+          modality: "writing" as const,
+          contentVersion: f.pack.version,
+          sourceId: "synthetic-test",
+          license: "synthetic-test-only",
+          constructionId: f.unit.id,
+          rubricVersion,
+          partition: "final" as const,
+          itemFamily: `${rubricIndex}-${category}-${index}`,
+          category,
+          expected:
+            category === "correct_alternative"
+              ? ("pass" as const)
+              : category === "grammar_error"
+                ? ("needs_repair" as const)
+                : ("not_assessed" as const),
+          humanReviewIds: ["synthetic-1", "synthetic-2"],
+          sourceGroup: `synthetic-final-${rubricIndex}-${category}-${index}`,
+          templateFamily: `synthetic-final-${rubricIndex}-${category}-${index}`,
+          learnerGroup: null,
+          contentFingerprint: sha256(
+            `synthetic-final-${rubricIndex}-${category}-${index}`,
+          ),
+          adjudicated: true,
+        }),
+      ),
+    ),
   );
   const predictions: CandidatePrediction[] = cases.map((row) => ({
     caseId: row.id,
@@ -531,6 +554,19 @@ try {
     cases,
     predictions,
   };
+  // Prove the fixture reaches exactly the intended boundary. One fewer
+  // labeled example must still prevent a perfect score from qualifying.
+  assert.equal(
+    qualifyCandidate(cases, predictions, input.candidate)
+      .eligibleForReleaseReview,
+    true,
+  );
+  assert.equal(
+    qualifyCandidate(cases.slice(1), predictions.slice(1), input.candidate)
+      .eligibleForReleaseReview,
+    false,
+  );
+  pass("undersized-synthetic-sample-cannot-qualify");
   const benchmarkPath = resolve(output, "synthetic-benchmark.json");
   await writeFile(benchmarkPath, JSON.stringify(input));
   const model = await fixture(),
@@ -543,6 +579,29 @@ try {
   };
   await assert.rejects(() => check(model), /frozen evaluation evidence/);
   pass("bare-score-file-cannot-bypass-human-labels-and-frozen-evaluation");
+  // A perfect run on one rubric cannot qualify a task that uses another.
+  // Remove a whole scope so the remaining scopes still meet all thresholds.
+  if (rubrics.length > 1) {
+    const subset = cases.filter((row) => row.rubricVersion !== rubrics.at(-1));
+    const ids = new Set(subset.map((row) => row.id));
+    const partial = {
+      ...input,
+      cases: subset,
+      predictions: predictions.filter((p) => ids.has(p.caseId)),
+    };
+    assert.equal(
+      qualifyCandidate(partial.cases, partial.predictions, partial.candidate)
+        .eligibleForReleaseReview,
+      true,
+    );
+    await writeFile(benchmarkPath, JSON.stringify(partial));
+    approval.benchmarkInput.sha256 = sha256(JSON.stringify(partial));
+    await assert.rejects(() => check(model), /scope does not cover task/);
+    pass("one-writing-rubric-cannot-qualify-another");
+    // Restore the full synthetic input before mutating version or modality.
+    await writeFile(benchmarkPath, JSON.stringify(input));
+    approval.benchmarkInput.sha256 = sha256(JSON.stringify(input));
+  }
   approval.version = "2";
   await assert.rejects(() => check(model), /not qualified for this version/);
   pass("model-version-mismatch");

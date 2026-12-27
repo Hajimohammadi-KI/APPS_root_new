@@ -56,6 +56,11 @@ try {
       await pin.click();
       const card = page.locator("[data-pinned-home-navigation]");
       await expect(card).toBeVisible();
+      const goToMenu = page.getByRole("button", {
+        name: language === "de" ? "Zum angehefteten Menü" : "Go to pinned menu",
+      });
+      await goToMenu.press("Enter");
+      await expect(card.locator("a[href]").first()).toBeFocused();
       await expect(
         card.locator(".ln-heading [data-unpin-home-menu]"),
       ).toBeVisible();

@@ -1,11 +1,27 @@
 import { expect, test } from "bun:test";
 import {
+  localSoundPreview,
   LOCAL_PRONUNCIATION_MODEL_ID,
   parseLocalPronunciationObservation,
   validateLocalPronunciationSamples,
   decodeLocalPhonemeFrames,
   localModelAssetManifest,
 } from "./pronunciation-assessment";
+
+// The optional engine is available to the isolated local review only.
+// The student edition can still record, play, and inspect its signal.
+test("R36 public student origins have no experimental phoneme control", () => {
+  for (const host of ["127.0.0.1", "localhost", "[::1]"])
+    expect(localSoundPreview(host)).toBe(true);
+  for (const host of [
+    "",
+    "english-grammar-automaticity-pwa.vercel.app",
+    "deutschflow-grammar.vercel.app",
+    "school.example",
+    "localhost.example",
+  ])
+    expect(localSoundPreview(host)).toBe(false);
+});
 
 test("local PCM analysis has no text input or cloud provenance and preserves vowel observations", () => {
   const result = decodeLocalPhonemeFrames(

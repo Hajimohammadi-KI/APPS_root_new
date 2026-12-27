@@ -69,8 +69,12 @@ export function StandaloneLearningHeader() {
         className="standalone-learning-sidebar"
         aria-label="English learning navigation"
       >
-        <a className="standalone-learning-brand" href="/">
-          <span aria-hidden="true">E</span>
+        <a
+          className="standalone-learning-brand"
+          href="/"
+          aria-label="English Automaticity — home"
+        >
+          <span aria-hidden="true" />
           <strong>English Automaticity</strong>
         </a>
         <LearningNavigation language="en" current={currentPath} />

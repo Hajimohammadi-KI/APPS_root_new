@@ -15,6 +15,9 @@ test("das Kontaktformular benennt Felder, Grenze und Adresse", () => {
     }),
   );
   expect(html).toContain('id="contact"');
+  // The fragment target must announce the heading without giving the
+  // textarea focus or opening the keyboard on a touch device.
+  expect(html).toMatch(/<h2[^>]*id="contact-title"[^>]*tabindex="-1"/iu);
   expect(html).toContain("Kontakt");
   expect(html).toContain('for="contact-category"');
   expect(html).toContain('for="contact-message"');

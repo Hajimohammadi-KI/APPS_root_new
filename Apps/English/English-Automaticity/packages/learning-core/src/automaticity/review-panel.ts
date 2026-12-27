@@ -28,12 +28,17 @@ export function mountReviewPanel(
   pack: CurriculumPack,
   onSaved: () => void,
   canEdit = true,
+  // The exercise bootstrap may already have consumed the original URL.
+  request = new URLSearchParams(location.search),
 ): () => void {
   const en = language === "en",
     t = (a: string, b: string) => (en ? a : b);
   const details = node("details");
   details.id = "response-review";
-  details.open = new URLSearchParams(location.search).get("review") === "1";
+  // A deep link is a temporary view. Only an explicit selection replaces
+  // the teacher's saved row, even across a live refresh of the panel.
+  let linkedAttempt = request.get("attempt");
+  details.open = request.get("review") === "1" || linkedAttempt !== null;
   details.append(
     node(
       "summary",
@@ -198,9 +203,7 @@ export function mountReviewPanel(
   >();
   try {
     selectedId =
-      new URLSearchParams(location.search).get("attempt") ??
-      localStorage.getItem(reviewSelectionKey(language)) ??
-      "";
+      linkedAttempt ?? localStorage.getItem(reviewSelectionKey(language)) ?? "";
   } catch {
     /* Response selection is optional. */
   }
@@ -302,10 +305,15 @@ export function mountReviewPanel(
     media.replaceChildren();
     status.textContent = "";
     if (!row) {
-      original.textContent = t(
-        "No saved responses yet.",
-        "Noch keine gespeicherten Antworten.",
-      );
+      // Do not silently substitute the newest answer for an unavailable
+      // link. A reviewer must actively choose another response first.
+      original.textContent =
+        linkedAttempt !== null
+          ? t(
+              "This response is not available on this device. Choose a saved response to review.",
+              "Diese Antwort ist auf diesem Gerät nicht verfügbar. Wähle eine gespeicherte Antwort zur Prüfung aus.",
+            )
+          : t("No saved responses yet.", "Noch keine gespeicherten Antworten.");
       prompt.textContent = "";
       save.disabled = true;
       return;
@@ -367,7 +375,8 @@ export function mountReviewPanel(
             "The saved draft could not be read or updated. It was kept. Download your current draft before leaving.",
             "Der gespeicherte Entwurf konnte nicht gelesen oder aktualisiert werden. Er bleibt erhalten. Lade deinen aktuellen Entwurf vor dem Verlassen herunter.",
           );
-    if (canEdit)
+    // Merely visiting a link must not overwrite an existing preference.
+    if (canEdit && linkedAttempt === null)
       try {
         localStorage.setItem(reviewSelectionKey(language), selectedId);
       } catch {
@@ -491,12 +500,17 @@ export function mountReviewPanel(
       option.value = row.attempt.id;
       select.append(option);
     }
-    if (available.some((row) => row.attempt.id === selectedId))
+    // Keep an unavailable link unselected, including when a second tab
+    // creates a new response while the reviewer is looking at this panel.
+    if (linkedAttempt !== null) select.value = linkedAttempt;
+    else if (available.some((row) => row.attempt.id === selectedId))
       select.value = selectedId;
     display();
   };
   select.onchange = () => {
     persist();
+    // The native select change is the teacher's explicit choice.
+    linkedAttempt = null;
     display();
   };
   form.addEventListener("input", (event) => {
@@ -581,6 +595,10 @@ export function mountReviewPanel(
         feedback.value,
         correction.value,
       ]);
+      // Disabling inputs only protects this tab. The qualification request
+      // below yields long enough for another editor to replace this draft.
+      const submittedDraft = entry.raw;
+      const submittedKey = reviewDraftKey(language, row.attempt.id);
       const approved =
         reviewer.value === "human"
           ? await qualifyHumanReview(
@@ -595,6 +613,15 @@ export function mountReviewPanel(
       const current = rows().find(
         (current) => current.attempt.id === row.attempt.id,
       );
+      // Re-read the same response immediately before recording a review.
+      // Never promote stale feedback or remove the other editor's version.
+      if (localStorage.getItem(submittedKey) !== submittedDraft)
+        throw new Error(
+          t(
+            "The review draft changed while saving. Download your draft before reloading to compare it with the newer one. No review was saved.",
+            "Der Entwurf hat sich beim Speichern geändert. Lade deinen Entwurf vor dem Neuladen herunter und vergleiche ihn mit der neueren Fassung. Es wurde keine Bewertung gespeichert.",
+          ),
+        );
       if (
         reviewState !==
           JSON.stringify([

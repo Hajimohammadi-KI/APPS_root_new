@@ -6,6 +6,8 @@ import {
   storeCheck,
   deviceKey,
   observationIds,
+  canRecordReturn,
+  checkReport,
   clearCheck,
 } from "../shared/language-home/device-check-model";
 const now = Date.parse("2026-12-23T12:00:00Z");
@@ -77,7 +79,19 @@ for (const lang of ["en", "de"] as const) {
     lang + " R36: reject personal, corrupt, implicit and unpaired test results",
     () => {
       const db = storage();
-      expect(observationIds).toHaveLength(9);
+      // Reopening offline differs from sending an offline draft. Keyboard,
+      // zoom and screen reader observations must also be distinguishable.
+      expect(observationIds).toHaveLength(new Set(observationIds).size);
+      for (const id of [
+        "offlineLaunch",
+        "keyboard",
+        "reader",
+        "zoom",
+        "offline",
+        "tomorrow",
+        "focus",
+      ])
+        expect(observationIds).toContain(id);
       for (const invalid of [
         { peer: "secret", answers: {} },
         { peer: "", answers: { send: "observed" } },
@@ -93,6 +107,157 @@ for (const lang of ["en", "de"] as const) {
       db.setItem(key, "invalid");
       expect(() => readCheck(db, key, now)).toThrow();
       expect(db.getItem(key)).toBe("invalid");
+    },
+  );
+}
+
+// Exercise the stored and exported boundaries separately. Hiding a select
+// alone must not enable an early return through an old tab or forged value.
+for (const language of ["en", "de"] as const) {
+  test(
+    language +
+      " R36 only a previously recorded start can support return on a later day",
+    () => {
+      const db = storage(),
+        key = deviceKey(language, "ipad");
+      const time = new Date(2026, 11, 26, 10).getTime(),
+        later = new Date(2026, 11, 27, 9).getTime();
+      const started = { peer: "", answers: { start: "observed" as const } };
+      const returned = {
+        peer: "",
+        answers: { start: "observed" as const, tomorrow: "observed" as const },
+      };
+      expect(canRecordReturn(null, time)).toBeFalse();
+      expect(() => storeCheck(db, key, null, returned, time)).toThrow();
+      const first = storeCheck(db, key, null, started, time);
+      expect(canRecordReturn(first, time + 60000)).toBeFalse();
+      expect(() =>
+        storeCheck(db, key, first, returned, time + 60000),
+      ).toThrow();
+      expect(() =>
+        checkReport(language, "ipad", true, first, returned, time + 60000),
+      ).toThrow();
+      expect(readCheck(db, key, time + 60000)).toEqual(first);
+      expect(canRecordReturn(first, later)).toBeTrue();
+      // Saving an unrelated observation on day two must not restart day one.
+      const second = storeCheck(
+        db,
+        key,
+        first,
+        { peer: "", answers: { ...started.answers, keyboard: "problem" } },
+        later,
+      );
+      expect(canRecordReturn(second, later)).toBeTrue();
+      const saved = storeCheck(db, key, second, returned, later + 1000);
+      const report = checkReport(
+        language,
+        "ipad",
+        true,
+        saved,
+        returned,
+        later + 2000,
+      );
+      expect(report.returnTiming).toBe("next-day");
+      expect(
+        report.observations.find((row) => row.id === "tomorrow")?.result,
+      ).toBe("observed");
+      expect(
+        report.observations.find((row) => row.id === "offlineLaunch")?.result,
+      ).toBe("not-tested");
+      expect(canRecordReturn(first, time - 86400000)).toBeFalse();
+      expect(JSON.stringify(report)).not.toContain(String(first.savedAt));
+    },
+  );
+  test(
+    language +
+      " R10/R36 prevent impossible upgrade and return claims before export",
+    () => {
+      // Stale or imported records can bypass the form controls. A report
+      // may describe the past, but cannot certify its own start date.
+      const db = storage(),
+        key = deviceKey(language, "iphone");
+      const upgrade = { peer: "", answers: { upgrade: "observed" as const } };
+      expect(() => storeCheck(db, key, null, upgrade, now)).toThrow();
+      expect(db.getItem(key)).toBeNull();
+      const windows = deviceKey(language, "windows");
+      expect(storeCheck(db, windows, null, upgrade, now).answers.upgrade).toBe(
+        "observed",
+      );
+      const first = storeCheck(
+        db,
+        key,
+        null,
+        { peer: "", answers: { start: "observed" } },
+        now,
+      );
+      for (const [returnTiming, savedAt] of [
+        ["next-day", now],
+        ["later", now + 86400000],
+      ] as const) {
+        const early = {
+          ...first,
+          savedAt,
+          answers: { ...first.answers, tomorrow: "observed" },
+          returnTiming,
+        };
+        db.setItem(key, JSON.stringify(early));
+        expect(() => readCheck(db, key, savedAt)).toThrow(InvalidCheck);
+        expect(db.getItem(key)).toBe(JSON.stringify(early));
+      }
+    },
+  );
+  test(
+    language +
+      " R10/R14/R36 preserve legacy reports without claiming timing or a device pair",
+    () => {
+      const db = storage(),
+        key = deviceKey(language, "iphone");
+      const legacy = {
+        peer: "",
+        answers: { start: "observed", tomorrow: "observed" },
+        savedAt: now,
+      } as const;
+      db.setItem(key, JSON.stringify(legacy));
+      const existing = readCheck(db, key, now + 86400000);
+      expect(existing).toEqual(legacy);
+      const report = checkReport(
+        language,
+        "iphone",
+        false,
+        existing,
+        { peer: "", answers: legacy.answers },
+        now + 86400000,
+      );
+      expect(report.returnTiming).toBe("unverified");
+      expect(
+        report.observations.find((row) => row.id === "tomorrow")?.result,
+      ).toBe("observed");
+      expect(() =>
+        checkReport(
+          language,
+          "iphone",
+          false,
+          null,
+          { peer: "", answers: { send: "problem" } },
+          now,
+        ),
+      ).toThrow();
+      // Broad focus observations must never auto-fill a screen reader pass.
+      const access = checkReport(
+        language,
+        "iphone",
+        false,
+        null,
+        { peer: "", answers: { focus: "observed", zoom: "problem" } },
+        now,
+      );
+      expect(
+        access.observations.find((row) => row.id === "reader")?.result,
+      ).toBe("not-tested");
+      expect(
+        access.observations.find((row) => row.id === "keyboard")?.result,
+      ).toBe("not-tested");
+      expect(db.getItem(key)).toBe(JSON.stringify(legacy));
     },
   );
 }

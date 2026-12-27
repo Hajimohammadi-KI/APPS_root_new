@@ -2,8 +2,8 @@
 // Cache public improvements with the app while keeping the staff archive private.
 // Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
 // Refresh the device report layout without clearing saved learner observations.
-// Refresh meaning checks and teaching examples without touching saved answers.
-const CACHE = "deutschflow-web-2026.12.27.6";
+// Load multi-error explanations together and preserve existing learner choices.
+const CACHE = "deutschflow-web-2026.12.27.7";
 // Every Next.js document needs its own build assets.
 const APP_PAGES = [
   "/",

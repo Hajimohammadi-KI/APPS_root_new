@@ -891,3 +891,16 @@ details {
   text-align: left;
   unicode-bidi: isolate;
 }
+
+/* Keep the optional local review link separate from the primary lesson action. */
+#practice-root .writing-pilot-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  max-width: 100%;
+  padding-block: 0.4rem;
+  color: #075f54;
+  font-size: 0.93rem;
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+}

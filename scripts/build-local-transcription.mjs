@@ -30,6 +30,9 @@ const output = await Bun.build({
   outdir: publicRoot,
   naming: "worker.js",
   target: "browser",
+  // The worker has no Node filesystem. Leave the optional Node cache
+  // branch unavailable instead of bundling the build machine's directory.
+  define: { __dirname: "undefined", __filename: "undefined" },
   format: "esm",
   minify: true,
 });

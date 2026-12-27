@@ -123,9 +123,13 @@ async function check(lang, base, width) {
       await text.fill(connector);
       await expect(tip).toBeVisible();
       await tip.locator("summary").press("Enter");
-      await expect(tip.locator("p")).toContainText(example);
-      await expect(tip.locator("p")).not.toContainText(
+      const questions = tip.locator(".discourse-questions");
+      await expect(questions).toContainText(example);
+      await expect(questions).not.toContainText(
         en ? "Nevertheless" : "Dennoch",
+      );
+      await expect(tip.locator('[lang="fa"][dir="rtl"] > p')).toContainText(
+        "نمره‌ای ثبت نمی‌شود",
       );
       const revised =
         connector +
@@ -133,7 +137,7 @@ async function check(lang, base, width) {
           ? " It helped to some extent."
           : " Es hat möglicherweise geholfen.");
       await text.fill(revised);
-      await expect(tip.locator("p")).not.toContainText(example);
+      await expect(questions).not.toContainText(example);
       await expect(text).toHaveValue(revised);
       await text.fill("");
       await expect(tip).toHaveCount(0);

@@ -644,6 +644,18 @@ export function phraseIssues(text: string, support: Support): WritingIssue[] {
 // learner can choose a tense or a preposition before asking for another pass.
 export function draftPrompt(text: string, support: Support) {
   const i = languageIndex(support);
+  // The day itself can be the subject, with ihr as dative ("for her").
+  // Without context we cannot infer that the writer is addressing a group.
+  if (
+    /^Ihr ist (?:heute|morgen|übermorgen) zu (?:früh|spät)[.!?]?$/u.test(
+      text.trim(),
+    )
+  )
+    return [
+      "اگر چند نفر را خطاب می‌کنی، بنویس «ihr seid». اگر زمان پیشنهادی برای او خیلی زود یا دیر است، «ihr ist» می‌تواند درست باشد.",
+      "Use “ihr seid” when addressing several people. If the proposed day is too early or too late for her, “ihr ist” can be right.",
+      "Sprichst du mehrere Personen an? Dann passt „ihr seid“. Ist der vorgeschlagene Tag für sie zu früh oder zu spät, kann „ihr ist“ stimmen.",
+    ][i];
   // A missing actor or an ambiguous intention cannot be reconstructed from a fragment.
   // Explain the verb form while leaving the missing subject to the learner.
   const fragment = /^Dann kann ([a-zäöüß]+)[.!?]?$/iu.exec(text.trim());

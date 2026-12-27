@@ -1,5 +1,10 @@
 "use client";
 import { AutomaticityEvidenceSummary } from "./automaticity-evidence-summary";
+// Subscribe once for both the progress summary and the three-day badge.
+import {
+  ProgressActivity,
+  useProgressDashboard,
+} from "@/components/progress-activity";
 import { ReceptiveReviewSummary } from "@/components/receptive-review-summary";
 
 import {
@@ -63,6 +68,8 @@ export function ProgressIntro() {
 
 export function ProgressEvidence() {
   const { state, hydrated } = useLearnerState();
+  // Independent practice is part of the same streak shown on Home.
+  const progress = useProgressDashboard("de");
   const dueReviews = state.reviews.filter(
     (review) => !review.mastered && review.due <= PROGRESS_PAGE_LOADED_AT,
   ).length;
@@ -190,21 +197,18 @@ export function ProgressEvidence() {
     levelGates.find((gate) => !gate.ready) ??
     levelGates[levelGates.length - 1];
 
-  const weekActivity = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date();
-    date.setHours(12, 0, 0, 0);
-    date.setDate(date.getDate() - (6 - index));
-    return state.activity[getTodayKey(date)] ?? 0;
-  });
-  const weeklyCompletion = Math.round(
-    (weekActivity.filter((activity) => activity > 0).length / 7) * 100,
-  );
-  const streak = calculateStreak(state.activity);
+  // Keep a badge earned in the earlier tools, without adding calendar days
+  // from that separate ledger to the current streak.
+  const legacyBadge = calculateStreak(state.activity) >= 3;
+  const activeBadge = (progress.daily?.streak ?? 0) >= 3;
   const achievements = [
     {
       key: "streak",
-      unlocked: streak >= 3,
-      title: "Konstanz-Starter",
+      unlocked: activeBadge || legacyBadge,
+      title:
+        legacyBadge && !activeBadge
+          ? "Drei Tage mit früheren Übungen"
+          : "Drei Tage in Folge",
       hint: "3 Tage Lernserie",
     },
     {
@@ -224,7 +228,8 @@ export function ProgressEvidence() {
   return (
     <div className="learning-progress-page mx-auto max-w-5xl space-y-5">
       <ProgressIntro />
-
+      {/* Use the Home calendar for all practice, including saved ungraded answers. */}
+      <ProgressActivity language="de" data={progress} />
       <AutomaticityEvidenceSummary />
       <ReceptiveReviewSummary language="de" />
       <LearningAccordion
@@ -348,7 +353,7 @@ export function ProgressEvidence() {
         eyebrow="Langfristige Motivation"
         group="progress-evidence"
         icon={Award}
-        summary={`Wochenaktivität ${weeklyCompletion}% · ${achievements.filter((item) => item.unlocked).length} von ${achievements.length} Badges erreicht`}
+        summary={`${achievements.filter((item) => item.unlocked).length} von ${achievements.length} Badges erreicht`}
         title="Wochenziele und Badges"
         tone="blue"
       >
@@ -364,9 +369,10 @@ export function ProgressEvidence() {
                 label="Fällige Wiederholungen erledigen"
                 frequency="Priorität"
               />
+              {/* Offer a concrete review, without imposing a second activity quota. */}
               <GoalRow
-                label="80% Wochenaktivität erreichen"
-                frequency="Wöchentlich"
+                label="Eine Lektion wiederholen"
+                frequency="Bei Bedarf"
               />
             </ul>
           </section>
@@ -376,8 +382,10 @@ export function ProgressEvidence() {
             </h2>
             <div className="mt-3 grid gap-2">
               {achievements.map((achievement) => (
+                // Stable identity lets the keyboard and browser checks follow the same badge.
                 <div
                   key={achievement.key}
+                  data-achievement={achievement.key}
                   className="flex items-center gap-3 rounded-xl border bg-background p-3 text-sm"
                 >
                   <Award

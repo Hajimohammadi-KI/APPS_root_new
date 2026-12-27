@@ -25,6 +25,10 @@ test("English home shows seven dated calendar cells before the first response", 
     </LearningHome>,
   );
   expect((html.match(/<time dateTime=/g) ?? []).length).toBe(7);
-  expect(html).toContain("05.11");
-  expect(html).toContain("No saved responses in these seven days");
+  expect(html).toContain('<time dateTime="2026-11-05" aria-current="date">');
+  expect(html).toContain('class="lh-sr-only">Thursday, November 5</span>');
+  expect(html).toContain("<summary>Last 7 days</summary>");
+  expect(html).toContain("Your first practice day will appear here.");
+  expect(html).not.toContain('data-practised="true"');
+  expect(html).not.toContain("data-week-milestone=");
 });

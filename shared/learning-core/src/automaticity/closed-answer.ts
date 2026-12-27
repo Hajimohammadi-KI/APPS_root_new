@@ -7,10 +7,14 @@ import {
 } from "./answer-alignment";
 import type { PracticeTask } from "./curriculum";
 import { correctionSource, optionDistractors } from "./curriculum-audit";
+// A constrained inflection check can explain a miss but never award credit.
+import { controlledInflection } from "./controlled-inflection";
 
 export type ClosedAnswerReason =
   | "incomplete"
   | "agreement"
+  // Verb formation and derivation need different guidance from agreement.
+  | "form"
   | "accepted"
   | "rejected"
   | "unchanged"
@@ -211,53 +215,60 @@ export function checkClosedAnswer(
     task.acceptedAnswers.some((answer) =>
       punctuationOnly(value, plain(answer), language),
     );
+  // Keep the author's explicit rejection and original choice feedback first.
+  const inflection =
+    !rejected && !option && !unchanged && !caseOnly && !punctuation
+      ? controlledInflection(task, value, language)
+      : null;
   const [verdict, reason, feedback]: [
     ClosedAnswerCheck["verdict"],
     ClosedAnswerReason,
     string,
   ] = bareBe
     ? ["needs_repair", "agreement", "Use am with I in this present-tense task."]
-    : rejected
-      ? [
-          "needs_repair",
-          "rejected",
-          english
-            ? `This form was reviewed and is not correct here. ${rejected.explanation}`
-            : `Diese Form wurde geprüft und ist hier nicht richtig. ${rejected.explanation}`,
-        ]
-      : unchanged
+    : inflection
+      ? ["needs_repair", inflection.reason, inflection.feedback]
+      : rejected
         ? [
             "needs_repair",
-            "unchanged",
+            "rejected",
             english
-              ? "This is still the sentence to correct. Change the part the instruction names and write the full sentence."
-              : "Das ist noch der Satz, der korrigiert werden soll. Ändere die genannte Stelle und schreibe den ganzen Satz.",
+              ? `This form was reviewed and is not correct here. ${rejected.explanation}`
+              : `Diese Form wurde geprüft und ist hier nicht richtig. ${rejected.explanation}`,
           ]
-        : option
+        : unchanged
           ? [
               "needs_repair",
-              "option",
+              "unchanged",
               english
-                ? "This is one of the given options, but not the one that fits here."
-                : "Das ist eine der angegebenen Möglichkeiten, aber nicht die passende.",
+                ? "This is still the sentence to correct. Change the part the instruction names and write the full sentence."
+                : "Das ist noch der Satz, der korrigiert werden soll. Ändere die genannte Stelle und schreibe den ganzen Satz.",
             ]
-          : caseOnly
+          : option
             ? [
                 "needs_repair",
-                "case",
+                "option",
                 english
-                  ? "Check the capitalization, including sentence starts and names."
-                  : "Prüfe die Groß- und Kleinschreibung, besonders am Satzanfang und bei Nomen.",
+                  ? "This is one of the given options, but not the one that fits here."
+                  : "Das ist eine der angegebenen Möglichkeiten, aber nicht die passende.",
               ]
-            : punctuation
+            : caseOnly
               ? [
                   "needs_repair",
-                  "punctuation",
+                  "case",
                   english
-                    ? "Check the punctuation: the words match, but a mark differs from the stored answer."
-                    : "Prüfe die Zeichensetzung: Die Wörter stimmen, aber ein Satzzeichen weicht von der gespeicherten Lösung ab.",
+                    ? "Check the capitalization, including sentence starts and names."
+                    : "Prüfe die Groß- und Kleinschreibung, besonders am Satzanfang und bei Nomen.",
                 ]
-              : ["not_assessed", "unmatched", ""];
+              : punctuation
+                ? [
+                    "needs_repair",
+                    "punctuation",
+                    english
+                      ? "Check the punctuation: the words match, but a mark differs from the stored answer."
+                      : "Prüfe die Zeichensetzung: Die Wörter stimmen, aber ein Satzzeichen weicht von der gespeicherten Lösung ab.",
+                  ]
+                : ["not_assessed", "unmatched", ""];
   if (!task.acceptedAnswers.length)
     return { verdict, reason, feedback, spans: [] };
   // A narrowly identified typo in the supplied, fixed text of a gap task

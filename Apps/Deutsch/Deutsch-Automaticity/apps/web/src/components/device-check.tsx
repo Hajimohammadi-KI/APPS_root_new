@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { requestBackupDownload } from "./backup-download";
 import {
   deviceKey,
+  canRecordReturn,
+  checkReport,
   InvalidCheck,
   readCheck,
   storeCheck,
@@ -20,6 +22,16 @@ const checks = [
     "launch",
     "از آیکن باز کن، برنامه را کاملاً ببند و یک بار دیگر از آیکن باز کن.",
   ],
+  // Keep the installed offline test distinct from an online app launch
+  // and from an offline transfer with a second device.
+  [
+    "offlineLaunch",
+    "برنامه را کامل ببند. بدون اینترنت از آیکن باز کن و ببین صفحهٔ مرور در دسترس است.",
+  ],
+  [
+    "upgrade",
+    "فقط در نمایهٔ آزمایشی ویندوز، پس از بررسی امضای ناشر، نسخهٔ امضاشده را ارتقا بده و حفظ تمرین‌ها را بررسی کن.",
+  ],
   [
     "start",
     "بدون راهنمایی یک تمرین را شروع کن. پیش از ارسال پاسخ از آن خارج شو و دوباره وارد شو.",
@@ -27,6 +39,20 @@ const checks = [
   [
     "focus",
     "با بزرگ‌نمایی متن، سپس با صفحه‌کلید یا صفحه‌خوان، سؤال و دکمهٔ ادامه را پیدا کن.",
+  ],
+  // A combined legacy focus observation cannot identify which input
+  // method was tried. Record each modality independently from now on.
+  [
+    "zoom",
+    "با بزرگ‌نمایی متن تا ۲۰۰ درصد، سؤال و ادامه را بدون بریدگی یا پیمایش افقی بخوان.",
+  ],
+  [
+    "keyboard",
+    "فقط با صفحه‌کلید تمرین امروز را پیدا کن، بنویس و تا ادامه پیش برو. ترتیب و نشان تمرکز را بررسی کن.",
+  ],
+  [
+    "reader",
+    "با صفحه‌خوان عنوان تمرین، برچسب پاسخ، بازخورد و دکمهٔ ادامه را به ترتیب بشنو.",
   ],
   ["tomorrow", "فردا از آیکن برگرد و بررسی کن که آخرین جلسه در دسترس است."],
   [
@@ -68,6 +94,36 @@ export function DeviceCheck({
   const summary = useRef<HTMLElement>(null);
   const [invalid, setInvalid] = useState<InvalidCheck | null>(null);
   const [message, setMessage] = useState("");
+  // Returning on a later day enables a choice. It never fills the choice
+  // automatically, even after the tab stayed open across midnight.
+  const [canReturn, setCanReturn] = useState(false);
+  // A dated return requires the saved first visit and its current selection.
+  // Previously recorded choices remain editable without auto-confirmation.
+  const waitingForReturn = !canReturn || answers.start !== "observed";
+  const previousReturn = snapshot?.answers.tomorrow ?? "not-tested";
+  const hasReturn = previousReturn !== "not-tested";
+  useEffect(() => {
+    const refresh = () => setCanReturn(canRecordReturn(snapshot));
+    refresh();
+    // A student can leave an installed app open overnight without a
+    // visibility change. Recheck at local midnight, including DST changes.
+    const tomorrow = new Date();
+    tomorrow.setHours(24, 0, 0, 100);
+    const clock =
+      snapshot?.answers.start === "observed"
+        ? window.setTimeout(
+            refresh,
+            Math.max(0, tomorrow.getTime() - Date.now()),
+          )
+        : undefined;
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearTimeout(clock);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [snapshot]);
   useEffect(() => {
     try {
       const previous = readCheck(window.localStorage, key);
@@ -133,16 +189,8 @@ export function DeviceCheck({
       // Keep the report anonymous and separate from sync and learner backups.
       requestBackupDownload(
         JSON.stringify(
-          {
-            version: 1,
-            language,
-            exportedAt: new Date().toISOString(),
-            device,
-            standaloneNow: installed,
-            peer: peer || null,
-            source: "self-report",
-            observations,
-          },
+          // Validate the same fields and return timing as a saved observation.
+          checkReport(language, device, installed, snapshot, { peer, answers }),
           null,
           2,
         ),
@@ -185,13 +233,24 @@ export function DeviceCheck({
           ))}
         </select>
       </label>
+      {/* Show the upgrade test on Windows only. Preserve an earlier
+          self-report without treating it as dated proof. */}
       {checks.map(([id, text]) =>
-        linkChecks.has(id) && !peer ? null : (
+        (linkChecks.has(id) && !peer) ||
+        (id === "upgrade" && device !== "windows") ? null : (
           <label key={id}>
             {text}
+            {id === "tomorrow" && waitingForReturn ? (
+              <small data-return-help="">
+                {hasReturn
+                  ? "انتخاب قبلی حفظ شده است. برای ثبت نتیجهٔ تازه، شروع تمرین باید از روز قبل ذخیره شده باشد."
+                  : "ابتدا شروع بدون راهنمایی را ثبت و روی این دستگاه ذخیره کن. روز بعد از آیکن برگرد و خودت نتیجه را انتخاب کن."}
+              </small>
+            ) : null}
             <select
               value={answers[id] ?? "not-tested"}
               data-observation={id}
+              disabled={id === "tomorrow" && waitingForReturn && !hasReturn}
               onChange={(e) => {
                 setMessage("تغییرات ذخیره نشده‌اند.");
                 const value = e.target.value as Result;
@@ -199,8 +258,26 @@ export function DeviceCheck({
               }}
             >
               <option value="not-tested">امتحان نکردم</option>
-              <option value="observed">انجام شد</option>
-              <option value="problem">مشکل داشتم</option>
+              <option
+                disabled={
+                  id === "tomorrow" &&
+                  waitingForReturn &&
+                  previousReturn !== "observed"
+                }
+                value="observed"
+              >
+                انجام شد
+              </option>
+              <option
+                disabled={
+                  id === "tomorrow" &&
+                  waitingForReturn &&
+                  previousReturn !== "problem"
+                }
+                value="problem"
+              >
+                مشکل داشتم
+              </option>
             </select>
           </label>
         ),

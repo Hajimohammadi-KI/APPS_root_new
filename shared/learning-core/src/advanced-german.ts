@@ -1,6 +1,8 @@
 // Check case and verbal phrases that depend on a full sentence.
 import { extendedGermanClauses } from "./advanced-german-context";
 import type { Offer } from "./advanced-writing";
+// Reuse the case checker when another noun needs a clarification.
+import { germanNounReview } from "./german-noun-review";
 // Clause-level checks keep their own subject and verb boundary.
 // Read the report and its subject before any person or word-order edit.
 import {
@@ -873,6 +875,61 @@ export function germanReadingQuestion(
   support: "fa" | "en" | "de",
 ) {
   if (text.length > 2400) return;
+  // Article and noun point to different numbers. Teach the certain case
+  // separately without silently deciding how many things the writer meant.
+  const mixedProblem =
+    /(?:^| )[Mm]it den ((?:sozial|wirtschaftlich|neu|alt|aktuell|bekannt|geschildert|genannt|groß|klein)en) Problem(?=[.,!?;]|$)/u.exec(
+      text,
+    );
+  if (mixedProblem) {
+    const adjective = mixedProblem[1]!;
+    // Only quote a phrase if the independent noun checker resolves the
+    // article to den without changing the learner's choice of noun.
+    const group =
+      /(?:^| )(mit die (?:\p{Ll}+ )?\p{Lu}[\p{L}-]*)(?= |,|$)/u.exec(
+        text.slice(0, mixedProblem.index),
+      );
+    let clear = "";
+    if (group) {
+      const issues = germanNounReview(group[1]!, support);
+      if (
+        issues.some(
+          (i) =>
+            i.start === 4 && i.original === "die" && i.replacement === "den",
+        )
+      ) {
+        clear = group[1]!;
+        for (const issue of issues.reverse())
+          clear =
+            clear.slice(0, issue.start) +
+            issue.replacement +
+            clear.slice(issue.end);
+      }
+    }
+    return {
+      en:
+        (clear ? "Use the dative plural " + clear + ". " : "") +
+        "How many problems do you mean? Compare mit dem " +
+        adjective +
+        " Problem (one) with mit den " +
+        adjective +
+        " Problemen (several). The article and noun must agree.",
+      de:
+        (clear ? "Nach mit steht der Dativ Plural " + clear + ". " : "") +
+        "Wie viele Probleme meinst du? Vergleiche mit dem " +
+        adjective +
+        " Problem (eins) und mit den " +
+        adjective +
+        " Problemen (mehrere). Artikel und Nomen müssen zusammenpassen.",
+      fa:
+        (clear ? "پس از mit، عبارت جمع را به صورت " + clear + " بنویس. " : "") +
+        "منظورت یک مشکل است یا چند مشکل؟ برای یکی بنویس mit dem " +
+        adjective +
+        " Problem و برای چند تا mit den " +
+        adjective +
+        " Problemen. حرف تعریف و اسم باید از نظر شمار هماهنگ باشند.",
+    }[support];
+  }
   // Subordinating trotzdem occurs regionally. Offer a neutral written
   // option only with a final verb and leave normal V2 trotzdem alone.
   if (

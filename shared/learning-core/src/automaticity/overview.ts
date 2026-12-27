@@ -8,6 +8,10 @@ import {
 import { repairTaskForAttempt } from "./selector";
 import { readAutomaticityEvents } from "./storage";
 import { initializeStaffWorkspace } from "./staff-interface";
+// Retain the existing public import while sharing the validated loader
+// with history migration, without importing this DOM view from legacy.ts.
+import { loadCurriculumPack } from "./catalog-download";
+export { loadCurriculumPack };
 
 /** Every surface derives actions from current judgments, never completion flags. */
 export function evidenceOverview(
@@ -135,28 +139,6 @@ export function skillReport(modes: readonly ModeView[]): {
     };
   });
 }
-const packs = new Map<Language, Promise<CurriculumPack>>();
-/** One download of the catalog per page, shared by the views that need it. */
-export function loadCurriculumPack(
-  language: Language,
-): Promise<CurriculumPack> {
-  let pending = packs.get(language);
-  if (!pending) {
-    pending = fetch(`/learning-core/curriculum-${language}.json`).then(
-      async (response) => {
-        if (!response.ok) throw new Error("Catalog unavailable");
-        const value = (await response.json()) as CurriculumPack;
-        if (value.language !== language || !Array.isArray(value.units))
-          throw new Error("Invalid catalog");
-        return value;
-      },
-    );
-    // A failed download is tried again by the next caller.
-    pending.catch(() => packs.delete(language));
-    packs.set(language, pending);
-  }
-  return pending;
-}
 /** Small shared DOM view used by static pages and React wrappers. */
 export function mountEvidenceOverview(
   root: HTMLElement,
@@ -164,6 +146,16 @@ export function mountEvidenceOverview(
 ): () => void {
   const en = language === "en",
     t = (a: string, b: string) => (en ? a : b);
+  // Both languages use the singular for exactly one. Keep the sidebar
+  // and results in sync without changing the learner's recorded counts.
+  const count = (n: number, one: string, many: string) =>
+    `${n} ${n === 1 ? one : many}`;
+  const savedResponses = (n: number) =>
+    count(
+      n,
+      t("saved response", "gespeicherte Antwort"),
+      t("saved responses", "gespeicherte Antworten"),
+    );
   let active = true,
     pack: CurriculumPack | null = null;
   let staff = false;
@@ -208,11 +200,16 @@ export function mountEvidenceOverview(
       link.href = practicePath();
       dailySummary.replaceChildren(
         node("h3", t("Your practice", "Deine Übungen")),
+        // Several responses can belong to one review, so count separately.
+        node("p", savedResponses(reduced.attempts.length)),
         node(
           "p",
-          `${reduced.attempts.length} ${t("saved responses", "gespeicherte Antworten")}`,
+          count(
+            due,
+            t("due review", "fällige Wiederholung"),
+            t("due reviews", "fällige Wiederholungen"),
+          ),
         ),
-        node("p", `${due} ${t("due reviews", "fällige Wiederholungen")}`),
       );
       if (staff)
         dailySummary.append(
@@ -333,7 +330,8 @@ export function mountEvidenceOverview(
         root.append(
           node(
             "p",
-            `${mode.modality === "writing" ? t("Writing", "Schreiben") : t("Speaking", "Sprechen")}: ${mode.attempts} ${t("saved responses", "gespeicherte Antworten")}`,
+            // Writing and speaking each have their own number of responses.
+            `${mode.modality === "writing" ? t("Writing", "Schreiben") : t("Speaking", "Sprechen")}: ${savedResponses(mode.attempts)}`,
           ),
         );
     } else {
@@ -346,8 +344,7 @@ export function mountEvidenceOverview(
         interaction: t("Interaction", "Interaktion"),
         transfer: t("Transfer to new contexts", "Transfer in neue Kontexte"),
       };
-      const count = (n: number, one: string, many: string) =>
-        `${n} ${n === 1 ? one : many}`;
+      // The skill report shares the same count formatter as the sidebar.
       const skills = node("section");
       skills.dataset.skillReport = "true";
       const skillList = node("ul");

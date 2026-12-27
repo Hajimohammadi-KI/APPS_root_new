@@ -75,7 +75,9 @@ import {
   type PracticeSession as Session,
 } from "./practice-session";
 import {
+  dailyPlanKey,
   loadDailyPlan,
+  practiceDay,
   saveDailyPlan,
   dailyResponseCount,
   RESPONSE_GOALS,
@@ -107,6 +109,7 @@ import {
   practiceGoal,
   shouldOpenPracticeOptions,
 } from "./practice-journey";
+import { practiceMilestone, reviewInvitation } from "./practice-milestones";
 import { LEARNING_TARGET, learningTarget } from "./learning-target";
 import {
   mountSupportLanguageGuide,
@@ -139,12 +142,17 @@ import {
   RECENT_GERMAN_NOTEBOOK_VERSION,
 } from "./notebook-practice";
 import { mountWritingRevisionWorkbench } from "./writing-revision-workbench";
+// Keep optional local review independent of the course's normal submit action.
+import { canRequestWriting, writingLink } from "./writing-pilot-client";
+import { writingPilotAvailable } from "../writing-pilot-contract";
 // Only open practice can replace a generic example with its lesson pattern.
 import { lessonRehearsal } from "./lesson-rehearsal";
 import {
   buildCorrectionFeedback,
   renderCorrectionFeedback,
 } from "../correction-feedback";
+// Present open drafts separately from answer keys or graded corrections.
+import { presentWritingSummary } from "./writing-summary";
 
 const stages: Stage[] = [
   "notice",
@@ -305,12 +313,19 @@ export function showAssessmentFeedback(
           extra.append(summary);
         }
       }
+      // Some open responses yield a question instead of an edit. It is the
+      // primary feedback, even when there is no replacement sentence.
+      const showQuestion =
+        task.answerPolicy === "open" &&
+        lesson.verdict === "not_assessed" &&
+        presentWritingSummary(card, extra, lesson);
       for (const section of Array.from(
         card.querySelectorAll<HTMLElement>("[data-correction-section]"),
       )) {
         if (
           section.dataset.correctionSection !== "correction" ||
-          (!lesson.correction &&
+          (!showQuestion &&
+            !lesson.correction &&
             !lesson.meaningIssues?.length &&
             !lesson.meaningQuestion)
         )
@@ -337,7 +352,8 @@ export function showAssessmentFeedback(
             }[lesson.supportLanguage];
         }
       }
-      card.append(extra);
+      // Never show a keyboard stop that expands to an empty disclosure.
+      if (extra.childElementCount > 1) card.append(extra);
     }
     target.replaceChildren(report);
   } else target.replaceChildren(element("p", feedback));
@@ -616,6 +632,7 @@ export async function mountPractice(
     recordingPending = false;
   let lockRelease: (() => void) | null = null;
   let editing = true;
+  let taskPaused = false;
   let stageOptionsExpanded = false;
   let disposeRecordingReview: (() => void) | null = null;
   let disposeWritingRevision: (() => void) | null = null;
@@ -674,7 +691,11 @@ export async function mountPractice(
         "Some saved records could not be read. Export a backup before attempting repairs.",
         "Einige gespeicherte Einträge sind nicht lesbar. Exportiere vor einer Reparatur eine Sicherung.",
       );
-    return reduceAutomaticityEvents(read.events, language, now());
+    const reduced = reduceAutomaticityEvents(read.events, language, now());
+    return {
+      ...reduced,
+      incomplete: read.unreadable.length > 0 || reduced.rejected.length > 0,
+    };
   };
   const assertEditable = () => {
     if (!editing)
@@ -1156,7 +1177,10 @@ export async function mountPractice(
   historyDisclosure.id = "practice-history";
   const openHistory =
     location.hash === "#practice-history" ||
-    (requested.get("review") === "1" &&
+    // A teacher's review link belongs to the professional form below.
+    // Learners continue to get their own response history.
+    (!staffRole &&
+      requested.get("review") === "1" &&
       !requested.has("attempt") &&
       !requested.has("repairOf") &&
       !requested.has("task") &&
@@ -1554,15 +1578,37 @@ export async function mountPractice(
         );
     }
   }
-  function renderDailyPlan(): void {
+  function renderDailyPlan(): DailyPracticePlan {
     const focusedControl = document.activeElement?.id;
-    const { plan, unreadable } = loadDailyPlan(localStorage, language, now());
+    const at = now();
+    const { plan, unreadable } = loadDailyPlan(localStorage, language, at);
     if (plan.paused) focusSection.open = true;
-    const count = dailyResponseCount(
-      ledger().attempts.map((row) => row.attempt),
-      language,
-      now(),
+    const evidence = ledger();
+    const attempts = evidence.attempts.map((row) => row.attempt);
+    const count = dailyResponseCount(attempts, language, at);
+    // Keep an open result in sync when the learner changes today's goal.
+    const milestone = taskPanel.querySelector<HTMLElement>(
+      "[data-practice-milestone]",
     );
+    if (milestone) {
+      const last = attempts.at(-1);
+      const support = readSupportLanguage(language);
+      const message =
+        last &&
+        last.id === session.submittedId &&
+        Date.parse(last.at) <= Date.parse(at)
+          ? practiceMilestone(
+              unreadable || evidence.incomplete ? null : plan,
+              count,
+              last.at,
+              support,
+            )
+          : null;
+      milestone.lang = support;
+      milestone.dir = support === "fa" ? "rtl" : "ltr";
+      milestone.textContent = message ?? "";
+      milestone.hidden = !message;
+    }
     const goal = element("select");
     goal.id = "daily-response-goal";
     const label = element(
@@ -1662,6 +1708,7 @@ export async function mountPractice(
       );
     if (focusedControl === goal.id) goal.focus();
     else if (focusedControl === pause.id) pause.focus();
+    return plan;
   }
   function expose(kind: "example" | "hint" | "solution"): void {
     assertEditable();
@@ -2123,10 +2170,8 @@ export async function mountPractice(
       ),
       lessonTitle,
     );
-    if (
-      !retirement &&
-      loadDailyPlan(localStorage, language, now()).plan.paused
-    ) {
+    taskPaused = loadDailyPlan(localStorage, language, now()).plan.paused;
+    if (!retirement && taskPaused) {
       taskPanel.append(
         element(
           "p",
@@ -2569,8 +2614,8 @@ export async function mountPractice(
       const message = element(
         "p",
         t(
-          "This exercise has been replaced because its prompt did not reliably test the intended grammar. Your earlier work is kept below.",
-          "Diese Übung wurde ersetzt, weil ihre Aufgabenstellung die vorgesehene Grammatik nicht zuverlässig geprüft hat. Deine bisherige Arbeit bleibt unten erhalten.",
+          "This exercise has been updated. You can still view your earlier work below.",
+          "Diese Übung wurde aktualisiert. Deine bisherige Arbeit kannst du unten ansehen.",
         ),
       );
       message.setAttribute("role", "status");
@@ -2584,7 +2629,11 @@ export async function mountPractice(
       );
       const replacement = taskById.get(retirement.replacementTaskId)!;
       const updatedPrompt = element("p", undefined, "task-prompt");
-      appendPromptParts(updatedPrompt, replacement.prompt, language);
+      appendPromptParts(
+        updatedPrompt,
+        lessonInstructions(language, replacement).text,
+        language,
+      );
       taskPanel.append(
         message,
         updatedPrompt,
@@ -3414,8 +3463,33 @@ export async function mountPractice(
     outcome.setAttribute("aria-labelledby", "lesson-result-title");
     feedback.removeAttribute("data-feedback-first");
     taskPanel.append(form, feedback);
+    // A separate tab receives a copy only after a click. It cannot change a
+    // saved attempt, a pending answer or an explicit language preference.
+    const writingLevel = unit.level;
+    if (
+      !staffRole &&
+      !retirement &&
+      canRequestWriting(language, location.host, writingLevel, task)
+    ) {
+      void writingPilotAvailable(language).then((available) => {
+        if (!available || !form.isConnected) return;
+        const link = writingLink(
+          writingLevel,
+          f(
+            "بازبینی با مدرس در برگهٔ تازه · بدون نمره",
+            "Open a copy for teacher review · No grade",
+            "Kopie zur Prüfung öffnen · Ohne Note",
+          ),
+          answer,
+        );
+        link.lang = label.lang;
+        link.dir = label.dir;
+        feedback.after(link);
+      });
+    }
     if (session.submittedId) {
-      const saved = ledger().attempts.find(
+      const evidence = ledger();
+      const saved = evidence.attempts.find(
         (row) => row.attempt.id === session.submittedId,
       );
       if (saved) observeResponse(saved.attempt);
@@ -3480,7 +3554,11 @@ export async function mountPractice(
         }
       }
       if (saved) {
-        const count = ledger().attempts.filter(
+        const milestone = element("p");
+        milestone.dataset.practiceMilestone = "";
+        milestone.hidden = true;
+        outcome.append(milestone);
+        const count = evidence.attempts.filter(
           (row) => row.attempt.task.constructionId === unit.id,
         ).length;
         const progress = element(
@@ -3516,16 +3594,28 @@ export async function mountPractice(
         atEnd &&
         (category === "accepted" || category === "unscored")
       ) {
-        outcome.append(
-          element(
-            "p",
-            f(
-              "برای امروز کافی است. چند روز دیگر یک جمله را از حافظه بساز.",
-              "You can stop here. Try a sentence from memory in a few days.",
-              "Für heute reicht es. Bilde in ein paar Tagen einen Satz aus dem Gedächtnis.",
-            ),
-          ),
+        const support = readSupportLanguage(language);
+        const review =
+          saved && !evidence.incomplete
+            ? evidence.progress.find(
+                (row) =>
+                  row.constructionId === unit.id &&
+                  row.modality === task.modality &&
+                  row.lastAttemptAt === saved.attempt.at,
+              )
+            : undefined;
+        const invitation = element(
+          "p",
+          reviewInvitation(review?.nextReviewAt ?? null, now(), support) ??
+            {
+              fa: "برای امروز کافی است. دفعهٔ بعد یک جمله را از حافظه بساز.",
+              en: "You can stop here. Next time, try a sentence from memory.",
+              de: "Für heute reicht es. Bilde beim nächsten Mal einen Satz aus dem Gedächtnis.",
+            }[support],
         );
+        invitation.lang = support;
+        invitation.dir = support === "fa" ? "rtl" : "ltr";
+        outcome.append(invitation);
       }
       const finish = element(
         "a",
@@ -3601,7 +3691,10 @@ export async function mountPractice(
       );
       if (
         followUp &&
-        feedback.querySelector(".correction-sentence, .meaning-review")
+        // Keep the limits of an inconclusive check next to the saved draft.
+        feedback.querySelector(
+          ".correction-sentence, .meaning-review, [data-writing-scope], [data-usage-note]",
+        )
       ) {
         feedback.dataset.feedbackFirst = "";
       }
@@ -4041,6 +4134,13 @@ export async function mountPractice(
     if (document.hidden) microphoneRequest?.abort();
   });
   window.addEventListener("storage", (event) => {
+    if (event.key === dailyPlanKey(language, practiceDay(now()))) {
+      // Only a pause change needs a new task view in a read-only tab.
+      // Leave the editing tab's unsaved input and recordings alone.
+      const { paused } = renderDailyPlan();
+      if (!editing && paused !== taskPaused) renderTask();
+      return;
+    }
     if (busy) return;
     if (
       event.key?.startsWith(`automaticity:v2:${language}:event:`) ||
@@ -4060,6 +4160,7 @@ export async function mountPractice(
     )
       return;
     renderTask();
+    if (session.submittedId) renderDailyPlan();
   });
   window.addEventListener("pagehide", () => {
     disposeRecordingReview?.();
@@ -4181,8 +4282,18 @@ export async function mountPractice(
           renderFocus();
         },
         editing,
+        // Starting a fresh exercise removes transient query parameters.
+        // Use the original request when opening the authorized review panel.
+        requested,
       )
     : () => {};
+  // Give a direct review link a keyboard destination only after the
+  // verified teacher panel exists. Leave explicit history links alone.
+  if (staffRole && !openHistory && reviewsDisclosure.open) {
+    const title = reviewsDisclosure.querySelector("summary");
+    title?.focus({ preventScroll: true });
+    title?.scrollIntoView({ block: "start" });
+  }
   // The fragment can arrive before the history panel exists. Wait for the
   // first task layout, and keep the summary's native keyboard behaviour.
   if (openHistory) {

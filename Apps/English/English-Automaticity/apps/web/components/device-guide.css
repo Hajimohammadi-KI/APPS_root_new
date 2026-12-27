@@ -388,6 +388,14 @@ html body #backup {
 .device-check label {
   border-block-start: 1px solid #d5e5e3;
 }
+/* The next-day explanation stays connected to the disabled control and
+   can wrap independently from the Persian question on a narrow phone. */
+.device-check [data-return-help] {
+  flex-basis: 100%;
+  line-height: 1.8;
+  font-size: 0.94rem;
+  color: #355659;
+}
 .device-check select,
 .device-check button {
   font: inherit;

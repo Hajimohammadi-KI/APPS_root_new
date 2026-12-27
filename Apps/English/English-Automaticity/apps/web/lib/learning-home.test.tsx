@@ -7,6 +7,7 @@ import { AppStoreProvider } from "../features/store/app-store";
 
 const daily: DailyDashboard = {
   responses: 0,
+  hasHistory: false,
   goal: 5,
   paused: false,
   streak: 0,
@@ -133,7 +134,7 @@ describe("home evidence and navigation", () => {
       "Rufe Gelerntes wieder ab.",
     );
   });
-  test("count remains exact when goal is exceeded and graph does not clip large counts", () => {
+  test("counts remain exact and one busy day earns a single practice mark", () => {
     const html = render("en", {
       ...daily,
       responses: 18,
@@ -142,7 +143,7 @@ describe("home evidence and navigation", () => {
     });
     expect(html).toContain('value="5" max="5"');
     expect(html).toContain('class="lh-day-count">18');
-    expect(html).toContain("height:100%");
+    expect(html.match(/data-practised="true"/g)).toHaveLength(1);
     expect(html).toContain("not language mastery");
   });
   test("learner names remain text with bidi isolation, and navigation uses existing paths", () => {

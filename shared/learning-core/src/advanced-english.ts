@@ -1,3 +1,5 @@
+// Preserve the writer’s reading when two predicates share a construction.
+import { linkedEnglishQuestion } from "./linked-english";
 // Check longer dependencies without relaxing the single-verb rules.
 import { extendedEnglishClauses } from "./advanced-english-context";
 // Verb frames tie an infinitive, pronoun or plural to its own governor.
@@ -78,15 +80,16 @@ function modalPerfect(sentence: string, offer: Offer) {
     offer("enModalBase", m.indices![2]![0], "had", "have", m[1]);
   }
 
+  // A past effect of a policy or decision can also follow modal have.
   for (const m of sentence.matchAll(
-    /\b((?:would|should|could|might|must)(?:n['’]t| not)?) (of) (?=(?:already |just |still |never |also )?(?:been|had|gone|known|told|asked|written|said|thought|seen|made|heard|spoken|taken|done|received|chosen|paid|tried|agreed|changed|accepted|arrived|left|replied|called|passed|arranged|noticed|checked|remembered|forgotten|finished|used|saved|applied|helped|bought|happened|come|sent|read|found|got|gotten|worked|considered|started|lost|missed|warned|understood|liked|preferred|offered|given|stayed|allowed|reached|wanted|won|brought|put)(?= |$|,))/dgu,
+    /\b((?:would|should|could|might|must)(?:n['’]t| not)?) (of) (?=(?:already |just |still |never |also )?(?:been|had|gone|known|told|asked|written|said|thought|seen|made|heard|spoken|taken|done|received|chosen|paid|tried|agreed|changed|accepted|arrived|left|replied|called|passed|arranged|noticed|checked|remembered|forgotten|finished|used|saved|applied|helped|bought|happened|come|sent|read|found|got|gotten|worked|considered|started|lost|missed|warned|understood|liked|preferred|offered|given|stayed|allowed|reached|wanted|won|brought|put|prevented|avoided|improved|reduced|expected|stopped|explained|decided|looked|spent|caused|waited|become|met|caught)(?= |$|,))/dgu,
   )) {
     // Might can be a noun ("the might of lost empires"). Require
     // personal pronoun, a named role or an overt modal negation. A
     // payer can also make a mistake with the written form of have.
     if (
       m[1] === "might" &&
-      !/\b(?:I|[Ss]he|[Hh]e|[Ii]t|[Tt]hey|[Ww]e|[Yy]ou|[Ss]omeone|[Nn]obody|[Ee]veryone|(?:[Tt]he|[Oo]ur|[Tt]heir|[Mm]y|[Hh]er|[Hh]is|[Aa]) (?:payer|funder|founder|customer|speaker|manager|author|editor|reviewer|writer|applicant|learner|teacher|student|reader|witness|organiser|organizer|driver|director|researcher)s?) $/u.test(
+      !/\b(?:I|[Ss]he|[Hh]e|[Ii]t|[Tt]hey|[Ww]e|[Yy]ou|[Ss]omeone|[Nn]obody|[Ee]veryone|(?:[Tt]he|[Oo]ur|[Tt]heir|[Mm]y|[Hh]er|[Hh]is|[Aa]) (?:payer|funder|founder|customer|speaker|manager|author|editor|reviewer|writer|applicant|learner|teacher|student|reader|witness|organiser|organizer|driver|director|researcher|measure|policy|decision|action|team|change|report)s?|(?:[Tt]hese|[Tt]hose) (?:measures|rules|changes|decisions|actions|reports|policies|results)) $/u.test(
         sentence.slice(0, m.index),
       )
     )
@@ -462,7 +465,8 @@ export function englishRegisterQuestion(
 ) {
   if (text.length > 500) return;
   // Multi-sentence context can distinguish a missed task from a memory.
-  const context = englishContextChoice(text, support);
+  const context =
+    englishContextChoice(text, support) ?? linkedEnglishQuestion(text, support);
   if (context) return context;
 
   // A meeting can be an event noun or an ongoing action. Asking keeps
@@ -1257,8 +1261,26 @@ export function reviewEnglishAuxiliaries(sentence: string, offer: Offer) {
     );
   }
 
+  // A second wh-clause can share the same reporting verb. Require a
+  // validated first embedded clause and keep new direct questions separate.
+  let previousEnd = -1;
   for (const m of sentence.matchAll(embedded)) {
-    if (!frame.test(sentence.slice(0, m.index).trimEnd())) continue;
+    const prefix = sentence.slice(0, m.index).trimEnd();
+    const connected =
+      previousEnd >= 0 &&
+      /^ (?:[A-Za-z]+ ){1,7}(?:and|or)$/u.test(prefix.slice(previousEnd));
+    // The first question may already use statement order. Link only
+    // unpunctuated coordinated questions with the same reporting frame.
+    const first =
+      /\b(?:where|why|when|how|whether) (?:I|he|she|we|you|they|it|(?:the|our|my|their|your) (?:class|course|bus|train|flight|lecture|session|lesson|meeting|event|office|library|teacher|project|exam|conference|report|programme|team)) (?:(?:will|would|can|could|may|might|must|has|had|have|was|were|is|are|should) )?(?:(?:already|not|still|actually|usually|normally) )?(?:go|goes|went|arrive|arrives|arrived|meet|meets|met|start|starts|started|begin|begins|began|come|comes|came|work|works|worked|end|ends|ended|leave|leaves|left|open|opens|opened|close|closes|closed|be|is|was|live|lives|lived|happened|happens|lasts|take|takes|return|returns|returned)(?: (?:here|there|home|tomorrow|today|yesterday|now|back|late|early|ready|available|closed|open|again|online|in \p{Lu}\p{Ll}+)){0,2} (?:and|or)$/u.exec(
+        prefix,
+      );
+    if (
+      !frame.test(prefix) &&
+      !connected &&
+      !(first && frame.test(prefix.slice(0, first.index).trimEnd()))
+    )
+      continue;
     const aux = m[3]!,
       who = m[4]!;
     const [start, end] = m.indices![2]!,
@@ -1272,6 +1294,7 @@ export function reviewEnglishAuxiliaries(sentence: string, offer: Offer) {
       )
     )
       continue;
+    previousEnd = end;
     offer("enEmbedded", start, m[2]!, who + " " + aux, m[1]);
   }
   const m = fronted.exec(sentence);

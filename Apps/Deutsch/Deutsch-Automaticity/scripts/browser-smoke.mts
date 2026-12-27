@@ -15,7 +15,7 @@ const routes: Array<{
   { path: "/heute", title: /./, staticPage: true },
   {
     path: "/grammatik",
-    title: /Grammatik-Labor/,
+    title: /^Grammatik$/,
     titleSelector: ".topbar h2",
     staticPage: true,
   },
@@ -25,7 +25,7 @@ const routes: Array<{
   { path: "/fertigkeiten", title: /./ },
   { path: "/ressourcen", title: /Lernmaterial/ },
   { path: "/wiederholungen", title: /Wiederholungen/ },
-  { path: "/fehler", title: /Fehlermotor/ },
+  { path: "/fehler", title: /Fehlerwerkstatt/ },
   { path: "/audio", title: /Audio-Bibliothek/ },
   { path: "/themen", title: /Gesprächsstudio|Themen/ },
   { path: "/einstellungen", title: /Einstellungen/ },

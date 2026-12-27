@@ -1,5 +1,7 @@
 // A provider can produce fluent prose that contradicts a fact in the draft.
 // These are vetoes for external suggestions, never evidence of correctness.
+// Preserve the roles of the same words even after an unrelated repair.
+import { changedRelationship } from "./writing-role-claims";
 import { lookupVerb, verbs } from "./grammar-lexicon";
 
 type Language = "en" | "de";
@@ -121,9 +123,9 @@ function group(words: string) {
   const forms = words.split(" ");
   for (const word of forms) markers.set(word, forms[0]!);
 }
-for (const words of [
-  "not",
-  "kein keine keinen keines keiner keinem",
+// Keep the modal sequence separate from dates and quantities. A verb
+// may move past an adverb, but it must keep its tense and modality.
+const modalForms = [
   "can",
   "may",
   "might",
@@ -134,12 +136,34 @@ for (const words of [
   "will",
   "shall",
   // A participle replaced by the modal infinitive keeps the same meaning.
-  "muss gemusst musst müssen müsst musste mussten musstet musstest müsse müssten müsste müsstest müsstet",
-  "darf gedurft darfst dürfen dürft durfte durften dürfe dürften dürfte",
+  "muss gemusst musst müssen müsst",
+  "musste mussten musstet musstest",
+  "müsse müssest müsset",
+  "müsste müssten müsstest müsstet",
+  "darf gedurft darfst dürfen dürft",
+  "durfte durftest durften durftet",
+  "dürfe dürfest dürfet",
+  "dürfte dürftest dürften dürftet",
   // The learner spelling gekönnt still expresses ability in a modal cluster.
-  "kann gekonnt gekönnt kannst können könnt konnte konnten könne könnten könnte",
-  "soll gesollt sollst sollen sollt sollte sollten",
-  "wollen willst wollt wollte wollten wolle",
+  "kann gekonnt gekönnt kannst können könnt",
+  "konnte konntest konnten konntet",
+  "könne könnest könnet",
+  "könnte könntest könnten könntet",
+  "soll gesollt sollst sollen sollt",
+  "sollte solltest sollten solltet",
+  "solle sollest sollet",
+  // Agreement can change the ending, but past intent and reported
+  // speech are separate claims even when both use the same verb stem.
+  "wollen willst wollt",
+  "wollte wolltest wollten wolltet",
+  "wolle wollest wollet",
+];
+// Derive the marker set from exactly the same forms used for agreement.
+const modalMarkers = new Set(modalForms.map((words) => words.split(" ")[0]!));
+for (const words of [
+  "not",
+  "kein keine keinen keines keiner keinem",
+  ...modalForms,
   "steigt steigen stieg stiegen stiege gestiegen",
   "sinkt sinken sank sanken sänke sänken gesunken",
   "rise rises rose risen rising",
@@ -239,19 +263,18 @@ function anchors(text: string) {
       )
     )
       marker = "last";
-    // Ich will is the singular of wollen. English will stays a separate modal.
+    // A German intention can move after the infinitive in a subordinate
+    // clause. Require a German subject in that clause and never look back
+    // through punctuation. English "will" remains its own modal.
     if (
       word === "will" &&
-      /\b(?:ich|er|sie|es) $/u.test(normalized.slice(0, match.index))
+      /\b(?:(?:ich|er|sie|es)|(?:weil|dass|obwohl|wenn|ob|damit|falls|bevor|sobald|solange) (?:ich|er|sie|es) (?:[\p{L}\p{M}-]+ ){0,12}[\p{L}\p{M}]+(?:en|ern|eln)) $/u.test(
+        normalized.slice(Math.max(0, match.index! - 192), match.index),
+      )
     )
       marker = "wollen";
     if (marker) {
-      if (
-        /^(?:must|may|might|would|could|can|will|shall|should|muss|darf|kann|soll|wollen)$/u.test(
-          marker,
-        )
-      )
-        modality.push(marker);
+      if (modalMarkers.has(marker)) modality.push(marker);
       else facts.push(marker);
     }
     // Time units also matter with a written number, e.g. two days or hours.
@@ -673,6 +696,38 @@ function unexplainedWords(before: string[], after: string[]) {
   return added.some((word) => !optional.test(word));
 }
 
+// Compare a documented grammar change with its own local construction.
+// These substitutions are evidence for a veto check only. They are never
+// returned as a suggestion and cannot grant a score or override quotations.
+function evidencedSource(source: string, target: string) {
+  let aligned = source;
+  // Missing apostrophes do not mean the learner intended an affirmative.
+  // Require a lowercase negative after a subject and keep its polarity.
+  aligned = aligned.replace(
+    /\b((?:I|[Yy]ou|[Hh]e|[Ss]he|[Ww]e|[Tt]hey|[Ii]t) )((?:do|does|did|has|have|had|is|are|was|were|should|could|would|must|need)nt)(?= [a-z])/gu,
+    (_, subject: string, verb: string) => subject + verb.slice(0, -1) + "'t",
+  );
+  // A redundant degree word is not a second quantity. Never drop more
+  // before a noun, amount or bare than-clause.
+  aligned = aligned.replace(
+    /\bmore (?=(?:cheaper|faster|higher|lower|better|worse|easier|harder|safer|bigger|smaller|healthier|simpler|quicker|longer|shorter) than\b)/gu,
+    "",
+  );
+  // Preserve the second modal in a counterfactual. Only possession of a
+  // resource after if licenses this comparison, never a conditional result
+  // or a perfect participle after would have.
+  const conditional =
+    /^(If (?:I|he|she|we|they|you) )would have ((?:a little |much |some |a bit )?(?:more|enough|less|extra) (?:money|time|space|experience|support|help|information|freedom|opportunities|resources|confidence|practice)),? (?:I|she|he|we|they|you|it|my [a-z]+) (?:would|could|might|wouldn['’]t|couldn['’]t) /u.exec(
+      aligned,
+    );
+  if (
+    conditional &&
+    target.startsWith(conditional[1]! + "had " + conditional[2])
+  )
+    aligned = aligned.replace(" would have ", " had ");
+  return aligned;
+}
+
 // Hold a single unexplained substitution even if the other sentences
 // contain verified corrections. A finite verb may legitimately move, but
 // moving only/nur to a different position changes what it restricts.
@@ -689,6 +744,55 @@ function changedWord(source: string, target: string, rawOffsets: boolean) {
       .replace(/n't\b/giu, " not")
       // A language level is unchanged if its German label is supplied.
       .replace(/\bNiveau (?=[ABC][12]\b)/gu, "")
+      // Only align an inflection licensed by the surrounding words.
+      // Keep used to + base separate from be used to + -ing, and
+      // never treat stopped as a present tense without a past cue.
+      .replace(
+        /\b((?:am|is|are|was|were|be|been|get|got) used to )get(?= up\b)/gu,
+        "$1getting",
+      )
+      .replace(
+        /\bstop(?= [a-z]+ing(?: [a-z]+){0,4} (?:yesterday|last (?:week|month|year))\b)/gu,
+        "stopped",
+      )
+      .replace(
+        /\b(hätte(?:n|st|t)? (?:[\p{L}-]+ ){1,8})bestehen(?=[.!?;]|$)/gu,
+        "$1bestanden",
+      )
+      // Keep tense and number evidence: a plural noun is already
+      // present and perfect/modal auxiliaries constrain the verb form.
+      .replace(
+        /\b([Tt])his (?=(?:measures|problems|findings|changes|questions|issues|plans|models|examples|methods|results|studies|projects|conditions|reasons|difficulties|decisions|articles|reports|advantages|disadvantages|proposals|students|rules|situations|solutions)\b)/gu,
+        "$1hese ",
+      )
+      .replace(
+        /\b((?:would|should|could|must|may|might|will|can) (?:not |never |also )?)spent\b/gu,
+        "$1spend",
+      )
+      .replace(
+        /\b((?:have|has|had) (?:already |never |not )?)spend\b/gu,
+        "$1spent",
+      )
+      .replace(
+        /\b((?:have|has|had) (?:already |never |not )?)lead(?= to )/gu,
+        "$1led",
+      )
+      .replace(
+        /\b((?:decided|decides|decide|plans?|intends?|wants?) )going(?= (?:by (?:bus|train|car|bike|plane)|to (?:the |a |an |\p{Lu})))/gu,
+        "$1to go",
+      )
+      // A repeated s in the inflection of Ergebnis is not a general
+      // exception for changed names. Email can mean enamel; require
+      // explicit correspondence before aligning it with E-Mail.
+      .replace(/\bErgebnise(n?)\b/gu, "Ergebnisse$1")
+      .replace(
+        /\b((?:(?:Vielen )?Dank für|danke für|schreibe|schreiben|erhalte|bekomme|sende|lese) (?:Ihre|deine|die|eine|seine|meine) )Email\b/gu,
+        "$1E-Mail",
+      )
+      .replace(
+        /\bEmail(?= (?:schreiben|senden|schicken|erhalten|bekommen|lesen|beantworten|geschrieben|gesendet|geschickt|gelesen|beantwortet)\b)/gu,
+        "E-Mail",
+      )
       .replace(/\bumsteigen\b/gu, "steigen um")
       // Reconstruct both tokens for a separable timetable verb. The
       // alignment must still preserve the subject and the exact particle.
@@ -775,6 +879,47 @@ function changedWord(source: string, target: string, rawOffsets: boolean) {
   return !plausibleForm(left, right);
 }
 
+// An article can change case or spelling without changing its referent.
+// Replacing a definite reference with an indefinite one (or vice versa)
+// is a meaning choice. Compare occurrences per head, not article totals:
+// "an engineer met the engineer" is not interchangeable with its converse.
+function referenceShift(source: string, target: string, language?: Language) {
+  const articles = (text: string) => {
+    const entries = new Map<string, boolean[]>();
+    const remember = (head: string, definite: boolean) => {
+      const key = head.toLowerCase(),
+        seen = entries.get(key) ?? [];
+      seen.push(definite);
+      entries.set(key, seen);
+    };
+    if (language !== "de") {
+      for (const m of text.matchAll(/\b(the|an?) +([\p{L}\p{M}]+)/giu))
+        remember(m[2]!, m[1]!.toLowerCase() === "the");
+    }
+    if (language !== "en") {
+      // A German noun carries the reference across an adjective ending.
+      // Contractions such as zum include an article. A second determiner
+      // starts a separate phrase in "einem die Sprache". It is not an adjective.
+      for (const m of text.matchAll(
+        /\b([Dd](?:er|ie|as|en|em|es)|[Ee]in(?:e|en|er|em|es)?|[Zz]um|[Zz]ur|[Ii]m|[Ii]ns|[Aa]m|[Aa]ns|[Bb]eim|[Vv]om) +(?:(?!(?:d(?:er|ie|as|en|em|es)|ein(?:e|en|er|em|es)?) +)\p{Ll}+e[nrms]? +){0,2}(\p{Lu}[\p{L}\p{M}]*)/gu,
+      ))
+        remember(m[2]!, !/^ein/iu.test(m[1]!));
+    }
+    return entries;
+  };
+  const before = articles(source),
+    after = articles(target);
+  for (const [key, prior] of before) {
+    const changed = after.get(key);
+    if (
+      changed &&
+      prior.some((v, i) => changed[i] !== undefined && v !== changed[i])
+    )
+      return true;
+  }
+  return false;
+}
+
 // This guard cannot infer a missing fact. It may decline a rewrite but
 // never awards a grade. Re-evaluate the combined sentence as well as rows.
 export function preservesWritingFacts(
@@ -807,18 +952,32 @@ export function preservesWritingFacts(
   for (const [i, source] of x.entries()) {
     const target = y[i]!;
     if (source === target) continue;
+    // Allow only the exact written contraction before a German noun.
+    // The full sentence must otherwise be identical, including its facts.
+    if (
+      language !== "en" &&
+      (source.replace(/\bin das (?=\p{Lu})/gu, "ins ") === target ||
+        target.replace(/\bin das (?=\p{Lu})/gu, "ins ") === source)
+    )
+      continue;
+    if (referenceShift(source, target, language)) return false;
     if (
       (source.endsWith("?") && target.endsWith(".")) ||
       (target.endsWith("?") && source.endsWith("."))
     )
       return false;
+    // Normalize only supported local grammar before comparing polarity
+    // and lexical content. Names, roles and time still see the raw text.
+    const aligned = evidencedSource(source, target);
     if (
-      anchors(source) !== anchors(target) ||
+      anchors(aligned) !== anchors(target) ||
       // Even if all counts match, ownership and the scope of not can differ.
-      scopeShift(source, target) ||
+      scopeShift(aligned, target) ||
       actorShift(source, target) ||
       // Short, explicit feedback is held to the same standard as a full draft.
-      changedWord(source, target, rawOffsets) ||
+      changedWord(aligned, target, rawOffsets) ||
+      // Case and particles can reverse a claim with no change in word order.
+      changedRelationship(source, target, language) ||
       swappedParticipants(source, target) ||
       tenseShift(source, target, language)
     )

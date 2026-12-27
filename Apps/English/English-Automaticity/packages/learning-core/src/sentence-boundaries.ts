@@ -54,8 +54,10 @@ function english(suggest: Suggest) {
   const subject = "(?:I|he|she|it|we|they)";
   const dependent =
     "(?:was|were|is|are|has|had|have|will|would|did|do|does|can|could|arrived|left|went|came|called|finished|received|returned|worked|got|started|opened|closed|moved|lost|checked|reached|sent|met|began|ended|joined|approved|submitted)";
+  // A finite main clause may begin with a regular past-tense verb.
+  // Keep the explicit set so a participial modifier alone cannot trigger it.
   const main =
-    "(?:have|had|has|is|are|was|were|will|would|could|can|must|should|went|found|saw|sent|got|left|came|called|received|decided|asked|moved|started|began|worked|noticed|wanted|realized|realised|became|needed|took|learned|bought|made|discovered|returned|wrote|met)";
+    "(?:have|had|has|is|are|was|were|will|would|could|can|must|should|went|found|saw|sent|got|left|came|called|received|decided|asked|moved|started|began|worked|noticed|wanted|realized|realised|became|needed|took|learned|bought|made|discovered|returned|wrote|met|checked|visited|finished|learned|studied|travelled|traveled|waited|walked|stayed|played|enjoyed|joined|continued)";
   const nested =
     /\b(?:if|who|whom|which|whether|when|and|or|but|that|because|as|until|where|what|how|known|told|said|found|heard|asked|thought|reported|learned|noticed|realized|realised|discovered)\b/u;
   suggest(

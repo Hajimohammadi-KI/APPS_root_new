@@ -122,6 +122,60 @@ register(
   Gewissen Unternehmen/Unternehmen Fach/Fächer Feld/Felder Gebiet/Gebiete
 `,
 );
+// Keep the inflection of common workplace, everyday and academic groups
+// together. Store both forms explicitly, including non-regular plurals.
+register(
+  "f",
+  `
+ Person/Personen Gruppe/Gruppen Klasse/Klassen Besprechung/Besprechungen
+ Fortbildung/Fortbildungen Konferenz/Konferenzen Debatte/Debatten Lesung/Lesungen
+ Sitzung/Sitzungen Untersuchung/Untersuchungen Methode/Methoden Studie/Studien
+ Regelung/Regelungen Vorschrift/Vorschriften Annahme/Annahmen Folge/Folgen
+ Auswirkung/Auswirkungen Voraussetzung/Voraussetzungen Veränderung/Veränderungen
+ Herausforderung/Herausforderungen Organisation/Organisationen Einrichtung/Einrichtungen
+ Erfahrung/Erfahrungen Bedingung/Bedingungen Kundin/Kundinnen
+ Kollegin/Kolleginnen Mitarbeiterin/Mitarbeiterinnen Prüfung/Prüfungen Vermieterin/Vermieterinnen
+ Unterstützung Zukunft Zusammenarbeit Kultur Region/Regionen Freizeit
+ Leistung/Leistungen Bildung Forschung Wohnung/Wohnungen Unterkunft/Unterkünfte
+ Gesellschaft/Gesellschaften Tätigkeit/Tätigkeiten Veranstaltung/Veranstaltungen
+ Abteilung/Abteilungen Gemeinde/Gemeinden Branche/Branchen Stadtverwaltung/Stadtverwaltungen
+`,
+);
+// The same head can follow several different prepositions in one letter.
+// Keep the masculine and feminine rental roles distinct.
+register(
+  "m",
+  `
+ Vermieter/Vermieter Workshop/Workshops Kongress/Kongresse Wettbewerb/Wettbewerbe
+ Austausch Sprachunterricht Integrationskurs/Integrationskurse
+ Beleg/Belege Teil/Teile Mitarbeiter/Mitarbeiter
+ Teilnehmer/Teilnehmer Schüler/Schüler Arbeitgeber/Arbeitgeber
+ Arbeitnehmer/Arbeitnehmer Ansprechpartner/Ansprechpartner Betreuer/Betreuer
+ Kursleiter/Kursleiter Schulabschluss/Schulabschlüsse Wohnraum
+`,
+);
+register(
+  "n",
+  `
+ Buch/Bücher Referat/Referate Treffen/Treffen
+ Verfahren/Verfahren Programm/Programme Modell/Modelle
+ Experiment/Experimente Konzept/Konzepte Training/Trainings
+ Interview/Interviews Produkt/Produkte Gebäude/Gebäude
+`,
+);
+// Ordinary concrete and abstract heads share the existing article,
+// inflection and capitalization checks. Only list attested plural forms;
+// never synthesize a plural in a mass-noun context.
+register(
+  "f",
+  `
+ Verbindung/Verbindungen Fabrik/Fabriken Industrie/Industrien Umwelt Natur
+ Versorgung Verbesserung/Verbesserungen Beziehung/Beziehungen
+ Vorbereitung/Vorbereitungen Erziehung Sicherheit Notwendigkeit/Notwendigkeiten
+ Konkurrenz Gegenwart Vergangenheit Bevölkerung/Bevölkerungen Umgebung/Umgebungen
+ Schwierigkeit/Schwierigkeiten Energie Gleichberechtigung Gleichheit Wissenschaft/Wissenschaften
+`,
+);
 // These forms can also be oblique singular nouns, substantivized adjectives
 // or plural-only nouns. Use them only when the article already fixes the
 // adjective ending. Never change their number or invent a singular.
@@ -159,7 +213,8 @@ const number =
 // Only reviewed stems may lose an ending. A generic suffix rule could
 // strip the end of an unrelated word, or the umlaut in a comparative.
 const adjective =
-  /^(neu|alt|älter|jünger|schön|klein|groß|gut|wichtig|richtig|falsch|frei|teuer|teur|günstig|billig|lang|kurz|warm|hell|schnell|freundlich|nett|passend|gemütlich|ruhig|dringend|eigen|nächst|letzt|erst|zweit|modern|privat|persönlich|ander|offen|einfach|ganz|weiter|zusätzlich|klar|kalt|jung|sozial|politisch|wirtschaftlich|finanziell|wissenschaftlich|unterschiedlich|verschieden|zuständig|verantwortlich|schlecht|positiv|negativ|spezifisch|allgemein|beruflich|zentral|einzeln|besonder|gering|gleich|hoh|entscheidend|notwendig|öffentlich|tatsächlich|wirklich|größer|größt|kleiner|ähnlich|aktuell|traditionell|echt|beid|möglich|besser|heutig|relevant|gesamt|fachlich|täglich|europäisch|erfolgreich|wesentlich|gemeinsam)(?:e|en|es|em|er)$/u;
+  // Attributive adjectives are recognized by a checked stem and ending.
+  /^(rot|blau|gelb|schwarz|weiß|grün|modern|verfügbar|betroffen|bisherig|langfristig|international|fremd|deutsch|englisch|interessant|bezahlbar|persönlich|allgemein|beruflich|unabhängig|erforderlich|verantwortlich|gemeinsam|kommend|anstehend|einzig|aktuell|neu|alt|älter|jünger|schön|klein|groß|gut|wichtig|richtig|falsch|frei|teuer|teur|günstig|billig|lang|kurz|warm|hell|schnell|freundlich|nett|passend|gemütlich|ruhig|dringend|eigen|nächst|letzt|erst|zweit|privat|ander|offen|einfach|ganz|weiter|zusätzlich|klar|kalt|jung|sozial|politisch|wirtschaftlich|finanziell|wissenschaftlich|unterschiedlich|verschieden|zuständig|schlecht|positiv|negativ|spezifisch|zentral|einzeln|besonder|gering|gleich|hoh|entscheidend|notwendig|öffentlich|tatsächlich|wirklich|größer|größt|kleiner|ähnlich|traditionell|echt|beid|möglich|besser|heutig|relevant|gesamt|fachlich|täglich|europäisch|erfolgreich|wesentlich|bewährt)(?:e|en|es|em|er)$/u;
 const pluralArticle =
   /^(?:den|meinen|deinen|seinen|ihren|unseren|euren|keinen|diesen)$/u;
 const directObject =
@@ -188,6 +243,15 @@ function governedCase(
   if (prep === "aus" && /\b(?:von|vom)\b/u.test(before)) return;
   if (prep === "um" && !/\b(?:gehen|geht|ging|bitte|bitten) um $/u.test(before))
     return;
+  // A basis takes the dative after auf. A different verb can select
+  // accusative, so match the governor immediately before the preposition.
+  if (
+    prep === "auf" &&
+    /\b(?:basiert|basieren|basierte|basierten|beruht|beruhen|beruhte|beruhten) auf $/u.test(
+      before,
+    )
+  )
+    return "dat";
   // An article after a preposition can instead be a relative pronoun.
   if (/^(?:mit|bei|von|aus|seit|zu|für|ohne|gegen|um|durch)$/u.test(prep)) {
     if (
@@ -320,8 +384,21 @@ export function germanNounReview(
     const word = words[head];
     if (!word) continue;
     const singular = singulars.get(word);
-    // Buch and Film are also imperatives in the lower case. Include
-    // only the explicit countable plural forms used by this check.
+    // A fronted pronoun can precede the imperative buch. Read Das buch
+    // as a noun only with support such as a determiner and predicate.
+    if (
+      word === "buch" &&
+      tokens[head]![0] === "buch" &&
+      !stem &&
+      (/^(?:den|die)$/u.test(article) ||
+        (article === "das" &&
+          (i === 0 || /^[?!.,;:]$/u.test(words[i - 1]!)) &&
+          !/^(?:ist|war|wäre|wird|hat|hatte|soll|sollte|kann|gefällt|fehlt|liegt|steht|kostet|gehört|heißt|erscheint|handelt|beschreibt|erzählt|finde|lese|habe|brauche)$/u.test(
+            words[head + 1] ?? "",
+          )))
+    )
+      continue;
+    // Film can also be an imperative. Count its explicit plural separately.
     const plural =
       plurals.get(word) ??
       (counted && (word === "bücher" || word === "filme")
@@ -411,6 +488,83 @@ export function germanNounReview(
     )
       continue;
     let kind = governedCase(before, prep, capital);
+    // In a participation frame the preposition belongs to teilnehmen,
+    // not to a directional or spatial phrase. Do not reach through a
+    // conjunction, location or another verb to borrow its case.
+    const action = words.slice(head + 1, head + 5).join(" ");
+    const participates =
+      prep === "an" &&
+      /^(?:Kurs|Deutschkurs|Sprachkurs|Integrationskurs|Veranstaltung|Prüfung|Reise|Projekt|Treffen|Konferenz|Fortbildung|Kongress|Seminar|Workshop|Besprechung|Diskussion|Debatte|Wettbewerb|Programm|Training|Sitzung|Untersuchung|Studie|Ausflug|Feier|Spiel|Interview|Umfrage|Lesung|Gespräch)$/u.test(
+        capital,
+      ) &&
+      /^(?:(?:aktiv|regelmäßig|gern|gerne|oft|persönlich|selbst|online) )?(?:teilnehm(?:e|en|t)|teilnimmst|teilnimmt|teilzunehmen|teilgenommen|teilnahm(?:en|st|t)?|teil)\b/u.test(
+        action,
+      );
+    if (participates) kind = "dat";
+    // Invariant nouns are not necessarily plural. In a nominative
+    // group like der neue Mitarbeiter only the singular takes der here.
+    if (
+      !kind &&
+      singular &&
+      plural &&
+      article === "der" &&
+      singular.gender === "m" &&
+      stem &&
+      words[adj] === stem + "e"
+    )
+      continue;
+    // The form of Lehrer or Vermieter alone does not determine number.
+    // With der immediately before a bare masculine role and a speech
+    // verb immediately after it, mit requires the singular dative dem.
+    if (
+      kind === "dat" &&
+      prep === "mit" &&
+      article === "der" &&
+      !stem &&
+      singular?.gender === "m" &&
+      singular.singular === singular.plural &&
+      /^(?:sprechen|gesprochen|reden|geredet|telefonieren|telefoniert|verhandeln|verhandelt|diskutieren|diskutiert|arbeiten|gearbeitet)$/u.test(
+        following,
+      )
+    ) {
+      add(i, "dem", "article");
+      continue;
+    }
+    // An overtly plural article and weak adjective after a dative
+    // preposition identify plural teachers even though Lehrer is invariant.
+    if (
+      kind === "dat" &&
+      singular &&
+      plural &&
+      article === "die" &&
+      stem &&
+      singular.gender === "m" &&
+      words[adj] === stem + "en" &&
+      /er$/u.test(token)
+    ) {
+      add(i, "den", "article");
+      add(head, dativePluralOf(token), "plural");
+      continue;
+    }
+    // A separated auxiliary can follow und or an explicit place adverb.
+    // Require a direct transitive participle before changing feminine
+    // articles or choosing masculine accusative over a nominative.
+    if (
+      !kind &&
+      singular &&
+      !plural &&
+      stem &&
+      /\b(?:und |aber |dann )?(?:habe|habt|haben|hat|hast|hatte|hatten) (?:dort |hier |gestern |heute |schon |auch |gerade |noch |dann ){0,3}$/u.test(
+        before,
+      ) &&
+      /^(?:gekauft|bestellt|besucht|gefunden|gemietet|gelesen|gesehen|erhalten|bekommen|geschrieben|gebucht|beantragt|ausgewählt|gewählt|reserviert|gemacht)\b/u.test(
+        action,
+      ) &&
+      !/\b(?:worden|werden|wird|wurde|sein|ist|werden|kann|hat)\b/u.test(
+        words.slice(head + 2, head + 4).join(" "),
+      )
+    )
+      kind = "acc";
     // In an ohne ... zu clause the infinitive governs the object. Only
     // unambiguous transitive verbs license overriding a possible dative.
     // Both öffnen and zahlen can leave an object implicit and name

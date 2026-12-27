@@ -129,6 +129,8 @@ async function walk(i, width) {
     const repairY = await visible(repair, "repair action");
     await expect(repair).toHaveText("اصلاح پاسخم");
     await expect(result).toHaveAttribute("data-result", "grammar");
+    const milestone = page.locator("[data-practice-milestone]");
+    await expect(milestone).toContainText("اولین پاسخ امروز ثبت شد");
     await expect(next).toHaveCount(0);
     await expect(page.locator(".correction-sentence")).toContainText(
       lesson.correct,
@@ -144,6 +146,7 @@ async function walk(i, width) {
     await visible(answer, "original answer");
     await submit(lesson.correct);
     await expect(result).toHaveAttribute("data-result", "accepted");
+    await expect(milestone).toBeHidden();
     const saved = await page.evaluate(
       (lang) => {
         const rows = Object.keys(localStorage)
@@ -193,6 +196,39 @@ async function walk(i, width) {
       }
       await submit(text);
       await visible(result, stage + " outcome");
+      if (stage === "vary" && width === 390) {
+        await expect(milestone).toContainText("به هدف تمرین امروز رسیدی");
+        const peer = await ctx.newPage();
+        const peerUrl = new URL("/practice", base);
+        peerUrl.searchParams.set(
+          "task",
+          new URL(page.url()).searchParams.get("task"),
+        );
+        await peer.goto(peerUrl.href);
+        const peerMilestone = peer.locator("[data-practice-milestone]");
+        await expect(peerMilestone).toBeVisible();
+        await page.locator("#daily-response-goal").evaluate((goal) => {
+          goal.value = "5";
+          goal.dispatchEvent(new Event("change"));
+        });
+        await expect(milestone).toBeHidden();
+        await expect(peerMilestone).toBeHidden();
+        await expect(peer.locator("#daily-response-goal")).toHaveValue("5");
+        await expect(answer).toHaveValue(text);
+        const toggle = page.locator("#daily-practice-toggle");
+        const peerAnswer = peer.locator("#practice-response");
+        await toggle.evaluate((button) => button.click());
+        await expect(peerAnswer).toHaveCount(0);
+        await peer.reload();
+        await expect(peer.locator("#daily-practice-toggle")).toHaveText(
+          /Resume practice|Weiterüben/,
+        );
+        await toggle.evaluate((button) => button.click());
+        await expect(peerAnswer).toHaveValue(text);
+        await expect(peerAnswer).toBeDisabled();
+        await expect(answer).toHaveValue(text);
+        await peer.close();
+      }
       const accepted = ["vary", "repair", "retain"].includes(stage);
       await expect(result).toHaveAttribute(
         "data-result",
@@ -207,6 +243,22 @@ async function walk(i, width) {
     await visible(finish, "finish after review");
     await finish.click();
     await expect(link).toBeVisible();
+    if (width === 390) {
+      const retired = i
+        ? "de.c.005.retrieve.98.cues-202611013.distinct-202611022.speaking"
+        : "en.c.096.retrieve.98.cues-202611013.distinct-202611022.speaking";
+      await page.goto(base + "/practice?task=" + retired);
+      const preview = page.locator(".task-panel .task-prompt").first();
+      await expect(preview).toBeVisible();
+      const instruction = (await preview.innerText()).trim();
+      assert.doesNotMatch(instruction, /\b(write|schreibe)\b/i);
+      await page
+        .getByRole("button", {
+          name: /Continue with the updated exercise|Mit der neuen Übung fortfahren/,
+        })
+        .click();
+      await expect(question).toHaveText(instruction, { useInnerText: true });
+    }
     console.log(
       lesson.id,
       width,

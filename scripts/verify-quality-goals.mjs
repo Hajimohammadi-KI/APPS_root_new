@@ -62,6 +62,31 @@ for (const [browserType, profile] of [
           ).toBeVisible();
           const report = panel.locator("[data-device-report]");
           await expect(report).toBeDisabled();
+          // A device change can reset the transfer rows. Observe the actual
+          // enabled state, then await the click and its own download together.
+          // A blocked click must fail this test without an orphaned timeout.
+          const receiveReport = async () => {
+            await expect(report).toBeEnabled();
+            const [file] = await Promise.all([
+              p.waitForEvent("download"),
+              report.click(),
+            ]);
+            assert.equal(
+              file.suggestedFilename(),
+              "device-check-" + lang + ".json",
+            );
+            assert.equal(await file.failure(), null);
+            return JSON.parse(await readFile(await file.path(), "utf8"));
+          };
+          // A first visit cannot count as a next-day visit. Separate
+          // accessibility checks must start blank even after keyboard use.
+          await expect(
+            panel.locator("[data-observation=tomorrow]"),
+          ).toBeDisabled();
+          for (const id of ["keyboard", "reader", "zoom", "offlineLaunch"])
+            await expect(
+              panel.locator("[data-observation=" + id + "]"),
+            ).toHaveValue("not-tested");
           await panel
             .locator("[data-observation=launch]")
             .selectOption("problem");
@@ -74,11 +99,11 @@ for (const [browserType, profile] of [
             "not-tested",
           );
           await fit();
-          const save = p.waitForEvent("download");
-          await report.click();
-          const result = JSON.parse(
-            await readFile(await (await save).path(), "utf8"),
+          // The unrelated launch observation must survive both peer changes.
+          await expect(panel.locator("[data-observation=launch]")).toHaveValue(
+            "problem",
           );
+          const result = await receiveReport();
           assert.deepEqual(
             Object.keys(result).sort(),
             [
@@ -89,10 +114,14 @@ for (const [browserType, profile] of [
               "standaloneNow",
               "peer",
               "source",
+              // Only a coarse time category, never the first visit timestamp.
+              "returnTiming",
               "observations",
             ].sort(),
           );
           assert.equal(result.language, lang);
+          assert.equal(result.version, 2);
+          assert.equal(result.returnTiming, "not-tested");
           assert.equal(result.source, "self-report");
           assert.equal(
             result.observations.filter((x) => x.result !== "not-tested").length,
@@ -146,9 +175,18 @@ for (const [browserType, profile] of [
           ).toBeVisible();
           assert.deepEqual((await saved()).prefs, prefs);
           await p.locator("[data-short]").click();
-          // Use real clock intervals; verify persisted seconds for all three screen types.
+          // Wait for two observed timer changes on each screen. Fixed sleeps
+          // can expire while a loaded WebKit tab is still opening a disclosure.
+          const sampleVisibleTime = async () => {
+            const timer = p.locator(".session-clock [role=timer]");
+            await expect(timer).toBeVisible();
+            for (let second = 0; second < 2; second++) {
+              const prior = await timer.innerText();
+              await expect(timer).not.toHaveText(prior, { timeout: 7500 });
+            }
+          };
           await p.locator("[data-run-clock]").click();
-          await p.waitForTimeout(2250);
+          await sampleVisibleTime();
           await p
             .locator("[data-response]")
             .fill(
@@ -158,9 +196,17 @@ for (const [browserType, profile] of [
             );
           await p.locator("[data-send]").click();
           await expect(p.locator("[data-verdict=error]")).toBeVisible();
-          await p.waitForTimeout(2250);
-          await p.locator("[data-analysis] summary").click();
-          await p.waitForTimeout(2250);
+          await sampleVisibleTime();
+          // Use the keyboard to open the real details element, and assert
+          // the rule is visible before assigning its timer interval.
+          await p.locator("[data-analysis] summary").focus();
+          await p.keyboard.press("Enter");
+          await expect(p.locator("[data-analysis]")).toHaveJSProperty(
+            "open",
+            true,
+          );
+          await expect(p.locator("[data-analysis] .ac-stack")).toBeVisible();
+          await sampleVisibleTime();
           await p.locator("[data-pause-clock]").click();
           await p.locator("[data-effort] summary").click();
           await expect(p.locator("[data-effort] li")).toHaveCount(3);
@@ -185,6 +231,59 @@ for (const [browserType, profile] of [
           await expect(p.locator("[data-response]")).toHaveValue(draft);
           assert.deepEqual((await saved()).prefs, prefs);
           await fit();
+          // Simulate the dates only in this throwaway context, after the
+          // real timer checks. A date change only enables an explicit choice.
+          const openReport = async () => {
+            // After a reload Chromium treats the same hash as an in-page
+            // jump. Only require a response on a real document navigation.
+            if (p.url() !== new URL("/#install", base).href)
+              await navigate("/#install");
+            if (!(await p.locator("#install").evaluate((d) => d.open)))
+              await p.locator("#install > summary").click();
+            if (!(await panel.evaluate((d) => d.open)))
+              await panel.locator("summary").click();
+          };
+          await p.clock.setFixedTime(new Date(2026, 11, 26, 10));
+          await openReport();
+          const tomorrow = panel.locator("[data-observation=tomorrow]");
+          await panel
+            .locator("[data-observation=start]")
+            .selectOption("observed");
+          await panel
+            .locator("[data-observation=reader]")
+            .selectOption("problem");
+          await panel.locator("[data-save-observations]").click();
+          await expect(tomorrow).toBeDisabled();
+          await expect(panel.locator("[data-return-help]")).toBeVisible();
+          await fit();
+          await p.clock.setFixedTime(new Date(2026, 11, 27, 9));
+          const nextVisit = await p.reload({ waitUntil: "networkidle" });
+          assert.equal(nextVisit?.status(), 200);
+          await openReport();
+          await expect(tomorrow).toBeEnabled();
+          await expect(tomorrow).toHaveValue("not-tested");
+          await expect(panel.locator("[data-observation=reader]")).toHaveValue(
+            "problem",
+          );
+          await expect(
+            panel.locator("[data-observation=keyboard]"),
+          ).toHaveValue("not-tested");
+          await tomorrow.selectOption("observed");
+          // No reported return before the learner actually chose this value.
+          await expect(tomorrow).toHaveValue("observed");
+          const nextDay = await receiveReport();
+          assert.equal(nextDay.returnTiming, "next-day");
+          assert.equal(
+            nextDay.observations.find((r) => r.id === "reader").result,
+            "problem",
+          );
+          assert.equal(
+            nextDay.observations.find((r) => r.id === "tomorrow").result,
+            "observed",
+          );
+          assert.equal(JSON.stringify(nextDay).includes(draft), false);
+          await panel.locator("[data-forget-observations]").click();
+          assert.deepEqual(await localKey(), []);
           assert.deepEqual(failures, []);
           console.log(
             lang,

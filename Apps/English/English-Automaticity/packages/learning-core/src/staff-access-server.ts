@@ -19,6 +19,7 @@ import {
 } from "./staff-account-store";
 
 export type { StaffRole } from "./staff-account-store";
+import { localPreview, type PilotEnvironment } from "./writing-pilot-local";
 export interface StaffConfig {
   sessionSecret?: string;
   setupSecret?: string;
@@ -58,26 +59,47 @@ function publicOrigin(request: Request): string {
     : url.origin;
 }
 /** Existing private role credentials remain usable only before an account document exists. */
-export function staffConfigFromEnvironment(): StaffConfig {
-  const token = process.env.BLOB_READ_WRITE_TOKEN;
+export function staffConfigFromEnvironment(
+  env: PilotEnvironment = process.env,
+): StaffConfig {
+  // The explicitly launched writing sandbox has its own teacher password and
+  // signing key. It never consults, creates or modifies a hosted staff account.
+  // A missing production store still fails closed outside the isolated preview.
+  if (localPreview("en", env) || localPreview("de", env)) {
+    return {
+      teacherPassword: env.LANGUAGE_WRITING_TEACHER!,
+      sessionSecret: createHmac("sha256", env.LANGUAGE_WRITING_KEY!)
+        .update("writing-staff-session")
+        .digest("hex"),
+      store: {
+        async read() {
+          return null;
+        },
+        async write() {
+          throw new Error("read_only_pilot");
+        },
+      },
+    };
+  }
+  const token = env.BLOB_READ_WRITE_TOKEN;
   return {
-    ...(process.env.LANGUAGE_TEACHER_PASSWORD
-      ? { teacherPassword: process.env.LANGUAGE_TEACHER_PASSWORD }
+    ...(env.LANGUAGE_TEACHER_PASSWORD
+      ? { teacherPassword: env.LANGUAGE_TEACHER_PASSWORD }
       : {}),
-    ...(process.env.LANGUAGE_DEVELOPER_PASSWORD
-      ? { developerPassword: process.env.LANGUAGE_DEVELOPER_PASSWORD }
+    ...(env.LANGUAGE_DEVELOPER_PASSWORD
+      ? { developerPassword: env.LANGUAGE_DEVELOPER_PASSWORD }
       : {}),
-    ...(process.env.LANGUAGE_STAFF_SESSION_SECRET
-      ? { sessionSecret: process.env.LANGUAGE_STAFF_SESSION_SECRET }
+    ...(env.LANGUAGE_STAFF_SESSION_SECRET
+      ? { sessionSecret: env.LANGUAGE_STAFF_SESSION_SECRET }
       : {}),
-    ...(process.env.LANGUAGE_STAFF_SETUP_SECRET
-      ? { setupSecret: process.env.LANGUAGE_STAFF_SETUP_SECRET }
+    ...(env.LANGUAGE_STAFF_SETUP_SECRET
+      ? { setupSecret: env.LANGUAGE_STAFF_SETUP_SECRET }
       : {}),
     ...(token
       ? {
           store: createBlobStaffAccountStore(
             token,
-            process.env.LANGUAGE_STAFF_ACCOUNTS_PATH,
+            env.LANGUAGE_STAFF_ACCOUNTS_PATH,
           ),
         }
       : {}),
@@ -234,6 +256,13 @@ function sessionCookie(request: Request): string | null {
       .map((part) => part.trim())
       .find((part) => part.startsWith(`${cookieName}=`))
       ?.slice(cookieName.length + 1) ?? null
+  );
+}
+// Revalidate the signed HttpOnly cookie for every private pilot action. A
+// caller's claimed role, the current page or a browser preference is not proof.
+export async function writingTeacher(request: Request, config: StaffConfig) {
+  return (
+    (await readStaffSession(sessionCookie(request), config))?.role === "teacher"
   );
 }
 const both: readonly StaffRole[] = ["teacher", "developer"];

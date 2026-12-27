@@ -207,6 +207,34 @@ function grammarPage(
 describe("active Grammar-Labor answer handler", () => {
   it.each([
     [
+      "Die Kollegin, die neben mir sitzt, spricht auch Spanisch.",
+      "همکار خانمی که کنارم می‌نشیند اسپانیایی هم صحبت می‌کند.",
+    ],
+    [
+      "Der ältere der beiden Brüder arbeitet als Fahrer.",
+      "از آن دو برادر، برادر بزرگ‌تر راننده است.",
+    ],
+    ["Die Frau nebenan arbeitet als Übersetzerin.", "خانم همسایه مترجم است."],
+    [
+      "Der Musiker spricht ausgezeichnet Französisch.",
+      "موسیقی‌دان عالی فرانسوی حرف می‌زند.",
+    ],
+  ])(
+    "previews noun-led open drafts without storing progress for %s",
+    async (input, plan) => {
+      const page = grammarPage("Ein anderes Beispiel.", { open: true });
+      await page.answer(input, plan);
+      expect(page.feedback.innerHTML).toContain(
+        'data-correction-verdict="not_assessed"',
+      );
+      expect(page.input.value).toBe(input);
+      expect(page.storage.has("deutsch-automaticity:grammar-progress:v3")).toBe(
+        false,
+      );
+    },
+  );
+  it.each([
+    [
       "Die Kidner spielen draußen.",
       "بچه‌ها بیرون بازی می‌کنند.",
       "Die Kinder spielen draußen.",

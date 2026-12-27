@@ -13,6 +13,9 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
+// Exercise the current teacher-only content review page on a private
+// fixture, without installing synthetic findings in either application.
+import { serveReviewFixture } from "./lib/local-review-browser.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const require = createRequire(
@@ -33,6 +36,8 @@ try {
   ]) {
     const pub = resolve(root, app, "apps/web/public");
     const server = createServer((req, res) => {
+      // The public folder alone has no Next staff-session handler.
+      if (serveReviewFixture(req, res)) return;
       const path = resolve(pub, "." + new URL(req.url, "http://x").pathname);
       if (!path.startsWith(pub)) return res.writeHead(403).end();
       res.setHeader(

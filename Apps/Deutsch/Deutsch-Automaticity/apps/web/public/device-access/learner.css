@@ -10,11 +10,15 @@
   --learner-line: #d7dfd9;
   --learner-surface-shadow: 0 2px 3px #183e4405, 0 6px 20px #163c4204;
   --learner-inset: clamp(18px, 3.25vw, 52px);
-  --learner-book: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpath d='M8 13q6-1 13 4v16q-7-5-13-4Z' fill='%23f8fffb'/%3E%3Cpath d='M36 13q-6-1-13 4v16q7-5 13-4Z' fill='%2391dfc8'/%3E%3Cpath d='M22 5q0 5 5 6-5 1-5 6-1-5-6-6 5-1 6-6Z' fill='%23ffcb65'/%3E%3C/svg%3E");
+  --learner-book: url("/icons/automaticity.svg");
+  --learner-mark-size: 48px;
   --learner-tools: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zm7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z'/%3E%3C/svg%3E")
     center/contain no-repeat;
   --learner-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
     center/contain no-repeat;
+}
+:root[lang="de"] {
+  --learner-book: url("/icons/deutschflow.svg");
 }
 html
   body
@@ -45,7 +49,7 @@ html
   border-right: 1px solid var(--learner-line) !important;
   box-shadow: none !important;
   box-sizing: border-box;
-  padding: 16px !important;
+  padding: var(--rail-padding, 16px) !important;
   gap: 0 !important;
 }
 @media (min-width: 900px) {
@@ -59,7 +63,7 @@ html
       aside#sidebar,
       nav#side
     ) {
-    width: 264px !important;
+    width: var(--rail-width, 264px) !important;
     overflow-y: auto !important;
   }
 }
@@ -68,6 +72,7 @@ html
   :is(
     .app-sidebar .brand-mark,
     .german-app-sidebar > a:first-child,
+    .german-mobile-menu-panel .navigation-brand-row > a,
     .standalone-learning-brand,
     .calm-brand
   ) {
@@ -78,9 +83,9 @@ html
   gap: 12px !important;
   width: 100% !important;
   height: auto !important;
-  min-height: 56px !important;
-  padding: 0 7px !important;
-  margin: 0 0 24px !important;
+  min-height: 60px !important;
+  padding: 0 6px !important;
+  margin: 0 0 20px !important;
   color: var(--learner-ink) !important;
   text-decoration: none;
   background: none;
@@ -91,37 +96,153 @@ html
   :is(
     .app-sidebar .brand-mark .brand-icon,
     .german-app-sidebar .brand-logo,
+    .german-mobile-menu-panel .brand-logo,
     .standalone-learning-brand > span,
     .calm-brand-icon
   ) {
   display: block !important;
-  width: 44px !important;
-  height: 44px !important;
-  flex: 0 0 44px !important;
-  background: var(--learner-teal) var(--learner-book) center/contain no-repeat !important;
+  width: var(--learner-mark-size) !important;
+  height: var(--learner-mark-size) !important;
+  flex: 0 0 var(--learner-mark-size) !important;
+  background: var(--learner-book) center/contain no-repeat !important;
   border: 0 !important;
-  border-radius: 14px !important;
+  border-radius: 0 !important;
   font-size: 0 !important;
   box-shadow: none !important;
 }
-html .app-sidebar .brand-icon > * {
-  display: none;
+html
+  body
+  :is(
+    .brand-mark,
+    .german-app-sidebar > a,
+    .navigation-brand-row > a,
+    .standalone-learning-brand,
+    .calm-brand,
+    .nav-assistance a
+  ):focus-visible {
+  outline: 3px solid var(--learner-focus) !important;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+html body .navigation-brand-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: none;
+}
+html body .navigation-brand-row > a {
+  min-width: 0;
+}
+html body .navigation-brand-row .navigation-dismiss {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--learner-muted);
+  cursor: pointer;
+}
+html body .navigation-brand-row .navigation-dismiss:hover {
+  background: var(--learner-tint);
+  color: var(--learner-teal);
+}
+html body .navigation-brand-row .navigation-dismiss svg {
+  width: 20px;
+  height: 20px;
+}
+html body .calm-practice-nav-panel .navigation-dismiss::before {
+  content: "";
+  width: 17px;
+  height: 17px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 3l14 14m0-14L3 17'/%3E%3C/svg%3E")
+    center/contain no-repeat;
+}
+@media (max-width: 899px) {
+  html body .navigation-brand-row {
+    --learner-mark-size: 44px;
+    margin-bottom: 10px;
+  }
+  html body .navigation-brand-row > a[href="/"] {
+    min-height: 52px !important;
+    padding: 0 4px !important;
+    margin: 0 !important;
+    gap: 10px !important;
+  }
+  html body .calm-practice-nav[open] > summary::before {
+    content: "";
+    position: fixed;
+    inset: 64px 0 0;
+    background: rgb(20 32 52 / 30%);
+    backdrop-filter: blur(2px);
+  }
+  html
+    body
+    :is(
+      .app-sidebar[data-open="true"],
+      .german-mobile-menu-panel,
+      .calm-practice-nav-panel
+    ) {
+    box-sizing: border-box;
+    padding: 14px !important;
+    overscroll-behavior: contain;
+    border: 1px solid var(--learner-line);
+    border-radius: 20px;
+  }
+}
+html body .nav-assistance {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  border-top: 1px solid var(--learner-line);
+  margin-top: 12px;
+  padding: 8px 4px 0;
+}
+html body .nav-assistance a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  width: auto;
+  color: var(--learner-muted);
+  background: transparent;
+  font-size: max(14px, 0.875rem);
+  font-weight: 500;
+  text-underline-offset: 4px;
+}
+html body .nav-assistance a:is(:hover, [aria-current]) {
+  color: var(--learner-teal);
+  text-decoration: underline;
+}
+html body .nav-assistance a[aria-current] {
+  background: var(--learner-tint);
+  font-weight: 700;
 }
 html
   body
   :is(
     .app-sidebar .brand-mark,
     .german-app-sidebar > a,
+    .german-mobile-menu-panel .navigation-brand-row > a,
     .standalone-learning-brand,
     .calm-brand
   )
   strong {
-  color: var(--learner-ink) !important;
-  font-size: max(17px, 1rem) !important;
+  color: #104540 !important;
+  font-size: max(18px, 1rem) !important;
   line-height: 1.18 !important;
   letter-spacing: -0.028em;
   font-weight: 750;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 html
   body
@@ -170,8 +291,8 @@ html
   margin: 0 0 10px !important;
 }
 html body :is(nav.learning-navigation, nav.calm-primary-nav) p.ln-label {
-  color: #607481 !important;
-  font-size: max(12px, 0.68rem) !important;
+  color: #50686b !important;
+  font-size: max(13px, 0.72rem) !important;
   font-weight: 700;
   letter-spacing: 0.095em;
   text-transform: uppercase;
@@ -180,6 +301,9 @@ html body :is(nav.learning-navigation, nav.calm-primary-nav) p.ln-label {
 html body nav.learning-navigation .ln-heading p.ln-label {
   padding: 0;
   margin: 0;
+}
+html body [data-pinned-home-navigation] {
+  scroll-margin-block-start: 76px;
 }
 html
   body
@@ -195,10 +319,10 @@ html
   display: flex !important;
   align-items: center;
   justify-content: flex-start;
-  gap: 12px !important;
+  gap: 14px !important;
   font-size: max(15px, 0.875rem) !important;
   line-height: 1.35 !important;
-  font-weight: 550 !important;
+  font-weight: 500 !important;
   text-wrap: pretty;
   text-align: left;
   list-style: none;
@@ -206,11 +330,11 @@ html
   text-decoration: none;
   color: #384f5c !important;
   background: transparent !important;
-  min-height: 48px !important;
+  min-height: var(--rail-target, 48px) !important;
   height: auto !important;
   width: 100% !important;
-  padding: 10px 14px !important;
-  margin: 0 0 5px !important;
+  padding: var(--rail-space, 10px) 14px !important;
+  margin: 0 0 var(--rail-gap, 5px) !important;
   border-radius: 12px !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -237,9 +361,29 @@ html
     .learning-navigation .ln-settings,
     .calm-settings-link
   )[aria-current="page"] {
-  color: white !important;
-  background: #075f59 !important;
+  color: var(--learner-teal) !important;
+  background: #e2f2eb !important;
+  box-shadow: none !important;
   font-weight: 700 !important;
+}
+html
+  body
+  :is(.learning-navigation > ul > li, .calm-primary-nav)
+  > a[aria-current="page"] {
+  position: relative;
+}
+html
+  body
+  :is(.learning-navigation > ul > li, .calm-primary-nav)
+  > a[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: calc(50% - 16.5px);
+  width: 33px;
+  height: 33px;
+  background: var(--learner-teal);
+  border-radius: 10px;
 }
 html
   body
@@ -247,6 +391,14 @@ html
   a[aria-current="page"]
   > :is(span, svg) {
   color: inherit !important;
+}
+html
+  body
+  :is(.learning-navigation > ul > li, .calm-primary-nav)
+  > a[aria-current="page"]
+  > :is(svg, .nav-symbol) {
+  position: relative;
+  color: white !important;
 }
 html
   body
@@ -314,8 +466,9 @@ html body :is(details.ln-more, details.calm-nav-more) {
   padding: 14px 0 0 !important;
   flex: none;
 }
-html body :is(details.ln-more, details.calm-nav-more) > summary {
+html body :is(details.ln-more, details.calm-nav-more) > summary:first-child {
   font-size: max(14px, 0.81rem) !important;
+  padding-inline-end: 8px !important;
   gap: 9px !important;
 }
 html body .ln-more > summary svg:last-child,
@@ -369,8 +522,8 @@ html
     .german-topbar-row
   ) {
   box-sizing: border-box;
-  min-height: 72px !important;
-  height: 72px !important;
+  min-height: 62px !important;
+  height: 62px !important;
   padding: 0 var(--learner-inset) !important;
   gap: 12px;
   background: #fff !important;
@@ -826,6 +979,50 @@ html body.language-workspace #practice-root > .practice-header h1 {
 html body.language-workspace #practice-root .task-panel {
   padding: clamp(16px, 2.1vw, 30px) !important;
 }
+.lesson-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 10px;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-heading
+  .worksheet-phase-label {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  gap: 10px;
+  color: var(--learner-teal);
+  background: transparent;
+  margin: 0;
+  padding: 0;
+  font-size: max(14px, 0.875rem);
+  font-weight: 600;
+  line-height: 1.55;
+  text-align: start;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-heading
+  .worksheet-phase-label[dir="rtl"] {
+  margin-left: auto;
+}
+/* Keep the phase text legible alongside the lesson position on narrow phones. */
+@media (max-width: 360px) {
+  html
+    body.language-workspace
+    #practice-root
+    .lesson-heading
+    .worksheet-phase-label {
+    font-size: 14px;
+    gap: 6px;
+  }
+}
 html
   body.language-workspace
   #practice-root
@@ -863,6 +1060,12 @@ html body.language-workspace #practice-root .task-panel form button.primary {
 html body.language-workspace #practice-root .practice-preparation {
   gap: 8px;
   margin-block: 12px;
+}
+html body.language-workspace #practice-root .task-panel > .eyebrow {
+  padding-inline-start: 0;
+  margin: 20px 0 0;
+  border-top: 1px solid var(--learner-line);
+  padding-block-start: 16px;
 }
 html body.language-workspace #practice-root .practice-preparation button {
   min-height: 44px;
@@ -1032,7 +1235,8 @@ html
     header
     :is(.learner-actions details, .app-tools, .calm-header-tools)
     > summary::before,
-  .calm-primary-nav .nav-symbol {
+  .calm-primary-nav .nav-symbol,
+  html body .calm-practice-nav-panel .navigation-dismiss::before {
     forced-color-adjust: none;
     background: ButtonText !important;
   }
@@ -1161,12 +1365,6 @@ html body .conversation-page .studio-main .coach-stage .prompt-audio {
   border-radius: 12px;
 }
 @media (min-width: 900px) {
-  html body.language-workspace .calm-brand strong {
-    font-size: 18px !important;
-  }
-  html body.language-workspace .calm-brand {
-    padding-right: 17px !important;
-  }
   html body.language-workspace #practice-root,
   html body.language-workspace .workspace:has(> .catalog) {
     padding-inline: var(--learner-inset) !important;
@@ -1527,13 +1725,14 @@ html body.language-workspace #practice-root #practice-prompt {
   line-height: 1.65;
   font-weight: normal;
   padding: 12px 14px;
-  max-width: 62ch;
+  max-width: 100%;
   border-inline-start: 4px solid var(--learner-teal) !important;
 }
 html body.language-workspace #practice-root #practice-prompt br {
   display: none;
 }
 html body.language-workspace #practice-root #practice-prompt .prompt-segment {
+  max-width: 62ch;
   font-size: inherit;
   line-height: 1.6;
   font-weight: 400;
@@ -1589,9 +1788,65 @@ html
   body.language-workspace
   #practice-root
   form
-  label[for="practice-response"][dir="rtl"] {
+  label[for="practice-response"] {
+  display: block;
   width: 100%;
-  text-align: right;
+  text-align: start;
+}
+@media (min-width: 641px) {
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(form[data-short-answer]) {
+    padding-block: 20px !important;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(form[data-short-answer])
+    .practice-prompt-heading {
+    margin-block: 10px 0;
+  }
+  html body.language-workspace #practice-root form[data-short-answer] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    form[data-short-answer]:has(.check-label[dir="rtl"]) {
+    flex-direction: row-reverse;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    form[data-short-answer]
+    #practice-response {
+    height: 5.75em;
+    min-height: 98px;
+    margin: 0;
+    padding-block: 8px;
+    flex: 0 0 100%;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    form[data-short-answer]
+    .check-label {
+    margin: 0;
+    flex: 1 1 17rem;
+    align-items: center;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    form[data-short-answer]
+    .check-label
+    input {
+    margin-block: 0;
+  }
 }
 html
   body.language-workspace
@@ -1609,24 +1864,48 @@ html
     button {
     padding-inline: 6px;
     min-width: 0;
+    line-height: 1.4;
   }
   html
     body.language-workspace
     #practice-root
     .task-panel
-    .practice-preparation[lang="fa"]
-    button:first-child {
-    flex-basis: 86px;
+    .practice-preparation[lang="fa"]:not(:empty) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr);
   }
   html
     body.language-workspace
     #practice-root
     .task-panel
-    .practice-preparation[lang="fa"]
-    button:nth-child(2) {
-    flex-basis: 140px;
+    > .practice-independent-next
+    + .toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .practice-independent-next
+    + .toolbar
+    button {
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .practice-independent-next
+    + .toolbar
+    button:first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
   }
 }
+html body.language-workspace #practice-root .practice-preparation:empty,
 html body.language-workspace #practice-root .practice-preparation[hidden],
 html body.language-workspace #practice-root .practice-resume[hidden] {
   display: none !important;
@@ -1713,7 +1992,9 @@ html body.language-workspace #practice-root .practice-close-reference {
   color: var(--learner-teal);
 }
 html body.language-workspace #practice-root .lesson-result {
-  background: var(--learner-tint);
+  --result-accent: #385865;
+  --result-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M6 3h12v18l-6-4-6 4z'/%3E%3C/svg%3E");
+  background: #eef4f7;
   color: var(--learner-ink);
   padding: clamp(0.85rem, 2vw, 1.3rem);
   margin: 1.1rem 0 0.75rem;
@@ -1728,11 +2009,21 @@ html body.language-workspace #practice-root .lesson-result {
 html
   body.language-workspace
   #practice-root
+  .lesson-result[data-result="accepted"] {
+  --result-accent: var(--learner-teal);
+  --result-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 12 5 5L20 6'/%3E%3C/svg%3E");
+  background: var(--learner-tint);
+}
+html
+  body.language-workspace
+  #practice-root
   .lesson-result:is(
     [data-result="grammar"],
     [data-result="target"],
     [data-result="context"]
   ) {
+  --result-accent: #864907;
+  --result-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 16 17 3l4 4L8 20l-5 1zm10-10 4 4M13 21h8'/%3E%3C/svg%3E");
   background: var(--learner-warm);
 }
 html body.language-workspace #practice-root .lesson-result :is(h3, p) {
@@ -1744,7 +2035,37 @@ html body.language-workspace #practice-root .lesson-result :is(h3, p) {
   font-size: 1.1rem;
 }
 html body.language-workspace #practice-root .lesson-result h3 {
-  font-size: 1.22rem;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--result-accent);
+  font-size: 1.13rem;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+html:not([data-learning-aids~="contrast"])
+  body.language-workspace
+  #practice-root
+  .lesson-result
+  h3::before {
+  content: "";
+  width: 24px;
+  height: 24px;
+  flex: none;
+  background: currentColor;
+  mask: var(--result-icon) center/contain no-repeat;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-result
+  [data-practice-milestone]:not([hidden]) {
+  padding-block-start: 8px;
+  border-block-start: 1px solid #19333b30;
+  font-size: max(15px, 0.94rem);
+  color: var(--learner-muted);
+  font-weight: 600;
+  text-wrap: balance;
 }
 html body.language-workspace #practice-root .lesson-result .repair-guidance {
   background: none;
@@ -1801,6 +2122,11 @@ html
   }
   html body.language-workspace #practice-root .lesson-result {
     gap: 0.4rem;
+  }
+  html body.language-workspace #practice-root .lesson-result a {
+    font-size: max(16px, 0.95rem);
+    padding-inline: 6px;
+    text-wrap: balance;
   }
 }
 html
@@ -2667,6 +2993,1999 @@ html .conversation-page .studio-rehearsal .rehearsal-skip summary {
 
 html body a[href$="support#daily-plan"] {
   color: #005750 !important;
+}
+/* Compact only the desktop chrome. Learners' reading scale still applies
+   to the actual question, answer and instructions. */
+@media (min-width: 1151px) {
+  /* The fixed sidebar and the page offset must share one dimension. */
+  :root {
+    --study-nav-width: 240px;
+  }
+  html body .app-shell[data-screen] {
+    grid-template-columns: var(--study-nav-width) minmax(0, 1fr);
+  }
+  html body .german-shell-body,
+  html body:has(.standalone-learning-sidebar),
+  html body.practice-workspace {
+    padding-left: var(--study-nav-width);
+  }
+  /* Daily and Grammar offset their headers and lesson content with --sidebar.
+     Use the same width for those offsets and every desktop navigation link. */
+  html body.language-workspace {
+    --sidebar: var(--study-nav-width);
+  }
+  html
+    body
+    :is(
+      .app-sidebar,
+      .german-app-sidebar,
+      .calm-practice-sidebar,
+      .standalone-learning-sidebar,
+      aside#sidebar,
+      nav#side
+    ) {
+    --learner-mark-size: 44px;
+    --rail-width: var(--study-nav-width);
+    --rail-padding: 12px;
+    --rail-target: 44px;
+    --rail-space: 8px;
+    --rail-gap: 3px;
+  }
+  html
+    body
+    :is(
+      .app-sidebar,
+      .german-app-sidebar,
+      .calm-practice-sidebar,
+      .standalone-learning-sidebar,
+      aside#sidebar,
+      nav#side
+    )
+    :is(.ln-more, .calm-nav-more) {
+    margin-top: 12px !important;
+    padding-top: 10px !important;
+  }
+  html body.language-workspace #practice-root {
+    padding-top: 16px;
+  }
+  html body.language-workspace #practice-root > .practice-header h1 {
+    font-size: clamp(23px, 1.8vw, 1.65rem) !important;
+  }
+  html body.language-workspace #practice-root > .practice-header {
+    margin-bottom: 14px;
+  }
+  html body.language-workspace #practice-root .task-panel.learner-first-task {
+    padding: 18px 22px !important;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .lesson-heading
+    .worksheet-lesson-title {
+    font-size: clamp(20px, 1.6vw, 1.34rem) !important;
+  }
+  html body.language-workspace #practice-root .side-column .practice-side-note {
+    font-size: max(15px, 0.88rem);
+    line-height: 1.55;
+    padding: 0 6px;
+    margin: 12px 0;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .side-column
+    .practice-disclosure {
+    margin-bottom: 10px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .side-column
+    .practice-disclosure
+    > summary {
+    min-height: 48px;
+    padding: 12px 14px;
+    line-height: 1.5;
+    font-size: max(15px, 0.9rem);
+  }
+}
+
+/* The highlighted stop describes the current phase only. Learners can
+   jump between phases, so earlier stops never acquire a completion tick. */
+html body.language-workspace #practice-root .lesson-path[hidden] {
+  display: none;
+}
+html body.language-workspace #practice-root .lesson-path {
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  margin: 0;
+  max-width: 100%;
+  min-width: 0;
+  flex: 1 1 100%;
+}
+html body.language-workspace #practice-root .lesson-path > summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  list-style: none;
+  padding: 0;
+  cursor: pointer;
+}
+.lesson-path > summary::-webkit-details-marker {
+  display: none;
+}
+.lesson-path > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  margin-inline-end: 4px;
+  border: solid var(--learner-teal);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.lesson-path[open] > summary::after {
+  transform: rotate(225deg);
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-path
+  .worksheet-phase-label {
+  margin: 0;
+  gap: 7px;
+}
+html
+  body.language-workspace
+  #practice-root
+  :is(.side-column, .lesson-path)
+  > .worksheet-phase-header {
+  display: block;
+  margin: 0 0 12px;
+  border: 1px solid var(--learner-line);
+  border-radius: 16px;
+  padding: 14px;
+  background: white;
+  box-shadow: var(--learner-surface-shadow);
+}
+html
+  body.language-workspace
+  #practice-root
+  :is(.side-column, .lesson-path)
+  .worksheet-phase-track {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  gap: 8px;
+  background: none;
+  list-style: none;
+  max-width: none;
+}
+html
+  body.language-workspace
+  #practice-root
+  :is(.side-column, .lesson-path)
+  .worksheet-phase {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  text-align: start;
+  gap: 10px;
+  line-height: 1.5;
+  margin: 0;
+  padding: 6px 8px;
+  min-height: 44px;
+  border-radius: 12px;
+  color: var(--learner-muted);
+  background: transparent;
+  font-size: max(14px, 0.86rem);
+}
+html
+  body.language-workspace
+  #practice-root
+  :is(.side-column, .lesson-path)
+  .worksheet-phase::after {
+  content: none;
+}
+html
+  body.language-workspace
+  #practice-root
+  :is(.side-column, .lesson-path)
+  .worksheet-phase::before {
+  content: "";
+  position: absolute;
+  inset: auto;
+  inset-inline-start: 22px;
+  top: -50%;
+  height: calc(100% + 8px);
+  width: 2px;
+  background: #ccdcd6;
+}
+html
+  body.language-workspace
+  #practice-root
+  :is(.side-column, .lesson-path)
+  .worksheet-phase:first-child::before {
+  content: none;
+}
+html
+  body.language-workspace
+  #practice-root
+  :is(.side-column, .lesson-path)
+  .worksheet-phase-number {
+  display: grid;
+  place-items: center;
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #b1c9bf;
+  background: white;
+  color: var(--learner-muted);
+  font-size: max(15px, 0.88rem);
+  font-weight: 700;
+}
+html
+  body.language-workspace
+  #practice-root
+  :is(.side-column, .lesson-path)
+  .worksheet-phase[aria-current="step"] {
+  background: #e4f3ec;
+  color: var(--learner-teal);
+  font-weight: 700;
+}
+html
+  body.language-workspace
+  #practice-root
+  :is(.side-column, .lesson-path)
+  .worksheet-phase[aria-current="step"]
+  .worksheet-phase-number {
+  color: white;
+  background: var(--learner-teal);
+  border-color: var(--learner-teal);
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 5px #93cbb6;
+}
+html
+  body.language-workspace
+  #practice-root
+  :is(.side-column, .lesson-path)
+  .worksheet-current-stage {
+  margin: 12px 0 0;
+  border-top: 1px solid var(--learner-line);
+  padding: 11px 3px 0;
+  color: var(--learner-teal);
+  font-size: max(14px, 0.87rem);
+  line-height: 1.55;
+}
+/* Keep the continuation action easy to follow without adding another reward or score. */
+html body.language-workspace #practice-root [data-lesson-next] {
+  gap: 12px;
+  box-shadow: 0 3px 0 #064c43;
+}
+html body.language-workspace #practice-root [data-lesson-next]::after {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-block-start: 2px solid currentColor;
+  border-inline-end: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+html body.language-workspace #practice-root [data-lesson-next]:dir(rtl)::after {
+  transform: rotate(-45deg);
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-result
+  [data-practice-milestone]:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+[data-practice-milestone]::before {
+  content: "";
+  width: 15px;
+  height: 18px;
+  flex: none;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 77%, 0 100%);
+}
+/* Keep feedback and practice volume visually distinct across the two progress pages. */
+html body .learning-progress-page {
+  max-width: 1056px;
+  margin-inline: auto;
+}
+html body .learning-progress-page > header {
+  margin-bottom: 14px !important;
+  padding-block-end: 0 !important;
+}
+html body .learning-progress-page > header h1 {
+  font-size: clamp(23px, 2.1vw, 1.65rem) !important;
+  line-height: 1.25;
+}
+html body .learning-progress-page .automaticity-overview {
+  padding: 16px 18px !important;
+  margin: 14px 0 !important;
+}
+html body .learning-progress-page [data-practice-summary] {
+  margin: 12px 0 8px;
+  gap: 9px;
+}
+html body .learning-progress-page [data-practice-summary] li {
+  flex-direction: row;
+  align-items: center;
+  padding: 11px 14px;
+  gap: 12px;
+}
+html body .learning-progress-page .learning-accordion {
+  border-radius: 15px !important;
+  box-shadow: var(--learner-surface-shadow) !important;
+  margin-block: 12px;
+}
+html body .learning-progress-page .learning-accordion h3 > button {
+  padding: 13px 15px;
+  align-items: center;
+  gap: 12px;
+}
+html
+  body
+  .learning-progress-page
+  .learning-accordion
+  h3
+  > button
+  > span:nth-child(2)
+  > span:last-child {
+  font-weight: 400;
+  font-size: max(14px, 0.85rem);
+  line-height: 1.5;
+}
+@media (min-width: 900px) {
+  html body :is(.german-app-main, .app-content):has(> .learning-progress-page) {
+    padding-block: 20px !important;
+  }
+}
+@media (max-width: 640px) {
+  html body .learning-progress-page .automaticity-overview {
+    padding: 13px !important;
+  }
+  html body .learning-progress-page [data-practice-summary] li {
+    padding: 8px 12px;
+  }
+  html body .learning-progress-page .learning-accordion h3 > button {
+    padding: 12px 10px;
+    gap: 9px;
+  }
+}
+
+/* One question at a time. Keep the document heading for assistive technology,
+   and let the topic name head the visible exercise. Nothing clips long tasks. */
+html
+  body.language-workspace
+  #practice-root:has(.lesson-meter)
+  > .practice-header {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  min-height: 0;
+  margin: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+html body.language-workspace #practice-root .lesson-heading:has(.lesson-meter) {
+  gap: 2px 12px;
+  margin: 0 0 8px;
+}
+html body.language-workspace #practice-root .lesson-heading .lesson-meter {
+  /* Let the counter share the same line even with a long German label. */
+  flex: 1 1 35%;
+  min-width: 54px;
+  height: 12px;
+  margin: 0;
+  accent-color: var(--learner-teal);
+  appearance: none;
+  background: #e2eee8;
+  border: none;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.lesson-meter::-webkit-progress-bar {
+  background: #e2eee8;
+}
+.lesson-meter::-webkit-progress-value {
+  background: linear-gradient(to bottom, #27a38c 20%, #15806e 60%);
+  border-radius: 12px;
+}
+.lesson-meter::-moz-progress-bar {
+  background: #15806e;
+  border-radius: 12px;
+}
+@media (forced-colors: active) {
+  html body.language-workspace #practice-root .lesson-heading .lesson-meter {
+    appearance: auto;
+  }
+}
+/* Start the meter on its own row. The count opens the existing step menu. */
+.lesson-heading:has(.lesson-meter)::after {
+  content: "";
+  flex-basis: 100%;
+  order: 1;
+}
+html body.language-workspace #practice-root .lesson-heading .lesson-meter,
+html
+  body.language-workspace
+  #practice-root
+  .lesson-heading
+  .practice-stage-options {
+  order: 2;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-heading
+  .practice-stage-options {
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+  border: none;
+  background: none;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-heading
+  .practice-stage-options[open] {
+  flex-basis: 100%;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-heading
+  .practice-stage-options
+  > summary,
+html body.language-workspace #practice-root .lesson-notes > summary,
+html body.language-workspace #practice-root .lesson-notebook > summary {
+  color: var(--learner-teal);
+  font-size: max(15px, 0.88rem);
+  font-weight: 650;
+  min-height: 44px;
+  padding: 9px 5px;
+  line-height: 1.55;
+  text-align: start;
+  cursor: pointer;
+}
+html body.language-workspace #practice-root .lesson-notes {
+  margin: 8px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--learner-line);
+}
+html body.language-workspace #practice-root .lesson-notes .ws-icon {
+  display: none;
+}
+html body.language-workspace #practice-root .lesson-notebook:has(> [hidden]) {
+  display: none;
+}
+html body.language-workspace #practice-root .lesson-notebook {
+  background: white;
+  border: 1px solid var(--learner-line);
+  border-radius: 14px;
+  margin: 12px 0;
+  padding: 0 14px;
+}
+/* Retain a large, tactile primary action while the help controls have less weight. */
+html
+  body.language-workspace
+  #practice-root
+  .task-panel:has(.lesson-meter)
+  :is(form button[type="submit"], .lesson-result button.primary) {
+  min-height: 48px;
+  padding: 9px 22px;
+  border-radius: 13px;
+  box-shadow: 0 3px 0 #06453f;
+  font-weight: 700;
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel:has(.lesson-meter)
+  :is(form button[type="submit"], .lesson-result button.primary):active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #06453f;
+}
+/* After grading, show the answer once. The saved field is still selectable.
+   Speaking, microphone, and open writing workbenches keep their own controls. */
+html
+  body.language-workspace
+  #practice-root
+  .task-panel:has(.lesson-result)
+  > form:not(:has(.recording, #practice-meaning)) {
+  margin: 8px 0;
+  gap: 4px;
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel:has(.lesson-result)
+  > form:not(:has(.recording, #practice-meaning))
+  #practice-response:disabled {
+  field-sizing: content;
+  height: auto;
+  min-height: 42px;
+  line-height: 1.45;
+  padding: 7px 12px;
+  opacity: 1;
+  background: var(--learner-canvas);
+  color: var(--learner-ink);
+  resize: none;
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel:has(.lesson-result)
+  > form:not(:has(.recording, #practice-meaning))
+  :is(
+    button[type="submit"]:disabled,
+    .check-label:has(input:disabled:not(:checked))
+  ) {
+  display: none;
+}
+/* Keep the model sentence and the retry together. The original, the reason
+   and the longer examples are still in the existing explanation disclosure. */
+html
+  body.language-workspace
+  #practice-root
+  .task-panel:has(.lesson-meter)
+  .lesson-result {
+  margin: 10px 0;
+  padding: 14px 18px;
+  gap: 6px 12px;
+}
+html body.language-workspace #practice-root .lesson-result .lesson-correction {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: none;
+}
+/* Keep the reference summary beside its disclosure inside the verdict. */
+html
+  body.language-workspace
+  #practice-root
+  .lesson-result
+  .lesson-correction
+  .correction-summary {
+  margin: 0;
+  line-height: 1.55;
+  font-size: max(16px, 0.96rem);
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-result
+  .lesson-correction
+  .correction-feedback,
+html
+  body.language-workspace
+  #practice-root
+  .lesson-result
+  .lesson-correction
+  section[data-correction-section="correction"] {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-result
+  .lesson-correction
+  [data-correction-section="correction"]
+  h3 {
+  font-size: max(14px, 0.83rem);
+  line-height: 1.5;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-result
+  .lesson-correction
+  h3::before {
+  display: none;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-result
+  .lesson-correction
+  .correction-sentence {
+  margin: 2px 0;
+  padding: 6px 12px;
+  font-size: max(18px, 1.08rem);
+  line-height: 1.55;
+  border-inline-start: 4px solid var(--learner-teal);
+  background: white;
+  color: var(--learner-ink);
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-result
+  .lesson-correction
+  .lesson-feedback-details {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-result
+  .lesson-feedback-details
+  summary,
+html body.language-workspace #practice-root .lesson-result a[data-lesson-home] {
+  font-size: max(15px, 0.88rem);
+  line-height: 1.5;
+  min-height: 44px;
+  padding: 10px 4px;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-result
+  [data-practice-milestone]:not([hidden]) {
+  padding-block-start: 5px;
+  line-height: 1.5;
+}
+/* Align the three optional tools below the desktop lesson. Expanding one
+   gives it the whole row. No viewport lock, so large text can reflow. */
+@media (min-width: 1151px) {
+  html body.language-workspace #practice-root:has(.lesson-meter) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 12px;
+    align-content: start;
+    padding-block: clamp(12px, calc(10vh - 65px), 40px) 14px;
+  }
+  html body.language-workspace #practice-root:has(.lesson-meter) > * {
+    grid-column: 1/-1;
+  }
+  html
+    body.language-workspace
+    #practice-root:has(.lesson-meter)
+    > details:is(.lesson-notebook, .practice-options, .backup-tools) {
+    margin: 10px 0 0;
+    border-radius: 13px;
+    padding: 0 14px;
+    min-width: 0;
+    box-shadow: none;
+  }
+  html
+    body.language-workspace
+    #practice-root:has(.lesson-meter)
+    > details:is(.lesson-notebook, .practice-options, .backup-tools):not(
+      [open]
+    ) {
+    grid-column: auto;
+  }
+  html
+    body.language-workspace
+    #practice-root:has(.lesson-meter)
+    > details:is(.lesson-notebook, .practice-options, .backup-tools)
+    > summary {
+    color: var(--learner-muted);
+    font-size: max(15px, 0.88rem);
+    font-weight: 600;
+    line-height: 1.55;
+    padding: 10px 4px;
+    min-height: 44px;
+  }
+  html
+    body.language-workspace
+    #practice-root:has(.lesson-meter)
+    .practice-grid {
+    margin: 0;
+    gap: 18px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel.learner-first-task:has(.lesson-meter) {
+    margin: 0;
+    padding: 18px 24px 8px !important;
+    align-self: start;
+    border-radius: 20px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    > :is(.practice-preparation, .toolbar) {
+    margin: 6px 0;
+    gap: 8px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    > .toolbar
+    button {
+    min-height: 44px;
+    font-size: max(15px, 0.9rem);
+    padding: 7px 12px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    #practice-prompt {
+    margin: 6px 0;
+    padding: 12px 16px;
+    line-height: 1.48;
+    font-size: max(19px, 1.08rem);
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    #practice-task-brief {
+    margin-block: 7px;
+    line-height: 1.55;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    .practice-prompt-heading {
+    margin: 8px 0 2px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    form[data-short-answer]
+    #practice-response:not(:disabled) {
+    min-height: 88px;
+    height: clamp(88px, calc(17vh - 42px), 134px);
+    padding: 10px 14px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .side-column
+    > #practice-task-instructions
+    ol {
+    margin: 0;
+    padding-inline-start: 20px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .side-column
+    > #practice-task-instructions
+    li {
+    font-size: inherit;
+    line-height: inherit;
+    margin: 2px 0;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .side-column:has(.worksheet-phase-header)
+    > .practice-side-note {
+    margin: 8px 0;
+    font-size: max(14px, 0.82rem);
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .side-column:has(.worksheet-phase-header)
+    > .practice-disclosure {
+    margin: 7px 0;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .side-column:has(.worksheet-phase-header)
+    > .practice-disclosure
+    > summary {
+    min-height: 44px;
+    padding-block: 9px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    .practice-independent-next:not([hidden]) {
+    margin: 6px 0;
+    padding: 0;
+    gap: 6px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    .practice-independent-next
+    :is(p, h3) {
+    font-size: max(15px, 0.86rem);
+    line-height: 1.5;
+    margin: 0;
+  }
+}
+
+/* The brief stays visible. A native disclosure holds the full, numbered guide. */
+html
+  body.language-workspace
+  #practice-root
+  #practice-task-instructions:has(> details) {
+  padding: 0 12px;
+  margin: 10px 0;
+  font-size: max(15px, 0.88rem);
+  line-height: 1.55;
+}
+html
+  body.language-workspace
+  #practice-root
+  #practice-task-instructions
+  > details {
+  margin: 0;
+  border: none;
+  padding: 0;
+  background: transparent;
+}
+html
+  body.language-workspace
+  #practice-root
+  #practice-task-instructions
+  > details
+  summary {
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+html
+  body.language-workspace
+  #practice-root
+  #practice-task-instructions
+  > details
+  h3 {
+  display: inline;
+  font-size: max(15px, 0.88rem);
+  line-height: 1.55;
+  margin: 0;
+}
+html
+  body.language-workspace
+  #practice-root:has(.lesson-meter)
+  > #practice-error:empty {
+  display: none;
+}
+/* Once a response is saved, give its result the space formerly occupied by
+   check controls. On narrow screens retain the natural single-column layout. */
+@media (min-width: 1151px) {
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    .practice-prompt-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    margin: 0;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    .practice-prompt-heading:focus-visible
+    + #practice-prompt {
+    outline: 3px solid #185ca5;
+    outline-offset: 3px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    #practice-prompt {
+    padding: 10px 14px;
+    font-size: max(18px, 1.04rem);
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    #practice-prompt
+    .prompt-segment
+    + br
+    + .prompt-segment {
+    margin-top: 5px;
+    padding-top: 5px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-result)
+    > form:not(:has(.recording, #practice-meaning)) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-result)
+    > form:not(:has(.recording, #practice-meaning))
+    label[for="practice-response"] {
+    flex: 0 1 auto;
+    margin: 0;
+    font-size: max(15px, 0.9rem);
+    padding: 0;
+    width: auto;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-result)
+    > form:not(:has(.recording, #practice-meaning))
+    #practice-response:disabled {
+    flex: 1 1 50%;
+    max-width: 100%;
+    width: auto;
+    font-size: 1rem;
+    min-width: 0;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    .lesson-result {
+    padding: 12px 16px;
+    gap: 4px 12px;
+  }
+  html body.language-workspace #practice-root .lesson-result > p.lesson-cue {
+    font-size: 1rem;
+    line-height: 1.55;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .lesson-result
+    .lesson-correction
+    [data-correction-section="correction"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .lesson-result
+    .lesson-correction
+    .correction-sentence {
+    flex: 1 1 65%;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    > .practice-independent-next:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .practice-independent-next[dir]
+    :is(h3, p) {
+    text-align: start;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    .practice-independent-next[dir]
+    button {
+    margin: 0;
+    font-size: max(15px, 0.9rem);
+    min-height: 44px;
+    padding: 6px 12px;
+  }
+}
+
+/* Fill the window below a short lesson without fixing the page height. */
+html body.practice-workspace:has(.lesson-meter) {
+  min-height: 100dvh;
+  box-sizing: border-box;
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel:has(.lesson-result)
+  > form:has(#practice-meaning) {
+  margin: 8px 0;
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel:has(.lesson-result)
+  > form:has(#practice-meaning)
+  :is(
+    [hidden],
+    button[type="submit"]:disabled,
+    .check-label:has(input:disabled:not(:checked))
+  ) {
+  display: none;
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel:has(.lesson-result)
+  > form:has(#practice-meaning)
+  textarea:disabled {
+  height: auto;
+  field-sizing: content;
+  min-height: 44px;
+  padding: 7px 12px;
+  line-height: 1.45;
+  resize: none;
+  opacity: 1;
+  background: var(--learner-canvas);
+  color: var(--learner-ink);
+}
+/* Optional transfer tasks share the side rail with the lesson map. */
+html
+  body.language-workspace
+  #practice-root
+  .side-column
+  .practice-independent-next:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
+  margin: 10px 0;
+  background: white;
+  border: 1px solid var(--learner-line);
+  border-radius: 15px;
+}
+html
+  body.language-workspace
+  #practice-root
+  .side-column
+  .practice-independent-next
+  :is(h3, p, button) {
+  font-size: max(15px, 0.87rem);
+  margin: 0;
+  line-height: 1.55;
+  text-align: start;
+  width: 100%;
+}
+html
+  body.language-workspace
+  #practice-root
+  .side-column
+  .practice-independent-next
+  button {
+  min-height: 44px;
+  padding: 6px 12px;
+}
+/* Let the learner compare languages without stacking two tall editors.
+   Keep the target language LTR and the optional meaning in its own script. */
+@media (min-width: 1151px) {
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    > form:has(#practice-meaning):not(:has(.recording)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 6px 15px;
+    align-items: end;
+    margin: 10px 0;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    form:has(#practice-meaning)
+    label {
+    margin: 0;
+    line-height: 1.5;
+    font-size: max(15px, 0.9rem);
+  }
+  html
+    body.language-workspace
+    #practice-root
+    form:has(#practice-meaning)
+    label[for="practice-meaning"] {
+    grid-area: 1 / 2;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    form:has(#practice-meaning)
+    #practice-meaning {
+    grid-area: 2 / 2;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    form:has(#practice-meaning)
+    label[for="practice-response"] {
+    grid-area: 1 / 1;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    form:has(#practice-meaning)
+    #practice-response {
+    grid-area: 2 / 1;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    form:has(#practice-meaning[hidden])
+    :is(label[for="practice-response"], #practice-response) {
+    grid-column: 1/-1;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    form:has(#practice-meaning)
+    .check-label {
+    grid-area: 3/2;
+    align-self: center;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    form:has(#practice-meaning)
+    button[type="submit"] {
+    grid-area: 3/1;
+    justify-self: start;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    form:has(#practice-meaning)
+    :is(#practice-meaning, #practice-response) {
+    width: 100%;
+    margin: 0;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    form:has(#practice-meaning)
+    textarea:not(:disabled) {
+    height: clamp(110px, calc(22vh - 60px), 194px);
+    min-height: 110px;
+    padding: 9px 13px;
+  }
+  /* The correction label and model sentence belong on the same line. */
+  html
+    body.language-workspace
+    #practice-root
+    .lesson-result
+    .lesson-correction
+    [data-correction-section="correction"]
+    h3 {
+    flex: 0 1 auto;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .lesson-result
+    .lesson-correction
+    [data-correction-section="correction"] {
+    direction: ltr;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    .lesson-result
+    a[data-lesson-home] {
+    padding-inline: 0;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    > .practice-resume:not([hidden]) {
+    padding: 6px 12px;
+    margin: 4px 0;
+    min-height: 44px;
+  }
+  /* Keep optional review and revision tools under the saved, unscored response. */
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    > .feedback:has(.writing-revision-workbench) {
+    margin: 8px 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+  /* A minimum readable column prevents Persian summaries collapsing to one letter. */
+  html
+    body.language-workspace
+    #practice-root
+    .feedback:has(.writing-revision-workbench)
+    > * {
+    margin: 0;
+    min-width: 0;
+    flex: 1 1 270px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .feedback:has(.writing-revision-workbench)
+    :is(
+      .correction-feedback,
+      .lesson-feedback-details,
+      .writing-revision-workbench
+    ) {
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .feedback:has(.writing-revision-workbench)
+    :is(.lesson-feedback-details, .writing-revision-workbench)
+    > summary {
+    padding: 8px 2px;
+    font-size: max(15px, 0.9rem);
+    min-height: 44px;
+    line-height: 1.6;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .feedback:has(.writing-revision-workbench)
+    > :is(details[open], div:has(details[open])) {
+    flex-basis: 100%;
+  }
+
+  /* These noninteractive phase labels can be shorter than the buttons.
+     The saved result takes the place of the generic storage reminder. */
+  html
+    body.language-workspace
+    #practice-root
+    .side-column:has(.practice-independent-next:not([hidden]))
+    > .practice-side-note {
+    display: none;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .side-column
+    .worksheet-phase-header {
+    padding-block: 10px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .side-column
+    .worksheet-phase-track
+    .worksheet-phase {
+    min-height: 36px;
+    padding-block: 3px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .side-column
+    .worksheet-current-stage {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+
+  /* Keep the answer and full review tools together on shorter laptop screens. */
+  @media (max-height: 820px) {
+    html
+      body.language-workspace
+      #practice-root
+      .task-panel.learner-first-task:has(.lesson-meter) {
+      padding-block: 12px 4px !important;
+    }
+    html
+      body.language-workspace
+      #practice-root
+      .task-panel:has(.lesson-meter)
+      .lesson-notes {
+      margin-top: 4px;
+    }
+    html
+      body.language-workspace
+      #practice-root
+      .task-panel:has(.lesson-meter)
+      .lesson-result {
+      margin: 6px 0;
+      padding-block: 9px;
+    }
+    html body.language-workspace #practice-root:has(.lesson-meter) {
+      padding-bottom: 8px;
+    }
+  }
+}
+
+/* Compact comparisons are still unscored. Retain the assessor's wording,
+   all marked differences and both expandable explanations. */
+html
+  body.language-workspace
+  #practice-root
+  .task-panel:has(.lesson-meter)
+  > .feedback:has(.correction-feedback):not(:has(.writing-revision-workbench)) {
+  margin: 8px 0;
+  padding: 10px 14px;
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel:has(.lesson-meter)
+  > .feedback:not(:has(.writing-revision-workbench))
+  :is(
+    .correction-feedback,
+    .correction-summary,
+    .answer-diff,
+    .answer-diff-notes,
+    .lesson-feedback-details
+  ) {
+  margin: 0;
+  padding-block: 2px;
+  line-height: 1.55;
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel:has(.lesson-meter)
+  > .feedback
+  :is(.lesson-feedback-details, .answer-diff-notes)
+  > summary {
+  padding: 9px 3px;
+  font-size: max(15px, 0.9rem);
+  min-height: 44px;
+  line-height: 1.5;
+}
+@media (min-width: 1151px) {
+  /* Native-language writing tasks have just one editor. Give it the whole
+     row and keep the acknowledgement and save action directly below it. */
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter):not(:has(.lesson-result))
+    > form:not([data-short-answer]):not(:has(.recording, #practice-meaning)) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 15px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    > form:not([data-short-answer]):not(:has(.recording, #practice-meaning))
+    #practice-response:not(:disabled) {
+    height: clamp(112px, calc(23vh - 60px), 194px);
+    min-height: 112px;
+    flex-basis: 100%;
+    margin: 0;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    > form:not([data-short-answer]):not(:has(.recording, #practice-meaning))
+    label {
+    margin: 0;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    > form:not([data-short-answer]):not(:has(.recording, #practice-meaning))
+    .check-label {
+    flex: 1 1 50%;
+    line-height: 1.5;
+  }
+  /* These secondary tools are always reachable but recede behind the task. */
+  html
+    body.language-workspace
+    #practice-root:has(.lesson-meter)
+    > details:is(.lesson-notebook, .practice-options, .backup-tools):not(
+      [open]
+    ) {
+    background: transparent;
+    border-color: transparent;
+    margin-top: 5px;
+  }
+  html
+    body.language-workspace
+    #practice-root:has(.lesson-meter)
+    > details:is(.lesson-notebook, .practice-options, .backup-tools):not(
+      [open]
+    ):is(:hover, :focus-within) {
+    background: #fff;
+    border-color: var(--learner-line);
+  }
+}
+
+/* Finish on the same worksheet. The book, heading and original assessment
+   form one introduction in the learner's chosen reading direction. */
+html
+  body.language-workspace
+  #practice-root
+  .task-panel
+  .lesson-result.lesson-completion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 6px 0;
+  padding: 18px 20px;
+  background: linear-gradient(135deg, #edf8ef, #fafcf4);
+  border-color: #b7d6c6;
+}
+#practice-root .lesson-completion .completion-banner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 14px;
+}
+/* A pair of small gold rays frames the existing local book illustration. */
+#practice-root .completion-book {
+  grid-row: span 2;
+  width: 84px;
+  height: 62px;
+  background:
+    var(--learner-book) center / 52px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 62'%3E%3Cpath fill='%23e4a32b' d='M74 2l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM8 36l1.8 5L15 43l-5.2 1.8L8 50l-2-5.2L1 43l5-2z'/%3E%3Cpath stroke='%23d79b30' stroke-width='3' stroke-linecap='round' d='M10 15l-4-4M9 24l-6-1M74 35l6-2M73 44l4 4'/%3E%3C/svg%3E")
+      center/contain no-repeat;
+}
+#practice-root .lesson-completion .completion-heading {
+  color: var(--learner-teal);
+  font-size: clamp(22px, 1.52rem, 30px);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-completion
+  .completion-banner
+  h3 {
+  font-size: max(15px, 0.94rem);
+  font-weight: 500;
+  gap: 6px;
+  line-height: 1.5;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-completion
+  .completion-banner
+  h3::before {
+  width: 18px;
+  height: 18px;
+}
+
+/* Use a shared reading surface for the authored takeaway and daily effort.
+   The progress meter saturates at the goal while the response count stays exact. */
+#practice-root .lesson-completion .completion-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  background: #ffffffd9;
+  border: 1px solid var(--learner-line);
+  border-radius: 14px;
+  padding: 13px 15px;
+  gap: 16px;
+  align-items: center;
+  color: var(--learner-teal);
+  font-size: max(15px, 0.91rem);
+  line-height: 1.5;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-completion
+  .completion-skill {
+  margin: 4px 0 0;
+  font-size: max(16px, 1rem);
+  line-height: 1.55;
+  unicode-bidi: isolate;
+}
+#practice-root .completion-progress:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 5px 10px;
+  border-inline-start: 1px solid var(--learner-line);
+  padding-inline-start: 16px;
+}
+#practice-root .completion-progress :is(strong, progress) {
+  grid-column: 1 / -1;
+}
+#practice-root .completion-progress b {
+  font-size: 1.45rem;
+  line-height: 1.2;
+  color: var(--learner-ink);
+  font-variant-numeric: tabular-nums;
+}
+#practice-root .completion-progress span {
+  justify-self: end;
+  color: var(--learner-muted);
+}
+#practice-root .completion-progress.goal-reached span::before {
+  content: "✓ ";
+  color: var(--learner-teal);
+  font-weight: 700;
+}
+#practice-root .completion-progress progress {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 9px;
+  margin: 0;
+  accent-color: var(--learner-teal);
+  border: 0;
+  appearance: none;
+  border-radius: 9px;
+  background: #e2eee8;
+  overflow: hidden;
+}
+#practice-root .completion-progress progress::-webkit-progress-bar {
+  background: #e2eee8;
+}
+#practice-root .completion-progress progress::-webkit-progress-value {
+  background: #15806e;
+  border-radius: 9px;
+}
+#practice-root .completion-progress progress::-moz-progress-bar {
+  background: #15806e;
+  border-radius: 9px;
+}
+/* The recap already reports the full count and goal. Keep the existing
+   timed invitation visible and avoid repeating the same daily milestone. */
+html
+  body.language-workspace
+  #practice-root
+  .lesson-result.lesson-completion:has(.completion-progress:not([hidden]))
+  > :is([data-practice-milestone], [data-encouragement]) {
+  display: none;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-result.lesson-completion
+  > p {
+  font-size: max(15px, 0.92rem);
+  line-height: 1.5;
+  color: var(--learner-muted);
+}
+
+/* The entire named destination is one keyboard and pointer target. */
+#practice-root .lesson-completion .completion-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-completion
+  .completion-actions
+  a.completion-next {
+  flex: 1 1 215px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 9px 17px;
+  min-height: 56px;
+  border: 1px solid var(--learner-teal);
+  border-radius: 13px;
+  box-shadow: 0 3px 0 #06453f;
+  background: var(--learner-teal);
+  color: #fff;
+  text-decoration: none;
+  text-align: start;
+  font-size: max(17px, 1rem);
+  line-height: 1.45;
+  gap: 0 12px;
+}
+#practice-root .lesson-completion .completion-next bdi {
+  grid-column: 1;
+  font-weight: 500;
+  justify-self: start;
+  font-size: max(14px, 0.86rem);
+  text-align: start;
+}
+#practice-root .lesson-completion .completion-next::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  border-block-start: 3px solid currentColor;
+  border-inline-end: 3px solid currentColor;
+  transform: rotate(45deg);
+}
+#practice-root .lesson-completion .completion-next:dir(rtl)::after {
+  transform: rotate(-45deg);
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-completion
+  .completion-actions
+  a.completion-next:hover {
+  background: #054e46;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-completion
+  .completion-actions
+  a.completion-next:active {
+  box-shadow: none;
+  transform: translateY(2px);
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-completion
+  .completion-actions
+  :is([data-repair-action], [data-lesson-home]) {
+  padding: 8px 5px;
+  font-size: max(15px, 0.88rem);
+  line-height: 1.55;
+  min-height: 44px;
+}
+html
+  body.language-workspace
+  #practice-root
+  .lesson-completion
+  .completion-actions
+  [data-repair-action] {
+  background: transparent;
+  border: none;
+  color: var(--learner-teal);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+/* Keep a mixed-script example on one line when it fits. Longer clauses wrap. */
+#practice-root .completion-skill bdi {
+  display: inline-block;
+  max-width: 100%;
+  font-weight: 600;
+}
+@media (min-width: 1151px) {
+  /* When the optional meaning is empty, the label can share the answer row.
+     Keep a real two-language comparison in its original two-column layout. */
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-completion)
+    > form:has(#practice-meaning[hidden]):not(
+      :has(.check-label input:checked, .recording)
+    ) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  /* Reset the editor's full-row label when the completed answer is inline. */
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-completion)
+    > form:has(#practice-meaning[hidden])
+    label[for="practice-response"] {
+    width: auto;
+    flex: 0 1 auto;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-completion)
+    > form:has(#practice-meaning[hidden])
+    #practice-response:disabled {
+    min-width: 0;
+    width: auto;
+    flex: 1 1 50%;
+    font-size: 1rem;
+  }
+}
+@media (min-width: 1151px) and (max-height: 900px) {
+  /* Retain the answer, revision links and optional tools on short desktops. */
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel
+    .lesson-result.lesson-completion {
+    padding: 11px 16px;
+    gap: 8px;
+  }
+  #practice-root .lesson-completion .completion-overview {
+    padding-block: 10px;
+  }
+  #practice-root .lesson-completion .completion-book {
+    height: 54px;
+    background-size: 48px, contain;
+  }
+}
+@media (max-width: 700px) {
+  /* Stack in reading order. Never truncate the German topic or the Persian goal. */
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel
+    .lesson-result.lesson-completion {
+    padding: 12px;
+    gap: 10px;
+  }
+  #practice-root .lesson-completion .completion-book {
+    width: 52px;
+    height: 52px;
+    background-size: 40px, contain;
+  }
+  #practice-root .lesson-completion .completion-heading {
+    font-size: max(20px, 1.17rem);
+  }
+  #practice-root .lesson-completion .completion-banner {
+    column-gap: 8px;
+  }
+  #practice-root .lesson-completion .completion-overview {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 11px 12px;
+    gap: 10px;
+  }
+  #practice-root .lesson-completion .completion-progress:not([hidden]) {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+    padding-top: 9px;
+    border-top: 1px solid var(--learner-line);
+  }
+  #practice-root .lesson-completion .completion-actions {
+    justify-content: center;
+    gap: 5px 12px;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .lesson-completion
+    .completion-actions
+    a.completion-next {
+    flex-basis: 100%;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .lesson-completion
+    .completion-actions
+    :is(.repair-guidance, [data-lesson-home]) {
+    width: auto;
+  }
+}
+@media (forced-colors: active) {
+  #practice-root .completion-progress progress {
+    appearance: auto;
+  }
+}
+
+/* A writing proposal is the main result. Let it use the lesson width
+   instead of squeezing it beside the optional revision workshop. */
+html
+  body.language-workspace
+  #practice-root
+  .task-panel
+  > .feedback
+  > div:has(:is([data-writing-scope], [data-draft-hint], [data-usage-note])) {
+  flex-basis: 100%;
+  min-width: 0;
+  width: 100%;
+}
+/* Keep the scope of an ungraded check visible, including when no suggestion
+   was available. The response itself stays in the read-only editor above. */
+html
+  body.language-workspace
+  #practice-root
+  .task-panel
+  .correction-feedback:has(
+    :is([data-writing-scope], [data-draft-hint], [data-usage-note])
+  ) {
+  margin: 0;
+  padding: 0;
+  line-height: 1.55;
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel
+  .correction-feedback
+  [data-writing-scope] {
+  margin: 0;
+  padding: 3px 10px;
+  color: var(--learner-ink);
+  font-size: max(15px, 0.93rem);
+  line-height: 1.55;
+  text-align: start;
+  border-inline-start: 3px solid var(--learner-teal);
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel
+  .correction-feedback
+  [data-writing-scope="unverified"] {
+  border-color: #91610c;
+}
+/* The scope already names the suggested revision. Preserve a navigable
+   heading for screen readers without repeating it on a second visual line. */
+html
+  body.language-workspace
+  #practice-root
+  .task-panel
+  .correction-feedback:has([data-writing-scope="partial"])
+  > section[data-correction-section="correction"]
+  > h3 {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel
+  .correction-feedback:has(
+    :is([data-writing-scope], [data-draft-hint], [data-usage-note])
+  )
+  > section[data-correction-section="correction"] {
+  margin: 4px 0 0;
+  padding: 0;
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel
+  .correction-feedback:has([data-writing-scope="partial"])
+  .correction-sentence {
+  margin: 0;
+  padding: 6px 12px;
+  font-size: max(17px, 1.05rem);
+  border-inline-start: 3px solid var(--learner-teal);
+  color: var(--learner-ink);
+  background: #f2f8f6;
+}
+/* Underline as well as tint so changed words remain distinct in grayscale
+   and forced colours. No marks are inserted into the stored answer. */
+html
+  body.language-workspace
+  #practice-root
+  .task-panel
+  .correction-sentence
+  mark {
+  padding: 0;
+  color: #004a43;
+  background: #c9eee1;
+  border-radius: 3px;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.16em;
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel
+  .correction-feedback:has([data-writing-scope])
+  [data-practice-explanation] {
+  margin: 4px 0 0;
+  line-height: 1.55;
+  font-size: max(15px, 0.94rem);
+}
+/* A meaning question is actionable even when no sentence was rewritten. */
+html
+  body.language-workspace
+  #practice-root
+  .task-panel
+  .correction-feedback:has([data-draft-hint])
+  :is(h3, [data-draft-hint], [data-draft-hint] p) {
+  margin-block: 3px;
+  line-height: 1.5;
+}
+html
+  body.language-workspace
+  #practice-root
+  .task-panel
+  .correction-feedback
+  [data-draft-hint] {
+  padding-block: 5px;
+}
+/* The two short verb choices should read as complete phrases within
+   Persian. A long passage still wraps inside the available space. */
+html body.language-workspace #practice-root [data-draft-hint] bdi {
+  display: inline-block;
+  /* The alternatives are examples, so emphasize both equally. */
+  font-weight: 700;
+  max-inline-size: 100%;
+  vertical-align: bottom;
+  overflow-wrap: anywhere;
+}
+/* On laptops, put only the two closed disclosures beside one another.
+   Flatten plain div wrappers, keeping the focusable feedback region,
+   headings, details and their native summary controls intact. */
+@media (min-width: 1024px) {
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-meter)
+    > .feedback:has(.writing-revision-workbench):has(
+      :is([data-writing-scope], [data-draft-hint])
+    ):not(:has(details[open])) {
+    row-gap: 3px;
+    > div:has(> .correction-feedback),
+    > div > .correction-feedback {
+      display: contents;
+    }
+    > div > .correction-feedback > :not(.lesson-feedback-details) {
+      min-width: 0;
+      flex: 1 1 100%;
+    }
+    .lesson-feedback-details,
+    .writing-revision-workbench {
+      min-width: 0;
+      flex: 1 1 270px;
+    }
+  }
+}
+/* Keep learner controls at their normal sizes. Use the existing whitespace
+   around a short, ungraded recap for its new inline writing guidance. */
+@media (min-width: 1151px) and (max-height: 820px) {
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(.lesson-completion):has([data-writing-scope]) {
+    > .lesson-result.lesson-completion {
+      gap: 6px;
+      padding-block: 9px;
+    }
+    .completion-overview {
+      padding-block: 6px;
+    }
+    > form:has(#practice-response:disabled) {
+      margin-block: 4px;
+    }
+    > .feedback:has(.writing-revision-workbench) {
+      margin-block: 3px;
+      row-gap: 0;
+    }
+  }
 }
 
 /* A short phone viewport can reopen a finished lesson at the top after

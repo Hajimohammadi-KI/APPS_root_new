@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import * as React from "react";
 import {
   getAppUsageGuide,
@@ -43,12 +42,12 @@ export function SupportUsageGuide() {
           >
             <h3 className="font-bold text-[#08364a]">{step.title}</h3>
             <p className="mt-2 leading-7">{step.description}</p>
-            <Link
-              className="mt-3 inline-flex min-h-11 items-center font-semibold text-[#007f83] underline underline-offset-4"
+            <a
+              className="mt-3 inline-flex min-h-11 items-center font-semibold text-[var(--learner-teal)] underline underline-offset-4"
               href={step.href}
             >
               {step.linkLabel}
-            </Link>
+            </a>
           </li>
         ))}
       </ol>
@@ -58,24 +57,24 @@ export function SupportUsageGuide() {
       >
         <h3 className="font-bold text-[#08364a]">{guide.reminder.title}</h3>
         <p className="mt-2 leading-7">{guide.reminder.description}</p>
-        <Link
-          className="mt-3 inline-flex min-h-11 items-center font-semibold text-[#007f83] underline underline-offset-4"
+        <a
+          className="mt-3 inline-flex min-h-11 items-center font-semibold text-[var(--learner-teal)] underline underline-offset-4"
           href={guide.reminder.href}
         >
           {guide.reminder.linkLabel}
-        </Link>
+        </a>
       </div>
       <h3 className="mt-5 font-bold text-[#08364a]">{guide.otherTitle}</h3>
       <nav aria-label={guide.otherTitle} className="mt-2 flex flex-wrap gap-3">
         {(["grammar", "studio", "progress", "settings"] as const).map(
           (section) => (
-            <Link
-              className="inline-flex min-h-11 items-center rounded-lg border border-[#cfe0e4] px-3 text-[#007f83]"
+            <a
+              className="inline-flex min-h-11 items-center rounded-lg border border-[#cfe0e4] px-3 text-[var(--learner-teal)]"
               href={guide.links[section]}
               key={section}
             >
               {guide.otherLabels[section]}
-            </Link>
+            </a>
           ),
         )}
       </nav>

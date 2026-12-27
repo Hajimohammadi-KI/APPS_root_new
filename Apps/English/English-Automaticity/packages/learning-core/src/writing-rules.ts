@@ -213,7 +213,7 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
     // institute, a research and development plan); only a clear clause
     // continuation shows that it is the head noun.
     const clauseBoundary = new Set(
-      "for about on from to with is was are were in at that which today now here there yesterday tomorrow again too".split(
+      "for about on from to with is was are were in at that which today now here there yesterday tomorrow tonight left again too".split(
         " ",
       ),
     );
@@ -244,6 +244,41 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
           w,
         ),
       );
+    // "an bread", "an useful advice": the article itself has to go. A milk or
+    // a rice can be one portion, so for these only the impossible an counts.
+    const strictMass = new Set(
+      "advice information furniture equipment homework luggage".split(" "),
+    );
+    const mass = new Set([
+      ...strictMass,
+      ..."bread rice milk butter sugar salt flour water money cheese meat music traffic".split(
+        " ",
+      ),
+    ]);
+    const describing = new Set(
+      "useful good great nice new old important helpful interesting special extra more different useless expensive cheap fresh cold hot".split(
+        " ",
+      ),
+    );
+    for (let i = 0; i < tokens.length - 1; i++) {
+      const described = describing.has(lower[i + 1] ?? "");
+      const noun = lower[i + (described ? 2 : 1)] ?? "";
+      if (
+        nounPhraseEnds(i + (described ? 3 : 2)) &&
+        ((lower[i] === "an" &&
+          mass.has(noun) &&
+          !(strictMass.has(noun) && !described)) ||
+          (lower[i] === "a" && described && strictMass.has(noun))) &&
+        !(tokens[i]!.text !== lower[i] && !sentenceStart(i)) &&
+        !(noun === "information" && legalSense(i))
+      )
+        add(
+          i,
+          capitalized(i) ? "Some" : "some",
+          "EN_UNCOUNTABLE",
+          "This noun is uncountable in this use; use some or a suitable unit phrase.",
+        );
+    }
     for (let i = 0; i < tokens.length - 1; i++) {
       if (
         nounPhraseEnds(i + 2) &&
@@ -830,7 +865,9 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
       )
         add(
           i,
-          sein[lower[i]!]!,
+          capitalized(i)
+            ? sein[lower[i]!]![0]!.toUpperCase() + sein[lower[i]!]!.slice(1)
+            : sein[lower[i]!]!,
           "DE_PERFEKT_AUXILIARY",
           "Dieses intransitive Perfekt benötigt hier das Hilfsverb sein.",
         );

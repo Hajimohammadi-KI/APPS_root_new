@@ -37,6 +37,7 @@ import {
   internalRepair,
   pluralRotation,
 } from "./spelling-vocabulary";
+import { wrongPreposition } from "./general-sentence-rules";
 import {
   checkWordSense,
   spellingInContext,
@@ -354,6 +355,19 @@ function spell(
     return typeof sense === "string"
       ? { replacement: sense, kind: "spelling" }
       : sense;
+  // heavyest, easyer: y becomes i before the ending of a comparison.
+  const compared =
+    lang === "en" &&
+    /^(heav|eas|bus|happ|sunn|funn|nois|prett|earl|dirt|hungr|angr|luck|health|tast|wind|rain|cloud|dr|laz|craz|tid|friendl|lovel|ugl|thirst|dust|sill|read|empt)y(er|est)$/u.exec(
+      w,
+    );
+  if (compared && w !== "dryer") {
+    const right = compared[1] + "i" + compared[2];
+    return {
+      replacement: capital ? right[0]!.toUpperCase() + right.slice(1) : right,
+      kind: "spelling",
+    };
+  }
   // Proteins and similar terms are real words, not a slip for -ion.
   if (
     lang === "en" &&
@@ -1178,7 +1192,12 @@ export function predictLocalEdits(
         ? { replacement: hint.corrected, kind: "spelling" }
         : modal
           ? { replacement: modal, kind: "spelling" }
-          : ((/\b(?:Meinung|Ansicht|Auffassung) nach\s+$/u.test(before)
+          : ((/\b(?:Meinung|Ansicht|Auffassung) nach\s+$/u.test(before) ||
+            (lang === "de" &&
+              wrongPreposition(
+                before.replace(/\s+/gu, " "),
+                response.slice(end, end + 128).split(/[.!?\n]/u)[0]!,
+              ))
               ? null
               : grammatical(
                   lex,

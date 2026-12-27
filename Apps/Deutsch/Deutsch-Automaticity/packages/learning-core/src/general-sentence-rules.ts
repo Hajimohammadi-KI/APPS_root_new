@@ -1,3 +1,4 @@
+import { intendedParticiple } from "./german-participles";
 import type { WritingIssue } from "./writing-rules";
 
 // General rules for ungraded writing. They depend on closed word classes and
@@ -599,6 +600,15 @@ function misreadsEnglish(
       ))
   )
     return true;
+  // "an homework" needs some, "an moon" needs the. A alone stays wrong.
+  if (
+    /^an$/iu.test(original) &&
+    /^a$/iu.test(replacement) &&
+    /^ (?:(?:\p{Ll}+ )?(?:bread|rice|milk|butter|sugar|salt|flour|water|money|cheese|meat|music|traffic|homework|advice|information|furniture|equipment|luggage)(?=$|[,;:]| (?:for|about|on|from|to|with|is|was|in|at|today|now|here|there|yesterday|tomorrow|tonight|again|too|left|and|or|but)\b)|(?:sun|moon|sky|world|universe|earth)\b)/u.test(
+      after,
+    )
+  )
+    return true;
   // what Tom and I were supposed to do
   if (
     original === "were" &&
@@ -672,6 +682,27 @@ function misreadsEnglish(
 
 const modalAfter =
   "(?:kann|kannst|können|könnt|konnte|konnten|könnte|könnten|muss|musst|müssen|musste|mussten|müsste|müssten|soll|sollst|sollen|sollte|sollten|will|willst|wollen|wollte|wollten|darf|darfst|dürfen|durfte|durften|dürfte|möchte|möchtest|möchten|wird|werden|würde|würden|lassen|lässt|zu lassen)";
+// "Wir nehmen für einem Kurs teil" needs an, not another case after für.
+export function wrongPreposition(before: string, after: string) {
+  if (/\sfür $/u.test(before))
+    return (
+      (/\bn(?:ehm|imm|ahm)\p{L}* /u.test(before) &&
+        /\bteil\s*(?:$|[,;])/u.test(after)) ||
+      /\bteil(?:nehmen|genommen|zunehmen)\b/u.test(after) ||
+      /(?:^|\s)träum\p{L}* (?:\p{Ll}+ ){0,3}für $/iu.test(before) ||
+      /(?:^|\s)(?:beginn|begann|begonn)\p{L}* für $/iu.test(before) ||
+      /(?:^|\s)(?:helf|hilf|half)\p{L}* (?:\p{Ll}+ ){1,3}für $/iu.test(
+        before,
+      ) ||
+      (/(?:^|\s)frag\p{L}* für $/iu.test(before) &&
+        /^ (?:Preis|Weg|Namen?|Uhrzeit|Adresse|Nummer|Grund)\b/u.test(after))
+    );
+  if (/\smit $/u.test(before))
+    return /(?:^|\s)(?:freu|denk|dacht)\p{L}* (?:\p{Ll}+ ){0,3}mit $/iu.test(
+      before,
+    );
+  return false;
+}
 function misreadsGerman(
   text: string,
   before: string,
@@ -679,6 +710,18 @@ function misreadsGerman(
   { original, replacement, start }: WritingIssue,
 ) {
   const added = /^,? ?/u.test(replacement) && replacement.includes(",");
+  if (wrongPreposition(before, after)) return true;
+  // "Die Kind spielen", "meine beiden Freund kommen": the noun is wrong.
+  if (
+    /n$/u.test(original) &&
+    /t$/u.test(replacement) &&
+    !intendedParticiple(original) &&
+    (!replacement.startsWith("ge") || original.startsWith("ge")) &&
+    /(?:^|[,;] |\b(?:und|aber|dass|weil|wenn) )\s*(?:(?:[Dd]ie|[Mm]eine|[Dd]eine|[Ss]eine|[Ii]hre|[Uu]nsere) (?:Kind|Mann|Freund|Bruder|Sohn|Haus|Buch|Auto|Vater|Hund|Tisch|Stuhl|Baum|Ball|Zug|Bild|Glas|Fahrrad|Bus|Laden|Garten|Gast|Nachbar|Student|Mensch|Junge|Kollege|Tag)|(?:(?:[Dd]ie|[Mm]eine|[Dd]eine|[Ss]eine|[Ii]hre|[Uu]nsere) )?(?:beiden?|zwei|drei|vier|fünf|sechs|viele|alle|mehrere|einige) \p{Lu}\p{L}+) $/iu.test(
+      before,
+    )
+  )
+    return true;
   const word = original.trim();
   // was man lernen muss, eine Antwort geben können: an infinitive.
   if (

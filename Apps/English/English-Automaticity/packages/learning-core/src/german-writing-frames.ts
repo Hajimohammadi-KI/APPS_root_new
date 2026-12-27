@@ -2,6 +2,7 @@
 // against the same sentence. A later comma, tense or case edit cannot
 // silently move the span belonging to another issue.
 import type { Offer } from "./advanced-writing";
+import { intendedParticiple } from "./german-participles";
 
 // Indirect questions keep the learner's question word and speaker.
 // Require a reporting frame, not just a question after the word und.
@@ -160,9 +161,22 @@ function correspondence(s: string, add: Offer) {
     /(?:^| )([a-zäöüß]+)(?=$|,| (?:und|aber|oder|weil|obwohl|als|habe|hat|haben|hast|bin|ist|sind|hatte|hatten|war|waren)\b)/dgu,
   )) {
     const word = m[1]!;
+    const listed = Object.hasOwn(verbs, word);
+    const form = listed ? null : intendedParticiple(word);
+    // A second finite verb after und may only look like a participle.
     if (
-      !Object.hasOwn(verbs, word) ||
-      (!/(?:^| )(?:hab(?:e|en|t)|hat|hast|hatte|hatten|bin|bist|ist|sind|war|waren|hätte|hätten|wurde|wurden|werden|wird) (?:[\p{L}-]+ ){0,10}$/u.test(
+      form &&
+      /(?:^| )(?:und|oder|aber|denn|sondern) (?:[\p{L}-]+ ){0,4}$/u.test(
+        s.slice(0, m.indices![1]![0]).split(/[,;:]/u).at(-1)!,
+      ) &&
+      !/(?:^| )(?:hab(?:e|en|t)|hat|hast|hatten?|bin|bist|ist|sind|seid|war|waren) (?:(?!(?:und|oder|aber|denn|sondern) )[\p{L}-]+ ){0,8}$/u.test(
+        s.slice(0, m.indices![1]![0]),
+      )
+    )
+      continue;
+    if (
+      (!listed && !form) ||
+      (!/(?:^| )(?:hab(?:e|en|t)|hat|hast|hatte|hatten|bin|bist|ist|sind|seid|war|waren|hätte|hätten|wurde|wurden|werden|wird) (?:[\p{L}-]+ ){0,10}$/iu.test(
         s.slice(0, m.indices![1]![0]),
       ) &&
         !/^ (?:habe|hat|haben|hast|bin|ist|sind|hatte|hatten|war|waren)\b/u.test(
@@ -170,7 +184,14 @@ function correspondence(s: string, add: Offer) {
         ))
     )
       continue;
-    add("dePart", m.indices![1]![0], word, verbs[word]!, verbs[word]);
+    const right = form?.right ?? verbs[word]!;
+    add(
+      form?.weak ? "deWeakParticiple" : "dePart",
+      m.indices![1]![0],
+      word,
+      right,
+      right,
+    );
   }
 }
 

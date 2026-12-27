@@ -320,7 +320,13 @@ export function germanNounReview(
     const word = words[head];
     if (!word) continue;
     const singular = singulars.get(word);
-    const plural = plurals.get(word);
+    // Buch and Film are also imperatives in the lower case. Include
+    // only the explicit countable plural forms used by this check.
+    const plural =
+      plurals.get(word) ??
+      (counted && (word === "bücher" || word === "filme")
+        ? { plural: word === "bücher" ? "Bücher" : "Filme" }
+        : undefined);
     const dativePlural = dativePlurals.get(word);
     const token = tokens[head]![0];
     // Neither a modifier nor a preposition should be promoted to a
@@ -354,6 +360,33 @@ export function germanNounReview(
         words[i - 1] ?? "",
       );
     const prep = words[i - (modifier ? 2 : 1)] ?? "";
+    // In "für bis zu fünf Kinder", bis zu expresses an upper limit
+    // and does not impose the dative. Keep it only when the outer
+    // preposition independently requires it, as in "mit bis zu ...".
+    const prepIndex = i - (modifier ? 2 : 1);
+    if (
+      counted &&
+      prep === "zu" &&
+      words[prepIndex - 1] === "bis" &&
+      !/^(?:mit|von|bei|aus|seit|zu|nach)$/u.test(words[prepIndex - 2] ?? "")
+    )
+      continue;
+    // Das can be a pronoun followed by a time adjunct, e.g. "Wir tun
+    // das nächstes Jahr". A clear article after a preposition or as the
+    // determiner of an initial subject still requires the short ending.
+    if (
+      article === "das" &&
+      /^(?:nächstes|letztes)$/u.test(words[adj] ?? "") &&
+      /^(?:jahr|wochenende|quartal|mal|semester|halbjahr)$/u.test(word) &&
+      !/^(?:auf|für|über|durch|in|an|gegen|um|ohne|bis)$/u.test(prep) &&
+      !(
+        i === 0 &&
+        /^(?:ist|war|wäre|wird|bleibt|beginnt|endet|dauert|kommt|verging)$/u.test(
+          following,
+        )
+      )
+    )
+      continue;
     if (tokens[i - 1]?.[0] === "MIT") continue;
     // A noun can be inside an attribute ("bei das Kind betreffenden
     // Fragen"). The article belongs to that attribute, not to bei. A

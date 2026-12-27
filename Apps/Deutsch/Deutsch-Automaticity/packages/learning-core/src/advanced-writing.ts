@@ -1,3 +1,5 @@
+// Additional examples share the existing checked lesson shape.
+import { contextLessons } from "./advanced-context-lessons";
 import type { WritingIssue } from "./writing-rules";
 import { reviewEnglishAuxiliaries } from "./advanced-english";
 import { reviewGermanAuxiliaries } from "./advanced-german";
@@ -976,6 +978,136 @@ const linkedLessons = {
 const lessons = {
   // Use one lookup for all supported ungraded practice suggestions.
   ...linkedLessons,
+  // Resolve the explanation, nearby example and retry from one entry.
+  ...contextLessons,
+  // Explain where zu goes inside a separable verb. A simple verb
+  // needs a separate word, even if its first syllable looks like a prefix.
+  deSplitTo: {
+    note: {
+      fa: "در این گروه مصدری با «{cue}» فعل جداشدنی است. zu را بین پیشوند و بخش اصلی فعل بگذار و هر سه بخش را یک‌کلمه‌ای بنویس.",
+      en: "This infinitive group with “{cue}” uses a separable verb. Put zu between the prefix and the verb stem and write the infinitive as one word.",
+      de: "Bei diesem trennbaren Verb in der Infinitivgruppe mit „{cue}“ steht zu zwischen Vorsilbe und Verbstamm. Schreibe den Infinitiv zusammen.",
+    },
+    example: "Wir sind früher losgefahren, um die Kinder abzuholen.",
+    followup: {
+      fa: "با um و einreichen بگو چرا به اداره رفتی.",
+      en: "Use um and einreichen to say why you went to the office.",
+      de: "Erkläre mit um und einreichen, warum du zum Amt gegangen bist.",
+    },
+  },
+  deGroupTo: {
+    note: {
+      fa: "در اینجا «{cue}» به یک گروه مصدری نیاز دارد. قبل از این فعل، zu را جدا بنویس. در جمله‌ای مثل Ich muss gehen بعد از فعل وجهی zu نمی‌آید.",
+      en: "The infinitive group with “{cue}” needs zu as a separate word before this verb. A modal construction such as Ich muss gehen works differently.",
+      de: "Die Infinitivgruppe mit „{cue}“ braucht hier ein getrenntes zu vor dem Verb. Nach einem Modalverb wie in Ich muss gehen steht kein zu.",
+    },
+    example: "Sie hat beschlossen, den Termin zu verschieben.",
+    followup: {
+      fa: "با Ich habe beschlossen بنویس تصمیم گرفته‌ای چه کاری انجام دهی.",
+      en: "Start with Ich habe beschlossen and say what you decided to do.",
+      de: "Beginne mit Ich habe beschlossen und beschreibe deinen Entschluss.",
+    },
+  },
+  // Name the role a word has here without implying an absolute rule
+  // about driving, spatial prepositions or plural endings.
+  deTravel: {
+    note: {
+      fa: "در این جمله از رفتن به یک مقصد صحبت می‌کنی. در Perfekt برای این کاربردِ fahren از sein استفاده کن. وقتی کسی یا چیزی را می‌بری، مثل Ich habe ihn zum Arzt gefahren، فعل کمکی می‌تواند haben باشد.",
+      en: "Here fahren describes a journey to a destination. Form the perfect with sein. Driving someone somewhere can take haben, as in Ich habe ihn zum Arzt gefahren.",
+      de: "Hier bezeichnet fahren eine Fahrt zu einem Ziel. Bilde das Perfekt mit sein. Wer jemanden fährt, kann haben verwenden, wie in Ich habe ihn zum Arzt gefahren.",
+    },
+    example: "Wir sind mit der Bahn nach Köln gefahren.",
+    followup: {
+      fa: "با fahren در Perfekt بنویس آخرین بار با چه وسیله‌ای و به کجا رفتی.",
+      en: "Use fahren in the perfect to say where you went and how you travelled.",
+      de: "Erzähle mit fahren im Perfekt, wohin und womit du gefahren bist.",
+    },
+  },
+  deBasis: {
+    note: {
+      fa: "در ساخت «{cue}» بعد از auf آکوزاتیو می‌آید. اسمِ پیش از ویرگول جمع است، پس ضمیر موصولی die می‌خواهد. برای بیان مکان ممکن است auf denen درست باشد.",
+      en: "In “{cue}”, auf takes the accusative. The preceding noun is plural, so use the relative pronoun die. For a location, auf denen may be correct.",
+      de: "In „{cue}“ steht nach auf der Akkusativ. Das Bezugswort ist hier Plural, also passt das Relativpronomen die. Bei einer Ortsangabe kann auf denen richtig sein.",
+    },
+    example: "Die Quellen, auf die sich der Autor beruft, sind öffentlich.",
+    followup: {
+      fa: "با Die Zahlen, auf die شروع کن و با sich stützen توضیح بده گزارش بر چه ارقامی تکیه دارد.",
+      en: "Begin with Die Zahlen, auf die and use sich stützen to describe the basis for a report.",
+      de: "Beginne mit Die Zahlen, auf die und beschreibe mit sich stützen die Grundlage eines Berichts.",
+    },
+  },
+  deAccount: {
+    note: {
+      fa: "در عبارت einer Sache Rechnung tragen، چیزی که در نظر می‌گیری در حالت داتیو می‌آید. این اسم جمع در داتیو یک n اضافه می‌گیرد. جمع‌هایی که به n یا s ختم می‌شوند معمولاً n دیگری نمی‌گیرند.",
+      en: "In einer Sache Rechnung tragen the factor being considered takes the dative. This plural noun adds -n. Plurals ending in -n or -s usually stay unchanged.",
+      de: "In einer Sache Rechnung tragen steht der berücksichtigte Aspekt im Dativ. Dieses Nomen erhält im Plural ein zusätzliches -n. Bei Pluralformen auf -n oder -s entfällt es normalerweise.",
+    },
+    example: "Der Plan trägt den Wünschen der Anwohner Rechnung.",
+    followup: {
+      fa: "با Rechnung tragen و die Bedürfnisse بنویس طرح جدید کدام نیازها را در نظر می‌گیرد.",
+      en: "Use Rechnung tragen and die Bedürfnisse to name the needs a new plan takes into account.",
+      de: "Schreibe mit Rechnung tragen und die Bedürfnisse, welche Bedürfnisse der neue Plan berücksichtigt.",
+    },
+  },
+  // The two subjects denote distinct people, not a single collective.
+  deFamily: {
+    note: {
+      fa: "«{cue}» دو نفرند که با und به هم وصل شده‌اند. فعل صرف‌شده برای هر دو نفر است، پس آن را جمع بنویس.",
+      en: "“{cue}” refers to two people joined by und. The finite verb belongs to both, so use the plural.",
+      de: "„{cue}“ bezeichnet zwei Personen, die durch und verbunden sind. Das finite Verb bezieht sich auf beide und steht im Plural.",
+    },
+    example: "Meine Schwester und ihr Freund leben in Basel.",
+    followup: {
+      fa: "دو نفر را با und نام ببر و بگو با هم چه کاری انجام می‌دهند.",
+      en: "Join two people with und and describe what they do together.",
+      de: "Verbinde zwei Personen mit und und beschreibe, was sie zusammen machen.",
+    },
+  },
+  // Keep the passive infinitive and the modal together. This note is
+  // explicitly about formal written German, not a dialect judgement.
+  dePassiveCluster: {
+    note: {
+      fa: "در آلمانی معیارِ نوشتاری، وقتی در این بندِ وابسته دو مصدر کنار هم می‌آیند، «{cue}» پیش از کل گروه فعلی می‌آید. اول شکل سوم فعل، بعد werden و در پایان مصدر فعل وجهی را کنار هم نگه دار.",
+      en: "In standard written German put “{cue}” before the whole verb group in this subordinate clause. Keep the participle, werden and the modal infinitive together in that order.",
+      de: "Setze in dieser schriftsprachlichen Form „{cue}“ vor den gesamten Verbalkomplex im Nebensatz. Danach folgen Partizip, werden und der Ersatzinfinitiv des Modalverbs.",
+    },
+    example: "Es bleibt offen, ob die Fehler hätten vermieden werden können.",
+    followup: {
+      fa: "جملهٔ Der Antrag hätte geprüft werden müssen را بعد از Es ist unklar, ob بنویس.",
+      en: "Embed Der Antrag hätte geprüft werden müssen after Es ist unklar, ob.",
+      de: "Setze Der Antrag hätte geprüft werden müssen als Nebensatz nach Es ist unklar, ob ein.",
+    },
+  },
+  // Explain the job of the missing auxiliary without changing the
+  // earlier time encoded by to have.
+  enPerfectPassive: {
+    note: {
+      fa: "فاعل این جمله دریافت‌کنندهٔ عمل است و بعد از by انجام‌دهنده آمده است. برای نشان دادن اینکه عمل پیش‌تر انجام شده، بعد از to have از been و شکل سوم فعل استفاده کن.",
+      en: "The subject receives the action. The phrase after by names the agent. Keep to have for the earlier time and add been before the past participle.",
+      de: "Das Subjekt ist von der Handlung betroffen. Die Angabe mit by nennt den Handelnden. Behalte to have für die Vorzeitigkeit und ergänze been vor dem Partizip.",
+    },
+    example:
+      "The figures are believed to have been checked by an independent team.",
+    followup: {
+      fa: "با The documents are said to have been بنویس چه کسی اسناد را قبلاً امضا کرده است.",
+      en: "Begin with The documents are said to have been and name the person who signed them.",
+      de: "Beginne mit The documents are said to have been und nenne die Person, die sie unterschrieben hat.",
+    },
+  },
+  // Referring back to an entire event differs from asking what happened.
+  enEventRelative: {
+    note: {
+      fa: "در اینجا توضیح بعد از ویرگول نتیجهٔ کل اتفاق قبلی را می‌گوید. برای اشاره به آن اتفاق از which استفاده کن. در پرسشی مثل What caused the delay? می‌پرسی چه چیزی باعث تأخیر شد.",
+      en: "The clause after the comma comments on the whole preceding event. Use which to refer back to it. What caused the delay? asks for a cause instead.",
+      de: "Der Zusatz nach dem Komma beschreibt die Folge des ganzen Ereignisses. Verweise mit which darauf. Mit What caused the delay? fragst du dagegen nach der Ursache.",
+    },
+    example: "Our train was delayed, which gave us time for a coffee.",
+    followup: {
+      fa: "با which در ادامهٔ The venue was changed, یک پیامد تغییر محل را بیان کن.",
+      en: "Continue The venue was changed, with which and describe one consequence.",
+      de: "Ergänze nach The venue was changed, einen Nebensatz mit which und nenne eine Folge.",
+    },
+  },
   // Both "might have written" and "to have written" have a perfect
   // infinitive. Keep the guidance valid even when there is no modal.
   enPerfect: {

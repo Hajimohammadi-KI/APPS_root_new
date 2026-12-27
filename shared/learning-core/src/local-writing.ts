@@ -1007,6 +1007,11 @@ export function predictLocalEdits(
     previous = -2,
     previousSpelling = false;
   const points: CorrectionPoint[] = [];
+  // Bind the teaching topic to the first actual point by reference.
+  // A deferred spelling decision can still insert a different lead edit.
+  let teaching:
+    | { point: CorrectionPoint; kind: "perfect" | "article" | "case" }
+    | undefined;
   const spellingPoints: CorrectionPoint[] = [];
   const pending: {
     at: number;
@@ -1195,7 +1200,15 @@ export function predictLocalEdits(
     const kind: Kind = change.kind;
     previousSpelling = kind === "spelling";
     const replacement = change.replacement + suffix;
-    points.push(describe(kind, original, replacement, support));
+    // Preserve the model's existing choice. Record only the topic for
+    // practices that have a matching example in both course interfaces.
+    const point = describe(kind, original, replacement, support);
+    if (
+      !points.length &&
+      (kind === "perfect" || kind === "article" || kind === "case")
+    )
+      teaching = { point, kind };
+    points.push(point);
     if (previousSpelling) spellingPoints.push(points[points.length - 1]!);
     out += response.slice(cursor, start) + replacement;
     cursor = end;
@@ -1349,6 +1362,14 @@ export function predictLocalEdits(
       otherSpellings,
     };
   return points.length
-    ? { correction, points, spellingOnly: grammarCount === 0 }
+    ? {
+        correction,
+        points,
+        spellingOnly: grammarCount === 0,
+        // Returning only the topic avoids keeping a duplicate of the answer.
+        ...(teaching && points[0] === teaching.point
+          ? { leadTopic: teaching.kind }
+          : {}),
+      }
     : null;
 }

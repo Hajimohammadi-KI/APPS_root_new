@@ -1,3 +1,5 @@
+// Use the same irregular forms as the clause-level checker.
+import { conditionalForms } from "./english-clause-review";
 import type { WritingIssue } from "./writing-rules";
 
 // Open writing only. A complete local construction is required for every
@@ -28,7 +30,7 @@ const participles: Record<string, string> = {
 // possible. Show those readings as choices before a generic base-form rule
 // can erase the time distinction. Do not repair a valid mixed conditional.
 const modalChoices = new Map(
-  "arrived:arrive finished:finish visited:visit reached:reach stayed:stay missed:miss helped:help learned:learn called:call accepted:accept passed:pass completed:complete decided:decide travelled:travel traveled:travel worked:work stopped:stop refused:refuse crossed:cross agreed:agree returned:return moved:move received:receive sent:send paid:pay left:leave spoke:speak:spoken wrote:write:written chose:choose:chosen took:take:taken went:go:gone made:make saw:see:seen gave:give:given came:come:come"
+  "arrived:arrive finished:finish visited:visit reached:reach stayed:stay missed:miss helped:help learned:learn called:call accepted:accept passed:pass completed:complete decided:decide travelled:travel traveled:travel worked:work stopped:stop refused:refuse crossed:cross agreed:agree returned:return moved:move received:receive sent:send paid:pay left:leave spoke:speak:spoken wrote:write:written chose:choose:chosen took:take:taken went:go:gone made:make collapsed:collapse contributed:contribute differed:differ cancelled:cancel canceled:cancel prevented:prevent supported:support negotiated:negotiate avoided:avoid picked:pick registered:register opened:open challenged:challenge frozen:freeze:frozen rejected:reject recognised:recognise recognized:recognize gave:give:given came:come:come"
     .split(" ")
     .map((row) => {
       const [form, base, part] = row.split(":") as [string, string, string?];
@@ -37,12 +39,20 @@ const modalChoices = new Map(
 );
 export function conditionalTimeHint(text: string, support: Language | "fa") {
   for (const sentence of text.split(/[.!?;]/u)) {
-    if (!/(?:^\s*Had\s+|(?:^|\s)[Ii]f\s+[^,]{1,92}\bhad\s+)/u.test(sentence))
+    // An if-clause can come last, omit if by inversion, or use a
+    // contracted auxiliary. Match within one sentence. A valid base
+    // form after the modal still produces no advice.
+    if (
+      !/(?:^\s*(?:Had |But for |Were it not for |Had it not been for )|(?:^|\s)[Ii]f\s+[^,]{1,92}(?:\bhad(?:n['’]t)?|['’]d)\s+|\shad (?:I|she|he|you|we|they|the [a-z]+) (?:not |only )?(?:[a-z]{3,}ed|seen|known|been|had|heard|told|read|gone|written|taken|done|made|met)\b)/u.test(
+        sentence,
+      )
+    )
       continue;
     for (const match of sentence.matchAll(
-      /\b((?:would|could|might)(?: not)?) ([a-z]+)\b/gu,
+      /\b((?:would|could|might)(?:n['’]t| not)?(?: (?:never|already|also|well|even|still|just|probably|certainly|perhaps|easily|otherwise|really|simply|almost)){0,2}) ([a-z]+)\b/gu,
     )) {
-      const options = modalChoices.get(match[2]!);
+      const word = match[2]!;
+      const options = modalChoices.get(word) ?? conditionalForms(word);
       if (!options) continue;
       const modal = match[1]!,
         present = modal + " " + options[0],

@@ -522,7 +522,14 @@ export function conversationAdvice(
       },
     ],
     model: false,
-    example: undefined,
+    // Illustrate embedded word order with a different example. Do
+    // not attach this practice to a request or an unresolved reading.
+    example:
+      r.reason === "order" || r.reason === "separable"
+        ? language === "de"
+          ? "Ich weiß nicht, wann die Schule anfängt."
+          : "I wonder when the museum opens."
+        : undefined,
     followup,
   };
 }

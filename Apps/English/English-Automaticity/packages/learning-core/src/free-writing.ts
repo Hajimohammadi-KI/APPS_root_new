@@ -10,6 +10,12 @@ import { adjacentSwap } from "./spelling-swaps";
 import { isTeachingPair } from "./spelling-context";
 import { draftPrompt, phrasePractice } from "./german-phrases";
 // The practice prompt follows the rule that survived the draft review.
+// Older recognisers and local token edits share the same review exercise.
+import {
+  firstRulePractice,
+  firstLocalPractice,
+  otherLanguageNote,
+} from "./writing-retry";
 import { advancedPractice } from "./advanced-writing";
 // Some passive and agreement conflicts need an explicit learner choice.
 import { germanReadingQuestion } from "./advanced-german";
@@ -493,6 +499,10 @@ function reviewDraft(
     points: [...predicted.points, ...(rules?.points ?? [])],
     example: rules?.example,
     followup: rules?.followup,
+    // Do not let a later verb change supply the exercise for an article.
+    ...(predicted.leadTopic
+      ? firstLocalPractice(predicted.leadTopic, support)
+      : {}),
     model: true,
   };
 }
@@ -681,7 +691,12 @@ function ruleHints(
           : support === "de"
             ? "Grammatik und Schreibung"
             : "Grammar and spelling",
-      explanation: support === "fa" ? (persian[ruleId] ?? message) : message,
+      // Older English and German rules used their target language for
+      // both Latin-script settings. Prefer the selected translation.
+      explanation:
+        support === "fa"
+          ? (persian[ruleId] ?? message)
+          : (otherLanguageNote(issue, support) ?? message),
     });
   }
   correction += response.slice(cursor);
@@ -698,6 +713,8 @@ function ruleHints(
     points,
     example: examples[issues[0]!.ruleId],
     ...phrasePractice(issues, support),
+    // Match the introductory explanation even if a later phrase has help.
+    ...firstRulePractice(issues[0]!, support),
     // Supply a new example and a related task without rewriting the draft.
     ...advancedPractice(issues, support),
     model: false,

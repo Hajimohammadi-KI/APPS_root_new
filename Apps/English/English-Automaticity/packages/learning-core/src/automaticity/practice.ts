@@ -264,14 +264,15 @@ export function showAssessmentFeedback(
     const card = report.firstElementChild;
     if (card) {
       const extra = element("details", undefined, "lesson-feedback-details");
-      const more =
-        readSupportLanguage(language) === "fa"
-          ? "توضیح بیشتر و تمرین پیشنهادی"
-          : language === "de"
-            ? "Erläuterung und weitere Übung"
-            : "Explanation and more practice";
+      // The disclosure is interface text. Read the stored choice from
+      // this report, even when both languages use the Latin alphabet.
+      const more = {
+        fa: "توضیح بیشتر و تمرین پیشنهادی",
+        en: "Explanation and more practice",
+        de: "Erläuterung und weitere Übung",
+      }[lesson.supportLanguage];
       const caption = element("summary", more);
-      caption.lang = readSupportLanguage(language) === "fa" ? "fa" : language;
+      caption.lang = lesson.supportLanguage;
       caption.dir = caption.lang === "fa" ? "rtl" : "ltr";
       extra.append(caption);
       // Keep the first reason with the suggested sentence. The detailed table
@@ -281,7 +282,11 @@ export function showAssessmentFeedback(
       if (suggestion && reason && task.answerPolicy === "open") {
         const explanation = element("p", reason);
         explanation.dataset.practiceExplanation = "";
-        explanation.lang = /\p{Script=Arabic}/u.test(reason) ? "fa" : language;
+        // Use the same pronunciation for the visible reason and the
+        // detailed table. Examples and the learner's draft keep their own.
+        explanation.lang =
+          card.querySelector("tbody tr td:last-child")?.getAttribute("lang") ??
+          lesson.supportLanguage;
         explanation.dir = "auto";
         suggestion.after(explanation);
         const summary = card.querySelector(".correction-summary");

@@ -106,6 +106,21 @@ for (const base of [
 past.set("stopped", "stop");
 passive.set("cancel", "cancelled");
 
+// Use the very paradigm that powers the single-verb edit when a past
+// condition makes the time of the result ambiguous. Reversing the perfect
+// table also covers written, chosen and other distinct participles.
+const partToBase = new Map(
+  [...perfectBase].map(([base, part]) => [part, base] as const),
+);
+export function conditionalForms(word: string) {
+  // Read is already a base form. Found, felt and saw are also verbs in
+  // their own right. Never turn starting a company into finding one.
+  if (/^(?:found|felt|saw|read|had|was|were|did)$/u.test(word)) return;
+  const base = past.get(word) ?? partToBase.get(word);
+  if (!base || base === word) return;
+  return [base, perfectBase.get(base) ?? passive.get(base) ?? word] as const;
+}
+
 const requests = list(
   "send close open check wait help show give take tell drive bring share confirm call explain move repeat sign pass read keep look turn join change leave fill return pay book",
 );

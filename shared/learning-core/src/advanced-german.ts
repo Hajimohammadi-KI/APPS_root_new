@@ -1,3 +1,5 @@
+// Check case and verbal phrases that depend on a full sentence.
+import { extendedGermanClauses } from "./advanced-german-context";
 import type { Offer } from "./advanced-writing";
 // Clause-level checks keep their own subject and verb boundary.
 import { germanClauses } from "./advanced-german-clauses";
@@ -798,6 +800,7 @@ export function reviewGermanAuxiliaries(sentence: string, offer: Offer) {
   germanHeads(sentence, offer);
   // These dependencies must be examined before a comma splits the draft.
   germanClauses(sentence, offer);
+  extendedGermanClauses(sentence, offer);
   // Work at original offsets so punctuation around a relative clause and
   // repeated spellings in neighbouring sentences stay exactly as supplied.
   for (const m of sentence.matchAll(/[^,:]+/gu)) {
@@ -830,6 +833,55 @@ export function germanReadingQuestion(
   support: "fa" | "en" | "de",
 ) {
   if (text.length > 2400) return;
+  // A weak noun ends in -n in both the dative singular and plural.
+  // Choosing one determiner would also choose how many people there are.
+  const weak =
+    /(?:^| )(?:[Bb]ei|[Mm]it|[Vv]on|[Zz]u) (mein|dein|sein|ihr|Ihr|unser) (Nachbarn|Kollegen|Kunden|Patienten|Studenten|Assistenten|Praktikanten)(?=[.,!?;]|$| (?:über|für|nach|vor|von|wegen|gesprochen|diskutiert|getroffen|gearbeitet|telefoniert|bedankt|entschuldigt) )/u.exec(
+      text,
+    );
+  if (weak) {
+    const noun = weak[2]!,
+      one = weak[1] + "em " + noun,
+      many = weak[1] + "en " + noun;
+    return {
+      fa: `منظورت یک نفر است یا چند نفر؟ صورت داتیو این اسم در هر دو حالت یکسان است. برای یک نفر ${one} و برای چند نفر ${many} را مقایسه کن.`,
+      de: `Geht es um eine Person oder um mehrere? Das Nomen sieht im Dativ gleich aus. Vergleiche „${one}“ für eine Person und „${many}“ für mehrere.`,
+      en: `One person or several? This noun looks the same in both dative forms. Compare “${one}” for one person and “${many}” for several.`,
+    }[support];
+  }
+  // With a modal a final participle may lack the ordinary infinitive
+  // or express a need for prior completion. Do not decide the time.
+  const completed =
+    /(?:^| )(?:musste|mussten|musstest|musstet|muss|müssen|musst|müsst|soll|sollen|sollte|sollten) (?:ich |du |er |sie |wir |ihr |Sie )?(?:noch |schon |zuerst |unbedingt |bereits )?(?:einen|den|eine|die|das|ein|meinen|seinen|unsere) (?:[\p{Ll}-]+e[nrs]? )?(?:Termin|Vertrag|Rechnung|Antrag|Dokument|Paket|Formular|Bericht|Brief|Kurs|Arbeit|Aufgabe|Ticket|Prüfung|Fahrkarte|Gebühr|Zahlung) (?:bereits |schon |zuvor |zuerst |noch |gestern )?(vereinbart|unterschrieben|bezahlt|abgegeben|eingereicht|verschickt|erledigt|ausgefüllt|bestätigt|geprüft|abgeschlossen|gebucht|gekauft|geschrieben|gelesen|beendet)[.!?]?$/u.exec(
+      text,
+    );
+  if (completed) {
+    const part = completed[1]!;
+    const bases: Readonly<Record<string, string>> = {
+      vereinbart: "vereinbaren",
+      unterschrieben: "unterschreiben",
+      bezahlt: "bezahlen",
+      abgegeben: "abgeben",
+      eingereicht: "einreichen",
+      verschickt: "verschicken",
+      erledigt: "erledigen",
+      ausgefüllt: "ausfüllen",
+      bestätigt: "bestätigen",
+      geprüft: "prüfen",
+      abgeschlossen: "abschließen",
+      gebucht: "buchen",
+      gekauft: "kaufen",
+      geschrieben: "schreiben",
+      gelesen: "lesen",
+      beendet: "beenden",
+    };
+    const base = bases[part]!;
+    return {
+      fa: `منظورت انجام کار است یا اینکه باید قبلاً انجام شده باشد؟ برای خودِ کار پس از فعل وجهی از مصدر ${base} و برای انجامِ پیشین از ${part} haben استفاده کن.`,
+      en: `Do you mean the action itself or its earlier completion? Compare the infinitive “${base}” after the modal with the perfect infinitive “${part} haben”.`,
+      de: `Meinst du die Handlung selbst oder ihren früheren Abschluss? Vergleiche nach dem Modalverb den Infinitiv „${base}“ mit dem Infinitiv Perfekt „${part} haben“.`,
+    }[support];
+  }
   // Number and, for the dative, gender change the meaning. The same
   // written noun can represent either object. Ask before inflecting it
   // and keep the original possessive and any existing modifier.
@@ -908,8 +960,10 @@ export function germanReadingQuestion(
     }[support];
   }
 
+  // A deadline still leaves a choice between present and explicit future
+  // passive. Never resolve it by dropping either auxiliary automatically.
   const future =
-    /\b(?:[Ff]alls|[Ww]enn|ob|dass) (?:der|die|das|ein|eine) \p{Lu}[\p{L}-]+ (?:(?:später|morgen|bald|noch|nicht|rechtzeitig|bereits) ){0,3}(\p{Ll}+) wird werden(?=[,.?!;]|$)/u.exec(
+    /\b(?:[Ff]alls|[Ww]enn|ob|dass) (?:der|die|das|ein|eine) \p{Lu}[\p{L}-]+ (?:(?:später|morgen|bald|noch|nicht|rechtzeitig|bereits|erst|voraussichtlich|bis (?:zum (?:Wochenende|Monatsende|Jahresende|Sommer|Herbst|Winter|Frühjahr|Ende (?:der Woche|des Monats|des Jahres))|Ende (?:der Woche|des Monats|des Jahres)|heute|morgen|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag)) ){0,3}(\p{Ll}+) wird werden(?=[,.?!;]|$)/u.exec(
       text,
     );
   if (future && actions.has(future[1]!)) {

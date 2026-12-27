@@ -10,32 +10,40 @@ import {
 } from "./grammar-lexicon";
 
 type Language = "de" | "fa" | "en";
+// Use the requested explanation language even when the exercise is German.
+const messageIndex = { de: 0, fa: 1, en: 2 } as const;
 const messages = {
   // An orthographic fix alone must not suggest a different tense or mood.
   modalSpelling: [
     "Behalte die Zeitform bei und verwende die heutige Schreibung des Verbs.",
     "زمان فعل را نگه دار و املای معیار امروزی آن را به کار ببر.",
+    "Keep the tense and use the modern spelling of the verb.",
   ],
   finiteAgreement: [
     "Die Personalform des Verbs muss zum Subjekt passen.",
     "شکل صرف‌شدهٔ فعل باید با شخص و شمار فاعل هماهنگ باشد.",
+    "Match the finite verb to the person and number of the subject.",
   ],
   // Distinguish a missing umlaut in a conditional from a passive verb.
   conditionalReport: [
     "Für eine Vermutung mit Infinitiv passt hier der Konjunktiv II von werden.",
     "برای بیان نظر احتمالی همراه با مصدر، اینجا از شکل التزامی دوم فعل werden استفاده کن.",
+    "To express a possibility with an infinitive, use the Konjunktiv II form of werden here.",
   ],
   modalInfinitive: [
     "Das Modalverb trägt die Personalendung. Das zweite Verb steht im Infinitiv.",
     "فعل وجهی صرف می‌شود و فعل دوم به شکل مصدر می‌آید.",
+    "Conjugate the modal verb and use the infinitive of the second verb.",
   ],
   movementPerfect: [
     "Für diese Bewegung zu einem Ziel bildet man das Perfekt mit sein.",
     "برای این حرکت به سوی مقصد، زمان پرفکت را با sein بساز.",
+    "For this movement towards a destination, form the Perfekt with sein.",
   ],
   participlePerfect: [
     "Hier folgt auf das Hilfsverb das Partizip II des Vollverbs.",
     "در این ساخت پرفکت پس از فعل کمکی از شکل سوم فعل اصلی استفاده کن.",
+    "The auxiliary verb takes the past participle (Partizip II) of the main verb here.",
   ],
 } as const;
 
@@ -577,7 +585,7 @@ export function germanAgreementReview(
       original: token.value,
       replacement,
       ruleId: id,
-      message: messages[id][support === "fa" ? 1 : 0],
+      message: messages[id][messageIndex[support]],
     });
   };
   for (const s of text.matchAll(/[^.!?;\n\r:]+/gu)) {

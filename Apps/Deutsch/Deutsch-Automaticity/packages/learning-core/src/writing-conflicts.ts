@@ -2,6 +2,112 @@ import { protectedPreposition } from "./preposition-roles";
 import { compatibleGrammarEdit, grammarGraph } from "./grammar-graph";
 import { compatibleQuestionEdit } from "./conversation-grammar";
 
+// Expose the stable resolver entry point. Its own module does not import
+// free writing, so the local recheck cannot recurse into tutor validation.
+import { freeWritingHints } from "./free-writing";
+import { preservesWritingFacts } from "./writing-claims";
+import {
+  changesYear,
+  resolveWritingEdits,
+  type WritingEdit,
+} from "./writing-edit-groups";
+export {
+  resolveWritingEdits,
+  type WritingEdit,
+  type EditGroup,
+} from "./writing-edit-groups";
+
+// The graph covers only some clauses. Use the same offline review as the
+// lesson to veto known errors or a question about the writer's intent.
+// Stylistic alternatives are not grammar errors and do not imply a grade.
+function pendingReview(text: string, language: "en" | "de") {
+  const hint = freeWritingHints(text, language, "en");
+  const question = Boolean(
+    hint &&
+    (("draftHint" in hint && hint.draftHint) ||
+      ("spellingChoice" in hint && hint.spellingChoice)),
+  );
+  return {
+    question,
+    error: Boolean(
+      // Some local diagnostics have no style field. Only a declared style hint is optional.
+      hint?.correction &&
+      hint.points.some((p) => !("kind" in p) || p.kind !== "style"),
+    ),
+  };
+}
+
+// Check adjacent sentences independently when a whole-paragraph reading is
+// insufficient. A quote, decimal or URL must not mask a separate grammar
+// error. Never split inside the learner's quoted speech or a decimal number.
+function issueInAdjacentSentence(text: string, language: "en" | "de") {
+  const plain = text.replace(
+    /"[^"]*"|„[^“]*“|“[^”]*”|«[^»]*»|»[^«]*«|‹[^›]*›|‘[^’]*’/gu,
+    (q) => (/[.!?].$/u.test(q) ? "“”." : "“”"),
+  );
+  const sentences = plain.split(/(?<=[.!?…])\s+|\r?\n/u);
+  if (sentences.length < 2) return false;
+  // Avoid unbounded local work on a stream of punctuation. A very long
+  // paragraph cannot be certified or fully rechecked as one answer.
+  if (sentences.length > 40) return true;
+  return sentences.some((raw) => {
+    const sentence = raw.trim();
+    // Only an independent sentence may veto a result. A direct quotation
+    // remains protected by the same guards as in the draft editor.
+    if (!sentence || !/\p{L}/u.test(sentence)) return false;
+    const check = pendingReview(sentence, language);
+    return check.error || check.question;
+  });
+}
+
+// A repeated word elsewhere in a paragraph cannot validate a contradictory
+// error row. If the rows do not account for the entire revision, require
+// each change to be visible within the same sentence and the changed region.
+function backedBySummary(
+  source: string,
+  target: string,
+  rows: readonly WritingEdit[],
+) {
+  if (!rows.length) return true;
+  if (source === target) return false;
+  const assembled = resolveWritingEdits(source, rows);
+  if (assembled.groups.some((g) => g.status !== "agreed")) return false;
+  if (assembled.corrected === target) return true;
+  // Providers sometimes also fix punctuation, or move an adverbial group.
+  // Allow extra edits only when the cited replacements are still traceable.
+  const sentences = (s: string) => s.split(/(?<=[.!?])\s+|[\r\n]+/u);
+  const old = sentences(source),
+    next = sentences(target);
+  if (old.length !== next.length) return false;
+  return rows.every(({ start, original, replacement }) => {
+    if (!original || !replacement) return false;
+    const i = sentences(source.slice(0, start)).length - 1;
+    const before = old[i]!,
+      after = next[i]!;
+    if (before === after || !after.includes(replacement)) return false;
+    // Earlier occurrences and unrelated words (it within edit) cannot
+    // support the row. Boundaries matter when the source was a whole word.
+    const lexical = /^[\p{L}\p{N}]+$/u;
+    const whole =
+      lexical.test(original) &&
+      lexical.test(replacement) &&
+      !/[\p{L}\p{N}]/u.test(source[start - 1] ?? "") &&
+      !/[\p{L}\p{N}]/u.test(source[start + original.length] ?? "");
+    const count = (text: string, phrase: string) =>
+      whole
+        ? (text.match(/[\p{L}\p{N}]+/gu) ?? []).filter(
+            (word) => word === phrase,
+          ).length
+        : text.split(phrase).length - 1;
+    return (
+      count(after, replacement) >
+        count(before.replace(original, ""), replacement) &&
+      (replacement.includes(original) ||
+        count(after, original) < count(before, original))
+    );
+  });
+}
+
 // Model summaries carry no offsets. Recover the smallest changed interval
 // in the original so the provider and the tutor share the same protections.
 function changesProtectedPhrase(source: string, target: string) {
@@ -42,6 +148,39 @@ export function compatibleTutorEdits(
       .replace(/[^\S\r\n]+/gu, " ");
   const source = normalize(original);
   const target = corrected === undefined ? undefined : normalize(corrected);
+  // Bound both the local recheck and table matching before processing
+  // any untrusted array. The route has the same twelve-point limit.
+  if (
+    !source ||
+    source.length > 12000 ||
+    (target !== undefined && (!target || target.length > 24000)) ||
+    changes.length > 12
+  )
+    return false;
+  if (assertsCorrect || (target !== undefined && target !== source)) {
+    const local = pendingReview(source, language);
+    // The full-draft reviewer deliberately abstains on quoted passages.
+    // Abstention cannot count as confirmation of an unrelated sentence.
+    if (
+      local.question ||
+      (assertsCorrect &&
+        (local.error || issueInAdjacentSentence(source, language)))
+    )
+      return false;
+    if (target !== undefined && target !== source) {
+      // A correct verdict may include a documented style suggestion, but
+      // cannot silently change the submitted sentence without explanation.
+      if (assertsCorrect && !changes.length) return false;
+      const after = pendingReview(target, language);
+      // A partial repair must not hide a second, still-observable issue.
+      if (
+        after.error ||
+        after.question ||
+        issueInAdjacentSentence(target, language)
+      )
+        return false;
+    }
+  }
   const graph = grammarGraph(source, language);
   // An unchanged sentence is still unsafe to label correct if the graph
   // found a conflict or multiple unresolved readings.
@@ -50,6 +189,8 @@ export function compatibleTutorEdits(
   const safe = (candidate: string) => {
     if (candidate === source) return true;
     if (
+      // Check facts even when the clause lies outside the supported graph.
+      !preservesWritingFacts(source, candidate, language) ||
       changesProtectedPhrase(source, candidate) ||
       !compatibleGrammarEdit(source, candidate, language)
     )
@@ -67,13 +208,26 @@ export function compatibleTutorEdits(
     );
   };
   if (target !== undefined && !safe(target)) return false;
+  // Keep the original offsets. Check each local suggestion here and the
+  // combined rows below, including providers that omit their summary.
+  const rows: WritingEdit[] = [];
   const seen = new Map<string, string>();
   for (const change of changes) {
     const fragment = normalize(change.original);
     const replacement = normalize(change.correction);
-    // An insertion lacks an anchor. It must be visible in the checked text.
+    // An insertion without an anchor must explain the exact difference.
     if (!fragment) {
-      if (!replacement || !target?.includes(replacement)) return false;
+      if (!replacement || !target || target === source || changes.length !== 1)
+        return false;
+      const at = target.indexOf(replacement);
+      if (
+        at < 0 ||
+        at !== target.lastIndexOf(replacement) ||
+        normalize(
+          target.slice(0, at) + target.slice(at + replacement.length),
+        ) !== source
+      )
+        return false;
       continue;
     }
     if (seen.has(fragment) && seen.get(fragment) !== replacement) return false;
@@ -84,174 +238,22 @@ export function compatibleTutorEdits(
     // A repeated quote has no reliable position in the provider's table.
     // Require a longer, unique excerpt instead of picking an occurrence.
     if (source.lastIndexOf(fragment) !== start) return false;
+    rows.push({
+      start,
+      end: start + fragment.length,
+      original: fragment,
+      replacement,
+    });
     const candidate =
       source.slice(0, start) +
       replacement +
       source.slice(start + fragment.length);
     if (!safe(normalize(candidate))) return false;
   }
-  return true;
-}
-
-// Offsets are UTF-16 indices in the unchanged draft, including whitespace.
-// Null records a diagnostic without a unique replacement. An empty string deletes.
-export interface WritingEdit {
-  readonly start: number;
-  readonly end: number;
-  readonly replacement: string | null;
-  readonly original?: string;
-}
-
-export interface EditGroup {
-  status: "agreed" | "conflict" | "uncertain";
-  start: number;
-  end: number;
-  indices: number[];
-}
-
-function boundary(text: string, pos: number) {
-  return (
-    Number.isSafeInteger(pos) &&
-    pos >= 0 &&
-    pos <= text.length &&
-    !(
-      text.charCodeAt(pos) >= 0xdc00 &&
-      text.charCodeAt(pos) <= 0xdfff &&
-      text.charCodeAt(pos - 1) >= 0xd800 &&
-      text.charCodeAt(pos - 1) <= 0xdbff
-    )
+  // In the absence of a full summary, groups must still be compatible
+  // with one another. Do not select the first or the most frequent row.
+  if (target !== undefined) return backedBySummary(source, target, rows);
+  return resolveWritingEdits(source, rows).groups.every(
+    (g) => g.status === "agreed",
   );
-}
-
-// A provider may cite only the last digit of a year. Include its neighbors
-// so a grammatical repair cannot replace or remove the learner's dates.
-function changesYear(
-  text: string,
-  start: number,
-  end: number,
-  replacement: string,
-) {
-  const left = text.slice(Math.max(0, start - 5), start);
-  const right = text.slice(end, end + 5);
-  const years = (fragment: string) =>
-    (left + fragment + right)
-      .match(/(?<!\d)(?:18|19|20|21)\d{2}(?!\d)/gu)
-      ?.join(",");
-  return years(text.slice(start, end)) !== years(replacement);
-}
-
-// Compare the actual outcome over a common interval rather than rule IDs,
-// lengths or a majority vote. A clause and a single word can express one edit.
-function outcome(text: string, edit: WritingEdit, group: EditGroup) {
-  const { start, end, original, replacement } = edit;
-  const source = text.slice(start, end);
-  if (
-    typeof replacement !== "string" ||
-    replacement === source ||
-    changesYear(text, start, end, replacement) ||
-    protectedPreposition(text, start, end, replacement) ||
-    (original !== undefined && source !== original)
-  )
-    return null;
-  return (
-    text.slice(group.start, start) + replacement + text.slice(end, group.end)
-  );
-}
-
-export function resolveWritingEdits(
-  text: string,
-  edits: readonly WritingEdit[],
-) {
-  const groups: EditGroup[] = [];
-  const spans: { start: number; end: number; i: number }[] = [];
-  const invalid: number[] = [];
-  edits.forEach(({ start, end }, i) => {
-    if (start > end || !boundary(text, start) || !boundary(text, end))
-      invalid.push(i);
-    else spans.push({ start, end, i });
-  });
-  spans.sort((a, b) => a.start - b.start || b.end - a.end);
-  // Connected overlaps must be handled together, even if a longer observation
-  // joins two shorter ones. Adjacent words use independent half-open intervals.
-  for (const { start, end, i } of spans) {
-    const group = groups.at(-1);
-    if (group && (start < group.end || start === group.start)) {
-      group.end = Math.max(group.end, end);
-      group.indices.push(i);
-    } else groups.push({ status: "agreed", start, end, indices: [i] });
-  }
-  const accepted: { group: EditGroup; result: string }[] = [];
-  for (const group of groups) {
-    group.indices.sort((a, b) => a - b);
-    let result: string | undefined;
-    for (const i of group.indices) {
-      const proposed = outcome(text, edits[i]!, group);
-      if (proposed === null) {
-        group.status = "uncertain";
-        break;
-      }
-      if (result !== undefined && result !== proposed)
-        group.status = "conflict";
-      result = proposed;
-    }
-    if (group.status === "agreed" && result !== undefined) {
-      accepted.push({ group, result });
-    }
-  }
-  // Keep malformed observations visible to the caller's mastery gate without
-  // using their untrusted coordinates for slicing or highlighting.
-  if (invalid.length)
-    groups.push({ start: 0, end: 0, status: "uncertain", indices: invalid });
-  if (!accepted.length) return { corrected: text, groups };
-  // A subject and its verb may be edited at different offsets. Validate
-  // their combined meaning before publishing *any* of that sentence's rows.
-  // Separate sentences keep their own source offsets even after insertions.
-  const parts: string[] = [];
-  let start = 0,
-    index = 0;
-  const flush = (end: number) => {
-    const first = index;
-    let cursor = start;
-    const candidate: string[] = [];
-    while (index < accepted.length) {
-      const { group, result } = accepted[index]!;
-      if (group.start >= end && end < text.length) break;
-      candidate.push(text.slice(cursor, group.start), result);
-      cursor = group.end;
-      index++;
-    }
-    candidate.push(text.slice(cursor, end));
-    const source = text.slice(start, end);
-    const proposed = candidate.join("");
-    if (first === index || compatibleGrammarEdit(source, proposed)) {
-      parts.push(proposed);
-    } else {
-      parts.push(source);
-      for (let i = first; i < index; i++)
-        accepted[i]!.group.status = "uncertain";
-    }
-    start = end;
-  };
-  let boundaryIndex = 0;
-  for (const match of text.matchAll(/[.?!](?=\s)|[\n\r]/gu)) {
-    const end = match.index! + 1;
-    // The groups are sorted and disjoint. Only the most recent one can
-    // cross this boundary, so each edit is visited once in this scan.
-    while (
-      boundaryIndex < accepted.length &&
-      accepted[boundaryIndex]!.group.start < end
-    )
-      boundaryIndex++;
-    if (!boundaryIndex || accepted[boundaryIndex - 1]!.group.end <= end)
-      flush(end);
-  }
-  flush(text.length);
-  const corrected = parts.join("");
-  // A punctuation edit can join sentences. Do not retain apparently safe
-  // fragments if the resulting sentence has a different interpretation.
-  if (parts.length > 1 && !compatibleGrammarEdit(text, corrected)) {
-    for (const { group } of accepted) group.status = "uncertain";
-    return { corrected: text, groups };
-  }
-  return { corrected, groups };
 }

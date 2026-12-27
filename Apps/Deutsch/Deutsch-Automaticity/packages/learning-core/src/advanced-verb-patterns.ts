@@ -4,7 +4,9 @@ import type { Offer } from "./advanced-writing";
 // expected to act. A modal, a causative let/make, or help does not require
 // this edit. Share one lexical check across both kinds of construction.
 const actions = new Set(
-  "accept accompany achieve acknowledge address admit advise affect agree allow analyse analyze answer apologise apologize appear apply arrange arrive ask assess attend avoid become begin break bring build buy call cancel change check choose clarify clean collect come compare complete confirm consider contact continue contribute convince correct cover create decide deliver deny describe determine develop discuss distribute earn eat encourage enjoy enter establish evaluate examine exercise expect explain express face fill find finish fix follow forget forgive get give go grow handle happen hear hold identify ignore improve include increase indicate inform introduce investigate invite join justify keep know learn leave let listen live look lose make manage meet mention move obtain offer open order organise organize overcome participate pay persuade pick plan prepare present prevent print protect prove provide publish purchase put raise reach read receive recognise recognize recommend reconsider record recover reduce refuse reject remember remove reply report request return review revise run save say see seek sell send share show sign solve speak spend start stay stop study submit succeed suggest support take tell think travel try understand use visit wait walk watch win work write".split(
+  // Touch with an explicit object is a request action. Touch used as a bare noun still has no object.
+  // Remain can name the action that a group has been asked to perform.
+  "accept accompany achieve acknowledge address admit advise affect agree allow analyse analyze answer apologise apologize appear apply arrange arrive ask assess attend avoid become begin break bring build buy call cancel change check choose clarify clean collect come compare complete confirm consider contact continue contribute convince correct cover create decide deliver deny describe determine develop discuss distribute earn eat encourage enjoy enter establish evaluate examine exercise expect explain express face fill find finish fix follow forget forgive get give go grow handle happen hear hold identify ignore improve include increase indicate inform introduce investigate invite join justify keep know learn leave let listen live look lose make manage meet mention move obtain offer open order organise organize overcome participate pay persuade pick plan prepare present prevent print protect prove provide publish purchase put raise reach read receive recognise recognize recommend reconsider record recover reduce refuse reject remain remember remove reply report request return review revise run save say see seek sell send share show sign solve speak spend start stay stop study submit succeed suggest support take tell think touch travel try understand use visit wait walk watch win work write".split(
     " ",
   ),
 );
@@ -17,7 +19,11 @@ function isAction(base: string, tail: string) {
   const next = tail.trimStart();
   // A direction may follow a turn instruction, and unsure often
   // introduces a following embedded question after be.
-  if (base === "turn") return /^(?:left|right|around|back)\b/u.test(next);
+  // A device followed by its particle identifies the requested action, including a change in volume.
+  if (base === "turn")
+    return /^(?:left|right|around|back|(?:the|a|an|my|your|our|their|his|her) (?:radio|music|lights?|stereo|volume|television|TV|sound|heating|air conditioning|computer|phone) (?:down|off|up|on))\b/u.test(
+      next,
+    );
   if (base === "be")
     return /^(?:[a-z]{3,}(?:ing|ed)|able|unsure|uncertain|unwilling|willing|ready|available|seen|done|taken|found|held|made|given|known|told|included|written|heard|won|lost|paid|sold|left|met|sent|successful|effective|possible|useful|important|true|a|an|the|in|at|on|more|less|very|there|here)(?=$|[, ])/u.test(
       next,
@@ -28,6 +34,17 @@ function isAction(base: string, tail: string) {
         next,
       ) || objects.test(next)
     );
+  // Read the particle and a concrete form together. A literal noun like fill material is not a request.
+  if (
+    base === "fill" &&
+    /^(?:in|out) (?:a|an|the|this|my|our|your|their) (?:short |online |new |registration |application |consent |medical |standard )?(?:form|forms|questionnaire|survey|application)\b/u.test(
+      next,
+    )
+  )
+    return true;
+  // Asking questions is a complete action, even without an article.
+  if (base === "ask" && /^(?:questions|permission|directions)\b/u.test(next))
+    return true;
   if (!actions.has(base)) return false;
   if (objects.test(next)) return true;
   if (base === "look")
@@ -35,7 +52,8 @@ function isAction(base: string, tail: string) {
   if (base === "wait")
     return /^(?:outside|inside|here|there|until|for|at|in|by)\b/u.test(next);
   if (
-    /^(?:go|travel|come|return|leave|move|arrive|walk|stay|live|apply|listen|reply|speak|contribute|participate|agree|pay|apologise|apologize|prepare|arrange|study|ask|talk)$/u.test(
+    // A request to remain in a location has the same complement as stay.
+    /^(?:go|travel|come|return|leave|move|arrive|walk|stay|remain|live|apply|listen|reply|speak|contribute|participate|agree|pay|apologise|apologize|prepare|arrange|study|ask|talk)$/u.test(
       base,
     )
   )
@@ -45,7 +63,8 @@ function isAction(base: string, tail: string) {
   // A clause-final noun like work or support is insufficient evidence.
   return false;
 }
-const personal = String.raw`(?:me|you|him|her|us|them|everyone|people|children|students|teachers|staff|employees|visitors|workers|readers|participants|members|customers|parents|applicants|users|patients|(?:the|our|their|his|her|my|your) (?:team|author|editor|director|manager|government|commission|council|board|committee|company|audience|minister|police|judge|applicants|members|students|staff|public|authorities))`;
+// A definite group of people can be the recipient of a request. The next word must still be a known action.
+const personal = String.raw`(?:me|you|him|her|us|them|everyone|people|children|students|teachers|staff|employees|visitors|workers|readers|participants|members|customers|parents|applicants|users|patients|(?:the|our|their|his|her|my|your) (?:team|author|editor|director|manager|government|commission|council|board|committee|company|audience|minister|police|judge|applicants|members|students|passengers|visitors|guests|patients|participants|employees|readers|customers|pupils|travellers|staff|public|authorities))`;
 const withPerson = new RegExp(
   String.raw`\b((?:ask(?:s|ed|ing)?|tell(?:s|ing)?|told|allow(?:s|ed|ing)?|advise(?:s|d)?|encourage(?:s|d)?|enable(?:s|d)?|urge(?:s|d)?|invite(?:s|d)?|require(?:s|d)?|persuade(?:s|d)?|convince(?:s|d)?|expect(?:s|ed|ing)?|remind(?:s|ed|ing)?|want(?:s|ed)?|need(?:s|ed)?|order(?:s|ed)?|force(?:s|d)?|permit(?:s|ted)?|instruct(?:s|ed)?|teach|taught|would like) ${personal})(?: not)? ([a-z]+)(?= |$|,)`,
   "dgu",

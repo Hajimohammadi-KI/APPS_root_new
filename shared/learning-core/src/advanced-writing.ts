@@ -12,6 +12,235 @@ type Lesson = { note: Text; example: string; followup: Text };
 // Extra practice is tied to the first, confirmed local error. The same
 // teaching point can be used across topics without naming a learner.
 const linkedLessons = {
+  // A duration with a continuing perfect is not a starting point.
+  enDuration: {
+    note: {
+      en: "For introduces the length of time. Since names the starting point. Keep the perfect tense for a situation that continues.",
+      de: "Mit for gibst du die Dauer an, mit since den Beginn. Behalte das Perfekt für eine noch andauernde Situation bei.",
+      fa: "برای طول مدت از for و برای نقطهٔ شروع از since استفاده کن. چون وضعیت ادامه دارد زمان حال کامل را نگه دار.",
+    },
+    example: "We have been here for an hour. We have been here since noon.",
+    followup: {
+      fa: "دو بار بگو چند وقت است کسی را می‌شناسی. یک بار با for و یک بار با since.",
+      en: "Say how long you have known a friend, once with for and once with since.",
+      de: "Sage zuerst mit for und dann mit since, wie lange du jemanden kennst.",
+    },
+  },
+  // Link only a pair of finished events, not a time comparison.
+  enSooner: {
+    note: {
+      en: "Use no sooner … than to show two events in immediate succession. Keep had before the first subject in this fronted construction.",
+      de: "No sooner … than verbindet zwei unmittelbar aufeinanderfolgende Ereignisse. Nach dem vorangestellten no sooner steht had vor dem Subjekt.",
+      fa: "برای دو رویداد که بی‌درنگ پشت سر هم رخ دادند از no sooner … than استفاده کن. وقتی no sooner در ابتدای جمله است، had پیش از فاعل می‌آید.",
+    },
+    example: "No sooner had we sat down than the lights went out.",
+    followup: {
+      fa: "با No sooner had از رسیدن به خانه و تماس تلفنی بلافاصله بعد از آن بگو.",
+      en: "Use No sooner had to link an arrival with an immediate phone call.",
+      de: "Verbinde mit No sooner had eine Ankunft mit einem sofortigen Anruf.",
+    },
+  },
+  // Publication modifies the work, not the researchers who published it.
+  enPublished: {
+    note: {
+      en: "Here the {cue} was published. Use published as a shorter way to say that was published and keep the authors’ own verb.",
+      de: "Der Text wurde veröffentlicht. Published verkürzt hier den Relativsatz that was published. Das Verb der Autoren bleibt unverändert.",
+      fa: "متن منتشر شده است. در این عبارت، published شکل کوتاهِ that was published است. فعل اصلی جمله که به نویسندگان مربوط است همان می‌ماند.",
+    },
+    example: "In a study published in June, the team compared two methods.",
+    followup: {
+      fa: "با In a report published last month دربارهٔ یک یافته بنویس.",
+      en: "Describe a finding with In a report published last month.",
+      de: "Beschreibe einen Befund mit In a report published last month.",
+    },
+  },
+  // Do not turn the active perfect into a passive after had.
+  enConditionalAction: {
+    note: {
+      en: "In this past condition, had is followed by the past participle {cue}. Keep the time of the result clause unchanged.",
+      de: "Bei dieser irrealen Bedingung in der Vergangenheit folgt auf had das Partizip {cue}. Die Zeitform des Hauptsatzes bleibt erhalten.",
+      fa: "در این شرط مربوط به گذشته، پس از had شکل سوم فعل یعنی {cue} را بیاور. زمان جملهٔ نتیجه را عوض نکن.",
+    },
+    example: "If we had packed a map, we would be home by now.",
+    followup: {
+      fa: "با If I had remembered بگو اگر قرار یادت مانده بود چه چیزی فرق می‌کرد.",
+      en: "Use If I had remembered to describe the effect of remembering an appointment.",
+      de: "Beschreibe mit If I had remembered, was bei einem vergessenen Termin anders gelaufen wäre.",
+    },
+  },
+  // Distinguish a vehicle leaving from a driver covering a route.
+  deDeparted: {
+    note: {
+      en: "The vehicle departed before the other event. For this intransitive verb of movement form the past perfect with war and the participle.",
+      de: "Das Fahrzeug fuhr vor dem anderen Ereignis ab. Bilde das Plusquamperfekt dieser Bewegung mit war und dem Partizip.",
+      fa: "وسیلهٔ نقلیه پیش از رویداد دیگر حرکت کرده بود. برای گذشتهٔ بعیدِ این فعل حرکتیِ بدون مفعول، از war و شکل سوم فعل استفاده کن.",
+    },
+    example:
+      "Als ich zur Haltestelle kam, war die Straßenbahn schon abgefahren.",
+    followup: {
+      fa: "با Als ich ankam بگو که اتوبوس پیش‌تر رفته بود.",
+      en: "Use Als ich ankam to describe a bus that had already left.",
+      de: "Beginne mit „Als ich ankam“ und beschreibe die frühere Abfahrt eines Busses.",
+    },
+  },
+  // A feminine antecedent supplies the subject of its own relative clause.
+  deRelativeShe: {
+    note: {
+      en: "The subject of the relative clause refers to the feminine singular noun “{cue}”. Use the nominative relative pronoun die.",
+      de: "Das Relativpronomen bezieht sich auf „{cue}“ und ist Subjekt des Relativsatzes. Im Nominativ Femininum Singular heißt es die.",
+      fa: "ضمیر موصولی به اسم مؤنث مفرد «{cue}» برمی‌گردد و خودش فاعل جملهٔ موصولی است. برای این حالت از die استفاده کن.",
+    },
+    example: "Ich kenne eine Straße, die direkt zum Hafen führt.",
+    followup: {
+      fa: "با eine Bibliothek, die … محل یک کتابخانه را توصیف کن.",
+      en: "Describe the location of a library using eine Bibliothek, die …",
+      de: "Beschreibe die Lage einer Bibliothek mit „eine Bibliothek, die …“.",
+    },
+  },
+  // Allow learners to distinguish a main clause from a subordinate weather report.
+  deWeatherClause: {
+    note: {
+      en: "In formal writing, put the finite auxiliary hat after the participle at the end of the clause introduced by {cue}.",
+      de: "Im geschriebenen Standarddeutsch steht nach „{cue}“ das finite Hilfsverb hat am Ende des Nebensatzes hinter dem Partizip.",
+      fa: "در آلمانی نوشتاری معیار، در جملهٔ وابسته با «{cue}»، فعل کمکی hat را بعد از شکل سوم فعل و در پایان آن بخش بیاور.",
+    },
+    example: "Obwohl es geschneit hat, war der Weg frei.",
+    followup: {
+      fa: "با weil و زمان حال کاملِ regnen دلیل لغو یک برنامه را بگو.",
+      en: "Give a reason with weil and the perfect tense of regnen.",
+      de: "Gib mit weil und dem Perfekt von regnen einen Grund an.",
+    },
+  },
+  // Read a feminine expectation separately from a neuter result.
+  deMitFeminine: {
+    note: {
+      en: "In rechnen mit, mit takes the dative. Before this feminine singular noun use einer and keep the adjective ending -en.",
+      de: "Nach rechnen mit steht der Dativ. Vor diesem femininen Nomen im Singular steht einer. Die Adjektivendung bleibt -en.",
+      fa: "در عبارت rechnen mit بعد از mit حالت داتیو می‌آید. برای این اسم مؤنث مفرد از einer استفاده کن و پایان صفت را به صورت -en نگه دار.",
+    },
+    example: "Wir rechnen mit einer kurzen Pause.",
+    followup: {
+      fa: "با rechnen mit بگو انتظار یک تأخیر طولانی را داری.",
+      en: "Say you expect a long delay using mit and Verspätung.",
+      de: "Verwende „rechnen mit“ für eine lange Verspätung.",
+    },
+  },
+  // Teach the substitute infinitive only when lassen governs a lexical infinitive.
+  deLetPast: {
+    note: {
+      en: "In this construction with hätte and another infinitive, use lassen after {cue}. When it stands alone, the participle can be gelassen.",
+      de: "In dieser Verbindung mit hätte und einem weiteren Infinitiv steht lassen nach „{cue}“. Ohne weiteren Infinitiv steht das Partizip, etwa in „Ich habe den Schlüssel zu Hause gelassen“.",
+      fa: "در این ساخت با hätte و یک مصدر دیگر، بعد از «{cue}» مصدر lassen می‌آید. وقتی lassen به‌تنهایی فعل اصلی است، شکل سوم آن gelassen است.",
+    },
+    example: "Der Schaden hätte sich begrenzen lassen.",
+    followup: {
+      fa: "با hätte sich … lassen بگو می‌شد از یک اختلاف جلوگیری کرد.",
+      en: "Say that a dispute could have been avoided using hätte sich … lassen.",
+      de: "Drücke mit „hätte sich … lassen“ aus, dass ein Streit vermeidbar war.",
+    },
+  },
+  // In a subordinate clause the final finite lassen agrees with the plural head.
+  dePluralPossibility: {
+    note: {
+      en: "Here “{cue}” is plural. Use lassen at the end of this subordinate clause. Keep sich and the preceding infinitive.",
+      de: "„{cue}“ ist hier Plural. Stelle lassen ans Ende des Nebensatzes. Behalte sich und den vorangehenden Infinitiv bei.",
+      fa: "فاعل «{cue}» جمع است. در این جملهٔ وابسته شکل جمع lassen را در پایان قرار بده. sich و مصدر قبلی را نگه دار.",
+    },
+    example: "Wir prüfen, ob sich die Fehler beheben lassen.",
+    followup: {
+      fa: "با ob sich بپرس آیا می‌توان دو روش را مقایسه کرد.",
+      en: "Use ob sich to ask whether the two methods can be compared.",
+      de: "Frage mit „ob sich“, ob ein Vergleich der beiden Methoden möglich ist.",
+    },
+  },
+  // Keep the modal, its tense and the voice. Only number changes in this frame.
+  deModalPlural: {
+    note: {
+      fa: "در این جملهٔ مجهول، «{cue}» فاعل جمع است. فعل وجهی را جمع کن و شکل سوم فعل همراه با werden را در پایان نگه دار.",
+      en: "In this passive, “{cue}” is the plural subject. Make the modal plural and keep the participle and werden at the end.",
+      de: "Im Passiv ist „{cue}“ das Subjekt im Plural. Setze das Modalverb in den Plural. Partizip und werden bleiben am Ende.",
+    },
+    example:
+      "Die Rechnung müsste geprüft werden. Die Rechnungen müssten geprüft werden.",
+    followup: {
+      fa: "جملهٔ Der Brief sollte heute verschickt werden را با Die Briefe بازنویسی کن. کدام فعل عوض شد؟",
+      en: "Rewrite Der Brief sollte heute verschickt werden with Die Briefe. Which verb changed?",
+      de: "Schreibe Der Brief sollte heute verschickt werden mit Die Briefe. Welches Verb ändert sich?",
+    },
+  },
+  // One indirect question denotes one issue, even if it mentions several things.
+  deClauseSubject: {
+    note: {
+      fa: "کل پرسش غیرمستقیم یک فاعل است. در جملهٔ اصلی از lässt sich استفاده کن، حتی اگر در پرسش از چند چیز حرف زده باشی.",
+      en: "The whole indirect question is one subject. Use lässt sich in the main clause, even when the question mentions several things.",
+      de: "Die gesamte indirekte Frage ist ein einziges Subjekt. Danach steht lässt sich, auch wenn in der Frage mehrere Dinge vorkommen.",
+    },
+    example: "Ob die Preise sinken, lässt sich schwer vorhersagen.",
+    followup: {
+      fa: "با Ob die Gäste kommen شروع کن و با lässt sich و یک مصدر بگو که نمی‌توان پاسخ قطعی داد.",
+      en: "Begin with Ob die Gäste kommen. Use lässt sich and an infinitive to say you cannot give a definite answer.",
+      de: "Beginne mit Ob die Gäste kommen. Drücke mit lässt sich und einem Infinitiv aus, dass eine sichere Antwort fehlt.",
+    },
+  },
+  // Tie the participle contrast to the construction rather than to werden.
+  deFeasibility: {
+    note: {
+      fa: "وقتی از امکان انجام کاری حرف می‌زنی، بعد از lässt sich مصدر می‌آید. شکل سوم را می‌توانی در ساختار مجهول با werden ببینی.",
+      en: "For possibility, use an infinitive after lässt sich. Compare that with a passive using werden and a participle.",
+      de: "Drückst du eine Möglichkeit mit lässt sich aus, steht am Ende der Infinitiv. Vergleiche das mit dem Passiv aus werden und Partizip.",
+    },
+    example:
+      "Der Fehler lässt sich vermeiden. Der Fehler kann vermieden werden.",
+    followup: {
+      fa: "جملهٔ Das Problem kann gelöst werden را با lässt sich بازنویسی کن. آخر جمله چه می‌آید؟",
+      en: "Rewrite Das Problem kann gelöst werden with lässt sich. What goes at the end?",
+      de: "Formuliere Das Problem kann gelöst werden mit lässt sich um. Was steht am Ende?",
+    },
+  },
+  // Explain the activity in reported speech without making a claim about a qualification.
+  deReportStudy: {
+    note: {
+      fa: "اینجا studieren به معنی تحصیل کردن است. در نقل قول غیرمستقیم، hat studiert برای سوم شخص مفرد به habe studiert تبدیل می‌شود. محل تحصیل تغییری نمی‌کند.",
+      en: "Here studieren describes an activity. Its perfect is hat studiert. In indirect speech use habe studiert for the third-person singular. Keep the place unchanged.",
+      de: "Hier bezeichnet studieren eine Tätigkeit. Aus hat studiert wird in der indirekten Rede in der dritten Person Singular habe studiert. Der Studienort bleibt gleich.",
+    },
+    example: "Die Ärztin sagte, sie habe in Wien studiert.",
+    followup: {
+      fa: "از زبان یک نفر نقل کن که در برلین تحصیل کرده است. جمله را با Er berichtete, er آغاز کن و از Konjunktiv I استفاده کن.",
+      en: "Report that a speaker studied in Berlin. Begin with Er berichtete, er and use Konjunktiv I.",
+      de: "Berichte im Konjunktiv I, dass jemand in Berlin studiert hat. Beginne mit Er berichtete, er.",
+    },
+  },
+
+  // The counted people are plural but the quantity itself is singular.
+  enNumberSubject: {
+    note: {
+      fa: "در the number of دربارهٔ یک تعداد صحبت می‌کنی و فعل اصلی مفرد است. عبارتِ با who را موقتاً حذف کن. در a number of به معنی «چند نفر» فعل جمع است.",
+      en: "The number of describes one total. Remove the who-clause for a moment and use a singular verb for that total. A number of means several and takes a plural verb.",
+      de: "The number of bezeichnet eine einzige Anzahl. Lies den Satz kurz ohne den who-Satz und verwende den Singular. A number of bedeutet mehrere und verlangt den Plural.",
+    },
+    example:
+      "The number of guests who cancelled has fallen. A number of guests have cancelled.",
+    followup: {
+      fa: "دو جمله دربارهٔ بازدیدکنندگان بنویس. یکی را با The number of و دیگری را با A number of آغاز کن. فعل هر دو را بررسی کن.",
+      en: "Write about visitors twice. Start with The number of, then with A number of. Check which verb is plural.",
+      de: "Schreibe zwei Sätze über Besucher. Beginne mit The number of und dann mit A number of. Wo brauchst du den Plural?",
+    },
+  },
+  // Name the finite verb so the learner can separate its tense from the infinitive.
+  enInflectedAction: {
+    note: {
+      fa: "فعل «{cue}» زمان جمله را نشان می‌دهد. بعد از نام فرد و to، شکل پایهٔ فعل دوم را بیاور.",
+      en: "The verb “{cue}” already carries the tense. After the person and to, use the base form of the second verb.",
+      de: "Das Verb „{cue}“ trägt bereits die Zeitangabe. Nach der Person und to steht die Grundform des zweiten Verbs.",
+    },
+    example: "The delay prompted us to change our plans.",
+    followup: {
+      fa: "جمله‌ای با The news encouraged me to بنویس و فقط فعل اول را از گذشته به حال تغییر بده.",
+      en: "Finish The news encouraged me to, then change only the first verb to the present tense.",
+      de: "Ergänze The news encouraged me to. Setze dann nur das erste Verb ins Präsens.",
+    },
+  },
   // Explain why a preposition alone does not distinguish an ordinary
   // relative from a free one, then let the learner transfer the pattern.
   enOnWhich: {
@@ -956,6 +1185,136 @@ const linkedLessons = {
       de: "Erzähle die beiden Ereignisse mit Scarcely und when.",
     },
   },
+  // Keep the relative pronoun's role, the pronoun's antecedent and the
+  // passive auxiliary explicit. A conjunction cannot fill the subject slot.
+  deSubjectDas: {
+    note: {
+      fa: "اینجا ضمیر موصولی das به «{cue}» برمی‌گردد و فاعلِ جملهٔ مجهول است. حرف ربط dass جای فاعل را نمی‌گیرد.",
+      de: "Das Relativpronomen das bezieht sich auf „{cue}“ und ist das Subjekt im Passiv. Die Konjunktion dass kann diese Stelle nicht besetzen.",
+      en: "The relative pronoun das refers to “{cue}” and is the subject of this passive clause. The conjunction dass cannot fill the subject position.",
+    },
+    example: "Das ist ein Foto, das vor einem Jahr aufgenommen wurde.",
+    followup: {
+      fa: "با ein Buch, das بگو یک کتاب چه زمانی منتشر شد.",
+      // Let the learner choose the date without prescribing the rest of the clause.
+      de: "Schreibe einen Satz mit „ein Buch, das …“. Nenne den Zeitpunkt der Veröffentlichung.",
+      en: "Begin with ein Buch, das and say when a book was published.",
+    },
+  },
+  // An ordinary reported fact can keep the indicative of the source.
+  deThatPerfect: {
+    note: {
+      fa: "در جملهٔ وابسته با dass، فعل کمکی «{cue}» را پس از قسمت سوم فعل و در پایان بند بیاور. زمان و فاعل را عوض نکن.",
+      de: "Im dass-Satz steht das finite Hilfsverb „{cue}“ nach dem Partizip am Ende. Behalte das Subjekt und die Zeitform bei.",
+      en: "In this dass-clause, put the finite auxiliary “{cue}” at the end after the participle. Keep the subject and tense.",
+    },
+    example: "Ich weiß, dass die Gäste schon angekommen sind.",
+    followup: {
+      fa: "با Ich habe gehört, dass بگو مهمان‌ها چه زمانی رسیدند.",
+      // Keep the reporting frame separate from the prompt itself.
+      de: "Beginne mit „Ich habe gehört, dass …“. Berichte, wann deine Gäste angekommen sind.",
+      en: "Use Ich habe gehört, dass to report when your guests arrived.",
+    },
+  },
+  // Explain plural agreement without replacing the writer's present or past tense.
+  deFinitePassiveNumber: {
+    note: {
+      fa: "در این جملهٔ وابسته، فاعلِ فعل مجهول «{cue}» جمع است. فعل کمکی را در پایان به شکل جمع بیاور و زمان را نگه دار. در گذشته از wurden و در حال از werden استفاده کن.",
+      de: "Das Passivsubjekt „{cue}“ ist Plural. Am Ende des Nebensatzes steht deshalb wurden in der Vergangenheit oder werden im Präsens. Behalte die Zeitform bei.",
+      en: "The passive subject “{cue}” is plural. Keep the same tense and use wurden for the past or werden for the present at the end of the subordinate clause.",
+    },
+    example: "Wir wissen, dass die Fotos gestern verschickt wurden.",
+    followup: {
+      fa: "با weil توضیح بده چرا گزارش‌ها دیروز منتشر شدند.",
+      de: "Erkläre mit weil, warum die Berichte gestern veröffentlicht wurden.",
+      en: "Use weil to explain why the reports were published yesterday.",
+    },
+  },
+  // A past modal passive contains both werden and its modal infinitive.
+  dePastPlural: {
+    note: {
+      fa: "فاعلِ مجهول «{cue}» جمع است. در این شرطِ مربوط به گذشته از hätten استفاده کن و قسمت سوم فعل، werden و مصدر فعل وجهی را به همین ترتیب نگه دار.",
+      de: "Das Passivsubjekt „{cue}“ steht im Plural. Verwende hier hätten und behalte am Ende das Partizip, werden und den Infinitiv des Modalverbs in dieser Reihenfolge bei.",
+      en: "The passive subject “{cue}” is plural. Use hätten in this unreal past and keep the participle, werden and the modal infinitive in that order.",
+    },
+    example: "Die Proben hätten früher untersucht werden müssen.",
+    followup: {
+      fa: "با Die Dokumente hätten بگو چه مدارکی باید زودتر بررسی می‌شد.",
+      de: "Beginne mit Die Dokumente hätten und sage, wann man die Dokumente hätte prüfen müssen.",
+      en: "Use Die Dokumente hätten to explain when the documents should have been checked.",
+    },
+  },
+  enEase: {
+    note: {
+      en: "After make it easier, introduce the action with to and a base verb. Use for only before a named person or group, as in for us to meet.",
+      de: "Nach make it easier folgt die Handlung mit to und der Grundform. Mit for nennst du die Person, etwa for us to meet.",
+      fa: "پس از make it easier برای گفتنِ کار، to و شکل سادهٔ فعل را بیاور. اگر می‌خواهی انجام‌دهنده را هم مشخص کنی، پیش از آن از for استفاده کن، مثل for us to meet.",
+    },
+    example: "The new path makes it easier to reach the station.",
+    followup: {
+      en: "Describe something that makes it easier to study at home.",
+      de: "Beschreibe mit makes it easier to, was dir das Lernen zu Hause erleichtert.",
+      fa: "با makes it easier to بگو چه چیزی درس خواندن در خانه را آسان‌تر می‌کند.",
+    },
+  },
+  // Use one complete example and a related transfer prompt. A learner
+  // can recognise the structure without copying the original answer.
+  enOneMember: {
+    note: {
+      en: "One names a single member of the group. The plural noun after of belongs to the group. Match the main verb to one.",
+      de: "One nennt ein einziges Mitglied. Der Plural nach of beschreibt die Gruppe. Das Hauptverb richtet sich nach one.",
+      fa: "در one of فقط یک عضو فاعل است. اسم جمع بعد از of گروه را مشخص می‌کند. فعل اصلی را با one مفرد بیاور.",
+    },
+    example: "One of our neighbours has moved to Ireland.",
+    followup: {
+      en: "Start with One of my classmates and say what that person has done.",
+      de: "Beginne mit One of my classmates und sage, was diese Person getan hat.",
+      fa: "با One of my classmates شروع کن و با has بگو آن فرد چه کاری انجام داده است.",
+    },
+  },
+  enOnlyWhen: {
+    note: {
+      en: "When Only when opens the sentence, invert the main clause. Put did before its subject and use the base form of the past-tense verb after it.",
+      de: "Bei Only when am Satzanfang folgt im Hauptsatz die Umstellung. Setze did vor das Subjekt und verwende danach die Grundform für das Verb im Simple Past.",
+      fa: "وقتی جمله با Only when شروع می‌شود، ترتیب بند اصلی تغییر می‌کند. در گذشتهٔ ساده، did را پیش از فاعل و شکل سادهٔ فعل را پس از آن بیاور.",
+    },
+    example: "Only when the lights came on did the damage become visible.",
+    followup: {
+      en: "Use Only when to say when a problem became clear to you.",
+      de: "Beschreibe mit Only when, wann dir ein Problem klar wurde.",
+      fa: "با Only when بگو چه زمانی متوجه یک مشکل شدی.",
+    },
+  },
+  // A finite clause can occupy the subject slot. Teach its boundary
+  // separately from a normal noun head, even when it contains a plural.
+  enClauseSubject: {
+    note: {
+      fa: "کل بخش «{cue}» فاعل جمله است و اینجا یک موضوع را بیان می‌کند. فعل اصلی را مفرد بیاور و فعل داخل این بخش را نگه دار.",
+      en: "The whole clause “{cue}” is the subject. It names a single issue here. Use a singular main verb and keep the verb inside the clause.",
+      de: "Der ganze Satzteil „{cue}“ bildet das Subjekt und bezeichnet hier ein einziges Thema. Setze das Hauptverb in den Singular und lass das innere Verb stehen.",
+    },
+    example: "Whether the trains will run depends on the weather.",
+    followup: {
+      fa: "با Whether شروع کن و با depends on بگو اجرای یک برنامه به چه چیزی بستگی دارد.",
+      en: "Begin with Whether and use depends on to explain what could affect a plan.",
+      de: "Erkläre mit Whether und depends on, wovon ein Plan abhängt.",
+    },
+  },
+  // Embedded do questions need an explicit explanation of where the
+  // present-tense ending goes when the auxiliary is removed.
+  enIndirectDegree: {
+    note: {
+      fa: "در پرسش غیرمستقیم بعد از «{cue}» فاعل را پیش از فعل بیاور. do یا does پرسشی حذف می‌شود و برای سوم شخص مفرد، فعل اصلی نشانهٔ مفرد می‌گیرد.",
+      en: "After “{cue}” in an indirect question, put the subject first. Drop question do or does and mark the main verb for a third-person singular subject.",
+      de: "Nach „{cue}“ in einer indirekten Frage steht das Subjekt vor dem Verb. Das Fragehilfsverb do oder does entfällt. Markiere am Hauptverb gegebenenfalls die dritte Person Singular.",
+    },
+    example: "We do not know to what extent the policy helps families.",
+    followup: {
+      fa: "پرسش To what extent does the change help? را با We wonder به صورت غیرمستقیم بنویس.",
+      en: "Embed “To what extent does the change help?” after We wonder.",
+      de: "Formuliere „To what extent does the change help?“ nach We wonder als indirekte Frage.",
+    },
+  },
   // A second clause can have its own problem. Tie this instruction to
   // the current head even if both clauses need a number change.
   enHead: {
@@ -971,7 +1330,10 @@ const linkedLessons = {
       de: "Beschreibe mit The extent to which ein unsicheres Ergebnis.",
     },
   },
-} satisfies Record<string, Lesson>;
+  // A duplicate rule name would silently replace the first explanation
+  // after merging. Reject an overlap with an older lesson at type-check time.
+} satisfies Record<string, Lesson> &
+  Partial<Record<keyof typeof contextLessons, never>>;
 
 // The example is a separate, complete sentence in the target language.
 // The prompt asks for transfer to a different situation, never a score.
@@ -1272,6 +1634,17 @@ export function advancedPractice(
   support: Support,
 ) {
   const key = issues[0]?.ruleId;
+  // The request rule also runs on short clauses. Preserve its own example
+  // and a transfer task even if another check yields the same edit.
+  if (key === "clauseMind")
+    return {
+      example: "Would you mind moving your bag?",
+      followup: {
+        fa: "با Would you mind و شکل ing فعل، مؤدبانه بخواه کسی پنجره را باز کند.",
+        en: "Ask someone to open a window using Would you mind and the -ing form.",
+        de: "Bitte jemanden mit Would you mind und der Form auf -ing, ein Fenster zu öffnen.",
+      }[support],
+    };
   if (!key || !Object.hasOwn(lessons, key)) return;
   const lesson = lessons[key as keyof typeof lessons];
   return { example: lesson.example, followup: lesson.followup[support] };

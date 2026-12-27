@@ -28,8 +28,10 @@ function completedStudies(sentence: string, offer: Offer) {
 function reportingPassives(sentence: string, offer: Offer) {
   // A completed survey can have a named agent. A deadline alone is
   // insufficient for this construction, so keep the agent requirement.
+  // A team or supplier can be the agent. Keep by + deadline or amount outside this rule.
   const perfect =
-    /^(?:The|These|Those|This|Our|Their) (?:original |latest |published |revised |new |final )?(?:surveys?|inspections?|assessments?|investigations?|experiments?|examinations?|audits?|studies|study|software|equipment|system|programme|program|package|files?|devices?|computers?|findings|figures|data|results|statistics|claims|documents?|contracts?|reports?|estimates|records|evidence|agreement|application|information|statement|decision|proposal|request) (?:is|are|was|were) (?:widely |generally |now |also |still |wrongly )?(?:believed|thought|reported|said|assumed|claimed|considered|understood|expected|supposed) to have (?:already |previously |deliberately |repeatedly |also )?(completed|carried out|conducted|performed|undertaken|installed|updated|repaired|replaced|forged|misinterpreted|misunderstood|manipulated|falsified|altered|fabricated|suppressed|ignored|signed|approved|rejected|questioned|misrepresented|overlooked|published|verified|analysed|analyzed|reviewed|distorted|exaggerated|withdrawn|withheld|deleted|revised) by (?:the |an? |our |their |his |her |its )?(?:(?:original|independent|separate|senior|government|local|other|external|technical|support|maintenance|former|relevant|international|financial|research) ){0,2}(?:consultants?|technicians?|contractors?|engineers?|panels?|experts?|team|officials?|ambassadors?|authors?|ministers?|committee|investigators?|authorities|government|company|researchers?|agency|analysts?|directors?|lawyers?|auditors?|editors?|media|press|board|court)(?= |,|$)/du.exec(
+    // A reported passive can itself follow that. Require an overt human or institutional agent to rule out an active reading.
+    /(?:^(?:The|These|Those|This|Our|Their)|\bthat (?:the|these|those|this|our|their)) (?:original |latest |published |revised |new |final )?(?:surveys?|inspections?|assessments?|investigations?|experiments?|examinations?|audits?|studies|study|software|equipment|system|programme|program|package|files?|devices?|computers?|findings|figures|data|results|statistics|claims|documents?|contracts?|reports?|estimates|records|evidence|agreement|application|information|statement|decision|proposal|request) (?:is|are|was|were) (?:widely |generally |now |also |still |wrongly )?(?:believed|thought|reported|said|assumed|claimed|considered|understood|expected|supposed) to have (?:already |previously |deliberately |repeatedly |also )?(completed|carried out|conducted|performed|undertaken|installed|designed|developed|manufactured|built|assembled|updated|repaired|replaced|forged|misinterpreted|misunderstood|manipulated|falsified|altered|fabricated|suppressed|ignored|signed|approved|rejected|questioned|misrepresented|overlooked|published|verified|analysed|analyzed|reviewed|distorted|exaggerated|withdrawn|withheld|deleted|revised|written|prepared) by (?:the |an? |our |their |his |her |its )?(?:(?:small|original|independent|separate|senior|government|local|other|external|technical|support|maintenance|former|relevant|international|financial|research) ){0,2}(?:manufacturers?|suppliers?|designers?|consultants?|technicians?|contractors?|engineers?|panels?|experts?|team|officials?|ambassadors?|authors?|ministers?|committee|investigators?|authorities|government|company|researchers?|agency|analysts?|directors?|lawyers?|auditors?|editors?|media|press|board|court|employees?|members?)(?= |,|$)/du.exec(
       sentence,
     );
   if (perfect)
@@ -142,19 +144,29 @@ function linkedComparatives(sentence: string, offer: Offer) {
 // object licenses this change. A causative like "had them warn us"
 // lacks the sequence below and must keep the original infinitive.
 function conditionalParticiples(sentence: string, offer: Offer) {
+  // Do not change a label printer or the causative had them label. Require the following object.
   const m =
-    /\b[Ii]f (?:I|you|he|she|we|they|(?:the|our|their|my|your|his|her) (?:[a-z]+ ){0,2}[a-z]+) had (?:(?:not|already|never|just|only|actually|simply|also|really) ){0,2}(warn|inform|consult|invite|notify|contact|persuade|encourage|remind|tell|give|ask|send|choose|take|follow|accept|check|explain|see|consider|sign|receive|understand|know|verify|approve|reject) (?=(?:us|them|me|you|him|her|my|his|their|our|your|an?|the|these|those|this|that|all)\b)/du.exec(
+    // Only know can introduce about here. Keep the existing object check for every other verb.
+    // Someone or anyone is also the object of a request or a warning.
+    /\b[Ii]f (?:I|you|he|she|we|they|(?:the|our|their|my|your|his|her) (?:[a-z]+ ){0,2}[a-z]+) had (?:(?:not|already|never|just|only|actually|simply|also|really) ){0,2}(warn|inform|consult|invite|notify|contact|persuade|encourage|remind|tell|give|ask|send|choose|take|follow|accept|check|explain|see|consider|sign|receive|understand|know|verify|approve|reject|label|collect|avoid|pack|prepare|deliver|return|cancel|confirm) (?=(?:about|someone|somebody|anyone|anybody|everyone|us|them|me|you|him|her|my|his|their|our|your|an?|the|these|those|this|that|all)\b)/du.exec(
       sentence,
     );
   if (
+    // Avoid lookbehind in browser bundles. A prepositional complement is specific to know in this list.
     !m ||
-    !/\b(?:would|might|could|should) (?:not |never |also |still )?have\b/u.test(
+    (m[1] !== "know" &&
+      sentence.slice(m.indices![1]![1]).startsWith(" about ")) ||
+    // A separate repair of would had can coexist with the error in the condition.
+    !/\b(?:would|might|could|should) (?:not |never |also |still )?(?:have|had)\b/u.test(
       sentence,
     )
   )
     return;
   // Retain irregular participles. Read has no written contrast and leave can be a noun.
+  // Keep the British spelling used in the lesson. Existing American participles never match a bare stem.
   const irregular: Readonly<Record<string, string>> = {
+    label: "labelled",
+    cancel: "cancelled",
     notify: "notified",
     verify: "verified",
     tell: "told",

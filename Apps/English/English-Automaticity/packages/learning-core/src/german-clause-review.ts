@@ -109,14 +109,66 @@ function relativeBoundary(prefix: string, body: string) {
   return finite(last) && !/(?:en|ern|eln)$/u.test(last);
 }
 
-function contrastClause(body: string) {
+// A plural finite verb can look exactly like an infinitive. Before
+// treating aber as a conjunction, check whether a modal or perception verb
+// still needs its infinitive. Use the current clause only. A complete
+// earlier predicate ("muss arbeiten") can introduce a real contrast.
+function pendingInfinitive(prefix: string, verb: string, after: string) {
+  if (!/(?:en|ern|eln|tun|sein)$/u.test(verb)) return false;
+  const left = prefix.slice(prefix.lastIndexOf(",") + 1).trim();
+  const governor =
+    /(?:^| )(?:möchte(?:st|n|t)?|mögen|mag|magst|will|willst|wollte(?:st|n|t)?|wollen|wollt|soll(?:st|t|en)?|sollte(?:st|n|t)?|muss(?:t)?|müss(?:en|t)|m(?:u|ü)sste(?:st|n|t)?|kann(?:st)?|könn(?:en|t)|k(?:o|ö)nnte(?:st|n|t)?|darf(?:st)?|dürf(?:en|t)|d(?:u|ü)rfte(?:st|n|t)?|würde(?:st|n|t)?|werde(?:t|n)?|wird|wirst|habe(?:n)?|hab(?:t)?|hast|hat|h(?:a|ä)tte(?:st|n|t)?|sieht|siehst|sehe|sehen|sah(?:en)?|höre(?:n)?|hörte(?:n)?|hört|lässt|lass(?:e|en|t)|ließ(?:en)?)\b/iu.exec(
+      left,
+    );
+  if (!governor) {
+    // A subordinator can place the only finite form at the end.
+    return (
+      /^(?:dass|weil|ob|wenn|als|während|damit|obwohl|sobald|was|wie|warum)\b/iu.test(
+        left,
+      ) &&
+      !left.split(/\s+/u).some(finite) &&
+      finite(after.trim().split(/\s+/u).at(-1) ?? "")
+    );
+  }
+  const rest = left.slice(governor.index + governor[0].length).trim();
+  // In habe keine Zeit, haben has a complete noun object, not a pending passive.
+  if (
+    // The subject follows habe after an opening time phrase.
+    /^(?:(?:ich|du|er|sie|es|wir|ihr|Sie|man) )?(?:keine|viel|wenig|genug|etwas) (?:Zeit|Geld|Geduld|Erfahrung|Lust|Angst|Hoffnung)$/u.test(
+      rest,
+    )
+  )
+    return false;
+  // Neither heute nor a bare object finishes a modal clause. A past
+  // participle or an infinitive immediately before aber can finish it.
+  if (
+    /(?:^| )(?:sein|tun|haben|werden|bekommen|verlassen|verstanden|besucht|erledigt|bezahlt|erreicht|gesehen|gelesen|gehört|gedacht|[a-zäöüß-]{3,}(?:en|ern|eln)|ge[a-zäöüß-]+t)$/u.test(
+      rest,
+    ) &&
+    !/(?:^| )(?:gestern|heute|morgen|ihnen|ihren|diesen|den|einen|dann|schon|eben|oben|unten|neben|draußen|vorhin|inzwischen|zusammen|allein|Ihnen)$/u.test(
+      rest,
+    )
+  )
+    return false;
+  return true;
+}
+
+// Accept a new subject only if the previous predicate can end here.
+function contrastClause(prefix: string, body: string) {
   // In "wir müssen aber die Rechnung bezahlen", aber is a particle.
   // Require a second subject and a finite predicate in second position.
   const clause =
-    /^(?:ich|du|er|sie|es|wir|ihr|Sie|man|(?:der|das|die|mein|meine|ein|eine) (?:\p{Ll}+ )?\p{Lu}\p{Ll}+) (\p{Ll}+)(.*)$/u.exec(
+    // A possessive can also introduce the subject of the second clause.
+    /^(?:ich|du|er|sie|es|wir|ihr|Sie|man|(?:der|das|die|mein|meine|dein|deine|sein|seine|ihr|ihre|unser|unsere|euer|eure|Ihr|Ihre|ein|eine) (?:\p{Ll}+ )?\p{Lu}\p{Ll}+) (\p{Ll}+)(.*)$/u.exec(
       body,
     );
-  if (!clause || !finite(clause[1]!)) return false;
+  // A spelling shared by a finite verb and an infinitive is not enough to prove a new predicate.
+  if (
+    !clause ||
+    !finite(clause[1]!) ||
+    pendingInfinitive(prefix, clause[1]!, clause[2]!)
+  )
+    return false;
   return Boolean(clause[2]) || !/(?:en|ern|eln)$/u.test(clause[1]!);
 }
 
@@ -337,7 +389,8 @@ function checkSentence(clause: string, start: number, add: Add) {
         ((word === "sondern" &&
           /\b(?:nicht|kein(?:e|en|em|er|es)?|nie)\b/u.test(prefix)) ||
           (word === "aber" &&
-            (contrastClause(body) ||
+            // Check both sides before inserting a comma into a learner's words.
+            (contrastClause(prefix, body) ||
               // Contrast two completed predicates. An earlier aber in
               // "Das ist aber schön" is an intensifier and has no comma.
               (/\b(?:ist|sind|war|waren) (?:sehr |zu |nicht )?(?:schön|gut|neu|alt|groß|klein|günstig|teuer|praktisch|billig|wichtig|schwierig|einfach|leicht|schwer|kurz|lang|hilfreich|anstrengend|interessant|möglich|sinnvoll|richtig|nützlich)$/u.test(

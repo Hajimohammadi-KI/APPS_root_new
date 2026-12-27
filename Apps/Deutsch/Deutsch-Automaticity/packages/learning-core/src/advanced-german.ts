@@ -487,7 +487,35 @@ function germanDeterminers(clause: string, offer: Offer) {
   }
 }
 
+// An explicit reflexive verb settles the role of mit. Restrict its
+// complement to unambiguous plural terms and a complete phrase so that
+// singular die and articles inside a participial modifier are left alone.
+function discussionDative(sentence: string) {
+  const m =
+    // Distinguish a degree adverb before mit from the adjective governed by the plural article.
+    // The genitive complement of Folgen or Auswirkungen stays outside the dative edit.
+    /(?:^| )(?:(?:befasse|befasst|befasste|befassten|befassen) )?(?:uns|euch|mich|dich|sich) (?:(?:erneut|noch|genauer|wieder|auch|intensiv|ausführlich|zunächst|jetzt|erst|später|weiterhin|heute|bereits|zu wenig|zu selten|zu spät|zu lange|kaum) ){0,3}mit (die ((?:langfristig|kurzfristig|möglich|aktuell|neu|bisherig|wesentlich|wichtig|offen|vorliegend|wirtschaftlich|politisch|sozial|negativ|positiv|bekannt|künftig|finanziell)e[n]? )?(Folgen|Auswirkungen|Kosten|Risiken|Fragen|Änderungen|Maßnahmen|Unterlagen|Informationen|Entscheidungen|Zahlen|Daten|Bedingungen|Anforderungen|Probleme|Ergebnisse|Vorschläge|Argumente|Berichte|Pläne|Einwände|Beschlüsse))(?: (?:der (?:geplanten |neuen |vorgeschlagenen |beschlossenen )?(?:Reform|Regelung|Entscheidung|Maßnahme|Änderung|Schließung|Krise|Entwicklung|Gesetze|Maßnahmen|Änderungen)|des (?:geplanten |neuen |vorgeschlagenen |beschlossenen )?(?:Gesetzes|Projekts|Vorhabens|Plans|Vorschlags|Verfahrens|Beschlusses)))?( befassen| befasst)?$/du.exec(
+      sentence,
+    );
+  // With no final verb, require an explicit form of befassen before the reflexive pronoun.
+  if (!m || (!m[4] && !/^ ?befass/u.test(m[0]))) return;
+  // Apply adjective and noun endings in a single span. Never add two n endings.
+  const adjective = m[2]?.trimEnd();
+  const modifier = adjective ? adjective.replace(/en?$/u, "en") + " " : "";
+  const noun = m[3]!,
+    dative = noun.endsWith("n") ? noun : noun + "n";
+  return {
+    at: m.indices![1]![0],
+    old: m[1]!,
+    replacement: "den " + modifier + dative,
+  };
+}
+
 function governedCases(sentence: string, offer: Offer) {
+  // Use one complete mit group so overlapping article and noun fixes
+  // have to agree with the same replacement.
+  const topic = discussionDative(sentence);
+  if (topic) offer("deMitPlural", topic.at, topic.old, topic.replacement);
   // Restrict object and quantity edits to the same local clause.
   germanDeterminers(sentence, offer);
   for (const m of sentence.matchAll(
@@ -663,7 +691,8 @@ function afterOpening(sentence: string, offer: Offer) {
   // With erst als the whole preceding time clause fills position one.
   // Change only the order of the finite verb and its local pronoun.
   const m =
-    /^(Obwohl|Obgleich|Nachdem|Obschon|Sobald|Erst als|Als|Während|Solange|Bevor) [^,:;]{1,125} (?:hatte|hatten|hat|haben|war|waren|ist|sind|dauerten?|vorlag|vorlagen|kam|kamen|wurde|wurden|musste|mussten), ((wir|sie|er|ich) (erreichten?|verzichteten?|kamen|kam|gingen|ging|entschied|entschieden|erkannten|erkannte|bemerkten|bemerkte|blieben|blieb|fuhren|fuhr|fanden|fand|konnten|konnte|schrieben|schrieb|nahmen|nahm|schafften|schaffte|meldeten|meldete))(?= |$)/du.exec(
+    // The subject follows the finite verb after a complete time or concession clause, including past wins and losses.
+    /^(Obwohl|Obgleich|Nachdem|Obschon|Sobald|Erst als|Als|Während|Solange|Bevor) [^,:;]{1,125} (?:hatte|hatten|hat|haben|war|waren|ist|sind|dauerten?|vorlag|vorlagen|kam|kamen|wurde|wurden|musste|mussten), ((wir|sie|er|ich) (erreichten?|verzichteten?|kamen|kam|gingen|ging|entschied|entschieden|erkannten|erkannte|bemerkten|bemerkte|blieben|blieb|fuhren|fuhr|fanden|fand|konnten|konnte|schrieben|schrieb|nahmen|nahm|schafften|schaffte|meldeten|meldete|verloren|verlor|gewannen|gewann|spielten|spielte|verpassten|verpasste|trafen|traf))(?= |$)/du.exec(
       sentence,
     );
   if (!m) return;
@@ -844,6 +873,42 @@ export function germanReadingQuestion(
   support: "fa" | "en" | "de",
 ) {
   if (text.length > 2400) return;
+  // Subordinating trotzdem occurs regionally. Offer a neutral written
+  // option only with a final verb and leave normal V2 trotzdem alone.
+  if (
+    /, trotzdem (?:ich|du|er|sie|es|wir|ihr|man) (?:[\p{L}-]+ ){1,9}(?:ist|bin|war|sind|waren|hat|habe|haben|hatte|konnten|konnte|kann|wollte|musste)(?=[.,!?;]|$)/u.test(
+      text,
+    )
+  )
+    return {
+      fa: "متن رسمی است یا گفتاری؟ در متن معیار برای این جملهٔ وابسته معمولاً از obwohl و فعل پایانی استفاده می‌شود. trotzdem به این شکل هم شنیده می‌شود. اگر جملهٔ مستقل می‌سازی، فعل صرف‌شده را درست بعد از trotzdem بیاور.",
+      en: "What register do you want? With the verb at the end, obwohl is the neutral written choice. Subordinating trotzdem also occurs. In a separate main clause use trotzdem followed by the finite verb.",
+      de: "Wie formell soll der Text sein? Im Standardschriftlichen ist obwohl mit Verb am Ende üblich. Auch trotzdem kommt als unterordnende Konjunktion vor. Als Adverb am Satzanfang steht trotzdem vor dem finiten Verb.",
+    }[support];
+  // They might have provided funding or the funds might have been
+  // provided. Do not silently add an agent, or remove one by changing voice.
+  if (
+    /, wenn die (?:Mittel|Ressourcen|Gelder|Unterlagen|Informationen|Daten|Dokumente) (?:(?:rechtzeitig|früher|schon|wirklich|noch|vollständig|damals|frühzeitig) ){0,3}bereitgestellt hätten(?=[.!?;,]|$)/u.test(
+      text,
+    )
+  )
+    return {
+      fa: "چه کسی منابع را فراهم کرده بود؟ اگر منظور اشخاص‌اند، فاعل را روشن کن و bereitgestellt hätten را نگه دار. اگر خودِ منابع فاعلِ جملهٔ مجهول‌اند، bereitgestellt worden wären را مقایسه کن.",
+      en: "Who would have provided them? Name the people before the object for active bereitgestellt hätten. If the resources are the passive subject, compare bereitgestellt worden wären.",
+      de: "Wer hätte etwas bereitgestellt? Für die aktive Form bereitgestellt hätten braucht die Aussage einen klaren Handelnden. Sind die Mittel das Passivsubjekt, passt bereitgestellt worden wären.",
+    }[support];
+  // A singular obligation can be stated directly or attributed to a
+  // source. Do not select the reported mood on the writer's behalf.
+  if (
+    /\b(?:kam(?:en)? zu dem Schluss|erklärte|erklärten|erklärte dazu|sagte|meinte|berichtete|gab an|führte aus|stellte fest), (?:die (?:neue |bisherige |aktuelle )?(?:Regelung|Vorschrift|Bestimmung|Richtlinie|Reform|Entscheidung|Maßnahme|Frage)|der (?:Bericht|Antrag|Plan|Vertrag)|das (?:Gesetz|Modell|Projekt|Verfahren)) müssen (?:(?:gründlich|grundlegend|sofort|bald|dringend|noch|schnell|erneut|genauer|neu|unbedingt|zeitnah) ){0,3}(?:überarbeitet|geprüft|erläutert|verabschiedet|überprüft|geändert|ersetzt|angepasst|genehmigt|reformiert|beschlossen|begründet|veröffentlicht) werden(?=[,.?!;]|$)/u.test(
+      text,
+    )
+  )
+    return {
+      de: "Wessen Einschätzung gibst du wieder? Das Subjekt steht im Singular. Vergleiche müsse für ausdrücklich indirekte Rede mit muss als Indikativ. Behalte das Passiv bei.",
+      en: "Whose assessment are you reporting? With this singular subject, compare müsse for explicitly reported speech with the indicative muss. Keep the passive.",
+      fa: "داری نظر چه کسی را نقل می‌کنی؟ فاعل مفرد است. برای نشان دادن نقل‌قول غیرمستقیم، müsse را با شکل خبری muss مقایسه کن. ساختار مجهول را حفظ کن.",
+    }[support];
   // A past outcome and an opportunity are different claims. Ask first.
   const result = resultQuestion(text, support);
   if (result) return result;
@@ -975,18 +1040,46 @@ export function germanReadingQuestion(
   }
   // With was and an accusative identical to the nominative, both roles
   // are possible, even before a following dass clause. Ask about the
-  // subject only after an independent verb-group error has been resolved.
+  // subject and still show an independent word-order issue, if verified.
   const who =
     /^Was die (Autoren|Gerichte|Verfasser|Forscher|Forschenden|Gutachter|Richter|Schüler|Fachleute|Experten) (?:(?:bisher|bislang|bisher noch|bisher völlig|offenbar|dabei|hier|anscheinend) )?übersehen hat, ist (?:die Möglichkeit|der Umstand|die Tatsache|der Einfluss|der Unterschied|die Frage|der Zusammenhang)(?= |, dass )/u.exec(
       text,
     );
-  if (who && !/(?:müssen|können|dürfen|sollen) werden[.!?]?$/u.test(text)) {
+  // Use the existing verb-order check rather than guessing from the last word alone.
+  if (who) {
+    let order = "";
+    const last =
+      text
+        .replace(/[.!?]$/u, "")
+        .split(",")
+        .at(-1)
+        ?.trim() ?? "";
+    modalOrder(last, 0, (rule, _at, _from, to) => {
+      if (rule === "dePassiveOrder")
+        order = {
+          fa:
+            " در بخش آخر، بدون تغییر دادن معنی، ترتیب دو مصدر را به صورت " +
+            to +
+            " بنویس.",
+          en:
+            " In the last clause, keep the same meaning and put the two infinitives in the order " +
+            to +
+            ".",
+          de:
+            " Stelle im letzten Teilsatz die beiden Infinitive in die Reihenfolge " +
+            to +
+            ".",
+        }[support];
+    });
     const people = who[1]!;
-    return {
-      fa: `چه کسی چیزی را از قلم انداخته است؟ اگر die ${people} فاعل جمع است، übersehen haben بنویس. اگر was فاعل است و آن گروه دیده نشده‌اند، übersehen hat را نگه دار.`,
-      en: `Who overlooked something? If “die ${people}” is the plural subject, use “übersehen haben”. Keep “übersehen hat” if “was” is the subject and the group was overlooked.`,
-      de: `Wer hat etwas übersehen? Ist „die ${people}“ das Subjekt, passt „übersehen haben“. Steht „was“ als Subjekt und wurde die Gruppe übersehen, bleibt „übersehen hat“.`,
-    }[support];
+    return (
+      {
+        fa: `چه کسی چیزی را از قلم انداخته است؟ اگر die ${people} فاعل جمع است، übersehen haben بنویس. اگر was فاعل است و آن گروه دیده نشده‌اند، übersehen hat را نگه دار.`,
+        en: `Who overlooked something? If “die ${people}” is the plural subject, use “übersehen haben”. Keep “übersehen hat” if “was” is the subject and the group was overlooked.`,
+        de: `Wer hat etwas übersehen? Ist „die ${people}“ das Subjekt, passt „übersehen haben“. Steht „was“ als Subjekt und wurde die Gruppe übersehen, bleibt „übersehen hat“.`,
+        // Keep the subject choice separate from the verified verb order.
+      }[support] + order
+    );
   }
 
   // A deadline still leaves a choice between present and explicit future
@@ -996,22 +1089,57 @@ export function germanReadingQuestion(
       text,
     );
   if (future && actions.has(future[1]!)) {
+    // A question about time must not conceal a separate, unambiguous dative in the following clause.
     const part = future[1]!;
-    return {
-      fa: `می‌خواهی آینده را صریح نشان بدهی؟ ${part} wird حالِ مجهول است و با توجه به بافت می‌تواند به آینده هم اشاره کند. ${part} werden wird آینده را صریح نشان می‌دهد.`,
-      de: `Willst du die Zukunft ausdrücklich markieren? „${part} wird“ steht im Präsens und kann auch Zukünftiges meinen. „${part} werden wird“ ist Futur.`,
-      en: `Do you want an explicit future? “${part} wird” is present passive and can also refer to the future. “${part} werden wird” marks the future explicitly.`,
-    }[support];
+    const later = text
+      .slice(future.index + future[0].length)
+      .match(/^, ([^,;.?!]+)[.?!]?$/u)?.[1];
+    const topic = later ? discussionDative(later) : undefined;
+    const hint = topic
+      ? {
+          fa:
+            " در بخش دوم، mit به داتیو نیاز دارد. برای این جمع بنویس mit " +
+            topic.replacement +
+            ".",
+          en:
+            " In the second clause, mit takes the dative. Use mit " +
+            topic.replacement +
+            " for this plural.",
+          de:
+            " Im zweiten Teilsatz verlangt mit den Dativ. Im Plural heißt es hier mit " +
+            topic.replacement +
+            ".",
+        }[support]
+      : "";
+    return (
+      {
+        fa: `می‌خواهی آینده را صریح نشان بدهی؟ ${part} wird حالِ مجهول است و با توجه به بافت می‌تواند به آینده هم اشاره کند. ${part} werden wird آینده را صریح نشان می‌دهد.`,
+        de: `Willst du die Zukunft ausdrücklich markieren? „${part} wird“ steht im Präsens und kann auch Zukünftiges meinen. „${part} werden wird“ ist Futur.`,
+        en: `Do you want an explicit future? “${part} wird” is present passive and can also refer to the future. “${part} werden wird” marks the future explicitly.`,
+      }[support] + hint
+    );
   }
   // A required action and an action required to be complete by a given
   // point differ in aspect. Dropping sein would silently make that choice.
   // A space, rather than the ASCII word boundary, also protects umlauts
   // in geprüft and at the start of überarbeitet.
+  // A missing sein can leave the same ambiguity between event and completion.
   const earlier =
-    /\b(?:[Hh]ätte|[Hh]ätten)\b[^.!?;]{0,132} (\p{Ll}+) geworden sein müssen(?=[,.?!;]|$)/u.exec(
+    /\b(?:[Hh]ätte|[Hh]ätten)\b[^.!?;]{0,132} (\p{Ll}+) geworden (?:sein )?müssen(?=[,.?!;]|$)/u.exec(
       text,
     );
-  if (earlier && actions.has(earlier[1]!)) {
+  // A comparative of manner describes how the action was to be done.
+  // Leave the existing passive repair available only with that cue and
+  // without a deadline or an explicit perfect infinitive.
+  const mannerOnly =
+    earlier &&
+    / (?:gründlicher|sorgfältiger|genauer|eingehender|umfassender) \p{Ll}+ geworden müssen$/u.test(
+      earlier[0],
+    ) &&
+    !/(?:^| )(?:bis|längst|bereits|schon|spätestens|zuvor|früher|vorher|rechtzeitig|damals|inzwischen)(?: |,)/u.test(
+      earlier[0],
+    );
+  if (earlier && !mannerOnly && actions.has(earlier[1]!)) {
     const part = earlier[1]!;
     return {
       fa: `تأکیدت بر انجام کار است یا کامل شدنش تا آن زمان؟ برای خودِ عمل ${part} werden و برای انجام شدن آن تا آن موقع ${part} worden sein را پیش از müssen مقایسه کن.`,

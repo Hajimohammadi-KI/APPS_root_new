@@ -15,6 +15,13 @@ function reportedTravel(sentence: string, offer: Offer) {
   if (!frame) return;
   const start = frame.index + frame[0].length;
   const clause = sentence.slice(start);
+  const study =
+    /^(?:er|sie|man) (sei) (?:(?:vorher|früher|schon|auch|damals|selbst|zunächst|noch|lange) ){0,3}(?:im (?:Ausland|Inland)|in (?!Bedrängnis\b|Gefahr\b|Wirklichkeit\b)\p{Lu}[\p{L}-]+|an (?:der|einer) (?:Universität|Hochschule|Fachhochschule)) (?:damals |früher |auch |lange |selbst |schon )?studiert$/du.exec(
+      clause,
+    );
+  if (study)
+    offer("deReportStudy", start + study.indices![1]![0], "sei", "habe");
+  // Study with a location and a reported speaker is an activity. Do not edit sei studiert used as an adjective.
   // A singular possessive plus a known relative names one traveller.
   const head =
     /^(?:(?:er|sie|es|man|der (?:Zug|Bus|Fahrer|Patient|Reisende|Zeuge|Sprecher|Lehrer|Schüler)|die (?:Bahn|Fahrerin|Patientin|Reisende|Zeugin|Sprecherin|Lehrerin|Schülerin)|das (?:Kind|Schiff|Flugzeug)|(?:sein|ihr) (?:Bruder|Vater|Sohn|Freund|Kollege|Mann)|(?:seine|ihre) (?:Schwester|Mutter|Tochter|Freundin|Kollegin|Frau)) (habe)|(?:gestern|heute|am Vortag|damals|später|dann|danach|daraufhin|inzwischen) (habe) (?:er|sie|es|man)) /du.exec(
@@ -24,10 +31,13 @@ function reportedTravel(sentence: string, offer: Offer) {
   // A direction alone is insufficient for fahren or fliegen. Whitelist
   // modifiers so "sie habe ihn nach Berlin gefahren" remains untouched.
   const phrase = clause.slice(head[0].length);
+  // Time and travelling alone do not introduce a direct object.
   const trip =
-    /^(?:(?:vorher|erst|allein|gestern|heute|früh|spät|damals|bereits|schon|nicht|am Vortag|letzte Woche|abends|morgens|noch|wieder|direkt|mit dem (?:Rad|Zug|Bus|Auto)|mit der Bahn|zu Fuß) ){0,5}(?:nach \p{Lu}[\p{L}-]+|zum Bahnhof|zur Schule|ins Büro) (?:gefahren|geflogen|gegangen|gereist|gelaufen|gekommen)$/u;
+    // An explicit day of travel leaves the traveller as the subject. A passenger as direct object still blocks this offer.
+    /^(?:(?:vorher|danach|später|dann|daraufhin|anschließend|erst|allein|gestern|heute|früh|spät|damals|bereits|schon|nicht|am Vortag|am (?:selben|gleichen|nächsten|darauffolgenden|folgenden) (?:Tag|Abend|Morgen|Nachmittag|Vormittag)|letzte Woche|abends|morgens|noch|wieder|direkt|mit dem (?:Rad|Zug|Bus|Auto)|mit der Bahn|zu Fuß) ){0,5}(?:nach \p{Lu}[\p{L}-]+|zum Bahnhof|zur Schule|ins Büro) (?:gefahren|geflogen|gegangen|gereist|gelaufen|gekommen)$/u;
+  // A place with an article can describe where the person stayed.
   const state =
-    /^(?:(?:dort|hier|vorher|erst|heute|gestern|inzwischen|morgens|wieder|früh|spät|noch|schon|rechtzeitig|pünktlich|bereits|sofort|nicht|gar|immer|allein|auch|gerade|endlich|am Vortag|den ganzen Tag|zu Hause|am Bahnhof|in \p{Lu}[\p{L}-]+|am (?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag)|(?:kurz )?(?:um|vor|nach) (?:eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|\d{1,2})(?: Uhr)?) ){0,6}(?:gekommen|angekommen|aufgestanden|eingeschlafen|zurückgekommen|eingestiegen|ausgestiegen|geblieben|gegangen|abgereist|losgefahren|aufgewacht|gestorben)$/u;
+    /^(?:(?:dort|hier|vorher|erst|heute|gestern|inzwischen|morgens|wieder|früh|spät|noch|schon|rechtzeitig|pünktlich|bereits|sofort|nicht|gar|immer|allein|auch|gerade|endlich|am Vortag|den ganzen Tag|zu Hause|am Bahnhof|in der Stadt|in der Schule|im Haus|im Hotel|im Büro|im Ausland|in \p{Lu}[\p{L}-]+|am (?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag)|(?:kurz )?(?:um|vor|nach) (?:eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|\d{1,2})(?: Uhr)?) ){0,6}(?:gekommen|angekommen|aufgestanden|eingeschlafen|zurückgekommen|eingestiegen|ausgestiegen|geblieben|gegangen|abgereist|losgefahren|aufgewacht|gestorben)$/u;
 
   // A source with aus is sufficient for a return journey only with
   // an intransitive motion predicate. Zurückgebracht takes haben.
@@ -82,8 +92,10 @@ function needCase(sentence: string, offer: Offer) {
 // a passenger crossing a border takes haben. Require the event pronoun
 // (das, es, so etwas) and allow a dative, never a competing agent.
 function pastConditionVerbs(sentence: string, offer: Offer) {
+  // A short opening circumstance can precede the dative. Passieren with a border is transitive and excluded.
   const event =
-    /(?:^|, )(?:(?:[Dd]as|[Ss]o etwas|[Ee]s) (hätte) (?:mir|dir|ihm|ihr|uns|euch|ihnen|Ihnen)|(?:[Dd]ann |[Ss]onst )?(hätte) (?:(?:mir|dir|ihm|ihr|uns|euch|ihnen|Ihnen) )?(?:das|es|so etwas))(?: (?:ohne (?:deine|eure|seine|ihre|unsere) Hilfe|auch|fast|beinahe|nicht|nie|wohl|bestimmt|sicher|vielleicht|gestern|heute|damals|sonst|wieder|schon|wirklich|noch|so|genauso|ebenfalls)){0,5} passiert(?=$|,)/du.exec(
+    // Possessive modifiers can describe help and a journey can date the event. Require the complete happened-to-someone frame.
+    /(?:^|, )(?:(?:[Dd]as|[Ss]o etwas|[Ee]s) (hätte) (?:mir|dir|ihm|ihr|uns|euch|ihnen|Ihnen)|(?:(?:[Dd]ann|[Ss]onst|[Oo]hne (?:(?:(?:deine|eure|seine|ihre|unsere|meine|Ihre) )?(?:Hilfe|Unterstützung|Warnung)|dich|ihn|sie|euch|uns)|[Mm]it (?:beiden Händen|etwas Glück|mehr Zeit|deiner Hilfe)) )?(hätte) (?:(?:mir|dir|ihm|ihr|uns|euch|ihnen|Ihnen) )?(?:das|es|so etwas))(?: (?:ohne (?:deine|eure|seine|ihre|unsere) Hilfe|bei der (?:ersten|zweiten|dritten|letzten|nächsten) (?:Reise|Fahrt|Prüfung|Gelegenheit)|auch|fast|beinahe|nicht|nie|wohl|bestimmt|sicher|vielleicht|gestern|heute|damals|sonst|wieder|schon|wirklich|noch|so|genauso|ebenfalls)){0,5} passiert(?=$|,)/du.exec(
       sentence,
     );
   if (event)
@@ -165,8 +177,9 @@ export function reportedAndGovernedGerman(sentence: string, offer: Offer) {
 // With an unfinished result, completing the participle asserts the
 // hypothetical event. Adding können describes an opportunity instead.
 // Restrict the choices to verbs with distinct, known participles.
+// For a missing result, compare the action and the unreal possibility without silently selecting one.
 const resultForms = new Map(
-  "erreichen:erreicht nehmen:genommen besuchen:besucht abschicken:abgeschickt reservieren:reserviert ausleihen:ausgeliehen anrufen:angerufen kaufen:gekauft abholen:abgeholt beantragen:beantragt einreichen:eingereicht buchen:gebucht fragen:gefragt lesen:gelesen sehen:gesehen treffen:getroffen ändern:geändert schützen:geschützt prüfen:geprüft absagen:abgesagt bestellen:bestellt bezahlen:bezahlt verschieben:verschoben schreiben:geschrieben wählen:gewählt informieren:informiert abgeben:abgegeben melden:gemeldet verwenden:verwendet erledigen:erledigt vermeiden:vermieden verhindern:verhindert mieten:gemietet lösen:gelöst einhalten:eingehalten finden:gefunden sparen:gespart nutzen:genutzt beginnen:begonnen verpassen:verpasst gewinnen:gewonnen verdienen:verdient schaffen:geschafft"
+  "erreichen:erreicht abschließen:abgeschlossen backen:gebacken kochen:gekocht spielen:gespielt essen:gegessen nehmen:genommen besuchen:besucht abschicken:abgeschickt reservieren:reserviert ausleihen:ausgeliehen anrufen:angerufen kaufen:gekauft abholen:abgeholt beantragen:beantragt einreichen:eingereicht buchen:gebucht fragen:gefragt lesen:gelesen sehen:gesehen treffen:getroffen ändern:geändert schützen:geschützt prüfen:geprüft absagen:abgesagt bestellen:bestellt bezahlen:bezahlt verschieben:verschoben schreiben:geschrieben wählen:gewählt informieren:informiert abgeben:abgegeben melden:gemeldet verwenden:verwendet erledigen:erledigt vermeiden:vermieden verhindern:verhindert mieten:gemietet lösen:gelöst einhalten:eingehalten finden:gefunden sparen:gespart nutzen:genutzt beginnen:begonnen verpassen:verpasst gewinnen:gewonnen verdienen:verdient schaffen:geschafft"
     .split(" ")
     .map((p) => p.split(":") as [string, string]),
 );
@@ -190,8 +203,9 @@ function pastCondition(clause: string) {
 // Verify an explicit object and a single main verb. Do not treat
 // "hätte ihn kommen sehen", an existing modal, or a name as incomplete.
 function incompleteResult(text: string) {
+  // A shared activity such as zusammen backen can stand without an object. Keep the person check below.
   const m =
-    /^(?:(hätte|hättest|hätten|hättet) (ich|du|er|sie|man|wir|ihr|Sie)|([Ii]ch|[Dd]u|[Ee]r|[Ss]ie|[Mm]an|[Ww]ir|[Ii]hr) (hätte|hättest|hätten|hättet)) (?:(?:noch|damals|bestimmt|nicht|wohl|auch|gerne|nur|sofort|rechtzeitig|schon|früher|vielleicht|gestern|lieber) ){0,3}(?:ihn|sie|es|dich|mich|uns|euch|Sie|(?:den|die|das|ein|eine|einen|diesen|diese|dieses|mein|meine|meinen|seinen|seine|sein|ihre|ihren|unser|unsere|unseren|deinen|deine|dein|kein|keine|keinen) (?:[\p{Ll}-]+e[nrs]? )?\p{Lu}[\p{L}-]+) (?:(?:noch|nicht|rechtzeitig|auch|lieber|früher|gestern|sofort|vorher|selbst|gerne|pünktlich|zusammen|wieder) ){0,3}(\p{Ll}+)$/u.exec(
+    /^(?:(hätte|hättest|hätten|hättet) (ich|du|er|sie|man|wir|ihr|Sie)|([Ii]ch|[Dd]u|[Ee]r|[Ss]ie|[Mm]an|[Ww]ir|[Ii]hr) (hätte|hättest|hätten|hättet)) (?:(?:noch|damals|bestimmt|nicht|wohl|auch|gerne|nur|sofort|rechtzeitig|schon|früher|vielleicht|gestern|lieber) ){0,3}(?:(?:ihn|sie|es|dich|mich|uns|euch|Sie|(?:den|die|das|ein|eine|einen|diesen|diese|dieses|mein|meine|meinen|seinen|seine|sein|ihre|ihren|unser|unsere|unseren|deinen|deine|dein|kein|keine|keinen) (?:[\p{Ll}-]+e[nrs]? )?\p{Lu}[\p{L}-]+) (?:(?:noch|nicht|rechtzeitig|auch|lieber|früher|gestern|sofort|vorher|selbst|gerne|pünktlich|zusammen|wieder) ){0,3}|(?:zusammen|gemeinsam) (?=(?:kochen|essen|backen|spielen|lesen)$))(\p{Ll}+)$/u.exec(
       text,
     );
   if (!m) return;

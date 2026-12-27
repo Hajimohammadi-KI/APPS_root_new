@@ -2,7 +2,8 @@ import { sentencePatterns } from "./writing-patterns";
 import { tokenizeText } from "./text";
 import { ENGLISH_FINITE_TO_BASE } from "./english-lexicon";
 import { GERMAN_NOUN_CORPUS, GERMAN_NOUNS } from "./german-nouns";
-export { resolveWritingEdits } from "./writing-conflicts";
+// Import the low-level resolver directly. Tutor checks can now re-use local feedback without a module cycle.
+export { resolveWritingEdits } from "./writing-edit-groups";
 export { countPerfectUses } from "./english-lexicon";
 
 export interface WritingIssue {

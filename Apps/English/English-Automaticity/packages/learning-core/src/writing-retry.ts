@@ -247,6 +247,19 @@ const practice: Readonly<Record<string, Practice>> = {
       en: "The time expression or subordinate clause takes the first position. Put the finite verb before the subject of the main clause.",
     },
   },
+  // Distinguish the conjunction from aber in the middle of a predicate.
+  // Teach this contrast even when the learner uses English for guidance.
+  contrastComma: {
+    example: "Die Fahrt ist kurz, aber der Zug hält oft. Das ist aber schön!",
+    followup: {
+      fa: "دو برنامهٔ متفاوت برای آخر هفته بنویس و آن‌ها را با aber و یک ویرگول به هم وصل کن. سپس یک جملهٔ تعجبی با aber بساز.",
+      en: "Contrast two weekend plans with a comma and aber. Then use aber inside an exclamation.",
+      de: "Verbinde zwei gegensätzliche Wochenendpläne mit Komma und aber. Verwende aber dann in einem Ausruf.",
+    },
+    extra: {
+      en: "Add a comma before aber or sondern when it connects contrasting parts. A particle inside a clause, as in Das ist aber schön!, needs no comma.",
+    },
+  },
   clauseComma: {
     example: "Ich hoffe, dass er pünktlich kommt.",
     followup: {
@@ -320,6 +333,19 @@ const practice: Readonly<Record<string, Practice>> = {
       fa: "با schreiben در زمان پرفکت بنویس دیروز برای چه کسی پیام نوشتی.",
       en: "Use schreiben in the Perfekt to say whom you wrote to yesterday.",
       de: "Berichte mit schreiben im Perfekt, wem du gestern geschrieben hast.",
+    },
+  },
+  // A basic agreement issue can overlap the more specific perfect-tense
+  // review. Supply a translated comparison whichever observation leads.
+  EN_NOUN_AGREEMENT: {
+    example: "The visitor has a ticket. The visitors have tickets.",
+    followup: {
+      fa: "با have دو جمله دربارهٔ بلیت بنویس. یک‌بار فاعل را یک مسافر و بار دوم دو مسافر بگیر.",
+      en: "Use have to describe a ticket for one passenger, then tickets for two passengers.",
+      de: "Bilde zwei Sätze mit dem Verb have über Fahrkarten. Verwende zuerst einen Fahrgast als Subjekt, dann zwei.",
+    },
+    extra: {
+      de: "Richte die Verbform nach dem Subjekt. Bei einer Person heißt es zum Beispiel has, bei mehreren Personen have.",
     },
   },
   subjectNumber: {

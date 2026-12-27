@@ -2,6 +2,11 @@
 // suggestions for open writing. Never infer a different person, mood or
 // tense from an isolated participle or from a noun over a clause boundary.
 import type { Offer } from "./advanced-writing";
+// Share the verified governor with indirect time, degree and number questions.
+import {
+  germanQuestionOrder,
+  germanRevisions,
+} from "./advanced-german-revisions";
 
 // Handle the long and short forms of wäre. The overt person must
 // already agree with the auxiliary, even where "sie" could be plural.
@@ -11,8 +16,10 @@ const forms = [
   ["hätten", "wären", /^(?:wir|sie|Sie)$/u],
   ["hättet", "wärt", /^ihr$/u],
 ] as const;
+// A duration before earlier or later is not a direct object of losfahren.
 const changedState =
-  /^(?:(?:nicht|mehr|heute|gestern|auch|erst|so|viel|zu|etwas|nur|schon|sehr|immer|wieder|früh|spät|früher|später|eher|rechtzeitig|pünktlich|lange|länger|gleich|sofort|dort|hier|recht|allein|noch|endlich|zur Zeit|am Morgen|am Abend|zu Hause|am Bahnhof|nach Hause) ){0,6}(aufgestanden|aufgewacht|eingeschlafen|aufgebrochen|angekommen|abgereist|zurückgekehrt|eingestiegen|ausgestiegen|losgegangen|gegangen|geblieben|gekommen)$/u;
+  // A half or a quarter hour is a duration, so it leaves the intransitive use of the movement verb intact.
+  /^(?:(?:eine (?:halbe Stunde|Viertelstunde)|(?:eine|mehrere|zwei|drei|vier|fünf|sechs|zehn|zwanzig|dreißig|ein paar) (?:Minuten?|Stunden?|Tage?)|nicht|mehr|heute|gestern|auch|erst|so|viel|zu|etwas|nur|schon|sehr|immer|wieder|früh|spät|früher|später|eher|rechtzeitig|pünktlich|lange|länger|gleich|sofort|dort|hier|recht|allein|noch|endlich|zur Zeit|am Morgen|am Abend|zu Hause|am Bahnhof|nach Hause) ){0,6}(aufgestanden|aufgewacht|eingeschlafen|aufgebrochen|angekommen|abgereist|zurückgekehrt|eingestiegen|ausgestiegen|losgefahren|losgegangen|gegangen|geblieben|gekommen)$/u;
 const objectAction =
   /^(?:ihn|sie|es|dich|mich|euch|uns) (?:(?:nicht|mehr|heute|gestern|auch|erst|nur|schon|morgens|abends|wieder|früher|später|rechtzeitig|gleich|sofort|dort|hier|online|am Morgen|am Abend) ){0,4}(gekauft|bestellt|bezahlt|gesehen|gefragt|informiert|angerufen|besucht|gefunden|abgeholt|eingeladen|gebucht|gelesen|mitgenommen|eingepackt|vergessen)$/u;
 
@@ -39,8 +46,14 @@ function auxiliary(clause: string, start: number, offer: Offer) {
   const slot = final ? 3 : inverse ? 1 : 2;
   const word = m[slot]!,
     form = word.toLowerCase().replace(/^wäre(st|t)$/u, "wär$1");
+  // An explicit device plus aufgeladen points to the action of charging it. A charged battery by itself can be a state.
   const movement = changedState.exec(predicate);
-  const action = final && objectAction.exec(predicate);
+  const action =
+    final &&
+    (objectAction.exec(predicate) ??
+      /^(?:(?:den|meinen|seinen|ihren|deinen|unseren) (?:Akku|Roller|Laptop)|(?:das|mein|sein|ihr|dein|unser) (?:Rad|Fahrrad|Handy|Telefon|Auto|Tablet|E-Bike)|(?:die|meine|seine|ihre|deine|unsere) (?:Batterie|Akkus)) (?:(?:nicht|am Abend|abends|morgens|gestern|heute|vorher|rechtzeitig|schon|noch|vollständig|richtig|früher|zu Hause) ){0,4}(aufgeladen)$/u.exec(
+        predicate,
+      ));
   if (!movement && !action) return;
   const entry = forms.find(
     ([h, w, subject]) =>
@@ -70,14 +83,19 @@ function modalAndParticiple(clause: string, start: number, offer: Offer) {
     )
   )
     return;
+  // Returning or exchanging a purchase is also an infinitive governed by the modal.
   const modal =
-    /(?:^| )(?:arbeiten|lernen|warten|bleiben|kommen|gehen|laufen|fahren|fliegen|suchen|finden|sehen|erreichen|abholen|bezahlen|fragen|erklären|lesen|schreiben|anrufen|helfen|machen|aufstehen|schlafen|planen|umsteigen|öffnen|schließen|sprechen|verlassen|verschieben|teilnehmen|einkaufen|mitfahren) (gemusst|gekonnt|gedurft|gesollt)$/du.exec(
+    // A warning or message can supply the lexical infinitive governed by the modal.
+    // An apparent umlaut on the participle is also a learner form in this double infinitive.
+    /(?:^| )(?:arbeiten|lernen|warten|bleiben|kommen|gehen|laufen|fahren|fliegen|suchen|finden|sehen|erreichen|abholen|bezahlen|fragen|erklären|lesen|schreiben|anrufen|helfen|machen|aufstehen|schlafen|planen|umsteigen|öffnen|schließen|sprechen|verlassen|verschieben|teilnehmen|einkaufen|mitfahren|umtauschen|zurückgeben|abgeben|zurückbringen|mitnehmen|verkaufen|zurückschicken|informieren|warnen|benachrichtigen|melden|antworten|reagieren|vorbereiten|einladen) (gemusst|gekonnt|gekönnt|gedurft|gesollt)$/du.exec(
       clause,
     );
   if (modal) {
     const parts: Readonly<Record<string, string>> = {
       gemusst: "müssen",
+      // Both spellings return to the same modal after a lexical infinitive.
       gekonnt: "können",
+      gekönnt: "können",
       gedurft: "dürfen",
       gesollt: "sollen",
     };
@@ -90,21 +108,59 @@ function modalAndParticiple(clause: string, start: number, offer: Offer) {
       base,
     );
   }
-  // The strong participle of geben retains -en under a separable prefix.
-  // Exclude an imperative or an ordinary present without a perfect auxiliary.
-  const give =
-    /(?:^| )((?:ab|zurück|weiter|aus|an|mit|auf|ein|heraus)gegebt)$/du.exec(
+}
+
+// German participles at the end of a subordinate clause can be immediately
+// before the finite auxiliary. Keep prefix, voice, tense and person unchanged.
+// Limit an ending in -t to known strong verbs in a real perfect verb group.
+function strongParticiples(clause: string, start: number, offer: Offer) {
+  const m =
+    // Separable prefixes stay in place when geruft is repaired to gerufen.
+    /(?:^| )((?:ab|zurück|weiter|aus|an|mit|auf|ein|heraus)?gegebt|(?:ab|an|auf|ein|mit|teil|vor|wahr|weg|zurück)?genehmt|(?:ab|an|aus|ein|hin|los|mit|weg|zurück)?gefahrt|(?:an|ab|auf|zurück|aus|herbei)?geruft)(?: ((?:hätt|hatt|wär|war)(?:e|est|en|et|st|t)?|hab(?:e|en|t)|hat|hast|sei(?:en|d)?|ist|bin|bist|sind))?$/du.exec(
       clause,
     );
-  if (give) {
-    const part = give[1]!.slice(0, -1) + "en";
-    offer("deGivePart", start + give.indices![1]![0], give[1]!, part, part);
-  }
+  if (!m) return;
+  // Without any auxiliary, an isolated form may be a quoted example.
+  const before = clause.slice(0, m.indices![1]![0]);
+  if (
+    !m[2] &&
+    !/(?:^| )(?:[Hh]ätte(?:st|n|t)?|[Hh]atte(?:st|n|t)?|[Hh]abe[n]?|[Hh]ab[t]|[Hh]ast|[Hh]at|[Ww]äre[n]?|[Ww]är(?:st|t)|[Ww]ar(?:st|en|t)?|[Ss]ei(?:en|d)?|[Ii]st|[Bb]in|[Bb]ist|[Ss]ind) /u.test(
+      before,
+    )
+  )
+    return;
+  const word = m[1]!;
+  // Nehmen changes its stem. Never infer gefahren over a competing
+  // interpretation merely from an isolated noun ending in Fahrt.
+  const part = word.endsWith("genehmt")
+    ? word.replace(/genehmt$/u, "genommen")
+    : word.slice(0, -1) + "en";
+  offer(
+    word.endsWith("gegebt") && word !== "gegebt" ? "deGivePart" : "dePart",
+    start + m.indices![1]![0],
+    word,
+    part,
+    part,
+  );
 }
 
 // The explicit accusative is a participant, not a duration ("den ganzen
 // Tag"). A result state without that object can legitimately take sei.
 function reportedParts(clause: string, start: number, offer: Offer) {
+  // A complete payment object separates this verb from the attributive
+  // adjective in "eine bezahlte Rechnung". Keep habe in reported speech.
+  const payment =
+    /^(?:(?:[Ee]r|[Ss]ie|[Ii]ch|[Ww]ir|[Dd]u|[Ii]hr|[Mm]an)|(?:[Dd]er|[Dd]ie|[Mm]ein|[Mm]eine|[Uu]nser|[Uu]nsere) (?:Kunde|Kundin|Gast|Frau|Mann|Schwester|Bruder|Vater|Mutter|Freund|Freundin)) (?:habe|hast|hat|haben|habt|hatte|hatten|hätte|hätten) (?:die (?:Miete|Rechnung|Gebühr|Bestellung|Fahrt|Rate|Karte|Unterkunft|Kosten)|den (?:Beitrag|Betrag|Preis|Rest|Eintritt|Einkauf)|das (?:Geld|Essen|Ticket|Zimmer)) (?:(?:schon|bereits|noch|nicht|gestern|heute|immer|rechtzeitig|selbst|online|sofort|vollständig|bar|pünktlich) ){0,4}(bezahlte)$/du.exec(
+      clause,
+    );
+  if (payment)
+    offer(
+      "dePart",
+      start + payment.indices![1]![0],
+      "bezahlte",
+      "bezahlt",
+      "bezahlt",
+    );
   const agent =
     /^(?:[Ee]r|[Ss]ie|[Mm]an) (sei) den (?:Antrag|Plan|Vertrag|Wagen|Motor|Mechanismus|Bericht|Vorschlag|Entwurf|Auftrag|Brief|Fall|Fehler|Befund|Aufbau) (?:(?:gründlich|sorgfältig|heute|gestern|zuvor|selbst|bereits|schon|nicht|noch|einmal|erneut|persönlich) ){0,5}(geprüft|überprüft|gelesen|untersucht|kontrolliert|bearbeitet|unterzeichnet|unterschrieben|genehmigt|abgelehnt|gesehen|korrigiert|geändert)$/du.exec(
       clause,
@@ -137,10 +193,14 @@ function reportedParts(clause: string, start: number, offer: Offer) {
 // comma. Standalone questions use verb-second order and stay untouched.
 function embeddedQuestion(sentence: string, offer: Offer) {
   const matrix =
-    /(?:^| )(?:[Ww]issen|[Ww]eiß|[Ww]usste|[Pp]rüfen|[Ff]ragen|[Ff]ragte|[Ff]rage mich|[Uu]nklar|[Oo]ffen|[Ee]ntscheidend|[Uu]ngewiss|[Ee]ntscheidend ist|[Uu]nklar ist|[Ff]eststellen|[Hh]ängt davon ab|[Kk]ommt darauf an|[Uu]ntersuchen|[Bb]eurteilen|[Hh]erausfinden), wie /gu;
+    // Requests to tell, learn or explain can introduce the same indirect question after a comma.
+    // A report can introduce an embedded count even after a finite reporting verb.
+    /(?:^| )(?:[Ww]issen|[Ww]eiß|[Ww]usste|[Pp]rüfen|[Ff]ragen|[Ff]ragte|[Ff]rage mich|[Uu]nklar|[Oo]ffen|[Ee]ntscheidend|[Uu]ngewiss|[Ee]ntscheidend ist|[Uu]nklar ist|[Ff]eststellen|[Hh]ängt davon ab|[Kk]ommt darauf an|[Uu]ntersuchen|[Bb]eurteilen|[Hh]erausfinden|[Ss]agen|[Ee]rfahren|[Ee]rklären|[Zz]eigt|[Zz]eigen|[Zz]eigte|[Zz]eigten|[Bb]erichtet), wie /gu;
   for (const mark of sentence.matchAll(matrix)) {
     const begin = mark.index! + mark[0].length;
     const question = sentence.slice(begin).split(",")[0]!;
+    // Only the text before the next comma belongs to this question.
+    germanQuestionOrder(question, begin, offer);
     // The reflexive pronoun precedes this full noun phrase. Change
     // only word order, never the number of the subject or the verb.
     const reflexive =
@@ -239,6 +299,8 @@ function beneficiary(clause: string, start: number, offer: Offer) {
 
 export function germanTransferFrames(sentence: string, offer: Offer) {
   embeddedQuestion(sentence, offer);
+  // Check multi-clause word order before splitting into local predicates.
+  germanRevisions(sentence, offer);
   // Only an unbroken local predicate can license a suggestion. The
   // offset always indexes the original submitted sentence.
   for (const item of sentence.matchAll(/[^,:]+/gu)) {
@@ -246,6 +308,8 @@ export function germanTransferFrames(sentence: string, offer: Offer) {
     if (!clause) continue;
     const start = item.index! + item[0].indexOf(clause);
     auxiliary(clause, start, offer);
+    // Participles can precede a final auxiliary, unlike the modal frame above.
+    strongParticiples(clause, start, offer);
     modalAndParticiple(clause, start, offer);
     reportedParts(clause, start, offer);
     pluralForecast(clause, start, offer);

@@ -76,6 +76,83 @@ function request(overrides: Record<string, unknown> = {}) {
 }
 
 describe("AI tutor connection and five-part correction", () => {
+  // Use the real route with a stubbed provider. These non-modal clauses
+  // have no full graph, but the local tutor can already explain the error.
+  for (const [language, learnerInput, revised, fragment, replacement] of [
+    [
+      "en",
+      "She recommended to replace the paragraph.",
+      "She recommended to replace the paragraph.",
+      "",
+      "",
+    ],
+    [
+      "de",
+      "Er fragte mich, wann der Zug ist angekommen.",
+      "Er fragte mich, wann der Zug ist angekommen.",
+      "",
+      "",
+    ],
+    [
+      "en",
+      "If I had know about the strike, I would have keep the map.",
+      "If I had known about the strike, I would have keep the map.",
+      "know",
+      "known",
+    ],
+    [
+      "de",
+      "Die Gruppe sagt, der Kurs sei nicht geeignet.",
+      "Die Gruppe sagt, der Kurs sei geeignet.",
+      "nicht geeignet",
+      "geeignet",
+    ],
+    [
+      "en",
+      "The team met on Monday.",
+      "The team met on Tuesday.",
+      "Monday",
+      "Wednesday",
+    ],
+    [
+      "de",
+      "Der Anteil stieg auf 34,2 Prozent.",
+      "Der Anteil stieg auf 342 Prozent.",
+      "34,2",
+      "342",
+    ],
+  ] as const) {
+    it("blocks an unverified tutor result / " + learnerInput, async () => {
+      const fixture = {
+        ...report,
+        correctedSentence: revised,
+        correctedGerman: revised,
+        ...(fragment
+          ? {
+              errors: [
+                {
+                  ...report.errors[0],
+                  original: fragment,
+                  correction: replacement,
+                },
+              ],
+            }
+          : { verdict: "correct", errors: [], issueTypes: [] }),
+      };
+      const response = await handleTutorFeedback(
+        request({ learnerInput }),
+        options({
+          language,
+          fetcher: (async () =>
+            Response.json({ answer: JSON.stringify(fixture) })) as typeof fetch,
+        }),
+      );
+      expect(response.status).toBe(502);
+      expect(await response.json()).toMatchObject({
+        reason: "invalid_response",
+      });
+    });
+  }
   it("rejects a provider pass when the learner's own graph still conflicts", async () => {
     const learnerInput = "Can you explains the algorithm?";
     const answer = JSON.stringify({

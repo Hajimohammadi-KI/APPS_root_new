@@ -122,7 +122,8 @@ export function conditionalForms(word: string) {
 }
 
 const requests = list(
-  "send close open check wait help show give take tell drive bring share confirm call explain move repeat sign pass read keep look turn join change leave fill return pay book",
+  // In a request, watering a plant is an action just like opening a door.
+  "send close open check wait help show give take tell drive bring share confirm call explain move repeat sign pass read keep look turn join change leave fill return pay book water",
 );
 const notes = {
   // Distinguish the population noun from the statistic it qualifies.
@@ -177,9 +178,10 @@ const notes = {
     "Match the verb after there to the number of the noun that follows it.",
     "فعل بعد از there را با اسم بعد از آن از نظر مفرد و جمع هماهنگ کن.",
   ],
+  // Cover both question frames without changing how statements with a noun mind are read.
   clauseMind: [
-    "Use the -ing form after ‘would you mind’ when making a request.",
-    "در درخواست مؤدبانه پس از would you mind، فعل را با پسوند ing بیاور.",
+    "Use the -ing form after ‘would you mind’ or ‘do you mind’ when making a request.",
+    "در درخواست مؤدبانه پس از would you mind یا do you mind، فعل را با پسوند ing بیاور.",
   ],
   clausePast: [
     "Use the simple past to describe this completed event.",
@@ -726,7 +728,11 @@ export function englishClauseReview(
       original: text.slice(start, end),
       replacement: request ? next[0].replace(/e$/u, "") + "ing" : next[0],
       ruleId,
-      message: notes[ruleId][support === "fa" ? 1 : 0],
+      // Keep the request explanation in the selected support language, including German.
+      message:
+        request && support === "de"
+          ? "Verwende nach „would you mind“ oder „do you mind“ für die erbetene Handlung die Form auf -ing."
+          : notes[ruleId][support === "fa" ? 1 : 0],
     });
   }
   // Keep the original offsets when an unnecessary auxiliary or

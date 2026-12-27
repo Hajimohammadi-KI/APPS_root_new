@@ -73,20 +73,27 @@ it("English grammar evaluation requests five-part English correction and a Persi
       ],
     });
   }) as unknown as typeof fetch;
-  const result = await POST(
-    new Request("http://localhost/api/ai", {
-      method: "POST",
-      headers: await personalHeaders(),
-      body: JSON.stringify({
-        content: "Target: past simple",
-        learnerIntentFa: "من در یک دوره شرکت کردم.",
-        learnerInput: "I am attended a course.",
-        language: "فارسی",
-        purpose: "grammar-evaluation",
-        personalRequest: true,
-        consent: true,
+  // Use one provider response for two submissions. B2 and the language
+  // of the course must come from the learner, never from a verb repair.
+  const evaluate = async (learnerInput: string, learnerIntentFa: string) =>
+    POST(
+      new Request("http://localhost/api/ai", {
+        method: "POST",
+        headers: await personalHeaders(),
+        body: JSON.stringify({
+          content: "Target: past simple",
+          learnerIntentFa,
+          learnerInput,
+          language: "فارسی",
+          purpose: "grammar-evaluation",
+          personalRequest: true,
+          consent: true,
+        }),
       }),
-    }),
+    );
+  const result = await evaluate(
+    "I am attended an English course up to B2 level.",
+    "من تا سطح ب۲ در دورهٔ انگلیسی شرکت کردم.",
   );
   expect(result.status).toBe(200);
   const question = JSON.parse(forwarded).messages[0].content as string;
@@ -100,6 +107,14 @@ it("English grammar evaluation requests five-part English correction and a Persi
   expect(JSON.parse(body.text).correctedSentence).toBe(
     "I attended an English course up to B2 level.",
   );
+
+  // Adding a language or level to the short original invents a claim.
+  const expanded = await evaluate(
+    "I am attended a course.",
+    "من در یک دوره شرکت کردم.",
+  );
+  expect(expanded.status).toBe(502);
+  expect(await expanded.json()).toMatchObject({ reason: "invalid_response" });
 });
 
 it("does not contact AI for grammar feedback without permission", async () => {

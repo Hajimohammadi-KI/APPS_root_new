@@ -41,7 +41,8 @@ function englishComplements(text: string, offer: Offer) {
   // Deny can also take a noun or a that-clause. Only the perfect
   // infinitive here clearly expresses an action prior to the denial.
   const denial =
-    /\b(?:deny|denied|denies) (to have) (?:ever |already |previously |personally |deliberately )?(?:seen|met|written|read|signed|sent|taken|known|agreed|received|made|visited|heard|told|spoken|provided|used|broken|done|altered|falsified|accepted|asked|approved|been|leaked|shared|worked|had|offered|said|tried|changed|bought|sold|stolen|copied|discussed|paid|chosen|given)\b/du.exec(
+    // Denying a completed disclosure takes the same perfect gerund as denying a leak.
+    /\b(?:deny|denied|denies) (to have) (?:ever |already |previously |personally |deliberately )?(?:seen|met|written|read|signed|sent|taken|known|agreed|received|made|visited|heard|told|spoken|provided|used|broken|done|altered|falsified|accepted|asked|approved|been|leaked|disclosed|revealed|published|released|withheld|shared|worked|had|offered|said|tried|changed|bought|sold|stolen|copied|discussed|paid|chosen|given)\b/du.exec(
       text,
     );
   if (denial)
@@ -174,8 +175,9 @@ export function englishFrames(text: string, offer: Offer) {
 // Lehrerin, mit dem ...". Accept one initial noun group or one after a
 // short presentation frame. Do not select the nearest noun in a chain.
 function simpleAntecedent(prefix: string) {
+  // A short discourse marker after Es gibt does not insert a new antecedent.
   const phrase = prefix.replace(
-    /^(?:(?:Das|Es|Dies) (?:ist|sind|war|waren)|Es (?:gibt|gab)|Hier (?:ist|sind)|(?:Ich|Wir|Er|Sie) (?:kenne|kennen|kennt|sehe|sehen|sieht|sah|sahen|trafen|traf)) /u,
+    /^(?:(?:Das|Es|Dies) (?:ist|sind|war|waren)|Es (?:gibt|gab)(?: jedoch| auch| noch| aber| allerdings)?|Hier (?:ist|sind)|(?:Ich|Wir|Er|Sie) (?:kenne|kennen|kennt|sehe|sehen|sieht|sah|sahen|trafen|traf)) /u,
     "",
   );
   return /^(?:(?:[Dd]er|[Dd]en|[Dd]em|[Dd]as|[Dd]ie|[Ee]in(?:e|en|em|er)?|[Dd]ies(?:e|er|es)|[Mm]ein(?:e|en)?|[Uu]nser(?:e)?|[Ss]ein(?:e)?|[Ii]hr(?:e)?|[Aa]lle|[Bb]eide|[Vv]iele|[Mm]ehrere|[Ww]enige|[Ee]inige) )?(?:[a-zäöüß-]+e[nrs]? )?$/u.test(
@@ -212,8 +214,11 @@ function relativeObjects(text: string, offer: Offer) {
         m[2],
       );
   }
+  // A completed purpose or judgement also closes a relative introduced by aus.
   const many =
-    /\b(Gründe|Faktoren|Personen|Gäste|Leute|Annahmen|Schulen|Regeln|Informationen|Entscheidungen|Ergebnisse|Freunde|Beispiele|Fälle|Bedingungen|Voraussetzungen|Argumente|Häuser|Dokumente|Schritte|Kollegen|Themen|Arbeiten), (aus|mit|von|bei|zu) (dem|der|den) (?:ich|wir|er|sie|du|ihr|Sie|der|die|das|eine|ein|unsere|unser|diese|diese[rsm]|ihre|mein|meine) (?:[\p{L}-]+ ){0,8}(?:ist|sind|wäre|wären|war|waren|wird|hat|habe|haben|kann|können|muss|müssen|sollte|sollten|würden|abhängt|abhängen|abhängig ist|berichten|gehört|gehören|besteht|bestehen|geht|spreche|sprechen|sprachen|arbeiten|arbeitet)(?=,|$)/du.exec(
+    // Es can be the subject of gefällt inside the relative clause.
+    // A struggle with several difficulties has a plural antecedent. Retain the simple-head check for a competing genitive.
+    /\b(Gründe|Faktoren|Personen|Gäste|Leute|Annahmen|Schulen|Regeln|Informationen|Entscheidungen|Ergebnisse|Freunde|Beispiele|Fälle|Bedingungen|Voraussetzungen|Argumente|Häuser|Dokumente|Schritte|Kollegen|Themen|Arbeiten|Probleme|Schwierigkeiten|Aufgaben|Herausforderungen|Hindernisse), (aus|mit|von|bei|zu) (dem|der|den) (?:ich|wir|er|sie|es|du|ihr|Sie|der|die|das|eine|ein|unsere|unser|diese|diese[rsm]|ihre|mein|meine) (?:[\p{L}-]+ ){0,8}(?:ist|sind|wäre|wären|war|waren|wird|hat|habe|haben|hatte|hatten|kann|können|muss|müssen|sollte|sollten|würden|abhängt|abhängen|abhängig ist|berichten|gehört|gehören|besteht|bestehen|geht|spreche|sprechen|sprachen|arbeiten|arbeitet|halten|halte|hält|möchte|möchten|gefällt|gefallen|bleibe|bleiben|brauchen|brauche)(?=,|$)/du.exec(
       text,
     );
   // Plural nouns can be genitive modifiers too. Only use an unambiguous
@@ -222,8 +227,10 @@ function relativeObjects(text: string, offer: Offer) {
     offer("deRelativeWith", many.indices![3]![0], many[3]!, "denen", many[2]);
   // For das/dass require a transitive participle with its object missing.
   // An existing object or a content noun like Gerücht blocks this reading.
+  // A birthday or holiday describes when the gift was given, not its object.
   const relative =
-    /\b(?:das|Das|dieses|Dieses|ein|Ein|mein|Mein|unser|Unser|ihr|Ihr) (?:[a-zäöüß-]+e[s]? )?(Fahrrad|Auto|Buch|Bild|Lied|Foto|Gebäude|Hemd|Haus|Heft|Geschenk|Gemälde|Zimmer|Handy|Paket|Kleid|Video|Formular|Gerät|Werkzeug|Ticket|Spiel|Spielzeug|Möbelstück|Wörterbuch|Motorrad|Fenster|Radio|Dokument|Schloss|Tablet|Plakat|Blatt|Gedicht|Brot|Boot|Papier|Museum|Büro|Hotel), (dass) (?:ich|er|sie|wir|du|ihr|Sie|(?:meine?|seine?|ihr|ihre|unser|unsere|deine?|der|die) (?:Vater|Mutter|Eltern|Bruder|Schwester|Stadt|Gemeinde|Lehrer|Lehrerin|Nachbar|Freundin|Freund|Firma|Verlag)) (?:(?:mir|dir|ihm|ihr|uns|euch|ihnen|heute|gestern|damals|selbst|letzte Woche|neulich|kürzlich|schon|eben|im Sommer|im Winter|letztes Jahr|vor kurzem|gerade|zusammen|oft|auch|neu) ){0,4}(?:repariert|gemacht|gelesen|gehört|gesehen|gekauft|verkauft|vermietet|ausgesucht|bestellt|gezeichnet|geöffnet|besichtigt|besucht|gebaut|gemietet|geschenkt|gezeigt|geklaut|genommen|geschrieben|gemalt|erhalten|gefunden|empfohlen|verloren|gesucht|vergessen|mitgebracht|ausgeliehen|geliehen|fotografiert|benutzt|abgeholt|ausgefüllt|unterschrieben|gesungen|gespielt|geschickt|gebucht|veröffentlicht) (?:habe|haben|hast|habt|hat|hatten|hatte)(?=,|$)/du.exec(
+    // A named dative recipient leaves the gift or book as the missing object. A second accusative is deliberately excluded.
+    /\b(?:das|Das|dieses|Dieses|ein|Ein|mein|Mein|unser|Unser|ihr|Ihr) (?:[a-zäöüß-]+e[s]? )?(Fahrrad|Auto|Buch|Bild|Lied|Foto|Gebäude|Hemd|Haus|Heft|Geschenk|Gemälde|Zimmer|Handy|Paket|Kleid|Video|Formular|Gerät|Werkzeug|Ticket|Spiel|Spielzeug|Möbelstück|Wörterbuch|Motorrad|Fenster|Radio|Dokument|Schloss|Tablet|Plakat|Blatt|Gedicht|Brot|Boot|Papier|Museum|Büro|Hotel), (dass) (?:ich|er|sie|wir|du|ihr|Sie|(?:meine?|seine?|ihr|ihre|unser|unsere|deine?|der|die) (?:Vater|Mutter|Eltern|Bruder|Schwester|Stadt|Gemeinde|Lehrer|Lehrerin|Nachbar|Freundin|Freund|Firma|Verlag)) (?:(?:mir|dir|ihm|ihr|uns|euch|ihnen|(?:meinem|deinem|seinem|ihrem|unserem|eurem|dem) (?:Bruder|Vater|Freund|Sohn|Enkel|Mann|Kind|Kollegen)|(?:meiner|deiner|seiner|ihrer|unserer|eurer|der) (?:Tochter|Freundin|Mutter|Schwester|Kollegin|Frau|Enkelin)|(?:meinen|deinen|seinen|ihren|unseren|euren|den) (?:Freunden|Kindern|Eltern|Großeltern|Gästen|Schülern|Kollegen)|heute|gestern|damals|selbst|letzte Woche|neulich|kürzlich|schon|eben|zum Geburtstag|zu Weihnachten|zur Hochzeit|im Sommer|im Winter|letztes Jahr|vor kurzem|gerade|zusammen|oft|auch|neu) ){0,4}(?:repariert|gemacht|gelesen|gehört|gesehen|gekauft|verkauft|vermietet|ausgesucht|bestellt|gezeichnet|geöffnet|besichtigt|besucht|gebaut|gemietet|geschenkt|vorgelesen|gezeigt|geklaut|genommen|geschrieben|gemalt|erhalten|gefunden|empfohlen|verloren|gesucht|vergessen|mitgebracht|ausgeliehen|geliehen|fotografiert|benutzt|abgeholt|ausgefüllt|unterschrieben|gesungen|gespielt|geschickt|gebucht|veröffentlicht) (?:habe|haben|hast|habt|hat|hatten|hatte)(?=,|$)/du.exec(
       text,
     );
   if (relative)

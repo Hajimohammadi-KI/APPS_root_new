@@ -20,7 +20,9 @@ const separable: Readonly<Record<string, string>> = {
   ausfüllen: "auszufüllen",
   aufgeben: "aufzugeben",
   einholen: "einzuholen",
+  // The prefix vor is separable in the request to present a document.
   einreichen: "einzureichen",
+  vorzeigen: "vorzuzeigen",
   einhalten: "einzuhalten",
   einladen: "einzuladen",
   eintragen: "einzutragen",
@@ -34,10 +36,13 @@ const separable: Readonly<Record<string, string>> = {
   vorstellen: "vorzustellen",
   zurückgeben: "zurückzugeben",
   zurückziehen: "zurückzuziehen",
+  // A meeting may be written with the full separable verb. Never split an existing wiederzusehen.
   weitergeben: "weiterzugeben",
+  wiedersehen: "wiederzusehen",
 };
+// An explicit etwas can be the object of essen, lesen or trinken in a purpose clause.
 const direct = new Set(
-  "verpassen erreichen holen informieren warnen benachrichtigen prüfen überarbeiten überprüfen verschieben bestätigen sparen besprechen klären verbessern erhalten besuchen bezahlen lösen verstehen beantworten lesen kaufen beenden fördern verhindern schützen reduzieren senken übernehmen beantragen ändern erneuern verlängern veröffentlichen erläutern ergänzen vereinbaren vergleichen erklären nutzen sehen verstärken bringen unterschreiben unterzeichnen bearbeiten besichtigen erledigen reservieren".split(
+  "verpassen erreichen holen informieren warnen benachrichtigen prüfen überarbeiten überprüfen verschieben bestätigen sparen besprechen klären verbessern erhalten besuchen bezahlen lösen verstehen beantworten lesen essen trinken kochen kaufen beenden fördern verhindern schützen reduzieren senken übernehmen beantragen ändern erneuern verlängern veröffentlichen erläutern ergänzen vereinbaren vergleichen erklären nutzen sehen verstärken bringen unterschreiben unterzeichnen bearbeiten besichtigen erledigen reservieren".split(
     " ",
   ),
 );
@@ -47,8 +52,26 @@ const direct = new Set(
 // introduce the same non-finite group. The object of the request must
 // not be followed by a modal or a second infinitive.
 function infinitiveGroup(sentence: string, offer: Offer) {
+  // A continuation can stand without an object after um. The verb
+  // must close the group. In “weiterfahren zu lassen” it must stay bare.
+  const resume =
+    /, um (?:(?:erst|noch|sofort|bald|später|morgen|früher|danach|wieder|gemeinsam|heute|am Morgen|am Abend|am Nachmittag|am Vormittag|am nächsten Tag|in Ruhe|nach der Pause|anschließend|dann|pünktlich) ){0,4}(weiterfahren|weiterarbeiten|weitergehen|weiterreisen|weitermachen|weiterlernen|weiterlesen|weiterlaufen|weiterüben)(?=$|,)/du.exec(
+      sentence,
+    );
+  if (resume)
+    offer(
+      "deSplitTo",
+      resume.indices![1]![0],
+      resume[1]!,
+      resume[1]!.replace(/^weiter/u, "weiterzu"),
+      "um",
+    );
+  // Allow a short location or manner phrase only inside the bounded purpose construction.
   const m =
-    /(?:, (um) | (beschlossen|beabsichtigt|(?:bat|baten|bittet|bitten) (?:mich|dich|ihn|sie|uns|euch|Sie)|(?:mich|dich|ihn|sie|uns|euch|Sie) gebeten|erinner(?:t|te|ten|n) (?:mich|dich|ihn|sie|uns|euch|Sie) daran|versäumt|versäumte es|versäumten es|beschloss|beschlossen wir|versucht|geplant|vorgehabt), )(?:(?:morgens|abends|mittags|nachts|am Morgen|am Abend|am Nachmittag|am Vormittag|rechtzeitig|früher|später|morgen|vorher|erneut|heute|noch|nicht|endlich|pünktlich|die ganze Zeit|selbst|persönlich|auch|besser|gründlich|vollständig|genau|sofort|schnell|gemeinsam|zunächst|ausführlich) ){0,3}(?:(?:den|die|das|eine|einen|ihre|unseren|meinen|seine|seinen|unsere|meine|diesen|diese|alle|keine|keinen) (?:[\p{Ll}-]+e[nrs]? ){0,2}(?:\p{Lu}[\p{L}-]+|anderen)|Zeit|Geld|Kosten|Energie|mich|dich|mich selbst|uns|euch|ihn|sie|es)(?: (?:nicht|zu spät|doch|noch|einmal|erneut|gründlicher|schneller|selbst|persönlich|pünktlich|rechtzeitig|früher|besser|sofort|vollständig|genau|vorher|sorgfältig|heute|morgen|gemeinsam|ausführlich|im (?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Frühjahr|Frühling|Sommer|Herbst|Winter|kommenden Jahr|nächsten Jahr)|am (?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Wochenende)|unbedingt|bald|frühzeitig|vorab|spätestens|diesmal|so bald wie möglich)){0,3} (\p{Ll}+)(?=$|,)/du.exec(
+    // A reflexive freuen ... darauf licenses the infinitive with a direct object. Retain the learner’s spacing of wieder sehen.
+    // Schon heute can follow an object in a planned activity.
+    // A passive request can license the same infinitive, retaining the object and manner.
+    /(?:, (um) | (beschlossen|beabsichtigt|(?:bat|baten|bittet|bitten) (?:mich|dich|ihn|sie|uns|euch|Sie)|(?:mich|dich|ihn|sie|uns|euch|Sie) gebeten|(?:wurde|wurden|wird|werden) gebeten|erinner(?:t|te|ten|n) (?:mich|dich|ihn|sie|uns|euch|Sie) daran|(?:freue mich|freust dich|freut sich|freuen uns|freut euch|freuen sich) (?:schon |sehr |besonders |wirklich )?darauf|versäumt|versäumte es|versäumten es|beschloss|beschlossen wir|versucht|geplant|vorgehabt), )(?:(?:am Bahnhof|am Flughafen|in Ruhe|im Zug|zu Hause|morgens|abends|mittags|nachts|am Morgen|am Abend|am Nachmittag|am Vormittag|rechtzeitig|früher|später|morgen|vorher|erneut|heute|noch|nicht|endlich|pünktlich|die ganze Zeit|selbst|persönlich|auch|besser|gründlich|vollständig|genau|sofort|schnell|gemeinsam|zunächst|ausführlich) ){0,3}(?:(?:den|die|das|eine|einen|ihre|unseren|meinen|deinen|deine|eure|euren|seine|seinen|unsere|meine|diesen|diese|alle|keine|keinen) (?:[\p{Ll}-]+e[nrs]? ){0,2}(?:\p{Lu}[\p{L}-]+|anderen)|etwas|nichts|Zeit|Geld|Kosten|Energie|mich|dich|mich selbst|uns|euch|ihn|sie|es)(?: (?:nicht|zu spät|doch|noch|schon|bereits|einmal|erneut|gründlicher|schneller|selbst|persönlich|pünktlich|rechtzeitig|elektronisch|schriftlich|am Eingang|online|digital|persönlich|früher|besser|sofort|vollständig|genau|vorher|sorgfältig|heute|morgen|gemeinsam|ausführlich|im (?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Frühjahr|Frühling|Sommer|Herbst|Winter|kommenden Jahr|nächsten Jahr)|am (?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Wochenende)|unbedingt|bald|endlich|wieder|frühzeitig|vorab|spätestens|diesmal|so bald wie möglich)){0,3} (\p{Ll}+)(?=$|,)/du.exec(
       sentence,
     );
   if (!m || m.index === 0) return;
@@ -117,12 +140,17 @@ function governedGroups(sentence: string, offer: Offer) {
     );
   // End the prepositional phrase at a finite verb. This prevents a noun
   // inside an extended participial modifier from looking like its head.
+  // Mängel is also plural after trotz der.
   const adj =
-    /^((?:Wegen|Aufgrund|Angesichts|Trotz|Ungeachtet|Infolge) (?:der|dieser|jener|solcher)) (?:(?:stark|stetig|ständig|weiter|rasch|nach wie vor|immer noch|teilweise|äußerst|besonders) ){0,2}((?:steigend|sinkend|wachsend|fehlend|anhaltend|bestehend|zunehmend|erheblich|deutlich|widersprüchlich|unterschiedlich|zahlreich|schwerwiegend|gewichtig|erwartet|neu|ungeklärt|geändert|offen|zusätzlich|finanziell|politisch|wirtschaftlich|hoh|gering|schwierig|groß|wiederholt)e) (?:Kosten|Preise|Einnahmen|Ausgaben|Zahlen|Anforderungen|Probleme|Schwierigkeiten|Unterschiede|Fragen|Rückfragen|Nachfragen|Einwände|Bedenken|Beschwerden|Verzögerungen|Spannungen|Änderungen|Angaben|Aussagen|Belege|Hinweise|Ergebnisse|Daten|Risiken|Vorschläge|Maßnahmen|Umstände|Folgen|Einschränkungen|Möglichkeiten) (?=(?:ist|sind|war|waren|bleibt|bleiben|blieb|blieben|wird|werden|wurde|wurden|musste|mussten|muss|müssen|konnte|konnten|hat|haben|hatte|hatten|sollte|sollten|kann|können|hielt|hielten|forderte|forderten|beschloss|beschlossen|entschied|entschieden|verzichtete|verzichteten|lehnte|lehnten|kam|kamen) )/du.exec(
+    // Read the missing ending only before the actual plural noun. A following participle can make an apparent stem an adverb.
+    /^((?:Wegen|Aufgrund|Angesichts|Trotz|Ungeachtet|Infolge) (?:der|dieser|jener|solcher)) (?:(?:stark|stetig|ständig|weiter|rasch|nach wie vor|immer noch|teilweise|äußerst|besonders) ){0,2}((?:steigend|sinkend|wachsend|fehlend|anhaltend|bestehend|zunehmend|erheblich|deutlich|widersprüchlich|unterschiedlich|zahlreich|schwerwiegend|gewichtig|erwartet|neu|ungeklärt|geändert|offen|zusätzlich|finanziell|politisch|wirtschaftlich|hoh|gering|schwierig|groß|wiederholt)e?|hoch) (?:Kosten|Mängel|Preise|Einnahmen|Ausgaben|Zahlen|Anforderungen|Probleme|Schwierigkeiten|Unterschiede|Fragen|Rückfragen|Nachfragen|Einwände|Bedenken|Beschwerden|Verzögerungen|Spannungen|Änderungen|Angaben|Aussagen|Belege|Hinweise|Ergebnisse|Daten|Risiken|Vorschläge|Maßnahmen|Umstände|Folgen|Einschränkungen|Möglichkeiten) (?=(?:ist|sind|war|waren|bleibt|bleiben|blieb|blieben|wird|werden|wurde|wurden|musste|mussten|muss|müssen|konnte|konnten|hat|haben|hatte|hatten|sollte|sollten|kann|können|hielt|hielten|forderte|forderten|beschloss|beschlossen|entschied|entschieden|verzichtete|verzichteten|lehnte|lehnten|kam|kamen) )/du.exec(
       sentence,
     );
-  if (adj)
-    offer("deAdjEn", adj.indices![2]![0], adj[2]!, adj[2]! + "n", adj[1]);
+  // Hoch loses its c before an inflectional ending, whereas an existing e supplies the first part of -en.
+  if (adj) {
+    const stem = adj[2]!.replace(/e$/u, "").replace(/^hoch$/u, "hoh");
+    offer("deAdjEn", adj.indices![2]![0], adj[2]!, stem + "en", adj[1]);
+  }
   // Den is dative plural in Rechnung tragen. Only listed plural
   // surfaces lack the final -n here. Preserve Regeln, Interessen and PCs.
   // Compare whole function words. The adverb kaum ends in um but does
@@ -175,7 +203,8 @@ function familySubjects(sentence: string, offer: Offer) {
     );
   }
   const head =
-    /^Die (Bedeutung|Tragweite|Auswirkung|Entwicklung|Zahl|Anzahl|Summe|Bewertung|Reichweite) der (?:(?:damals|früher|hier|zuvor|erst|später|noch|bereits|unter Vorbehalt|kürzlich|erstmals|gemeinsam|einstimmig|damaligen|verfügbaren|gemeldeten|veröffentlichten|neuen|geänderten|vorgeschlagenen|betroffenen|beiden|jüngsten|angeführten|beschlossenen|getroffenen|genannten|erhobenen|befragten|vorliegenden|vorläufigen|ermittelten) ){0,6}(?:Zahlen|Daten|Ergebnisse|Fälle|Anträge|Ereignisse|Verträge|Zusagen|Beschlüsse|Veränderungen|Entscheidungen|Maßnahmen|Beobachtungen|Vorschläge|Einwände|Folgen|Angaben) (wurden|werden|waren|sind) (?:(?:gestern|mehrfach|im Parlament|in der Sitzung|in der Debatte|in den Medien|in der Presse|erst|bisher|oft|häufig|schon|Monate|Jahre|später|danach|noch|heute|damals|nie|nicht|wirklich|vollständig|deutlich|allmählich|lange|kaum|zunächst|schließlich|immer|wieder) ){0,5}(?:bekannt|erkennbar|klar|deutlich|sichtbar|offensichtlich|unterschätzt|überschätzt|erkannt|bestätigt|erfasst|erläutert|untersucht|veröffentlicht|hervorgehoben|diskutiert)(?=$|,)/du.exec(
+    // An amount remains singular across a genitive group of fees or costs even with a date of publication.
+    /^Die (Bedeutung|Tragweite|Auswirkung|Entwicklung|Zahl|Anzahl|Summe|Bewertung|Reichweite|Höhe) der (?:(?:damals|früher|hier|zuvor|erst|später|noch|bereits|unter Vorbehalt|kürzlich|erstmals|gemeinsam|einstimmig|damaligen|verfügbaren|gemeldeten|veröffentlichten|neuen|geänderten|vorgeschlagenen|betroffenen|beiden|jüngsten|angeführten|beschlossenen|getroffenen|genannten|erhobenen|befragten|vorliegenden|vorläufigen|ermittelten|zusätzlichen|tatsächlichen|jährlichen|anfallenden|erwarteten) ){0,6}(?:Zahlen|Daten|Ergebnisse|Fälle|Anträge|Ereignisse|Verträge|Zusagen|Beschlüsse|Veränderungen|Entscheidungen|Maßnahmen|Beobachtungen|Vorschläge|Einwände|Folgen|Angaben|Kosten|Gebühren|Ausgaben|Preise|Beiträge|Einnahmen) (wurden|werden|waren|sind) (?:(?:gestern|mehrfach|im Parlament|in der Sitzung|in der Debatte|in den Medien|in der Presse|erst|bisher|oft|häufig|schon|Monate|Jahre|später|nach der Anmeldung|nach der Buchung|nach dem Kauf|nach dem Abschluss|danach|noch|heute|damals|nie|nicht|wirklich|vollständig|deutlich|allmählich|lange|kaum|zunächst|schließlich|immer|wieder) ){0,5}(?:bekannt gegeben|bekanntgegeben|bekannt|erkennbar|klar|deutlich|sichtbar|offensichtlich|unterschätzt|überschätzt|erkannt|bestätigt|erfasst|erläutert|untersucht|veröffentlicht|hervorgehoben|diskutiert)(?=$|,)/du.exec(
       sentence,
     );
   if (head) {
@@ -238,8 +267,9 @@ function relativeObjects(sentence: string, offer: Offer) {
   // governors. Basieren, beruhen and physical locations are different.
   // A feminine abstract source is different from the physical place
   // where someone is supporting themselves. Keep local dative readings.
+  // Hypothese is a feminine head, subject to the same verb and case constraints.
   const source =
-    /^(?:Die|Diese|Eine|Jene) (?:[a-zäöüß-]+e )?(?:Prämisse|Erkenntnis|Prüfung|Grundannahme|Beobachtung|Messung|Darstellung|Einschätzung|Annahme|Studie|Quelle|Aussage|These|Vorschrift|Regel|Entscheidung|Vereinbarung|Theorie|Untersuchung|Analyse|Statistik|Bestimmung|Grundlage|Behauptung|Auffassung|Erhebung|Prognose|Empfehlung|Methode), auf (der) sich (?:der|die|das|ihre|seine|unsere|meine|unser|mein|ihr|sein) (?:[a-zäöüß-]+e )?(?:Einwand|Vorschlag|Bewertung|Behauptung|These|Argument|Einschätzung|Antrag|Plan|Forderung|Erklärung|Argumentation|Analyse|Untersuchung|Autorin|Autor|Forscher|Forscherin|Bericht|Artikel|Gutachten|Modell|Kritik|Entscheidung|Ansicht|Text|Begründung|Schlussfolgerung|Experte|Expertin|Gericht|Urteil|Studie|Prognose|Aussage|Theorie) (?:hier |dabei |wiederholt |vor allem |ausdrücklich )?(beruft|stützt|bezieht), /du.exec(
+    /^(?:Die|Diese|Eine|Jene) (?:[a-zäöüß-]+e )?(?:Hypothese|Prämisse|Erkenntnis|Prüfung|Grundannahme|Beobachtung|Messung|Darstellung|Einschätzung|Annahme|Studie|Quelle|Aussage|These|Vorschrift|Regel|Entscheidung|Vereinbarung|Theorie|Untersuchung|Analyse|Statistik|Bestimmung|Grundlage|Behauptung|Auffassung|Erhebung|Prognose|Empfehlung|Methode), auf (der) sich (?:der|die|das|ihre|seine|unsere|meine|unser|mein|ihr|sein) (?:[a-zäöüß-]+e )?(?:Einwand|Vorschlag|Bewertung|Behauptung|These|Argument|Einschätzung|Antrag|Plan|Forderung|Erklärung|Argumentation|Analyse|Untersuchung|Autorin|Autor|Forscher|Forscherin|Bericht|Artikel|Gutachten|Modell|Kritik|Entscheidung|Ansicht|Text|Begründung|Schlussfolgerung|Experte|Expertin|Gericht|Urteil|Studie|Prognose|Aussage|Theorie) (?:hier |dabei |wiederholt |vor allem |ausdrücklich )?(beruft|stützt|bezieht), /du.exec(
       sentence,
     );
   if (source)
@@ -360,8 +390,9 @@ function fullCaseFrames(sentence: string, offer: Offer) {
   // In bedürfen, the same visible noun can be either an argument or
   // the subject. Require a separate overt subject and a confirmed gender.
   // A plural subject also licenses a singular genitive object after bedürfen.
+  // A quantified plural like manche Details also governs bedürfen. Keep the finite verb and the genitive together.
   const need =
-    /^(?:(?:Die|Diese|Beide|Alle|Unsere) (?:[a-zäöüß-]+en )?(?:Daten|Regeln|Argumente|Entscheidungen|Verfahren|Pläne|Konzepte|Projekte|Entwürfe|Begriffe|Einwände|Fragen|Angaben|Bedingungen|Anträge|Vorschläge|Ergebnisse|Maßnahmen|Aussagen|Modelle|Abweichungen|Vorgänge|Fälle|Beobachtungen|Änderungen|Richtlinien|Formulierungen) (?:bedürfen|bedurften)|(?:Es|Dies|Das|Sie|Er|Diese (?:Regelung|Frage|Entscheidung|Maßnahme|Änderung|Angelegenheit)|Die (?:Frage|Entscheidung|Umsetzung|Angelegenheit|Änderung|Maßnahme|Regelung|Prüfung)|Der (?:Entwurf|Vorschlag|Antrag|Plan|Fall)|Das (?:Vorhaben|Gesetz|Projekt|Verfahren)) (?:bedarf|bedurfte)) (?:noch |auch |hier |daher |allerdings )?((einen|eine) ((?:[\p{Ll}-]+e[n]? )?)(?:(Vergleich|Plan|Hinweis|Überblick|Beschluss|Schritt|Vorschlag|Antrag|Nachweis|Vertrag|Bericht|Grund)|(Prüfung|Klärung|Erklärung|Genehmigung|Zustimmung|Begründung|Bestätigung|Untersuchung|Analyse|Änderung|Lösung|Vereinbarung|Überarbeitung|Entscheidung|Erlaubnis|Absprache|Erläuterung)))(?=$|,| (?:der|des|durch|von|für|über|mit|zu|zwischen|damit) )/du.exec(
+    /^(?:(?:Die|Diese|Beide|Alle|Manche|Mehrere|Einige|Unsere) (?:[a-zäöüß-]+en )?(?:Daten|Details|Regeln|Argumente|Entscheidungen|Verfahren|Pläne|Konzepte|Projekte|Entwürfe|Begriffe|Einwände|Fragen|Angaben|Bedingungen|Anträge|Vorschläge|Ergebnisse|Maßnahmen|Aussagen|Modelle|Abweichungen|Vorgänge|Fälle|Beobachtungen|Änderungen|Richtlinien|Formulierungen) (?:bedürfen|bedurften)|(?:Es|Dies|Das|Sie|Er|Diese (?:Regelung|Frage|Entscheidung|Maßnahme|Änderung|Angelegenheit)|Die (?:Frage|Entscheidung|Umsetzung|Angelegenheit|Änderung|Maßnahme|Regelung|Prüfung)|Der (?:Entwurf|Vorschlag|Antrag|Plan|Fall)|Das (?:Vorhaben|Gesetz|Projekt|Verfahren)) (?:bedarf|bedurfte)) (?:noch |auch |hier |daher |allerdings )?((einen|eine) ((?:[\p{Ll}-]+e[n]? )?)(?:(Vergleich|Plan|Hinweis|Überblick|Beschluss|Schritt|Vorschlag|Antrag|Nachweis|Vertrag|Bericht|Grund)|(Prüfung|Klärung|Erklärung|Genehmigung|Zustimmung|Begründung|Bestätigung|Untersuchung|Analyse|Änderung|Lösung|Vereinbarung|Überarbeitung|Entscheidung|Erlaubnis|Absprache|Erläuterung)))(?=$|,| (?:der|des|durch|von|für|über|mit|zu|zwischen|damit) )/du.exec(
       sentence,
     );
   if (need) {
@@ -405,8 +436,9 @@ function longerSubjects(sentence: string, offer: Offer) {
     );
   // The second comma closes an embedded question. Never apply the
   // singular head inside the question or across a coordinated subject.
+  // The main-clause adverb dennoch does not change the subject Frage.
   const topic =
-    /^Die (Frage|Entscheidung|Überlegung|Ungewissheit|Sorge|Vermutung|Annahme), (?:ob|wie|warum|wann|weshalb|inwieweit|inwiefern|unter welchen Bedingungen|dass) (?:[\p{L}-]+ ){1,15}(?:[a-zäöüß-]{3,}(?:t|en)|war|ist|sind|kann|soll|muss|wird|darf|hat|sei), (bleiben|sind|waren|werden|wurden) (?:(?:zunächst|noch|weiterhin|bislang|bisher|nicht|bis heute|immer|lange) ){0,3}(?:offen|ungeklärt|umstritten|unbeantwortet|unbegründet|unklar|unentschieden|unbewiesen|berechtigt|entscheidend|zentral|wichtig|aktuell|unverändert|unbehandelt|problematisch|relevant|unbeachtet|unwidersprochen|beantwortet|geklärt|diskutiert|bestätigt|widerlegt)(?=$|,)/du.exec(
+    /^Die (Frage|Entscheidung|Überlegung|Ungewissheit|Sorge|Vermutung|Annahme), (?:ob|wie|warum|wann|weshalb|inwieweit|inwiefern|unter welchen Bedingungen|dass) (?:[\p{L}-]+ ){1,15}(?:[a-zäöüß-]{3,}(?:t|en)|war|ist|sind|kann|soll|muss|wird|darf|hat|sei), (bleiben|sind|waren|werden|wurden) (?:(?:zunächst|noch|weiterhin|dennoch|bislang|bisher|nicht|bis heute|immer|lange) ){0,3}(?:offen|ungeklärt|umstritten|unbeantwortet|unbegründet|unklar|unentschieden|unbewiesen|berechtigt|entscheidend|zentral|wichtig|aktuell|unverändert|unbehandelt|problematisch|relevant|unbeachtet|unwidersprochen|beantwortet|geklärt|diskutiert|bestätigt|widerlegt)(?=$|,)/du.exec(
       sentence,
     );
   if (topic) {

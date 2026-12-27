@@ -10,6 +10,50 @@ type Practice = {
 // Extra text fills the missing third support language of older rules.
 // These entries never detect an error or authorize a changed answer.
 const practice: Readonly<Record<string, Practice>> = {
+  // The subject receives the action. Keep the existing form of be.
+  simplePassive: {
+    example: "The old bridge was built in 1932.",
+    followup: {
+      fa: "با شکل مجهول build بنویس یک مدرسه چه سالی ساخته شد.",
+      en: "Use a passive form of build to say when a school was built.",
+      de: "Gib mit einer Passivform von build an, wann eine Schule gebaut wurde.",
+    },
+    extra: {
+      de: "Im Passiv steht nach be das Partizip des Hauptverbs. Behalte die Zeitform bei.",
+    },
+  },
+  // Teach an actual indirect question after an inversion repair.
+  indirectDe: {
+    example: "Können Sie mir sagen, wann der Zug abfährt?",
+    followup: {
+      fa: "پرسش Wann wird die Tür geöffnet? را با Ich möchte wissen آغاز کن و جای فعل صرف‌شده را بررسی کن.",
+      en: "Embed Wann wird die Tür geöffnet? after Ich möchte wissen. Check where the finite verb goes.",
+      de: "Bette „Wann wird die Tür geöffnet?“ in „Ich möchte wissen“ ein. Prüfe die Stellung des finiten Verbs.",
+    },
+    extra: {
+      en: "In this indirect question, put the finite verb at the end of the subordinate clause.",
+    },
+  },
+  // A plural adjective after a determiner needs the weak ending.
+  academicAdjective: {
+    example: "Trotz der hohen Preise blieb das Geschäft gut besucht.",
+    followup: {
+      fa: "با trotz der بنویس با وجود چه دشواری‌هایی به کارت ادامه دادی. از صفت با پسوند en استفاده کن.",
+      en: "Use trotz der and a plural noun with an adjective ending in -en to say which difficulties you faced.",
+      de: "Beschreibe mit trotz der, welchen Schwierigkeiten du getrotzt hast. Verwende ein Nomen im Plural und ein Adjektiv auf -en.",
+    },
+  },
+  // Keep the seit lesson distinct from a point in the future.
+  duration: {
+    example: "Seit drei Monaten lerne ich Spanisch.",
+    followup: {
+      fa: "با seit و عدد دو بنویس چند روز است روی موضوعی کار می‌کنی. حالت داتیو جمع Tag را بررسی کن.",
+      en: "Use seit and the number two to say how many days you have been working on a topic. Check the dative plural of Tag.",
+      de: "Schreibe mit seit und zwei, wie viele Tage du schon an einem Thema arbeitest. Achte auf den Dativ Plural von Tag.",
+    },
+    extra: { en: "Here seit introduces a duration in the dative plural." },
+  },
+
   // Modal and auxiliary frames in English.
   clauseBase: {
     example: "We could not find the address.",

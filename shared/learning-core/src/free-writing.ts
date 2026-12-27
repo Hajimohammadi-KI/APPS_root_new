@@ -596,7 +596,12 @@ function ruleHints(
   // contextual explanation only when the token at this exact position
   // would be replaced in exactly the same way. Conflicts still abstain.
   const cases = revisions.filter(
-    (issue) => issue.ruleId === "deMitPlural" || issue.ruleId === "deFuer",
+    // At an identical span and replacement, teach the dative governed
+    // by bei instead of a generic determiner hint. Distinct edits stay.
+    (issue) =>
+      issue.ruleId === "deMitPlural" ||
+      issue.ruleId === "deFuer" ||
+      issue.ruleId === "dePersonDative",
   );
   const coveredWord = (issue: WritingIssue) =>
     /^(?:draftNoun\.(?:article|adjective|plural))$/u.test(issue.ruleId) &&

@@ -1,3 +1,7 @@
+// Keep finite clause order distinct from noun case and time phrases.
+import { germanFrames } from "./advanced-governors";
+// Recognise a completed subject before pairing a distant verb.
+import { germanSubjects } from "./advanced-subjects";
 import type { Offer } from "./advanced-writing";
 
 // A final infinitive has a licensed frame and a local direct object.
@@ -33,14 +37,16 @@ const separable: Readonly<Record<string, string>> = {
   weitergeben: "weiterzugeben",
 };
 const direct = new Set(
-  "verpassen erreichen holen informieren warnen benachrichtigen prüfen überarbeiten überprüfen verschieben bestätigen sparen besprechen klären verbessern erhalten besuchen bezahlen lösen verstehen beantworten lesen kaufen beenden fördern verhindern schützen reduzieren senken übernehmen beantragen ändern erneuern verlängern veröffentlichen erläutern ergänzen vereinbaren vergleichen erklären nutzen sehen verstärken bringen".split(
+  "verpassen erreichen holen informieren warnen benachrichtigen prüfen überarbeiten überprüfen verschieben bestätigen sparen besprechen klären verbessern erhalten besuchen bezahlen lösen verstehen beantworten lesen kaufen beenden fördern verhindern schützen reduzieren senken übernehmen beantragen ändern erneuern verlängern veröffentlichen erläutern ergänzen vereinbaren vergleichen erklären nutzen sehen verstärken bringen unterschreiben unterzeichnen bearbeiten besichtigen erledigen reservieren".split(
     " ",
   ),
 );
 
+// A time phrase can separate the direct object from its infinitive.
+// A reminder with daran can introduce the same non-finite group.
 function infinitiveGroup(sentence: string, offer: Offer) {
   const m =
-    /(?:, (um) | (beschlossen|beabsichtigt|versäumt|versäumte es|versäumten es|beschloss|beschlossen wir|versucht|geplant|vorgehabt), )(?:(?:morgens|abends|mittags|nachts|am Morgen|am Abend|am Nachmittag|am Vormittag|rechtzeitig|früher|später|morgen|vorher|erneut|heute|noch|nicht|endlich|pünktlich|die ganze Zeit|selbst|persönlich|auch|besser|gründlich|vollständig|genau|sofort|schnell|gemeinsam|zunächst|ausführlich) ){0,3}(?:(?:den|die|das|eine|einen|ihre|unseren|meinen|seine|seinen|unsere|meine|diesen|diese|alle|keine|keinen) (?:[\p{Ll}-]+e[nrs]? ){0,2}(?:\p{Lu}[\p{L}-]+|anderen)|Zeit|Geld|Kosten|Energie|mich|dich|mich selbst|uns|euch|ihn|sie|es)(?: (?:nicht|zu spät|doch|noch|einmal|erneut|gründlicher|schneller|selbst|persönlich|pünktlich|rechtzeitig|früher|besser|sofort|vollständig|genau|vorher|sorgfältig|heute|morgen|gemeinsam|ausführlich)){0,3} (\p{Ll}+)(?=$|,)/du.exec(
+    /(?:, (um) | (beschlossen|beabsichtigt|erinner(?:t|te|ten|n) (?:mich|dich|ihn|sie|uns|euch|Sie) daran|versäumt|versäumte es|versäumten es|beschloss|beschlossen wir|versucht|geplant|vorgehabt), )(?:(?:morgens|abends|mittags|nachts|am Morgen|am Abend|am Nachmittag|am Vormittag|rechtzeitig|früher|später|morgen|vorher|erneut|heute|noch|nicht|endlich|pünktlich|die ganze Zeit|selbst|persönlich|auch|besser|gründlich|vollständig|genau|sofort|schnell|gemeinsam|zunächst|ausführlich) ){0,3}(?:(?:den|die|das|eine|einen|ihre|unseren|meinen|seine|seinen|unsere|meine|diesen|diese|alle|keine|keinen) (?:[\p{Ll}-]+e[nrs]? ){0,2}(?:\p{Lu}[\p{L}-]+|anderen)|Zeit|Geld|Kosten|Energie|mich|dich|mich selbst|uns|euch|ihn|sie|es)(?: (?:nicht|zu spät|doch|noch|einmal|erneut|gründlicher|schneller|selbst|persönlich|pünktlich|rechtzeitig|früher|besser|sofort|vollständig|genau|vorher|sorgfältig|heute|morgen|gemeinsam|ausführlich|im (?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Frühjahr|Frühling|Sommer|Herbst|Winter|kommenden Jahr|nächsten Jahr)|am (?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Wochenende)|unbedingt|bald|frühzeitig|vorab|spätestens|diesmal|so bald wie möglich)){0,3} (\p{Ll}+)(?=$|,)/du.exec(
       sentence,
     );
   if (!m || m.index === 0) return;
@@ -228,8 +234,10 @@ function relativeObjects(sentence: string, offer: Offer) {
   if (m) offer("deObjectRelative", m.indices![1]![0], "der", "den", m[2]);
   // Use only an abstract feminine referent and one of three accusative
   // governors. Basieren, beruhen and physical locations are different.
+  // A feminine abstract source is different from the physical place
+  // where someone is supporting themselves. Keep local dative readings.
   const source =
-    /^(?:Die|Diese|Eine|Jene) (?:[a-zäöüß-]+e )?(?:Annahme|Studie|Quelle|Aussage|These|Vorschrift|Regel|Entscheidung|Vereinbarung|Theorie|Untersuchung|Analyse|Statistik|Bestimmung|Grundlage|Behauptung|Auffassung|Erhebung|Prognose|Empfehlung|Methode), auf (der) sich (?:der|die|das|ihre|seine|unsere|meine|unser|mein|ihr|sein) (?:[a-zäöüß-]+e )?(?:Argumentation|Analyse|Untersuchung|Autorin|Autor|Forscher|Forscherin|Bericht|Artikel|Gutachten|Modell|Kritik|Entscheidung|Ansicht|Text|Begründung|Schlussfolgerung|Experte|Expertin|Gericht|Urteil|Studie|Prognose|Aussage|Theorie) (?:hier |dabei |wiederholt |vor allem |ausdrücklich )?(beruft|stützt|bezieht), /du.exec(
+    /^(?:Die|Diese|Eine|Jene) (?:[a-zäöüß-]+e )?(?:Prämisse|Erkenntnis|Prüfung|Grundannahme|Beobachtung|Messung|Darstellung|Einschätzung|Annahme|Studie|Quelle|Aussage|These|Vorschrift|Regel|Entscheidung|Vereinbarung|Theorie|Untersuchung|Analyse|Statistik|Bestimmung|Grundlage|Behauptung|Auffassung|Erhebung|Prognose|Empfehlung|Methode), auf (der) sich (?:der|die|das|ihre|seine|unsere|meine|unser|mein|ihr|sein) (?:[a-zäöüß-]+e )?(?:Einwand|Vorschlag|Bewertung|Behauptung|These|Argument|Einschätzung|Antrag|Plan|Forderung|Erklärung|Argumentation|Analyse|Untersuchung|Autorin|Autor|Forscher|Forscherin|Bericht|Artikel|Gutachten|Modell|Kritik|Entscheidung|Ansicht|Text|Begründung|Schlussfolgerung|Experte|Expertin|Gericht|Urteil|Studie|Prognose|Aussage|Theorie) (?:hier |dabei |wiederholt |vor allem |ausdrücklich )?(beruft|stützt|bezieht), /du.exec(
       sentence,
     );
   if (source)
@@ -248,9 +256,10 @@ function relativeObjects(sentence: string, offer: Offer) {
 
 // Keep the dative object of begegnen and change only the auxiliary.
 // Require an explicit pronoun with a matching form and a final participle.
+// A place between the dative person and the participle is not a new verb.
 function encounter(sentence: string, offer: Offer) {
   const m =
-    /(?:^| )(?:(Ich|Wir|Du|Er|Sie|Ihr) (habe|haben|hast|hat|habt)|(habe|haben|hast|hat|habt) (ich|wir|du|er|sie|ihr|Sie)) (?:(?:schon|auch|gestern|heute|früher|zufällig|plötzlich|wieder|einmal|nie|dort|hier|oft|noch|zum ersten Mal|auf dem Heimweg|am Bahnhof|im Park|in der Stadt) ){0,4}(?:(?:einem|einer|meinem|meiner|meinen|seinem|seiner|seinen|ihrem|ihrer|ihren|unserem|unserer|unseren|dem|der|den) (?:[\p{Ll}-]+en )?(?:\p{Lu}[\p{L}-]+)|ihm|ihr|ihnen|uns|dir|mir|euch|einander) (?:wieder |zufällig |dort |schon |heute |gestern )?begegnet(?=$|,)/du.exec(
+    /(?:^| )(?:(Ich|Wir|Du|Er|Sie|Ihr) (habe|haben|hast|hat|habt)|(habe|haben|hast|hat|habt) (ich|wir|du|er|sie|ihr|Sie)) (?:(?:schon|auch|gestern|heute|früher|zufällig|plötzlich|wieder|einmal|nie|dort|hier|oft|noch|zum ersten Mal|auf dem Heimweg|am Bahnhof|im Park|in der Stadt) ){0,4}(?:(?:einem|einer|meinem|meiner|meinen|seinem|seiner|seinen|ihrem|ihrer|ihren|unserem|unserer|unseren|dem|der|den) (?:[\p{Ll}-]+en )?(?:\p{Lu}[\p{L}-]+)|ihm|ihr|ihnen|uns|dir|mir|euch|einander) (?:(?:wieder|zufällig|dort|schon|heute|gestern|damals|früher|neulich|kurz|unerwartet|plötzlich|am (?:Bahnhof|Flughafen|Eingang|Rathaus|Markt|Wochenende)|auf (?:dem (?:Bahnsteig|Markt|Heimweg|Weg)|der (?:Straße|Konferenz|Tagung|Reise))|im (?:Park|Bus|Zug|Kino|Flur|Museum|Supermarkt)|in der (?:Stadt|Schule|Bibliothek)|aus der (?:Schulzeit|Schule|Nachbarschaft)) ){0,3}begegnet(?=$|,)/du.exec(
       sentence,
     );
   if (!m) return;
@@ -289,8 +298,10 @@ function encounter(sentence: string, offer: Offer) {
 // with an Ersatzinfinitiv instead moves a form of haben, and the same
 // internal order must not be proposed as two separate edits.
 function subordinatePassives(sentence: string, offer: Offer) {
+  // A past investigation can also have uncovered or demonstrated an issue.
+  // Match these as participles only within the passive modal frame.
   const group =
-    /(?:^|, )(?:[Oo]b|[Dd]ass|[Ww]eil|[Oo]bwohl|[Ww]enn) (?:der|das|die|dieser|diese|dieses|ein|eine|unser|unsere) (?:[\p{Ll}-]+e )?\p{Lu}[\p{L}-]+ (?:(?:rechtzeitig|tatsächlich|dann|erst|sofort|noch|einmal|nicht|schon|wieder|zuvor|morgen|heute|wohl|früher|später|wirklich|auch|damals|gestern|schneller|anders|endlich|unter diesen Umständen|in diesem Fall|bis morgen|am Freitag) ){0,4}(((?:soll|muss|kann|darf|sollte|musste|konnte|durfte|könnte|müsste|dürfte|sollen|müssen|dürfen|können|sollten|mussten|konnten|durften|könnten|müssten|dürften) )?(vermieden|verhindert|behoben|festgestellt|entdeckt|gelöst|erkannt|untersucht|gemeldet|geprüft|abgeschlossen|beantwortet|bezahlt|erledigt|überarbeitet|veröffentlicht|verbessert|erreicht|eingereicht|abgegeben|berücksichtigt|aufgeklärt|geändert|genehmigt|getroffen|informiert|zugelassen|entschieden|erhoben|verschickt|eingehalten|diskutiert|besprochen|unterschrieben|gesperrt|bewilligt|abgelehnt|bestätigt|eingeführt|behandelt|umgesetzt|verschoben|abgesagt) werden(?: (können|müssen|dürfen|sollen) (hätte|hätten|hat|haben|hatte|hatten))?)(?=$|,)/du.exec(
+    /(?:^|, )(?:[Oo]b|[Dd]ass|[Ww]eil|[Oo]bwohl|[Ww]enn) (?:der|das|die|dieser|diese|dieses|ein|eine|unser|unsere) (?:[\p{Ll}-]+e )?\p{Lu}[\p{L}-]+ (?:(?:rechtzeitig|tatsächlich|dann|erst|sofort|noch|einmal|nicht|schon|wieder|zuvor|morgen|heute|wohl|früher|später|wirklich|auch|damals|gestern|schneller|anders|endlich|unter diesen Umständen|in diesem Fall|bis morgen|am Freitag) ){0,4}(((?:soll|muss|kann|darf|sollte|musste|konnte|durfte|könnte|müsste|dürfte|sollen|müssen|dürfen|können|sollten|mussten|konnten|durften|könnten|müssten|dürften) )?(aufgedeckt|eröffnet|unterzeichnet|bewiesen|nachgewiesen|vermieden|verhindert|behoben|festgestellt|entdeckt|gelöst|erkannt|untersucht|gemeldet|geprüft|abgeschlossen|beantwortet|bezahlt|erledigt|überarbeitet|veröffentlicht|verbessert|erreicht|eingereicht|abgegeben|berücksichtigt|aufgeklärt|geändert|genehmigt|getroffen|informiert|zugelassen|entschieden|erhoben|verschickt|eingehalten|diskutiert|besprochen|unterschrieben|gesperrt|bewilligt|abgelehnt|bestätigt|eingeführt|behandelt|umgesetzt|verschoben|abgesagt) werden(?: (können|müssen|dürfen|sollen) (hätte|hätten|hat|haben|hatte|hatten))?)(?=$|,)/du.exec(
       sentence,
     );
   if (group) {
@@ -346,8 +357,9 @@ function fullCaseFrames(sentence: string, offer: Offer) {
   if (m) offer("deGerecht", m.indices![1]![0], m[1]!, m[1]! + "n");
   // In bedürfen, the same visible noun can be either an argument or
   // the subject. Require a separate overt subject and a confirmed gender.
+  // A plural subject also licenses a singular genitive object after bedürfen.
   const need =
-    /^(?:Es|Dies|Das|Sie|Er|Diese (?:Regelung|Frage|Entscheidung|Maßnahme|Änderung|Angelegenheit)|Die (?:Frage|Entscheidung|Umsetzung|Angelegenheit|Änderung|Maßnahme|Regelung|Prüfung)|Der (?:Entwurf|Vorschlag|Antrag|Plan|Fall)|Das (?:Vorhaben|Gesetz|Projekt|Verfahren)) (?:bedarf|bedurfte) (?:noch |auch |hier |daher |allerdings )?((einen|eine) ((?:[\p{Ll}-]+e[n]? )?)(?:(Vergleich|Plan|Hinweis|Überblick|Beschluss|Schritt|Vorschlag|Antrag|Nachweis|Vertrag|Bericht|Grund)|(Prüfung|Klärung|Erklärung|Genehmigung|Zustimmung|Begründung|Bestätigung|Untersuchung|Analyse|Änderung|Lösung|Vereinbarung|Überarbeitung|Entscheidung|Erlaubnis|Absprache|Erläuterung)))(?=$|,| (?:der|des|durch|von|für|über|mit|zu|zwischen|damit) )/du.exec(
+    /^(?:(?:Die|Diese|Beide|Alle|Unsere) (?:[a-zäöüß-]+en )?(?:Daten|Regeln|Argumente|Entscheidungen|Verfahren|Pläne|Konzepte|Projekte|Entwürfe|Begriffe|Einwände|Fragen|Angaben|Bedingungen|Anträge|Vorschläge|Ergebnisse|Maßnahmen|Aussagen|Modelle|Abweichungen|Vorgänge|Fälle|Beobachtungen|Änderungen|Richtlinien|Formulierungen) (?:bedürfen|bedurften)|(?:Es|Dies|Das|Sie|Er|Diese (?:Regelung|Frage|Entscheidung|Maßnahme|Änderung|Angelegenheit)|Die (?:Frage|Entscheidung|Umsetzung|Angelegenheit|Änderung|Maßnahme|Regelung|Prüfung)|Der (?:Entwurf|Vorschlag|Antrag|Plan|Fall)|Das (?:Vorhaben|Gesetz|Projekt|Verfahren)) (?:bedarf|bedurfte)) (?:noch |auch |hier |daher |allerdings )?((einen|eine) ((?:[\p{Ll}-]+e[n]? )?)(?:(Vergleich|Plan|Hinweis|Überblick|Beschluss|Schritt|Vorschlag|Antrag|Nachweis|Vertrag|Bericht|Grund)|(Prüfung|Klärung|Erklärung|Genehmigung|Zustimmung|Begründung|Bestätigung|Untersuchung|Analyse|Änderung|Lösung|Vereinbarung|Überarbeitung|Entscheidung|Erlaubnis|Absprache|Erläuterung)))(?=$|,| (?:der|des|durch|von|für|über|mit|zu|zwischen|damit) )/du.exec(
       sentence,
     );
   if (need) {
@@ -398,7 +410,8 @@ function longerSubjects(sentence: string, offer: Offer) {
   if (topic) {
     const finite = topic[2]!;
     offer(
-      "deHead",
+      // This agreement belongs to the matrix clause after the second comma.
+      "deTopicHead",
       topic.indices![2]![0],
       finite,
       finite === "bleiben"
@@ -429,6 +442,9 @@ function repeatedZu(sentence: string, offer: Offer) {
 }
 
 export function extendedGermanClauses(sentence: string, offer: Offer) {
+  // Agreement and the local edits below refer to the unchanged draft.
+  germanSubjects(sentence, offer);
+  germanFrames(sentence, offer);
   infinitiveGroup(sentence, offer);
   travel(sentence, offer);
   governedGroups(sentence, offer);

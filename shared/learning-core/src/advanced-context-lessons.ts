@@ -198,4 +198,316 @@ export const contextLessons = {
       de: "Beginne Eine Änderung ist nötig mit Angesichts der Kosten.",
     },
   },
+  // Only active make has the bare infinitive. Keep to in the passive.
+  enCausative: {
+    note: {
+      fa: "در این ساخت معلوم، بعد از make و مفعول، فعل را بدون to بیاور. در ساخت مجهول to می‌ماند.",
+      en: "In this active construction, make takes an object and a bare infinitive. The passive keeps to.",
+      de: "Im Aktiv steht nach make und dem Objekt der Infinitiv ohne to. Im Passiv bleibt to erhalten.",
+    },
+    example: "They made me wait. I was made to wait.",
+    followup: {
+      fa: "با make بگو کسی تو را وادار کرد دوباره بنویسی. بعد همان جمله را مجهول کن.",
+      en: "Use make to say someone forced you to write again. Then make the sentence passive.",
+      de: "Sage mit make, dass dich jemand zwang, noch einmal zu schreiben. Formuliere den Satz dann im Passiv.",
+    },
+  },
+  // The count, not the intervening determiner, controls the plural.
+  enCounted: {
+    note: {
+      fa: "در عبارت «{cue} of» دربارهٔ چند نفر یا چند چیز حرف می‌زنی. در این جمله فعل را به شکل جمع بیاور. یک مورد را با دو مورد مقایسه کن.",
+      en: "The phrase beginning with “{cue} of” refers to more than one person or thing. Use a plural verb here. Compare one item with two.",
+      de: "Die Gruppe mit „{cue} of“ bezeichnet hier mehrere Personen oder Dinge. Das Verb steht im Plural. Vergleiche einen Gegenstand mit zweien.",
+    },
+    example: "One of the rooms is free. Both of the rooms are free.",
+    followup: {
+      fa: "با Both of the tickets بنویس هر دو بلیت گم شده‌اند. بعد با Many of the tickets دربارهٔ تعداد بیشتری بنویس.",
+      en: "Say that two tickets are missing using Both of the tickets. Then write about a larger group using Many of the tickets.",
+      de: "Schreibe mit Both of the tickets, dass beide Tickets fehlen. Beschreibe dann mit Many of the tickets eine größere Gruppe.",
+    },
+  },
+  // A singular noun follows the determiner directly, not neither of.
+  enDetermined: {
+    note: {
+      fa: "در این جمله «{cue}» مفرد است. عبارت بعد از of را موقتاً کنار بگذار و فعل را با همین اسم هماهنگ کن.",
+      en: "Here “{cue}” is singular. Leave out the phrase starting with of for a moment and match the verb to that noun.",
+      de: "„{cue}“ steht hier im Singular. Lass die Gruppe mit of kurz weg und richte das Verb nach diesem Nomen.",
+    },
+    example: "Neither copy of the instructions is complete.",
+    followup: {
+      fa: "با Neither page of the notes بنویس هیچ‌کدام از دو صفحه امضا ندارد.",
+      en: "Use Neither page of the notes to say that neither page has a signature.",
+      de: "Schreibe mit Neither page of the notes, dass keine der beiden Seiten eine Unterschrift trägt.",
+    },
+  },
+  // Contrast the number of the head with that of the of-phrase.
+  enModified: {
+    note: {
+      fa: "واژهٔ «{cue}» تعیین می‌کند فعل مفرد باشد یا جمع. عبارت بعد از of را موقتاً حذف کن و دوباره فاعل را با فعل بخوان.",
+      en: "It is “{cue}” that determines whether the verb is singular or plural. Set the of-phrase aside and read the subject with the verb.",
+      de: "„{cue}“ bestimmt, ob das Verb im Singular oder Plural steht. Lass die of-Gruppe vorübergehend weg und lies Subjekt und Verb zusammen.",
+    },
+    example:
+      "The colour of the doors is unusual. The doors of the house are blue.",
+    followup: {
+      fa: "با The price of the tickets بنویس قیمت بالا رفته است. سپس جمله را با The prices of the tickets شروع کن و فعل را تغییر بده.",
+      en: "Use The price of the tickets to describe a rise. Start again with The prices of the tickets and adjust the verb.",
+      de: "Beschreibe mit The price of the tickets einen Anstieg. Beginne dann mit The prices of the tickets und passe das Verb an.",
+    },
+  },
+  // A that-clause describes a claim but cannot supply the outer subject.
+  enClaimHead: {
+    note: {
+      fa: "بندِ شروع‌شده با that محتوای «{cue}» را توضیح می‌دهد. فعل جملهٔ اصلی به این اسم مفرد برمی‌گردد. برای پیدا کردنش، بندِ that را موقتاً حذف کن.",
+      en: "The that-clause gives the content of “{cue}”. Set it aside to see why the main verb agrees with that singular noun.",
+      de: "Der that-Satz erklärt den Inhalt von „{cue}“. Blende ihn aus. Das Hauptverb richtet sich nach diesem Nomen im Singular.",
+    },
+    example: "The claim that the figures are accurate remains disputed.",
+    followup: {
+      fa: "با The idea that the rules can be simplified شروع کن و بنویس این فکر هنوز طرفدار دارد.",
+      en: "Begin with The idea that the rules can be simplified and say the idea still has support.",
+      de: "Beginne mit The idea that the rules can be simplified und sage, dass diese Idee weiterhin Unterstützung findet.",
+    },
+  },
+  // Contrast an internal singular with an internal plural.
+  enInnerRelative: {
+    note: {
+      fa: "در بند موصولی، «{cue}» فاعل است. فعل را با همین فاعل هماهنگ کن. اسمی که قبل از حرف اضافه آمده، فاعل این فعل نیست.",
+      en: "Inside the relative clause, “{cue}” is the subject of this verb. Use its number, even when the noun before the preposition has a different number.",
+      de: "Im Relativsatz ist „{cue}“ das Subjekt dieses Verbs. Richte das Verb danach, auch wenn das Bezugswort einen anderen Numerus hat.",
+    },
+    example:
+      "The facts on which the theory rests are public. The study to which the writers refer is recent.",
+    followup: {
+      fa: "در the data on which the model depends به‌جای the model بنویس both models. فقط فعل همین بند را تغییر بده.",
+      en: "In the data on which the model depends replace the model with both models. Adjust only the verb inside the relative clause.",
+      de: "Ersetze in the data on which the model depends den Ausdruck the model durch both models. Passe nur das Verb im Relativsatz an.",
+    },
+  },
+  // The relative is complete before the plural main verb.
+  enOuterRelative: {
+    note: {
+      fa: "بند موصولی با which دربارهٔ «{cue}» توضیح می‌دهد. فعلِ بعد از این بند به فاعل جمعِ جملهٔ اصلی برمی‌گردد.",
+      en: "The which-clause describes “{cue}”. After that clause, match the main verb to this plural subject.",
+      de: "Der Relativsatz mit which beschreibt „{cue}“. Das Verb danach richtet sich im Hauptsatz nach diesem Subjekt im Plural.",
+    },
+    example: "The reasons for which she left are still unclear.",
+    followup: {
+      fa: "با The conditions under which the team works شروع کن و بنویس شرایط عوض شده است.",
+      en: "Begin with The conditions under which the team works and say that the conditions have changed.",
+      de: "Beginne mit The conditions under which the team works und schreibe, dass die Bedingungen sich geändert haben.",
+    },
+  },
+  // A parenthetical question does not change number in the main clause.
+  deTopicHead: {
+    note: {
+      fa: "دو ویرگول مرز بند وابسته را نشان می‌دهند. آن بخش را موقتاً حذف کن. فعلِ بعد از ویرگول دوم با «{cue}» که مفرد است هماهنگ می‌شود.",
+      en: "Set aside the clause between the two commas. The verb after the second comma agrees with the singular subject “{cue}”.",
+      de: "Blende den Nebensatz zwischen den Kommas aus. Das Verb nach dem zweiten Komma richtet sich nach dem Subjekt „{cue}“ im Singular.",
+    },
+    example: "Die Frage, ob alle teilnehmen können, bleibt offen.",
+    followup: {
+      fa: "دو جمله را با ob به هم وصل کن و از Die Frage شروع کن. Sind beide Termine frei? Die Frage ist noch offen.",
+      en: "Begin with Die Frage and join these sentences with ob. Sind beide Termine frei? Die Frage ist noch offen.",
+      de: "Beginne mit Die Frage und verbinde die Sätze mit ob. Sind beide Termine frei? Die Frage ist noch offen.",
+    },
+  },
+  // The noun after a preposition does not supply the subject.
+  deModifiedHead: {
+    note: {
+      fa: "هستهٔ فاعل «{cue}» مفرد است. اسم جمعی که بعد از حرف اضافه می‌آید، شمار فعل را تعیین نمی‌کند.",
+      en: "The head of the subject, “{cue}”, is singular. The plural noun after the preposition does not determine the verb form.",
+      de: "Der Subjektkern „{cue}“ steht im Singular. Das Nomen im Plural nach der Präposition bestimmt die Verbform nicht.",
+    },
+    example: "Der Umgang mit Zahlen fällt mir leicht.",
+    followup: {
+      fa: "با Der Kontakt mit neuen Kunden بنویس ارتباط با مشتری‌های تازه به زمان نیاز دارد.",
+      en: "Use Der Kontakt mit neuen Kunden to say that contact with new customers takes time.",
+      de: "Schreibe mit Der Kontakt mit neuen Kunden, dass dieser Kontakt Zeit braucht.",
+    },
+  },
+  // Practise singular dative forms together before contrasting the plural.
+  deSingleRelative: {
+    note: {
+      fa: "حرف اضافهٔ «{cue}» در این بند داتیو می‌خواهد. ببین ضمیر به کدام اسم مفرد برمی‌گردد. برای مذکر و خنثی dem و برای مؤنث der بیاور.",
+      en: "Here “{cue}” takes the dative. Check which singular noun the relative pronoun refers to. Use dem for masculine or neuter and der for feminine.",
+      de: "„{cue}“ verlangt hier den Dativ. Auf welches Nomen im Singular bezieht sich das Relativpronomen? Verwende dem im Maskulinum oder Neutrum und der im Femininum.",
+    },
+    example:
+      "Das ist der Kollege, mit dem ich arbeite. Das ist die Kollegin, mit der ich arbeite.",
+    followup: {
+      fa: "با mit دو جمله را به هم وصل کن. Hier ist die Freundin. Ich lerne mit ihr. سپس به‌جای die Freundin بنویس der Freund و ضمیر را تغییر بده.",
+      en: "Join Hier ist die Freundin and Ich lerne mit ihr using mit. Then replace die Freundin with der Freund and adjust the relative pronoun.",
+      de: "Bilde aus „Hier ist die Freundin“ und „Ich lerne mit ihr“ einen Relativsatz mit der Präposition „mit“. Ersetze anschließend „die Freundin“ durch „der Freund“ und passe das Relativpronomen an.",
+    },
+  },
+  // Distinguish succeeding at an action from managing a department.
+  enManaged: {
+    note: {
+      fa: "وقتی manage یعنی «موفق شدن به انجام کار»، بعد از آن to و شکل پایهٔ فعل می‌آید. وقتی منظور اداره کردن است، بعدش می‌تواند اسم بیاید.",
+      en: "For succeeding in doing something, use manage to and a base verb. For running something, manage can take a noun.",
+      de: "Wenn dir etwas gelingt, steht nach manage das Wort to mit der Grundform. Wenn du etwas leitest, kann auf manage ein Nomen folgen.",
+    },
+    example: "We managed to finish before dark.",
+    followup: {
+      fa: "با managed to بنویس با وجود تأخیر چه کاری را انجام دادی.",
+      en: "Use managed to for something you achieved despite a delay.",
+      de: "Beschreibe mit managed to, was dir trotz einer Verzögerung gelang.",
+    },
+  },
+  // Keep the earlier event explicit under deny.
+  enDenyEarlier: {
+    note: {
+      fa: "بعد از deny از ساخت ing استفاده کن. با having و شکل سوم فعل نشان بده زمان عملی که درباره‌اش حرف می‌زنی قبل از انکار است.",
+      en: "After deny use an -ing form. Having and a past participle make the earlier time of the disputed action explicit.",
+      de: "Nach deny steht die -ing-Form. Mit having und dem Partizip drückst du aus, dass die bestrittene Handlung früher lag.",
+    },
+    example: "The witness denied having taken the keys.",
+    followup: {
+      fa: "با denied having بنویس شاهد گفت سند را قبلاً ندیده است. زمان دیدن را حفظ کن.",
+      en: "Use denied having to report that a witness said they had not seen the document earlier.",
+      de: "Berichte mit denied having, dass eine Zeugin das Dokument nach eigener Aussage zuvor nicht gesehen hatte.",
+    },
+  },
+  // An explicit antecedent distinguishes a relative from a fused what clause.
+  enAgainstWhich: {
+    note: {
+      fa: "اینجا بخش موصولی به اسم «{cue}» برمی‌گردد. بعد از against از which استفاده کن. در against what she said، خودِ what به معنی «آنچه» است.",
+      en: "The relative refers back to “{cue}”. Use against which. In against what she said, what itself means the thing that.",
+      de: "Der Relativsatz bezieht sich auf „{cue}“. Verwende against which. In against what she said bedeutet what selbst „das, was“.",
+    },
+    example: "These are the standards against which we assess the work.",
+    followup: {
+      fa: "با against which بنویس کیفیت یک ترجمه را با کدام معیارها می‌سنجی.",
+      en: "Use against which to describe the criteria you use to assess a translation.",
+      de: "Beschreibe mit against which die Maßstäbe, an denen du eine Übersetzung misst.",
+    },
+  },
+  // The feminine noun remains as written. Only its possessive ending changes.
+  dePersonDative: {
+    note: {
+      fa: "بعد از bei حالت داتیو می‌آید. برای اسم مؤنث مفرد «{cue}» پایان صفت ملکی در اینجا er است. اسم را عوض نکن.",
+      en: "Bei takes the dative. Before the feminine singular noun “{cue}”, use the possessive ending -er. Keep the noun.",
+      de: "Bei verlangt den Dativ. Vor dem femininen Nomen „{cue}“ im Singular endet der Possessivartikel hier auf -er. Das Nomen bleibt gleich.",
+    },
+    example: "Er hat sich bei seiner Lehrerin bedankt.",
+    followup: {
+      fa: "بنویس از همسایه‌ات تشکر کردی. از bei و meine Nachbarin در حالت داتیو استفاده کن.",
+      en: "Say you thanked your neighbour. Use bei and the dative of meine Nachbarin.",
+      de: "Schreibe, dass du dich bei deiner Nachbarin bedankt hast. Verwende bei und meine Nachbarin im Dativ.",
+    },
+  },
+  // A plural relative keeps denen under both aus and mit.
+  deRelativeWith: {
+    note: {
+      fa: "جنس و تعداد ضمیر موصولی را اسم قبلی تعیین می‌کند. در خودِ جملهٔ موصولی حرف اضافهٔ «{cue}» داتیو می‌خواهد. برای مذکر و خنثی dem، برای مؤنث der و برای جمع denen می‌آید.",
+      en: "The antecedent determines gender and number. Here “{cue}” takes the dative in the relative clause. Use dem for masculine or neuter, der for feminine and denen for plural.",
+      de: "Das Bezugswort bestimmt Genus und Zahl. Im Relativsatz verlangt „{cue}“ hier den Dativ. Verwende dem im Maskulinum oder Neutrum, der im Femininum und denen im Plural.",
+    },
+    example:
+      "Das sind die Gründe, aus denen ich geblieben bin. Das sind die Gäste, mit denen ich gesprochen habe.",
+    followup: {
+      fa: "با aus دو جمله را به هم وصل کن. Das sind die Gründe. Aus diesen Gründen bin ich umgezogen.",
+      en: "Join Das sind die Gründe and Aus diesen Gründen bin ich umgezogen using a relative clause with aus.",
+      de: "Verbinde „Das sind die Gründe“ und „Aus diesen Gründen bin ich umgezogen“ durch einen Relativsatz mit der Präposition „aus“.",
+    },
+  },
+  // Only a missing object can be supplied by relative das in these frames.
+  deRelativeDas: {
+    note: {
+      fa: "اینجا به «{cue}» برمی‌گردی. ضمیر موصولی das با یک s جای مفعول را می‌گیرد. حرف ربط dass چنین نقشی ندارد.",
+      en: "The relative pronoun das refers to “{cue}” and fills the object position. The conjunction dass cannot do that.",
+      de: "Das Relativpronomen das bezieht sich auf „{cue}“ und ist hier das Objekt. Die Konjunktion dass übernimmt keine Satzgliedfunktion.",
+    },
+    example: "Das ist das Lied, das ich gestern gehört habe.",
+    followup: {
+      fa: "دو جمله را با ضمیر موصولی به هم وصل کن. Hier ist das Bild. Wir haben es gekauft.",
+      en: "Join Hier ist das Bild and Wir haben es gekauft with a relative pronoun.",
+      de: "Verbinde Hier ist das Bild und Wir haben es gekauft mit einem Relativpronomen.",
+    },
+  },
+  // Make the governing preposition visible instead of attributing every ending to seit.
+  deDativeTime: {
+    note: {
+      fa: "برای این عبارت زمانی با «{cue}» و عددی بزرگ‌تر از یک، اسم را در حالت داتیو جمع بیاور. به تفاوت ein Jahr و vor zwei Jahren توجه کن.",
+      en: "In this time phrase “{cue}” and the number call for a dative plural. Compare ein Jahr and vor zwei Jahren.",
+      de: "In dieser Zeitangabe steht nach „{cue}“ und der Zahl der Dativ Plural. Vergleiche ein Jahr und vor zwei Jahren.",
+    },
+    example: "Vor drei Monaten begann mein Kurs.",
+    followup: {
+      fa: "با vor بنویس دو هفته پیش چه اتفاقی افتاد. سپس با in از برنامه‌ات برای سه روز دیگر بگو.",
+      en: "Use vor to tell what happened two weeks ago and in to describe a plan for three days from now.",
+      de: "Erzähle mit vor, was vor zwei Wochen geschah. Beschreibe mit in einen Plan für die Zeit in drei Tagen.",
+    },
+  },
+  // The plural noun may have the same nominative as the singular.
+  dePluralDative: {
+    note: {
+      fa: "در این عبارت، mit حتی پیش از bis zu هم داتیو می‌خواهد. شکل جمع «{cue}» اینجا یک n دیگر می‌گیرد. جمع‌هایی که به n یا s ختم می‌شوند معمولاً آن را نمی‌گیرند.",
+      en: "Mit still takes the dative before bis zu. Here the plural “{cue}” takes an extra -n. Plurals ending in -n or -s generally do not.",
+      de: "Mit regiert auch vor bis zu den Dativ. Der Plural „{cue}“ bekommt hier ein zusätzliches -n. Plurale auf -n oder -s bleiben in der Regel unverändert.",
+    },
+    example: "Wir planen mit bis zu zwölf Kindern.",
+    followup: {
+      fa: "با mit bis zu یک گروه با پنج Lehrer و یک گروه با شش Teams توصیف کن.",
+      en: "Use mit bis zu for a group of five teachers and another of six teams. Compare Lehrer and Teams.",
+      de: "Verwende „mit bis zu“ einmal mit fünf Lehrern und einmal mit sechs Teams. Vergleiche die Endungen.",
+    },
+  },
+  // Do not attach a single n to a noun that needs the full plural -en.
+  deGerechtPlural: {
+    note: {
+      fa: "ترکیب gerecht werden داتیو می‌خواهد. den در اینجا جمع را نشان می‌دهد. جمع «{cue}» با پسوند en ساخته می‌شود.",
+      en: "Gerecht werden takes a dative object. Here den marks the plural. Form the plural of “{cue}” with -en.",
+      de: "Gerecht werden verlangt ein Dativobjekt. Hier zeigt den den Plural an. Bilde den Plural von „{cue}“ mit -en.",
+    },
+    example: "Die Regel wird den Anforderungen der Schule gerecht.",
+    followup: {
+      fa: "با gerecht werden بنویس آیا این تصمیم انتظارات والدین را برآورده می‌کند. از Erwartungen استفاده کن.",
+      en: "Use gerecht werden and Erwartungen to say whether a decision meets the parents’ expectations.",
+      de: "Schreibe mit gerecht werden und Erwartungen, ob eine Entscheidung die Erwartungen der Eltern erfüllt.",
+    },
+  },
+  // Ordinary future clauses differ from replacement-infinitive clusters.
+  deFutureEnd: {
+    note: {
+      fa: "در این بند وابسته، مصدر را پیش از «{cue}» بگذار. اینجا آینده با یک مصدر ساخته شده است و فعل صرف‌شده در پایان می‌آید.",
+      en: "In this subordinate clause the future has a single infinitive. Put it before the finite form “{cue}” at the end.",
+      de: "In diesem Nebensatz steht das Futur mit einem einfachen Infinitiv. Setze ihn vor die finite Form „{cue}“ am Ende.",
+    },
+    example: "Sie hofft, dass der Zug pünktlich ankommen wird.",
+    followup: {
+      fa: "با Ich glaube, dass شروع کن و بعد بنویس Die Gäste werden morgen abreisen.",
+      en: "Start with Ich glaube, dass and embed Die Gäste werden morgen abreisen.",
+      de: "Beginne mit Ich glaube, dass und bette Die Gäste werden morgen abreisen ein.",
+    },
+  },
+  // Only change the finite auxiliary, leaving the completed passive intact.
+  dePassiveAgreement: {
+    note: {
+      fa: "فاعل این بند «{cue}» جمع است. در مجهولِ کامل، شکل سوم فعل و worden را نگه دار و در پایان بند فعل کمکی را به شکل جمع بیاور.",
+      en: "The subject “{cue}” is plural. Keep the participle and worden in this completed passive. Match the final auxiliary to the plural subject.",
+      de: "Das Subjekt „{cue}“ steht im Plural. Behalte im Perfekt Passiv das Partizip und worden bei. Setze das finite Hilfsverb am Ende in den Plural.",
+    },
+    example: "Sie sagt, dass beide Fragen beantwortet worden sind.",
+    followup: {
+      fa: "جملهٔ Die Briefe sind verschickt worden را با Ich weiß, dass بازنویسی کن.",
+      en: "Embed Die Briefe sind verschickt worden after Ich weiß, dass.",
+      de: "Beginne Die Briefe sind verschickt worden mit Ich weiß, dass.",
+    },
+  },
+  // The passive needs a participle, a bare werden and an unchanged modal.
+  dePassiveInfinitives: {
+    note: {
+      fa: "برای این مجهول، شکل سوم فعل را پیش از مصدر werden بیاور و در پایان «{cue}» را به صورت مصدر نگه دار. زمان و وجه از قبل با فعل کمکی صرف‌شده نشان داده شده‌اند.",
+      en: "Use a participle followed by the infinitive werden, then the modal infinitive “{cue}”. The finite auxiliary already expresses tense and mood.",
+      de: "Setze das Partizip vor den Infinitiv werden und danach den Modalinfinitiv „{cue}“. Zeit und Modus stehen bereits am finiten Hilfsverb.",
+    },
+    example: "Ich denke, dass die Frist hätte verlängert werden können.",
+    followup: {
+      fa: "با Sie meint, dass بنویس باید نامه زودتر فرستاده می‌شد. از hätte و müssen استفاده کن.",
+      en: "Use Sie meint, dass with hätte and müssen to say the letter should have been sent sooner.",
+      de: "Beginne mit Sie meint, dass. Berichte mit hätte und müssen, dass der Brief zu spät verschickt wurde.",
+    },
+  },
 } as const;

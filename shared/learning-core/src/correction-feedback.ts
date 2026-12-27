@@ -633,6 +633,50 @@ function spellingComparison(
   return { spellingRevision: spelling.correction };
 }
 
+// An order-only correction has all the same words, so a sentence-level
+// alignment calls the whole draft one move. Mark only the short groups in
+// the reviewer's explanation. Replay them in order and require the complete
+// result to match before returning any markup, including for repeated words.
+function movedGroups(report: CorrectionFeedback, proposal: string) {
+  if (
+    report.verdict !== "not_assessed" ||
+    report.source !== "bounded" ||
+    report.offlineModel ||
+    report.points.length === 0 ||
+    report.points.length > 6 ||
+    /[\p{Script=Arabic}\p{Bidi_Control}]/u.test(proposal)
+  )
+    return;
+  let sourceAt = 0;
+  let targetAt = 0;
+  let html = "";
+  for (const { original, corrected } of report.points) {
+    // Limit this to small, verified word permutations. Keep the existing
+    // renderer for punctuation, substitutions, long groups and deletions.
+    if (
+      !original ||
+      !corrected ||
+      corrected.length > 120 ||
+      original.length > 120 ||
+      alignAnswers(corrected, original)[0]?.type !== "order"
+    )
+      return;
+    let at = report.response.indexOf(original, sourceAt);
+    while (at >= 0 && !proposal.startsWith(corrected, targetAt + at - sourceAt))
+      at = report.response.indexOf(original, at + 1);
+    if (at < 0) return;
+    const context = report.response.slice(sourceAt, at);
+    if (!proposal.startsWith(context, targetAt)) return;
+    // Keep every learner-controlled character escaped, even outside the mark.
+    html += escape(context) + "<mark>" + escape(corrected) + "</mark>";
+    sourceAt = at + original.length;
+    targetAt += context.length + corrected.length;
+  }
+  const rest = report.response.slice(sourceAt);
+  if (proposal.slice(targetAt) !== rest) return;
+  return html + escape(rest);
+}
+
 /** All response/model text is escaped; headings and table order are shared by both apps. */
 export function renderCorrectionFeedback(report: CorrectionFeedback): string {
   const support = report.supportLanguage,
@@ -735,8 +779,12 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
     lang: "en" | "de" | "fa" = headingLanguage,
   ) =>
     `<section data-correction-section="${name}"><h3 ${attrs(lang)}>${escape(heading)}</h3>${content}</section>`;
-  const sentence = (value: string) =>
-    `<span ${attrs(language(value))}>${inline(value)}</span>`;
+  // Mark only proposals. Original text, Persian isolates and teacher
+  // feedback retain their existing safe rendering.
+  const sentence = (value: string, proposal = false) => {
+    const marked = proposal ? movedGroups(report, value) : undefined;
+    return `<span ${attrs(language(value))}>${marked ?? inline(value)}</span>`;
+  };
   const note = report.usageNote;
   const noteTitle =
     note?.kind === "style"
@@ -984,7 +1032,7 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
     (question
       ? options
       : report.correction
-        ? `<p class="correction-sentence" ${attrs(language(report.correction))}>${sentence(report.correction)}</p>` +
+        ? `<p class="correction-sentence" ${attrs(language(report.correction))}>${sentence(report.correction, true)}</p>` +
           spellingOnly +
           (report.meaningFa
             ? block("p", report.meaningFa, "correction-translation")

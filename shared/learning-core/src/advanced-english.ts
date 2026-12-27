@@ -373,8 +373,10 @@ export function englishRegisterQuestion(
   // Clarify only personal routines outside the existing, unambiguous
   // activity patterns. "They" may refer to tools used to work the soil.
   // Leave the passive alone when an explicit by-phrase names the agent.
+  // Sharing a room can describe a current habit or a former routine.
+  // Leave the passive use of a device for sharing data alone.
   const habit =
-    /^(?:I am|I['’]m|[Hh]e is|[Ss]he is|[Ww]e are|[Yy]ou are|(?:Most of |All of )?(?:[Mm]y|[Oo]ur|[Tt]heir|[Hh]is|[Hh]er) (?:parents|neighbours|neighbors|friends|colleagues|children) are) (?:already |quite )?used to (hear(?= (?:trains|planes|traffic|voices|loud noises|people) )|work(?= (?:with|from) )|live(?= (?:near |in (?:a|an|the|our|this|that) ))|drive(?= on (?:the other|the wrong|the right) side )|deal(?= with ))/u.exec(
+    /^(?:I am|I['’]m|[Hh]e is|[Ss]he is|[Ww]e are|[Yy]ou are|(?:Most of |All of )?(?:[Mm]y|[Oo]ur|[Tt]heir|[Hh]is|[Hh]er) (?:parents|neighbours|neighbors|friends|colleagues|children) are) (?:already |quite )?used to (share(?= (?:an?|the|our|my|their) (?:office|room|apartment|flat|desk|house|workspace|kitchen|bathroom|car) with )|hear(?= (?:trains|planes|traffic|voices|loud noises|people) )|work(?= (?:with|from) )|live(?= (?:near |in (?:a|an|the|our|this|that) ))|drive(?= on (?:the other|the wrong|the right) side )|deal(?= with ))/u.exec(
       text,
     );
   if (habit && !/ by (?:the|a|an|our|their|his|her) /u.test(text)) {
@@ -413,8 +415,10 @@ export function englishRegisterQuestion(
     }[support];
   // A purpose infinitive and an objection to the action are different
   // readings. Offer both only with an explicit, human passive complement.
+  // A proposal to be described in a particular way and an objection
+  // to that description have opposite meanings. Let the writer choose.
   const intention =
-    /\bobject(?:s|ed)? to be (photographed|filmed|recorded|interviewed|monitored|quoted|identified)(?=$|[, .!?])/u.exec(
+    /\bobject(?:s|ed)? to be (photographed|filmed|recorded|interviewed|monitored|quoted|identified|described|excluded|included|portrayed|treated|classified|named|represented|labelled|labeled|judged|questioned)(?=$|[, .!?])/u.exec(
       text,
     );
   if (intention) {
@@ -974,9 +978,51 @@ function actionPassive(sentence: string, offer: Offer) {
     );
 }
 
+// An inverted perfect and a past action under regret both require a
+// participle. A closed subject prevents moving a word out of a noun
+// group, for example "the court record" or "a new saw".
+function narrativePerfect(sentence: string, offer: Offer) {
+  const m =
+    /^(?:(?:Never|Rarely|Seldom|Hardly|Scarcely|Barely|Only then) had (?:I|you|he|she|we|they|it|(?:the|our|their|his|her) (?:[a-z-]+ ){0,2}(?:court|judges?|witnesses|jury|committee|students|team|police|workers|company|teachers?|council|panel|author|experts|researchers|board|audience)) (?:ever |already |before )?|(?:I|[Ss]he|He|You|We|They|(?:The|Our|Their) (?:authors?|members|students?|clients?|employees?|friends?)) regret(?:s|ted)? (?:not |ever )?having (?:already |previously |ever |not )?)([a-z]+)(?= |,|$)/du.exec(
+      sentence,
+    );
+  if (m && Object.hasOwn(forms, m[1]!)) {
+    const part = forms[m[1]!]!;
+    const tail = sentence.slice(m.indices![1]![1]);
+    if (possibleSpokeNoun(m[1]!, tail.split(" ")[1] ?? "")) return;
+    if (
+      m[1] === "saw" &&
+      !/^ (?:such|so|anything|nothing|the|this|that|them|it|me|an?|us|him|her|you|anyone)\b/u.test(
+        tail,
+      )
+    )
+      return;
+    offer(
+      m[0].includes("having ") ? "enRegret" : "enPart",
+      m.indices![1]![0],
+      m[1]!,
+      part,
+      part,
+    );
+  }
+  // Ring as a telephone signal is rang/rung. Ringed surrounding an
+  // object is a different verb, so require a signal and a past condition.
+  const signal =
+    /\b[Ii]f (?:the|my|our|his|her|your|their|a) (?:alarm|bell|phone|telephone|doorbell|school bell|mobile|alarm clock) had (?:not |already |only |never |just )?(rang)(?=$|,| (?:before|earlier|sooner|on time|twice|again|in time|at|during|while|when|later|that|as|for|more|loudly)\b)/du.exec(
+      sentence,
+    );
+  if (
+    signal &&
+    /\b(?:would|could|might|should) (?:not |never )?have\b/u.test(sentence)
+  )
+    offer("enPart", signal.indices![1]![0], "rang", "rung", "rung");
+}
+
 export function reviewEnglishAuxiliaries(sentence: string, offer: Offer) {
   // Match each dependency on the untouched sentence before resolving overlaps.
   // Keep the frame-level review advisory and aligned to the original.
+  // Use the shared irregular forms only inside closed perfect constructions.
+  narrativePerfect(sentence, offer);
   reviewEnglishFrames(sentence, offer);
   extendedEnglishClauses(sentence, offer);
   pastAuxiliaries(sentence, offer);

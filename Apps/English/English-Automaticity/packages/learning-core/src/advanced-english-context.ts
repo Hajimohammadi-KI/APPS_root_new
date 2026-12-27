@@ -1,3 +1,7 @@
+// Distinguish an object, an embedded question and a fronted adverb.
+import { englishFrames } from "./advanced-governors";
+// Recognise a completed subject before pairing a distant verb.
+import { englishSubjects } from "./advanced-subjects";
 import type { Offer } from "./advanced-writing";
 
 // A named course and a completed calendar year must belong to this
@@ -22,8 +26,10 @@ function completedStudies(sentence: string, offer: Offer) {
 // adjuncts of degree/time ("risen by ten per cent", "expired by noon")
 // which use by without introducing an agent.
 function reportingPassives(sentence: string, offer: Offer) {
+  // A completed survey can have a named agent. A deadline alone is
+  // insufficient for this construction, so keep the agent requirement.
   const perfect =
-    /^(?:The|These|Those|This|Our|Their) (?:original |latest |published |revised |new |final )?(?:software|equipment|system|programme|program|package|files?|devices?|computers?|findings|figures|data|results|statistics|claims|documents?|contracts?|reports?|estimates|records|evidence|agreement|application|information|statement|decision|proposal|request) (?:is|are|was|were) (?:widely |generally |now |also |still |wrongly )?(?:believed|thought|reported|said|assumed|claimed|considered|understood|expected) to have (?:already |previously |deliberately |repeatedly |also )?(installed|updated|repaired|replaced|forged|misinterpreted|misunderstood|manipulated|falsified|altered|fabricated|suppressed|ignored|signed|approved|rejected|questioned|misrepresented|overlooked|published|verified|analysed|analyzed|reviewed|distorted|exaggerated|withdrawn|withheld|deleted|revised) by (?:the |an? |our |their |his |her |its )?(?:(?:original|independent|senior|government|local|other|external|technical|support|maintenance|former|relevant|international|financial|research) ){0,2}(?:consultants?|technicians?|contractors?|engineers?|panels?|experts?|team|officials?|ambassadors?|authors?|ministers?|committee|investigators?|authorities|government|company|researchers?|agency|analysts?|directors?|lawyers?|auditors?|editors?|media|press|board|court)(?= |,|$)/du.exec(
+    /^(?:The|These|Those|This|Our|Their) (?:original |latest |published |revised |new |final )?(?:surveys?|inspections?|assessments?|investigations?|experiments?|examinations?|audits?|studies|study|software|equipment|system|programme|program|package|files?|devices?|computers?|findings|figures|data|results|statistics|claims|documents?|contracts?|reports?|estimates|records|evidence|agreement|application|information|statement|decision|proposal|request) (?:is|are|was|were) (?:widely |generally |now |also |still |wrongly )?(?:believed|thought|reported|said|assumed|claimed|considered|understood|expected|supposed) to have (?:already |previously |deliberately |repeatedly |also )?(completed|carried out|conducted|performed|undertaken|installed|updated|repaired|replaced|forged|misinterpreted|misunderstood|manipulated|falsified|altered|fabricated|suppressed|ignored|signed|approved|rejected|questioned|misrepresented|overlooked|published|verified|analysed|analyzed|reviewed|distorted|exaggerated|withdrawn|withheld|deleted|revised) by (?:the |an? |our |their |his |her |its )?(?:(?:original|independent|separate|senior|government|local|other|external|technical|support|maintenance|former|relevant|international|financial|research) ){0,2}(?:consultants?|technicians?|contractors?|engineers?|panels?|experts?|team|officials?|ambassadors?|authors?|ministers?|committee|investigators?|authorities|government|company|researchers?|agency|analysts?|directors?|lawyers?|auditors?|editors?|media|press|board|court)(?= |,|$)/du.exec(
       sentence,
     );
   if (perfect)
@@ -100,8 +106,10 @@ function complementsAndContrasts(sentence: string, offer: Offer) {
   }
   // With a preposition of means the dependent action is a gerund.
   // Leave point by point, pay by card and a noun after by alone.
+  // Require a direct object here. Noun phrases such as disregard for
+  // the evidence must not turn into a gerund.
   const means =
-    /(?:^| )by (?:simply |merely |only |just |repeatedly )?(point(?= to )|refer(?= to )|warn(?= (?:the |a |our |their |his |her |your |my |them\b|us\b))|avoid(?= (?:the |any |a |an ))|explain(?= (?:the |how |why |what |that ))|compare(?= (?:the |these |our |both ))|reduce(?= (?:the |our |their |your ))|inform(?= (?:the |our |them\b|us\b)))/du.exec(
+    /(?:^| )by (?:simply |merely |only |just |repeatedly )?((?:disregard|ignore|dismiss|reject|exclude|investigate|consider|interpret|address|discuss|examine|analyse|analyze)(?= (?:the|an?|those|these|their|our|his|her|conflicting|such|all|both|other) )|point(?= to )|refer(?= to )|warn(?= (?:the |a |our |their |his |her |your |my |them\b|us\b))|avoid(?= (?:the |any |a |an ))|explain(?= (?:the |how |why |what |that ))|compare(?= (?:the |these |our |both ))|reduce(?= (?:the |our |their |your ))|inform(?= (?:the |our |them\b|us\b)))/du.exec(
       sentence,
     );
   if (means && !/(?:^| )point$/iu.test(sentence.slice(0, means.index))) {
@@ -170,15 +178,17 @@ function matrixAgreement(sentence: string, offer: Offer) {
     /^(?:The|Our|Their|These|Those) (minutes|records|transcripts|summaries|notes|details|findings|results|conclusions|outcomes) of (?:(?:the|our|their|this|that|each|a|an|last (?:week|month|year)['’]s|yesterday['’]s) )(?:(?:recent|last|first|final|second|annual|monthly|weekly|public|latest|previous|joint|original|independent|official) ){0,2}(?:meeting|hearing|trial|debate|workshop|conference|session|inquiry|investigation|study|survey|review|interview|consultation|experiment|audit|analysis) (has) (?:(?:still|not|finally|already|recently|now|never|just|yet|also) ){0,3}been (?:released|published|distributed|circulated|approved|disclosed|sent|shared|reported|announced|made|lost|found|confirmed|revised|recorded|reviewed|discussed|submitted|verified|questioned|withdrawn)\b/du.exec(
       sentence,
     );
+  // Keep the modifier in the example, whether the head is singular
+  // or plural. An embedded extent clause belongs to its own lesson.
   if (archive)
-    offer("enHead", archive.indices![2]![0], "has", "have", archive[1]);
+    offer("enModified", archive.indices![2]![0], "has", "have", archive[1]);
   const event =
     /^The (?:sudden |unexpected |temporary |permanent |early |recent |gradual |rapid |eventual |proposed |planned )?(closure|loss|arrival|departure|removal|cancellation|absence|disappearance|withdrawal|rejection|introduction|failure|publication|adoption|creation|opening|sale|retirement) of (?:the |our |their |both |these |those )?(?:(?:two|three|four|five|many|several|numerous|other|both|new|key|important|local|major|large|small|earliest|last|remaining|old|original) ){0,3}(?:branches|clients|offices|shops|stores|factories|jobs|schools|libraries|companies|workers|employees|visitors|customers|investors|members|hospitals|businesses|buildings|services|courses|trains|flights|contracts|projects|rules|measures|restrictions|reports|laws|documents|proposals|applications|funds|resources|products|suppliers|books) (were|are) (?=(?:an? (?:serious |major |real |huge |significant |severe |great |complete |welcome )?(?:blow|setback|problem|shock|surprise|challenge|concern|relief|success|disappointment|turning point|sign|mistake|risk|threat|loss|priority)|unexpected|announced|unavoidable|inevitable|confirmed|regrettable|necessary|controversial|unfortunate)\b)/du.exec(
       sentence,
     );
   if (event)
     offer(
-      "enHead",
+      "enModified",
       event.indices![2]![0],
       event[2]!,
       event[2] === "were" ? "was" : "is",
@@ -264,6 +274,9 @@ function perfectInfinitive(sentence: string, offer: Offer) {
 }
 
 export function extendedEnglishClauses(sentence: string, offer: Offer) {
+  // Agreement and the local edits below refer to the unchanged draft.
+  englishSubjects(sentence, offer);
+  englishFrames(sentence, offer);
   completedStudies(sentence, offer);
   reportingPassives(sentence, offer);
   precedingEvent(sentence, offer);

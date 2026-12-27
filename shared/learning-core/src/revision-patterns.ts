@@ -16,6 +16,11 @@ import { academicObject, conversationPartner } from "./local-writing-clauses";
 // Advisory patterns for an open draft only. These suggestions never enter
 // grading, a closed answer key, or the learner's saved response.
 import type { WritingIssue } from "./writing-rules";
+import {
+  generalSentenceIssues,
+  guessesPresent,
+} from "./general-sentence-rules";
+import { knownGermanWord } from "./local-writing";
 import { englishTransfer, germanTransfer } from "./transfer-patterns";
 import { englishSentences, germanSentences } from "./sentence-patterns";
 import { englishDraftRevisions } from "./english-draft-revisions";
@@ -959,5 +964,28 @@ export function revisionIssues(
         );
     }
   }
-  return result;
+  // A bare verb beside a finished time ("He go there last week") may stand for
+  // the past. Do not present the present tense as its correction.
+  const specific = result.filter((issue) => {
+    if (language === "en") return !guessesPresent(text, issue);
+    const before = text.slice(0, issue.start);
+    // A dash already separates "— bevor ich ging" and "— sondern".
+    if (issue.replacement.startsWith(",") && /[–—]\s*$/u.test(before))
+      return false;
+    // "Wie auch immer, ihr braucht" is a remark, not a dependent clause.
+    return !(
+      issue.ruleId.endsWith("afterDependent") &&
+      /(?:^|[.!?]\s+)(?:Wie|Was|Wer|Wo) auch immer, $/u.test(before)
+    );
+  });
+  return [
+    ...specific,
+    ...generalSentenceIssues(
+      text,
+      language,
+      support,
+      specific,
+      knownGermanWord,
+    ),
+  ];
 }

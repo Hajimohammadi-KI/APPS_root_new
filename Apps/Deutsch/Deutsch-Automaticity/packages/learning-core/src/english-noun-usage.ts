@@ -109,6 +109,20 @@ function countryArticle(text: string, start: number, name: string) {
     return;
   if (!prefix.trim() || /[.!?]\s+$/u.test(prefix))
     return subjectVerb.test(tail) ? "The " + name : undefined;
+  // An address names city, state and country without an article:
+  // "in Vero Beach, Florida, United States".
+  if (/\p{Lu}[\p{L}.]+, $/u.test(prefix) && !/ (?:and|or) $/u.test(prefix)) {
+    const places = /(?:\p{Lu}[\p{L}.]+(?: \p{Lu}[\p{L}.]+)*, )+$/u.exec(
+      prefix,
+    )![0];
+    if (
+      !/^(?:, | (?:and|or) )(?:(?:and|or) )?(?:the )?\p{Lu}/u.test(tail) &&
+      !/^(?:Germany|France|Spain|Italy|China|Japan|India|Canada|Mexico|Iran|Russia|Australia|Brazil|Turkey|Austria|Poland|Sweden|Norway|Denmark|Belgium|Portugal|Greece|Egypt|Ireland)\b/u.test(
+        places,
+      )
+    )
+      return;
+  }
   if (!countryFrame.test(prefix) || !endsName.test(tail)) return;
   return "the " + name;
 }

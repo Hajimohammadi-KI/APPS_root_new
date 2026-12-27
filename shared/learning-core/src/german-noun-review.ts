@@ -409,6 +409,24 @@ export function germanNounReview(
     // Neither a modifier nor a preposition should be promoted to a
     // homographic noun (Gewissen or the dative plural Wegen).
     if (token === "gewissen" || token === "wegen") continue;
+    // "wie der weg war" says that someone was gone. "die rechten Worte" has an
+    // adjective before a capitalized noun. "nahm an den ... 2009 teil" ends
+    // with a separated prefix. None of them is a noun.
+    if (
+      (token === "weg" &&
+        /^(?:ist|sind|war|waren|wäre)$/u.test(words[head + 1] ?? "") &&
+        /^(?:[.!?,;]|$)/u.test(words[head + 2] ?? "")) ||
+      (token === "rechten" && /^\p{Lu}/u.test(tokens[head + 1]?.[0] ?? "")) ||
+      (token === "teil" && counted && /^[.!?,;]?$/u.test(words[head + 1] ?? ""))
+    )
+      continue;
+    // The older dative -e belongs to a single year: aus dem Jahre 1969.
+    if (
+      token === "Jahre" &&
+      article === "dem" &&
+      /^\d{3,4}$/u.test(words[head + 1] ?? "")
+    )
+      continue;
     // A neuter article can introduce an activity. The same spelling
     // in the plural lexicon is insufficient evidence to change number.
     if (
@@ -501,6 +519,33 @@ export function germanNounReview(
         action,
       );
     if (participates) kind = "dat";
+    // "in einer Stunde" and "vor einem Jahr" locate a point in time.
+    if (
+      /^(?:in|vor)$/u.test(prep) &&
+      /^eine?$/u.test(article) &&
+      /^(?:Sekunde|Minute|Stunde|Tag|Woche|Monat|Jahr|Weile)$/u.test(capital)
+    )
+      kind = "dat";
+    // In "In eine Gespräch sagt er" and "innerhalb ein Woche" gender and case
+    // are both open. Repairing only the gender would teach the wrong case.
+    if (
+      !kind &&
+      /^eine?$/u.test(article) &&
+      ((i === 1 &&
+        /^(?:in|an|auf|vor|unter|über|hinter|neben|zwischen)$/u.test(prep)) ||
+        /^(?:innerhalb|außerhalb|während|wegen|trotz|statt|anstatt|aufgrund)$/iu.test(
+          words[i - 1] ?? "",
+        ))
+    )
+      continue;
+    // These verbs take a dative object. Never teach ein → eine Frau here.
+    if (
+      !kind &&
+      /\b(?:begegn|helf|hilf|half|halfen|dank|folg|gehör|gefall|gefäll|gefiel|antwort|gratulier|vertrau|schad|droh|ähnel)\p{Ll}* (?:\p{L}+ )?$/u.test(
+        before,
+      )
+    )
+      continue;
     // Invariant nouns are not necessarily plural. In a nominative
     // group like der neue Mitarbeiter only the singular takes der here.
     if (

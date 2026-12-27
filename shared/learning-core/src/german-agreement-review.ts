@@ -386,6 +386,13 @@ function checkClause(
     return;
   const form = token.value.toLowerCase();
   if (token.value !== form && verbAt !== 0) return;
+  // "damit es fünfzig sind": sein agrees with the plural after es.
+  if (
+    dependent &&
+    /^(?:sind|waren|wären|seien)$/u.test(form) &&
+    words.slice(0, 3).some((word) => word.value === "es")
+  )
+    return;
   const verb = forms.get(form);
   if (!verb) return;
   const tail = words
@@ -470,6 +477,9 @@ function checkClause(
     )
   )
     return;
+  // "als ich mich entschloss in ihr Land zu fahren": the clause ends in an
+  // infinitive group, so its last word is not the finite verb.
+  if (dependent && verb.lemma === form && rest.at(-1) === "zu") return;
   const last = rest.at(-1),
     person = subj.person;
   // Inverted ihr is also the dative pronoun. Keep it ambiguous unless
@@ -649,6 +659,21 @@ export function germanAgreementReview(
         /^(?:und|aber|oder|sondern|dann|danach|später|auch|anschließend)$/iu.test(
           pieces[i + 1]?.[0]?.value ?? "",
         )
+      )
+        continue;
+      // "wie man ein Verb nehmen, es halbieren und verteilen kann": a later
+      // segment supplies the modal shared by this infinitive.
+      if (
+        subordinator.test(piece[0]?.value ?? "") &&
+        /(?:en|ern|eln)$/u.test(piece.at(-1)?.value ?? "") &&
+        pieces.slice(i + 1).some((later) => {
+          const [infinitive, shared] = later.slice(-2);
+          return (
+            !subordinator.test(later[0]?.value ?? "") &&
+            /(?:en|ern|eln)$/u.test(infinitive?.value ?? "") &&
+            modal.has(forms.get(shared?.value ?? "")?.lemma ?? "")
+          );
+        })
       )
         continue;
       let antecedent: Subject | undefined;

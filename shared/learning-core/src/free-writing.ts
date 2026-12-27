@@ -1,3 +1,4 @@
+import { guessesPresent } from "./general-sentence-rules";
 import { modalBases } from "./writing-patterns";
 import { graphAdvice } from "./grammar-graph-feedback";
 import { compatibleGrammarEdit, grammarGraph } from "./grammar-graph";
@@ -758,7 +759,10 @@ function ruleHints(
   support: "fa" | "en" | "de",
 ) {
   const revisions = revisionIssues(response, language, support);
-  const issues = writingIssues(response, language);
+  // The tense beside a finished time is the learner's decision.
+  const issues = writingIssues(response, language).filter(
+    (issue) => language !== "en" || !guessesPresent(response, issue),
+  );
   // One checker quotes the entire German clause, the other only the
   // verb and complement. Prefer the smaller offset when BOTH render the
   // very same clause; this leaves the conjunction free to receive a comma.

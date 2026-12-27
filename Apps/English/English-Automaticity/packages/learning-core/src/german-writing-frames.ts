@@ -268,6 +268,9 @@ function infinitives(s: string, add: Offer) {
   )) {
     const cue = m[1]!,
       body = m[3]!;
+    // In "Wie schwer ist es eine Arbeit zu finden?" the pronoun es still
+    // belongs to the first clause, so the boundary is not before it.
+    if (/ ist$/u.test(cue) && /^es /u.test(body)) continue;
     // With versuchen and versprechen the infinitive can form part of
     // a complex predicate (§73 E4). Preserve either reading. Close an
     // already marked clause only when the following predicate is clear.

@@ -287,6 +287,7 @@ function grammatical(
     return { replacement: "für", kind: "preposition" };
   return null;
 }
+const sorted = (word: string) => [...word.toLowerCase()].sort().join("");
 function spell(
   lex: Lexicon,
   lang: WritingLanguage,
@@ -377,6 +378,24 @@ function spell(
     )
       return { replacement: base + "es", kind: "spelling" };
   }
+  // A missing double consonant before -en restores the infinitive or plural.
+  // Ranking alone can prefer kenne to kennen after a plural subject.
+  // Before a noun the word may be a determiner: kenen Sinn is keinen Sinn.
+  if (
+    lang === "de" &&
+    !capital &&
+    /[aeiouäöü][fklmnprst]en$/u.test(w) &&
+    !/^\s+\p{Lu}/u.test(following)
+  ) {
+    const doubled = w.slice(0, -2) + w.at(-3) + "en";
+    if (w.length >= 5 && lex.words[lex.id(doubled)] === doubled)
+      return { replacement: doubled, kind: "spelling" };
+  }
+  if (lang === "en" && !capital && /^(?:celars?|neded)$/u.test(w))
+    return {
+      replacement: w === "neded" ? "needed" : w.replace("cel", "cell"),
+      kind: "spelling",
+    };
   const plausible = plausibleForm(lex, lang, w, capital);
   if (w.length >= 4 && !plausible) {
     const reading = spellingInContext(
@@ -996,6 +1015,10 @@ function describe(
   };
 }
 
+/** Membership in the German word list, for rules that derive a verb form. */
+export const knownGermanWord = (word: string) =>
+  (banks.de ??= lookup(de)).id(word) >= 0;
+
 // The network ranks local token replacements. No free generation, insertion
 // of facts, change to a numeric value, grading or writing back into the draft.
 export function predictLocalEdits(
@@ -1090,6 +1113,12 @@ export function predictLocalEdits(
         /^(?:name|nachname|surname)$/u.test(lower[i - 2] ?? ""))
     )
       continue;
+    // The surname after an initial and a given name: S. Harvey Mudd.
+    if (
+      /^\p{Lu}/u.test(original) &&
+      /(?:^|\s)\p{Lu}\. (?:\p{Lu}\p{Ll}+ )?$/u.test(before)
+    )
+      continue;
     const hint = contextual.get(start);
     // The following infinitive may itself contain a typo. Defer the
     // Statt/Satt choice until the spelling pass has seen the entire phrase.
@@ -1134,6 +1163,25 @@ export function predictLocalEdits(
               intent,
               support,
             ));
+    // In running text two capitalized words in a row form a personal name or
+    // a place name (Johan Hagstrom, Kieler Hafen). An unknown one is no typo.
+    // Swapped letters (Hrern for Herrn) still count as one.
+    if (
+      change &&
+      lang === "de" &&
+      i > 0 &&
+      /^\p{Lu}\p{Ll}+$/u.test(original) &&
+      /^\p{Lu}\p{Ll}+$/u.test(right) &&
+      /^\s+$/u.test(response.slice(end, seq[i + 1]!.index!)) &&
+      (/er$/u.test(original) ||
+        (!lex.protectedWord(right.toLowerCase()) &&
+          sorted("replacement" in change ? change.replacement : original) !==
+            sorted(original))) &&
+      /^(?:von|mit|bei|durch|und|für|im|am|in|zum|zur|der|die|das|dem|den|[.])$/u.test(
+        left,
+      )
+    )
+      continue;
     if (!change) {
       // Only a listed short-word contrast may be reconsidered. Let the
       // adjacent words settle before matching the same construction again.

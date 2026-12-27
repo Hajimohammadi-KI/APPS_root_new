@@ -161,6 +161,8 @@ export function keepSpelling(lex: Lexicon, lang: WritingLanguage, w: string) {
     )
   )
     return true;
+  // Rare but correct words one letter away from floating, livers or clear.
+  if (lang === "en" && /^(?:flout(?:s|ed|ing)?|livres?)$/u.test(w)) return true;
   // A step on a scale is a gradation. Protect both numbers before
   // candidate scoring can prefer the more frequent graduation.
   if (lang === "en" && /^gradations?$/u.test(w)) return true;

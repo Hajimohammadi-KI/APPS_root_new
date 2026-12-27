@@ -539,6 +539,8 @@ function checkSentence(clause: string, start: number, add: Add) {
     };
     if (word === "aber" || word === "sondern") {
       if (
+        // A dash already separates the contrast.
+        !/[–—-]\s*$/u.test(prefix) &&
         before.length >= 3 &&
         ((word === "sondern" &&
           /\b(?:nicht|kein(?:e|en|em|er|es)?|nie)\b/u.test(prefix)) ||

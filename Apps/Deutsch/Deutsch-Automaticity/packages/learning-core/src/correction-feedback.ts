@@ -1078,6 +1078,18 @@ export function renderCorrectionFeedback(
     : report.source === "ai" || report.source === "bounded"
       ? guide(labels[report.source], "correction-source")
       : "";
+  // The checker can miss an error in the sentence it has just revised.
+  const incompleteNotice =
+    ungraded && report.source === "bounded" && report.correction
+      ? guide(
+          tr(
+            "شاید خطای دیگری هم مانده باشد.",
+            "Other errors may remain.",
+            "Weitere Fehler sind möglich.",
+          ),
+          "correction-source",
+        )
+      : "";
   // A diagnostic gap should lead to one concrete check, never three
   // empty error sections. Keep any task-specific next step and reminders.
   const checking = report.selfReview || meaningOnly;
@@ -1309,5 +1321,5 @@ export function renderCorrectionFeedback(
     ? block("p", report.example) +
       (report.exampleMeaningFa ? block("p", report.exampleMeaningFa) : "")
     : "";
-  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${summaryHtml}${sourceNotice}${nameNotice}${correctionSection}${comparisonNote}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), proof + illustration, support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, report.source === "bounded" && !report.nextExercise.includes("\n") ? guide(report.nextExercise) : block("p", report.nextExercise))}</div>`;
+  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${summaryHtml}${sourceNotice}${incompleteNotice}${nameNotice}${correctionSection}${comparisonNote}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), proof + illustration, support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, report.source === "bounded" && !report.nextExercise.includes("\n") ? guide(report.nextExercise) : block("p", report.nextExercise))}</div>`;
 }

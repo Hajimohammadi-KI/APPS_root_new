@@ -327,9 +327,38 @@ export function resolveLearningPath(
         ),
       );
   }
-  const preferred = draftUnit?.level === level ? draftUnit.id : undefined;
+  // Continue saves the last submitted session too. In beginner practice that
+  // receipt must not pin the same topic forever. Explicit topics and real
+  // drafts already returned above, and repairs and reviews still go first.
+  const completedBeginner =
+    (level === "A1" || level === "A2") && !!session?.submittedId;
+  const preferred =
+    draftUnit?.level === level && !completedBeginner ? draftUnit.id : undefined;
+
+  // Direct A2 entrants cannot visit A1 prerequisites in an A2-only session.
+  // Keep the within-level teaching order, pilot exclusions and original
+  // curriculum intact. This is a ranking view, never evidence of A1 mastery.
+  let ranking = policyPack;
+  if (level === "A2") {
+    const earlier = new Set(
+      pack.units.filter((unit) => unit.level === "A1").map((unit) => unit.id),
+    );
+    ranking = {
+      ...policyPack,
+      units: policyPack.units.map((unit) =>
+        unit.level === level
+          ? {
+              ...unit,
+              prerequisites: unit.prerequisites.filter(
+                (id) => !earlier.has(id),
+              ),
+            }
+          : unit,
+      ),
+    };
+  }
   const next = selectNextLearningTask(
-    policyPack,
+    ranking,
     state,
     at,
     level,
@@ -339,7 +368,9 @@ export function resolveLearningPath(
   return next?.task
     ? withDraft(
         selected(
-          next.unit,
+          // Display the original prerequisites even for a direct A2 start.
+          policyPack.units.find((unit) => unit.id === next.unit.id) ??
+            next.unit,
           next.task,
           saved ? "saved_choice" : preferred ? "continued" : "recommendation",
           next.reason,

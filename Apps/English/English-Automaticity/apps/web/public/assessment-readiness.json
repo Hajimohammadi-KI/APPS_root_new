@@ -1,6 +1,6 @@
 {
   "language": "en",
-  "contentVersion": "2026-12-25.2",
+  "contentVersion": "2026-12-27.1",
   "units": [
     {
       "id": "en.c.001",
@@ -9,7 +9,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 19,
+          "tasks": 51,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -28,7 +28,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 10,
+          "tasks": 42,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -47,7 +47,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 13,
+          "tasks": 45,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -66,7 +66,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -85,7 +85,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 10,
+          "tasks": 42,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -104,7 +104,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 10,
+          "tasks": 42,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -123,7 +123,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 22,
+          "tasks": 54,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -142,7 +142,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 11,
+          "tasks": 43,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -161,7 +161,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -180,7 +180,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 10,
+          "tasks": 42,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -199,7 +199,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 14,
+          "tasks": 46,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -218,7 +218,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 10,
+          "tasks": 42,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -237,7 +237,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 14,
+          "tasks": 46,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -256,7 +256,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -275,7 +275,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 18,
+          "tasks": 50,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -294,7 +294,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -313,7 +313,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -332,7 +332,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -351,7 +351,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 10,
+          "tasks": 42,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -370,7 +370,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 10,
+          "tasks": 42,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -389,7 +389,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -408,7 +408,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -427,7 +427,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -446,7 +446,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 10,
+          "tasks": 42,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -465,7 +465,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -484,7 +484,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 13,
+          "tasks": 45,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -503,7 +503,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 10,
+          "tasks": 42,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -522,7 +522,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 10,
+          "tasks": 42,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -1605,7 +1605,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -1624,7 +1624,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -1643,7 +1643,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -1662,7 +1662,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -1681,7 +1681,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -1700,7 +1700,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 12,
+          "tasks": 44,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -2137,7 +2137,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 7,
+          "tasks": 39,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -2156,7 +2156,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 7,
+          "tasks": 39,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -2175,7 +2175,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 7,
+          "tasks": 39,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -2194,7 +2194,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 7,
+          "tasks": 39,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -2213,7 +2213,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 7,
+          "tasks": 39,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -2251,7 +2251,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 7,
+          "tasks": 39,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },
@@ -2346,7 +2346,7 @@
       "modes": [
         {
           "modality": "writing",
-          "tasks": 7,
+          "tasks": 39,
           "contentReviewed": 0,
           "evaluatorApproved": 0
         },

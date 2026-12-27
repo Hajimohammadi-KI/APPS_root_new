@@ -26,6 +26,8 @@ import { reviseSpokenSamples } from "./lib/spoken-sample-revisions";
 import { reviseA1Practice } from "./lib/a1-practice-revisions";
 // Higher levels retain distinct task versions, independent of the A1 pass.
 import { reviseAdvancedPractice } from "./lib/advanced-practice-revisions";
+// Add new daily exercises only after the historical replacements are resolved.
+import { addBeginnerPractice } from "./lib/beginner-practice";
 import { validateGeneratedPractice } from "./lib/grammar-scope";
 import { readProtectedMaterial } from "./lib/grammar-scope-files";
 
@@ -98,8 +100,8 @@ for (const [language, app] of [
     ),
   );
   // Validate all replacement definitions before either app receives a new catalog.
-  const pack = reviseAdvancedPractice(
-    reviseA1Practice(reviseSpokenSamples(scenes)),
+  const pack = addBeginnerPractice(
+    reviseAdvancedPractice(reviseA1Practice(reviseSpokenSamples(scenes))),
   );
   const revisedIssues = validateCurriculum(pack);
   if (revisedIssues.length) throw new Error(revisedIssues.join("\n"));

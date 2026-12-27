@@ -190,8 +190,10 @@ function readSubject(
     if (noun && (plural.has(noun) || singular.has(noun))) {
       // These nouns keep their singular form in the plural. Require an
       // explicit number cue rather than treating every Mädchen as singular.
+      // Der Fehler and die Fehler also share a spelling. A passive
+      // modal still agrees with this subject, even after werden.
       const invariant =
-        /^(?:Lehrer|Schüler|Schlüssel|Computer|Drucker|Mädchen|Zimmer|Fenster)$/u.test(
+        /^(?:Lehrer|Schüler|Schlüssel|Computer|Drucker|Mädchen|Zimmer|Fenster|Fehler)$/u.test(
           noun,
         );
       const count = invariant
@@ -250,6 +252,17 @@ function travelAuxiliary(lemma: string, rest: string[], participle: string) {
 
 const durationNoun = /^(?:Stunde|Stunden|Woche|Wochen|Monate|Jahre|Tage)$/u;
 function competingSubject(lemma: string, rest: string[]) {
+  // In "die Fehler hat niemand gesehen" the fronted plural is an
+  // object. A later nominative pronoun can govern the finite verb even
+  // after intervening adverbs or in a subordinate clause.
+  if (
+    rest.some((word) =>
+      /^(?:niemand|jemand|irgendjemand|keiner|jeder|man|einer|irgendeiner|mancher)$/u.test(
+        word,
+      ),
+    )
+  )
+    return true;
   // Even an apparent intransitive can be the first part of a separable
   // verb, as in "Die Kinder geht das nichts an".
   if (/^(?:ich|du|er|sie|es|wir|ihr|Sie|man|der|die|das)$/u.test(rest[0] ?? ""))

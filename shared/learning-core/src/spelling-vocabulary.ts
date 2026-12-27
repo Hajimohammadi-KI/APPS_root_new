@@ -92,6 +92,17 @@ const protectedForms = {
   ),
 };
 export function keepSpelling(lex: Lexicon, lang: WritingLanguage, w: string) {
+  // A funder need not be the founder. A payer need not be a player.
+  // Protect possessives as well as both numbers before ranking typos.
+  if (lang === "en" && /^(?:funder|payer)(?:s['’]?|['’]s)?$/u.test(w))
+    return true;
+  // These are independent nouns, even when conversational data favours
+  // Auswertung, Begründung or Anstellung. Never teach a different action.
+  if (
+    lang === "de" &&
+    /^(?:ausweitung|aufwertung|begrünung|abstellung)(?:en)?$/u.test(w)
+  )
+    return true;
   // British spelling and ordinary technical words can be one keystroke
   // away from an unrelated common word. Do not change their meanings.
   if (

@@ -1,6 +1,133 @@
 // Teach each confirmed structural edit in the support language. The
 // follow-up changes the topic so it cannot stand in for the answer.
 export const contextLessons = {
+  // Explain the sound/spelling confusion without changing the learner's modal.
+  enModalHave: {
+    note: {
+      fa: "ممکن است شکل کوتاه have شبیه of شنیده شود. بعد از «{cue}» برای اشاره به گذشته have بنویس و شکل سوم فعل را نگه دار.",
+      en: "The short form of have can sound like of. For the past, write have after “{cue}” and keep the past participle.",
+      de: "Die Kurzform von have klingt oft wie of. Schreibe für die Vergangenheit nach „{cue}“ das Hilfsverb have und behalte die dritte Verbform bei.",
+    },
+    example: "I should have checked the address.",
+    followup: {
+      fa: "با could have بگو دیروز چه کاری را می‌توانستی انجام بدهی.",
+      en: "Use could have to name something you had the chance to do yesterday.",
+      de: "Schreibe mit could have, was du gestern hättest tun können.",
+    },
+  },
+  // Separate an event happening from passing a place or straining food.
+  deHappen: {
+    note: {
+      fa: "اینجا passieren یعنی اتفاق افتادن و در گذشته با sein می‌آید. برای حالت فرضی با das یا es از wäre استفاده کن. mir یا uns می‌گوید این اتفاق برای چه کسی افتاده است.",
+      en: "Here passieren means to happen and takes sein in the perfect. Use wäre with das or es for the imagined past. A dative such as mir tells us who is affected.",
+      de: "Passieren bedeutet hier geschehen und bildet das Perfekt mit sein. Im Konjunktiv II der Vergangenheit steht bei das oder es die Form wäre. Der Dativ zeigt, wem es passiert.",
+    },
+    example: "Ohne deine Warnung wäre mir das auch passiert.",
+    followup: {
+      fa: "با Das wäre uns شروع کن و با passiert بگو چه اتفاقی ممکن بود برای شما هم بیفتد.",
+      en: "Start with Das wäre uns and use passiert to imagine what would have happened to your group.",
+      de: "Beginne mit „Das wäre uns“ und ergänze mit passiert, unter welchen Umständen es euch ebenso ergangen wäre.",
+    },
+  },
+  // Gewusst and gekannt require haben, even when the result uses sein.
+  deKnowCondition: {
+    note: {
+      fa: "«{cue}» با فعل کمکی haben می‌آید. برای شرطِ مربوط به گذشته، شکل مناسب hätte را با فاعل هماهنگ کن و آخر بندِ wenn بگذار. فعل کمکیِ بخش نتیجه می‌تواند متفاوت باشد.",
+      en: "“{cue}” takes haben. For this past condition, place the form of hätte that agrees with the subject at the end of the wenn-clause. The result can use a different auxiliary.",
+      de: "„{cue}“ gehört zu einem Verb mit haben. Setze im wenn-Satz die zum Subjekt passende Form von hätte ans Ende. Der Hauptsatz kann ein anderes Hilfsverb haben.",
+    },
+    example: "Wenn wir den Weg gekannt hätten, wären wir früher da gewesen.",
+    followup: {
+      fa: "با Wenn du das gewusst شروع کن و بنویس اگر این را می‌دانستی، چه تصمیمی می‌گرفتی.",
+      en: "Start with Wenn du das gewusst and describe the decision you would have made.",
+      de: "Beginne mit „Wenn du das gewusst“ und beschreibe, wie du dich entschieden hättest.",
+    },
+  },
+  // Keep the particle on a separable weak verb. Do not teach this as a
+  // general rule for every German past participle.
+  deWeakParticiple: {
+    note: {
+      fa: "این فعل باقاعده است. شکل سوم آن «{cue}» است و به t یا et ختم می‌شود. در فعل جداشدنی مثل abholen، بخش ge بعد از پیشوند می‌آید.",
+      en: "This weak verb uses the participle “{cue}” with -t or -et. With a separable verb such as abholen, ge follows the prefix.",
+      de: "Bei diesem schwachen Verb endet das Partizip „{cue}“ auf -t oder -et. Bei trennbaren Verben wie abholen steht ge nach dem Präfix.",
+    },
+    example: "Wir hätten die Gäste am Eingang abgeholt.",
+    followup: {
+      fa: "با Ich hätte و فعل einkaufen بنویس اگر وقت داشتی چه چیزی می‌خریدی.",
+      en: "Use Ich hätte and einkaufen to say what you would have bought if you had had time.",
+      de: "Schreibe mit „Ich hätte“ und einkaufen, was du mit mehr Zeit eingekauft hättest.",
+    },
+  },
+  // Keep the reporter's mood and an example without a passenger or cargo.
+  deReportSein: {
+    note: {
+      fa: "اینجا فعل با «{cue}» در زمان گذشته به sein نیاز دارد. چون حرف شخص دیگری را به صورت غیرمستقیم نقل می‌کنی، برای سوم‌شخص مفرد شکل sei را به کار ببر.",
+      en: "Here the perfect with “{cue}” uses sein. Keep the indirect report in Konjunktiv I. The third-person singular form is sei.",
+      de: "Hier bildet „{cue}“ das Perfekt mit sein. Bleibe in der indirekten Rede im Konjunktiv I. In der dritten Person Singular heißt es sei.",
+    },
+    example: "Der Gast berichtete, er sei am Morgen abgereist.",
+    followup: {
+      fa: "آنا می‌گوید «Ich bin früh angekommen». با Anna sagte, sie شروع کن و حرفش را به صورت غیرمستقیم نقل کن.",
+      en: "Anna says “Ich bin früh angekommen.” Report this in Konjunktiv I, starting with Anna sagte, sie.",
+      de: "Anna sagt: „Ich bin früh angekommen.“ Gib das im Konjunktiv I wieder. Beginne mit „Anna sagte, sie“.",
+    },
+  },
+  // This is a plural modal, not a future auxiliary or a singular agreement edit.
+  dePluralPassive: {
+    note: {
+      fa: "فاعل جمع است. در این جملهٔ وابستهٔ مجهول، اول شکل سوم فعل، بعد werden و در پایان فعل وجهی جمع «{cue}» را بیاور.",
+      en: "The subject is plural. In this passive subordinate clause, put the participle first, then werden, then the plural modal “{cue}”.",
+      de: "Das Subjekt steht im Plural. Im Passiv dieses Nebensatzes steht zuerst das Partizip, dann werden und am Ende das Modalverb „{cue}“ im Plural.",
+    },
+    example: "Sie fragt, ob die Rechnungen heute bezahlt werden müssen.",
+    followup: {
+      fa: "جملهٔ Die Briefe können heute verschickt werden را با Ich frage mich, ob شروع کن. فعل جمع را نگه دار.",
+      en: "Rewrite Die Briefe können heute verschickt werden, starting with Ich frage mich, ob. Keep the modal plural.",
+      de: "Forme „Die Briefe können heute verschickt werden“ um. Beginne mit „Ich frage mich, ob“ und behalte den Plural bei.",
+    },
+  },
+  // The indirect question must preserve both future time and reported mood.
+  deReportedFuture: {
+    note: {
+      fa: "«{cue}» پرسش غیرمستقیم را شروع می‌کند. در این نقل‌قول، مصدر را پیش از werde بیاور و خودِ werde را در پایان بند نگه دار.",
+      en: "“{cue}” starts an indirect question. Keep the reported future. Place the infinitive before the finite verb werde at the end of the clause.",
+      de: "„{cue}“ leitet eine indirekte Frage ein. Behalte das Futur im Konjunktiv I bei. Setze den Infinitiv vor das finite Verb werde am Ende des Nebensatzes.",
+    },
+    example: "Er sagte nicht, wann der Zug abfahren werde.",
+    followup: {
+      fa: "با Sie verriet nicht, wo شروع کن و بگو جلسه کجا برگزار خواهد شد. از stattfinden و werde استفاده کن.",
+      en: "Start with Sie verriet nicht, wo and say where the meeting will take place. Use stattfinden and werde.",
+      de: "Beginne mit „Sie verriet nicht, wo“ und ergänze den Ort des Treffens als indirekte Frage mit stattfinden und werde.",
+    },
+  },
+  // A feminine genitive is identified by the governing verb and adjective.
+  deNeedGenitive: {
+    note: {
+      fa: "فعل «{cue}» از خانوادهٔ bedürfen است و اینجا متمم آن در حالت Genitiv می‌آید. برای این اسم مؤنث مفرد، حرف تعریف einer و پایان صفت en درست است.",
+      en: "“{cue}” is a form of bedürfen and takes the genitive here. For this feminine singular noun use einer and keep the adjective ending -en.",
+      de: "„{cue}“ ist eine Form von bedürfen und verlangt hier den Genitiv. Zum femininen Nomen im Singular gehören einer und die Adjektivendung -en.",
+    },
+    example: "Der Plan bedarf einer schriftlichen Genehmigung.",
+    followup: {
+      fa: "در جملهٔ Der Antrag bedarf …، عبارت eine gründliche Prüfung را در حالت Genitiv به کار ببر.",
+      en: "Complete Der Antrag bedarf … with the genitive of eine gründliche Prüfung.",
+      de: "Ergänze „Der Antrag bedarf …“ mit dem Genitiv von „eine gründliche Prüfung“.",
+    },
+  },
+  // Keep the passive in an unreal past condition, including an inverted one.
+  enPastPassiveCondition: {
+    note: {
+      fa: "در این شرطِ مربوط به گذشته، کار روی فاعل انجام می‌شود. برای ساخت مجهول بعد از been شکل سوم فعل «{cue}» را بیاور. اگر جمله با Had شروع شود هم همین قاعده برقرار است.",
+      en: "The subject receives the action in this past condition. Use the past participle of “{cue}” after been, even when the condition starts with Had.",
+      de: "Im Bedingungssatz über die Vergangenheit steht das Subjekt hier im Passiv. Setze nach been die dritte Form von „{cue}“, auch wenn der Satz mit Had beginnt.",
+    },
+    example: "Had we been invited earlier, we could have joined the tour.",
+    followup: {
+      fa: "با Had I been شروع کن و بگو اگر از خطر آگاهت کرده بودند، چه می‌کردی. از فعل warn استفاده کن.",
+      en: "Start with Had I been and use warn to say what you would have done if someone had alerted you to a danger.",
+      de: "Beginne mit Had I been und verwende warn. Was hättest du getan, wenn dich jemand vor einer Gefahr gewarnt hätte?",
+    },
+  },
   // An action after by explains how something was done, so practising
   // a different preposition would hide the point of this particular edit.
   enByIng: {

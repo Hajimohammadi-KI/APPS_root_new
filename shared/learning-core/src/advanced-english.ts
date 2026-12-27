@@ -61,11 +61,46 @@ export function possibleSpokeNoun(word: string, next: string) {
   );
 }
 
+// A reduced have can sound like of. Check a full modal perfect and
+// leave intact ordinary phrases such as "would of course have left".
+function modalPerfect(sentence: string, offer: Offer) {
+  for (const m of sentence.matchAll(
+    /\b((?:would|should|could|might|must)(?:n['’]t| not)?) (of) (?=(?:already |just |still |never |also )?(?:been|had|gone|known|told|asked|written|said|thought|seen|made|heard|spoken|taken|done|received|chosen|paid|tried|agreed|changed|accepted|arrived|left|replied|called|passed|arranged|noticed|checked|remembered|forgotten|finished|used|saved|applied|helped|bought|happened|come|sent|read|found|got|gotten|worked|considered|started|lost|missed|warned|understood|liked|preferred|offered|given|stayed|allowed|reached|wanted|won|brought)(?= |$|,))/dgu,
+  )) {
+    // Might can be a noun ("the might of lost empires"). Require
+    // personal pronoun, a named role or an overt modal negation. A
+    // payer can also make a mistake with the written form of have.
+    if (
+      m[1] === "might" &&
+      !/\b(?:I|[Ss]he|[Hh]e|[Ii]t|[Tt]hey|[Ww]e|[Yy]ou|[Ss]omeone|[Nn]obody|[Ee]veryone|(?:[Tt]he|[Oo]ur|[Tt]heir|[Mm]y|[Hh]er|[Hh]is|[Aa]) (?:payer|funder|founder|customer|speaker|manager|author|editor|reviewer|writer|applicant|learner|teacher|student|reader|witness|organiser|organizer|driver|director|researcher)s?) $/u.test(
+        sentence.slice(0, m.index),
+      )
+    )
+      continue;
+    offer("enModalHave", m.indices![2]![0], "of", "have", m[1]);
+  }
+  // Rent, book and reserve have legitimate noun uses after have. Only
+  // an immediately following direct object licenses their participles.
+  for (const m of sentence.matchAll(
+    /\b(?:would|could|should|might|must)(?:n['’]t| not)? (?:still |already |also |perhaps |probably )?have (?:already |just |never )?(rent|book|reserve|revise|earn|hire|postpone|attend|invite|reconsider|arrange|confirm)(?= (?:(?:the|a|an|two|three|four|another|my|your|its|her|his|our|their|some|both) |more (?:time|money)\b))/dgu,
+  )) {
+    const word = m[1]!;
+    offer(
+      "enPerfect",
+      m.indices![1]![0],
+      word,
+      word + (word.endsWith("e") ? "d" : "ed"),
+    );
+  }
+}
+
 // Saw can be a tool and broke a state of finances. Do not turn a
 // legitimate description into a passive.
 function participles(sentence: string, offer: Offer) {
+  // A contracted negative modal still takes have + participle. Keep
+  // the contraction intact and apply the same noun/financial guards.
   const groups =
-    /\b((?:(?:[Mm]ay|[Mm]ight|[Ss]hould|[Cc]ould|[Ww]ould|[Mm]ust|[Cc]an|[Ww]ill|[Nn]eed|[Oo]ught to|[Oo]ught not to|to) (?:(?:not|never|well|hardly|already|also|possibly|even|just|still) ){0,3}(?:have (?:been )?|be ))|(?:(?:has|had|have) (?:not |never |already )?been ))(?:already |never |not |just )?([a-z]+)(?=\b)/dgu;
+    /\b((?:(?:[Mm]ay|[Mm]ight|[Ss]hould|[Cc]ould|[Ww]ould|[Mm]ust|[Cc]an|[Ww]ill|[Nn]eed|(?:[Ww]ould|[Ss]hould|[Cc]ould|[Mm]ight|[Mm]ust|[Cc]a|[Ww]o)n['’]t|[Oo]ught to|[Oo]ught not to|to) (?:(?:not|never|well|hardly|already|also|possibly|even|just|still) ){0,3}(?:have (?:been )?|be ))|(?:(?:has|had|have) (?:not |never |already )?been ))(?:already |never |not |just )?([a-z]+)(?=\b)/dgu;
   for (const m of sentence.matchAll(groups)) {
     const word = m[2]!,
       passive = /(?:be|been) $/u.test(m[1]!);
@@ -100,8 +135,11 @@ function participles(sentence: string, offer: Offer) {
 const subject = String.raw`(?:I|you|he|she|it|we|they|(?:the|this|that|these|those|our|your|her|my|his|their) (?:(?:next|new|last|first|original|main|same|final|second|revised|proposed|earlier|local|other|current) )?[a-z]+)`;
 const frame =
   /\b(?:know|knows|knew|understand|understands|wonder|wondering|wondered|wonders|ask|asks|asked|tell me|tell us|find out|explain|explains|establish|clarify|determine|unclear|uncertain|disagreement|agreement as to|question is|(?:remains|is) (?:uncertain|unclear) is|is (?:not |still )?open|is not)$/iu;
+// The subject can be a whole research term. Read the longest term first
+// so its head does not get left on the wrong side of the auxiliary.
+const researchSubject = String.raw`(?:the|our|their|your) (?:(?:control|treatment|comparison|experimental|intervention) groups?|pilot stud(?:y|ies)|sample sizes?|response rates?|data sets?|study participants?|research questions?)`;
 const embedded = new RegExp(
-  String.raw`\b(why|when|where|how|whether) ((is|are|was|were|has|had|have|will|would|should|could|can|might|may|must) (${subject}))(?= |,|$)`,
+  String.raw`\b(why|when|where|how|whether) ((is|are|was|were|has|had|have|will|would|should|could|can|might|may|must) (${researchSubject}|${subject}))(?= |,|$)`,
   "dgu",
 );
 const infinitive =
@@ -128,7 +166,12 @@ function hasPredicate(aux: string, tail: string) {
     )?.[1];
   if (!first) return false;
   if (/^(?:is|are|was|were)$/u.test(aux))
-    return participle.test(first) || predicate.test(first);
+    // A comparative adjective can be the predicate in a research question.
+    return (
+      participle.test(first) ||
+      predicate.test(first) ||
+      /^(?:larger|smaller|higher|lower|longer|shorter)$/u.test(first)
+    );
   if (/^(?:have|had|has)$/u.test(aux)) return participle.test(first);
   return infinitive.test(first);
 }
@@ -262,6 +305,44 @@ function verbGroups(sentence: string, offer: Offer) {
 // An inverted past condition requires the participle only in a clearly
 // delimited counterfactual frame, never in a direct question headed by Had.
 function formalSubjects(sentence: string, offer: Offer) {
+  // A perfect passive in a past condition also needs the participle.
+  // Limit the fix to a clear receiving subject and hypothetical result.
+  // Nouns/adjectives such as "a member" or "complete" are outside it.
+  const passive =
+    /^(?:Had (?:I|you|he|she|we|they)|If (?:I|you|he|she|we|they) had) (?:not |already |never |only )?been (inform|invite|notify|warn|tell|ask|advise|consult|alert|contact|remind|teach|show|interview|select|include|exclude|offer|give)(?=(?: (?:the |about |of |in |to |that |by |a |an |on |at |before |earlier|sooner|yesterday|first |last |more |what |how |when |where )[^,;:]{0,80})?, (?:I|you|he|she|we|they|it) (?:would|might|could|should)(?:n['’]t)? (?:not |never |probably |still )?(?:have|be|need|know|understand|stay|see|feel|think|choose)\b)/du.exec(
+      sentence,
+    );
+  if (passive) {
+    const forms: Readonly<Record<string, string>> = {
+      inform: "informed",
+      invite: "invited",
+      notify: "notified",
+      warn: "warned",
+      tell: "told",
+      ask: "asked",
+      advise: "advised",
+      consult: "consulted",
+      alert: "alerted",
+      contact: "contacted",
+      remind: "reminded",
+      teach: "taught",
+      show: "shown",
+      interview: "interviewed",
+      select: "selected",
+      include: "included",
+      exclude: "excluded",
+      offer: "offered",
+      give: "given",
+    };
+    const base = passive[1]!;
+    offer(
+      "enPastPassiveCondition",
+      passive.indices![1]![0],
+      base,
+      forms[base]!,
+      base,
+    );
+  }
   const inverted =
     /^Had (?:I|she|he|we|you|they|(?:the|those|these|our|both|all) (?:participants|witnesses|students|passengers|authors|applicants|members|officials|experts|researchers|visitors|guests|editors|organisers|organizers|customer|author|writer|applicant|manager|editor|director|teacher|student)) (?:not |already |ever |never )?(knew|saw|wrote|gave|took|chose|forgot|mistook|overcame|undertook|understood|withdrew|began|broke|came|went|drew|spoke|became)(?= [^,;:]{1,110}, (?:I|she|he|we|you|they|it|(?:the|our|their|your|his|her) [a-z]+) (?:would|might|could) (?:not |never |well )?(?:have|be|need|know|go|stay|see|feel|think|choose) )/du.exec(
       sentence,
@@ -1041,6 +1122,8 @@ export function reviewEnglishAuxiliaries(sentence: string, offer: Offer) {
   insist(sentence, offer);
   complements(sentence, offer);
   linkedClauses(sentence, offer);
+  // Preserve the negative modal while checking its complete perfect group.
+  modalPerfect(sentence, offer);
   participles(sentence, offer);
   for (const m of sentence.matchAll(embedded)) {
     if (!frame.test(sentence.slice(0, m.index).trimEnd())) continue;

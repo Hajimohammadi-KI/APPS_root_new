@@ -52,8 +52,18 @@ function matchHead(
   offer: Offer,
   lesson: HeadLesson,
 ) {
+  // A singular claim followed by make + object must keep the original object.
   const [head, verb] = [m[1]!, m[2]!];
-  const word = plural ? agreement.get(verb) : singularVerb.get(verb);
+  const word =
+    lesson === "enClaimHead" &&
+    verb === "make" &&
+    /^ (?:a|an|the|this|that|these|it|our) /u.test(
+      m.input.slice(m.indices![2]![1]),
+    )
+      ? "makes"
+      : plural
+        ? agreement.get(verb)
+        : singularVerb.get(verb);
   if (!word) return;
   const tail = m.input.slice(m.indices![2]![1]);
   if (
@@ -145,9 +155,11 @@ function longSubject(text: string, offer: Offer) {
 // have the opposite number. Keep fixed preposition and verb pairs.
 function relatives(text: string, offer: Offer) {
   const m =
-    /\b(on|to|upon) which (?:this|that|the|these|those|our|their|his|her|my|your) (?:(?:present|original|current|alternative|proposed|main|other|new|same|different|earlier|previous|whole|entire|two|three|recent|revised) ){0,2}(author|researcher|writer|speaker|critic|analyst|witness|reviewer|report|analysis|interpretation|conclusion|argument|study|claim|decision|proposal|policy|theory|assumption|finding|result|account|recommendation|statement|rule|law|paper|article|description|explanation|observation|reasoning|critics|authors|researchers|writers|speakers|analysts|witnesses|reviewers|reports|analyses|interpretations|conclusions|arguments|studies|claims|decisions|proposals|policies|theories|assumptions|findings|results|accounts|recommendations|statements|rules|laws|papers|articles|descriptions|explanations|observations) (?:also |now |mainly |largely |partly |entirely |primarily |still |directly )?(rests?|relies|rely|depends?|refers?)(?= (?:is|was|were|are|seems?|remains?|has|have|had|needs?|may|might|could|will|would|must|can|should|no longer|today|here|in|for|and|at) |,|$)/du.exec(
+    /\b(on|to|upon) which (?:this|that|the|these|those|our|their|his|her|my|your) (?:(?:present|original|current|alternative|proposed|main|other|new|same|different|earlier|previous|whole|entire|two|three|recent|revised) ){0,2}(author|researcher|writer|speaker|critic|analyst|witness|reviewer|report|analysis|interpretation|conclusion|argument|study|claim|decision|proposal|policy|theory|assumption|finding|result|account|recommendation|statement|rule|law|paper|article|description|explanation|observation|reasoning|critics|authors|researchers|writers|speakers|analysts|witnesses|reviewers|reports|analyses|interpretations|conclusions|arguments|studies|claims|decisions|proposals|policies|theories|assumptions|findings|results|accounts|recommendations|statements|rules|laws|papers|articles|descriptions|explanations|observations) (?:also |now |mainly |largely |partly |entirely |primarily |still |directly )?(rests?|relies|rely|depends?|refers?)(?= (?:is|was|were|are|comes? from|seems?|remains?|has|have|had|needs?|may|might|could|will|would|must|can|should|no longer|today|here|in|for|and|at) |,|$)/du.exec(
       text,
     );
+  // Come from can introduce the main predicate after the relative.
+  // Its number belongs to the matrix head, never to the relative verb.
   if (m && (m[1] === "to") === m[3]!.startsWith("refer")) {
     const noun = m[2]!,
       verb = m[3]!;
@@ -160,11 +172,20 @@ function relatives(text: string, offer: Offer) {
 
   // A closed argument clause has an explicit subject, auxiliary and
   // participle before the matrix verb. Do not span and, or, or a comma.
+  // Directly can finish the passive inside the that-clause. So can
+  // a complete passive agent. Neither is the outer subject.
   const claim =
-    /^The (assumption|idea|suggestion|possibility|claim|view|argument|belief|notion|fact|hypothesis|assertion|proposal|conclusion) that (?:each of |some of |both of |all of |one of )?(?:both |the |all |these |those |our |their |such )(?:(?:new|recent|proposed|main|two|three|different|current|individual|relevant) ){0,2}(?:measures|questions|proposals|problems|findings|figures|results|claims|studies|policies|factors|changes|alternatives|projects|recommendations|estimates|rules|data|effects|cases|documents|applications|terms|prices) (?:can|could|may|might|should|must|will|would) (?:not |still |only |never |also )?be (?:[a-z]+ed|taken|known|seen|made|understood|met|done|shown|given|withdrawn) (?:in isolation |individually |outright |separately |immediately |in full |independently |reliably |accurately |at once |easily |fairly |together )?([a-z]+)\b/du.exec(
+    /^The (assumption|idea|suggestion|possibility|claim|view|argument|belief|notion|fact|hypothesis|assertion|proposal|conclusion) that (?:each of |some of |both of |all of |one of )?(?:both |the |all |these |those |our |their |such )(?:(?:new|recent|proposed|main|two|three|different|current|individual|relevant) ){0,2}(?:measures|questions|proposals|problems|findings|figures|results|claims|studies|policies|factors|changes|alternatives|projects|recommendations|estimates|rules|data|effects|cases|documents|applications|terms|prices) (?:can|could|may|might|should|must|will|would) (?:not |still |only |never |also )?be (?:[a-z]+ed|taken|known|seen|made|understood|met|done|shown|given|withdrawn) (?:in isolation |individually |outright |separately |immediately |in full |independently |reliably |accurately |directly |at once |easily |fairly |together )?([a-z]+)\b/du.exec(
       text,
     );
   if (claim) matchHead(claim, false, offer, "enClaimHead");
+  // Require a finished passive, including its whole by-phrase. Keep
+  // coordinated agents, open objects and multiple claims out of this rule.
+  const agent =
+    /^The (fact|claim|idea|assumption|belief|suggestion|argument|view|notion|hypothesis|assertion|conclusion) that (?:both|the|these|those|our|all|their) (?:new |recent |two |three |original |initial |final )?(?:studies|estimates|findings|figures|claims|reports|results|documents|applications|projects|recommendations|data|proposals|measures|questions) (?:were|are|have been|had been) (?:not |never |originally |also )?(?:produced|reported|published|collected|prepared|written|conducted|made|obtained|compiled|calculated|provided|reviewed|submitted|analysed|analyzed|verified|supported|confirmed|released) by (?:(?:our|their|the|another) (?:same |research |other |original |independent )?(?:team|group|author|editor|committee|company|agency|researcher|organisation|organization|department|institution)|(?:two|three|the|several|different|both) (?:independent |other |different |same )?(?:researchers|experts|authors|departments|reviewers|teams|groups|agencies|economists)) (?:still |also |now )?([a-z]+)\b/du.exec(
+      text,
+    );
+  if (agent) matchHead(agent, false, offer, "enClaimHead");
   const closed =
     /^(?:The|These|Those) (grounds|reasons|conditions|circumstances|terms|principles|arguments|facts|assumptions|findings|results|factors|criteria) (?:for|under|on|to|against|by|in) which (?:I|he|she|we|you|they|(?:the|our|their) (?:government|panel|author|committee|company|commission|council|jury|board|team|court|director|agency|bank|researchers|authors|officials|members|students|witnesses|minister)) (?:originally |later |previously |finally |initially )?(?:(?:declined|refused|failed|agreed|decided|managed|sought|tried) to (?:act|intervene|respond|comment|publish|speak|proceed|work|participate|return|leave|cooperate|negotiate|resign|appear|testify)|(?:rejected|accepted|supported|challenged|opposed|approved|made|withdrew|reviewed|announced|discussed|considered|reached) (?:this|the|our|that|their|his|her) (?:motion|appeal|proposal|claim|claims|terms|decision|plan|application|request|policy|agreement|case|contract|report|law|project|changes|measure|argument)) (?:still |now |also )?([a-z]+)\b/du.exec(
       text,

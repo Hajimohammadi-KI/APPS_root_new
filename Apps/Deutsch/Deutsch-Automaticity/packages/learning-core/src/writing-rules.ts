@@ -762,6 +762,15 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
       if (!sein[lower[i]!]) continue;
       // Capitalized mid-sentence it is a noun or name: in aller Hast, seine Habe.
       if (capitalized(i) && !sentenceStart(i)) continue;
+      // Habe can also be third-person reported speech. Never supply bin
+      // unless ich is present. The clause reviewer handles a confirmed
+      // Konjunktiv I separately, with its own example and explanation.
+      if (
+        lower[i] === "habe" &&
+        lower[i - 1] !== "ich" &&
+        lower[i + 1] !== "ich"
+      )
+        continue;
       let end = i + 1;
       while (
         end < tokens.length &&

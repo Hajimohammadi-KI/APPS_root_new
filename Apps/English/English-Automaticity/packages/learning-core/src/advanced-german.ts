@@ -2,6 +2,11 @@
 import { extendedGermanClauses } from "./advanced-german-context";
 import type { Offer } from "./advanced-writing";
 // Clause-level checks keep their own subject and verb boundary.
+// Read the report and its subject before any person or word-order edit.
+import {
+  reportedAndGovernedGerman,
+  resultQuestion,
+} from "./advanced-reported-german";
 import { germanClauses } from "./advanced-german-clauses";
 
 // A past participle alone is not proof of a passive. Avoid descriptive
@@ -799,6 +804,8 @@ export function reviewGermanAuxiliaries(sentence: string, offer: Offer) {
   germanLinks(sentence, offer);
   germanHeads(sentence, offer);
   // These dependencies must be examined before a comma splits the draft.
+  // The reporting verb can be on the other side of a comma.
+  reportedAndGovernedGerman(sentence, offer);
   germanClauses(sentence, offer);
   extendedGermanClauses(sentence, offer);
   // Work at original offsets so punctuation around a relative clause and
@@ -833,6 +840,9 @@ export function germanReadingQuestion(
   support: "fa" | "en" | "de",
 ) {
   if (text.length > 2400) return;
+  // A past outcome and an opportunity are different claims. Ask first.
+  const result = resultQuestion(text, support);
+  if (result) return result;
   // A weak noun ends in -n in both the dative singular and plural.
   // Choosing one determiner would also choose how many people there are.
   const weak =

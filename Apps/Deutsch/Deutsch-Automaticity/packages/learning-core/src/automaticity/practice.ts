@@ -139,6 +139,8 @@ import {
   RECENT_GERMAN_NOTEBOOK_VERSION,
 } from "./notebook-practice";
 import { mountWritingRevisionWorkbench } from "./writing-revision-workbench";
+// Only open practice can replace a generic example with its lesson pattern.
+import { lessonRehearsal } from "./lesson-rehearsal";
 import {
   buildCorrectionFeedback,
   renderCorrectionFeedback,
@@ -260,7 +262,9 @@ export function showAssessmentFeedback(
       ...(rule ? { rule } : {}),
       feedback,
     });
-    report.innerHTML = renderCorrectionFeedback(lesson);
+    // Select a rehearsal after assessment, never as evidence for a grade.
+    const rehearsal = lessonRehearsal(task, lesson);
+    report.innerHTML = renderCorrectionFeedback(lesson, rehearsal?.example);
     const card = report.firstElementChild;
     if (card) {
       const extra = element("details", undefined, "lesson-feedback-details");
@@ -271,7 +275,9 @@ export function showAssessmentFeedback(
         en: "Explanation and more practice",
         de: "Erläuterung und weitere Übung",
       }[lesson.supportLanguage];
-      const caption = element("summary", more);
+      // The question names one thing to check before opening the example.
+      const caption = element("summary", rehearsal?.question ?? more);
+      if (rehearsal) caption.dataset.lessonQuestion = "";
       caption.lang = lesson.supportLanguage;
       caption.dir = caption.lang === "fa" ? "rtl" : "ltr";
       extra.append(caption);
@@ -309,6 +315,27 @@ export function showAssessmentFeedback(
             !lesson.meaningQuestion)
         )
           extra.append(section);
+      }
+      // In an ungraded exercise a learner opens the question to see the
+      // example. Keep the saved original and every assessment note after
+      // it, rather than making them scroll past the draft a second time.
+      if (rehearsal) {
+        const sample = extra.querySelector('[data-correction-section="rule"]');
+        const step = extra.querySelector('[data-correction-section="next"]');
+        if (sample?.querySelector("[data-self-review]") && step) {
+          caption.after(sample, step);
+          // Keep the uncertainty notice explicit. This question opens a
+          // worked example, not a hint that the submitted text is correct.
+          const status = card.querySelector(
+            '[data-writing-scope="unverified"]',
+          );
+          if (status)
+            status.textContent = {
+              fa: "هنوز پیشنهاد مطمئنی ندارم. برای دیدن مثال، پرسش زیر را باز کن.",
+              en: "No reliable suggestion yet. Open the question below for an example.",
+              de: "Noch kein sicherer Vorschlag. Öffne die Frage unten für ein Beispiel.",
+            }[lesson.supportLanguage];
+        }
       }
       card.append(extra);
     }

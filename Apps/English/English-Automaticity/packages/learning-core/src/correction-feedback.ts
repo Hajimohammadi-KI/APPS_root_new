@@ -678,7 +678,12 @@ function movedGroups(report: CorrectionFeedback, proposal: string) {
 }
 
 /** All response/model text is escaped; headings and table order are shared by both apps. */
-export function renderCorrectionFeedback(report: CorrectionFeedback): string {
+export function renderCorrectionFeedback(
+  report: CorrectionFeedback,
+  // Optional lesson example for the practice view only. Other callers
+  // keep their contextual prompts and saved assessment objects unchanged.
+  practiceExample?: string,
+): string {
   const support = report.supportLanguage,
     labels = copy[support],
     german = report.language === "de";
@@ -1101,11 +1106,13 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
           : guide(suggested),
         support,
       );
-    const wrap = (content: string) =>
+    // Specific lessons present their note with the draft itself. The
+    // normal summary stays in place for other contexts and meaning checks.
+    const wrap = (content: string, preface = summaryHtml) =>
       '<div class="correction-feedback" ' +
       attrs(support) +
       ' data-correction-verdict="not_assessed">' +
-      summaryHtml +
+      preface +
       content +
       "</div>";
 
@@ -1167,12 +1174,46 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
               "Finde das Subjekt und das zugehörige Verb. Was ändert sich im Beispiel, wenn du mit The lists beginnst?",
             ),
           };
+    // Bold only the lesson author's paired markers. Learner text never
+    // enters this formatter and even marked segments remain escaped.
+    const parts =
+      typeof practiceExample === "string" ? practiceExample.split("*") : [];
+    const targeted =
+      parts.length >= 3 &&
+      parts.length % 2 === 1 &&
+      parts.every((part, i) => i % 2 === 0 || part.trim().length > 0);
+    const example = targeted
+      ? parts
+          .map((part, i) =>
+            i % 2 ? "<strong>" + escape(part) + "</strong>" : escape(part),
+          )
+          .join("")
+      : escape(practice.example);
+    // Let the learner try the pattern without asking them to replace
+    // correct wording. retry() still prefers an explicit next exercise.
+    const step = targeted
+      ? tr(
+          "به بخش‌های پررنگ مثال دقت کن. با همین الگو یک جملهٔ تازه بساز. در نوشتهٔ خودت فقط جایی را تغییر بده که به روشن‌تر شدن منظورت کمک می‌کند.",
+          "Notice the bold parts. Try the pattern in a new sentence. Only revise your draft if it helps you express what you mean.",
+          "Achte auf die fett gedruckten Stellen. Probiere das Muster in einem neuen Satz aus. Ändere deinen Text nur, wenn deine Aussage dadurch klarer wird.",
+        )
+      : practice.prompt;
     const original =
       '<p class="correction-original"><strong>' +
       escape(labels.response) +
       "</strong>" +
       sentence(report.response) +
       "</p>";
+    // The completion screen moves generic summaries to the top. Keep a
+    // lesson-specific message with its original instead. Only the exact
+    // stock notice can be shortened, never a teacher or exercise comment.
+    const draftNote = !targeted
+      ? ""
+      : standardNotice
+        ? guide(openPracticeStatus[support])
+        : report.feedback
+          ? block("p", report.feedback)
+          : "";
     const scope = guide(
       tr(
         "برای این نوشته اصلاح مطمئنی ندارم. این مثال برای تمرین است و درست یا غلط بودن پاسخت را مشخص نمی‌کند.",
@@ -1184,7 +1225,7 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
       section(
         "correction",
         tr("خودت بررسی کن", "Check your draft", "Prüfe deinen Entwurf"),
-        original + intent + scope,
+        original + intent + scope + draftNote,
         support,
       ) +
         section(
@@ -1193,12 +1234,13 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
           "<p data-self-review " +
             attrs(report.language) +
             ">" +
-            escape(practice.example) +
+            example +
             "</p>",
           support,
         ) +
         personal +
-        retry(practice.prompt),
+        retry(step),
+      targeted ? "" : summaryHtml,
     );
   }
   const analysis = report.requestAlternative

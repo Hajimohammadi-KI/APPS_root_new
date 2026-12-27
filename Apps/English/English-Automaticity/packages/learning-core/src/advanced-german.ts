@@ -8,6 +8,8 @@ import {
   resultQuestion,
 } from "./advanced-reported-german";
 import { germanClauses } from "./advanced-german-clauses";
+// Keep hypothetical, reported and forecast clauses on the original draft.
+import { germanTransferFrames } from "./advanced-german-transfer";
 
 // A past participle alone is not proof of a passive. Avoid descriptive
 // predicates (bekannt, beliebt, müde, gespannt, …) and require the verb
@@ -806,6 +808,8 @@ export function reviewGermanAuxiliaries(sentence: string, offer: Offer) {
   // These dependencies must be examined before a comma splits the draft.
   // The reporting verb can be on the other side of a comma.
   reportedAndGovernedGerman(sentence, offer);
+  // Read the complete indirect question before splitting at a comma.
+  germanTransferFrames(sentence, offer);
   germanClauses(sentence, offer);
   extendedGermanClauses(sentence, offer);
   // Work at original offsets so punctuation around a relative clause and
@@ -861,13 +865,28 @@ export function germanReadingQuestion(
   }
   // With a modal a final participle may lack the ordinary infinitive
   // or express a need for prior completion. Do not decide the time.
+
+  // A forecast can refer to an action still needed or one expected to be
+  // complete. Require an overt agent and object. Leave a passive alone.
+  const forecast =
+    /(?:^| )(?:[Mm]üsste(?:st|n|t)? (?:ich|du|er|sie|man|wir|ihr|Sie)|(?:Ich|Du|Er|Sie|Man|Wir|Ihr) müsste(?:st|n|t)?) (?:meine|meinen|seine|seinen|ihre|ihren|unsere|unseren|diese|diesen|die|den) (?:Einschätzung|Prognose|Plan|Bewertung|Annahme|Vorhersage|Schätzung|Entscheidung|Strategie) (?:erneut |deutlich |bereits |noch |schon |zuvor )?(revidiert|geändert|überarbeitet|angepasst|korrigiert|überprüft)[.!?]?$/u.exec(
+      text,
+    );
   const completed =
+    forecast ??
     /(?:^| )(?:musste|mussten|musstest|musstet|muss|müssen|musst|müsst|soll|sollen|sollte|sollten) (?:ich |du |er |sie |wir |ihr |Sie )?(?:noch |schon |zuerst |unbedingt |bereits )?(?:einen|den|eine|die|das|ein|meinen|seinen|unsere) (?:[\p{Ll}-]+e[nrs]? )?(?:Termin|Vertrag|Rechnung|Antrag|Dokument|Paket|Formular|Bericht|Brief|Kurs|Arbeit|Aufgabe|Ticket|Prüfung|Fahrkarte|Gebühr|Zahlung) (?:bereits |schon |zuvor |zuerst |noch |gestern )?(vereinbart|unterschrieben|bezahlt|abgegeben|eingereicht|verschickt|erledigt|ausgefüllt|bestätigt|geprüft|abgeschlossen|gebucht|gekauft|geschrieben|gelesen|beendet)[.!?]?$/u.exec(
       text,
     );
   if (completed) {
     const part = completed[1]!;
     const bases: Readonly<Record<string, string>> = {
+      // Use the writer's verb for both time readings of the forecast.
+      revidiert: "revidieren",
+      geändert: "ändern",
+      überarbeitet: "überarbeiten",
+      angepasst: "anpassen",
+      korrigiert: "korrigieren",
+      überprüft: "überprüfen",
       vereinbart: "vereinbaren",
       unterschrieben: "unterschreiben",
       bezahlt: "bezahlen",

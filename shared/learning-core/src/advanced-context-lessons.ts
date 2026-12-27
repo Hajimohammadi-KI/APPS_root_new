@@ -1,6 +1,164 @@
 // Teach each confirmed structural edit in the support language. The
 // follow-up changes the topic so it cannot stand in for the answer.
 export const contextLessons = {
+  // Name the actual participle without generalising to every verb of motion.
+  deHypotheticalState: {
+    note: {
+      fa: "در این جمله «{cue}» با فعل کمکی sein می‌آید. برای حالت فرضیِ گذشته، شکل مناسبِ wäre را با فاعل هماهنگ کن. شکل سوم فعل همان می‌ماند.",
+      en: "In this use, “{cue}” forms its perfect with sein. For an imagined past, match the form of wäre to the subject. Keep the participle.",
+      de: "Bei dieser Verwendung steht „{cue}“ im Perfekt mit sein. Wähle im Konjunktiv II der Vergangenheit die passende Form von wäre. Das Partizip bleibt stehen.",
+    },
+    example: "Wenn wir früher aufgestanden wären, hätten wir den Zug erreicht.",
+    followup: {
+      fa: "مثال را با ich بنویس و هر دو فعل کمکی را با فاعل جدید هماهنگ کن.",
+      en: "Rewrite the example with ich and adjust both auxiliaries to the new subject.",
+      de: "Schreibe das Beispiel mit ich. Passe beide Hilfsverben an.",
+    },
+  },
+  // A direct object distinguishes the active from the state of the item.
+  deHypotheticalObject: {
+    note: {
+      fa: "فاعل در این جمله کاری را روی مفعول انجام می‌دهد. برای «{cue}» در این کاربردِ معلوم از شکل مناسبِ hätte استفاده کن. در جملهٔ شرطی با wenn، فعل کمکی در پایان می‌آید.",
+      en: "The subject acts on an object. For this active use of “{cue}”, choose the appropriate form of hätte. It goes at the end of the wenn-clause.",
+      de: "Hier handelt das Subjekt und es gibt ein Akkusativobjekt. Für „{cue}“ brauchst du in dieser aktiven Form eine Form von hätte am Ende des wenn-Satzes.",
+    },
+    example: "Wenn ich ihn gestern angerufen hätte, wüsste ich jetzt mehr.",
+    followup: {
+      fa: "با wenn، es و bestellen بنویس اگر چیزی را دیروز سفارش داده بودی، حالا چه وضعی داشتی.",
+      en: "Use wenn, es and bestellen to imagine how things would be now if you had ordered something yesterday.",
+      de: "Formuliere mit wenn, es und bestellen, wie es jetzt wäre, wenn du gestern etwas bestellt hättest.",
+    },
+  },
+  // Distinguish a modal standing alone from one governing a second infinitive.
+  deDependentModal: {
+    note: {
+      fa: "اینجا فعل وجهی «{cue}» با مصدرِ دیگری آمده است. در این ساخت به جای شکل سومِ فعل وجهی، خودِ مصدر آن را پس از مصدر اول بیاور. اگر فعل وجهی تنها باشد، قاعده فرق می‌کند.",
+      en: "Here “{cue}” goes with another infinitive. In this perfect construction, put the infinitive of the modal after the other infinitive instead of using its participle. A modal on its own works differently.",
+      de: "Hier verbindet sich „{cue}“ mit einem weiteren Infinitiv. In dieser Vergangenheitsform steht das Modalverb dann selbst im Infinitiv hinter dem anderen Infinitiv. Ohne weiteren Infinitiv ist es anders.",
+    },
+    example: "Ich habe das nicht gemusst. Ich habe nicht warten müssen.",
+    followup: {
+      fa: "در مثال دوم به‌جای warten از arbeiten و به‌جای ich از wir استفاده کن.",
+      en: "In the second sentence, replace warten with arbeiten and ich with wir.",
+      de: "Ersetze im zweiten Satz warten durch arbeiten und ich durch wir.",
+    },
+  },
+  // A separable verb built on geben keeps the strong participle ending.
+  deGivePart: {
+    note: {
+      fa: "شکل سومِ geben می‌شود gegeben. پیشوند جداشدنی را به ابتدای آن اضافه کن. در این جمله حاصل «{cue}» است و پایان فعل en باقی می‌ماند.",
+      en: "The past participle of geben is gegeben. Attach the separable prefix at the front. Here you get “{cue}”, with the ending -en.",
+      de: "Das Partizip II von geben lautet gegeben. Setze den abtrennbaren Teil davor. So entsteht hier „{cue}“ mit der Endung -en.",
+    },
+    example: "Sie hat die Schlüssel gestern zurückgegeben.",
+    followup: {
+      fa: "با abgeben و hätte بنویس اگر وقت داشتی چه چیزی را زودتر تحویل می‌دادی.",
+      en: "Use abgeben and hätte to say what you would have handed in earlier if you had had time.",
+      de: "Schreibe mit abgeben und hätte, was du mit mehr Zeit früher abgegeben hättest.",
+    },
+  },
+  // A reported action differs from a passive state or a completed passive.
+  deReportObject: {
+    note: {
+      fa: "در این نقل‌قول غیرمستقیم، شخص کاری را روی مفعول انجام داده است. برای سوم‌شخص مفرد، habe را با «{cue}» بیاور. در جملهٔ مجهول، نقش فاعل فرق می‌کند.",
+      en: "In this indirect report the subject performed the action on an object. Use habe with “{cue}” in the third-person singular. In a passive sentence the subject has a different role.",
+      de: "Die Person führt die Handlung aus. Neben „{cue}“ steht ein Akkusativobjekt. Verwende für die dritte Person Singular im Konjunktiv I Perfekt hier habe. Im Passiv hat das Subjekt eine andere Rolle.",
+    },
+    example: "Sie erklärte, sie habe den Bericht gelesen.",
+    followup: {
+      fa: "جملهٔ «Ich habe den Antrag geprüft» را از قول یک مرد با Er erklärte نقل کن.",
+      en: "Report a man's words, „Ich habe den Antrag geprüft“, beginning with Er erklärte.",
+      de: "Gib die Aussage „Ich habe den Antrag geprüft“ indirekt wieder. Beginne mit Er erklärte.",
+    },
+  },
+  // Keep the reporting mood when the clause explicitly starts with dass.
+  deThatReport: {
+    note: {
+      fa: "بعد از dass فعل صرف‌شده در این جمله در پایان می‌آید. برای حفظ نقل‌قول غیرمستقیم، sei را نگه دار و بعد از شکل سوم فعل بگذار.",
+      en: "In this dass-clause, the finite verb comes last. Keep sei to mark indirect speech and move it after the participle.",
+      de: "Im dass-Satz steht das finite Verb hier am Ende. Behalte sei als Zeichen der indirekten Rede bei und setze es hinter das Partizip.",
+    },
+    example: "Er sagte, dass der Zug schon abgefahren sei.",
+    followup: {
+      fa: "مثال را یک بار بدون dass بازنویسی کن. جای sei چه تغییری می‌کند؟",
+      en: "Rewrite the example without dass. Where does sei go now?",
+      de: "Formuliere das Beispiel ohne dass. Wo steht sei jetzt?",
+    },
+  },
+  // Keep the degree of certainty untouched when matching a plural subject.
+  deForecastNumber: {
+    note: {
+      fa: "«{cue}» در این بخش از جمله جمع است. فعلِ همین بخش را هم جمع بیاور. فعل وجهی که میزان اطمینان را در بخش دیگر نشان می‌دهد، تغییر نمی‌کند.",
+      en: "“{cue}” is plural in this clause. Use the plural form of the verb in the same clause. Keep any expression of uncertainty in the other clause.",
+      de: "„{cue}“ steht in diesem Teilsatz im Plural. Setze auch das Verb dieses Teilsatzes in den Plural. Eine Einschränkung im anderen Teilsatz bleibt erhalten.",
+    },
+    example: "Es ist unklar, ob mehr Kinder am Kurs teilnehmen.",
+    followup: {
+      fa: "به‌جای mehr Kinder در مثال، ein weiteres Kind بگذار و فعل آخر را هماهنگ کن.",
+      en: "Replace mehr Kinder with ein weiteres Kind and adjust the final verb.",
+      de: "Ersetze mehr Kinder durch ein weiteres Kind und passe das letzte Verb an.",
+    },
+  },
+  // Dative is governed by zugutekommen, not by the nearby modal.
+  deBenefit: {
+    note: {
+      fa: "با فعل zugutekommen بپرس «به نفع چه کسانی؟». گروهی که سود می‌برد در حالت داتیو می‌آید. اینجا صفتِ جمع به en ختم می‌شود و اگر لازم باشد به اسم هم n اضافه می‌شود.",
+      en: "With zugutekommen, ask who benefits. Put the beneficiary in the dative. This plural adjective takes -en. Add -n to the plural noun where needed.",
+      de: "Bei zugutekommen fragst du, wem etwas nützt. Die begünstigte Gruppe steht im Dativ. Das Adjektiv endet hier im Plural auf -en. Ergänze bei Bedarf auch das Dativ-n am Nomen.",
+    },
+    example:
+      "Das Angebot könnte jungen Familien und kleinen Vereinen zugutekommen.",
+    followup: {
+      fa: "با könnte و zugutekommen توضیح بده یک برنامهٔ تازه به نفع چه گروه‌هایی است.",
+      en: "Use könnte and zugutekommen to say which groups might benefit from a new programme.",
+      de: "Beschreibe mit könnte und zugutekommen, welchen Gruppen ein neues Programm nützen könnte.",
+    },
+  },
+
+  // Keep the original modal and its negation. The event stays in the past.
+  enModalBase: {
+    note: {
+      fa: "پس از فعل وجهیِ «{cue}» شکل سادهٔ have را بیاور. شکل سومِ فعل بعدی نشان می‌دهد دربارهٔ گذشته حرف می‌زنی. مثبت یا منفی بودن جمله را تغییر نده.",
+      en: "After the modal in “{cue}”, use the base form have. Keep the past participle and any negation. They preserve the time and meaning of your statement.",
+      de: "Nach dem Modalverb in „{cue}“ steht die Grundform have. Lass das Partizip und eine mögliche Verneinung stehen. So bleiben Zeit und Aussage erhalten.",
+    },
+    example: "With a map, we would not have got lost.",
+    followup: {
+      fa: "با might not have بنویس چه اتفاقی ممکن بود در سفر نیفتد.",
+      en: "Use might not have to describe something that might not have happened on a trip.",
+      de: "Beschreibe mit might not have, was auf einer Reise vielleicht nicht passiert wäre.",
+    },
+  },
+  // Removing did must preserve the tense on the lexical verb.
+  enEmbeddedDid: {
+    note: {
+      fa: "پرسش با «{cue}» بخشی از جملهٔ دیگری است. فاعل را پیش از فعل بگذار. در این پرسشِ غیرمستقیم، زمان گذشته را با خود فعل نشان بده و did را بردار.",
+      en: "The question starting with “{cue}” is part of a statement. Put the subject first. Drop did and put its past tense on the main verb.",
+      de: "Die Frage mit „{cue}“ ist in einen Aussagesatz eingebettet. Stelle das Subjekt vor das Verb. Lass did weg und setze das Vollverb in die Vergangenheit.",
+    },
+    example: "She explained how the payment system worked.",
+    followup: {
+      fa: "پرسش Why did the trial end? را با I wondered به صورت غیرمستقیم بنویس.",
+      en: "Report the question Why did the trial end? Begin with I wondered.",
+      de: "Gib die Frage Why did the trial end? indirekt wieder. Beginne mit I wondered.",
+    },
+  },
+  // Point to the controlling noun on the other side of a closed relative.
+  enRelativeSubject: {
+    note: {
+      fa: "برای لحظه‌ای توضیح بین دو ویرگول را کنار بگذار. فاعلِ فعل اصلی «{cue}» است. در زمان حال ساده، برای سوم‌شخص مفرد به فعل معمولی s می‌افزاییم. برای جمع s نمی‌آید.",
+      en: "Set the which-clause between the commas aside. The main verb agrees with “{cue}”. In the simple present these verbs take -s for the third-person singular and no -s for a plural subject.",
+      de: "Blende den which-Satz zwischen den Kommas kurz aus. Das Hauptverb richtet sich nach „{cue}“. Im simple present steht bei diesen Verben in der dritten Person Singular ein -s, im Plural nicht.",
+    },
+    example:
+      "The reports, which were published in June, show a small increase.",
+    followup: {
+      fa: "در مثال به‌جای reports از report استفاده کن. هر دو فعل را با آن هماهنگ کن.",
+      en: "Change reports to report in the example. Adjust both verbs to agree with it.",
+      de: "Ersetze im Beispiel reports durch report. Passe beide Verben an.",
+    },
+  },
+
   // Explain the sound/spelling confusion without changing the learner's modal.
   enModalHave: {
     note: {

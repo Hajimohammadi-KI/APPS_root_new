@@ -6,16 +6,18 @@ import type { Offer } from "./advanced-writing";
 // reporter plus a single third-person subject. Limit inversion to time
 // phrases so a fronted passenger or vehicle cannot become the traveller.
 function reportedTravel(sentence: string, offer: Offer) {
-  // In a time-fronted report the reporter can follow the verb.
+  // The speaker can follow the verb. A recipient such as mir belongs to
+  // the report, never to the subject of the following journey.
   const frame =
-    /\b(?:sagte|sagt|sagen|meinte|meint|erzählte|erzählt|erklärte|erklärt|behauptete|behauptet|berichtete|berichtet|gab an|führte aus|teilte mit|betonte|betont)(?: er| sie| man)?, /u.exec(
+    /\b(?:sagte|sagt|sagen|meinte|meint|erzählte|erzählt|erklärte|erklärt|behauptete|behauptet|berichtete|berichtet|gab an|führte aus|teilte mit|betonte|betont)(?: er| sie| man)?(?: mir| uns| ihm| ihr| ihnen| Ihnen)?, /u.exec(
       sentence,
     );
   if (!frame) return;
   const start = frame.index + frame[0].length;
   const clause = sentence.slice(start);
+  // A singular possessive plus a known relative names one traveller.
   const head =
-    /^(?:(?:er|sie|es|man|der (?:Zug|Bus|Fahrer|Patient|Reisende|Zeuge|Sprecher|Lehrer|Schüler)|die (?:Bahn|Fahrerin|Patientin|Reisende|Zeugin|Sprecherin|Lehrerin|Schülerin)|das (?:Kind|Schiff|Flugzeug)) (habe)|(?:gestern|heute|am Vortag|damals|später|dann|danach|daraufhin|inzwischen) (habe) (?:er|sie|es|man)) /du.exec(
+    /^(?:(?:er|sie|es|man|der (?:Zug|Bus|Fahrer|Patient|Reisende|Zeuge|Sprecher|Lehrer|Schüler)|die (?:Bahn|Fahrerin|Patientin|Reisende|Zeugin|Sprecherin|Lehrerin|Schülerin)|das (?:Kind|Schiff|Flugzeug)|(?:sein|ihr) (?:Bruder|Vater|Sohn|Freund|Kollege|Mann)|(?:seine|ihre) (?:Schwester|Mutter|Tochter|Freundin|Kollegin|Frau)) (habe)|(?:gestern|heute|am Vortag|damals|später|dann|danach|daraufhin|inzwischen) (habe) (?:er|sie|es|man)) /du.exec(
       clause,
     );
   if (!head) return;
@@ -26,7 +28,13 @@ function reportedTravel(sentence: string, offer: Offer) {
     /^(?:(?:vorher|erst|allein|gestern|heute|früh|spät|damals|bereits|schon|nicht|am Vortag|letzte Woche|abends|morgens|noch|wieder|direkt|mit dem (?:Rad|Zug|Bus|Auto)|mit der Bahn|zu Fuß) ){0,5}(?:nach \p{Lu}[\p{L}-]+|zum Bahnhof|zur Schule|ins Büro) (?:gefahren|geflogen|gegangen|gereist|gelaufen|gekommen)$/u;
   const state =
     /^(?:(?:dort|hier|vorher|erst|heute|gestern|inzwischen|morgens|wieder|früh|spät|noch|schon|rechtzeitig|pünktlich|bereits|sofort|nicht|gar|immer|allein|auch|gerade|endlich|am Vortag|den ganzen Tag|zu Hause|am Bahnhof|in \p{Lu}[\p{L}-]+|am (?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag)|(?:kurz )?(?:um|vor|nach) (?:eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|\d{1,2})(?: Uhr)?) ){0,6}(?:gekommen|angekommen|aufgestanden|eingeschlafen|zurückgekommen|eingestiegen|ausgestiegen|geblieben|gegangen|abgereist|losgefahren|aufgewacht|gestorben)$/u;
-  if (!trip.test(phrase) && !state.test(phrase)) return;
+
+  // A source with aus is sufficient for a return journey only with
+  // an intransitive motion predicate. Zurückgebracht takes haben.
+  const returning =
+    /^(?:(?:am (?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag)|gestern|heute|morgen|damals|früh|spät|schon|erst|allein|nicht|wieder|am Vortag|letzte Woche) ){0,4}(?:aus \p{Lu}[\p{L}-]+ |von der Arbeit )?(?:zurückgekehrt|zurückgekommen|heimgekehrt)$/u;
+  if (!trip.test(phrase) && !state.test(phrase) && !returning.test(phrase))
+    return;
   const aux = head.indices![1] ?? head.indices![2]!;
   offer(
     "deReportSein",

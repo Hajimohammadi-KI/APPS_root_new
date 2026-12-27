@@ -2,8 +2,8 @@
 // Cache public improvements with the app while keeping the staff archive private.
 // Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
 // Refresh the device report layout without clearing saved learner observations.
-// Cache the lesson questions with their highlighted examples for offline practice.
-const CACHE = "english-automaticity-web-2026.12.27.4";
+// Cache the new clause feedback alongside the lesson questions and examples.
+const CACHE = "english-automaticity-web-2026.12.27.5";
 // Every Next.js document, including the fallback, needs its own build assets.
 const APP_PAGES = [
   "/",

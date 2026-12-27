@@ -41,6 +41,8 @@ const singularVerb = new Map([...agreement].map(([one, many]) => [many, one]));
 // The same change in number can have different causes. Pass the
 // syntactic frame that actually supplied the head to the teaching step.
 type HeadLesson =
+  // A plural head inside its own that-clause uses local agreement.
+  | "enHead"
   | "enCounted"
   | "enDetermined"
   | "enModified"
@@ -192,7 +194,73 @@ function relatives(text: string, offer: Offer) {
     );
   if (closed) matchHead(closed, true, offer, "enOuterRelative");
 }
+// An embedded subject can start well after the main verb. Start exactly
+// at the complement boundary, never at the plural end of an of-phrase.
+function subordinateSubjects(text: string, offer: Offer) {
+  const counted =
+    /\b(?:that|because|although|while|whether) (both|many|several|few|two|three|four|five) of (?:the|these|those|our|your|their|his|her|my) (?:(?:first|last|other|new|remaining|proposed|original|earlier|available|revised|different|current|local) )?(?:colleagues|friends|neighbours|neighbors|employees|students|plans|measures|results|projects|proposals|participants|classes|cases|reports|findings|requests|studies|teams|groups|teachers|applicants|members|children|people) (was|is|has|does)\b/du.exec(
+      text,
+    );
+  if (counted) matchHead(counted, true, offer, "enCounted");
+
+  // Restrict the compound to unmistakably plural heads. "The cost of
+  // transport" and "the rise in energy prices" have singular subjects.
+  const costs =
+    /\b(?:that|because|although|while|whether) (?:the |our |their )?(?:annual |total |average |monthly |current )?(?:heating|energy|transportation|transport|production|rental|maintenance|operating|fuel|housing|travel|food|electricity|gas|construction) (costs|prices|expenses|bills|charges|fees|rates) (was|has|is|does)\b/du.exec(
+      text,
+    );
+  if (costs) matchHead(costs, true, offer, "enHead");
+
+  // A finite relative between two commas does not supply the subject of
+  // the next verb. Exclude directives ("insisted that ... show") which
+  // legitimately use a bare subjunctive even for one report.
+  const relative =
+    /(?:^(?:[Tt]he|[Tt]his|[Oo]ur|[Tt]hese) |\b(?:because|although|[Aa]lthough|[Bb]ecause|[Ww]hile|[Ee]ven though|(?:is|knew|knows|noted|shows|found|confirmed) that) (?:the|this|these|our|their) )(?:(?:recent|new|earlier|last|original|first|latest) )?(report|survey|trial|study|analysis|experiment|proposal|review|estimate|investigation|poll|reports|surveys|trials|studies|analyses|experiments|proposals|reviews|estimates|investigations|polls), which (?:was|were) (?:first |originally |recently )?(?:conducted|carried out|presented|released|published|completed|commissioned|prepared|revised|updated|submitted|launched)(?: [\p{L}\d'-]+){0,7}, (?:also |still |now )?(suggests?|shows?|indicates?|confirms?|reveals?|demonstrates?) (?=that |an? |the |no |some |fewer |more |both )/du.exec(
+      text,
+    );
+  if (relative) {
+    const head = relative[1]!,
+      word = relative[2]!;
+    const many =
+      /^(?:reports|surveys|trials|studies|analyses|experiments|proposals|reviews|estimates|investigations|polls)$/u.test(
+        head,
+      );
+    // A recommendation can start with “is that” and require a bare
+    // subjunctive. Do not infer the indicative from that frame alone.
+    if (
+      (!many && relative[0].startsWith("is that ")) ||
+      (many && !relative[0].includes(", which were ")) ||
+      (!many && !relative[0].includes(", which was "))
+    )
+      return;
+    if (word.endsWith("s") === many)
+      offer(
+        "enRelativeSubject",
+        relative.indices![2]![0],
+        word,
+        many ? word.slice(0, -1) : word + "s",
+        head,
+      );
+  }
+  // An explicit plural after fewer licenses agreement. Do not treat
+  // "less than one" or an amount of money as a counted plural.
+  const fewer =
+    /(?:^| )(?:[Tt]here) (is|was) (fewer (?:people|students|participants|complaints|delays|visits|applications|errors|accidents|cases|requests|opportunities|problems|jobs|places|options|vehicles|trains|buses|cars))(?=$| |,)/du.exec(
+      text,
+    );
+  if (fewer)
+    offer(
+      "enThere",
+      fewer.indices![1]![0],
+      fewer[1]!,
+      fewer[1] === "is" ? "are" : "were",
+      fewer[2],
+    );
+}
+
 export function englishSubjects(text: string, offer: Offer) {
+  // Retain original spans even when the subject starts inside a report.
+  subordinateSubjects(text, offer);
   quantities(text, offer);
   longSubject(text, offer);
   relatives(text, offer);
@@ -219,7 +287,14 @@ function singularPredicate(verb: string, tail: string) {
     verb === "setzen" ||
     verb === "brauchen"
   ) {
+    // Include a clearly accusative object after the genitive modifier.
+    // The effort is not a second subject. Keep e.g. “haben wir” outside.
+    const expense =
+      /^ (?:einen )?(?:erheblichen|zusätzlichen|enormen|großen|beträchtlichen|zeitlichen|finanziellen|hohen|geringen|größeren) Aufwand(?= |$|,)/u.test(
+        tail,
+      );
     if (
+      !expense &&
       !/^ (?:(?:viel|mehr|höchste|größere|besondere|erhöhte|große|zusätzliche|erhebliche|sorgfältige|genaue|großes|gegenseitiges|weniger|mehrere|fachliche|ein|eine|hohes|hohe|besonders|sehr|auch|noch|daher|oft|immer|unbedingt|vor allem) ){0,4}(?:Vertrauen|Zeit|Aufwand|Sorgfalt|Arbeit|Geduld|Erfahrung|Mut|Kraft|Verantwortung|Aufmerksamkeit|Geld|Kompetenz|Rücksicht|Planung|Kontrolle|Ressourcen|Abstimmung|Einsatz|Vorsicht|Fachwissen|Präzision|Kenntnisse|Vorkenntnisse|Prüfung|Auseinandersetzung|Mühe|Verständnis)(?= |$|,)/u.test(
         tail,
       )

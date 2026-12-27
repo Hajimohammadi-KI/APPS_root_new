@@ -64,8 +64,16 @@ export function possibleSpokeNoun(word: string, next: string) {
 // A reduced have can sound like of. Check a full modal perfect and
 // leave intact ordinary phrases such as "would of course have left".
 function modalPerfect(sentence: string, offer: Offer) {
+  // Had after a modal cannot carry the perfect. Require an overt subject
+  // and a second participle, leaving “would have had” intact.
   for (const m of sentence.matchAll(
-    /\b((?:would|should|could|might|must)(?:n['’]t| not)?) (of) (?=(?:already |just |still |never |also )?(?:been|had|gone|known|told|asked|written|said|thought|seen|made|heard|spoken|taken|done|received|chosen|paid|tried|agreed|changed|accepted|arrived|left|replied|called|passed|arranged|noticed|checked|remembered|forgotten|finished|used|saved|applied|helped|bought|happened|come|sent|read|found|got|gotten|worked|considered|started|lost|missed|warned|understood|liked|preferred|offered|given|stayed|allowed|reached|wanted|won|brought)(?= |$|,))/dgu,
+    /\b(?:I|[Ww]e|[Yy]ou|[Hh]e|[Ss]he|[Tt]hey|[Ii]t) ((?:would|might|could|should|must)(?:n['’]t| not| never)?) (had) (?=(?:got|gotten|become|been|had|seen|reached|done|taken|known|given|left|missed|lost|made|finished|paid|chosen|said|gone|saved|arrived|heard)(?= |,|$))/dgu,
+  )) {
+    offer("enModalBase", m.indices![2]![0], "had", "have", m[1]);
+  }
+
+  for (const m of sentence.matchAll(
+    /\b((?:would|should|could|might|must)(?:n['’]t| not)?) (of) (?=(?:already |just |still |never |also )?(?:been|had|gone|known|told|asked|written|said|thought|seen|made|heard|spoken|taken|done|received|chosen|paid|tried|agreed|changed|accepted|arrived|left|replied|called|passed|arranged|noticed|checked|remembered|forgotten|finished|used|saved|applied|helped|bought|happened|come|sent|read|found|got|gotten|worked|considered|started|lost|missed|warned|understood|liked|preferred|offered|given|stayed|allowed|reached|wanted|won|brought|put)(?= |$|,))/dgu,
   )) {
     // Might can be a noun ("the might of lost empires"). Require
     // personal pronoun, a named role or an overt modal negation. A
@@ -79,10 +87,11 @@ function modalPerfect(sentence: string, offer: Offer) {
       continue;
     offer("enModalHave", m.indices![2]![0], "of", "have", m[1]);
   }
+  // Save followed by an explicit amount is also a verb in this pattern.
   // Rent, book and reserve have legitimate noun uses after have. Only
   // an immediately following direct object licenses their participles.
   for (const m of sentence.matchAll(
-    /\b(?:would|could|should|might|must)(?:n['’]t| not)? (?:still |already |also |perhaps |probably )?have (?:already |just |never )?(rent|book|reserve|revise|earn|hire|postpone|attend|invite|reconsider|arrange|confirm)(?= (?:(?:the|a|an|two|three|four|another|my|your|its|her|his|our|their|some|both) |more (?:time|money)\b))/dgu,
+    /\b(?:would|could|should|might|must)(?:n['’]t| not)? (?:still |already |also |perhaps |probably )?have (?:already |just |never )?(rent|book|reserve|revise|earn|save|hire|postpone|attend|invite|reconsider|arrange|confirm)(?= (?:(?:the|a|an|two|three|four|another|my|your|its|her|his|our|their|some|both) |more (?:time|money)\b))/dgu,
   )) {
     const word = m[1]!;
     offer(
@@ -133,8 +142,9 @@ function participles(sentence: string, offer: Offer) {
 // subject wh-clauses ("who was there?") do not license a swap. Require an
 // introductory frame and a predicate after the complete subject phrase.
 const subject = String.raw`(?:I|you|he|she|it|we|they|(?:the|this|that|these|those|our|your|her|my|his|their) (?:(?:next|new|last|first|original|main|same|final|second|revised|proposed|earlier|local|other|current) )?[a-z]+)`;
+// In a forecast, “not yet clear whether” introduces a question, not an inversion.
 const frame =
-  /\b(?:know|knows|knew|understand|understands|wonder|wondering|wondered|wonders|ask|asks|asked|tell me|tell us|find out|explain|explains|establish|clarify|determine|unclear|uncertain|disagreement|agreement as to|question is|(?:remains|is) (?:uncertain|unclear) is|is (?:not |still )?open|is not)$/iu;
+  /\b(?:know|knows|knew|understand|understands|wonder|wondering|wondered|wonders|ask|asks|asked|tell me|tell us|find out|explain|explains|establish|clarify|determine|is not yet clear|unclear|uncertain|disagreement|agreement as to|question is|(?:remains|is) (?:uncertain|unclear) is|is (?:not |still )?open|is not)$/iu;
 // The subject can be a whole research term. Read the longest term first
 // so its head does not get left on the wrong side of the auxiliary.
 const researchSubject = String.raw`(?:the|our|their|your) (?:(?:control|treatment|comparison|experimental|intervention) groups?|pilot stud(?:y|ies)|sample sizes?|response rates?|data sets?|study participants?|research questions?)`;
@@ -142,8 +152,9 @@ const embedded = new RegExp(
   String.raw`\b(why|when|where|how|whether) ((is|are|was|were|has|had|have|will|would|should|could|can|might|may|must) (${researchSubject}|${subject}))(?= |,|$)`,
   "dgu",
 );
+// Last and cover are predicates of a forecast after an explicit modal.
 const infinitive =
-  /^(?:be|have|go|come|leave|meet|arrive|begin|start|end|stop|open|close|work|take|reduce|increase|affect|improve|help|explain|account|understand|tell|appreciate|realise|realize|learn|argue|infer|conclude|claim|prove|admit|question|deny|suggest|imply|support|justify|mean|change|accept|conflate|expect|make|apply|remain|see|give|consider|allow|agree|remember|predict|follow|assume|say|know|find|publish|succeed)$/u;
+  /^(?:be|have|go|come|leave|meet|arrive|begin|start|end|stop|open|close|work|take|reduce|increase|affect|improve|help|explain|account|understand|tell|appreciate|realise|realize|learn|argue|infer|conclude|claim|prove|admit|question|deny|suggest|imply|support|justify|mean|change|accept|conflate|expect|make|apply|remain|see|give|consider|allow|agree|remember|predict|follow|assume|say|know|find|publish|succeed|last|cover)$/u;
 const participle =
   /^(?:[a-z]{3,}ed|been|done|taken|written|given|seen|made|known|chosen|shown|drawn|gone|come|found|sent|held|left|received|forgotten|mistaken|proven|begun|broken|become|withdrawn|read|told|lost|put|led|understood|thought|kept|felt|met|paid|sold|built|spoken|hidden)$/u;
 const predicate =
@@ -305,11 +316,12 @@ function verbGroups(sentence: string, offer: Offer) {
 // An inverted past condition requires the participle only in a clearly
 // delimited counterfactual frame, never in a direct question headed by Had.
 function formalSubjects(sentence: string, offer: Offer) {
+  // A time adverb such as beforehand can separate the passive from its result.
   // A perfect passive in a past condition also needs the participle.
   // Limit the fix to a clear receiving subject and hypothetical result.
   // Nouns/adjectives such as "a member" or "complete" are outside it.
   const passive =
-    /^(?:Had (?:I|you|he|she|we|they)|If (?:I|you|he|she|we|they) had) (?:not |already |never |only )?been (inform|invite|notify|warn|tell|ask|advise|consult|alert|contact|remind|teach|show|interview|select|include|exclude|offer|give)(?=(?: (?:the |about |of |in |to |that |by |a |an |on |at |before |earlier|sooner|yesterday|first |last |more |what |how |when |where )[^,;:]{0,80})?, (?:I|you|he|she|we|they|it) (?:would|might|could|should)(?:n['’]t)? (?:not |never |probably |still )?(?:have|be|need|know|understand|stay|see|feel|think|choose)\b)/du.exec(
+    /^(?:Had (?:I|you|he|she|we|they)|If (?:I|you|he|she|we|they) had) (?:not |already |never |only )?been (inform|invite|notify|warn|tell|ask|advise|consult|alert|contact|remind|teach|show|interview|select|include|exclude|offer|give)(?=(?: (?:the |about |of |in |to |that |by |a |an |on |at |before |beforehand|earlier|sooner|yesterday|first |last |more |what |how |when |where )[^,;:]{0,80})?, (?:I|you|he|she|we|they|it) (?:would|might|could|should)(?:n['’]t)? (?:not |never |probably |still )?(?:have|be|need|know|understand|stay|see|feel|think|choose)\b)/du.exec(
       sentence,
     );
   if (passive) {
@@ -423,6 +435,38 @@ export function englishRegisterQuestion(
   support: "fa" | "en" | "de",
 ) {
   if (text.length > 500) return;
+
+  // A meeting can be an event noun or an ongoing action. Asking keeps
+  // the head and the time distinct, instead of guessing the writer's role.
+  const meeting =
+    /\b(?:know|knew|would have known|could have known|understood|wondered|asked|remembered|find out|found out) where was the (group|team|staff|committee|board) meeting[.!?]?$/u.exec(
+      text,
+    );
+  if (meeting) {
+    const who = "where the " + meeting[1] + " was meeting";
+    const what = "where the " + meeting[1] + " meeting was";
+    return {
+      fa:
+        "منظورت محل جمع شدن افراد است یا محل برگزاری جلسه؟ برای کار افراد بنویس " +
+        who +
+        " و برای نامِ جلسه بنویس " +
+        what +
+        ".",
+      en:
+        "Do you mean where the people were gathering, or the location of the event? Compare “" +
+        who +
+        "” with “" +
+        what +
+        "”.",
+      de:
+        "Meinst du den Ort, an dem die Gruppe zusammenkam, oder den Ort der Veranstaltung? Vergleiche „" +
+        who +
+        "“ mit „" +
+        what +
+        "“.",
+    }[support];
+  }
+
   // A finite past perfect needs a subject. A reduced after-clause
   // instead borrows the main subject. Ask who acted before suggesting one.
   const agent =
@@ -1125,6 +1169,44 @@ export function reviewEnglishAuxiliaries(sentence: string, offer: Offer) {
   // Preserve the negative modal while checking its complete perfect group.
   modalPerfect(sentence, offer);
   participles(sentence, offer);
+
+  // In reported questions the speaker can join two clauses with and.
+  // Read only a pronoun or short noun subject followed by a participle.
+  // A direct question in a separate sentence has no reporting frame.
+  const lengthQuestion =
+    /\b(?:asked(?: me| us| you| him| her| them)?|wondered|knew|understood|explained|found out|remembered|wanted to know) (?:(?:where|when|whether|why|how|what) (?:[A-Za-z'-]+ ){1,7}and )?how long ((?:had) (I|you|he|she|it|we|they|the (?:school|shop|shopkeeper|theatre|museum|office|company|firm|business|library|system|programme|scheme|project))) (?=(?:already |really |actually |previously )?(?:been|lived|worked|waited|stayed|known|owned|studied|travelled|traveled|taken|lasted|continued|operated|used|kept|remained|existed)(?=$| |,))/du.exec(
+      sentence,
+    );
+  if (lengthQuestion)
+    offer(
+      "enEmbedded",
+      lengthQuestion.indices![1]![0],
+      lengthQuestion[1]!,
+      lengthQuestion[2] + " had",
+      "how long",
+    );
+
+  // Embedded past questions have no inverted did. Require a complete
+  // process or system as subject and move the past tense onto its verb.
+  const process =
+    /\b(?:know|knew|understood|understand|found out|asked|wondered|remembered|explained|established) (how|why|when|where) (did ((?:the|our|this|their) (?:(?:admissions|admission|booking|selection|application|recruitment|registration|new|old|original|payment|voting|current|online) )?(?:process|system|scheme|procedure|method|experiment|trial|programme|program|project)) (work|change|start|end|fail|operate|begin|succeed|function))(?=$|,| (?:in|for|before|after|so|at|last|during|over|on|under|when|while)\b)/du.exec(
+      sentence,
+    );
+  if (process) {
+    const action = process[4]!;
+    const past =
+      action === "begin"
+        ? "began"
+        : action + (action.endsWith("e") ? "d" : "ed");
+    offer(
+      "enEmbeddedDid",
+      process.indices![2]![0],
+      process[2]!,
+      process[3] + " " + past,
+      process[1],
+    );
+  }
+
   for (const m of sentence.matchAll(embedded)) {
     if (!frame.test(sentence.slice(0, m.index).trimEnd())) continue;
     const aux = m[3]!,

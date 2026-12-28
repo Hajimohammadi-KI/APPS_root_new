@@ -108,6 +108,21 @@ for (const [language, root, config, alias, destination] of [
     "/fortschritt",
   ],
 ] as const) {
+  // Both install manifests offer this exact 512 px icon. A Git LFS pointer
+  // can return HTTP 200 yet still leave an installed app without its artwork.
+  test(
+    language + " ships a real 512px maskable PNG in a fresh checkout",
+    () => {
+      const path = root + "/apps/web/public/icons/book-maskable.png";
+      expect(ignored.ignores(path)).toBe(false);
+      const file = readFileSync(path);
+      expect(file.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+      expect(file.toString("ascii", 12, 16)).toBe("IHDR");
+      expect(file.readUInt32BE(16)).toBe(512);
+      expect(file.readUInt32BE(20)).toBe(512);
+    },
+  );
+
   test(
     language +
       " student release omits the experimental phoneme engine and still installs",

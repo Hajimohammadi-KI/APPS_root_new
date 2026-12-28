@@ -33,6 +33,9 @@ Apps/**/apple-touch-icon.png -filter -diff -merge -text
 Apps/**/icon-192.png -filter -diff -merge -text
 Apps/**/icon-512.png -filter -diff -merge -text
 Apps/**/icon-512-generated.png -filter -diff -merge -text
+# The two Web App Manifests use these PNGs even on hosts without Git LFS.
+Apps/English/English-Automaticity/apps/web/public/icons/book-maskable.png -filter -diff -merge -text
+Apps/Deutsch/Deutsch-Automaticity/apps/web/public/icons/book-maskable.png -filter -diff -merge -text
 Apps/Study-Tracker/public/icon-maskable-512.png -filter -diff -merge -text
 Apps/**/automaticity-journey-hero.png -filter -diff -merge -text
 Apps/**/automaticity-progress-story.png -filter -diff -merge -text

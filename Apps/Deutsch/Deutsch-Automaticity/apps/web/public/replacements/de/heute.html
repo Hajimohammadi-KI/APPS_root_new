@@ -2,6 +2,7 @@
 <!-- German page chrome stays LTR; translated guidance controls its own direction. -->
 <html lang="de" dir="ltr">
 <head>
+<script>document.documentElement.dataset.startupState='loading';try{const s=localStorage.getItem('deutsch-automaticity:explanation-language');document.documentElement.dataset.startupSupport=(!s||s==='fa'||s==='فارسی')?'fa':'other'}catch{document.documentElement.dataset.startupSupport='fa'};</script>
   <!-- The local SVG avoids the unavailable legacy PNG while keeping the tab icon visible. -->
   <link rel="icon" href="/icons/deutschflow.svg" type="image/svg+xml" />
   <meta charset="UTF-8" />
@@ -45,6 +46,8 @@
 <link rel="stylesheet" href="/device-access/writing.css">
 <script defer blocking="render" src="/device-access/learning-path.js"></script><link rel="stylesheet" href="/device-access/page-chrome.css"><script defer blocking="render" src="/device-access/navigation-config.js"></script><script defer blocking="render" src="/device-access/page-chrome.js"></script><link rel="stylesheet" href="/device-access/calm-theme.css"><link rel="stylesheet" href="/device-access/explanation-language.css"><link rel="stylesheet" href="/device-access/worksheet.css"><script defer src="/learning-core/support-language.js"></script></head>
 <body class="language-workspace daily-workspace">
+<section data-startup-status aria-labelledby="startup-heading"><h2 id="startup-heading">Dein nächster Schritt</h2><p data-startup-message role="status">Deine empfohlene Übung wird vorbereitet. Beginne hier, sobald sie bereit ist.</p><p data-startup-persian lang="fa" dir="rtl">تمرین پیشنهادی برای شما در حال آماده‌شدن است.</p><a href="/practice">Übungen direkt öffnen</a></section>
+
 <div class="app">
   <header class="topbar"><button class="round mobile-menu" id="menu" aria-label="Menü öffnen">☰</button><div class="pill"><i class="dot"></i>Üben auf diesem Gerät</div><button class="pill">▣ &nbsp; Leseleiste</button><button class="round" aria-label="Audio-Einstellungen">▥</button><button class="round" aria-label="Einstellungen">⚙</button><button class="pill">ⓘ &nbsp; Hilfe</button></header>
   <nav class="side" id="side" aria-label="Hauptnavigation"><div class="brand"><span class="logo">♧</span><span class="brand-copy"><strong>DeutschFlow</strong><small>Messbare tägliche Sprachpraxis</small></span></div><div class="side-body"></div></nav>

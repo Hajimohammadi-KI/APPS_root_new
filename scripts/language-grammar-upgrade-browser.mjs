@@ -10,10 +10,11 @@ const require = createRequire(
   resolve(root, "Apps/English/English-Automaticity/package.json"),
 );
 const { chromium, expect } = require("@playwright/test");
+const baseline = "cd74db7372f1ea55860b58b4c4ab859f10fd569f";
 const changed = new Set(
   execFileSync(
     "git",
-    ["-c", "core.safecrlf=false", "diff", "--name-only", "HEAD"],
+    ["-c", "core.safecrlf=false", "diff", "--name-only", baseline],
     { cwd: root, encoding: "utf8" },
   )
     .trim()
@@ -49,8 +50,8 @@ try {
     const daily = language === "en" ? "/daily" : "/heute";
     const prefix =
       language === "en" ? "english-automaticity-web-" : "deutschflow-web-";
-    const oldRelease = "2026.12.28.1",
-      newRelease = "2026.12.28.2";
+    const oldRelease = "2026.12.28.2",
+      newRelease = "2026.12.28.3";
     const routes = {
       [grammar]:
         language === "en"
@@ -89,7 +90,7 @@ try {
           if (!oldFiles.has(rel))
             oldFiles.set(
               rel,
-              execFileSync("git", ["show", "HEAD:" + rel], {
+              execFileSync("git", ["show", baseline + ":" + rel], {
                 cwd: root,
                 maxBuffer: 40 * 1024 * 1024,
               }),
@@ -368,6 +369,14 @@ try {
       await expect(newPage.locator("#intentInput")).toHaveValue(
         "\u0645\u0639\u0646\u06cc \u062c\u062f\u06cc\u062f",
       );
+      assert.deepEqual(await progress(newPage), before);
+      await newPage.goto(origin + daily);
+      await expect(
+        newPage.locator(
+          "[data-learning-path-daily] a[data-learning-path-primary][href*='task=']",
+        ),
+      ).toBeVisible({ timeout: 15000 });
+      await expect(newPage.locator("[data-startup-status]")).toBeHidden();
       assert.deepEqual(await progress(newPage), before);
       console.log(
         "PASS",

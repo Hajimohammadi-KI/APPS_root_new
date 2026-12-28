@@ -435,3 +435,55 @@ body.language-workspace {
 html {
   scroll-padding-block-start: 88px;
 }
+
+/* Startup is a real, accessible loading view. Navigation and the direct
+   practice fallback stay usable; stale exercise controls never receive input.
+   The loading card is removed, not animated into the exercise. */
+[data-startup-status] {
+  display: none;
+}
+html[data-startup-state="loading"] body :is(.workspace, .shell) {
+  visibility: hidden !important;
+  pointer-events: none;
+}
+html[data-startup-state="loading"] body {
+  overflow: hidden;
+}
+html[data-startup-state="loading"] [data-startup-status] {
+  position: fixed;
+  z-index: 20;
+  top: clamp(100px, 18vh, 156px);
+  inset-inline: max(16px, calc((100% - 540px) / 2));
+  display: grid;
+  gap: 12px;
+  padding: clamp(20px, 4vw, 32px);
+  max-width: 540px;
+  background: #fff;
+  border: 1px solid #cfe0e4;
+  border-radius: 18px;
+  color: #08364a;
+  box-shadow: 0 6px 24px #08364a12;
+  overflow-wrap: anywhere;
+}
+html[data-startup-state="loading"] [data-startup-status] :is(h2, p) {
+  margin: 0;
+}
+html[data-startup-state="loading"] [data-startup-status] a {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #006c70;
+  font-weight: 700;
+  text-decoration: underline;
+}
+@media (min-width: 900px) {
+  html[data-startup-state="loading"] [data-startup-status] {
+    inset-inline-start: max(258px, calc((100% - 310px) / 2));
+    inset-inline-end: 24px;
+  }
+}
+
+html[data-startup-support="other"] [data-startup-persian] {
+  display: none;
+}

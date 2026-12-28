@@ -2,6 +2,7 @@
 <!-- English page chrome stays LTR; Persian guidance sets RTL on its own block. -->
 <html lang="en" dir="ltr">
   <head>
+<script>document.documentElement.dataset.startupState='loading';try{const s=localStorage.getItem('english-explanation-language');document.documentElement.dataset.startupSupport=(!s||s==='fa'||s==='فارسی')?'fa':'other'}catch{document.documentElement.dataset.startupSupport='fa'};</script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>English Automaticity — Today's Practice</title>
@@ -1339,6 +1340,8 @@
     <script defer src="/learning-core/support-language.js"></script>
   </head>
   <body class="language-workspace daily-workspace">
+<section data-startup-status aria-labelledby="startup-heading"><h2 id="startup-heading">Your next step</h2><p data-startup-message role="status">Finding your recommended exercise. Start here when it is ready.</p><p data-startup-persian lang="fa" dir="rtl">تمرین پیشنهادی برای شما در حال آماده‌شدن است.</p><a href="/practice">Open practice directly</a></section>
+
     <div class="app">
       <header class="topbar">
         <button class="round mobile-menu" id="menu" aria-label="Open menu">

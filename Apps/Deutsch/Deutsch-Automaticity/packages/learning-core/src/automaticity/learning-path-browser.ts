@@ -216,7 +216,12 @@ export function mountDailyLearningPath(
       "[data-learning-path-topic]",
     ))
       node.textContent = focus.textContent;
+    link.textContent = selection
+      ? t("Continue main learning path", "Hauptlernweg fortsetzen")
+      : t("Open practice", "Übungen öffnen");
     renderRoute();
+    document.documentElement.dataset.startupContent = "ready";
+    window.dispatchEvent(new Event("language-workspace-ready"));
     if (selection) {
       const notebook = document.querySelector<HTMLElement>(
         "[data-notebook-daily]",

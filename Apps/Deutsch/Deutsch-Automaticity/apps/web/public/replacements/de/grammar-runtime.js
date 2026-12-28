@@ -1818,6 +1818,8 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
 
     setupLearningControls();
     renderLesson(exerciseIndex);
+    document.documentElement.dataset.startupContent = "ready";
+    window.dispatchEvent(new Event("language-workspace-ready"));
   };
 
   if (document.readyState === "loading")

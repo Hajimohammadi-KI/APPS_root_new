@@ -2,6 +2,7 @@
 <!-- The standalone English practice document must not inherit a browser RTL preference. -->
 <html lang="en" dir="ltr">
   <head>
+<script>document.documentElement.dataset.startupState='loading';try{const s=localStorage.getItem('english-explanation-language');document.documentElement.dataset.startupSupport=(!s||s==='fa'||s==='فارسی')?'fa':'other'}catch{document.documentElement.dataset.startupSupport='fa'};</script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#075f54" />
@@ -1297,6 +1298,8 @@
     <script defer src="/learning-core/support-language.js"></script>
   </head>
   <body class="language-workspace">
+<section data-startup-status aria-labelledby="startup-heading"><h2 id="startup-heading">Grammar exercise</h2><p data-startup-message role="status">Preparing your chosen topic and saved answer.</p><p data-startup-persian lang="fa" dir="rtl">درس و پاسخ ذخیره‌شدهٔ شما در حال آماده‌شدن است.</p><a href="/practice">Open practice directly</a></section>
+
     <!-- Inline SVG symbol library -->
     <svg
       aria-hidden="true"
@@ -2990,6 +2993,8 @@
             "Tip: select a topic, answer the recall task, then open the supporting sections.",
           ),
         );
+        document.documentElement.dataset.startupContent = "ready";
+        window.dispatchEvent(new Event("language-workspace-ready"));
       })();
     </script>
     <script defer src="/learning-core/overview.js"></script>

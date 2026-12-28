@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-28T21:05:40.418Z",
+  "publishedAt": "2026-12-28T22:29:22.692Z",
   "version": "20.9.67",
-  "webRelease": "2026.12.28.2",
+  "webRelease": "2026.12.28.3",
   "changes": [
+    "Der Tagesplan und die Grammatik zeigen beim Laden einen klaren Einstieg, bis die richtige Übung bereit ist. Die Bedienelemente springen nicht während der Vorbereitung.",
     "Grammatikvorschläge berücksichtigen Satzbau und Bedeutung. Entwürfe und Lernfortschritt bleiben auch bei mehreren Tabs und beim App-Update erhalten. Freie Texte bleiben unbenotet.",
     "Übe jedes Thema von A1 bis C2 mit mehr Beispielsätzen. Bei mehrdeutigen Wörtern berücksichtigt die Schreibhilfe den Zusammenhang. Freie Texte bleiben unbenotet.",
     "Die Bewertungsformulare für Schreiben und Sprechen sind jetzt auf Deutsch. Deine Lernhilfen bleiben in der gewählten Sprache.",

@@ -1,3 +1,57 @@
+// The static lesson pages have real, asynchronous initialization. Keep their
+// loading view until the current exercise and layout are ready, rather than
+// exposing a placeholder lesson that can move under a learner's finger.
+if (document.documentElement.dataset.startupState === "loading") {
+  const root = document.documentElement;
+  let domReady = document.readyState === "complete";
+  let contentReady = root.dataset.startupContent === "ready";
+  let scheduled = false;
+  const finish = () => {
+    if (!domReady || !contentReady || scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(() => {
+      root.dataset.startupState = "ready";
+      clearTimeout(slow);
+      // A late personalized plan must not leave the requested section under
+      // the header or hidden while the initial content was being prepared.
+      const id = location.hash.slice(1);
+      if (id) document.getElementById(id)?.scrollIntoView();
+    });
+  };
+  const slow = setTimeout(() => {
+    const message = document.querySelector("[data-startup-message]");
+    const persian = document.querySelector("[data-startup-persian]");
+    if (persian)
+      persian.textContent =
+        "بارگذاری طول کشیده است. می‌توانید مستقیم وارد تمرین شوید یا صفحه را دوباره بارگذاری کنید.";
+    if (message) {
+      message.textContent =
+        root.lang === "de"
+          ? "Das Laden dauert länger. Öffne direkt die Übungen oder lade die Seite erneut."
+          : "Loading is taking longer. Open practice directly or reload this page.";
+    }
+  }, 12000);
+  document.addEventListener(
+    "DOMContentLoaded",
+    () => {
+      domReady = true;
+      contentReady ||= root.dataset.startupContent === "ready";
+      finish();
+    },
+    { once: true },
+  );
+  window.addEventListener(
+    "language-workspace-ready",
+    () => {
+      contentReady = true;
+      finish();
+    },
+    { once: true },
+  );
+  // The grammar runtime can have completed before this deferred script ran.
+  finish();
+}
+
 // A first visit may start on a static lesson without the React app shell.
 if (
   typeof navigator !== "undefined" &&

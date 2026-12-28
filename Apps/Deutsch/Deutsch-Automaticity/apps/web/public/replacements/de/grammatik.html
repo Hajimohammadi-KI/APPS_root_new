@@ -2,6 +2,7 @@
 <!-- German practice stays LTR while Persian HONOVR guidance remains locally RTL. -->
 <html lang="de" dir="ltr">
   <head>
+<script>document.documentElement.dataset.startupState='loading';try{const s=localStorage.getItem('deutsch-automaticity:explanation-language');document.documentElement.dataset.startupSupport=(!s||s==='fa'||s==='فارسی')?'fa':'other'}catch{document.documentElement.dataset.startupSupport='fa'};</script>
     <!-- The local SVG avoids the unavailable legacy PNG while keeping the tab icon visible. -->
     <link rel="icon" href="/icons/deutschflow.svg" type="image/svg+xml" />
     <meta charset="utf-8" />
@@ -1317,6 +1318,8 @@
     <script defer src="/learning-core/support-language.js"></script>
   </head>
   <body class="language-workspace">
+<section data-startup-status aria-labelledby="startup-heading"><h2 id="startup-heading">Grammatikübung</h2><p data-startup-message role="status">Dein gewähltes Thema und deine gespeicherte Antwort werden vorbereitet.</p><p data-startup-persian lang="fa" dir="rtl">درس و پاسخ ذخیره‌شدهٔ شما در حال آماده‌شدن است.</p><a href="/practice">Übungen direkt öffnen</a></section>
+
     <!-- Inline SVG symbol library -->
     <svg
       aria-hidden="true"

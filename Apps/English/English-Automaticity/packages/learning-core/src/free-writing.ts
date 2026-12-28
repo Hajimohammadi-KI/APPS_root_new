@@ -10,7 +10,8 @@ import {
   compatibleQuestionEdit,
 } from "./conversation-grammar";
 import { adjacentSwap } from "./spelling-swaps";
-import { isTeachingPair } from "./spelling-context";
+import { isTeachingPair, type SpellingChoice } from "./spelling-context";
+import { besideOpen, independentOf } from "./open-word";
 import { draftPrompt, phrasePractice } from "./german-phrases";
 // The practice prompt follows the rule that survived the draft review.
 // Older recognisers and local token edits share the same review exercise.
@@ -23,8 +24,9 @@ import { advancedPractice } from "./advanced-writing";
 // Some passive and agreement conflicts need an explicit learner choice.
 import { germanReadingQuestion } from "./advanced-german";
 import { normalizePlan } from "./intent-frames";
-import { writingIssues, type WritingIssue } from "./writing-rules";
+import type { WritingIssue } from "./writing-rules";
 import { predictLocalEdits } from "./local-writing";
+import { draftIssues, type DraftIssues } from "./clause-issues";
 import { revisionIssues } from "./revision-patterns";
 import type { CorrectionPoint } from "./correction-feedback";
 import { everydayExamples, everydayPersian } from "./everyday-patterns";
@@ -266,14 +268,18 @@ export function freeWritingHints(
   );
   // An older word-order rule can fix one slot while leaving a broken verb
   // phrase. Apply the same full-clause check to all proposed rewrites.
-  return hints?.correction &&
+  const conflicting =
+    hints?.correction &&
     // A fully parsed and rechecked graph supplies the missing complement
     // that the narrower conversational fallback cannot identify.
     ((!("graphRelations" in hints) &&
       !compatibleQuestionEdit(response, hints.correction)) ||
-      !compatibleGrammarEdit(response, hints.correction, language))
-    ? null
-    : hints;
+      !compatibleGrammarEdit(response, hints.correction, language));
+  if (!conflicting) return hints;
+  // The question about a word stands on its own.
+  return "spellingChoice" in hints && hints.spellingChoice
+    ? { ...hints, correction: null }
+    : null;
 }
 
 function draftHints(
@@ -616,7 +622,7 @@ function reviewUnit(
     intendedMeaningFa,
   );
   if (predicted?.spellingChoice)
-    return { ...predicted, model: true, example: undefined };
+    return withOpenWord(response, predicted, language, support);
   const draft = predicted?.correction ?? response;
   const rules = ruleHints(draft, language, support);
   if (!predicted)
@@ -627,12 +633,8 @@ function reviewUnit(
         : null)
     );
   // Don't mix conflicting or cascading changes into a proposed sentence.
-  if (
-    !rules &&
-    (writingIssues(draft, language).length ||
-      revisionIssues(draft, language, support).length)
-  )
-    return null;
+  const open = rules ? undefined : draftIssues(draft, language, support);
+  if (open?.grammar.length || open?.revisions.length) return null;
   const correction = rules?.correction ?? draft;
   if (
     correction === response ||
@@ -649,6 +651,37 @@ function reviewUnit(
       ? firstLocalPractice(predicted.leadTopic, support)
       : {}),
     model: true,
+  };
+}
+
+// Only the learner can settle the open word. Every correction that does not
+// depend on it is shown together with the question.
+function withOpenWord(
+  response: string,
+  predicted: NonNullable<ReturnType<typeof predictLocalEdits>> & {
+    spellingChoice: SpellingChoice;
+  },
+  language: "en" | "de",
+  support: "fa" | "en" | "de",
+) {
+  const { partial, ...rest } = predicted;
+  const open = [
+    predicted.spellingChoice,
+    ...(predicted.otherSpellings ?? []),
+  ].map((choice) => choice.original);
+  const draft = partial ?? response;
+  const rules = ruleHints(draft, language, support, open);
+  const more =
+    rules && independentOf(open, draft, rules.correction) ? rules : undefined;
+  const correction = more?.correction ?? draft;
+  // Readings that are shown as whole sentences hold the other corrections.
+  const whole = predicted.spellingChoice.options.every((o) => o.sentence);
+  return {
+    ...rest,
+    correction: whole || correction === response ? null : correction,
+    points: [...predicted.points, ...(more?.points ?? [])],
+    model: true,
+    example: undefined,
   };
 }
 
@@ -679,21 +712,78 @@ function possibleLaterRecipient(text: string, issue: WritingIssue) {
   );
 }
 
-// A dependent clause moves its first verb behind the remaining words.
-// Apply compatible word-level fixes at their original offsets *before*
-// the move. Never search and replace by word value (it may recur).
-function combineVerbMoves(issues: WritingIssue[]) {
-  if (issues.length < 2 || issues.length > 6) return issues;
-  const result: WritingIssue[] = [];
+// Two changes at one place keep both of their reasons.
+type Explained = WritingIssue & { readonly explained?: true };
+function reasonOf(issue: Explained, support: "fa" | "en" | "de") {
+  if (issue.explained) return issue.message;
+  // Older English and German rules used their target language for both
+  // Latin-script settings. Prefer the selected translation.
+  return support === "fa"
+    ? (persian[issue.ruleId] ?? issue.message)
+    : (otherLanguageNote(issue, support) ?? issue.message);
+}
+const joinReasons = (...reasons: string[]) =>
+  [...new Set(reasons.map((r) => r.trim()))].join(" ");
+
+// Where each word of a phrase goes when a rule only changes the order:
+// "wir bleibt" → "bleibt wir" gives [1, 0]. A repeated word has no one place.
+function newOrder(words: string[], target: string) {
+  const goal = target.split(" ");
+  if (words.length < 2 || goal.length !== words.length) return;
+  const order = goal.map((w) => words.indexOf(w));
+  return new Set(words).size === words.length &&
+    order.every((at) => at >= 0) &&
+    order.some((at, i) => at !== i)
+    ? order
+    : undefined;
+}
+// A dependent clause moves its first verb behind the remaining words, and a
+// main clause puts it before the subject. Apply compatible word-level fixes
+// at their original offsets *before* the move. Never search and replace by
+// word value (it may recur).
+/** Does the longer change already make the shorter one, word for word? */
+function contains(long: WritingIssue, short: WritingIssue) {
+  if (short.start < long.start || short.end > long.end) return false;
+  const from = long.original.split(" ");
+  const to = long.replacement.split(" ");
+  const words = short.original.split(" ");
+  const next = short.replacement.split(" ");
+  const lead = long.original.slice(0, short.start - long.start);
+  const at = lead.split(" ").length - 1;
+  return (
+    from.length === to.length &&
+    words.length === next.length &&
+    (!lead || lead.endsWith(" ")) &&
+    words.every((w, k) => from[at + k] === w && to[at + k] === next[k])
+  );
+}
+function combineVerbMoves(
+  all: Explained[],
+  support: "fa" | "en" | "de",
+): Explained[] {
+  if (all.length < 2 || all.length > 12) return all;
+  // Two rules can ask for the very same change, one of them for a longer
+  // stretch: "eine kleine → einer kleinen" and "eine → einer".
+  const issues = all.filter(
+    (issue, i) =>
+      !all.some(
+        (known, k) =>
+          k !== i &&
+          (known.start === issue.start && known.end === issue.end
+            ? k < i && known.replacement === issue.replacement
+            : contains(known, issue)),
+      ),
+  );
+  const result: Explained[] = [];
   for (let i = 0; i < issues.length; i++) {
     const move = issues[i]!;
     const words = move.original.split(" ");
-    const rotate = () => [...words.slice(1), words[0]].join(" ");
-    if (move.ruleId !== "dependentFinite" || rotate() !== move.replacement) {
+    const order = newOrder(words, move.replacement);
+    if (!order) {
       result.push(move);
       continue;
     }
-    let message = move.message;
+    const reasons = [reasonOf(move, support)];
     let previousEnd = move.start;
     while (i + 1 < issues.length) {
       const fix = issues[i + 1]!;
@@ -701,9 +791,7 @@ function combineVerbMoves(issues: WritingIssue[]) {
       if (
         fix.start < previousEnd ||
         fix.end > move.end ||
-        !/^(?:draftNoun\.article|finiteAgreement|participlePerfect|modalInfinitive|movementPerfect)$/u.test(
-          fix.ruleId,
-        ) ||
+        !/^\p{L}+$/u.test(fix.original) ||
         !/^\p{L}+$/u.test(fix.replacement)
       )
         return issues;
@@ -718,10 +806,19 @@ function combineVerbMoves(issues: WritingIssue[]) {
         return issues;
       words[index] = fix.replacement;
       previousEnd = fix.end;
-      message += " " + fix.message;
+      reasons.push(reasonOf(fix, support));
       i++;
     }
-    result.push({ ...move, replacement: rotate(), message });
+    result.push(
+      reasons.length === 1
+        ? move
+        : {
+            ...move,
+            replacement: order.map((at) => words[at]).join(" "),
+            message: joinReasons(...reasons),
+            explained: true,
+          },
+    );
   }
   return result;
 }
@@ -750,6 +847,148 @@ function commaEvidence(
     return { original: left + right, corrected: before + "," + after };
 }
 
+interface Round {
+  /** Every change so far, at its place in the draft. */
+  readonly edits: readonly Explained[];
+  readonly text: string;
+  readonly rest: DraftIssues;
+}
+/**
+ * One correction can make the next mistake visible: "du haben Zeit" gets its
+ * order first and its verb form after that. Put the changes of a second look
+ * back at their place in the draft. Undefined when they cut across a change
+ * that was already made.
+ */
+function addRound(
+  draft: string,
+  first: readonly Explained[],
+  second: readonly Explained[],
+  support: "fa" | "en" | "de",
+): Explained[] | undefined {
+  let shift = 0;
+  const done = first.map((edit) => {
+    const from = edit.start + shift;
+    shift += edit.replacement.length - edit.original.length;
+    return { edit, from, to: from + edit.replacement.length };
+  });
+  // A position in the corrected text, seen from the draft.
+  const before = (at: number) =>
+    at -
+    done
+      .filter((d) => d.to <= at)
+      .reduce(
+        (n, d) => n + d.edit.replacement.length - d.edit.original.length,
+        0,
+      );
+  const merged = [...first];
+  for (const next of second) {
+    const hit = done.filter((d) => d.from < next.end && next.start < d.to);
+    if (!hit.length) {
+      const start = before(next.start);
+      const end = start + next.original.length;
+      if (draft.slice(start, end) !== next.original) return;
+      merged.push({ ...next, start, end });
+      continue;
+    }
+    if (hit.length > 1) return;
+    const { edit, from, to } = hit[0]!;
+    const at = merged.indexOf(edit);
+    // The same place was changed twice in this round already.
+    if (at < 0) return;
+    const message = joinReasons(
+      reasonOf(edit, support),
+      reasonOf(next, support),
+    );
+    if (from <= next.start && next.end <= to)
+      merged[at] = {
+        ...edit,
+        replacement:
+          edit.replacement.slice(0, next.start - from) +
+          next.replacement +
+          edit.replacement.slice(next.end - from),
+        message,
+        explained: true,
+      };
+    else if (next.start <= from && to <= next.end) {
+      const start = before(next.start);
+      const end = before(next.end);
+      merged[at] = {
+        ...next,
+        start,
+        end,
+        original: draft.slice(start, end),
+        message,
+        explained: true,
+      };
+    } else return;
+  }
+  merged.sort((a, b) => a.start - b.start);
+  return merged.every((e, i) => !i || merged[i - 1]!.end <= e.start)
+    ? merged.filter((e) => e.replacement !== e.original)
+    : undefined;
+}
+function reviewInRounds(
+  draft: string,
+  language: "en" | "de",
+  support: "fa" | "en" | "de",
+  start: Round,
+  words: readonly string[],
+) {
+  let { edits, text, rest } = start;
+  for (let round = 0; round < 3; round++) {
+    const applied: Explained[] = [];
+    const open: { round?: Round } = {};
+    const next = reviewRules(
+      text,
+      language,
+      support,
+      rest.revisions,
+      rest.grammar,
+      applied,
+      open,
+      words,
+    );
+    if (!next && !open.round) return null;
+    const merged = addRound(
+      draft,
+      edits,
+      next ? applied : open.round!.edits,
+      support,
+    );
+    if (!merged?.length) return null;
+    // Show it only when the finished sentence is quiet as a whole.
+    if (next)
+      return reviewRules(
+        draft,
+        language,
+        support,
+        merged,
+        [],
+        undefined,
+        undefined,
+        words,
+      );
+    edits = merged;
+    ({ text, rest } = open.round!);
+  }
+  return null;
+}
+
+// The findings of all rules, without those that depend on an open word.
+function issuesIn(
+  text: string,
+  language: "en" | "de",
+  support: "fa" | "en" | "de",
+  open: readonly string[],
+): DraftIssues {
+  const found = draftIssues(text, language, support);
+  if (!open.length) return found;
+  const free = (issue: WritingIssue) => !besideOpen(open, text, issue);
+  return {
+    grammar: found.grammar.filter(free),
+    revisions: found.revisions.filter(free),
+  };
+}
 // A confirmed comma may expose agreement or the final verb within a
 // dependent clause. Never feed an arbitrary rewrite back into the rules.
 // Only comma insertions can form this one temporary parse of the draft.
@@ -757,10 +996,11 @@ function ruleHints(
   response: string,
   language: "en" | "de",
   support: "fa" | "en" | "de",
+  words: readonly string[] = [],
 ) {
-  const revisions = revisionIssues(response, language, support);
+  const { grammar, revisions } = issuesIn(response, language, support, words);
   // The tense beside a finished time is the learner's decision.
-  const issues = writingIssues(response, language).filter(
+  const issues = grammar.filter(
     (issue) =>
       !misreads(response, language, issue) &&
       (language !== "en" || !guessesPresent(response, issue)),
@@ -786,13 +1026,21 @@ function ruleHints(
             ),
         )
       : issues;
-  const direct = reviewRules(
-    response,
-    language,
-    support,
-    revisions,
-    independent,
-  );
+  const open: { round?: Round } = {};
+  const direct =
+    reviewRules(
+      response,
+      language,
+      support,
+      revisions,
+      independent,
+      undefined,
+      open,
+      words,
+    ) ??
+    (open.round &&
+      reviewInRounds(response, language, support, open.round, words)) ??
+    null;
   if (
     direct ||
     language !== "de" ||
@@ -829,13 +1077,16 @@ function ruleHints(
   for (const at of positions.slice().reverse())
     punctuated = punctuated.slice(0, at) + "," + punctuated.slice(at);
   const applied: WritingIssue[] = [];
+  const again = issuesIn(punctuated, language, support, words);
   const next = reviewRules(
     punctuated,
     language,
     support,
-    revisionIssues(punctuated, language, support),
-    writingIssues(punctuated, language),
+    again.revisions,
+    again.grammar,
     applied,
+    undefined,
+    words,
   );
   if (!next || next.points.length + commas.size > 8) return null;
   // Preserve original non-punctuation diagnoses at their source offsets.
@@ -886,9 +1137,12 @@ function reviewRules(
   response: string,
   language: "en" | "de",
   support: "fa" | "en" | "de",
-  revisions: WritingIssue[],
-  grammar: WritingIssue[],
-  applied?: WritingIssue[],
+  revisions: Explained[],
+  grammar: Explained[],
+  applied?: Explained[],
+  // Filled when the corrected text still has an open place.
+  open?: { round?: Round },
+  words: readonly string[] = [],
 ) {
   // Prefer the clause reading of "das mann" over noun capitalization
   // only at the same token. Keep the existing graded checks unchanged.
@@ -945,6 +1199,7 @@ function reviewRules(
       )
       .filter((issue) => !possibleLaterRecipient(response, issue))
       .sort((a, b) => a.start - b.start || b.end - a.end),
+    support,
   );
   if (!issues.length) return null;
   let cursor = 0;
@@ -953,8 +1208,9 @@ function reviewRules(
   // Retain original positions until all adjacent changes are present.
   const spaces: { row: number; at: number; mark: number }[] = [];
   let previous: (typeof issues)[number] | undefined;
+  const made: Explained[] = [];
   for (const issue of issues) {
-    const { start, end, replacement, original, ruleId, message } = issue;
+    const { start, end, replacement, original, ruleId } = issue;
     // A phrase and its verb may describe the same change. A comma can
     // also be anchored to either of two touching spans. Compare the
     // complete result on their union before counting a second edit.
@@ -980,6 +1236,7 @@ function reviewRules(
       return null;
     // Retain original offsets only while the punctuation pass is assembling its rows.
     applied?.push(issue);
+    made.push(issue);
     if (!original.trim() && replacement === "," + original)
       spaces.push({
         row: points.length,
@@ -1005,17 +1262,18 @@ function reviewRules(
       ...(style ? { kind: "style" as const } : {}),
       category: style
         ? { fa: "سبک نوشتاری", de: "Schreibstil", en: "Writing style" }[support]
-        : support === "fa"
-          ? "دستور و نگارش"
-          : support === "de"
-            ? "Grammatik und Schreibung"
-            : "Grammar and spelling",
-      // Older English and German rules used their target language for
-      // both Latin-script settings. Prefer the selected translation.
-      explanation:
-        support === "fa"
-          ? (persian[ruleId] ?? message)
-          : (otherLanguageNote(issue, support) ?? message),
+        : // "was a child" and "was a child,": no word is wrong, only a mark.
+          original.replace(/[,.;:?!]/gu, "").trim() ===
+            replacement.replace(/[,.;:?!]/gu, "").trim()
+          ? { fa: "نشانه‌گذاری", de: "Zeichensetzung", en: "Punctuation" }[
+              support
+            ]
+          : support === "fa"
+            ? "دستور و نگارش"
+            : support === "de"
+              ? "Grammatik und Schreibung"
+              : "Grammar and spelling",
+      explanation: reasonOf(issue, support),
     });
   }
   correction += response.slice(cursor);
@@ -1034,12 +1292,12 @@ function reviewRules(
   }
   // If one edit exposes another conflict, abstain instead of showing an
   // inconsistent replacement. This second check never certifies a sentence.
-  if (
-    correction === response ||
-    writingIssues(correction, language).length ||
-    revisionIssues(correction, language, support).length
-  )
+  if (correction === response) return null;
+  const rest = issuesIn(correction, language, support, words);
+  if (rest.grammar.length || rest.revisions.length) {
+    if (open) open.round = { edits: made, text: correction, rest };
     return null;
+  }
   return {
     correction,
     points,

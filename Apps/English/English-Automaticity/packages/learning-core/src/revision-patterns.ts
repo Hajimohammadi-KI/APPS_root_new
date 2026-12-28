@@ -1,3 +1,4 @@
+import { phraseInFront } from "./german-fronting";
 import {
   englishOrder,
   englishQuestions,
@@ -28,9 +29,19 @@ import { englishDraftRevisions } from "./english-draft-revisions";
 import { germanDraftRevisions } from "./german-draft-revisions";
 import { englishClauseReview } from "./english-clause-review";
 import { englishNounUsage } from "./english-noun-usage";
+import { englishWordForms } from "./english-word-forms";
 import { englishEssayIssues } from "./english-essay";
 import { germanClauseReview } from "./german-clause-review";
 import { germanNounReview } from "./german-noun-review";
+import { countedNouns } from "./counted-nouns";
+import { englishPastTime } from "./english-past-time";
+import { germanObjectArticles } from "./german-object-articles";
+import { germanSecondAuxiliary } from "./german-second-auxiliary";
+import { germanSubjectArticles } from "./german-subject-articles";
+import { englishEverydayErrors } from "./english-everyday-errors";
+import { germanEverydayErrors } from "./german-everyday-errors";
+import { germanVerbForms } from "./german-verb-table";
+import { hypotheticalOrder } from "./german-word-roles";
 import { germanAgreementReview } from "./german-agreement-review";
 import { sentenceBoundaries } from "./sentence-boundaries";
 // Extra beginner practice suggestions stay in the ungraded draft pipeline.
@@ -560,7 +571,7 @@ const de: Rule[] = [
     (s) => s + (/e$/u.test(s) ? "n" : "en"),
   ],
   [
-    /^(?:(?:Obwohl|Weil|Wenn|Nachdem|Bevor|Sobald|Falls|Während|Als) [^,;:]{3,110}|(?:Wäre|Hätte|Wären|Hätten) [^,;:]{3,110}), ((?:wir|sie|ich|er|es|du|ihr) (?:gingen|fuhren|blieben|kamen|waren|hatten|haben|sind|müssen|mussten|sollten|konnten|wollten|werden|können|wollen|hätten|wären|würden|lernen|gehen|fahren|bleiben|kommen|arbeiten|machen|ging|kam|blieb|war|bin|ist|gehe|muss|werde|hat|habe|wird|hätte|wäre|würde|kann|kommt|geht|lernt|fährt|bleibt))(?= |$)/du,
+    /^(?:Obwohl|Weil|Wenn|Nachdem|Bevor|Sobald|Falls|Während|Als) [^,;:]{3,110}, ((?:wir|sie|ich|er|es|du|ihr) (?:gingen|fuhren|blieben|kamen|waren|hatten|haben|sind|müssen|mussten|sollten|konnten|wollten|werden|können|wollen|hätten|wären|würden|lernen|gehen|fahren|bleiben|kommen|arbeiten|machen|ging|kam|blieb|war|bin|ist|gehe|muss|werde|hat|habe|wird|hätte|wäre|würde|kann|kommt|geht|lernt|fährt|bleibt))(?= |$)/du,
     "fronted",
     "Der Nebensatz besetzt das Vorfeld. Danach folgt das finite Verb.",
     (s, match) => {
@@ -859,6 +870,27 @@ function clauseSections(text: string, language: "en" | "de") {
   return sections;
 }
 
+/** ", ruf mich an", ", lassen Sie es": a verb opens the clause after next. */
+function laterMainClause(rest: string) {
+  const [, verb, next] =
+    /^[^.!?,;:]*, (\p{Ll}+) (du|ihr|Sie|mich|mir|uns|ich|wir|er|sie|es|man|bitte|doch|einfach|sofort)(?!\p{L})/u.exec(
+      rest,
+    ) ?? [];
+  // "…, sagen Sie es mir" asks for something.
+  if (next === "Sie" && /en$/u.test(verb!)) return true;
+  return (
+    !!verb &&
+    // "…, sagt er" only names the speaker.
+    !/^(?:sag|mein|frag|denk|dach|glaub|schr[ei]+b|antwort|erzähl|erklär|find|fand|rief|ruft)\p{Ll}*$/u.test(
+      verb,
+    ) &&
+    (/^(?:bleib|denk|fahr|frag|geh|gib|hilf|hol|hör|iss|komm|lass|lies|mach|nimm|ruf|sag|schau|schick|schreib|sei|sieh|trink|zeig)e?$/u.test(
+      verb,
+    ) ||
+      germanVerbForms(verb).some(([, form]) => form !== "participle"))
+  );
+}
+
 export function revisionIssues(
   text: string,
   language: "en" | "de",
@@ -870,12 +902,19 @@ export function revisionIssues(
           ...phraseIssues(text, support),
           ...germanClauseReview(text, support),
           ...germanNounReview(text, support),
+          ...germanSubjectArticles(text, support),
+          ...germanObjectArticles(text, support),
+          ...germanSecondAuxiliary(text, support),
+          ...countedNouns(text, "de", support),
           ...academicInflection(text, support),
           ...germanAgreementReview(text, support),
         ]
       : [
           ...englishClauseReview(text, support),
           ...englishNounUsage(text, support),
+          ...englishWordForms(text, support),
+          ...countedNouns(text, "en", support),
+          ...englishPastTime(text, support),
           // Confirm a count boundary or an explicit comparator before suggesting an edit.
           ...englishInflection(text, support),
           ...englishEssayIssues(text, support),
@@ -976,12 +1015,46 @@ export function revisionIssues(
       return false;
     // "Wie auch immer, ihr braucht" is a remark, not a dependent clause.
     return !(
-      issue.ruleId.endsWith("afterDependent") &&
-      /(?:^|[.!?]\s+)(?:(?:Wie|Was|Wer|Wo) auch immer|Ob [^.!?,]* oder [^.!?,]*), $/u.test(
+      /(?:afterDependent|fronted|deInitial)$/u.test(issue.ruleId) &&
+      (/(?:^|[.!?]\s+)(?:(?:Wie|Was|Wer|Wo) auch immer|Ob [^.!?,]* oder [^.!?,]*), $/u.test(
         before,
-      )
+      ) ||
+        // "Was jetzt ist, es wird nicht bleiben": es takes up the whole clause
+        // again, so changing places cannot be the repair.
+        (/^(?:es|er|das|der) /u.test(issue.original) &&
+          /(?:^|[.!?]\s+)(?:Was|Wer) [^.!?,]*, $/u.test(before)) ||
+        // "Falls du merkst, es geht nicht, ruf mich an": the main clause comes
+        // later, and the clause in the middle says what somebody notices.
+        laterMainClause(text.slice(issue.end)) ||
+        // "… gefallen… nun, ich habe": the sentence starts again.
+        /(?:…|\.{3})[^.!?]*$|[,–—] (?:na |nun |also )?(?:nun|ja|naja|tja|also|gut|schön|ach|nein|okay|ok), $/u.test(
+          before,
+        ) ||
+        hypotheticalOrder(
+          (before + text.slice(issue.start))
+            .slice(/[^.!?;:]*$/u.exec(before)!.index)
+            .trimStart(),
+        ) ||
+        phraseInFront(
+          before
+            .split(/[.!?;:]\s+/u)
+            .at(-1)!
+            .replace(/,\s*$/u, ""),
+        ))
     );
   });
+  if (language === "en")
+    specific.push(
+      ...englishEverydayErrors(text, support, specific, (issue) =>
+        misreads(text, "en", issue),
+      ),
+    );
+  else
+    specific.push(
+      ...germanEverydayErrors(text, support, specific, (issue) =>
+        misreads(text, "de", issue),
+      ),
+    );
   return [
     ...specific,
     ...generalSentenceIssues(

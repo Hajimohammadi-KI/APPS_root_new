@@ -544,7 +544,7 @@ function finalVerb(s: string) {
 }
 const dativeRelative =
   "Das Relativpronomen ist hier das Dativobjekt von helfen oder vertrauen.";
-const relativeTail = String.raw`(?= (?:ich|wir|er|du|ihr|sie|das Gremium|die Ermittlerin|der Ausschuss|das Team|der Lehrer|die Lehrerin) (?:gestern |damals |kürzlich |lange |bisher |oft |immer |sofort )?(?:(?:geholfen|vertraut) (?:habe|haben|hast|hat|habt|hatte|hatten|hattest)|half|halfen|helfe|helfen|hilft|vertraue|vertraut|vertrauen|vertraute|vertrauten)(?:, |$))`;
+const relativeTail = String.raw`(?= (?:ich|wir|er|du|ihr(?! (?:[a-zäöüß]+ )?(?:(?:geholfen|vertraut) (?:hat|haben|hatte|hatten)|half|halfen|hilft|helfen|vertraute|vertrauten|vertrauen|vertraut(?=, |$))(?![a-zäöüß]))|sie|das Gremium|die Ermittlerin|der Ausschuss|das Team|der Lehrer|die Lehrerin) (?:gestern |damals |kürzlich |lange |bisher |oft |immer |sofort )?(?:(?:geholfen|vertraut) (?:habe|haben|hast|hat|habt|hatte|hatten|hattest)|half|halfen|helfe|helfen|hilft|vertraue|vertraut|vertrauen|vertraute|vertrauten)(?:, |$))`;
 function thirdPersonDe(s: string) {
   return s === "arbeiten" ? "arbeitet" : s.slice(0, -2) + "t";
 }

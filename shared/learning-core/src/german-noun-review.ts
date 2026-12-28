@@ -1,6 +1,11 @@
 // The statistical and noun checks must agree on phrase boundaries.
 import { startsGermanGroup } from "./advanced-german-clauses";
+import { everydayNouns } from "./everyday-nouns";
+import { inShortOrder } from "./german-short-orders";
+import { keepsForm, personWord } from "./german-subjects";
+import { germanVerbForms } from "./german-verb-table";
 import { germanArticle } from "./grammar-lexicon";
+import { splitCompound } from "./local-writing";
 import type { WritingIssue } from "./writing-rules";
 
 type Gender = "m" | "f" | "n";
@@ -176,6 +181,20 @@ register(
  Schwierigkeit/Schwierigkeiten Energie Gleichberechtigung Gleichheit Wissenschaft/Wissenschaften
 `,
 );
+// Everyday nouns only count with their capital: "die suche", "ihr regen" and
+// "das laden" hold verbs.
+const capitalOnly = new Set<string>();
+for (const gender of ["m", "f", "n"] as const)
+  for (const pair of everydayNouns[gender].trim().split(/\s+/u)) {
+    const [singular, plural = ""] = pair.split("/") as [string, string?];
+    if (singulars.has(singular.toLowerCase())) continue;
+    register(gender, pair);
+    capitalOnly.add(singular.toLowerCase());
+    if (plural) {
+      capitalOnly.add(plural.toLowerCase());
+      capitalOnly.add(dativePluralOf(plural).toLowerCase());
+    }
+  }
 // These forms can also be oblique singular nouns, substantivized adjectives
 // or plural-only nouns. Use them only when the article already fixes the
 // adjective ending. Never change their number or invent a singular.
@@ -198,6 +217,11 @@ const explanations = {
     de: "Die Adjektivendung richtet sich nach Artikel, Geschlecht und Fall.",
     en: "The adjective ending depends on the determiner, gender and case.",
   },
+  comparative: {
+    fa: "صفت تفضیلی ‑er را نگه می‌دارد و پیش از اسم پایانهٔ صفت هم می‌گیرد.",
+    de: "Der Komparativ behält -er und bekommt vor dem Nomen noch die Adjektivendung.",
+    en: "A comparative keeps -er and takes the adjective ending as well in front of a noun.",
+  },
   plural: {
     fa: "این اسم جمع در حالت داتیو به پسوند n نیاز دارد.",
     de: "Im Dativ Plural bekommt dieses Nomen ein zusätzliches n.",
@@ -215,6 +239,32 @@ const number =
 const adjective =
   // Attributive adjectives are recognized by a checked stem and ending.
   /^(rot|blau|gelb|schwarz|weiß|grün|modern|verfügbar|betroffen|bisherig|langfristig|international|fremd|deutsch|englisch|interessant|bezahlbar|persönlich|allgemein|beruflich|unabhängig|erforderlich|verantwortlich|gemeinsam|kommend|anstehend|einzig|aktuell|neu|alt|älter|jünger|schön|klein|groß|gut|wichtig|richtig|falsch|frei|teuer|teur|günstig|billig|lang|kurz|warm|hell|schnell|freundlich|nett|passend|gemütlich|ruhig|dringend|eigen|nächst|letzt|erst|zweit|privat|ander|offen|einfach|ganz|weiter|zusätzlich|klar|kalt|jung|sozial|politisch|wirtschaftlich|finanziell|wissenschaftlich|unterschiedlich|verschieden|zuständig|schlecht|positiv|negativ|spezifisch|zentral|einzeln|besonder|gering|gleich|hoh|entscheidend|notwendig|öffentlich|tatsächlich|wirklich|größer|größt|kleiner|ähnlich|traditionell|echt|beid|möglich|besser|heutig|relevant|gesamt|fachlich|täglich|europäisch|erfolgreich|wesentlich|bewährt)(?:e|en|es|em|er)$/u;
+// These have no comparative of their own: "eine anderer Stadt als Rom".
+const fixedDegree =
+  /^(?:ander|beid|beruflich|besonder|deutsch|einzeln|einzig|englisch|erst|europäisch|fachlich|ganz|gemeinsam|gesamt|größt|heutig|international|kommend|letzt|nächst|anstehend|bisherig|täglich|unterschiedlich|verschieden|weiter|zweit|eigen|älter|jünger|größer|kleiner|besser)er$/u;
+// "ein besser Buch": the umlaut or the stem shows the comparative.
+const bareComparative =
+  /^(älter|ärmer|besser|dümmer|gesünder|größer|härter|höher|jünger|kälter|klüger|kürzer|länger|näher|schärfer|schwächer|stärker|wärmer)$/u;
+/** "als Rom", "als ich", "als du denkst", but not "als Ferienhaus". */
+function compares(after: string) {
+  const than =
+    /^(?: \p{Ll}[\p{Ll}-]*){0,4}(,)? als (?!(?:ob|wenn|Kind)\b)([\p{L}-]+)([^.!?;:]*)/u.exec(
+      after,
+    );
+  if (!than) return false;
+  const [, comma, next, rest] = than;
+  // "kein schöner Glück, als einem Freund zu helfen"
+  if (comma)
+    return (
+      next === "zu" ||
+      (/ zu \p{Ll}+n$/u.test(rest!) &&
+        !/^(?:ich|du|er|sie|es|wir|ihr|man|der|die|das)$/iu.test(next!)) ||
+      /(?:^| )(?:annahm|dach|denk|erwarte|gedacht|geglaubt|glaub|hoff|mein|sag|vermute)\p{Ll}*(?: |$)/u.test(
+        rest!,
+      )
+    );
+  return !(/^\p{Lu}/u.test(next!) && nounGender(next!));
+}
 const pluralArticle =
   /^(?:den|meinen|deinen|seinen|ihren|unseren|euren|keinen|diesen)$/u;
 const directObject =
@@ -238,6 +288,8 @@ function governedCase(
   before: string,
   prep: string,
   noun: string,
+  /** The same words with their capitals: "ihr eigenes Leben in" has no verb. */
+  written: string,
 ): Case | undefined {
   if (prep === "für" && /\bwas\b/u.test(before)) return;
   if (prep === "aus" && /\b(?:von|vom)\b/u.test(before)) return;
@@ -266,6 +318,10 @@ function governedCase(
       return;
     return /^(?:mit|bei|von|aus|seit|zu)$/u.test(prep) ? "dat" : "acc";
   }
+  // "Wir wohnen in …" names a place. In "in die falsche Richtung arbeiten"
+  // and "in den Tag hinein leben" the noun is no place.
+  if (staysIn.test(written) && !/^(?:Richtung|Tag|Nacht|Zukunft)$/u.test(noun))
+    return "dat";
   if (
     !/\bes hat\b/u.test(before) &&
     (directObject.test(before) || invertedObject.test(before))
@@ -273,6 +329,8 @@ function governedCase(
     return "acc";
   return;
 }
+const staysIn =
+  /(?:^| )(?:(?:wohn|leb)(?:e|st|t|en|te|test|ten|tet)|arbeit(?:e|est|et|en|ete|etest|eten|etet)|studier(?:e|st|t|en|te|ten)|schl(?:afe|äfst|äft|afen|aft|ief|iefen)|sitz(?:e|t|en)|saß(?:en)?|bleib(?:e|st|t|en)|blieb(?:en)?) (?:(?:ich|du|er|sie|es|wir|ihr|man|jetzt|heute|noch|schon|gern|gerne|oft|immer|zurzeit|momentan|zusammen|allein|auch|nur|seit \p{L}+ (?:jahren|monaten|wochen)) ){0,3}in $/u;
 
 function inflect(article: string, gender: Gender | "p", kind: Case) {
   // Dieser and jeder carry the strong determiner ending, including
@@ -310,6 +368,7 @@ function sharedEnding(
   article: string,
   gender: Gender | undefined,
   plural: boolean,
+  noun: string,
 ) {
   if (
     plural &&
@@ -319,8 +378,15 @@ function sharedEnding(
   )
     return "en";
   // An article with incompatible gender can itself be the error. Leave
-  // that group to a rule that can identify the object or recipient.
+  // that group to a rule that can identify the object or recipient:
+  // "einer gute Fall", "nach eines neues Land", "mit einem gute Idee".
   if ((article === "einen" || article === "den") && gender !== "m") return;
+  if (!plural && gender) {
+    const feminine = /^(?:einer|zur)$/u.test(article);
+    const other = /^(?:dem|des|einem|eines|beim|vom|im|am|zum)$/u.test(article);
+    if (feminine ? gender !== "f" : other && gender === "f") return;
+    if (/^(?:des|eines)$/u.test(article) && !/(?:s|n)$/u.test(noun)) return;
+  }
   if (
     /^(?:den|dem|des|einen|einem|einer|eines|beim|vom|im|am|zum|zur)$/u.test(
       article,
@@ -340,6 +406,22 @@ function sharedEnding(
   return;
 }
 
+/** The gender of a listed noun, for a noun in its singular form only. */
+export const nounGender = (noun: string) =>
+  singulars.get(noun.toLowerCase())?.gender;
+/** Buch: Bücher. Undefined where the plural is not listed. */
+export const germanPlural = (noun: string) =>
+  singulars.get(noun.toLowerCase())?.plural || undefined;
+export const germanPluralDative = (plural: string) => dativePluralOf(plural);
+/** der Lehrer, die Lehrer: the form does not tell the number. */
+export const samePlural = (noun: string) => {
+  const entry = singulars.get(noun.toLowerCase());
+  return !!entry && entry.plural === entry.singular;
+};
+/** Listed plural that is not also a singular: Regeln, Preise, not Zimmer. */
+export const onlyPlural = (noun: string) =>
+  (plurals.has(noun.toLowerCase()) || dativePlurals.has(noun.toLowerCase())) &&
+  !singulars.has(noun.toLowerCase());
 export function germanNounReview(
   text: string,
   support: Support,
@@ -356,13 +438,34 @@ export function germanNounReview(
     const start = tokens[i]!.index!;
     const original = tokens[i]![0];
     if (original === replacement) return;
+    // "eine schöner Stadt als Rom": the comparative keeps its -er.
+    if (
+      kind === "adjective" &&
+      (bareComparative.test(original) ||
+        (/\p{Ll}{2}er$/u.test(original) &&
+          !fixedDegree.test(original) &&
+          compares(
+            text.slice(tokens[i + 1]!.index! + tokens[i + 1]![0].length),
+          )))
+    ) {
+      if (!bareComparative.test(original))
+        replacement = original + replacement.slice(original.length - 2);
+      kind = "comparative";
+    }
     result.push({
       start,
       end: start + original.length,
       original,
       replacement,
       ruleId: "draftNoun." + kind,
-      message: explanations[kind][support],
+      // Name the form, so that two repairs in one sentence read differently.
+      message:
+        kind === "article" || kind === "adjective"
+          ? explanations[kind][support].replace(
+              /\.$/u,
+              () => ": " + replacement + ".",
+            )
+          : explanations[kind][support],
     });
   }
   for (let i = 0; i + 1 < tokens.length && result.length < 7; i++) {
@@ -370,6 +473,32 @@ export function germanNounReview(
     // A comma before die can open a relative clause, leaving the
     // adjective article-free: Menschen, die neue Kurse besuchen.
     if (words[i - 1] === "," && /^(?:die|der|das|den|dem)$/u.test(article))
+      continue;
+    const from = tokens[i]!.index!;
+    if (inShortOrder(text, from, from + article.length)) continue;
+    // "eine ein Party" has one article too many. Changing the second one
+    // would leave "eine eine Party".
+    if (
+      /^ein(?:e[mnrs]?)?$/u.test(article) &&
+      /^ein(?:e[mnrs]?)?$/u.test(words[i - 1] ?? "")
+    )
+      continue;
+    // "das eine Kind und das andere": behind das, eine is an adjective. In
+    // "Ist das eine Auto?" das stands alone and eine is the article.
+    if (
+      /^eine[mnrs]?$/u.test(article) &&
+      // "ins eine Ohr hinein und zum anderen heraus"
+      (/^(?:am|ans|aufs|beim|durchs|fürs|im|ins|ums|vom|zum|zur)$/u.test(
+        words[i - 1] ?? "",
+      ) ||
+        (article === "eine" &&
+          /^(?:das|dieses|jenes|jedes)$/u.test(words[i - 1] ?? ""))) &&
+      !(
+        /^(?:ist|war|wäre)$/u.test(words[i - 2] ?? "") &&
+        /^[?!.,;:]?$/u.test(words[i - 3] ?? "") &&
+        /^[?!.,;]?$/u.test(words[i + 2] ?? "")
+      )
+    )
       continue;
     const counted = number.test(article);
     if (!counted && !determiner.test(article)) continue;
@@ -379,10 +508,23 @@ export function germanNounReview(
       (/^(?:sehr|besonders|wirklich|relativ|äußerst)$/u.test(words[i + 1]!)
         ? 2
         : 1);
-    const stem = adjective.exec(tokens[adj]?.[0] ?? "")?.[1];
+    const stem =
+      adjective.exec(tokens[adj]?.[0] ?? "")?.[1] ??
+      (/^(?:ein|kein|mein|dein|sein|ihr|unser|eur)/u.test(article)
+        ? bareComparative.exec(tokens[adj]?.[0] ?? "")?.[1]
+        : undefined);
     const head = stem ? adj + 1 : i + 1;
     const word = words[head];
     if (!word) continue;
+    if (
+      capitalOnly.has(word) &&
+      tokens[head]![0] === word &&
+      (!/^(?:zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|vielen|einigen|mehreren)$/u.test(
+        article,
+      ) ||
+        germanVerbForms(word).length)
+    )
+      continue;
     const singular = singulars.get(word);
     // A fronted pronoun can precede the imperative buch. Read Das buch
     // as a noun only with support such as a determiner and predicate.
@@ -406,6 +548,16 @@ export function germanNounReview(
         : undefined);
     const dativePlural = dativePlurals.get(word);
     const token = tokens[head]![0];
+    // "aus dem Wege", "mit dem Schiffe": the older dative of one thing. It
+    // only looks like the plural.
+    const one = plurals.get(word)?.singular;
+    if (
+      !singular &&
+      one &&
+      /m$/u.test(article) &&
+      token === one[0]!.toUpperCase() + one.slice(1) + "e"
+    )
+      continue;
     // Neither a modifier nor a preposition should be promoted to a
     // homographic noun (Gewissen or the dative plural Wegen).
     if (token === "gewissen" || token === "wegen") continue;
@@ -413,6 +565,16 @@ export function germanNounReview(
     // adjective before a capitalized noun. "nahm an den ... 2009 teil" ends
     // with a separated prefix. None of them is a noun.
     if (
+      // "Der eine mag Obst, ein anderer Gemüse": two people, two objects.
+      (/^andere[rs]?$/u.test(words[adj] ?? "") &&
+        /(?:^|[^\p{L}])(?:der|die|das) eine |(?:^|[^\p{L}])(?:einer|eine|mancher|manche) \p{Ll}+/iu.test(
+          text.slice(0, tokens[i]!.index!).split(/[.!?]/u).at(-1)!,
+        )) ||
+      // "Wenn ein anderer recht hat"
+      (token === "recht" &&
+        /^(?:hab|hat|geb|gab|gib|behalt|behielt|behält|bekomm|bekam)\p{Ll}*$/u.test(
+          words[head + 1] ?? "",
+        )) ||
       (token === "weg" &&
         /^(?:ist|sind|war|waren|wäre)$/u.test(words[head + 1] ?? "") &&
         /^(?:[.!?,;]|$)/u.test(words[head + 2] ?? "")) ||
@@ -505,7 +667,70 @@ export function germanNounReview(
       )
     )
       continue;
-    let kind = governedCase(before, prep, capital);
+    if (splitCompound(capital, following)) continue;
+    // "im Verhältnis zu der anderer Länder": der stands for a noun that was
+    // named before, and the plural is a genitive.
+    if (
+      /^(?:der|die|das|den|dem)$/u.test(article) &&
+      /er$/u.test(words[adj] ?? "") &&
+      stem &&
+      (endingOnly || plural) &&
+      token === capital &&
+      (/^(?:als|auch|nicht|nur|oder|sondern|sowie|und|wie)$/u.test(prep) ||
+        (/^(?:der|dem)$/u.test(article)
+          ? /^(?:aus|bei|mit|nach|seit|von|zu)$/u.test(prep)
+          : /^(?:durch|für|gegen|ohne|um)$/u.test(prep)))
+    )
+      continue;
+    // "mit der Rechten": the right hand. "von der Wälder grünen Apotheken":
+    // a genitive in front of the noun it belongs to.
+    if (
+      /^de[mr]$/u.test(article) &&
+      !singular &&
+      (token === "Rechten" ||
+        (article === "der" &&
+          !stem &&
+          token === plural?.plural &&
+          /^(?: \p{Ll}{3,}e[nmr])+ \p{Lu}/u.test(
+            text.slice(tokens[head]!.index! + token.length),
+          )))
+    )
+      continue;
+    const first = Math.max(0, i - 10);
+    let kind = governedCase(
+      before,
+      prep,
+      capital,
+      tokens
+        .slice(first, i)
+        .map((t, k) =>
+          first + k === 0 ||
+          /^(?:Sie|Ihr)$/u.test(t[0]) ||
+          !/^\p{L}/u.test(tokens[first + k - 1]?.[0] ?? "")
+            ? t[0].toLowerCase()
+            : t[0],
+        )
+        .join(" ") + (i ? " " : ""),
+    );
+    // "Sie besucht mein Vater oft": the form says that he visits her. Only
+    // the writer knows who was meant, so neither reading is changed.
+    if (
+      kind === "acc" &&
+      (/^(?:der|mein|dein|sein|unser|euer)$/u.test(article) ||
+        // "Morgen sucht Sie ein Arzt": the capital Sie does not go with sucht.
+        // and after "Heute sucht sie ein Arzt" a question names both readings.
+        (article === "ein" &&
+          prep === "sie" &&
+          (tokens[i - 1]?.[0] === "Sie" ||
+            /(?:^| )(?:brauch|such)t sie $/u.test(before)))) &&
+      singular?.gender === "m" &&
+      personWord(capital) &&
+      // The same holds for "Hat sie mein Vater angerufen?".
+      /(?:^|[.!?,;:] )sie (?:besuch|brauch|find|seh|such)\p{Ll}* (?:\p{Ll}+ ){0,2}$|(?:^| )(?:hat|hatte|hätte|darf|kann|konnte|möchte|muss|musste|soll|sollte|will|wird|wollte|würde|\p{Ll}{2,}[^t]t) (?:sie|es) (?:\p{Ll}+ ){0,2}$/u.test(
+        before,
+      )
+    )
+      continue;
     // In a participation frame the preposition belongs to teilnehmen,
     // not to a directional or spatial phrase. Do not reach through a
     // conjunction, location or another verb to borrow its case.
@@ -519,6 +744,21 @@ export function germanNounReview(
         action,
       );
     if (participates) kind = "dat";
+    // "In den Häuser": in front of a plural, den is always dative.
+    if (
+      !kind &&
+      article === "den" &&
+      plural &&
+      !singular &&
+      token === capital &&
+      /^(?:an|auf|hinter|in|neben|über|unter|vor|zwischen)$/iu.test(
+        words[i - 1] ?? "",
+      ) &&
+      // "auf den Kinder Scout": the first half of a name is no plural.
+      (/^(?:Städte|Länder|Orte|Dörfer|Monate|Jahre)$/u.test(token) ||
+        !/^\s+\p{Lu}/u.test(text.slice(tokens[head]!.index! + token.length)))
+    )
+      kind = "dat";
     // "in einer Stunde" and "vor einem Jahr" locate a point in time.
     if (
       /^(?:in|vor)$/u.test(prep) &&
@@ -526,6 +766,20 @@ export function germanNounReview(
       /^(?:Sekunde|Minute|Stunde|Tag|Woche|Monat|Jahr|Weile)$/u.test(capital)
     )
       kind = "dat";
+    // "nach eine lange Reise": time takes nach with the dative. For a place
+    // it depends on the noun (in ein anderes Land), so leave that open.
+    if (!kind && prep === "nach" && /^(?:eine?|kein|keine)$/u.test(article)) {
+      if (
+        !/^(?:Reise|Arbeit|Schule|Essen|Frühstück|Mittagessen|Abendessen|Film|Kurs|Stunde|Minute|Tag|Woche|Monat|Jahr|Weile|Pause|Prüfung|Unterricht|Spaziergang|Krankheit|Operation|Gespräch|Sitzung|Besprechung|Party|Feier|Urlaub|Streit|Unfall|Nacht|Wanderung|Fahrt|Flug|Ausbildung|Studium|Konzert|Spiel|Training|Dusche|Mahlzeit|Zeit|Diskussion|Trennung|Hochzeit)$/u.test(
+          capital,
+        ) ||
+        /^(?:meinung|ansicht|erfahrung|auffassung|reihe|schätzung)$/u.test(
+          words[i - 2] ?? "",
+        )
+      )
+        continue;
+      kind = "dat";
+    }
     // In "In eine Gespräch sagt er" and "innerhalb ein Woche" gender and case
     // are both open. Repairing only the gender would teach the wrong case.
     if (
@@ -664,7 +918,7 @@ export function germanNounReview(
     // Lower-case verbs can also be the plural spelling of a noun. Avoid
     // reading "sie fragen" or a nominalized activity into the learner's text.
     const ambiguous =
-      /^(?:fragen|antworten|reisen|arbeiten|mieten|berichte|morgen|reise|hilfe|besuche|stelle|leben|recht|wert|mittel|unternehmen|ziele|leiste|lohne|wege|fühle|fälle|schutz|studien|wahl|rechte|kosten|grund|seiten|fällen|werte|zielen|lieben)$/u.test(
+      /^(?:fragen|antworten|reisen|arbeiten|mieten|berichte|morgen|reise|hilfe|besuche|stelle|leben|recht|wert|mittel|unternehmen|ziele|leiste|lohne|wege|fühle|fälle|schutz|studien|wahl|rechten?|kosten|grund|seiten|fällen|werte|zielen|lieben)$/u.test(
         word,
       );
     // A definite plural after für/durch/gegen has an accusative article.
@@ -681,6 +935,17 @@ export function germanNounReview(
       if (stem) add(adj, stem + "en", "adjective");
       continue;
     }
+    // "mit dem Spielen von Karten": the activity, not several games.
+    if (
+      !singular &&
+      token === capital &&
+      /^(?:das|dem|dieses|diesem)$/u.test(article) &&
+      // "in dem Bergen", "an dem Tagen": a place or a time, no activity.
+      !/^(?:an|auf|aus|hinter|in|neben|über|unter|zwischen)$/u.test(prep) &&
+      !/^(?:Berg|Tag)en$/u.test(token) &&
+      germanVerbForms(word).some(([, form]) => form === "infinitive")
+    )
+      continue;
     if (
       (plural || dativePlural) &&
       (counted ||
@@ -712,6 +977,9 @@ export function germanNounReview(
       add(head, target, target === capital ? "capital" : "plural");
       continue;
     }
+    // "3 besuchen" only has the letters of a dative plural. A capital alone
+    // would leave the wrong form of the noun.
+    if (counted && !singular && !plural && token === word) continue;
     if (token === word && !ambiguous) add(head, capital, "capital");
     // Plurals and embedded genitives often have no governing preposition.
     // Their visible article is enough to check a weak adjective directly.
@@ -719,19 +987,56 @@ export function germanNounReview(
       singular &&
       singular.gender !== "m" &&
       /^(?:ein|eine|kein|keine)$/u.test(article);
+    // "in eine guter Umgebung": eine points to a direction, guter to a place.
+    // Without a verb that decides, only the writer knows which one is meant.
+    // "der neue Arbeiter", "der gute Freunde": a plural after der is a genitive
+    // and needs the word it belongs to, as in "die Rechte der neuen Kollegen".
+    const owner = tokens[i - 1]?.[0] ?? "";
+    const looseGenitive =
+      !singular &&
+      (endingOnly || !!plural) &&
+      /^(?:der|dieser)$/u.test(article) &&
+      !/^(?:eine?[rs]?|keine?[rs]?|jede[rs]?|welche[rs]?|viele|einige|manche|mehrere|wenige|alle|zwei|drei|vier|fünf|sechs|meisten|wegen|während|trotz|statt|anstatt|aufgrund|innerhalb|außerhalb|mithilfe|infolge|angesichts|bezüglich|hinsichtlich|einschließlich)$/iu.test(
+        owner,
+      ) &&
+      (!/^\p{Lu}/u.test(owner) || i < 2 || keepsForm(token));
+    const openPlace =
+      !kind &&
+      /^(?:in|an|auf|hinter|neben|über|unter|vor|zwischen)$/u.test(prep) &&
+      /^(?:die|eine|keine|meine|deine|seine|ihre|unsere|eure|diese)$/u.test(
+        article,
+      ) &&
+      words[adj] === stem + "er";
+    if (openPlace) continue;
     if (
       stem &&
       !counted &&
+      !looseGenitive &&
+      // "Heute haben wir alle verschiedene Aufgaben": alle goes with wir.
+      !(
+        /^(?:alle|beide)$/u.test(article) &&
+        /^(?:wir|ihr|sie|uns|euch|die|diese)$/u.test(prep)
+      ) &&
       // Leben and Zimmer do not reveal whether the intended head was
       // singular or plural. A mismatched determiner cannot settle it.
       !(singular && plural) &&
       (!singular || (!kind && !sharedNomAcc)) &&
+      // "am berufliche Fähigkeiten": am has no plural, so it is the word in
+      // front that is wrong, and the ending cannot follow from it.
+      !(
+        !singular &&
+        (plural || dativePlural) &&
+        /^(?:dem|des|einen|einem|einer|eines|beim|vom|im|am|zum|zur)$/u.test(
+          article,
+        )
+      ) &&
       token === capital
     ) {
       const ending = sharedEnding(
         article,
         singular?.gender,
         Boolean(plural || dativePlural || endingOnly),
+        word,
       );
       if (ending) add(adj, stem + ending, "adjective");
     }

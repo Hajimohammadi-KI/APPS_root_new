@@ -1,3 +1,4 @@
+import { personWord } from "./german-subjects";
 import { tokenizeText, type TextToken } from "./text";
 import {
   germanArticle,
@@ -175,6 +176,10 @@ function extract(unit: Unit, lang: Lang): GrammarClause | undefined {
   let persons = subjectPerson(key(actorAt), lang);
   let actorEnd = actorAt + 1;
   let possibleFrontedObject = false;
+  const pronounBehindVerb =
+    de &&
+    /^(?:sie|es)$/iu.test(actor.text) &&
+    actorAt > (modalAt < 0 ? verbAt : modalAt);
   if (!persons) {
     // Include a recognised modifier in the subject span while checking
     // agreement against the head. Never skip an arbitrary intervening word.
@@ -287,7 +292,9 @@ function extract(unit: Unit, lang: Lang): GrammarClause | undefined {
     // matters if it changes the required number or case. Two plural phrases
     // with identical nominative/accusative forms require the same verb either way.
     objectFirstReading =
-      possibleFrontedObject &&
+      (possibleFrontedObject ||
+        // "Wann untersucht sie ein Kollege?": sie can be the patient.
+        (pronounBehindVerb && personWord(head))) &&
       germanArticle(article, gender, "nom") === article &&
       (form !== article ||
         required !== head ||

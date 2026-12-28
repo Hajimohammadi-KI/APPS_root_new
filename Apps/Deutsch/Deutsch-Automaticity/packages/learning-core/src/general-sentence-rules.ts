@@ -1,4 +1,18 @@
 import { intendedParticiple } from "./german-participles";
+import { asksDirectly } from "./german-fronting";
+import { germanVerbForms } from "./german-verb-table";
+import {
+  infinitiveGroup,
+  openNumber,
+  seitOpensClause,
+  spokenCondition,
+  subjectMayStayFirst,
+  verbNotNoun,
+  wegIsNoun,
+} from "./german-word-roles";
+import { englishReading } from "./english-verb-table";
+import { nameOrCount, openOther } from "./numbered-things";
+import { wordTable } from "./word-table";
 import type { WritingIssue } from "./writing-rules";
 
 // General rules for ungraded writing. They depend on closed word classes and
@@ -57,9 +71,12 @@ const set = (s: string) => new Set(s.split(" "));
 // Verbs whose base form differs from their past form ("put", "read" and
 // "let" do not) and is unlikely to be read as another word in this slot.
 const enBases =
-  "go do have want need like love live work play help know think make take get give come see say tell ask buy eat drink sleep speak learn study teach write look feel find leave stay start stop try use watch wait walk talk listen understand remember forget believe hope enjoy prefer travel arrive cook drive bring call pay sell send sing swim run sit stand wear win meet spend agree".split(
+  "go do have want need like love live work play help know think make take get give come see say tell ask buy eat drink sleep speak learn study teach write look feel find leave stay start stop try use watch wait walk talk listen understand remember forget believe hope enjoy prefer travel arrive cook drive bring call pay sell send sing swim run sit stand wear win meet spend agree earn save ride fly climb jump clean bake begin draw paint dance hear smell taste touch mean answer phone carry hold lose rent own move return enter marry relax hate wish plan decide choose change grow become appear happen build repair fix break order invite follow fight kill die cry laugh smile disagree argue recommend promise refuse prepare practise practice increase create design develop serve share join protect check compare count add consist expect notice realize recognize worry miss fail pass borrow lend steal throw catch kick push pull turn drop pick lift press copy type download chat complain apologize celebrate collect wake wash explain describe repeat translate suffer belong contain include improve produce receive support suggest".split(
     " ",
   );
+const nounToo = set(
+  "save ride fly climb jump bake draw paint dance smell taste touch answer phone hold rent move return wish plan change build repair fix break order invite fight cry laugh smile promise refuse practice increase design share check count notice worry miss pass throw catch kick push pull turn drop pick lift press copy type download chat wash return support produce",
+);
 const third = (v: string) =>
   v === "have"
     ? "has"
@@ -88,7 +105,7 @@ const ingToBase = new Map(
 );
 const anyBase = (w: string) => toBase.get(w) ?? pastToBase.get(w);
 const singularHead =
-  "(?:my|your|his|her|our|their|the) (?:mother|father|brother|sister|friend|wife|husband|son|daughter|boss|teacher|doctor|neighbour|neighbor|colleague|uncle|aunt|cousin|dog|cat|car|house|computer|phone|city|train|bus)";
+  "(?:my|your|his|her|our|their|the) (?:mother|father|brother|sister|friend|wife|husband|son|daughter|boss|teacher|doctor|neighbour|neighbor|colleague|uncle|aunt|cousin|grandmother|grandfather|grandma|grandpa|nurse|patient|guest|customer|child|baby|girl|boy|man|woman|lady|driver|waiter|waitress|manager|director|student|pupil|dentist|engineer|farmer|lawyer|singer|player|actor|actress|writer|artist|officer|secretary|chef|tourist|visitor|dog|cat|bird|horse|car|house|computer|phone|city|train|bus|plane|shop|school|office|hotel|restaurant|museum|library|station|bank|film|lesson|course|meeting|party|room|flat|garden|door|window)";
 const enNames =
   "(?:Tom|Mary|John|Anna|Peter|Sara|Sarah|Maria|Ali|David|Emma|Paul|Lisa|Mike|Kate|Lucy|Jack|Susan)";
 // "suggest that he go" and "if she were" keep their own verb form.
@@ -98,6 +115,25 @@ const mandative =
 const pastTime =
   /\b(?:yesterday|ago|last (?:night|week|weekend|month|year|summer|winter|spring|autumn|fall|time|\p{Lu}\p{Ll}+)|in (?:1[0-9]|20)\d\d)\b/iu;
 // The time must belong to this verb, not to another clause of the sentence.
+/** A finite verb in what is left of this clause: "my sister dance *is* …" */
+function hasFiniteVerb(after: string) {
+  const clause = after.split(
+    /[,;:.!?]|\b(?:and|but|or|so|because|when|while|if|before|after|although|until|who|which|where)\b/u,
+  )[0]!;
+  return (clause.match(/[a-z]+(?:['’][a-z]+)?/giu) ?? []).some(
+    (w) =>
+      /^(?:is|are|am|was|were|has|have|had|do|does|did|will|would|can|could|may|might|must|should|shall)$|['’](?:s|t|re|ve|ll|d|m)$/iu.test(
+        w,
+      ) ||
+      (!/^(?:plays|works|walks|drinks|visits|calls|talks|videos|films|books|games|clothes|dishes|plates|cakes|tests|exercises|presents|flowers|stories|vegetables|houses|cars)$/u.test(
+        w,
+      ) &&
+        (englishReading(w)?.forms.has("present") ||
+          (englishReading(w)?.forms.has("past") &&
+            !englishReading(w)!.forms.has("participle")))),
+  );
+}
+
 function besidePast(sentence: string, start: number, end: number) {
   const before = sentence.slice(0, start).split(/[,;:]/u).at(-1)!;
   const after = sentence
@@ -117,7 +153,7 @@ function besidePast(sentence: string, start: number, end: number) {
 }
 
 const soundsLikeConsonant =
-  /^(?:uni(?:$|ts?$|ty|cy|cor|di(?:m|r)|f(?:i|o)|la|li|o|q|s(?!s)|v)|unanim|us(?:e|a|b|u)|ut(?:i|e|o)|eu|ew|one(?:$|-|s$|self)|once|ubi|ufo|ur(?:a|e|i|l$|o)|uk)/u;
+  /^(?:uni(?![ghnr]|m(?!od)|d(?!i(?:m|r))|ss)|unanim|us(?:e|a|b|u)|ut(?:i|e|o)|eu|ew|one(?:$|-|s$|self|ness|sie)|once|oui|ubi|ufo|ur(?:a|e|i|l$|o)|uk|uvu)/u;
 // "an sms" and "an mp" are read letter by letter, so spelling is no guide.
 const readable =
   /^(?:[b-df-hj-np-tv-z]|[bcfgkp][lr]|[dtw][rhw]|[gkw][hn]|[cprs]h|sch|s[cklmnpqtw]|s[cpt]r|spl|shr|qu|squ|thr|chr|phr|ps|wr)[aeiouy]/u;
@@ -129,7 +165,7 @@ const notAfterA = set(
 );
 // "bread an butter" is a different slip. Require a word that opens a phrase.
 const opensPhrase =
-  /(?:^|[.!?,;:]\s+|\b(?:is|was|be|been|being|are|were|isn't|wasn't|it's|that's|there's|he's|she's|i'm|you're|have|has|had|having|get|gets|got|need|needs|want|wants|buy|bought|ate|eat|eats|eating|see|saw|make|makes|made|take|takes|took|find|found|give|gave|gives|tell|told|write|wrote|read|use|used|as|in|on|at|for|with|of|to|by|from|about|without|into|like|such|what|quite|rather|many|half|becomes?|became|know|knows|knew|and|or|but|not|me|him|her|them|us|you) )$/iu;
+  /(?:^|[.!?,;:]\s+|\b(?:is|was|be|been|being|are|were|isn't|wasn't|it's|that's|there's|he's|she's|i'm|you're|have|has|had|having|get|gets|got|need|needs|want|wants|buy|bought|ate|eat|eats|eating|see|saw|watch|watches|watched|watching|visit|visits|visited|use|uses|used|send|sends|sent|call|called|play|plays|played|open|opened|cook|cooked|drink|drinks|drank|love|loves|loved|hear|heard|meet|met|make|makes|made|take|takes|took|find|found|give|gave|gives|tell|told|write|wrote|read|use|used|as|in|on|at|for|with|of|to|by|from|about|without|into|like|such|what|quite|rather|many|half|becomes?|became|know|knows|knew|and|or|but|not|me|him|her|them|us|you) )$/iu;
 
 function english(sentence: string, at: number, add: Add, numbered: boolean) {
   for (const m of sentence.matchAll(
@@ -175,26 +211,22 @@ function english(sentence: string, at: number, add: Add, numbered: boolean) {
     );
   const irregular = (singular: boolean, word: string, who: string) =>
     singular
-      ? (
-          {
-            have: "has",
-            are: "is",
-            "don't": "doesn't",
-            "don’t": "doesn’t",
-            "haven't": "hasn't",
-            "aren't": "isn't",
-          } as Record<string, string>
-        )[word]
-      : (
-          {
-            has: "have",
-            is: who === "I" ? "am" : "are",
-            was: who === "I" ? undefined : "were",
-            "doesn't": "don't",
-            "doesn’t": "don’t",
-            "hasn't": "haven't",
-          } as Record<string, string | undefined>
-        )[word];
+      ? wordTable({
+          have: "has",
+          are: "is",
+          "don't": "doesn't",
+          "don’t": "doesn’t",
+          "haven't": "hasn't",
+          "aren't": "isn't",
+        })[word]
+      : wordTable<string | undefined>({
+          has: "have",
+          is: who === "I" ? "am" : "are",
+          was: who === "I" ? undefined : "were",
+          "doesn't": "don't",
+          "doesn’t": "don’t",
+          "hasn't": "haven't",
+        })[word];
   const agree = (who: string, singular: boolean, lexical: boolean) => {
     for (const m of sentence.matchAll(subjects(who))) {
       const word = m[2]!;
@@ -205,9 +237,11 @@ function english(sentence: string, at: number, add: Add, numbered: boolean) {
       // repeated pronoun opens a clause of its own: She has a car and she ...
       if (
         /\band $/iu.test(before) &&
-        !new RegExp("(?:^|, )" + m[1]! + " [a-z'’]+ .*\\band $", "iu").test(
-          before,
-        )
+        // "He is old and his wife and he are ill": the wife shares his verb.
+        (joinedSubject.test(before + m[1]! + " ") ||
+          !new RegExp("(?:^|, )" + m[1]! + " [a-z'’]+ .*\\band $", "iu").test(
+            before,
+          ))
       )
         continue;
       // "voted that he work" keeps the base form. Accept only plain reports.
@@ -218,11 +252,49 @@ function english(sentence: string, at: number, add: Add, numbered: boolean) {
         )
       )
         continue;
+      // "My mother cook dinner": with a relative as the subject at the very
+      // start and no other verb behind it, cook is the verb.
+      const own =
+        singular &&
+        !before.trim() &&
+        // "The shop close at six." has no verb at all if close is none.
+        ((/ /u.test(m[1]!) &&
+          /^(?: [\p{L}\p{N}’'-]+){2,}\.?\s*$/u.test(after) &&
+          // "The student work on display impressed me": impressed is the verb.
+          !/ (?:\p{L}+ed|made|put|cut|let|set|hit|cost|lags?|left|led|(?!this\b|his\b|always\b|sometimes\b|children['’]s\b)\p{L}{2,}[^s\P{L}]s)\b/u.test(
+            after,
+          ) &&
+          !(after.match(/[a-z]+/gu) ?? []).some((w) =>
+            englishReading(w)?.forms.has("past"),
+          ) &&
+          !hasFiniteVerb(after)) ||
+          (/^(?:my|his|her|our|your|their) (?:mother|father|mum|mom|dad|brother|sister|wife|husband|son|daughter|uncle|aunt|cousin|grandmother|grandfather|grandma|grandpa|friend|boss|teacher|neighbour|neighbor)$/iu.test(
+            m[1]!,
+          ) &&
+            !/^ (?:me|us)\b.*!$/u.test(after) &&
+            !hasFiniteVerb(after)));
       // "The teacher pay in London" is a compound noun.
       if (
+        !own &&
         / /u.test(m[1]!) &&
         /^(?:pay|work|play|look|call|walk|talk|drink|run|stop|start|visit|study|cook|sleep|need|love|help|use|try|cost|drive|wear|win|feel|find|stand|wait|watch|travel)$/u.test(
           word,
+        )
+      )
+        continue;
+      // "My sister dance in a club", "the train change in Bonn": most of these
+      // are nouns too. A person and a clear object show the verb.
+      if (
+        !own &&
+        / /u.test(m[1]!) &&
+        nounToo.has(word) &&
+        !(
+          / (?:mother|father|brother|sister|friend|wife|husband|son|daughter|boss|teacher|uncle|aunt|cousin)$/u.test(
+            m[1]!,
+          ) &&
+          /^ (?:an?|the|my|your|his|her|its|our|their|this|that|these|those|it|them|me|us|him|every|some|many|two|three|very|a lot)\b/u.test(
+            after,
+          )
         )
       )
         continue;
@@ -238,6 +310,7 @@ function english(sentence: string, at: number, add: Add, numbered: boolean) {
       if (singular && mandative.test(before)) continue;
       // "The city live music scene" and "the computer buy" are noun phrases.
       if (
+        !own &&
         / /u.test(m[1]!) &&
         (/^(?:buy|say|think|hope|sing|leave|swim|sell)$/u.test(word) ||
           (word === "live" &&
@@ -466,6 +539,11 @@ function german(
   for (const m of sentence.matchAll(
     /(?<![\p{L}-])([Dd]as|[Dd]em|[Ee]inen|[Ee]inem) (\p{Lu}\p{Ll}*(?:ung|heit|keit|schaft|tion|sion|tät))(?![\p{L}-])/dgu,
   )) {
+    // das Holzscheit and der Stiefelschaft only have the same last letters.
+    if (
+      /scheit$|(?:^|Blüten|Gewehr|Lanzen|Säulen|Stiefel)schaft$/iu.test(m[2]!)
+    )
+      continue;
     const article = m[1]!;
     const before = sentence.slice(0, m.index);
     const after = sentence.slice(m.index! + m[0].length);
@@ -497,8 +575,11 @@ function german(
       (before && !word)
     )
       continue;
-    const dative = /^(?:mit|von|bei|nach|aus|seit|zu)$/iu.test(word);
-    const accusative = /^(?:für|durch|gegen|ohne|um)$/iu.test(word);
+    // "Seit das Regierung im Amt ist": seit opens a clause with a subject.
+    const clause =
+      /^seit$/iu.test(word) && seitOpensClause(before, m[0] + after);
+    const dative = !clause && /^(?:mit|von|bei|nach|aus|seit|zu)$/iu.test(word);
+    const accusative = clause || /^(?:für|durch|gegen|ohne|um)$/iu.test(word);
     if (!dative && !accusative) {
       if (
         /m$/u.test(article) ||
@@ -531,7 +612,8 @@ function german(
         deNames +
         ") (" +
         finite +
-        ") ([^,.!?;:]+)(?=[,.!?]|$)",
+        // A dash or a bracket ends the clause: "wenn er will – ich warte".
+        ") ([^,.!?;:–—()]+)(?=[,.!?]|$)",
       "dgu",
     ),
   )) {
@@ -547,6 +629,9 @@ function german(
     if (
       words.length > 6 ||
       m[3] !== rest ||
+      // "…, wenn sie wollen …" breaks off before the end of the clause.
+      /…|\.\.$/u.test(rest) ||
+      /^\.\.|^…/u.test(sentence.slice(m.index + m[0].length)) ||
       words.some((w) => auxiliary.test(w)) ||
       /(?:^| )(?:und|oder|aber|als|wie|dann|so|sondern)(?: |$)/u.test(rest) ||
       /(?:en|ern|eln) (?:müssen|können|wollen|dürfen|sollen|lassen|sehen|hören)$/u.test(
@@ -569,13 +654,70 @@ function german(
 }
 
 const vehicle = /^(?:bus|tram|train|line|route|flight|metro|model)$/u;
+// One part of a subject such as "my brother and I".
+const somebody = String.raw`(?:(?:a|an|the|my|your|his|her|our|their|this|that|these|those) (?:(?:older|younger|elder|elderly|bigger|smaller|other|best|big|good|little|new|old|own|two|three|young|youngest|oldest) )?[\p{L}'-]+|(?:(?:Mr|Mrs|Ms|Miss|Dr)\.? )?\p{Lu}[\p{L}'-]+(?: \p{Lu}[\p{L}'-]+)?|you|they|we|he|she|it)`;
+const clauseLead =
+  "(?:^|[,;:] |(?<!\\p{L})(?:after|although|and|as|because|before|but|how|if|or|since|so|that|though|unless|until|what|when|where|whether|while|who|why|seems?|seemed|appears?|appeared|admit|agree|assume|believed?|bet|claim|deny|doubt|fear|glad|guess|happy|hope|imagine|mean|positive|realized?|said|say|says|sorry|suppose|sure|surprised|swear|afraid|aware|certain|thinks?|thought|wish|wonder) )";
+const adverbs =
+  "(?: (?:all|already|also|always|both|definitely|just|never|often|probably|really|still|usually))?";
+const joinedSubject = new RegExp(
+  `(?:${clauseLead}(?:both )?${somebody} and (?:${somebody}|I)|(?<!\\p{L})(?:expect|feel|felt|find|forget|found|hear|heard|knew|know|knows|learned|notice|noticed|remember|saw|see|seen|tell|told|understand|understood)(?: (?:me|us|him|her|them|you))? ${somebody} and (?!(?:he|she|it|you|they|we) )(?:${somebody}|I))${adverbs} $`,
+  "u",
+);
+const pluralVerb = /^(?:are|were|have|do|(?:are|were|have|do)n['’]t|\p{Ll}+)$/u;
+const singularVerb =
+  /^(?:am|is|was|has|does|(?:is|was|has|does)n['’]t|\p{Ll}+s)$/u;
+
 function misreadsEnglish(
   text: string,
   before: string,
   after: string,
-  { original, replacement, start }: WritingIssue,
+  { original, replacement, start, ruleId }: WritingIssue,
 ) {
   const upTo = text.slice(0, start);
+  // "in 5 class", "to other city": one or several? Only the writer knows.
+  if (
+    /^(?:enCountHead|numberPluralEn)$/u.test(ruleId) &&
+    (nameOrCount("en", before, original) || openOther(before, after))
+  )
+    return true;
+  // "He use to play tennis" means used to, never "uses to play".
+  if (
+    original === "use" &&
+    replacement === "uses" &&
+    /^ to \p{Ll}/u.test(after) &&
+    !/^ to (?:the|my|a|an|his|her|their|our|your)\b/u.test(after)
+  )
+    return true;
+  // "It seems Tom and he are late", "I'm not sure my brother and I were
+  // there": two people share this plural verb.
+  if (
+    pluralVerb.test(original) &&
+    singularVerb.test(replacement) &&
+    (/^[^\p{L}]?(?:am|is|was|has|does)/u.test(replacement) ||
+      replacement.startsWith(original.replace(/y$/u, ""))) &&
+    joinedSubject.test(before.replace(/^\s+/u, ""))
+  )
+    return true;
+  // "the Big Five model", "a World War 2 film": the number is part of a name.
+  if (
+    replacement.startsWith(original.replace(/y$/u, "")) &&
+    /s$/u.test(replacement) &&
+    /\s\p{Lu}\p{Ll}+ (?:\p{Lu}\p{Ll}+|\d+)(?: \p{Ll}+)? $/u.test(before)
+  )
+    return true;
+  // "They is a pronoun", "He have is wrong English": the words are mentioned.
+  if (
+    (/^(?:is|are|am|be|was|were)$/u.test(original) &&
+      /^\s*["“'‘]?(?:I|you|he|she|it|we|they)["”'’]? $/iu.test(before) &&
+      /^ (?:an?|the) (?:\w+ )?(?:pronoun|word|letter|vowel|verb|noun|name|title)\b/u.test(
+        after,
+      )) ||
+    /^ is (?:not )?(?:wrong|incorrect|correct|right|bad|good) (?:English|grammar)\b/u.test(
+      after,
+    )
+  )
+    return true;
   // "I was tired... but I kept walking" goes on after the dots, and so does
   // How could he say No! when she asked?
   if (
@@ -703,6 +845,156 @@ export function wrongPreposition(before: string, after: string) {
     );
   return false;
 }
+// A second reading is as close as the suggested one, so neither is a repair.
+const particleVerb: Readonly<Record<string, RegExp>> = {
+  aus: /(?:^|\s)(?:seh|sieh|sah|säh)\p{L}* /iu,
+  an: /(?:^|\s)(?:fang|fäng|fing|biet|bot|streb|ordn)\p{L}* /iu,
+  auf: /(?:^|\s)(?:hör|geb|gib|gab|gäb|forder)\p{L}* /iu,
+  vor: /(?:^|\s)(?:schlag|schläg|schlug|hab|hat|zieh|zog|nehm|nimm|nahm|geb|gib|gab)\p{L}* /iu,
+  ab: /(?:^|\s)(?:lehn|rat|rät|riet|häng|hing)\p{L}* /iu,
+  bei: /(?:^|\s)(?:trag|träg|trug)\p{L}* /iu,
+  mit: /(?:^|\s)(?:helf|hilf|half|holf|mach)\p{L}* /iu,
+};
+const motion =
+  /(?:^|\s)(?:ge)?(?:geh|ging|gang|fahr|fähr|fuhr|komm|kam|stell|leg|setz|häng|bring|brach|zieh|zog|steig|stieg|lauf|läuf|lief|flieg|flog|werf|warf|wirf|tret|trat|tritt)\p{L}*/iu;
+function severalReadings(
+  before: string,
+  after: string,
+  rest: string,
+  original: string,
+  replacement: string,
+) {
+  // "Was wir oft vergessen ist, dass …": the first clause has its verb already.
+  if (
+    /^(?:ist|war)$/u.test(original) &&
+    /^\s*(?:Was|Wen|Wem|Wo|Wie|Warum) (?:ich|du|er|sie|es|wir|ihr|man|viele|die) .*\p{Ll}+(?:n|e|t) $/iu.test(
+      before,
+    ) &&
+    /^,? (?:dass|ob|wie|was|warum|ein|die|der|das|nicht)(?!\p{L})/u.test(after)
+  )
+    return true;
+  // "Der Grund, warum viele so denken ist, dass …"
+  if (
+    original === "ist" &&
+    /^\s*(?:Der|Die|Das|Ein|Eine) (?:\p{Ll}+e[rs]? )?\p{Lu}\p{Ll}+, (?:warum|weshalb|wieso|dass|der|die|das|den|wie) .*\p{L} $/u.test(
+      before,
+    ) &&
+    /^,? (?:dass|weil|die|der|das|ein|eine|nicht)(?!\p{L})/u.test(after)
+  )
+    return true;
+  // "das Recht auf den Produkte": auf takes the accusative here, so the noun
+  // is right and the article wrong.
+  if (
+    replacement === original + "n" &&
+    /^\p{Lu}/u.test(original) &&
+    ((/(?:^|\s)auf (?:den|meinen|deinen|seinen|ihren|unseren) (?:\p{Ll}+en )?$/u.test(
+      before,
+    ) &&
+      /(?:^|\s)(?:Rechte?|Antwort|Antworten|Anspruch|Hinweis|Einfluss|Hoffnung|Reaktion|Bezug|(?:ver)?(?:wart|hoff|acht|zicht|konzentr|freu|antwort|reag|bezieh)\p{L}*) (?:\p{L}+ ){0,3}auf /iu.test(
+        before,
+      )) ||
+      // sich um die Kinder kümmern: an, auf and für are wrong as well.
+      (/(?:^|\s)(?:an|auf|für|mit|über|von|zu) (?:\p{Ll}+ ){0,2}$/u.test(
+        before,
+      ) &&
+        /(?:^|\s)(?:ge)?kümmer/u.test(before + after)))
+  )
+    return true;
+  // "Es sieht einfach aus ein Haus zu bauen": aus belongs to the verb.
+  const particle =
+    /(?:^|\s)(aus|an|auf|vor|ab|bei|mit) (?:(?:die|das|den|der|\p{Ll}{0,4}eine?n?) )?$/u.exec(
+      before,
+    )?.[1];
+  if (
+    particle &&
+    particleVerb[particle]!.test(before) &&
+    /^ [^,;:]*(?: zu \p{Ll}+n|\p{Ll}zu\p{Ll}+n)(?!\p{L})/u.test(after)
+  )
+    return true;
+  // "in ein kleinen Raum": in einen, in einem? Only a verb of movement tells.
+  if (
+    /en$/u.test(original) &&
+    replacement === original.replace(/n$/u, "s") &&
+    /(?:^|\s)(?:in|an|auf|vor|hinter|neben|unter|über|zwischen) (?:k?ein|mein|dein|sein|ihr|unser) $/iu.test(
+      before,
+    ) &&
+    !motion.test(before + after)
+  )
+    return true;
+  // "mit Streit oder eine schlechte Stimmung": mit governs both nouns.
+  if (
+    /^(?:(?:k?ein|mein|dein|sein|ihr|unser)(?:e|en)?|die|der|das|den|\p{Ll}+e[srn]?)$/u.test(
+      original,
+    ) &&
+    !/(?:em|er)$/u.test(replacement) &&
+    /(?:^|\s)(?:mit|von|bei|aus|nach|seit|zu) (?:\p{Ll}+ ){0,2}\p{Lu}\p{L}+ (?:und|oder|sowie) (?:(?:k?ein|mein|dein|sein|ihr|unser)e? )?$/u.test(
+      before,
+    ) &&
+    /^ (?:\p{Ll}+ )?\p{Lu}/u.test(after)
+  )
+    return true;
+  // "seit dem prüfungen Ende": two nouns that belong together.
+  const [, first = ""] =
+    /^ (\p{L}+(?:ungen|heiten|keiten|ionen|schaften)) \p{Lu}/u.exec(after) ??
+    [];
+  if (first && /^(?:de[mrn]|das|ein\p{L}*)$/iu.test(original)) return true;
+  // "Wir ist dein Name?" asks wie.
+  if (
+    /^(?:ist|war|geht|heißt|hat)$/u.test(original) &&
+    /^\s*Wir $/iu.test(before) &&
+    /^[^.!\n]*\?/u.test(rest)
+  )
+    return true;
+  // "mit meine Familien": one family or several?
+  if (
+    /^(?:mein|dein|sein|ihr|unser|eur)e$/iu.test(original) &&
+    /^ (?:\p{Ll}+ )?Familien(?!\p{L})/u.test(after)
+  )
+    return true;
+  // "…, dass diese Aufgabe schwer sind": this one or these? alle, viele and
+  // einige count several, so there the noun is wrong and not the verb.
+  if (
+    /^(?:sind|waren|haben|hatten|werden|wurden|können|müssen)$/u.test(
+      original,
+    ) &&
+    /^(?:ist|war|hat|hatte|wird|wurde|kann|muss)$/u.test(replacement) &&
+    /(?:^|[\s,])(?:[Dd]iese|[Aa]lle|[Vv]iele|[Ee]inige|[Mm]anche) (?:\p{Ll}+e )?\p{Lu}\p{Ll}+ (?:\p{Ll}+ ){0,5}$/u.test(
+      before,
+    )
+  )
+    return true;
+  // "die dritte Jahre" counts one year; "Die erste Schritte ist": the verb
+  // speaks for one step, the noun for several.
+  return (
+    replacement === original + "n" &&
+    /e$/u.test(original) &&
+    /(?:^|[,;] |(?:^|\s)(?:und|oder|dass|weil) )\s*(?:die|diese|meine|deine|seine|ihre|unsere) $/iu.test(
+      before,
+    ) &&
+    (/^(?:zweite|dritte|vierte|fünfte|sechste|siebte|achte|neunte|zehnte)$/u.test(
+      original,
+    ) ||
+      /^ \p{Lu}\p{L}+(?: (?:von|der|des|in|im|zur|zum|auf|für) [^,;:]*?)? (?:ist|war|hat|wird|kostet|dauert)(?!\p{L})/u.test(
+        after,
+      ))
+  );
+}
+// "Während des letzten Jahres haben sie gespart, sie wollten …": während
+// governs a noun here, and the first part is a main clause of its own.
+function whilePhrase(before: string) {
+  const m =
+    /^\s*Während (?:de[srmn]|diese[srmn]|eine[srmn]|(?:mein|dein|sein|ihr|unser|eur)e[srmn]) (?:\p{Ll}+ ){0,2}\p{Lu}[\p{L}-]+ (\p{Ll}+) (?!und\b|oder\b)/u.exec(
+      before,
+    );
+  return (
+    !!m &&
+    germanVerbForms(m[1]!).some((r) => r[1] === "present" || r[1] === "past")
+  );
+}
+
+const sharedModal =
+  /^(?=,| und| oder| sowie)(?:, (?:nicht |nur )?\p{Ll}+n)*(?:,? (?:und|oder|sowie) (?!(?:dass|weil|wenn|ob|obwohl|falls|damit|bevor|nachdem|der|die|das|was|wer|wo|wie|warum|ich|du|er|sie|es|wir|ihr|Sie|man)(?!\p{L}))[^,.!?;:]*?)? (?:kann(?:st)?|könn(?:en|t)|konnte(?:n|st|t)?|könnte(?:n|st|t)?|muss(?:t)?|müss(?:en|t)|musste(?:n|st|t)?|müsste(?:n|st|t)?|will(?:st)?|woll(?:en|t)|wollte(?:n|st|t)?|soll(?:en|st|t)?|sollte(?:n|st|t)?|darf(?:st)?|dürf(?:en|t)|durfte(?:n|st|t)?|dürfte(?:n|st|t)?|mag|mög(?:en|t)|möchte(?:n|st|t)?|werde(?:n|t)?|wirst|wird|würde(?:n|st|t)?)(?=\s*(?:[,.;:!?]|$)| (?:und|oder) )/u;
+
 function misreadsGerman(
   text: string,
   before: string,
@@ -711,13 +1003,49 @@ function misreadsGerman(
 ) {
   const added = /^,? ?/u.test(replacement) && replacement.includes(",");
   if (wrongPreposition(before, after)) return true;
+  if (severalReadings(before, after, text.slice(start), original, replacement))
+    return true;
+  // "Offen gesagt, wo ist das Problem?": the verb of a direct question.
+  const [moved = "", second = ""] = original.split(" ");
+  if (
+    second &&
+    replacement.startsWith(second) &&
+    replacement.endsWith(moved) &&
+    asksDirectly(
+      before,
+      /^[^.!?\n]*\?/u.test(text.slice(start + original.length)),
+    )
+  )
+    return true;
+  // "Ich wollt' es sagen", "Ich hab's": the apostrophe stands for the ending.
+  if (
+    /^\p{L}+$/u.test(original) &&
+    /^\p{L}+$/u.test(replacement) &&
+    /^['’](?:s?(?!\p{L}))/u.test(after)
+  )
+    return true;
+  // das Morgen (the future) and das Teil (the piece) exist beside der Morgen
+  // and der Teil.
+  if (
+    /^(?:das|dieses|jedes|k?ein|mein|dein|sein|unser)$/iu.test(original) &&
+    /^(?:de[rn]|diese[rn]|jeder|\p{L}*einen|unseren)$/iu.test(replacement) &&
+    /^ (?:\p{Ll}+es? )?(?:Morgen|Teil)(?![\p{L}])/u.test(after)
+  )
+    return true;
+  // "Du liebe Zeit!", "Ach du liebe Güte": an exclamation without a verb.
+  if (
+    original === "liebe" &&
+    /\bdu $/iu.test(before) &&
+    /^ (?:Zeit|Güte|Sonne)(?!\p{L})/u.test(after)
+  )
+    return true;
   // "Die Kind spielen", "meine beiden Freund kommen": the noun is wrong.
   if (
-    /n$/u.test(original) &&
+    /n$|^sind$/u.test(original) &&
     /t$/u.test(replacement) &&
     !intendedParticiple(original) &&
     (!replacement.startsWith("ge") || original.startsWith("ge")) &&
-    /(?:^|[,;] |\b(?:und|aber|dass|weil|wenn) )\s*(?:(?:[Dd]ie|[Mm]eine|[Dd]eine|[Ss]eine|[Ii]hre|[Uu]nsere) (?:Kind|Mann|Freund|Bruder|Sohn|Haus|Buch|Auto|Vater|Hund|Tisch|Stuhl|Baum|Ball|Zug|Bild|Glas|Fahrrad|Bus|Laden|Garten|Gast|Nachbar|Student|Mensch|Junge|Kollege|Tag)|(?:(?:[Dd]ie|[Mm]eine|[Dd]eine|[Ss]eine|[Ii]hre|[Uu]nsere) )?(?:beiden?|zwei|drei|vier|fünf|sechs|viele|alle|mehrere|einige) \p{Lu}\p{L}+) $/iu.test(
+    /(?:^|[,;] |\b(?:und|aber|dass|weil|wenn) )\s*(?:(?:[Dd]ie|[Mm]eine|[Dd]eine|[Ss]eine|[Ii]hre|[Uu]nsere) (?:Kind|Mann|Freund|Bruder|Sohn|Haus|Buch|Auto|Vater|Hund|Tisch|Stuhl|Baum|Ball|Zug|Bild|Glas|Fahrrad|Bus|Laden|Garten|Gast|Nachbar|Student|Mensch|Junge|Kollege|Kunde|Polizist|Tourist|Tag)|(?:(?:[Dd]ie|[Mm]eine|[Dd]eine|[Ss]eine|[Ii]hre|[Uu]nsere) )?(?:beiden?|zwei|drei|vier|fünf|sechs|viele|alle|mehrere|einige) \p{Lu}\p{L}+) $/iu.test(
       before,
     )
   )
@@ -729,6 +1057,89 @@ function misreadsGerman(
     /(?:t|st|e)$/u.test(replacement) &&
     !replacement.startsWith("ge" + original.slice(0, 2)) &&
     new RegExp("^ " + modalAfter + "(?![\\p{L}])", "u").test(after)
+  )
+    return true;
+  // "dass man recht haben und ein Idiot sein kann", "nicht mehr denken,
+  // fühlen, leben werde": the last verb governs every infinitive before it.
+  if (
+    /^(?:sein|tun|\p{Ll}+n)$/u.test(original) &&
+    /^\p{Ll}+$/u.test(replacement) &&
+    sharedModal.test(after)
+  )
+    return true;
+  // "…, dass er lesen, schreiben und rechnen": the modal verb is missing, or
+  // three verbs have the wrong form. One of them alone is no repair.
+  if (
+    /^\p{Ll}+n$/u.test(original) &&
+    /^\p{Ll}+$/u.test(replacement) &&
+    /^(?:, \p{Ll}+n)+,? (?:und|oder) \p{Ll}+n\s*(?:[.,;!?]|$)/u.test(after) &&
+    /(?:^|\s)(?:dass|weil|wenn|ob|obwohl|falls|damit|bevor|nachdem)(?!\p{L})[^,;:.!?]*$/iu.test(
+      before,
+    )
+  )
+    return true;
+  // "Ich fahre nach Spanien, da ist es warm": da means there, and the order is
+  // right. Only "Da ist es kalt, bleibe ich hier" has da in the sense of weil.
+  // seitdem can mean "since then" in the same way.
+  if (
+    /^(?:bin|bist|ist|sind|seid|war(?:st|en|t)?) /u.test(original) &&
+    replacement.endsWith(" " + original.split(" ")[0]) &&
+    (/, (?:da|seitdem) $/u.test(before) ||
+      (/^\s*(?:Da|Seitdem) $/u.test(before) &&
+        !/^, \p{Ll}+(?:e|st|t|en|n) /u.test(after)))
+  )
+    return true;
+  // "Die Lage scheint schwierig und verfahren": a participle beside an
+  // adjective is no noun.
+  if (
+    /^\p{Ll}/u.test(original) &&
+    replacement === original[0]!.toUpperCase() + original.slice(1) &&
+    /(?:^|\s)\p{Ll}+ (?:und|oder) $/u.test(before) &&
+    /^\s*(?:[.,;!?]|$)/u.test(after) &&
+    germanVerbForms(original).some(([, form]) => form === "participle")
+  )
+    return true;
+  // "Es bin nicht schuld": bin belongs to ich, so es is as doubtful as bin.
+  // Nobody is "spät" or "dunkel", so "Es bin schon spät" means ist.
+  if (
+    original === "bin" &&
+    /(?:^|[^\p{L}])es $/iu.test(before) &&
+    !/^ (?:(?:schon|sehr|so|noch|nicht|heute|jetzt|hier|dort|draußen|wirklich|ziemlich|ganz|immer|leider|wieder|zu|fast|oft|im \p{Lu}\p{Ll}+) )*(?:spät|früh|kalt|warm|heiß|kühl|dunkel|hell|windig|sonnig|neblig|bewölkt|glatt|teuer|wichtig|schade|möglich|unmöglich|nötig|schwierig|verboten|Zeit|Winter|Sommer|Herbst|Frühling|Mittag|Abend|Nacht|Mitternacht|halb|kurz|Viertel|(?:ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|\d{1,2}) Uhr)(?![\p{L}])/u.test(
+      after,
+    )
+  )
+    return true;
+  // "…, / Und ich glaubt, …": lines of verse drop their endings.
+  if (
+    /^\p{Ll}+$/u.test(original) &&
+    /^\p{Ll}+$/u.test(replacement) &&
+    /[,;.!?–—-] ?\/ ?\p{L}/u.test(before + original + after)
+  )
+    return true;
+  // "…, nun ich sage mal lieber: …": the speaker starts again.
+  if (
+    /^ich \p{Ll}+$/u.test(original) &&
+    original.split(" ").reverse().join(" ") === replacement &&
+    /\p{L}, nun $/u.test(before)
+  )
+    return true;
+  // "Manche Frau lacht, und manche weint": manche names one woman here.
+  if (
+    /t$/u.test(original) &&
+    /n$/u.test(replacement) &&
+    /\bmanche $/iu.test(before) &&
+    /\bmanche (?:\p{Ll}+e )?\p{Lu}\p{L}+ (?:\p{Ll}+t|war|wird|kann|muss|will|soll|darf|mag)(?!\p{L})/iu.test(
+      before,
+    )
+  )
+    return true;
+  // "will heute billige, einfache Produkte": two adjectives and their noun.
+  if (
+    replacement === original + "n" &&
+    /^\p{Ll}+e$/u.test(original) &&
+    /^(?:,| und| oder) (?:\p{Ll}+e(?:,| und| oder) )*\p{Ll}+e \p{Lu}/u.test(
+      after,
+    )
   )
     return true;
   // ich und meine Schwester haben, Wie du weißt, ich bin
@@ -779,12 +1190,9 @@ function misreadsGerman(
       ))
   )
     return true;
-  // Leg das weg! Here weg is the separated part of weglegen.
-  if (
-    original === "weg" &&
-    /^\s*(?:$|[,;])/u.test(after) &&
-    /^\s*(?!Das\b|Dies\b)\p{Lu}\p{Ll}+ /u.test(before)
-  )
+  // Leg das weg! Wir müssen alle weg. Without an article or an adjective in
+  // front of it, weg is the separated part of a verb and not der Weg.
+  if (original === "weg" && replacement === "Weg" && !wegIsNoun(before))
     return true;
   // Würdest du mich um drei anrufen? A verb at the end after a modal.
   if (
@@ -799,7 +1207,7 @@ function misreadsGerman(
         "|würdest|würdet|wirst|solltest|könntest|dürftest)(?![\\p{L}])",
       "iu",
     ).test(before) &&
-    /^\s*(?:$|,)/u.test(after)
+    /^\s*(?:$|,|…|\.\.)/u.test(after)
   )
     return true;
   if (
@@ -874,14 +1282,66 @@ function misreadsGerman(
     )
   )
     return true;
+  // Die Computer ist teuer: one or several is the learner's choice.
+  if (
+    /(?:t|st|war|wird|e)$/u.test(original) &&
+    /(?:n|sind)$/u.test(replacement) &&
+    openNumber(before)
+  )
+    return true;
+  if (infinitiveGroup(original, before, after)) return true;
+  // "mit einem Freundschaft schließen": einem stands for a person.
+  if (
+    original === "einem" &&
+    /^ (?:Bekanntschaft|Freundschaft|Geduld|Nachsicht|Rücksicht) (?:zu |ge)?(?:hab|hat|hät|mach|nehm|nimm|nomm|schließ|schloss)/u.test(
+      after,
+    )
+  )
+    return true;
+  // "was ihn von den anderen unterschied": den belongs to people here, not to
+  // a noun Unterschied.
+  const verb = /^ (?:\p{Ll}+e[mnr]? )?(\p{Ll}+)/u.exec(after);
+  if (
+    /^(?:de[mnr]|die|das)$/iu.test(original) &&
+    /^(?:de[mnr]|die|das)$/iu.test(replacement) &&
+    verb &&
+    verbNotNoun(
+      verb[1]!,
+      before + original + verb[0].slice(0, -verb[1]!.length),
+      after.slice(verb[0].length),
+    )
+  )
+    return true;
+  // "Heute spielen alle beide Karten": alle beide is the subject. In front of
+  // a noun of its own both beide and beiden are in use.
+  if (
+    original === "beide" &&
+    replacement === "beiden" &&
+    /(?<!\p{L})alle\s$/iu.test(before)
+  )
+    return true;
+  // Das frage ich mich. Wir wollen das regeln. A pronoun and its verb.
+  if (
+    /^\p{Ll}/u.test(original) &&
+    replacement === original[0]!.toUpperCase() + original.slice(1) &&
+    verbNotNoun(original, before, after)
+  )
+    return true;
   // Also ich habe …, Auch wenn es regnet, ich gehe raus: spoken but standard
   // openers that do not take the first position.
   if (
     /^(?:ich|du|er|sie|es|wir|ihr|Sie|man) \p{L}+$/u.test(original) &&
     original.split(" ").reverse().join(" ") === replacement &&
     (/^\s*Also,? $/u.test(before) ||
+      (/, $/u.test(before) &&
+        (subjectMayStayFirst(before) || whilePhrase(before))) ||
+      spokenCondition((before + original + after).trim()) !== null ||
       /^\s*(?:Auch|Selbst|Sogar) wenn\b[^,]*, $/u.test(before) ||
       /^\s*(?:Egal|Gleich|Ganz gleich),? /u.test(before) ||
+      // Wenn du das Gefühl hast, es geht nicht: what the feeling says.
+      /(?:^|\s)(?:Ansicht|Befürchtung|Eindruck|Gefühl|Hoffnung|Idee|Meinung|Verdacht|Vermutung|Vorstellung|Überzeugung) (?:\p{Ll}+ )?(?:bekomm|bin|bist|entsteh|entstand|erweck|hab|hast|hat|hät|ist|krieg|sei|sind|vermittel|war|wär)\p{Ll}*(?: \p{Ll}+)?, $/u.test(
+        before,
+      ) ||
       // Wenn du denkst, es ist zu schwer: the object of denken.
       /(?:^|\s)(?:sag|denk|dacht|glaub|mein|find|behaupt|hoff|fürcht|fühl|schreib|erzähl|erklär|antwort|versprech|versprich|spür|weiß|wiss|merk)\p{Ll}*, $/u.test(
         before,
@@ -898,7 +1358,7 @@ function misreadsGerman(
   if (
     replacement === original + "n" &&
     /^\p{Ll}/u.test(original) &&
-    /^\s*(?:Wir|Sie|Ihr) \p{Ll}+ alle $/u.test(before)
+    /(?:^|[\s,])(?:wir|sie|ihr) \p{Ll}+ (?:alle|beide) $/iu.test(before)
   )
     return true;
   // für das Abholen, jeder Student, die beiden Seiten
@@ -936,18 +1396,50 @@ function misreadsGerman(
  * clause without a pronoun ("what I can makes me happy"), an accompanying
  * person ("we got married with a friend as witness") or a fronted object.
  */
+// "Er kommt nicht - weil er krank ist": the dash already separates the two
+// parts. A comma beside a dash, a colon or a bracket would double the mark.
+const doubledMark = /(?:^|\s)[-–—]\s*,|[:;(,]\s*,|,\s*(?:[-–—](?=\s|$)|[:;)])/u;
+function doublesMark(text: string, issue: WritingIssue) {
+  if (!issue.replacement.includes(",")) return false;
+  const left = text.slice(Math.max(0, issue.start - 4), issue.start);
+  const right = text.slice(issue.end, issue.end + 4);
+  return (
+    doubledMark.test(left + issue.replacement + right) &&
+    !doubledMark.test(left + issue.original + right)
+  );
+}
+
 export function misreads(
   text: string,
   language: "en" | "de",
   issue: WritingIssue,
   regular: (verb: string) => boolean = () => false,
 ) {
+  if (doublesMark(text, issue)) return true;
+  // Freund:innen, Lehrer*innen, Student/in: one word for all of them.
+  if (
+    language === "de" &&
+    (/^[:*_/·](?:in(?:nen)?|[rnmse])(?![\p{L}])/u.test(text.slice(issue.end)) ||
+      /\p{L}[:*_/·]$/u.test(text.slice(0, issue.start)) ||
+      /\p{Ll}Innen(?![\p{L}])/u.test(issue.original))
+  )
+    return true;
   const { original, replacement, start, end } = issue;
+  // A bullet, a bracket or a quotation mark in front is no part of the sentence:
+  // "a) Seid ihr weg?", "(Wir gehen alle weg)".
   const before = text
     .slice(0, start)
     .split(/[.!?\n]/u)
-    .at(-1)!;
-  const after = text.slice(end).split(/[.!?\n]/u)[0]!;
+    .at(-1)!
+    .replace(
+      /^\s*(?:[-–—•*>([„“”"‚‘’«»]+\s*)*(?:(?:\p{L}|\d{1,2})\)\s*|\p{Lu}\p{L}*:\s+)?(?:[-–—•*>([„“”"‚‘’«»]+\s*)*/u,
+      "",
+    );
+  const after = text
+    .slice(end)
+    .split(/[.!?\n]/u)[0]!
+    // An apostrophe stays: it may stand for the ending in "Ich wollt’".
+    .replace(/^[)\]“”"«»]+/u, "");
   if (language === "de" && misreadsGerman(text, before, after, issue))
     return true;
   if (language === "en" && misreadsEnglish(text, before, after, issue))
@@ -1080,6 +1572,13 @@ export function guessesPresent(text: string, issue: WritingIssue) {
       ...[".", "!", "?", "\n"].map((mark) => text.lastIndexOf(mark, start - 1)),
     ) + 1;
   const to = text.slice(end).search(/[.!?\n]/u);
+  // "The man run to his friends and sought help": the second verb is past.
+  for (const m of text
+    .slice(end, to < 0 ? undefined : end + to)
+    .matchAll(/\b(?:and|then|but) (?:(?:he|she|it|they|we|I) )?([a-z]+)\b/gu)) {
+    const forms = englishReading(m[1]!)?.forms;
+    if (forms?.has("past") && !forms.has("base")) return true;
+  }
   // "She open her eyes and the first thing she saw": the story is in the past.
   if (
     person &&

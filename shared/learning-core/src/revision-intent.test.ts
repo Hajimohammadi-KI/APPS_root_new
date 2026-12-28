@@ -45,11 +45,8 @@ test("W29 ordinary offline review repairs missed constructions with different su
       "Obwohl sie wartete, wir fuhren weiter.",
       "Obwohl sie wartete, fuhren wir weiter.",
     ],
-    [
-      "de",
-      "Wäre sie früher angekommen, sie hätte mehr Zeit gehabt.",
-      "Wäre sie früher angekommen, hätte sie mehr Zeit gehabt.",
-    ],
+    // Correct literary order, not a repair.
+    ["de", "Wäre sie früher angekommen, sie hätte mehr Zeit gehabt.", ""],
   ] as const) {
     const r = result(language, input);
     expect(r.correction, input).toBe(expected || null);

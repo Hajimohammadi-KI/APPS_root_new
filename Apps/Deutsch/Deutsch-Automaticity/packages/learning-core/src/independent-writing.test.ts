@@ -676,7 +676,8 @@ const examples = [
   [
     "en",
     "The question is whether these results can be generalised to other country or whether further research are needed.",
-    "The question is whether these results can be generalised to other countries or whether further research is needed.",
+    // One country or several: the note under the text asks.
+    "The question is whether these results can be generalised to other country or whether further research is needed.",
   ],
   [
     "en",

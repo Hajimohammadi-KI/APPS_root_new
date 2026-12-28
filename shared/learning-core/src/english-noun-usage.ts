@@ -116,7 +116,9 @@ function countryArticle(text: string, start: number, name: string) {
       prefix,
     )![0];
     if (
-      !/^(?:, | (?:and|or) )(?:(?:and|or) )?(?:the )?\p{Lu}/u.test(tail) &&
+      !/^(?:, | (?:and|or) )(?:(?:and|or) )?(?:the )?(?!I\b)\p{Lu}/u.test(
+        tail,
+      ) &&
       !/^(?:Germany|France|Spain|Italy|China|Japan|India|Canada|Mexico|Iran|Russia|Australia|Brazil|Turkey|Austria|Poland|Sweden|Norway|Denmark|Belgium|Portugal|Greece|Egypt|Ireland)\b/u.test(
         places,
       )

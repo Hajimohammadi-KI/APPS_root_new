@@ -541,6 +541,12 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       return false;
     return (
       thesisSubject(answer) ||
+      // Wie gefällt dir ...? can lack a distinct language marker. Require
+      // the German verb, dative pronoun and complete noun phrase. This only
+      // permits the local, ungraded preview after the mixed-language check.
+      /^Wie (?:gefällt|gefallen|gefiel|gefielen) (?:dir|Ihnen|euch|ihm|ihr) (?:der|die|das|diese|dieses|dieser) (?:\p{Ll}+ ){0,2}\p{Lu}\p{Ll}+(?: und \p{L}{2,})?\?$/u.test(
+        answer.trim(),
+      ) ||
       // Repeated man (or the learner spelling mann) may supply no
       // language signal. Require two linked German clauses and inversion
       // after the comma. This enables only the ungraded local preview.

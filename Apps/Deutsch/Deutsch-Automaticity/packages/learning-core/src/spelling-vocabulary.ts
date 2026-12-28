@@ -1,3 +1,4 @@
+import { commonMisspellings } from "./common-misspellings";
 import { distinctWord } from "./distinct-words";
 import type { Lexicon, WritingLanguage } from "./local-writing-model";
 
@@ -87,7 +88,7 @@ const protectedForms = {
     ),
   ),
   de: new Set(
-    "abholung abholungen abholtermin abholtermine abholzeit abholzeiten warteschlange nachweis arztpraxis sekretariat waten bieder garben reede quäntchen fliehn gehn stehn sehn kohlenhydrat kommiss achillessehne sehne losung losungen schrot leibchen zehne eisbar bewahrung herhaben beredet schiffsfahrt masse mass busse schlosse rate kasse erbe arbeiten deren eure bessre andre siehts gibts wars gehts".split(
+    "beige beiger beiges beigem süßsauer süßsaurer süßsaures recycelbar recycelbare recycelbaren recycelbarer recycelbares recycelbarem abholung abholungen abholtermin abholtermine abholzeit abholzeiten warteschlange nachweis arztpraxis sekretariat waten bieder garben reede quäntchen fliehn gehn stehn sehn kohlenhydrat kommiss achillessehne sehne losung losungen schrot leibchen zehne eisbar bewahrung herhaben beredet schiffsfahrt masse mass busse schlosse rate kasse erbe arbeiten deren eure bessre andre siehts gibts wars gehts".split(
       " ",
     ),
   ),
@@ -172,11 +173,7 @@ export function keepSpelling(lex: Lexicon, lang: WritingLanguage, w: string) {
   if (lang === "de" && /^evaluier(?:e|st|t|en|te|test|ten|tet)?$/u.test(w))
     return true;
   // Corpus membership includes occasional misspellings.
-  if (
-    (lang === "de" && w === "fahhrad") ||
-    (lang === "en" && w === "inconsisent")
-  )
-    return false;
+  if (commonMisspellings[lang].has(w)) return false;
   return (
     lex.protectedWord(w) || reviewed[lang].has(w) || protectedForms[lang].has(w)
   );
@@ -337,6 +334,18 @@ export function plausibleForm(
     return false;
   }
   if (capital && compound(lex, w)) return true;
+  // genagelt, geföhnt: verbs made from Nagel and Föhn.
+  const made = capital
+    ? undefined
+    : /^(?:ge|ver|zer|ent|be)(\p{L}{4,}?)t$/u.exec(w)?.[1];
+  const names = (s: string) => /^\p{Lu}/u.test(lex.words[lex.id(s)] ?? "");
+  if (
+    made &&
+    // Doubling or losing a letter is a slip, not another noun.
+    !/(.)\1\1/u.test(made) &&
+    names(made)
+  )
+    return true;
   if (!capital) {
     const stem = w.replace(
       /^(?:zurück|zusammen|entgegen|zu|ab|auf|an|mit|hin|nach|unter|um|bei|fort|vor|aus|über|her|ein|weg)/u,

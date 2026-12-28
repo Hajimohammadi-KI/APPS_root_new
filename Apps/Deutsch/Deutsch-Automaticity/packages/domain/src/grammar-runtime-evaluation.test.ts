@@ -234,6 +234,13 @@ describe("active Grammar-Labor answer handler", () => {
     },
   );
   it.each([
+    // This German question has no high-confidence single-language word.
+    // Its idiom may still receive a local correction, without any progress.
+    [
+      "Wie gefällt dir diese Art und weise?",
+      "از این شیوه خوشت می‌آید؟",
+      "Wie gefällt dir diese Art und Weise?",
+    ],
     [
       "Die Kidner spielen draußen.",
       "بچه‌ها بیرون بازی می‌کنند.",
@@ -294,6 +301,9 @@ describe("active Grammar-Labor answer handler", () => {
     },
   );
   it.each([
+    // A borrowed phrase inside a mixed-language question must not unlock feedback.
+    "Wie gefällt dir this Art und weise?",
+    "Wie gefällt dir diese art and style?",
     "These arguments are not very convincing.",
     "Die These gewinnt with the revised evidence.",
     "Hotel Taxi Radio Berlin.",

@@ -1,9 +1,14 @@
+import { participleOfTwoVerbs } from "./participle-of-two-verbs";
 // Learner forms of the German past participle, built from verbs whose
 // participle is certain. A form that is a German word itself (gesteht,
 // gehören, gefriert) is left out: it may be what the learner meant.
 // The table only leads to a suggestion. It never decides a score.
 const irregular =
-  "essen:gegessen lesen:gelesen sehen:gesehen geben:gegeben nehmen:genommen sprechen:gesprochen helfen:geholfen treffen:getroffen werfen:geworfen brechen:gebrochen sterben:gestorben schreiben:geschrieben bleiben:geblieben steigen:gestiegen leihen:geliehen scheinen:geschienen schneiden:geschnitten reiten:geritten streiten:gestritten fliegen:geflogen ziehen:gezogen schließen:geschlossen frieren:gefroren riechen:gerochen fahren:gefahren tragen:getragen waschen:gewaschen schlafen:geschlafen laufen:gelaufen fallen:gefallen halten:gehalten lassen:gelassen rufen:gerufen gehen:gegangen stehen:gestanden kommen:gekommen finden:gefunden trinken:getrunken singen:gesungen springen:gesprungen schwimmen:geschwommen sitzen:gesessen liegen:gelegen denken:gedacht bringen:gebracht kennen:gekannt nennen:genannt rennen:gerannt wissen:gewusst brennen:gebrannt schlagen:geschlagen fangen:gefangen laden:geladen binden:gebunden gießen:gegossen messen:gemessen wachsen:gewachsen";
+  "essen:gegessen backen:gebacken lesen:gelesen sehen:gesehen geben:gegeben nehmen:genommen sprechen:gesprochen helfen:geholfen treffen:getroffen werfen:geworfen brechen:gebrochen sterben:gestorben schreiben:geschrieben bleiben:geblieben steigen:gestiegen leihen:geliehen scheinen:geschienen schneiden:geschnitten reiten:geritten streiten:gestritten fliegen:geflogen ziehen:gezogen schließen:geschlossen frieren:gefroren riechen:gerochen fahren:gefahren tragen:getragen waschen:gewaschen schlafen:geschlafen laufen:gelaufen fallen:gefallen halten:gehalten lassen:gelassen rufen:gerufen gehen:gegangen stehen:gestanden kommen:gekommen finden:gefunden trinken:getrunken singen:gesungen springen:gesprungen schwimmen:geschwommen sitzen:gesessen liegen:gelegen denken:gedacht bringen:gebracht kennen:gekannt nennen:genannt rennen:gerannt wissen:gewusst brennen:gebrannt schlagen:geschlagen fangen:gefangen laden:geladen binden:gebunden gießen:gegossen messen:gemessen wachsen:gewachsen";
+// Preterite stems that learners put after ge-: gelas, gehielten, getrank.
+// Verbs with a real word of this form (gefiel, gestand, gefror) are left out.
+const preterite =
+  "essen:aß lesen:las sehen:sah geben:gab nehmen:nahm sprechen:sprach helfen:half treffen:traf werfen:warf sterben:starb schreiben:schrieb bleiben:blieb steigen:stieg leihen:lieh scheinen:schien schneiden:schnitt reiten:ritt streiten:stritt fliegen:flog ziehen:zog schließen:schloss riechen:roch fahren:fuhr tragen:trug waschen:wusch schlafen:schlief laufen:lief halten:hielt lassen:ließ rufen:rief gehen:ging kommen:kam finden:fand trinken:trank singen:sang springen:sprang schwimmen:schwamm sitzen:saß liegen:lag schlagen:schlug fangen:fing laden:lud binden:band gießen:goss wachsen:wuchs";
 const regular =
   "kaufen machen lernen sagen fragen arbeiten warten kochen spielen suchen öffnen wohnen hören lachen tanzen brauchen zeigen legen stellen setzen holen packen putzen reisen wandern regnen feiern glauben hoffen lieben leben danken buchen zahlen wählen mieten malen bauen heiraten planen prüfen schenken schicken schmecken merken parken rauchen ändern decken drucken drücken duschen fehlen folgen freuen führen füllen grüßen kosten landen melden nutzen passen rechnen retten sammeln schauen teilen testen träumen üben wechseln wecken weinen wünschen zählen spülen klingeln kämpfen frühstücken";
 // These verbs take no ge-: gebesucht, getelefoniert.
@@ -11,7 +16,7 @@ const bare =
   "besucht verstanden vergessen verkauft bezahlt bekommen erklärt erzählt verloren verpasst versucht bestellt entschuldigt benutzt beantwortet telefoniert studiert fotografiert repariert reserviert probiert passiert trainiert informiert organisiert diskutiert kontrolliert notiert gratuliert funktioniert verdient vermisst entschieden empfohlen erreicht übersetzt überlegt wiederholt unterschrieben unterrichtet begonnen gewonnen";
 // Real words among the generated forms.
 const words = new Set(
-  "gesteht gestehen gefriert gefrieren gedenkt gedenken gehören gebrauchen gelegen gelegt gemach genehmen gewissen geziehen gestellen gebrechen gesuch gehör gebrauch gestell gesetz gesetzen gedanken geschenk geschenken geschick geschient gerauch gespiel gebau".split(
+  "gesteht gestehen gefriert gefrieren gedenkt gedenken gehören gebrauchen gelegen gelegt gemach genehmen gewissen geziehen gestellen gebrechen gesuch gehör gebrauch gestell gesetz gesetzen gedanken geschenk geschenken geschick geschient gerauch gespiel gebau gesang gesängen gesprächen getränken".split(
     " ",
   ),
 );
@@ -39,6 +44,19 @@ for (const pair of irregular.split(" ")) {
   if (right.endsWith("en"))
     for (const end of ["t", "et"]) put(right.slice(0, -2) + end, right, false);
 }
+const participles = new Map(
+  irregular.split(" ").map((pair) => pair.split(":") as [string, string]),
+);
+for (const pair of preterite.split(" ")) {
+  const [verb, stem] = pair.split(":") as [string, string];
+  const changed = stem.replace(
+    /[au](?=[^aeiou]*$)/u,
+    (vowel) => ({ a: "ä", u: "ü" })[vowel]!,
+  );
+  // gelas, gehielten, gerieft; gesähen, gewüschen
+  for (const form of [stem, stem + "en", stem + "t", changed + "en"])
+    put("ge" + form, participles.get(verb)!, false);
+}
 for (const verb of regular.split(" ")) {
   const stem = stemOf(verb);
   const right = "ge" + stem + dental(stem);
@@ -51,10 +69,31 @@ for (const right of bare.split(" ")) put("ge" + right, right, false);
 const prefix =
   /^(?:zurück|zusammen|vorbei|weiter|wieder|kennen|teil|fern|fest|los|weg|auf|aus|ein|mit|nach|vor|her|hin|ab|an|zu|um)(?=ge)/u;
 
-/** The participle a learner form stands for, or null for any other word. */
-export function intendedParticiple(word: string) {
+/**
+ * The participle a learner form stands for, or null for any other word. With
+ * the words around it, a form of two verbs ("geholen") is read by them.
+ */
+export function intendedParticiple(
+  word: string,
+  before?: string,
+  after?: string,
+) {
+  const two =
+    before === undefined
+      ? undefined
+      : participleOfTwoVerbs(word, before, after);
+  // gefuhrt: geführt only lacks its dots, a matter of spelling.
+  if (two)
+    return two.right && !/^\p{L}*gefuhrt$/u.test(word)
+      ? { right: two.right, weak: /t$/u.test(two.right) }
+      : null;
   const separated = prefix.exec(word)?.[0] ?? "";
   const found = learnerForms.get(word.slice(separated.length));
   return found ? { right: separated + found[0], weak: found[1] } : null;
 }
 export const participleLearnerForms = () => [...learnerForms.keys()];
+const listed = (pairs: string) =>
+  pairs.split(" ").map((pair) => pair.split(":") as [string, string]);
+export const irregularParticiples = listed(irregular);
+export const preteriteStems = listed(preterite);
+export const regularVerbs = regular.split(" ");

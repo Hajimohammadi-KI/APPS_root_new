@@ -145,6 +145,12 @@ function germanEmbedded(word: string, left: string, tail: string) {
   )
     return word.toLowerCase();
   if (!/^(?:Wir|Er|Ich|Man|Es)$/u.test(word)) return;
+  // Religious texts write Er for God with a capital letter.
+  if (
+    word === "Er" &&
+    /\b(?:Gott(?:es)?|Herrn?|Jesus|Christus|Allah)\b/u.test(left)
+  )
+    return;
   if (
     /\b(?:dass|weil|obwohl|wenn|ob|damit|falls|bevor|nachdem|während|sobald|solange|als) $/iu.test(
       left,

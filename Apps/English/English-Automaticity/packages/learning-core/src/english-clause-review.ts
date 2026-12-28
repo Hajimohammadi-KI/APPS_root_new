@@ -242,6 +242,9 @@ const verbTail = list(
 const boundary = /^[,;.!?]$/u;
 // In a noun list, even the comma immediately before "and" does not
 // establish a clause. Require a predicate in the preceding conjunct.
+// These verbs and adjectives can open a clause without that.
+const opensClause =
+  /^(?:admit|agree|assume|believe|bet|claim|deny|doubt|expect|fear|feel|felt|find|forget|found|guess|hear|heard|hope|imagine|knew|know|known|learn|learned|mean|meant|notice|noticed|promise|realize|realized|remember|said|saw|say|see|seen|suppose|swear|tell|think|thought|told|understand|understood|wish|afraid|aware|certain|glad|happy|positive|sad|sorry|sure|surprised)$/u;
 function followsClause(words: string[], start: number) {
   // A reporting verb may introduce an embedded clause without "that".
   // Never borrow its modal to split "the manager and the director".
@@ -258,6 +261,14 @@ function followsClause(words: string[], start: number) {
   const end = words[start - 2] === "," ? start - 3 : start - 2;
   for (let i = end; i >= Math.max(0, end - 10); i--) {
     const word = words[i]!;
+    // "I don't think Tom and I are late": the two names are one subject.
+    // Behind "I don't know him" a new clause begins.
+    if (
+      i < end &&
+      opensClause.test(word) &&
+      !/^(?:him|it|me|them|us)$/u.test(words[end] ?? "")
+    )
+      break;
     if (
       boundary.test(word) ||
       link.has(word) ||
@@ -1201,6 +1212,15 @@ export function englishClauseReview(
         (start && !boundary.test(prior)))
     )
       continue;
+    // "His experiences as a nurse have changed him": after a noun as names a
+    // role. It opens a clause of its own only at a boundary.
+    if (
+      prior === "as" &&
+      !pronoun.has(term) &&
+      start > 1 &&
+      !boundary.test(words[start - 2]!)
+    )
+      continue;
     // A pronoun after as well as belongs to the aside. Before can
     // introduce a location, not the subject of the following copula.
     if (
@@ -1211,6 +1231,15 @@ export function englishClauseReview(
         (prior === "before" &&
           term === "you" &&
           /^(?:is|was|has)$/u.test(next)))
+    )
+      continue;
+    // "He is an island, something complete in itself": an adjective.
+    if (
+      prior === "," &&
+      /^(?:any|every|no|some)(?:body|one|thing)$/u.test(term) &&
+      /^(?:better|blind|calm|clean|clear|complete|cool|correct|direct|dry|dull|empty|equal|free|idle|loose|lower|narrow|open|perfect|present|quiet|secure|separate|slow|smooth|sour|tame|tense|thin|total|warm)$/u.test(
+        next,
+      )
     )
       continue;
     const subject =
@@ -1390,17 +1419,22 @@ export function englishClauseReview(
       if (verb === "was" || verb === "were") {
         if (
           verb !== "were" ||
-          (![
-            "if",
-            "though",
-            "as",
-            "unless",
-            "wish",
-            "wishes",
-            "wished",
-            "suppose",
-            "whether",
-          ].includes(prior) &&
+          // "if, by any chance, he were wrong": the remark between the
+          // commas does not end the condition.
+          (!/\b(?:if|though|unless|whether|suppose|supposing|wish(?:es|ed)?) , [^,;.!?]{1,80} ,$/u.test(
+            words.slice(Math.max(0, start - 16), start).join(" "),
+          ) &&
+            ![
+              "if",
+              "though",
+              "as",
+              "unless",
+              "wish",
+              "wishes",
+              "wished",
+              "suppose",
+              "whether",
+            ].includes(prior) &&
             !(
               prior === "that" &&
               /^(?:wish|wishes|wished)$/u.test(words[start - 2] ?? "")

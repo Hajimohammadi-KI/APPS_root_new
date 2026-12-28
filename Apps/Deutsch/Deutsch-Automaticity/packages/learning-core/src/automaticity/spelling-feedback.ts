@@ -82,6 +82,12 @@ export function spellingExplanation(
   corrected: string,
   support: Language | "fa",
 ) {
+  if (/ß/u.test(original) && original.replace("ß", "ss") === corrected)
+    return {
+      fa: `امروز بعد از واکهٔ کوتاه ss نوشته می‌شود: «${corrected}». بعد از واکهٔ بلند ß می‌ماند، مانند Straße.`,
+      en: `After a short vowel, today's German spelling has ss: “${corrected}”. After a long vowel ß stays, as in Straße.`,
+      de: `Nach einem kurzen Vokal steht heute ss: „${corrected}“. Nach einem langen Vokal bleibt ß, zum Beispiel in Straße.`,
+    }[support];
   let k = 0;
   while (k < original.length && original[k] === corrected[k]) k++;
   const letter = corrected[k],

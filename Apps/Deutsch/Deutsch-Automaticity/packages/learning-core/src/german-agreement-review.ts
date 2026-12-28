@@ -1,5 +1,14 @@
 // A complete relative clause can be the subject of the next verb.
 import { freeRelativeEnd } from "./advanced-german-clauses";
+import { nounGender, onlyPlural } from "./german-noun-review";
+import {
+  feminineNoun,
+  keepsForm,
+  personWord,
+  pluralNoun,
+} from "./german-subjects";
+import { germanVerbForms } from "./german-verb-table";
+import { receives } from "./german-word-roles";
 import type { WritingIssue } from "./writing-rules";
 import {
   modals,
@@ -18,6 +27,11 @@ const messages = {
     "Behalte die Zeitform bei und verwende die heutige Schreibung des Verbs.",
     "زمان فعل را نگه دار و املای معیار امروزی آن را به کار ببر.",
     "Keep the tense and use the modern spelling of the verb.",
+  ],
+  modalUmlaut: [
+    "Im Infinitiv und im Plural haben müssen, können, dürfen und mögen einen Umlaut, im Singular Präsens nicht: ich muss, wir müssen.",
+    "müssen، können، dürfen و mögen در مصدر و در جمع زمان حال اوملاوت دارند، اما در مفرد زمان حال نه: ich muss, wir müssen.",
+    "müssen, können, dürfen and mögen have an umlaut in the infinitive and in the plural of the present tense, but not in the present singular: ich muss, wir müssen.",
   ],
   finiteAgreement: [
     "Die Personalform des Verbs muss zum Subjekt passen.",
@@ -85,6 +99,28 @@ for (const line of [
   "tragen trage trägst trägt tragen tragt",
   "regnen regne regnest regnet regnen regnet",
   "klingeln klingle klingelst klingelt klingeln klingelt",
+  "fallen falle fällst fällt fallen fallt",
+  "fangen fange fängst fängt fangen fangt",
+  "halten halte hältst hält halten haltet",
+  "brechen breche brichst bricht brechen brecht",
+  "vergessen vergesse vergisst vergisst vergessen vergesst",
+  "verlassen verlasse verlässt verlässt verlassen verlasst",
+  "waschen wasche wäschst wäscht waschen wascht",
+  "werfen werfe wirfst wirft werfen werft",
+  "sterben sterbe stirbst stirbt sterben sterbt",
+  "schlagen schlage schlägst schlägt schlagen schlagt",
+  "wachsen wachse wächst wächst wachsen wachst",
+  "empfehlen empfehle empfiehlst empfiehlt empfehlen empfehlt",
+  "helfen helfe hilfst hilft helfen helft",
+  "feiern feiere feierst feiert feiern feiert",
+  "wechseln wechsle wechselst wechselt wechseln wechselt",
+  "lächeln lächle lächelst lächelt lächeln lächelt",
+  "sammeln sammle sammelst sammelt sammeln sammelt",
+  "wandern wandere wanderst wandert wandern wandert",
+  "klettern klettere kletterst klettert klettern klettert",
+  "rechnen rechne rechnest rechnet rechnen rechnet",
+  "zeichnen zeichne zeichnest zeichnet zeichnen zeichnet",
+  "atmen atme atmest atmet atmen atmet",
 ])
   paradigm(line);
 for (const past of [
@@ -104,7 +140,7 @@ for (const past of [
 // Include verbs used with the longer quantified and relative subjects
 // below. Reuse an existing irregular conjugation whenever one is known.
 // Omit meinen because the finite form meine also introduces a noun.
-for (const lemma of "liegen freuen funktionieren besuchen danken antworten brauchen passen sagen stehen warten kommen lernen machen suchen spielen arbeiten wohnen studieren gehen bleiben beginnen zahlen bezahlen erzählen reisen kaufen holen kochen hören wünschen bekommen glauben denken stellen bestellen lachen leben fehlen sparen dienen teilen verdienen verstehen betonen zeigen scheinen kosten bieten sitzen unterstützen".split(
+for (const lemma of "liegen freuen funktionieren besuchen danken antworten brauchen passen sagen stehen warten kommen lernen machen suchen spielen arbeiten wohnen studieren gehen bleiben beginnen zahlen bezahlen erzählen reisen kaufen holen kochen hören wünschen bekommen glauben denken stellen bestellen lachen leben fehlen fragen benutzen bringen duschen fliegen frühstücken fühlen gewinnen hassen heiraten heißen hoffen kennen legen leihen lieben malen mieten planen putzen reden rennen rufen schenken schließen schneiden schwimmen singen tanzen trinken üben verkaufen verlieren versuchen weinen ziehen telefonieren reparieren probieren fotografieren interessieren informieren organisieren trainieren gratulieren passieren reservieren kontrollieren korrigieren sparen dienen teilen verdienen verstehen betonen zeigen scheinen kosten bieten sitzen unterstützen".split(
   " ",
 )) {
   if (forms.has(lemma)) continue;
@@ -187,15 +223,33 @@ function readSubject(
         ),
       );
     const noun = words[index]?.value;
+    // "Die Blumen ist rot": a listed plural behind die or meine is several.
+    if (
+      noun &&
+      /^\p{Lu}/u.test(noun) &&
+      !plural.has(noun) &&
+      onlyPlural(noun) &&
+      /^(?:die|diese|meine|deine|seine|unsere|eure)$/u.test(token)
+    )
+      return { person: 3, next: index + 1, nominal: true, impersonal: false };
     if (noun && (plural.has(noun) || singular.has(noun))) {
       // These nouns keep their singular form in the plural. Require an
       // explicit number cue rather than treating every Mädchen as singular.
       // Der Fehler and die Fehler also share a spelling. A passive
       // modal still agrees with this subject, even after werden.
-      const invariant =
-        /^(?:Lehrer|Schüler|Schlüssel|Computer|Drucker|Mädchen|Zimmer|Fenster|Fehler)$/u.test(
-          noun,
-        );
+      const invariant = keepsForm(noun);
+      // der Kurse, ein Kinder: no subject. The number stays open.
+      if (
+        !invariant &&
+        plural.has(noun) &&
+        /^(?:der|dieser|das|dieses|ein|mein|dein|sein|unser|euer)$/u.test(token)
+      )
+        return;
+      // "Die Rechte hat gewonnen": the right, not several rights.
+      if (noun === "Rechte") return;
+      // "Ihr Leute müsst kommen": ihr addresses them. With a possessive the
+      // plural would be ihre, so the number and the person stay open.
+      if (token === "ihr" && (invariant || plural.has(noun))) return;
       const count = invariant
         ? /^(?:die|meine|deine|seine|ihre|unsere|eure|diese)$/u.test(token)
           ? 3
@@ -251,7 +305,28 @@ function travelAuxiliary(lemma: string, rest: string[], participle: string) {
 }
 
 const durationNoun = /^(?:Stunde|Stunden|Woche|Wochen|Monate|Jahre|Tage)$/u;
-function competingSubject(lemma: string, rest: string[]) {
+function competingSubject(lemma: string, rest: string[], person = false) {
+  // "Die Frau, die hier wohnt, haben zwei Kinder": children do not have a
+  // woman, so the first noun stays the subject.
+  if (
+    person &&
+    lemma === "haben" &&
+    /^(?:(?:schon|auch|nur|noch|jetzt) )?(?:zwei|drei|vier|fünf|sechs|viele|mehrere|keine|einen?|eine) (?:\p{Ll}+en? )?(?:Kind|Kinder|Sohn|Söhne|Tochter|Töchter|Bruder|Brüder|Schwester|Schwestern|Geschwister|Hund|Hunde|Katze|Katzen|Auto|Autos|Haus|Häuser|Wohnung|Wohnungen|Job|Jobs|Beruf|Termin|Termine)$/u.test(
+      rest.join(" "),
+    )
+  )
+    return false;
+  // "Meine Schwester kaufen drei Bücher": nor do books buy anything.
+  if (
+    person &&
+    /^(?:kaufen|lesen|essen|trinken|schreiben|brauchen|bestellen|kochen|backen|suchen|bezahlen|verkaufen|mieten|haben)$/u.test(
+      lemma,
+    ) &&
+    /^(?:(?:schon|auch|nur|noch|jetzt|heute|gern|gerne|oft|immer|jeden Tag|morgen) )*(?:(?:zwei|drei|vier|fünf|sechs|zehn|viele|mehrere|einige|keine|ein|einen|eine|die|das|den|ihre|seine|neue) )?(?:\p{Ll}+e[ns]? )?(?:Buch|Bücher|Zeitung|Zeitungen|Brief|Briefe|Brot|Brote|Apfel|Äpfel|Ei|Eier|Kuchen|Karten?|Fahrkarten?|Blumen?|Tisch|Tische|Stuhl|Stühle|Hefte?|Schuhe?|Kleid|Kleider|Hemd|Hemden|Geschenke?|Tassen?|Bananen?|Tomaten?|Kartoffeln?|Fotos?|Tickets?|Möbel|Lebensmittel|Getränke|Flaschen?|Taschen?|Computer|Fahrrad|Fahrräder|Wasser|Kaffee|Tee|Milch|Suppe|Fleisch|Gemüse|Obst|Reis|Pizza|Geld|Hilfe|Zeit|E-Mails?)$/u.test(
+      rest.join(" "),
+    )
+  )
+    return false;
   // In "die Fehler hat niemand gesehen" the fronted plural is an
   // object. A later nominative pronoun can govern the finite verb even
   // after intervening adverbs or in a subordinate clause.
@@ -307,15 +382,101 @@ function competingSubject(lemma: string, rest: string[]) {
     );
   });
 }
+/**
+ * "Die Zukunft sind nur Gedanken", "Meine Familie sind mein Vater und ich": sein
+ * takes its number from a plural behind it. "Mein Vater sind Lehrer" stays open
+ * to correction, and so does "Das Haus sind zwei Jahre alt".
+ */
+function pluralPredicate(rest: readonly string[]) {
+  let at = 0;
+  while (
+    /^(?:aber|allein|allerdings|also|auch|bloß|deshalb|eben|eigentlich|ganz|häufig|hauptsächlich|heute|immer|ja|jedoch|jetzt|leider|lediglich|meist|meistens|natürlich|nicht|nun|nur|oft|schon|selbst|übrigens|vielleicht|vielmehr|vor|allem|wohl|zumeist|zunächst)$/u.test(
+      rest[at] ?? "",
+    )
+  )
+    at++;
+  const own = determiner.test(rest[at] ?? "");
+  let noun = at;
+  while (noun < rest.length && !/^\p{Lu}/u.test(rest[noun]!)) noun++;
+  const head = rest[noun];
+  if (
+    !head ||
+    rest
+      .slice(at, noun)
+      .some((w) =>
+        /^(?:an|am|auf|aus|bei|beim|durch|für|gegen|im|in|mit|nach|neben|ohne|seit|über|um|unter|von|vom|vor|wegen|wie|zu|zum|zur|zwischen)$/u.test(
+          w,
+        ),
+      )
+  )
+    return false;
+  if (
+    /^(?:alt|breit|entfernt|groß|her|hoch|jünger|lang|schwer|später|tief|weit|älter)$/u.test(
+      rest[noun + 1] ?? "",
+    )
+  )
+    return false;
+  if (own && rest[noun + 1] === "und") return true;
+  return (
+    pluralNoun(head) ||
+    (keepsForm(head) &&
+      !/^(?:Arbeiter|Besucher|Fahrer|Künstler|Lehrer|Mitarbeiter|Schüler|Spieler|Verkäufer)$/u.test(
+        head,
+      ))
+  );
+}
 const subordinator =
   /^(?:weil|obwohl|wenn|als|ob|dass|bevor|nachdem|sobald|falls|während|damit|wo|was|wann|warum|wie|welche|welcher|welches|der|die|das)$/iu;
 const prefield =
   /^(?:gestern|heute|morgen|jetzt|damals|früher|inzwischen|deshalb|trotzdem|dann|danach|vielleicht|leider|schon|hier|dort|warum|wann|wo|wohin|wie)$/iu;
+/** "… jemand …", "… Ihr Bruder …", "… Tom …": who does it stands further back. */
+const laterNominative = (tail: readonly string[]) =>
+  tail.some((w, i) => {
+    if (/^(?:niemand|(?:irgend)?jemand|keiner|man)$/u.test(w)) return true;
+    const next = tail[i + 1] ?? "";
+    // "Hat Sie das überrascht?": a lone das in front of the last verb.
+    if (/^(?:das|dies|etwas|alles|nichts)$/u.test(w))
+      return (
+        i + 1 >= tail.length ||
+        (i + 2 >= tail.length && affects.test(tail[i + 1]!))
+      );
+    if (!/^\p{Lu}\p{Ll}+$/u.test(w) || next === "und") return false;
+    const before = tail
+      .slice(Math.max(0, i - 2), i)
+      .reverse()
+      .find((x) => !/^\p{Ll}+er?$/u.test(x) || articleForm.test(x));
+    // der stands before a man, or before a woman in the dative.
+    if (/^(?:der|dieser|jeder)$/u.test(before ?? ""))
+      return !feminineNoun(w) && nounGender(w) !== "f" && !pluralNoun(w);
+    if (/^(?:ein|kein|mein|dein|sein|[Ii]hr|unser|euer)$/u.test(before ?? ""))
+      return nounGender(w) === "m" || personWord(w);
+    return (
+      personWord(w) &&
+      !pluralNoun(w) &&
+      !/^(?:Eltern|Großeltern|Kinder|Leute|Geschwister|Freunde|Männer|Frauen)$/u.test(
+        w,
+      ) &&
+      (!before ||
+        /^(?:die|das|(?:ein|kein|mein|dein|sein|[Ii]hr|unser|eur|dies|jed)e|dieses|jedes|(?!Ihre[mnrs])\p{Lu}\p{Ll}+)$/u.test(
+          before,
+        ) ||
+        /^(?:schon|heute|gestern|auch|denn|eigentlich|wirklich|noch|nicht|immer|oft|bereits|vielleicht)$/u.test(
+          before,
+        ))
+    );
+  });
+// What a thing or an event can do to somebody.
+const affects =
+  /^(?:be(?:drück|eindruck|einfluss|geister|lästig|ruhig|schäftig|unruhig)|enttäusch|erschreck|erschrock|er?freu|ge(?:ärger|freu|stör|wunder|tröst|rühr|troff|quäl|nervt)|ärger|freu|interessier|irritier|langweil|gelangweil|motivier|nerv|quäl|rühr|schockier|stör|treff|tröst|überrasch|überzeug|verletz|verärger|verunsicher|verwirr|wunder)\p{Ll}*$/u;
+const articleForm =
+  /^(?:der|dieser|jeder|die|(?:ein|kein|mein|dein|sein|[Ii]hr|unser|eur|dies|jed)e[mnrs]?|euer|unser)$/u;
+
 function checkClause(
   words: Token[],
   add: Add,
   antecedent?: Subject,
   relativeHead?: Subject,
+  headNoun?: string,
   // A following dass clause supports a reporting verb in the conditional.
   reportsProposition = false,
 ) {
@@ -395,9 +556,66 @@ function checkClause(
     return;
   const verb = forms.get(form);
   if (!verb) return;
+  // "die zu nutzen du verstehen solltest": the modal verb behind the infinitive
+  // already agrees with du.
+  if (
+    !verbFirst &&
+    verb.lemma === form &&
+    verbAt === words.length - 2 &&
+    /^(?:k[aö]nn(?:st|en|t)?|konnte(?:st|n|t)?|könnte(?:st|n|t)?|muss(?:t|te(?:st|n|t)?)?|müss(?:en|t|te(?:st|n|t)?)|will(?:st)?|woll(?:en|t|te(?:st|n|t)?)|soll(?:st|en|t|te(?:st|n|t)?)?|darf(?:st)?|d[uü]rf(?:en|t|te(?:st|n|t)?)|m[aö]g(?:st|en|t)?|m[oö]chte(?:st|n|t)?|w[iü]rde?(?:st|n|t)?|werden?|werdet)$/u.test(
+      words.at(-1)!.value,
+    )
+  )
+    return;
+  if (
+    dependent &&
+    !antecedent &&
+    !relativeHead &&
+    /^(?:es|Sie|ihr)$/u.test(words[at]?.value ?? "")
+  ) {
+    const one = verb.forms[2] === form,
+      many = verb.forms[3] === form;
+    // "Leute, die es gesehen haben", "der Mann, der Sie gesehen hat": the
+    // relative pronoun is the subject and the pronoun behind it the object.
+    if (
+      /^(?:der|die|das|was|wer|welche[rs]?)$/iu.test(probe) &&
+      (one || (many && /^(?:die|welche)$/iu.test(probe)))
+    )
+      return;
+    // "wenn Sie der Lehrer fragt": so is a later nominative.
+    const later = words
+      .slice(at + 1, verbAt)
+      .map((w) => w.value)
+      .join(" ");
+    if (
+      one &&
+      /(?:^| )(?:(?:der|ein|kein|mein|dein|sein|ihr|unser|euer|dieser|jeder) (?:\p{Ll}+er? )?\p{Lu}\p{Ll}+|(?:die|eine|keine|meine|deine|seine|ihre|unsere|eure) (?:\p{Ll}+e )?(?:Mutter|Schwester|Tochter|Frau|Tante|Oma|Freundin|\p{Lu}\p{Ll}+erin|Chefin|Ärztin|Kollegin|Polizei|Firma)|niemand|jemand|keiner|jeder|einer|man)(?: |$)/u.test(
+        later,
+      )
+    )
+      return;
+  }
   const tail = words
     .slice(verbFirst && !antecedent ? subj.next : verbAt + 1)
     .map((w) => w.value);
+  // "Hat Sie schon jemand gefragt?", "Kann Sie Ihr Bruder abholen?": the verb
+  // goes with a later nominative, and Sie is its object.
+  if (
+    verbFirst &&
+    !antecedent &&
+    !relativeHead &&
+    words[at + 1]?.value === "Sie" &&
+    verb.forms[2] === form &&
+    // Nobody has a person: "Hat Sie ein Hund?" means einen Hund.
+    (verb.lemma !== "haben" ||
+      germanVerbForms(tail.at(-1) ?? "").some((r) => r[1] === "participle")) &&
+    // "Interessiert Sie die Stelle?": the thing is the subject.
+    (laterNominative(tail) ||
+      (affects.test(form) &&
+        !tail.includes("sich") &&
+        tail.some((w) => /^\p{Lu}/u.test(w))))
+  )
+    return;
   const rest = dependent
     ? words.slice(subj.next, verbAt).map((w) => w.value)
     : tail;
@@ -428,8 +646,33 @@ function checkClause(
     !verbFirst &&
     !tail.length &&
     verb.lemma === form &&
-    /^(?:lernen|besuchen|suchen|finden|lesen|kaufen|verstehen|lösen|teilen|unterstützen|nehmen|treffen|essen|sehen|tragen|öffnen|machen|bezahlen|ändern|benutzen|schreiben|erklären|bekommen|brauchen|beantworten|erreichen|schließen|geben|wählen|kennen|verlassen|holen|planen|bauen|erledigen|hören|sprechen)$/u.test(
+    // A verb without an object needs the noun as its subject.
+    !/^(?:gehen|kommen|laufen|rennen|fahren|fliegen|schlafen|arbeiten|wohnen|leben|bleiben|warten|stehen|sitzen|liegen|lachen|weinen|spielen|haben|sein|werden|können|müssen|wollen|sollen|dürfen|helfen|funktionieren|passen|fehlen|passieren|antworten|kosten|beginnen|enden|studieren|kochen|singen|tanzen|schwimmen|reisen|sterben|fallen|steigen|sinken|wachsen|scheinen|regnen|dauern)$/u.test(
       form,
+    )
+  )
+    return;
+  // "Eine Wohnung mieten ist schwer": the whole group is the subject.
+  if (
+    subj.nominal &&
+    !dependent &&
+    !antecedent &&
+    !relativeHead &&
+    !verbFirst &&
+    verb.lemma === form &&
+    /n$/u.test(form) &&
+    tail.some((w, i) => i < 4 && forms.get(w)?.forms[2] === w)
+  )
+    return;
+  // "…, wo wir zurzeit leben kennt": the last verb closes an earlier clause.
+  const held = dependent ? forms.get(rest.at(-1) ?? "") : undefined;
+  if (
+    held &&
+    subj.person !== undefined &&
+    held.forms[subj.person] === rest.at(-1) &&
+    !modal.has(verb.lemma) &&
+    !/^(?:haben|hatte|hätte|sein|war|wäre|werden|wurde|gehen|lassen|sehen|hören|helfen|lernen|bleiben)$/u.test(
+      verb.lemma,
     )
   )
     return;
@@ -446,13 +689,29 @@ function checkClause(
   // Preserve e.g. "Die Kinder kennt er" and impersonal "Es sind drei ...".
   if (
     subj.nominal &&
-    ((!languageObject && competingSubject(verb.lemma, rest)) ||
+    ((!languageObject &&
+      competingSubject(
+        verb.lemma,
+        rest,
+        /^(?:Frau|Mann|Mutter|Vater|Schwester|Bruder|Freundin|Freund|Nachbarin|Nachbar|Kollegin|Kollege|Lehrerin|Lehrer|Chefin|Chef|Ärztin|Arzt|Studentin|Student|Tante|Onkel|Familie|Kind|Junge|Mädchen|Sohn|Tochter|Cousin|Cousine|Oma|Opa|Baby|Nachbarn?|Schüler|Schülerin|Verkäufer|Verkäuferin)$/u.test(
+          headNoun ??
+            (dependent || verbFirst ? "" : (words[subj.next - 1]?.value ?? "")),
+        ),
+      )) ||
       (/en$/u.test(form) &&
         tail.some((w, i) => w === "zu" && /en$/u.test(tail[i + 1] ?? ""))) ||
       (verbFirst && !antecedent))
   )
     return;
   if (subj.impersonal && !dependent && verb.lemma !== "geben") return;
+  // "Es geben sich alle Mühe", "Es geben uns viele Leute recht": es only
+  // fills the first place, and the subject follows.
+  if (
+    subj.impersonal &&
+    !dependent &&
+    /^(?:sich|mir|dir|ihm|ihr|uns|euch|ihnen|Ihnen)$/u.test(rest[0] ?? "")
+  )
+    return;
   if (
     subj.impersonal &&
     dependent &&
@@ -473,7 +732,21 @@ function checkClause(
     rest.some(
       (w) =>
         modal.has(forms.get(w)?.lemma ?? "") ||
-        /^(?:hat|hast|habe|hätte|ist|bin|wird|sind)$/u.test(w),
+        /^(?:hat|hast|habe|hätte|ist|bin|wird|sind|mag|magst|mögen|möge|mochte(?:n|st|t)?)$/u.test(
+          w,
+        ),
+    )
+  )
+    return;
+  // "dass er sie nicht hatte kommen hören", "ob ich ihn begleiten werde
+  // können": the clause has its finite verb, so the last word is an infinitive.
+  if (
+    dependent &&
+    verb.lemma === form &&
+    rest.some((w) =>
+      /^(?:hab(?:e|en|t)|h[aä]tte(?:n|st|t)?|werde(?:n|t)?|wirst|würde(?:n|st|t)?)$/u.test(
+        w,
+      ),
     )
   )
     return;
@@ -482,6 +755,18 @@ function checkClause(
   if (dependent && verb.lemma === form && rest.at(-1) === "zu") return;
   const last = rest.at(-1),
     person = subj.person;
+  // "das Land, wollen man lebt": the last word is already the finite verb
+  // of man. The word in front is a slip for wo or wenn, not a modal verb.
+  if (
+    verbFirst &&
+    modal.has(verb.lemma) &&
+    person !== undefined &&
+    verb.forms[person] !== form &&
+    last &&
+    last !== forms.get(last)?.lemma &&
+    forms.get(last)?.forms[person] === last
+  )
+    return;
   // Inverted ihr is also the dative pronoun. Keep it ambiguous unless
   // the existing finite form confirms a second-person plural reading.
   if (person === 4 && verb.forms[4] !== form) return;
@@ -524,8 +809,19 @@ function checkClause(
   const moved =
     !joined &&
     participle &&
+    !receives(rest) &&
     travelAuxiliary(verb.lemma, beforeLast, participle);
   const chosen = moved ? forms.get(moved)! : verb;
+  // "…, weil ich meine Oma besucht": besuche, or besucht habe? Only the
+  // writer knows which of the two is missing.
+  if (
+    dependent &&
+    person !== undefined &&
+    chosen.forms[person] !== form &&
+    /t$/u.test(form) &&
+    germanVerbForms(form).some((r) => r[1] === "participle")
+  )
+    return;
   // Keep reported speech in Konjunktiv I, including "er habe".
   const reported =
     person === 2 &&
@@ -533,6 +829,27 @@ function checkClause(
     verb.forms[0] === form &&
     verb.forms[2] !== form;
   if (person !== undefined && !reported && chosen.forms[person] !== form) {
+    if (
+      subj.nominal &&
+      verb.lemma === "sein" &&
+      verb.forms[3] === form &&
+      pluralPredicate(rest)
+    )
+      return;
+    // "Du wachst um sechs auf": wachen, not wachsen, and the form is right.
+    const speaker = ["one", "du", "one", "many", "ihr"][person];
+    if (
+      !moved &&
+      germanVerbForms(form).some(
+        ([lemma, tense, number]) =>
+          lemma !== chosen.lemma &&
+          tense === "present" &&
+          number === speaker &&
+          (person !== 0 || form.endsWith("e")) &&
+          (person !== 2 || !form.endsWith("e")),
+      )
+    )
+      return;
     add(
       token,
       capital(chosen.forms[person]!),
@@ -555,7 +872,15 @@ function checkClause(
       )
     )
       return;
-    const target = modalParticiple.get(last) ?? forms.get(last)?.lemma;
+    const target =
+      modalParticiple.get(last) ??
+      forms.get(last)?.lemma ??
+      // Ich möchte einen Termin vereinbare
+      (/e$/u.test(last)
+        ? germanVerbForms(last).find(
+            (r) => r[1] === "present" && r[2] === "one",
+          )?.[0]
+        : undefined);
     if (
       !target ||
       target === last ||
@@ -564,6 +889,24 @@ function checkClause(
     )
       return;
     if (target === "werden" && last !== "wird") return;
+    // "… sehen müssen, welche Vorteile es gibt" without its comma: the last
+    // verb can belong to the question word.
+    if (
+      beforeLast.some((w) =>
+        /^(?:welche[mnrs]?|was|wer|wen|wem|wie|wo|wohin|woher|warum|wann|weshalb|worüber|worauf|woran|womit|wofür)$/u.test(
+          w,
+        ),
+      )
+    )
+      return;
+    // "die ihr eine Ernte wollt": a noun behind its article is the object.
+    if (
+      /^\p{Lu}/u.test(lastToken.value) &&
+      /^(?:d(?:as|e[mnrs]|ie)|(?:k?ein|mein|dein|sein|ihr|unser|eu(?:e)?r)\p{Ll}*|\p{Ll}+e[mnrs]?)$/u.test(
+        beforeLast.at(-1) ?? "",
+      )
+    )
+      return;
     if (
       (last === "bezahlt" || last === "beantwortet") &&
       !beforeLast.some((w) =>
@@ -595,6 +938,40 @@ for (const [form, v] of forms) {
     asciiModal.set(form.replace("ö", "oe").replace("ü", "ue"), form);
 }
 
+/**
+ * "Mein Freund, die Kinder spielen, lachen und singen": die cannot point back
+ * to Freund. The middle part is then a clause of its own and no relative one.
+ */
+function pointsBack(
+  head: readonly Token[],
+  several: boolean,
+  clause: readonly Token[],
+) {
+  const at = /^(?:der|die|das|dem|den)$/u.test(clause[0]?.value ?? "") ? 0 : 1;
+  const pronoun = clause[at]?.value ?? "";
+  const article = head[0]!.value.toLowerCase();
+  const fits = several
+    ? /^(?:die|den|denen|deren)$/u
+    : /e$/u.test(article)
+      ? /^(?:die|der|deren)$/u
+      : /^(?:das|dieses)$/u.test(article)
+        ? /^(?:das|dem|dessen)$/u
+        : /^(?:der|dieser)$/u.test(article)
+          ? /^(?:der|den|dem|dessen)$/u
+          : /^(?:der|den|das|dem|dessen)$/u;
+  if (!fits.test(pronoun)) return false;
+  // "Meine Liebe, die Gäste warten, essen und trinken": die Gäste belongs
+  // together, because one person would need wartet.
+  const noun = clause[at + 1]?.value ?? "";
+  const numbers = germanVerbForms(clause.at(-1)?.value ?? "").map((f) => f[2]);
+  return !(
+    at === 0 &&
+    (nounGender(noun) || onlyPlural(noun)) &&
+    numbers.length > 0 &&
+    !numbers.includes(several ? "many" : "one")
+  );
+}
+
 export function germanAgreementReview(
   text: string,
   support: Language,
@@ -611,9 +988,19 @@ export function germanAgreementReview(
       message: messages[id][messageIndex[support]],
     });
   };
-  for (const s of text.matchAll(/[^.!?;\n\r:]+/gu)) {
+  // A dash or a bracket ends a clause as well: "Sie können gehen – ich
+  // bleibe". A hyphen inside a word does not.
+  for (const s of text.matchAll(
+    /(?:[^.!?;\n\r:–—()-]|-(?=\p{L})|(?<=\p{L})-)+/gu,
+  )) {
     const raw = s[0];
     if (raw.length > 450 || /["«»„“]/u.test(raw)) continue;
+    // "Ich tanzen? Niemals!" repeats an idea in surprise.
+    if (
+      text[s.index! + raw.length] === "?" &&
+      /^\s*(?:Ich|Du|Er|Wir|Ihr) \p{Ll}+n$/u.test(raw)
+    )
+      continue;
     // A writer limited to an ASCII keyboard may intentionally spell ö as
     // oe. Only normalize that notation alongside an actual umlaut.
     const mixed = /[äöüÄÖÜ]/u.test(raw);
@@ -656,7 +1043,7 @@ export function germanAgreementReview(
       if (
         subordinator.test(piece[0]?.value ?? "") &&
         /(?:en|ern|eln)$/u.test(piece.at(-1)?.value ?? "") &&
-        /^(?:und|aber|oder|sondern|dann|danach|später|auch|anschließend)$/iu.test(
+        /^(?:und|aber|oder|noch|sondern|dann|danach|später|auch|anschließend)$/iu.test(
           pieces[i + 1]?.[0]?.value ?? "",
         )
       )
@@ -676,6 +1063,35 @@ export function germanAgreementReview(
         })
       )
         continue;
+      // "Wenn man, so wie ich jetzt, viele Probleme hat": the verb belongs to
+      // the subject in front of the remark.
+      const opened = pieces[i - 2];
+      if (
+        opened &&
+        opened.length > 1 &&
+        opened.length < 5 &&
+        subordinator.test(opened[0]!.value) &&
+        !subordinator.test(piece[0]?.value ?? "") &&
+        readSubject(opened, 1) &&
+        !opened.slice(1).some((w) => forms.has(w.value))
+      )
+        continue;
+      // "Herr Weber, ein Freund von mir, möchte Sie treffen": the subject
+      // stands in front of the insertion, and Sie is the object.
+      if (
+        i > 0 &&
+        piece[1]?.value === "Sie" &&
+        forms.has(piece[0]!.value) &&
+        text[s.index! + raw.length] !== "?" &&
+        // "Frau Koch, wartet Sie hier!": only an address stands in front.
+        (i > 1 ||
+          (text[s.index! + raw.length] !== "!" &&
+            piece[2]?.value !== "bitte")) &&
+        (/^(?:Der|Die|Das)$/u.test(pieces[0]![0]?.value ?? "") ||
+          !subordinator.test(pieces[0]![0]?.value ?? "")) &&
+        !pieces[0]!.some((w) => /^\p{Ll}/u.test(w.value) && forms.has(w.value))
+      )
+        continue;
       let antecedent: Subject | undefined;
       if (
         i === 2 &&
@@ -684,7 +1100,12 @@ export function germanAgreementReview(
         )
       ) {
         const np = readSubject(pieces[0]!, 0);
-        if (np?.nominal && np.next === pieces[0]?.length) antecedent = np;
+        if (
+          np?.nominal &&
+          np.next === pieces[0]?.length &&
+          pointsBack(pieces[0], np.person === 3, pieces[1]!)
+        )
+          antecedent = np;
       }
       // Only a complete preceding noun phrase can supply number to a
       // subject relative. Never reinterpret an overt subject as an object.
@@ -712,6 +1133,43 @@ export function germanAgreementReview(
           const index = normalized.indexOf(token);
           const original = piece[index]!;
           handled.add(original.start);
+          // "Die Blumen hat, wie immer, Tom gekauft": a remark stands between
+          // the verb and its subject.
+          if (
+            id === "finiteAgreement" &&
+            index > 0 &&
+            index === piece.length - 1 &&
+            pieces[i + 2] &&
+            pieces[i + 1]!.length < 6 &&
+            !/^(?:weil|obwohl|wenn|als|ob|dass|bevor|nachdem|sobald|falls|während|damit|wo|was|wann|warum|wie)$/iu.test(
+              piece[0]!.value,
+            ) &&
+            !/^(?:weil|obwohl|wenn|als|ob|dass|bevor|nachdem|sobald|falls|während|damit|wo|was|der|die|das|und|aber|oder|denn|sondern|ich|du|er|sie|es|wir|ihr|Sie)$/u.test(
+              pieces[i + 1]![0]?.value ?? "",
+            )
+          )
+            return;
+          // "Arbeite du für sie mit!", "Fahre du!": an order can name du.
+          if (
+            id === "finiteAgreement" &&
+            piece[index + 1]?.value === "du" &&
+            /e$/u.test(token.value) &&
+            (text[s.index! + raw.length] !== "?" ||
+              /, (?:oder|ja|okay|bitte|nicht wahr)$/iu.test(raw))
+          )
+            return;
+          // "Sie sagt, dass Sie es machen wird": one person so far, so
+          // this is sie rather than the polite Sie.
+          if (
+            id === "finiteAgreement" &&
+            i > 0 &&
+            piece.some((w, at) => w.value === "Sie" && at < index) &&
+            !/en$/u.test(token.value) &&
+            /(?:^|\s)[Ss]ie (?:\p{Ll}{2,}t|\p{Ll}{2,}te|ist|war|wurde|kann|muss|will|soll|darf|mag|weiß)(?= |,)/u.test(
+              raw.slice(0, piece[0]!.start - s.index!),
+            )
+          )
+            return;
           // A misspelled modal after an infinitive may be part of a
           // perfect or future missing its auxiliary. Avoid guessing both
           // tense and spelling from the apparent subject alone.
@@ -729,12 +1187,22 @@ export function germanAgreementReview(
         },
         antecedent,
         relativeHead,
+        antecedent && pieces[0]!.at(-1)?.value,
         // Keep the complement in its own clause for independent review.
         pieces[i + 1]?.[0]?.value === "dass",
       );
       normalized.forEach((token, index) => {
         if (token !== piece[index] && !handled.has(token.start))
-          add(piece[index]!, token.value, "modalSpelling");
+          add(
+            piece[index]!,
+            token.value,
+            !/ß/u.test(piece[index]!.value) &&
+              /^(?:m(?:üss|ög)en|(?:könn|dürf)en|(?:müss|könn|dürf|mög)t|muss?t?|kanns?t?|darfs?t?|mags?t?)$/iu.test(
+                token.value,
+              )
+              ? "modalUmlaut"
+              : "modalSpelling",
+          );
       });
     }
   }

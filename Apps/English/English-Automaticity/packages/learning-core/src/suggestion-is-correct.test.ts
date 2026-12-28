@@ -104,17 +104,24 @@ describe("a suggestion is itself correct", () => {
 
   test("no half correction when the noun or the preposition is wrong", () => {
     for (const text of [
-      "Die Kind spielen im Hof.",
       "Meine beiden Freund kommen heute.",
       "Wir nehmen für einem Kurs teil.",
       "Mia träumt für einer Reise.",
       "Ich frage für dem Preis.",
       "Er hilft mir für den Aufgaben.",
       "Der Kurs beginnt für einer Frage.",
-      "Lena freut sich mit das Konzert morgen.",
+      "Lena freut sich mit das Konzert.",
       "Nora denkt oft mit ihre Familie in Bremen.",
     ])
       expect(suggest("de", text)).toBeNull();
+    // Tomorrow's concert is still to come, so preposition and case are certain.
+    expect(suggest("de", "Lena freut sich mit das Konzert morgen.")).toBe(
+      "Lena freut sich auf das Konzert morgen.",
+    );
+    // Article and verb both name several children: only the noun is wrong.
+    expect(suggest("de", "Die Kind spielen im Hof.")).toBe(
+      "Die Kinder spielen im Hof.",
+    );
     // The case after a fitting preposition is still corrected.
     expect(suggest("de", "Ich spreche mit meine Lehrerin.")).toBe(
       "Ich spreche mit meiner Lehrerin.",

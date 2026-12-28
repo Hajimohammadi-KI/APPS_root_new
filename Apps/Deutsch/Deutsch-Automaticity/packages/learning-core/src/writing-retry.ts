@@ -1,3 +1,6 @@
+import { everydayPractice } from "./english-everyday-explanations";
+import { germanEverydayPractice } from "./german-everyday-explanations";
+import { thirdLanguage } from "./explanation-languages";
 import type { WritingIssue } from "./writing-rules";
 type Help = "fa" | "en" | "de";
 type Practice = {
@@ -10,6 +13,193 @@ type Practice = {
 // Extra text fills the missing third support language of older rules.
 // These entries never detect an error or authorize a changed answer.
 const practice: Readonly<Record<string, Practice>> = {
+  ...everydayPractice,
+  ...germanEverydayPractice,
+  openingClauseComma: {
+    example: "When the rain stopped, we went outside.",
+    followup: {
+      fa: "یک جمله با When یا If شروع کن و پیش از بند اصلی ویرگول بگذار.",
+      en: "Start a sentence with When or If and put a comma before the main clause.",
+      de: "Beginne einen Satz mit When oder If und setze vor dem Hauptsatz ein Komma.",
+    },
+  },
+  "essay.transition": {
+    example: "In my view, the second plan is better.",
+    followup: {
+      fa: "نظرت را در یک جملهٔ رسمی با In my view بنویس و بعد از آن ویرگول بگذار.",
+      en: "Give your opinion in a formal sentence with In my view and put a comma after it.",
+      de: "Nenne deine Meinung in einem formellen Satz mit In my view und setze danach ein Komma.",
+    },
+  },
+  subjectPlural: {
+    example: "Die Stühle sind neu.",
+    followup: {
+      fa: "با Die … sind سه چیز را که در اتاق چندتا داری توصیف کن.",
+      en: "Use Die … sind to describe three things you have several of.",
+      de: "Beschreibe mit Die … sind drei Dinge, von denen du mehrere hast.",
+    },
+  },
+  objectArticle: {
+    example: "Ich suche meinen Schlüssel.",
+    followup: {
+      fa: "با Ich kaufe و Ich brauche دو جمله بنویس و هر بار یک اسم مذکر مثل Tisch یا Stift بیاور.",
+      en: "Write two sentences with Ich kaufe and Ich brauche. Use a masculine noun such as Tisch or Stift each time.",
+      de: "Schreibe zwei Sätze mit Ich kaufe und Ich brauche. Verwende jedes Mal ein maskulines Nomen wie Tisch oder Stift.",
+    },
+  },
+  numberPluralDe: {
+    example: "Auf dem Tisch liegen drei Hefte.",
+    followup: {
+      fa: "با zwei، drei و viele بنویس در اتاقت چه چیزهایی داری.",
+      en: "Use zwei, drei and viele to say what you have in your room.",
+      de: "Schreibe mit zwei, drei und viele, was in deinem Zimmer ist.",
+    },
+  },
+  anotherEn: {
+    example: "Can you show me another room?",
+    followup: {
+      fa: "با another یک چیز دیگر و با other چند چیز دیگر را نام ببر.",
+      en: "Name one more thing with another and several things with other.",
+      de: "Nenne mit another eine weitere Sache und mit other mehrere.",
+    },
+  },
+  numberPluralEn: {
+    example: "There are three chairs in the kitchen.",
+    followup: {
+      fa: "با two، three و many بنویس در اتاقت چه چیزهایی داری.",
+      en: "Use two, three and many to say what you have in your room.",
+      de: "Schreibe mit two, three und many, was du in deinem Zimmer hast.",
+    },
+  },
+  finishedTime: {
+    example: "Last week we visited my aunt.",
+    followup: {
+      fa: "با yesterday و last week دو کار تمام‌شده را بنویس.",
+      en: "Use yesterday and last week to name two finished activities.",
+      de: "Nenne mit yesterday und last week zwei abgeschlossene Tätigkeiten.",
+    },
+  },
+  secondAuxiliary: {
+    example: "Ich bin nach Hause gegangen und habe gekocht.",
+    followup: {
+      fa: "با bin … gegangen und habe … بنویس دیروز کجا رفتی و آنجا چه کردی.",
+      en: "Use bin … gegangen und habe … to say where you went yesterday and what you did there.",
+      de: "Schreibe mit bin … gegangen und habe …, wohin du gestern gegangen bist und was du dort gemacht hast.",
+    },
+  },
+  whereClause: {
+    example: "I know where the station is.",
+    followup: {
+      fa: "با I don't know where بنویس جای چه چیزی را نمی‌دانی.",
+      en: "Use I don't know where to name a place you cannot find.",
+      de: "Nenne mit I don't know where einen Ort, den du nicht findest.",
+    },
+  },
+  subjectArticle: {
+    example: "Die Lampe steht auf dem Tisch.",
+    followup: {
+      fa: "با Garten و Küche دو جملهٔ کوتاه بنویس و هر بار اسم را با حرف تعریف درست فاعل جمله کن.",
+      en: "Write two short sentences with Garten and Küche as subjects. Choose the right article each time.",
+      de: "Schreibe zwei kurze Sätze mit Garten und Küche als Subjekt. Wähle jedes Mal den passenden Artikel.",
+    },
+  },
+  twoWords: {
+    example: "She spends a lot of time outside.",
+    followup: {
+      fa: "با a lot of بنویس از چه چیزی زیاد داری.",
+      en: "Use a lot of to say what you have plenty of.",
+      de: "Schreibe mit a lot of, wovon du viel hast.",
+    },
+  },
+  noOne: {
+    example: "No one answered the phone.",
+    followup: {
+      fa: "با No one بنویس چه چیزی را هیچ‌کس نمی‌دانست.",
+      en: "Start with No one and say what nobody knew.",
+      de: "Beginne mit No one und schreibe, was niemand wusste.",
+    },
+  },
+  yourNoun: {
+    example: "Where is your ticket?",
+    followup: {
+      fa: "با your از یک دوست دربارهٔ برنامهٔ آخر هفته‌اش بپرس.",
+      en: "Use your to ask a friend about their plans.",
+      de: "Frage mit your nach den Plänen einer Freundin.",
+    },
+  },
+  whenClause: {
+    example: "When I was ten, we moved to the coast.",
+    followup: {
+      fa: "با when بنویس وقتی کوچک بودی کجا بازی می‌کردی.",
+      en: "Use when to say where you played as a child.",
+      de: "Schreibe mit when, wo du als Kind gespielt hast.",
+    },
+  },
+  shortNegative: {
+    example: "I can't find my keys.",
+    followup: {
+      fa: "با can't یا won't بنویس فردا چه کاری را انجام نمی‌دهی.",
+      en: "Use can't or won't to name something you will not do tomorrow.",
+      de: "Nenne mit can't oder won't etwas, das du morgen nicht machst.",
+    },
+  },
+  // Word forms that English does not have: teached, childrens, every days.
+  irregularPast: {
+    example: "We caught the last bus.",
+    followup: {
+      fa: "با شکل گذشتهٔ teach بنویس یک نفر چه چیزی به تو یاد داد. شکل بی‌قاعدهٔ فعل را بررسی کن.",
+      en: "Use teach in the past to say what somebody showed you. Check the irregular form.",
+      de: "Schreibe mit teach in der Vergangenheit, was dir jemand beigebracht hat. Prüfe die unregelmäßige Form.",
+    },
+  },
+  irregularParticiple: {
+    example: "She has chosen a quiet room.",
+    followup: {
+      fa: "با have و فعل write بنویس امروز چه متنی را تمام کرده‌ای. شکل سوم فعل را بررسی کن.",
+      en: "Use have and write to name a text you finished today. Check the participle.",
+      de: "Nenne mit have und write einen Text, den du heute beendet hast. Prüfe das Partizip.",
+    },
+  },
+  irregularBase: {
+    example: "Did you buy the tickets?",
+    followup: {
+      fa: "با didn't و فعل eat بنویس امروز از خوردن چه چیزی گذشتی.",
+      en: "Use didn't and eat to say what you went without today.",
+      de: "Schreibe mit didn't und eat, worauf du heute verzichtet hast.",
+    },
+  },
+  oddPlural: {
+    example: "Two women crossed the street.",
+    followup: {
+      fa: "جمع tooth را در یک جملهٔ کوتاه به کار ببر.",
+      en: "Use the plural of tooth in a short sentence.",
+      de: "Verwende den Plural von tooth in einem kurzen Satz.",
+    },
+  },
+  everySingular: {
+    example: "I check my messages every morning.",
+    followup: {
+      fa: "با every و week یک عادت خودت را بنویس.",
+      en: "Use every and week to describe one of your habits.",
+      de: "Beschreibe mit every und week eine deiner Gewohnheiten.",
+    },
+  },
+  fastAdverb: {
+    example: "The train moves fast.",
+    followup: {
+      fa: "با قید hard بنویس یک نفر چطور کار می‌کند. این قید هم ly- نمی‌گیرد.",
+      en: "Use the adverb hard to say how somebody works. It takes no -ly either.",
+      de: "Beschreibe mit dem Adverb hard, wie jemand arbeitet. Auch hier fehlt -ly.",
+    },
+  },
+  thanCompared: {
+    example: "This road is shorter than the other one.",
+    followup: {
+      fa: "قد دو نفر را با than مقایسه کن.",
+      en: "Compare the height of two people with than.",
+      de: "Vergleiche mit than die Größe von zwei Personen.",
+    },
+  },
   // The subject receives the action. Keep the existing form of be.
   simplePassive: {
     example: "The old bridge was built in 1932.",
@@ -310,6 +500,14 @@ const practice: Readonly<Record<string, Practice>> = {
       de: "Ersetze in ein kleines Haus den Artikel ein durch das. Wie ändert sich die Adjektivendung?",
     },
   },
+  "draftNoun.comparative": {
+    example: "Wir suchen eine größere Wohnung als diese.",
+    followup: {
+      fa: "جمله را با das Auto بساز. پایانهٔ größer چه تغییری می‌کند؟",
+      en: "Build the sentence with das Auto. How does the ending of größer change?",
+      de: "Bilde den Satz mit das Auto. Wie ändert sich die Endung von größer?",
+    },
+  },
   "draftNoun.article": {
     example:
       "Ich fahre mit meinem Bruder und kaufe eine Karte für meinen Vater.",
@@ -419,7 +617,7 @@ function lessonFor(issue: WritingIssue) {
   return Object.hasOwn(practice, ruleId) ? practice[ruleId] : undefined;
 }
 export function otherLanguageNote(issue: WritingIssue, support: Help) {
-  return lessonFor(issue)?.extra?.[support];
+  return lessonFor(issue)?.extra?.[support] ?? thirdLanguage(issue, support);
 }
 
 // Preserve the first confirmed edit even if another rule fires later.

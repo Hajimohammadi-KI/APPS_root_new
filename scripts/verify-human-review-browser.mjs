@@ -108,6 +108,9 @@ async function openAudioReview(page, base, language, unit) {
   });
   await expect(confirmed).toBeEnabled();
   await confirmed.check();
+  // The recovery link is reserved for a real playback failure.
+  await expect(review.locator("[data-local-recording-copy]")).toHaveCount(0);
+  return hash(wav);
 }
 
 try {
@@ -284,7 +287,9 @@ try {
           );
           await expect(page.locator("[data-repair-action]")).toBeVisible();
           // Use a real player and the compiled review panel, with no learner data.
-          if (audioFailure) await openAudioReview(page, base, language, unit);
+          const originalDigest = audioFailure
+            ? await openAudioReview(page, base, language, unit)
+            : null;
           await page.locator("#review-kind").selectOption("human");
           await page
             .locator("#reviewer-name")
@@ -445,6 +450,26 @@ try {
             await expect(page.locator("#review-feedback")).toHaveValue(
               /^Synthetic human review/,
             );
+          if (originalDigest) {
+            // A deliberate local download must reproduce the verified original,
+            // never the failed source, and cannot restore a transcript confirmation.
+            const review = page.locator("#response-review");
+            const copy = review.locator("a[data-local-recording-copy]");
+            await expect(copy).toHaveAttribute("lang", language);
+            await expect(copy).toHaveAttribute("href", /^blob:/);
+            const [file] = await Promise.all([
+              page.waitForEvent("download"),
+              copy.click(),
+            ]);
+            assert.equal(file.suggestedFilename(), "recording.wav");
+            assert.equal(
+              hash(await readFile(await file.path())),
+              originalDigest,
+            );
+            await expect(
+              review.locator("audio + label input[type=checkbox]"),
+            ).toHaveCount(0);
+          }
           assert.equal(
             events.filter((event) => event.type === "attempt").length,
             audioFailure ? 2 : 1,

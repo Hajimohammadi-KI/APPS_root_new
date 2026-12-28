@@ -23,6 +23,7 @@ import {
 } from "./storage";
 import { preserveLegacyStateDurable } from "./migration";
 import { mountReviewPanel } from "./review-panel";
+import { attachPracticeRecording } from "./recording-playback";
 import { initializeStaffWorkspace } from "./staff-interface";
 import {
   appendLearnerFeedbackPanel,
@@ -634,8 +635,11 @@ export async function mountPractice(
   });
   let recording: StoredRecording | null = null;
   let recorder: MediaRecorder | null = null,
-    stream: MediaStream | null = null,
-    audioUrl: string | null = null;
+    stream: MediaStream | null = null;
+  // The draft and the saved history have different lifetimes. Neither
+  // should leave a playable or downloadable URL behind after replacement.
+  let releaseDraftRecording: (() => void) | null = null;
+  let releaseHistoryRecording: (() => void) | null = null;
   let stopRecording: (() => void) | null = null;
   let microphoneRequest: AbortController | null = null;
   let busy = false,
@@ -761,8 +765,8 @@ export async function mountPractice(
       throw new Error("Draft was not saved");
   };
   const clearAudio = () => {
-    if (audioUrl) URL.revokeObjectURL(audioUrl);
-    audioUrl = null;
+    releaseDraftRecording?.();
+    releaseDraftRecording = null;
     recording = null;
   };
   const readSavedSession = (raw: string | null): Session | null => {
@@ -1943,6 +1947,9 @@ export async function mountPractice(
       .filter((row) => row.attempt.task.constructionId === unit.id)
       .slice(-5)
       .reverse();
+    // Drop the previous recording link before replacing its history entry.
+    releaseHistoryRecording?.();
+    releaseHistoryRecording = null;
     historyPanel.replaceChildren(
       element("h2", t("Recent attempts", "Letzte Versuche")),
     );
@@ -2051,13 +2058,29 @@ export async function mountPractice(
                     "Die Originalaufnahme ist nicht verfügbar.",
                   ),
                 );
+              // The response can disappear while storage is being read.
+              // Replaying the same entry should never accumulate audio tags.
+              if (!entry.isConnected) return;
+              releaseHistoryRecording?.();
               const player = element("audio");
               player.controls = true;
-              const url = URL.createObjectURL(saved.blob);
-              player.src = url;
-              player.onended = () => URL.revokeObjectURL(url);
               entry.append(player);
-              await player.play();
+              const release = attachPracticeRecording(
+                player,
+                saved.blob,
+                readSupportLanguage(language),
+              );
+              releaseHistoryRecording = () => {
+                release();
+                player.remove();
+              };
+              try {
+                await player.play();
+              } catch (error) {
+                // A media error shows its own local recovery link. Surface
+                // other errors unless the player was already replaced.
+                if (player.isConnected && !player.error) throw error;
+              }
             },
           ),
         );
@@ -2174,6 +2197,9 @@ export async function mountPractice(
     learnerTools.clear();
     disposeRecordingReview?.();
     disposeRecordingReview = null;
+    // Rendering a new task disposes the controls, never the saved audio.
+    releaseDraftRecording?.();
+    releaseDraftRecording = null;
     disposeWritingRevision?.();
     disposeWritingRevision = null;
     const activeTasks = activePracticeTasks(unit).filter(
@@ -2676,12 +2702,15 @@ export async function mountPractice(
         saved,
       );
       if (recording) {
-        if (audioUrl) URL.revokeObjectURL(audioUrl);
-        audioUrl = URL.createObjectURL(recording.blob);
+        // Archived exercises use the same local-only player as current drafts.
         const audio = element("audio");
         audio.controls = true;
-        audio.src = audioUrl;
         archive.append(audio);
+        releaseDraftRecording = attachPracticeRecording(
+          audio,
+          recording.blob,
+          readSupportLanguage(language),
+        );
       }
       taskPanel.append(archive);
       return;
@@ -2985,11 +3014,16 @@ export async function mountPractice(
       const audio = element("audio");
       audio.controls = true;
       const drawAudio = () => {
-        if (audioUrl) URL.revokeObjectURL(audioUrl);
+        // Re-recording must also remove the older recovery link.
+        releaseDraftRecording?.();
+        releaseDraftRecording = null;
         if (recording) {
-          audioUrl = URL.createObjectURL(recording.blob);
-          audio.src = audioUrl;
           media.append(audio);
+          releaseDraftRecording = attachPracticeRecording(
+            audio,
+            recording.blob,
+            readSupportLanguage(language),
+          );
           disposeRecordingReview?.();
           disposeRecordingReview = mountRecordingReview(media, {
             blob: recording.blob,
@@ -4202,7 +4236,9 @@ export async function mountPractice(
     microphoneRequest?.abort();
     stream?.getTracks().forEach((track) => track.stop());
     lockRelease?.();
-    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    // Both object URLs are scoped to this page, not persisted in the draft.
+    releaseDraftRecording?.();
+    releaseHistoryRecording?.();
   });
   window.addEventListener("popstate", () => {
     if (editing) saveSession();

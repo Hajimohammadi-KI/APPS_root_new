@@ -4,6 +4,7 @@ import { showReviewerPrompt } from "./content-review";
 import { readAutomaticityEvents, appendAutomaticityEvent } from "./storage";
 import { reduceAutomaticityEvents } from "./evidence";
 import { readRecording } from "./media";
+import { recordingCopyLink } from "./recording-playback";
 import { sha256 } from "./backup";
 import { mountAssessmentFeedbackPanel } from "./assessment-feedback-panel";
 import { qualifyHumanReview, readHumanReviewManifest } from "./human-review";
@@ -447,7 +448,9 @@ export function mountReviewPanel(
           if (generation !== displayGeneration || selectedId !== row.attempt.id)
             return;
           if (audioUrl) URL.revokeObjectURL(audioUrl);
-          audioUrl = URL.createObjectURL(audio.blob);
+          // Keep the verified source separate from changes to the media element.
+          const originalUrl = URL.createObjectURL(audio.blob);
+          audioUrl = originalUrl;
           const player = node("audio");
           player.controls = true;
           media.replaceChildren(player);
@@ -479,9 +482,11 @@ export function mountReviewPanel(
             );
             message.setAttribute("role", "alert");
             message.dataset.recordingUnavailable = "";
+            // External playback cannot establish listening evidence. Keep only a
+            // deliberate copy action and a retry, with no confirmation checkbox.
+            const copy = recordingCopyLink(audio.blob, originalUrl, language);
+            if (copy) message.append(" ", copy);
             media.replaceChildren(message, play);
-            if (audioUrl) URL.revokeObjectURL(audioUrl);
-            audioUrl = null;
           };
           player.onended = () => {
             if (currentPlayer() && !saving) {
@@ -512,7 +517,7 @@ export function mountReviewPanel(
               : null;
           };
           // Install the failure handler before the browser starts decoding.
-          player.src = audioUrl;
+          player.src = originalUrl;
         })().catch((error) => {
           if (generation === displayGeneration)
             status.textContent = String(error);

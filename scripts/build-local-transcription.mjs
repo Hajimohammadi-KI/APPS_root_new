@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import { prepareHostedSpeech } from "./hosted-speech-assets.mjs";
 import { LOCAL_TRANSCRIPTION_ASSETS } from "../Apps/English/English-Automaticity/apps/web/app/studio/source/local-transcription-assets.ts";
 
 const root = resolve(import.meta.dirname, "..");
@@ -9,6 +10,8 @@ const publicRoot = resolve(
   root,
   "Apps/English/English-Automaticity/apps/web/public/local-transcription",
 );
+// Keep the experimental pronunciation engine out of hosted English builds.
+prepareHostedSpeech(resolve(publicRoot, "../.."));
 for (const asset of LOCAL_TRANSCRIPTION_ASSETS) {
   const path = resolve(publicRoot, asset.path);
   if (statSync(path).size !== asset.bytes)

@@ -250,6 +250,44 @@ export function selectDailyTask(
     reason: history.length ? "continued_practice" : "diagnostic",
   };
 }
+/** The next level once every topic with checked tasks has been practised and
+ * nothing waits for repair. A suggestion only: it claims no mastery and never
+ * changes the level the learner chose. */
+export function nextLevelSuggestion(
+  pack: CurriculumPack,
+  state: EvidenceReduction,
+  level: string,
+): string | null {
+  const order = ["A1", "A2", "B1", "B2", "C1", "C2"];
+  const checkedUnits = (value: string) =>
+    pack.units.filter(
+      (unit) =>
+        unit.language === pack.language &&
+        unit.level === value &&
+        activePracticeTasks(unit).some(
+          (task) => task.partition === "practice" && isCheckedTask(task),
+        ),
+    );
+  const current = checkedUnits(level);
+  if (!current.length || !order.includes(level)) return null;
+  const writing = new Map(
+    state.progress
+      .filter((row) => row.modality === "writing")
+      .map((row) => [row.constructionId, row]),
+  );
+  if (
+    current.some((unit) => {
+      const row = writing.get(unit.id);
+      return !row?.assessed || row.repairNeeded;
+    })
+  )
+    return null;
+  return (
+    order
+      .slice(order.indexOf(level) + 1)
+      .find((value) => checkedUnits(value).length) ?? null
+  );
+}
 const seed = (value: string) =>
   [...value].reduce(
     (n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0,

@@ -67,13 +67,27 @@ export function supportedComplement(
   lead = "",
 ) {
   const phrase = phraseOf(following);
-  // In a direct first-person statement of present interest, these two
+  // In a direct first-person statement of present interest, these
   // activity frames name a goal. A past reaction to an event stays ambiguous.
   if (
     left === "interested" &&
     word === "on" &&
     /(?:^|[.!?]\s+)(?:I am|We are) interested\s*$/iu.test(lead) &&
-    /^(?:visiting [A-Z][\p{L}’-]{2,30}|learning how to [a-z]{2,24})$/u.test(
+    /^(?:visiting [A-Z][\p{L}’-]{2,30}|learning how to [a-z]{2,24}|learning (?:English|German|Spanish|French|Italian|Persian|Arabic|Portuguese|Japanese|Chinese|Russian|Turkish))$/u.test(
+      phrase,
+    )
+  )
+    return true;
+  // A following reason belongs to a separate clause. Require a present
+  // statement of interest and a named topic before separating the two.
+  // Never reinterpret on hearing the news or on weekends as an interest.
+  if (
+    left === "interested" &&
+    word === "on" &&
+    /(?:^|[.!?]\s+)(?:I am|We are|I'm|I’m) (?:very |really |particularly |especially |quite )?interested\s*$/iu.test(
+      lead,
+    ) &&
+    /^(?:learning (?:English|German|Spanish|French|Italian|Persian|Arabic|Portuguese|Japanese|Chinese|Russian|Turkish)|(?:your|this|the|our|their) (?:new |summer |online |special |training )?(?:offer|advertisement|position|job|proposal|course|programme|program|project))(?= because (?:I|we|they|my|our|it|he|she|the|this) |$)/u.test(
       phrase,
     )
   )

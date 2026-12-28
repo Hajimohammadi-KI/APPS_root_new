@@ -45,9 +45,14 @@ try {
         waitUntil: "networkidle",
       });
       await expect(page.locator("#practice-response")).toBeVisible();
-      await expect(
-        page.getByText("از منبع دیگر، مترجم یا عبارت پیشنهادی کمک گرفته‌ام"),
-      ).toBeVisible();
+      // Check the learner-facing label and default state, without opting in
+      // on behalf of the learner or depending on retired explanatory copy.
+      const help = page.getByRole("checkbox", {
+        name: "از مترجم یا راهنمای بیرونی کمک گرفتم",
+        exact: true,
+      });
+      await expect(help).toBeVisible();
+      await expect(help).not.toBeChecked();
       await page
         .locator("#practice-response")
         .fill(
@@ -160,8 +165,13 @@ try {
       await page
         .getByRole("button", { name: "پرسش پیگیری", exact: true })
         .click();
-      await expect(page.locator(".conversation-followup-card")).toContainText(
-        language === "en" ? "practice conversation" : "Übungsgespräch",
+      // The guided version identifies the simulated partner separately from
+      // the prompt. Verify its no-score disclosure and the actual prompt.
+      const conversation = page.locator(".conversation-followup-card");
+      await expect(conversation).toContainText("نقش مقابل فرضی است");
+      await expect(conversation).toContainText("نمره ندارند");
+      await expect(conversation).toContainText(
+        language === "en" ? "role-play" : "Rollenspiel",
       );
       await page
         .locator("#conversation-followup-1")

@@ -7,6 +7,8 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
+// Bind the local receipt to the exact historical task rather than its array position.
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -551,6 +553,199 @@ test("W32 links directly to the four personal coach checks only after verificati
   }
 });
 
+// Explain each open entry beside the item. Publishing one app must not silently
+// remove the other app's blocker or expose the private evidence in the process.
+test("open reasons remain readable in both languages and follow the actual verification state", async () => {
+  const root = await makeRoot();
+  const data = fixture();
+  const gap = "نصب روی دستگاه";
+  data.items[0].review = {
+    order: 1,
+    anchor: "install",
+    label: "نصب",
+    score: 3,
+    issue: "دسترسی",
+    gaps: [gap],
+    gapReasons: { [gap]: "آزمون روی آیپد <واقعی> انجام نشده است." },
+    related: [],
+  };
+  data.items[0].publicLabel = "یادگیری";
+  data.items[0].publicReason = "تأیید نهایی ثبت نشده است.";
+  data.changes = [
+    {
+      date: data.updated,
+      ref: data.release,
+      state: "local",
+      title: "hidden",
+      detail: "hidden",
+      proofs: [
+        {
+          area: "R87",
+          fix: "نمونه",
+          proof: "private proof",
+          openReason: "چیدمان فقط در مرورگر محلی بررسی شده است.",
+        },
+      ],
+    },
+  ];
+  const pages = async () => {
+    await saveSource(root, data);
+    await synchronizeRoadmap({ root });
+    return Promise.all(
+      outputs
+        .slice(1, 3)
+        .map((p) =>
+          readFile(
+            resolve(root, p.replace("/roadmap.html", "/improvements.html")),
+            "utf8",
+          ),
+        ),
+    );
+  };
+  // The text carries the meaning even when colors are disabled or unavailable.
+  for (const html of await pages()) {
+    expect(html.match(/class="open-reason"/gu)).toHaveLength(3);
+    expect(html.match(/چرا باز است؟/gu)).toHaveLength(3);
+    expect(html).toContain("آیپد &lt;واقعی&gt;");
+    expect(html).toContain("تأیید نهایی ثبت نشده است.");
+    expect(html).toContain("چیدمان فقط در مرورگر محلی");
+    expect(html).not.toContain("private proof");
+  }
+  // A stale local explanation must disappear as soon as the release changes state.
+  data.changes[0].state = "published";
+  data.changes[0].proofs[0].verified = { en: data.updated };
+  for (const html of await pages()) {
+    expect(html).toContain("تأیید نسخهٔ عمومی آلمانی");
+    expect(html).not.toContain("چیدمان فقط در مرورگر محلی");
+  }
+  data.changes[0].proofs[0].verified.de = data.updated;
+  data.items[0].status = "published";
+  for (const html of await pages()) {
+    expect(html.match(/class="open-reason"/gu)).toHaveLength(1);
+    expect(html).toContain("private proof");
+    expect(html).not.toContain("تأیید نهایی ثبت نشده است.");
+  }
+});
+
+// Several local revisions may ship in one web release. Historical checks stay
+// attached to their own revision, including entries intentionally kept offline.
+test("both sites credit only the verified web release and keep private or desktop evidence out", async () => {
+  const root = await makeRoot();
+  const data = fixture();
+  data.items[0].review = {
+    order: 1,
+    anchor: "feedback",
+    label: "بازخورد",
+    issue: "بررسی",
+    gaps: [],
+    related: [],
+  };
+  const web = {
+    area: "R87",
+    fix: "بازخورد تمرین",
+    proof: "بررسی شد.",
+    // Keep historical local measurements separate from the public result.
+    verified: {
+      release: data.release,
+      en: data.updated,
+      de: data.updated,
+      summary: "متن اصلی در هر دو سایت حفظ شد.",
+    },
+  };
+  // Even erroneous verification dates cannot publish a private report.
+  const restricted = ["private", "desktop"].map((scope) => ({
+    ...web,
+    scope,
+    fix: "خارج از وب " + scope,
+    proof: "PRIVATE RESULTS",
+    verified: { ...web.verified, summary: "PRIVATE CHECK" },
+    openReason: "این بخش در نسخهٔ وب ارائه نمی‌شود.",
+  }));
+  data.changes = [
+    {
+      date: data.updated,
+      ref: data.release,
+      title: "وب",
+      detail: "",
+      state: "published",
+    },
+    {
+      date: "2026-10-10",
+      ref: "2026.10.10.1",
+      title: "داخلی",
+      detail: "",
+      state: "local",
+      proofs: [web, ...restricted],
+    },
+  ];
+  const pages = async () => {
+    await saveSource(root, data);
+    await synchronizeRoadmap({ root });
+    return Promise.all(
+      outputs
+        .slice(1, 3)
+        .map((path) =>
+          readFile(
+            resolve(root, path.replace("/roadmap.html", "/improvements.html")),
+            "utf8",
+          ),
+        ),
+    );
+  };
+  for (const html of await pages()) {
+    expect(html.match(/<li data-done="true"/gu)).toHaveLength(1);
+    expect(html).toContain(`نسخهٔ <bdi dir="ltr">${data.release}</bdi>`);
+    // A public receipt must describe what happened on the two actual sites.
+    expect(html).toContain("متن اصلی در هر دو سایت حفظ شد.");
+    expect(html).not.toContain("PRIVATE CHECK");
+    expect(html).toContain("خارج از نسخهٔ وب (۲)");
+    expect(html.match(/این بخش در نسخهٔ وب ارائه نمی‌شود/gu)).toHaveLength(2);
+    expect(html).not.toContain("در انتظار انتشار");
+    expect(html).not.toContain("PRIVATE RESULTS");
+  }
+  // A date from the earlier local revision must not certify a later build.
+  web.verified.de = "2026-10-10";
+  for (const html of await pages()) {
+    expect(html).not.toContain('<li data-done="true"');
+    expect(html).toContain("تأیید نسخهٔ عمومی آلمانی");
+    // The verified wording is not available until the second site passes.
+    expect(html).not.toContain("متن اصلی در هر دو سایت حفظ شد.");
+  }
+  // Keep the remaining two groups distinct if a future local change is added.
+  data.changes[1].proofs.push({
+    area: "R87",
+    fix: "تغییر تازه",
+    proof: "UNRELEASED",
+  });
+  for (const html of await pages()) {
+    expect(html).toContain("۱ تغییر محلی منتظر انتشار");
+    expect(html).toContain("۲ مورد خارج از نسخهٔ وب");
+    expect(html).not.toContain("UNRELEASED");
+  }
+});
+
+// Check the source too so a new or reworded gap cannot inherit its neighbour's reason.
+test("each live gap, local change and unfinished reference has a specific public reason", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  const all = [...data.items, ...data.work.batches.flatMap((b) => b.items)];
+  for (const item of all) {
+    if (item.publicLabel && item.status !== "published")
+      expect(item.publicReason?.trim().length ?? 0).toBeGreaterThan(20);
+    if (item.review?.gaps.length)
+      expect(Object.keys(item.review.gapReasons ?? {}).sort()).toEqual(
+        [...item.review.gaps].sort(),
+      );
+  }
+  for (const entry of data.changes.filter((c) => c.state === "local"))
+    for (const proof of entry.proofs ?? [])
+      expect(proof.openReason?.trim().length ?? 0).toBeGreaterThan(20);
+});
+
 // The public view must never inherit staff notes, paths or unchecked claims.
 test("a learner can follow the same review on either site without staff access", async () => {
   const root = await makeRoot();
@@ -650,6 +845,140 @@ test("ten review areas keep their original ratings private and separate open wor
   expect(rows).toContain("W32");
 });
 
+// The owner should be able to isolate real requests without having to sort
+// through publication-only notes. No staff data belongs on this public page.
+test("owner requests follow their exact gaps, disappear on closure and never attach to a proof", async () => {
+  const root = await makeRoot();
+  const data = fixture();
+  const first = "نمونهٔ نوشتاری",
+    second = "زمان بررسی";
+  const a = (data.items[0].review = {
+    order: 1,
+    anchor: "install",
+    label: "نصب",
+    score: 3,
+    issue: "آغاز",
+    gaps: [second, first],
+    related: [],
+    gapReasons: {
+      [first]: "دادهٔ تازه لازم است.",
+      [second]: "نتیجهٔ بازگشت لازم است.",
+    },
+    ownerRequests: {
+      [first]: "از دو مدرس <مستقل> کمک بگیر.",
+      [second]: "فردای تمرین برگرد.",
+    },
+  });
+  data.changes = [
+    {
+      date: "2026-01-02",
+      ref: "2026.01.02.1",
+      title: "کار محلی",
+      state: "local",
+      detail: "STAFF ONLY",
+      proofs: [
+        {
+          area: "R87",
+          fix: "مرحلهٔ اجرا",
+          proof: "PRIVATE",
+          openReason: "بررسی محلی انجام شد.",
+        },
+      ],
+    },
+  ];
+  const pages = outputs
+    .slice(1, 3)
+    .map((p) => p.replace("/roadmap.html", "/improvements.html"));
+  const read = async () => {
+    await saveSource(root, data);
+    await synchronizeRoadmap({ root });
+    return Promise.all(pages.map((p) => readFile(resolve(root, p), "utf8")));
+  };
+  for (const html of await read()) {
+    expect(html).toContain('id="show-owner"');
+    // Sharing a preview needs its own release checks. Keep those rows
+    // separate from actions that require the owner and from public ticks.
+    expect(html).toContain('id="show-local"');
+    expect(html.match(/data-local-change="true"/gu)).toHaveLength(1);
+    expect(html).toContain("در انتظار انتشار (۱)");
+    expect(html).toContain("۱ تغییر محلی منتظر انتشار و بررسی در هر دو سایت");
+    expect(html).toContain("۲ مورد به کمک شما نیاز دارد");
+    expect(html.match(/data-owner-request="true"/gu)).toHaveLength(2);
+    expect(html.match(/class="owner-request"/gu)).toHaveLength(2);
+    expect(html).toContain("نیاز به شما (۲)");
+    // People can record evidence later without sending files via the site.
+    expect(html).toContain("مسئول و مدرک لازم برای ثبت");
+    expect(html).toContain("از دو مدرس &lt;مستقل&gt; کمک بگیر.");
+    expect(html).not.toMatch(/PRIVATE|STAFF ONLY|<مستقل>|<script/u);
+    const asks = html
+      .split('<li data-done="false"')
+      .slice(1)
+      .map((x) => x.split("</li>")[0]);
+    expect(asks[0]).not.toContain("owner-request");
+    expect(asks[1]).toContain("فردای تمرین برگرد.");
+    expect(asks[2]).toContain("از دو مدرس");
+  }
+  expect(renderRoadmap(data)).toContain("فردای تمرین برگرد.");
+  expect(renderRoadmapMarkdown(data)).toContain("فردای تمرین برگرد.");
+  a.gaps = [];
+  for (const html of await read()) {
+    expect(html).not.toContain('id="show-owner"');
+    expect(html).not.toContain("از دو مدرس");
+  }
+  // After deployment one site can still be waiting for confirmation.
+  // It is no longer a local build and must not be presented as complete.
+  data.changes[0].state = "published";
+  data.changes[0].proofs[0].verified = { de: "2026-01-02" };
+  for (const html of await read()) {
+    expect(html).not.toContain('id="show-local"');
+    expect(html).not.toContain('data-local-change="true"');
+    expect(html).not.toContain('data-done="true"');
+    expect(html).toContain("تأیید نسخهٔ عمومی انگلیسی هنوز ثبت نشده است.");
+  }
+});
+
+// Keep private evidence, teacher passwords and local paths out of requests.
+// The test follows remaining gaps, so closing one removes its requirement.
+test("each remaining gap has its own public, actionable Persian owner request", async () => {
+  const data = JSON.parse(
+    await readFile(
+      resolve(repositoryRoot, "docs/language-apps-roadmap.json"),
+      "utf8",
+    ),
+  );
+  const asks = new Set();
+  // Closing a sibling gap must never renumber an existing evidence record.
+  const recordKeys = new Set();
+  for (const item of [
+    ...data.items,
+    ...data.work.batches.flatMap((b) => b.items),
+  ]) {
+    const review = item.review;
+    if (!review?.gaps.length) continue;
+    expect(Object.keys(review.ownerRequests ?? {}).sort(), item.id).toEqual(
+      [...review.gaps].sort(),
+    );
+    // Keep a stable public reference to each private log row. The entry
+    // identifies the responsible role and the evidence, never personal data.
+    for (const gap of review.gaps) {
+      const message = review.ownerRequests[gap];
+      const key = message.match(/^\[([RW]\d+-[1-9]\d*)\]/)?.[1];
+      expect(key?.startsWith(item.id + "-")).toBeTrue();
+      expect(recordKeys.has(key)).toBeFalse();
+      recordKeys.add(key);
+      expect(message).toContain("ثبت");
+      expect(message).not.toContain("داور مسلط به فارسی");
+      expect(message).toMatch(/\p{Script=Arabic}/u);
+      expect(message).not.toMatch(
+        /https?:|@|[A-Z]:[\\/]|127\.0\.0\.1|artifacts\/|teacher\.local|password|token/iu,
+      );
+      expect(message.length).toBeLessThanOrEqual(245);
+      expect(asks.has(message)).toBeFalse();
+      asks.add(message);
+    }
+  }
+});
+
 // Every existing reference remains discoverable; internal titles stay private.
 test("a public release shows only approved reference names, with the original scope and status", async () => {
   const root = await makeRoot();
@@ -693,4 +1022,113 @@ test("a public release shows only approved reference names, with the original sc
   expect(html).toContain('data-ref="W03" data-status="published"');
   expect(html).toContain("دامنهٔ انگلیسی");
   expect(html).not.toMatch(/internal-only note|hidden note|STAFF/);
+});
+
+// A private study or desktop maintenance test can end without becoming a
+// public web feature. Keep unverified, altered or one-sided checks pending.
+test("local completion requires two valid dates and the original evidence, never earns a web tick", async () => {
+  const root = await makeRoot(),
+    data = fixture();
+  data.items[0].review = {
+    order: 1,
+    anchor: "feedback",
+    label: "بازخورد",
+    issue: "بررسی",
+    gaps: ["بررسی مستقل"],
+    related: [],
+  };
+  const verified = (scope) => {
+    const p = {
+      area: "R87",
+      scope,
+      fix: "تغییر " + scope,
+      proof: "PRIVATE_PROOF_" + scope,
+      openReason: "این بررسی در محیط جداگانه انجام می‌شود.",
+    };
+    const check = {
+      en: data.updated,
+      de: data.updated,
+      evidence: "PRIVATE_RESULT_" + scope,
+      result: "passed",
+    };
+    // The fingerprint is an integrity check, not a credential or signature.
+    check.digest = createHash("sha256")
+      .update(
+        JSON.stringify([
+          data.release,
+          p.area,
+          p.scope,
+          p.fix,
+          p.proof,
+          check.en,
+          check.de,
+          check.evidence,
+        ]),
+      )
+      .digest("hex");
+    return { ...p, localCheck: check };
+  };
+  const study = verified("private"),
+    desktop = verified("desktop");
+  data.changes = [
+    {
+      date: data.updated,
+      ref: data.release,
+      title: "پژوهش",
+      detail: "",
+      state: "published",
+      proofs: [study, desktop],
+    },
+  ];
+  const pages = async () => {
+    await saveSource(root, data);
+    await synchronizeRoadmap({ root });
+    return Promise.all(
+      outputs
+        .slice(1, 3)
+        .map((path) =>
+          readFile(
+            resolve(root, path.replace("/roadmap.html", "/improvements.html")),
+            "utf8",
+          ),
+        ),
+    );
+  };
+  for (const html of await pages()) {
+    expect(html.match(/data-local-check="true"/gu)).toHaveLength(2);
+    expect(html.match(/data-local-change="true"/gu)).toHaveLength(2);
+    expect(html).toContain("<strong>۱</strong> کار باز");
+    expect(html).toContain("<strong>۲</strong> تکمیل محلی");
+    expect(html).not.toContain('data-done="true"');
+    expect(html.match(/چرا باز است؟/gu)).toHaveLength(1);
+    expect(html).not.toContain("PRIVATE_");
+    expect(html).not.toContain(study.localCheck.digest);
+  }
+  expect(renderRoadmapMarkdown(data)).toContain("تکمیل محلی");
+  for (const altered of [
+    { ...study, fix: "یک کار دیگر" },
+    { ...study, proof: "Another report" },
+    { ...study, localCheck: undefined },
+    { ...study, localCheck: desktop.localCheck },
+    ...[
+      { en: "" },
+      { de: null },
+      { de: "2026-02-31" },
+      { en: "1999-01-01" },
+      { de: "2126-01-01" },
+      { evidence: "changed" },
+      { result: "partial" },
+    ].map((fields) => ({
+      ...study,
+      localCheck: { ...study.localCheck, ...fields },
+    })),
+  ]) {
+    data.changes[0].proofs = [altered, desktop];
+    for (const html of await pages()) {
+      expect(html).toContain("<strong>۲</strong> کار باز");
+      expect(html.match(/data-local-check="true"/gu)).toHaveLength(1);
+      expect(html).not.toContain('data-done="true"');
+      expect(html).not.toContain("PRIVATE_");
+    }
+  }
 });

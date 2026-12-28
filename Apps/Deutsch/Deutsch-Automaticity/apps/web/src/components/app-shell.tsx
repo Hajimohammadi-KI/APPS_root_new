@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   persianRouteGuide,
@@ -31,6 +31,7 @@ export function AppShell({
     useState<SupportLanguage | null>(null);
   const [languageSaveFailed, setLanguageSaveFailed] = useState(false);
   const [homeMenuPinned, setHomeMenuPinned] = useState(false);
+  const pinChangedHere = useRef(false);
   useEffect(() => {
     try {
       setHomeMenuPinned(
@@ -40,7 +41,20 @@ export function AppShell({
       // The menu remains usable for this visit.
     }
   }, []);
+  // Only an explicit toggle should move focus, never restoring a saved layout.
+  useEffect(() => {
+    if (!pinChangedHere.current) return;
+    pinChangedHere.current = false;
+    document
+      .querySelector<HTMLButtonElement>(
+        homeMenuPinned
+          ? "[data-unpin-home-menu]"
+          : 'button[aria-controls="german-mobile-menu-panel"]',
+      )
+      ?.focus();
+  }, [homeMenuPinned]);
   const updateHomeMenuPin = (pinned: boolean) => {
+    pinChangedHere.current = true;
     setHomeMenuPinned(pinned);
     try {
       localStorage.setItem("deutschflow:home-menu-pinned", String(pinned));

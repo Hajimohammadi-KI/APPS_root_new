@@ -13,6 +13,9 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
+// Exercise the current teacher-only content review page on a private
+// fixture, without installing synthetic findings in either application.
+import { serveReviewFixture } from "./lib/local-review-browser.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const require = createRequire(
@@ -33,6 +36,8 @@ try {
   ]) {
     const pub = resolve(root, app, "apps/web/public");
     const server = createServer((req, res) => {
+      // The public folder alone has no Next staff-session handler.
+      if (serveReviewFixture(req, res)) return;
       const path = resolve(pub, "." + new URL(req.url, "http://x").pathname);
       if (!path.startsWith(pub)) return res.writeHead(403).end();
       res.setHeader(
@@ -58,6 +63,28 @@ try {
         "utf8",
       ),
     );
+    // The German teacher can read the three source meanings in English.
+    // This is a private, read-only view. No review or rating is submitted.
+    if (language === "de") {
+      await page.goto(
+        base + "/learning-core/content-review.html?unit=de.c.090",
+      );
+      await expect(page.locator("#review-unit")).toHaveValue("de.c.090");
+      await expect(page.locator('.review-prompt q[lang="en"]')).toHaveCount(3);
+      await expect(page.locator("#content-review")).not.toContainText(
+        /\p{Script=Arabic}/u,
+      );
+      await expect(
+        page.locator(
+          '[data-review-task="de.c.090.retrieve.3.writing"] .review-prompt',
+        ),
+      ).toContainText("There is a desk in my room.");
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
+    }
     const cycleUnits = pack.units.filter((unit) => unit.learningCycle);
     assert.equal(cycleUnits.length, 6);
     const selectedUnit = cycleUnits.at(-1);

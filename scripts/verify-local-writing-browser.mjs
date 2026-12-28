@@ -552,6 +552,11 @@ try {
       const multiCases = j
         ? [
             [
+              "Er versucht, jeden Tag früh zu aufstehen.",
+              "Er versucht, jeden Tag früh aufzustehen.",
+            ],
+            ["Er plant, morgen zu losfahren.", "Er plant, morgen loszufahren."],
+            [
               "Mein Brduer hat seine Hausaufgben in der Bibilothek am Mitwoch gemahct.",
               "Mein Bruder hat seine Hausaufgaben in der Bibliothek am Mittwoch gemacht.",
             ],
@@ -585,6 +590,32 @@ try {
         await draftInput.fill(expected);
         await page.locator("#checkBtn").click();
         await expect(revision).toHaveCount(0);
+      }
+      if (j) {
+        // A German construction can support a local preview even when
+        // there are too few function words to identify the language.
+        for (const clean of [
+          "Wann fährt der letzte Zug?",
+          "Wann beginnt der Kurs am Montag?",
+          "Er versucht, jeden Tag früh ins Bett zu gehen.",
+        ]) {
+          await draftInput.fill(clean);
+          await page.locator("#checkBtn").click();
+          await expect(result).toHaveAttribute(
+            "data-correction-verdict",
+            "not_assessed",
+          );
+          await expect(result.locator(".correction-sentence")).toHaveCount(0);
+          await expect(draftInput).toHaveValue(clean);
+        }
+        await draftInput.fill("Er versucht, the work zu aufstehen.");
+        await page.locator("#checkBtn").click();
+        await expect(
+          page.locator("#feedback .correction-sentence"),
+        ).toHaveCount(0);
+        await expect(
+          page.locator('#feedback [data-correction-verdict="pass"]'),
+        ).toHaveCount(0);
       }
       const disputed = j
         ? "Eine Fasche und eine Tasce vor der Schuhle."

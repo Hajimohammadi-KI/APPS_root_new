@@ -8,7 +8,7 @@ import {
 } from "./review-results";
 import { speechAudioSource, hasSpeechTarget } from "./speech-review-document";
 import { makePronunciationSheet } from "./review-sheet";
-import { isStandardReview, teacherForm } from "./standard-review";
+import { isStandardReview, matchesTeacherForm } from "./standard-review";
 import {
   checkCalibrationScope,
   evaluatePronunciationCalibration,
@@ -93,7 +93,8 @@ async function inspectCase(
       intendedWords,
       focus,
     });
-    if (!expected || teacherForm(original) !== teacherForm(expected))
+    // Apply the same strict, version-aware comparison to the speech ballot.
+    if (!expected || !matchesTeacherForm(language, original, expected))
       throw Error("Changed speech choices");
     return { id, audioId: await sha256(audioBase64) };
   }

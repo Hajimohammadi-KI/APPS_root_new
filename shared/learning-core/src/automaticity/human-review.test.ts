@@ -190,6 +190,18 @@ test("flags, wrong reviewer, changed content, stale scopes, duplicated approvals
 test("speaking requires original audio review and an unedited bound transcript", async () => {
   const f = await fixture("en", true),
     review = { sha256: f.attempt.audio!.sha256, confirmed: true };
+  // Withdrawing confirmation removes the transcript binding. A matching
+  // recording by itself must not qualify the review, even on a later save.
+  expect(
+    await qualifyHumanReview(
+      f.attempt,
+      f.pack,
+      f.manifest,
+      "Independent reviewer",
+      f.at,
+      { sha256: review.sha256, confirmed: false },
+    ),
+  ).toBeNull();
   expect(
     await qualifyHumanReview(
       f.attempt,

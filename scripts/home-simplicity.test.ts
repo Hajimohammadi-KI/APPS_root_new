@@ -23,6 +23,144 @@ test("R04: show one next step, demote the alternate route, and leave optional in
   expect(home).toContain('href="#progress-sync"');
 });
 
+test("R66: one first sentence, no duplicate start link, and no loss of routes or draft priority", () => {
+  const root = resolve(import.meta.dir, "..");
+  const app = resolve(root, "Apps/English/English-Automaticity");
+  const rendered = Bun.spawnSync(
+    [
+      process.execPath,
+      "-e",
+      `
+      import {createElement} from "react";
+      import {renderToStaticMarkup} from "react-dom/server";
+      import {mock} from "bun:test";
+      // Resolve the workspace aliases directly against the shared source before sync.
+      mock.module("@automaticity/learning-core/automaticity", () => require("./shared/learning-core/src/automaticity"));
+      mock.module("@automaticity/learning-core/progress-sync", () => require("./shared/learning-core/src/progress-sync"));
+      const {LearningHome} = await import("./shared/language-home/learning-home");
+      const home = (language, source, responses = 0) => renderToStaticMarkup(createElement(LearningHome, {
+        language, name: "", level: "A1", ready: true,
+        nextStep: {level: "A1", unit: {title: "Be"}, href: "/practice?task=begin", source},
+        daily: {responses, paused: false, percentage: 0, repairs: 0, dueReviews: 0, streak: 0, week: [], goal: 3}
+      }));
+      const week = (language, active, changes={}) => renderToStaticMarkup(createElement(LearningHome, {
+        language, name: "", level: "A1", ready: true,
+        daily: {responses: 0, paused: false, percentage: 0, repairs: 0, dueReviews: 0, streak: 0, hasHistory: true, goal: 3,
+          week: Array.from({length:7},(_,i)=>({date:"2026-10-0"+(1+i),weekday:(i+4)%7,count:i<active ? 18 : 0})),...changes}
+      }));
+      process.stdout.write(JSON.stringify([home("en"), home("de"), home("en", "draft"), home("en", "path", 1),
+        week("en",0), week("en",1),week("de",3),week("en",5),week("en",7),week("en",1,{paused:true}),week("en",1,{percentage:null}),week("en",0,{paused:true})]));
+      `,
+    ],
+    {
+      cwd: root,
+      env: {
+        ...process.env,
+        NODE_PATH: [
+          resolve(app, "apps/web/node_modules"),
+          resolve(app, "node_modules"),
+        ].join(process.platform === "win32" ? ";" : ":"),
+      },
+    },
+  );
+  expect(rendered.exitCode, rendered.stderr.toString()).toBe(0);
+  const [
+    english,
+    german,
+    draft,
+    returning,
+    comeback,
+    one,
+    three,
+    five,
+    seven,
+    paused,
+    missing,
+    quietPause,
+  ] = JSON.parse(rendered.stdout.toString()) as string[];
+  for (const html of [english, german]) {
+    expect(html.match(/href="\/practice\?task=begin"/g)).toHaveLength(1);
+    expect(html).toContain('href="/coach"');
+    expect(html).toContain("data-learning-path-primary");
+    // On a first visit the calendar is optional. Its activity explanation
+    // belongs inside that disclosure and must not compete with Start.
+    const preview = html.match(
+      /<details class="lh-week-preview"[^>]*>[\s\S]*?<\/details>/,
+    )?.[0];
+    expect(preview).toContain('id="lh-activity-note"');
+  }
+  // Saved activity and draft-only visits must never duplicate this note.
+  for (const html of [
+    english,
+    german,
+    draft,
+    returning,
+    one,
+    three,
+    quietPause,
+  ])
+    expect(html.match(/id="lh-activity-note"/g)).toHaveLength(1);
+  // An empty week can also mean a returning learner took a break.
+  expect(english).toContain("One sentence to start");
+  expect(german).toContain("Ein Satz zum Einstieg");
+  expect(german).toContain('href="/practice"');
+  expect(draft).toContain("Resume this exercise");
+  expect(draft).not.toContain("One sentence to start");
+  expect(returning).toContain("Daily response goal");
+  expect(comeback).toContain("Welcome back!");
+  expect(comeback).not.toContain("One sentence to start");
+  expect(comeback).toContain("Pick up where you left off");
+  for (const [html, count, next] of [
+    [one, 1, 3],
+    [three, 3, 5],
+    [five, 5, 7],
+    [seven, 7, null],
+  ] as const) {
+    expect(html.match(/<time /g)).toHaveLength(7);
+    expect(html.match(/data-practised="true"/g)).toHaveLength(count);
+    expect(html).toContain('data-week-milestone="' + count + '"');
+    expect(html).toContain('class="lh-day-count">18');
+    expect(html.indexOf('class="lh-week"')).toBeLessThan(
+      html.indexOf('class="lh-today"'),
+    );
+    if (next) expect(html).toContain('data-next-milestone="' + next + '"');
+    else expect(html).not.toContain("data-next-milestone=");
+  }
+  expect(three).toContain("3 Übungstage");
+  expect(seven).toContain("All 7 days");
+  expect(paused).not.toContain("data-next-milestone");
+  expect(quietPause).not.toContain("lh-week-caption");
+  expect(quietPause).toContain('id="lh-week-title">Last 7 days');
+  expect(quietPause).not.toContain("data-next-milestone");
+  expect(missing).not.toContain("data-week-milestone");
+  expect(draft).not.toContain("data-first-visit=");
+});
+
+test("R04: all six desktop navigation containers share link and content offsets", () => {
+  // Both static lesson documents and React pages render the primary links.
+  // A subset of selectors shifts their positions on route changes.
+  const css = readFileSync(
+    new URL("../shared/language-web/learner.css", import.meta.url),
+    "utf8",
+  );
+  const compact = css.slice(css.indexOf("--study-nav-width: 240px;"));
+  const rail = compact
+    .split("--rail-width: var(--study-nav-width)")[0]!
+    .split("}")
+    .at(-1)!;
+  for (const selector of [
+    ".app-sidebar",
+    ".german-app-sidebar",
+    ".calm-practice-sidebar",
+    ".standalone-learning-sidebar",
+    "aside#sidebar",
+    "nav#side",
+  ])
+    expect(rail).toContain(selector);
+  expect(compact).toContain("--sidebar: var(--study-nav-width)");
+  expect(compact).toContain("body:has(.standalone-learning-sidebar)");
+});
+
 test("R14: separate the original device, joining device and confirmation from offline backups and reports", () => {
   const sync = component("progress-sync");
   expect(sync.indexOf('data-sync-step="source"')).toBeGreaterThan(0);

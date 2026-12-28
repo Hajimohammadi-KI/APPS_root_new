@@ -1,6 +1,6 @@
 {
   "name": "english-grammar-automaticity-windows",
-  "version": "27.4.65",
+  "version": "27.4.69",
   "private": true,
   "description": "English Grammar Automaticity as a one-click Windows desktop app",
   "author": "English Grammar Automaticity",
@@ -10,8 +10,8 @@
     "dist": "bun build preload.cjs --target=node --format=cjs --external electron --outfile preload.bundle.cjs && electron-builder --win nsis"
   },
   "devDependencies": {
-    "electron": "43.2.0",
-    "electron-builder": "26.15.3"
+    "electron": "43.10.1",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "app.englishgrammar.automaticity.desktop",

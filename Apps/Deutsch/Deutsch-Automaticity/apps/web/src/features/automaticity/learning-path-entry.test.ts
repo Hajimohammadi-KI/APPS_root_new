@@ -99,13 +99,26 @@ describe("German primary learning-path entry points", () => {
       "../../components/learning-home.tsx",
       "LearningHome",
       {
+        // The isolated renderer strips imports. Supply the guidance hook separately
+        // so the coach keeps its own initial state and Persian still drives the link.
+        usePracticeLanguage: (language: string) => {
+          expect(language).toBe("de");
+          return "fa";
+        },
         useEffect: () => {},
-        useState: () => ["fa", () => {}],
+        useState: (initial: unknown) => [initial, () => {}],
+        // Home renders the icons for its collapsed panels even with no daily data.
+        FolderOpen: "FolderOpen",
+        Layers: "Layers",
+        Route: "Route",
         ArrowRight: "ArrowRight",
         BookOpen: "BookOpen",
         CalendarDays: "CalendarDays",
         LearningSupport: "LearningSupport",
         DeviceGuide: "DeviceGuide",
+        // The isolated renderer strips imports. Preserve the shortcut as a
+        // separate node so it cannot replace the recommended lesson action.
+        InstallShortcut: "InstallShortcut",
         ProgressSync: "ProgressSync",
         QuickPlacement: "QuickPlacement",
         Check: "Check",
@@ -129,6 +142,11 @@ describe("German primary learning-path entry points", () => {
         .href,
     ).toBe(selection.href);
     expect(JSON.stringify(tree)).toContain(selection.unit.title);
+    // Installation help should follow the chosen support language.
+    expect(
+      nodes(tree).find((node) => node.type === "InstallShortcut")?.props
+        .support,
+    ).toBe("fa");
     expect(
       nodes(tree).find((node) => node.type === "DeviceGuide")?.props.language,
     ).toBe("de");

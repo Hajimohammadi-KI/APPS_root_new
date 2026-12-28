@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
+import { screenHref } from "@/features/navigation/screen-routes";
 import {
   Check,
   ChevronLeft,
@@ -121,11 +123,8 @@ function formatDueTime(timestamp: number) {
   }).format(new Date(timestamp));
 }
 
-export function IntegratedSkillsScreen({
-  navigate,
-}: {
-  navigate: (screen: string, params?: Record<string, string | null>) => void;
-}) {
+export function IntegratedSkillsScreen() {
+  const router = useRouter();
   const { state, hydrated, mutate } = useAppStore();
   const reviewLinkApplied = React.useRef(false);
   React.useEffect(() => {
@@ -420,11 +419,13 @@ export function IntegratedSkillsScreen({
   }
 
   function openConversationStudio() {
-    navigate("studio", {
-      source: "integrated-skills",
-      unit: unit.id,
-      level: level.cefr,
-    });
+    router.push(
+      screenHref("studio", {
+        source: "integrated-skills",
+        unit: unit.id,
+        level: level.cefr,
+      }),
+    );
   }
 
   function startDictation() {

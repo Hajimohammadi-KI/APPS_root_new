@@ -18,7 +18,6 @@ export function reviseAcceptedAlternatives(
   source: CurriculumPack,
 ): CurriculumPack {
   const pack = structuredClone(source);
-  let changed = false;
   for (const spec of ACCEPTED_ALTERNATIVES.filter((row) =>
     row.taskId.startsWith(`${pack.language}.`),
   )) {
@@ -40,7 +39,7 @@ export function reviseAcceptedAlternatives(
       throw new Error(`Changed accepted-alternative source: ${spec.taskId}`);
     const id = original.id.replace(
       /\.writing$/u,
-      `.alternatives-${ACCEPTED_ALTERNATIVE_VERSION.replace(/\D/gu, "")}.writing`,
+      `.alternatives-${spec.version.replace(/\D/gu, "")}.writing`,
     );
     const acceptedAnswers = [...original.acceptedAnswers, ...spec.answers];
     const normalise = (text: string) =>
@@ -59,10 +58,10 @@ export function reviseAcceptedAlternatives(
     const expected = {
       ...original,
       id,
-      version: ACCEPTED_ALTERNATIVE_VERSION,
+      version: spec.version,
       contentReview: "authored" as const,
       acceptedAnswers,
-      sourceId: `authored-accepted-alternatives-${ACCEPTED_ALTERNATIVE_VERSION}:${original.id}`,
+      sourceId: `authored-accepted-alternatives-${spec.version}:${original.id}`,
     };
     const replacement = unit.tasks.find((row) => row.id === id);
     if (replacement) {
@@ -98,10 +97,14 @@ export function reviseAcceptedAlternatives(
         `Changed accepted-alternative active source: ${original.id}`,
       );
     unit.tasks.splice(unit.tasks.indexOf(original) + 1, 0, expected);
-    if (unit.learningCycle) {
+    if (
+      unit.learningCycle &&
+      (spec.version === ACCEPTED_ALTERNATIVE_VERSION ||
+        unit.learningCycle.steps.some((step) => step.taskId === original.id))
+    ) {
       for (const step of unit.learningCycle.steps)
         if (step.taskId === original.id) step.taskId = id;
-      unit.learningCycle.version = ACCEPTED_ALTERNATIVE_VERSION;
+      unit.learningCycle.version = spec.version;
     }
     unit.retiredTasks ??= [];
     for (const row of unit.retiredTasks)
@@ -110,12 +113,12 @@ export function reviseAcceptedAlternatives(
       taskId: original.id,
       replacementTaskId: id,
       reason:
-        "Add authored meaning-preserving contractions or clause-order alternatives; earlier definitions and checked errors remain unchanged.",
-      retiredOn: "2026-11-13",
+        spec.version === ACCEPTED_ALTERNATIVE_VERSION
+          ? "Add authored meaning-preserving contractions or clause-order alternatives; earlier definitions and checked errors remain unchanged."
+          : "Accept both singular and plural verb forms where sentence-initial Sie has no number cue.",
+      retiredOn: spec.version.slice(0, 10),
     });
-    changed = true;
+    if (pack.version < spec.version) pack.version = spec.version;
   }
-  if (changed && pack.version < ACCEPTED_ALTERNATIVE_VERSION)
-    pack.version = ACCEPTED_ALTERNATIVE_VERSION;
   return pack;
 }

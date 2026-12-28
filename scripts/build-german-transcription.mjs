@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import { prepareHostedSpeech } from "./hosted-speech-assets.mjs";
 import { LOCAL_TRANSCRIPTION_ASSETS } from "../Apps/Deutsch/Deutsch-Automaticity/apps/web/src/app/studio/source/local-transcription-assets.ts";
 
 const root = resolve(import.meta.dirname, "..");
@@ -9,6 +10,8 @@ const publicRoot = resolve(
   root,
   "Apps/Deutsch/Deutsch-Automaticity/apps/web/public/local-transcription",
 );
+// Keep the experimental pronunciation engine out of hosted German builds.
+prepareHostedSpeech(resolve(publicRoot, "../.."));
 for (const asset of LOCAL_TRANSCRIPTION_ASSETS) {
   const path = resolve(publicRoot, asset.path);
   if (statSync(path).size !== asset.bytes)
@@ -31,6 +34,9 @@ const output = await Bun.build({
   outdir: publicRoot,
   naming: "worker.js",
   target: "browser",
+  // The worker has no Node filesystem. Leave the optional Node cache
+  // branch unavailable instead of bundling the build machine's directory.
+  define: { __dirname: "undefined", __filename: "undefined" },
   format: "esm",
   minify: true,
 });

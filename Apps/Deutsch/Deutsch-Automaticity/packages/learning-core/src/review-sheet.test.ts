@@ -152,3 +152,27 @@ test("W26 punctuation and whitespace alone cannot identify a pronunciation targe
         }),
       ).toBeNull();
 });
+
+// Inspect the entire downloadable form, including help and validation
+// messages. Only actual user-entered notes may use a different script.
+test("W26 and W32 independent review packets use English or German throughout", async () => {
+  const { makeStandardReview } = await import("./standard-review");
+  for (const language of ["en", "de"] as const) {
+    const voice = await makePronunciationSheet({ ...sample, language });
+    const writing = await makeStandardReview(language);
+    for (const html of [voice!, writing]) {
+      expect(html).toContain('<html lang="' + language + '"');
+      expect(html).not.toMatch(/lang="fa"|dir="rtl"|\p{Script=Arabic}/u);
+      expect(html).toContain(
+        language === "de" ? "nur die JSON-Datei" : "only the JSON file",
+      );
+      expect(html).toContain(
+        language === "de" ? "Antworten herunterladen" : "Download answers",
+      );
+      expect(html).toContain("form-action 'none'");
+      expect(html).not.toMatch(/localStorage|fetch\(|https?:\/\//u);
+    }
+    expect(writing.match(/<article /g)).toHaveLength(12);
+    expect(voice).toContain("data:audio/webm;base64,AAAA");
+  }
+});

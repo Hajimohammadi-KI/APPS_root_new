@@ -8,6 +8,20 @@ type Task = Pick<
 const local = (language: Language, en: string, de: string, fa: string) =>
   language === "fa" ? fa : language === "en" ? en : de;
 
+// These strings are also in saved assessment events. Share the originals
+// with the renderer so a Persian help setting can translate the stock
+// notice without parsing a teacher comment or changing stored evidence.
+export const openPracticeStatus = {
+  en: "Saved for practice. This open response needs a suitable grammar review before it can count as checked evidence.",
+  de: "Als Übung gespeichert. Diese offene Antwort benötigt eine passende Grammatikprüfung, bevor sie als geprüfter Nachweis zählt.",
+  fa: "پاسخت به‌عنوان تمرین و بدون نمره ذخیره شد. برای ارزیابی کامل، دستور زبان آن باید جداگانه بررسی شود.",
+} as const;
+export const openPracticeCheck = {
+  en: "Check whether your message answers the task and uses the requested pattern.",
+  de: "Prüfe, ob deine Antwort zur Aufgabe passt und das gefragte Muster verwendet.",
+  fa: "بررسی کن که به سؤال پاسخ داده باشی و ساختار خواسته‌شده را به کار برده باشی.",
+} as const;
+
 /** قاعده به نسخه، منشأ و متن تألیفی بسته است؛ هیچ خروجی نمره نمی‌سازد. */
 const authored = [
   [

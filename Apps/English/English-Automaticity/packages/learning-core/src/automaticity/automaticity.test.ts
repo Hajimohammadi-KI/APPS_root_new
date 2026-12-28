@@ -589,3 +589,62 @@ describe("local preservation", () => {
     await expect(validateCompleteBackup(backup, "en")).rejects.toThrow();
   });
 });
+
+describe("review spacing for content that still awaits review", () => {
+  const day = (n: number, hour = 10) =>
+    new Date(Date.UTC(2026, 8, n, hour)).toISOString();
+  // A checked, unassisted answer. It never earns mastery credit here.
+  const answer = (id: string, at: string, pass = true) => {
+    const row = attempt(id, at);
+    row.task.contentReview = "authored";
+    const verdict = assessment(row);
+    verdict.evaluator.scopeApproved = false;
+    if (!pass) {
+      verdict.verdict = "needs_repair";
+      verdict.dimensions.grammar = "fail";
+    }
+    return [row, verdict];
+  };
+  const due = (...events: unknown[][]) => {
+    const result = reduceAutomaticityEvents(
+      events.flat() as AutomaticityEvent[],
+      "en",
+      "2026-12-01T00:00:00.000Z",
+    );
+    expect(result.rejected).toEqual([]);
+    return result.progress[0]!;
+  };
+  test("each success on its due date widens the gap: 1, 3, 7, 14, 30 days", () => {
+    const visits = [1, 2, 5, 12, 26].map((n) => answer("d" + n, day(n)));
+    const expected = [2, 5, 12, 26, 56];
+    visits.forEach((_, index) => {
+      const row = due(...visits.slice(0, index + 1));
+      expect(row.nextReviewAt).toBe(day(expected[index]!));
+      expect(row.status).toBe("practising");
+      expect(row.accuracy).toBeNull();
+      expect(row.delayedSuccesses).toBe(0);
+    });
+  });
+  test("an error brings the topic back tomorrow", () => {
+    const row = due(
+      answer("a", day(1)),
+      answer("b", day(2)),
+      answer("c", day(5), false),
+    );
+    expect(row.nextReviewAt).toBe(day(6));
+    expect(row.repairNeeded).toBe(true);
+  });
+  test("extra practice neither postpones a review nor counts as one", () => {
+    const planned = [answer("a", day(1)), answer("b", day(2))];
+    const extra = [answer("c", day(3)), answer("d", day(4))];
+    expect(due(...planned, ...extra).nextReviewAt).toBe(day(5));
+    expect(due(...planned, ...extra, answer("e", day(5))).nextReviewAt).toBe(
+      day(12),
+    );
+  });
+  test("an assisted review is repeated without widening the gap", () => {
+    const assisted = answer("b", day(2));
+    (assisted[0] as AttemptEvent).assistance.solutionRevealed = true;
+    expect(due(answer("a", day(1)), assisted).nextReviewAt).toBe(day(3));
+  });
+});

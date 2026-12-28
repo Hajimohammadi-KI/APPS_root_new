@@ -20,17 +20,16 @@ const lessons = [
     },
   },
   {
-    id: "de.c.086",
-    wrong: "Ich aufstehe jeden Morgen um sieben Uhr.",
-    correct: "Ich stehe jeden Morgen um sieben Uhr auf.",
+    id: "de.c.001",
+    wrong: "Wir ist bereit.",
+    correct: "Wir sind bereit.",
     steps: {
-      vary: "Ich stehe jeden Morgen um sechs Uhr auf. Er steht jeden Morgen um sieben Uhr auf.",
-      produce: "Ich kaufe heute auf dem Markt ein.",
-      repair: "Ich stehe um sieben Uhr auf.",
+      vary: "Ihr seid im richtigen Raum.",
+      produce: "Ich bin Mina. Ich bin heute glücklich.",
+      repair: "Wir sind bereit.",
       transfer:
-        "Am Montag hole ich meinen Bruder vom Bahnhof ab. Dann fahren wir zusammen los.",
-      retain:
-        "Ich schalte das Licht ein. Das bedeutet, dass es im Zimmer hell wird.",
+        "Willkommen! Wir sind das neue Team. Wir sind in Raum drei und bereit.",
+      retain: "Du bist heute pünktlich.",
     },
   },
 ];
@@ -102,15 +101,36 @@ async function walk(i, width) {
     await link.click();
     await expect(answer).toBeVisible();
     assert.ok(page.url().includes(lesson.id));
+    if (i) {
+      // The first German warm-up has no authored rejection. Use the same
+      // unit's retrieval step to exercise the graded correction and revision.
+      const pack = await (
+        await page.request.get(base + "/learning-core/curriculum-de.json")
+      ).json();
+      const unit = pack.units.find((row) => row.id === lesson.id);
+      const task = unit.learningCycle.steps.find(
+        (row) => row.stage === "retrieve",
+      );
+      await page.goto(
+        base + "/practice?task=" + encodeURIComponent(task.taskId),
+      );
+    }
+    const draft = lesson.correct.split(" ")[0];
+    await answer.fill(draft);
     await page.locator(".practice-preparation button").first().click();
     await expect(page.locator(".task-panel .reference")).not.toBeEmpty();
     const exampleY = await visible(question, "question with example");
     await page.locator("[data-close-reference]").click();
     await expect(answer).toBeFocused();
+    await expect(answer).toHaveValue(draft);
+    await expect(page.locator("[data-close-reference]")).toBeHidden();
+    await expect(page.locator(".task-panel .reference")).toBeEmpty();
     await submit(lesson.wrong);
     const repairY = await visible(repair, "repair action");
     await expect(repair).toHaveText("اصلاح پاسخم");
     await expect(result).toHaveAttribute("data-result", "grammar");
+    const milestone = page.locator("[data-practice-milestone]");
+    await expect(milestone).toContainText("اولین پاسخ امروز ثبت شد");
     await expect(next).toHaveCount(0);
     await expect(page.locator(".correction-sentence")).toContainText(
       lesson.correct,
@@ -126,6 +146,7 @@ async function walk(i, width) {
     await visible(answer, "original answer");
     await submit(lesson.correct);
     await expect(result).toHaveAttribute("data-result", "accepted");
+    await expect(milestone).toBeHidden();
     const saved = await page.evaluate(
       (lang) => {
         const rows = Object.keys(localStorage)
@@ -175,8 +196,40 @@ async function walk(i, width) {
       }
       await submit(text);
       await visible(result, stage + " outcome");
-      const accepted =
-        stage === "repair" || (!i && ["vary", "retain"].includes(stage));
+      if (stage === "vary" && width === 390) {
+        await expect(milestone).toContainText("به هدف تمرین امروز رسیدی");
+        const peer = await ctx.newPage();
+        const peerUrl = new URL("/practice", base);
+        peerUrl.searchParams.set(
+          "task",
+          new URL(page.url()).searchParams.get("task"),
+        );
+        await peer.goto(peerUrl.href);
+        const peerMilestone = peer.locator("[data-practice-milestone]");
+        await expect(peerMilestone).toBeVisible();
+        await page.locator("#daily-response-goal").evaluate((goal) => {
+          goal.value = "5";
+          goal.dispatchEvent(new Event("change"));
+        });
+        await expect(milestone).toBeHidden();
+        await expect(peerMilestone).toBeHidden();
+        await expect(peer.locator("#daily-response-goal")).toHaveValue("5");
+        await expect(answer).toHaveValue(text);
+        const toggle = page.locator("#daily-practice-toggle");
+        const peerAnswer = peer.locator("#practice-response");
+        await toggle.evaluate((button) => button.click());
+        await expect(peerAnswer).toHaveCount(0);
+        await peer.reload();
+        await expect(peer.locator("#daily-practice-toggle")).toHaveText(
+          /Resume practice|Weiterüben/,
+        );
+        await toggle.evaluate((button) => button.click());
+        await expect(peerAnswer).toHaveValue(text);
+        await expect(peerAnswer).toBeDisabled();
+        await expect(answer).toHaveValue(text);
+        await peer.close();
+      }
+      const accepted = ["vary", "repair", "retain"].includes(stage);
       await expect(result).toHaveAttribute(
         "data-result",
         accepted ? "accepted" : "unscored",
@@ -190,6 +243,22 @@ async function walk(i, width) {
     await visible(finish, "finish after review");
     await finish.click();
     await expect(link).toBeVisible();
+    if (width === 390) {
+      const retired = i
+        ? "de.c.005.retrieve.98.cues-202611013.distinct-202611022.speaking"
+        : "en.c.096.retrieve.98.cues-202611013.distinct-202611022.speaking";
+      await page.goto(base + "/practice?task=" + retired);
+      const preview = page.locator(".task-panel .task-prompt").first();
+      await expect(preview).toBeVisible();
+      const instruction = (await preview.innerText()).trim();
+      assert.doesNotMatch(instruction, /\b(write|schreibe)\b/i);
+      await page
+        .getByRole("button", {
+          name: /Continue with the updated exercise|Mit der neuen Übung fortfahren/,
+        })
+        .click();
+      await expect(question).toHaveText(instruction, { useInnerText: true });
+    }
     console.log(
       lesson.id,
       width,

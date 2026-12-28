@@ -4,6 +4,10 @@ import { germanInterestRole } from "./preposition-roles";
 import type { Rule } from "./revision-patterns";
 import { academicObject, invertedModal } from "./local-writing-clauses";
 const duration = String.raw`(?:[1-9]\d?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)`;
+const countBeforeModifier = new RegExp(
+  String.raw`\b(?:${duration}|\d+|an?|zero|thirteen|fourteen|sixteen|seventeen|eighteen|nineteen|hundred|thousand|few|many|several|both|each|every|these|those)(?: (?:very|really|extremely|especially|other|important|new|more|useful|additional|helpful|different|further|detailed)){0,3} $`,
+  "iu",
+);
 const jobs =
   "accountant|architect|artist|actor|engineer|electrician|assistant|author|editor|interpreter|doctor|driver|designer|dentist|teacher|nurse|student|journalist|lawyer|mechanic|musician|programmer|researcher|scientist|translator|waiter|waitress";
 const subjects =
@@ -464,7 +468,12 @@ export const englishTransfer: Rule[] = [
     /\b(?:more|much|some|any|additional|further|enough|useful|detailed) (informations)(?= |$)/du,
     "information",
     "For facts and details use information as a mass noun.",
-    () => "information",
+    // A word like "useful" can follow a number. Only a separate rule
+    // that supplies a unit can fix that phrase without losing the count.
+    (noun, match) =>
+      countBeforeModifier.test(match.input.slice(0, match.index))
+        ? noun
+        : "information",
   ],
   [
     /\b(?:insist|insisted|insists|insisting) (in)(?= [a-z]{2,}ing (?:our|the|a|an|this|that|my|her|his|their|your|it|all) )/du,
@@ -535,7 +544,7 @@ function finalVerb(s: string) {
 }
 const dativeRelative =
   "Das Relativpronomen ist hier das Dativobjekt von helfen oder vertrauen.";
-const relativeTail = String.raw`(?= (?:ich|wir|er|du|ihr|sie|das Gremium|die Ermittlerin|der Ausschuss|das Team|der Lehrer|die Lehrerin) (?:gestern |damals |kürzlich |lange |bisher |oft |immer |sofort )?(?:(?:geholfen|vertraut) (?:habe|haben|hast|hat|habt|hatte|hatten|hattest)|half|halfen|helfe|helfen|hilft|vertraue|vertraut|vertrauen|vertraute|vertrauten)(?:, |$))`;
+const relativeTail = String.raw`(?= (?:ich|wir|er|du|ihr(?! (?:[a-zäöüß]+ )?(?:(?:geholfen|vertraut) (?:hat|haben|hatte|hatten)|half|halfen|hilft|helfen|vertraute|vertrauten|vertrauen|vertraut(?=, |$))(?![a-zäöüß]))|sie|das Gremium|die Ermittlerin|der Ausschuss|das Team|der Lehrer|die Lehrerin) (?:gestern |damals |kürzlich |lange |bisher |oft |immer |sofort )?(?:(?:geholfen|vertraut) (?:habe|haben|hast|hat|habt|hatte|hatten|hattest)|half|halfen|helfe|helfen|hilft|vertraue|vertraut|vertrauen|vertraute|vertrauten)(?:, |$))`;
 function thirdPersonDe(s: string) {
   return s === "arbeiten" ? "arbeitet" : s.slice(0, -2) + "t";
 }
@@ -678,7 +687,7 @@ export const germanTransfer: Rule[] = [
     finalVerb,
   ],
   [
-    /^(?:(?:Meine|Deine|Seine|Ihre|Unsere|Die) (?:Schwester|Mutter|Tochter|Freundin|Tante|Frau)|(?:Mein|Dein|Sein|Ihr|Unser|Der) (?:Bruder|Vater|Sohn|Freund|Onkel|Mann)) (arbeiten|wohnen|leben|spielen|lernen|studieren|kommen|gehen|bleiben|reisen)(?= (?:in|bei|mit|an|nach|aus|zu|seit|jeden) | (?:heute|morgen|gerne?|oft|immer)(?: |$)|$)/du,
+    /^(?:(?:Meine|Deine|Seine|Ihre|Unsere|Die) (?:Schwester|Mutter|Tochter|Freundin|Tante|Frau)|(?:Mein|Dein|Sein|Ihr|Unser|Der) (?:Bruder|Vater|Sohn|Freund|Onkel|Mann)) (arbeiten|wohnen|leben|spielen|lernen|studieren|kommen|gehen|bleiben|reisen)(?![^,]*\bzu (?:sehen|hören|lassen|wissen)\b)(?= (?:in|bei|mit|an|nach|aus|zu|seit|jeden) | im (?:Krankenhaus|Büro|Labor|Ausland|Hotel|Homeoffice|Supermarkt)$| (?:heute|morgen|gerne?|oft|immer)(?: |$)|$)/du,
     "singlePerson",
     "Das Subjekt ist eine Person. Verwende die dritte Person Singular.",
     thirdPersonDe,

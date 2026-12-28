@@ -63,16 +63,26 @@ try {
                   ? "Ich bin Sara. Heute bin ich müde."
                   : "I am Sara. I am tired today.";
               await answer.fill(draft);
-              await page
-                .locator(".support-language-guide select")
-                .selectOption(language);
+              // Switch via the visible tools menu. The secondary selector
+              // is nested under collapsed notes and mirrors this preference.
+              const tools = page.locator(".calm-header-tools");
+              const selectLanguage = async (choice) => {
+                if ((await tools.getAttribute("open")) === null)
+                  await tools.locator("summary").click();
+                await tools
+                  .locator("[data-native-language-select]")
+                  .selectOption(choice);
+                await expect(
+                  page.locator(".support-language-guide select"),
+                ).toHaveValue(choice);
+              };
+              await selectLanguage(language);
               await expect(answer).toHaveValue(draft);
               await expect(
                 page.locator("#practice-task-instructions"),
               ).toHaveCount(0);
-              await page
-                .locator(".support-language-guide select")
-                .selectOption("fa");
+              // Return to Persian with a real selection before testing reload.
+              await selectLanguage("fa");
               await expect(answer).toHaveValue(draft);
               await page.reload({ waitUntil: "domcontentloaded" });
               await expect(page.locator("#practice-response")).toHaveValue(
@@ -131,8 +141,10 @@ try {
               `${base}/practice?task=${encodeURIComponent(task.id)}`,
               { waitUntil: "domcontentloaded" },
             );
+            // Persian was restored above. The action follows that choice,
+            // while the reference itself must still match the German key.
             await page
-              .getByRole("button", { name: "Musterlösung zeigen", exact: true })
+              .getByRole("button", { name: "نمایش پاسخ نمونه", exact: true })
               .click();
             await expect(page.locator(".reference")).toHaveText(model);
           }
@@ -142,9 +154,17 @@ try {
             ? "/replacements/de/grammatik.html"
             : "/replacements/en/grammar.html";
         await page.goto(`${base}${library}`, { waitUntil: "domcontentloaded" });
-        await expect(page.locator("#library-task-instructions")).toBeVisible();
-        await expect(page.locator("#library-task-instructions")).toContainText(
-          "از من چه پاسخی خواسته شده؟",
+        // The summary now describes the actual task. Open it like a learner
+        // and require actionable, right-to-left instructions for this course.
+        const guide = page.locator("#library-task-instructions");
+        await expect(guide).toBeVisible();
+        await expect(guide).toHaveAttribute("dir", "rtl");
+        const summary = guide.locator("summary");
+        await expect(summary).toHaveText(/\p{Script=Arabic}/u);
+        if ((await guide.getAttribute("open")) === null) await summary.click();
+        await expect(guide.locator("li").first()).toBeVisible();
+        await expect(guide).toContainText(
+          language === "en" ? "انگلیسی" : "آلمانی",
         );
         const originalPrompt = await page
           .locator("#exercisePrompt")

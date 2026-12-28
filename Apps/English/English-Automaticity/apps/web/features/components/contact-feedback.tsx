@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSupportFragment } from "@/components/use-support-fragment";
 import { Copy, Download, Mail } from "lucide-react";
 import {
   FEEDBACK_CATEGORIES,
@@ -43,6 +44,8 @@ export function ContactFeedback({
   const [category, setCategory] = React.useState<FeedbackCategory>("bug");
   const [message, setMessage] = React.useState("");
   const [status, setStatus] = React.useState("");
+  // Resolve direct and in-page support links after the usage guide loads.
+  useSupportFragment();
   function download() {
     const report = localFeedbackReport({
       app: "en",
@@ -111,7 +114,12 @@ export function ContactFeedback({
       className="legal-card legal-contact"
       id={address ? "contact" : "local-report"}
     >
-      <h2 id="contact-title">
+      {/* Leave room for the sticky app header and focus the heading, never the editor. */}
+      <h2
+        id="contact-title"
+        tabIndex={-1}
+        style={{ scrollMarginBlockStart: "6rem" }}
+      >
         {address ? "Contact us" : "Save a feedback report"}
       </h2>
       <p>

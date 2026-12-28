@@ -66,7 +66,11 @@
   display: grid;
   min-width: 0;
   width: 100%;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  /* The same guide can be inside a small dialog on a large desktop.
+     Use its own width to decide when the QR code fits beside the steps. */
+  container: install-panel / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(12rem, 30%);
   padding: clamp(12px, 2.5vw, 24px);
   gap: 18px;
   font-size: 1rem;
@@ -77,14 +81,123 @@
 .device-guide > * {
   min-width: 0;
 }
-/* A learner using the same tablet cannot easily scan their own QR code. */
-.device-guide .device-direct,
-.device-guide a.device-fixes {
-  grid-column: 1/-1;
+/* Keep the current device first on a phone. On wider screens the transfer
+   code takes the right column, independent of the language direction. */
+@container install-panel (min-width: 39rem) {
+  .device-guide figure {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .device-guide .device-direct,
+  .device-guide .device-steps {
+    grid-column: 1;
+  }
+  .device-guide a.device-fixes,
+  .device-guide .device-transfer {
+    grid-column: 1/3;
+  }
 }
+.device-guide .device-steps,
+.device-guide .device-transfer {
+  text-align: start;
+}
+.device-guide .device-steps[dir="rtl"] {
+  line-height: 1.9;
+}
+.device-guide .device-steps bdi {
+  /* Group each English command in the Persian sentence. Long paths may
+     still wrap inside the group without moving their arrows around. */
+  display: inline-block;
+  max-width: 100%;
+  text-align: left;
+  unicode-bidi: isolate;
+}
+/* The iOS icon is a visual hint beside a written step, not a browser control. */
+.device-guide .device-steps .device-share {
+  display: inline-block;
+  margin-inline-end: 0.4em;
+  vertical-align: -0.15em;
+  color: #005e53;
+}
+/* Keep a single tap back to the recommended lesson within the guide, even
+   on the shared phone link. Mirror only the forward arrow for Persian. */
+.device-guide .device-steps a[data-browser-practice] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  max-width: 100%;
+  margin-block-end: 12px;
+  padding: 8px 14px;
+  border: 1px solid #347569;
+  border-radius: 12px;
+  background: #fff;
+  color: #00574d;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.device-guide
+  .device-steps
+  a[data-browser-practice]:is(:hover, :focus-visible) {
+  background: #e0f3ed;
+}
+.device-guide [data-browser-practice] svg {
+  flex: none;
+}
+.device-guide [dir="rtl"] [data-browser-practice] svg {
+  transform: scaleX(-1);
+}
+.device-guide .device-steps .device-online {
+  margin: 0;
+  border-inline-start: 3px solid #6aae9c;
+  padding: 8px 12px;
+  background: #e6f4ee;
+  border-radius: 6px;
+  color: #164e49;
+  font-size: max(0.94rem, 15px);
+}
+.device-guide .device-status:not(:empty) {
+  margin-block: 12px;
+  color: #075647;
+  font-weight: 650;
+}
+.device-guide .device-steps .device-now {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-block-start: 14px;
+  padding: 9px 16px;
+  background: #005d50;
+  color: white;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+.device-guide .device-steps .device-now:hover {
+  background: #064c43;
+}
+.device-guide .device-steps .device-now svg {
+  flex: none;
+}
+/* A learner using the same tablet cannot easily scan their own QR code. */
 .device-guide .device-direct {
-  border-bottom: 1px solid #cbdfdc;
-  padding-bottom: 14px;
+  border-block-start: 1px solid #cbdfdc;
+  padding-block-start: 10px;
+}
+/* In a chat web view the first action is opening the real browser.
+   There is no preceding step to separate from this first copy panel. */
+.device-guide .device-direct:first-child {
+  border-block-start: 0;
+  padding-block-start: 0;
+  border-block-end: 1px solid #cbdfdc;
+  padding-block-end: 12px;
 }
 .device-guide .device-direct[dir="rtl"] {
   text-align: right;
@@ -138,6 +251,8 @@
   font-weight: 650;
 }
 .device-guide label select {
+  /* Leave room for long localized tablet names at 320px and high zoom. */
+  min-width: 0;
   font: inherit;
   font-size: max(1rem, 16px);
   background-color: white;
@@ -150,8 +265,15 @@
 }
 .device-guide ol {
   margin: 14px 0;
-  padding-left: 1.4em;
+  /* Logical indentation keeps the numbers to the right in Persian. */
+  padding: 0;
+  padding-inline-start: 1.55em;
+  text-align: start;
   list-style: decimal;
+}
+.device-guide li::marker {
+  color: #00655b;
+  font-weight: 700;
 }
 .device-guide li + li {
   margin-top: 8px;
@@ -163,6 +285,35 @@
 .device-guide p[lang="fa"] {
   text-align: right;
   line-height: 1.95;
+}
+/* Allow a select and menu labels to wrap cleanly in split view. */
+@container install-panel (max-width: 23rem) {
+  /* The picker can share a row with its label when both fit. */
+  .device-guide .device-now {
+    width: 100%;
+  }
+  .device-guide .device-steps label {
+    gap: 4px;
+  }
+  .device-guide .device-steps ol {
+    margin: 10px 0;
+    line-height: 1.75;
+  }
+  /* A narrow Apple screen can fit the picker and its label side by side.
+     Bound the select instead of shrinking the text or disabling page zoom. */
+  .device-guide:is([data-platform="iphone"], [data-platform="ipad"])
+    .device-steps
+    label {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(6.5em, 1fr);
+    column-gap: 12px;
+  }
+  .device-guide:is([data-platform="iphone"], [data-platform="ipad"])
+    .device-steps[dir="ltr"]
+    ol
+    > li {
+    line-height: 1.45;
+  }
 }
 .device-guide figure {
   display: grid;
@@ -237,6 +388,14 @@ html body #backup {
 .device-check label {
   border-block-start: 1px solid #d5e5e3;
 }
+/* The next-day explanation stays connected to the disabled control and
+   can wrap independently from the Persian question on a narrow phone. */
+.device-check [data-return-help] {
+  flex-basis: 100%;
+  line-height: 1.8;
+  font-size: 0.94rem;
+  color: #355659;
+}
 .device-check select,
 .device-check button {
   font: inherit;
@@ -266,4 +425,89 @@ html body #backup {
   display: flex;
   flex-wrap: wrap;
   gap: 0.55rem;
+}
+
+/* Home replaces the install shortcut with an optional offline check when
+   opened as an app. Retain the same position, contrast and touch target. */
+.learning-home .lh-install[data-offline-shortcut] {
+  display: inline-flex;
+}
+.device-guide #offline-ready {
+  margin-block-start: 10px;
+  padding-inline: 12px;
+  border: 1px solid #afcec6;
+  border-radius: 12px;
+  background: #fff;
+  scroll-margin-top: 5rem;
+}
+.device-guide #offline-ready summary {
+  padding-block: 9px;
+  min-height: 46px;
+  color: #00574d;
+  font-weight: 700;
+  cursor: pointer;
+}
+.device-guide #offline-ready summary:focus-visible {
+  outline: 3px solid #005e53;
+  outline-offset: 3px;
+}
+/* Use words for every result. Colour is a secondary cue only. */
+.device-guide #offline-ready [data-lesson-cache] {
+  color: #124e46;
+  font-weight: 650;
+}
+.device-guide #offline-ready [data-lesson-cache="missing"],
+.device-guide #offline-ready [data-lesson-cache="unavailable"] {
+  color: #83400c;
+}
+.device-guide #offline-ready button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-block: 5px 12px;
+  padding: 6px 12px;
+  min-height: 46px;
+  max-width: 100%;
+  border: 1px solid #347569;
+  border-radius: 10px;
+  background: #e9f5ef;
+  color: #00574d;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+/* Separate download and recheck actions without reducing the tap area. */
+.device-guide #offline-ready button[data-restore-lessons] {
+  margin-inline-end: 10px;
+  background: #00574d;
+  color: #fff;
+}
+.device-guide #offline-ready button svg {
+  flex: none;
+}
+.device-guide #offline-ready [data-lesson-cache="failed"] {
+  color: #83400c;
+}
+.device-guide #offline-ready button:disabled {
+  color: #3a5550;
+  background: #f0f3f2;
+  cursor: wait;
+}
+
+/* Native menus reserve their own arrow space, including on the left of
+   a Persian select. The shell's right-hand icon would cover the text. */
+.device-guide .device-steps select,
+.device-panel .device-check select {
+  -webkit-appearance: auto;
+  appearance: auto;
+  background-image: none;
+}
+
+/* Desktop scroll containers have no touch safe-area padding. Reserve
+   space for the fixed header when opening the device report directly. */
+@media not all and (any-pointer: coarse) {
+  .device-panel .device-check {
+    scroll-margin-top: 5rem;
+  }
 }

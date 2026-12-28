@@ -98,13 +98,16 @@ for (const language of ["en", "de"] as const) {
             (task) => task.id === controlledErrorTaskId(spec.taskId),
           )!;
         for (const row of spec.rejectedAnswers) {
-          // The A1 English be distractors were already wrong via option matching;
-          // the other 24 forms reproduce the previous unassessed gap.
-          expect(check(old, row.answer, language).verdict).toBe(
-            spec.constructionId === "en.c.001"
-              ? "needs_repair"
-              : "not_assessed",
-          );
+          // Replaying older content still uses today's checker. Pin both
+          // existing A1 safeguards before testing the authored explanation.
+          const before = check(old, row.answer, language);
+          if (spec.constructionId === "en.c.001") {
+            expect(before.verdict).toBe("needs_repair");
+            expect(before.reason).toBe("option");
+          } else if (spec.constructionId === "de.c.001") {
+            expect(before.verdict).toBe("needs_repair");
+            expect(before.reason).toBe("agreement");
+          } else expect(before.verdict).toBe("not_assessed");
           const result = check(current, row.answer, language);
           expect(result.verdict).toBe("needs_repair");
           expect(result.reason).toBe("rejected");

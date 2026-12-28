@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+// Use the existing loopback teacher only when this check runs on a private
+// installation. The public route must remain unavailable to guests.
+import { prepareReviewBrowser } from "./lib/local-review-browser.mjs";
+const installed = process.argv.includes("--installed");
 const require = createRequire(
   resolve(
     import.meta.dirname,
@@ -15,9 +19,29 @@ try {
     ["en", process.argv[2] ?? "http://127.0.0.1:3202"],
     ["de", process.argv[3] ?? "http://127.0.0.1:3210"],
   ]) {
-    const readiness = await (
-      await fetch(`${base}/assessment-readiness.json`)
-    ).json();
+    // Reuse a temporary signed-in profile for the protected metadata.
+    const contextForData = await browser.newContext({
+      serviceWorkers: "block",
+    });
+    const readiness = await (async () => {
+      try {
+        if (installed)
+          await prepareReviewBrowser(
+            await contextForData.newPage(),
+            base,
+            language,
+            true,
+          );
+        const response = await contextForData.request.get(
+          `${base}/assessment-readiness.json`,
+          { maxRedirects: 0 },
+        );
+        assert.equal(response.status(), 200);
+        return await response.json();
+      } finally {
+        await contextForData.close();
+      }
+    })();
     const links = readiness.reviewReadiness.selectedCycleReviewLinks;
     assert.equal(links.length, 6);
     assert.equal(readiness.reviewReadiness.status, "awaiting_human_evidence");
@@ -46,16 +70,50 @@ try {
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
       try {
+        // Simulate a Persian learner hint choice only in this empty profile.
+        // The entire guide, including its collapsed task descriptions, stays LTR.
+        if (installed) await prepareReviewBrowser(page, base, language, true);
+        const key =
+          language === "en"
+            ? "english-explanation-language"
+            : "deutsch-automaticity:explanation-language";
+        await page.addInitScript((key) => {
+          // Seed once, so a change made during navigation stays observable.
+          if (
+            window === top &&
+            !sessionStorage.getItem("test-learner-seeded")
+          ) {
+            localStorage.setItem(key, "fa");
+            sessionStorage.setItem("test-learner-seeded", "1");
+          }
+        }, key);
         await page.goto(`${base}/assessment-readiness.html`, {
           waitUntil: "networkidle",
         });
+        await expect(page.locator("html")).toHaveAttribute("lang", language);
+        await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+        assert.doesNotMatch(
+          await page.locator("main").textContent(),
+          /\p{Script=Arabic}/u,
+        );
+        assert.equal(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth > innerWidth + 1,
+          ),
+          false,
+        );
         await expect(
-          page.getByRole("heading", { name: "تحویل برنامه به معلم" }),
+          page.getByRole("heading", {
+            name: language === "en" ? "Review a lesson" : "Eine Lektion prüfen",
+          }),
         ).toBeVisible();
         if (process.argv.includes("--study"))
           await expect(
             page.getByRole("heading", {
-              name: "آماده‌سازی مطالعهٔ شخصی با معلم",
+              name:
+                language === "en"
+                  ? "Prepare the writing study"
+                  : "Schreibstudie vorbereiten",
             }),
           ).toBeVisible();
         for (const link of links)
@@ -66,6 +124,15 @@ try {
         await expect(page.locator("#review-unit option")).toHaveCount(6);
         await expect(page.locator(".review-guide")).toBeVisible();
         await expect(page.locator(".review-cycle-goals")).toBeVisible();
+        // Following a review link may not replace the learner's explicit choice.
+        assert.equal(
+          await page.evaluate((k) => localStorage.getItem(k), key),
+          "fa",
+        );
+        assert.doesNotMatch(
+          await page.locator(".review-guide").textContent(),
+          /\p{Script=Arabic}/u,
+        );
         await expect(page.locator("[data-review-cycle-task]")).toHaveCount(7);
         await expect(
           page.getByRole("button", {

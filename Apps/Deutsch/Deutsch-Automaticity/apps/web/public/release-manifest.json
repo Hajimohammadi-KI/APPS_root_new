@@ -1,11 +1,31 @@
 {
-  "publishedAt": "2026-12-24T09:49:18.934Z",
-  "version": "20.9.63",
-  "webRelease": "2026.12.24.2",
+  "publishedAt": "2026-12-28T18:08:38.864Z",
+  "version": "20.9.67",
+  "webRelease": "2026.12.28.1",
   "changes": [
-    "Weitere Alltagsfehler prüfen, zum Beispiel er antwortet mich oder Angst für Hunde.",
-    "Mehr Alltagsfehler prüfen, zum Beispiel gefällt mich oder älter wie du.",
-    "Die Verbform bei Fachbegriffen wie Sprachmodell und Parser prüfen.",
-    "Beziehungen zwischen Subjekt, Verb und Objekt im Satz prüfen."
+    "Übe jedes Thema von A1 bis C2 mit mehr Beispielsätzen. Bei mehrdeutigen Wörtern berücksichtigt die Schreibhilfe den Zusammenhang. Freie Texte bleiben unbenotet.",
+    "Die Bewertungsformulare für Schreiben und Sprechen sind jetzt auf Deutsch. Deine Lernhilfen bleiben in der gewählten Sprache.",
+    "Prüfe mehrere Hinweise zu Grammatik und Zeichensetzung in einem Text. Dein Original bleibt erhalten und wird nicht benotet.",
+    "Vergleiche bei freien Texten die Bedeutung deines Satzes mit dem Grammatikhinweis. Ein Beispiel und eine neue Aufgabe helfen beim Üben. Dein Text bleibt unbenotet.",
+    "Übe die Wahl des Hilfsverbs, die Wortstellung in Nebensätzen und den Dativ. Vergleiche bei uneindeutiger Zeitangabe beide Möglichkeiten. Deine Antwort bleibt unbenotet.",
+    "Noch kein sicherer Vorschlag? Öffne die Frage zur Lektion und übe das markierte Muster in einem eigenen Satz. Dein Text bleibt unbenotet.",
+    "Übe indirekte Rede und Bedingungssätze. Vergleiche, was passiert wäre und was möglich gewesen wäre. Freie Texte bleiben unbenotet.",
+    "Übe die Verbform in langen Sätzen und den Kasus von Relativpronomen. Wenn mehrere Bezugswörter möglich sind, bleibt deine Wahl erhalten. Freie Texte bleiben unbenotet.",
+    "Übe Kasus und Verbgruppen an passenden Beispielen. Vergleiche mögliche Lesarten, wenn Zahl oder Bedeutung unklar sind. Freie Texte bleiben unbenotet.",
+    "Übe Kasus, Passiv und Satzstellung an neuen Beispielen. Vergleiche Pflichten und Mengenangaben mit deiner persischen Aussage. Freie Texte bleiben unbenotet.",
+    "Beim freien Schreiben helfen weitere Erklärungen zu Satzbau, Fällen und Verbformen. Beispiele und kurze Übungen ergänzen den Vergleich mit deiner persischen Aussage. Die Hinweise sind unbenotet.",
+    "Beim direkten Öffnen des Geräteberichts bleibt die Überschrift auf dem Computer unter der Symbolleiste sichtbar.",
+    "In der Installationshilfe und im Gerätebericht bleibt neben dem Auswahlpfeil jetzt Platz für persische Gerätenamen.",
+    "Mit „Offline“ kannst du die Lektionsdateien in der App prüfen. Starte direkt aus der Android-Hilfe. Bei kurzen Aufgaben ist die Schaltfläche zum Prüfen auf dem Handy leichter erreichbar.",
+    "In Safari kannst du direkt aus der Installationshilfe weiterlernen. Die Anleitung zeigt, wie du die App auf dem iPhone oder iPad zum Home-Bildschirm hinzufügst.",
+    "Über „Installieren“ auf der Startseite erhältst du die Anleitung für iPhone, iPad, Mac, Windows-PCs und -Tablets sowie Android-Smartphones und -Tablets. Je nach Browser kannst du die App direkt installieren.",
+    "In Schreibvorschlägen sind geänderte Wörter unterstrichen. Vergleiche den Vorschlag mit deinem Text und entscheide selbst. Freie Texte bleiben unbewertet.",
+    "Der Support-Link führt direkt zum Formular. Du kannst deinen Bericht auf dem Gerät speichern. Es wird nichts automatisch gesendet.",
+    "Start und Fortschritt laden weniger Daten. Bei mehrdeutigen Bedingungssätzen kannst du beide Zeitformen vergleichen. Dein Text bleibt erhalten.",
+    "Übe offline mit genaueren Hinweisen zu komplexen Sätzen. Dein Text und deine Note bleiben unverändert. Links zum Fortschritt funktionieren in beiden Sprachen.",
+    "Zu jedem offenen Punkt siehst du, was noch fehlt. Im lokalen Test kannst du zu Texten auf B2–C2 eine Lehrkraft fragen. Note und Fortschritt bleiben unverändert.",
+    "Übe Relativsätze, Kommas und die passenden Verbformen. Dein eigener Text bleibt erhalten.",
+    "Die Seitenleiste und die Rückmeldung zum Schreiben wurden in der lokalen Vorschau geprüft.",
+    "Die Offline-Prüfung erkennt mehr Fehler in längeren Sätzen. Hinweise zu Nebensätzen, Artikeln und Kommas lassen sich zusammen prüfen."
   ]
 }

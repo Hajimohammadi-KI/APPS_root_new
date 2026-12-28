@@ -1,0 +1,728 @@
+/* The same warm paper, evergreen ink and book mark as the lesson pages.
+   All layout stays local, including typography and the writing progress rail. */
+:root {
+  color-scheme: light;
+  --green: #075f54;
+  --ink: #153546;
+  --dim: #455f66;
+  --line: #cddfd8;
+  --mint: #e1f3eb;
+  background: #f8f7f1;
+  color: var(--ink);
+  font:
+    16px/1.6 "Segoe UI",
+    system-ui,
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+:lang(fa) {
+  font-family: Tahoma, "Segoe UI", sans-serif;
+  line-height: 1.9;
+}
+body,
+h1,
+h2,
+h3,
+p,
+fieldset,
+ol,
+legend {
+  margin: 0;
+  padding: 0;
+}
+body {
+  overflow-wrap: anywhere;
+}
+header {
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+nav,
+main {
+  width: min(100% - 44px, 1020px);
+  margin-inline: auto;
+}
+nav,
+.line,
+.buttons,
+.brand,
+.consent,
+.decisions label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+nav,
+.line {
+  justify-content: space-between;
+}
+nav {
+  min-height: 70px;
+}
+a {
+  color: var(--green);
+  font-weight: 650;
+  text-underline-offset: 4px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.brand {
+  text-decoration: none;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  font:
+    700 19px/1.3 "Segoe UI",
+    sans-serif;
+}
+main {
+  padding-block: clamp(20px, 4vh, 44px) 40px;
+}
+.intro {
+  margin-bottom: 20px;
+}
+h1 {
+  font-size: clamp(1.6rem, 3.8vw, 2.1rem);
+  line-height: 1.38;
+  margin-block: 3px 4px;
+  letter-spacing: -0.02em;
+}
+h1:lang(fa) {
+  letter-spacing: normal;
+}
+h2 {
+  font-size: 1.18rem;
+  line-height: 1.5;
+}
+h3 {
+  font-size: 1rem;
+  margin-block: 12px 4px;
+}
+.eyebrow {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--green);
+}
+.intro > p:last-child,
+.guide p,
+.hint,
+.expiry,
+.counter,
+.prompt {
+  color: var(--dim);
+}
+/* The four positions indicate workflow state, never an achievement or grade. */
+.stages {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.stages li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #52666b;
+  font-size: 0.92rem;
+  padding: 4px 0 11px;
+  border-bottom: 4px solid #d6e2de;
+}
+.stages span {
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  background: #fff;
+  border: 1px solid #9db3b0;
+  border-radius: 50%;
+  font-weight: 700;
+}
+.stages .completed {
+  border-color: #67a892;
+  color: var(--green);
+}
+.stages .completed span {
+  background: var(--mint);
+  border-color: #67a892;
+}
+.stages [aria-current] {
+  color: var(--green);
+  border-color: var(--green);
+}
+.stages [aria-current] span {
+  background: var(--green);
+  border-color: var(--green);
+  color: white;
+}
+.writer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.35fr) minmax(250px, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+.paper,
+.guide {
+  padding: clamp(17px, 2.2vw, 27px);
+  min-width: 0;
+  border-radius: 20px;
+}
+.paper {
+  background: white;
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 18px #13373208;
+}
+.guide {
+  background: #e8f4ec;
+}
+.guide h2,
+.guide h3 {
+  color: #0a544b;
+}
+.guide h3 {
+  border-top: 1px solid #c6ded2;
+  padding-top: 15px;
+  margin-top: 17px;
+}
+.guide p {
+  font-size: 0.94rem;
+  margin-top: 7px;
+}
+.guide .hint {
+  font-weight: 600;
+  color: #174e45;
+}
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+legend,
+label {
+  font-weight: 650;
+}
+.levels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.levels legend {
+  float: inline-start;
+  margin-inline-end: 16px;
+  line-height: 44px;
+}
+.levels input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.levels label {
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  font: 650 15px/1.3 system-ui;
+  min-width: 58px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--green);
+}
+.levels input:checked + label {
+  background: var(--mint);
+  border: 2px solid var(--green);
+}
+.levels:disabled label {
+  cursor: default;
+}
+/* Remove the inactive controls and labels together from the accessibility
+   tree. The one selected level remains readable while editing is locked. */
+.levels:disabled input:not(:checked),
+.levels:disabled input:not(:checked) + label {
+  display: none;
+}
+.prompt {
+  margin: 10px 0 15px;
+  font-size: 0.95rem;
+}
+textarea,
+select {
+  width: 100%;
+  font: inherit;
+  line-height: 1.6;
+  color: var(--ink);
+  display: block;
+  min-width: 0;
+  resize: vertical;
+  border-radius: 13px;
+  border: 1px solid #96ada7;
+  padding: 12px 15px;
+  margin: 6px 0 12px;
+  background: white;
+}
+textarea[dir="ltr"] {
+  font:
+    1.06rem/1.65 "Segoe UI",
+    system-ui,
+    sans-serif;
+  text-align: left;
+  unicode-bidi: plaintext;
+}
+textarea[readonly] {
+  background: #f9fbfa;
+  border-color: var(--line);
+}
+textarea[aria-invalid="true"] {
+  border-color: #a51c2d;
+}
+select {
+  max-width: 24rem;
+  min-height: 44px;
+}
+.counter {
+  font: 500 14px/1.4 system-ui;
+  white-space: nowrap;
+}
+.consent,
+.decisions label {
+  align-items: flex-start;
+  font-size: 0.95rem;
+  font-weight: 450;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 5px 0;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+  accent-color: var(--green);
+  margin: 3px 0 0;
+}
+:focus-visible,
+.levels input:focus-visible + label {
+  outline: 3px solid #704bbe;
+  outline-offset: 3px;
+}
+.buttons {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+button {
+  min-height: 46px;
+  padding: 9px 18px;
+  max-width: 100%;
+  cursor: pointer;
+  color: var(--green);
+  background: #fff;
+  border: 1px solid #adc8be;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.55;
+}
+button:not(:disabled):hover {
+  background: #edf7f1;
+}
+button.primary {
+  color: #fff;
+  background: var(--green);
+  border-color: var(--green);
+  box-shadow: 0 3px 0 #064239;
+}
+button.primary:not(:disabled):hover {
+  background: #034c42;
+}
+button.primary:not(:disabled):active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+button:disabled {
+  background: #e6eeea;
+  border-color: #cfdfda;
+  box-shadow: none;
+  cursor: default;
+  color: #536861;
+}
+.quiet {
+  border-color: transparent;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.notice:not(:empty) {
+  color: var(--green);
+  font-weight: 650;
+  margin-block: 8px;
+}
+.notice.error:not(:empty) {
+  color: #a51c2d;
+}
+.expiry {
+  font-size: 0.9rem;
+}
+.paper > .buttons,
+.review > .primary {
+  margin-block-start: 13px;
+}
+.feedback,
+.gate {
+  background: #e9f6f0;
+  border-inline-start: 4px solid var(--green);
+  padding: 16px 18px;
+  margin-block: 14px;
+  border-radius: 10px;
+}
+.feedback .eyebrow {
+  margin-bottom: 2px;
+}
+/* Keep full paragraphs readable. Highlight replacements without accepting them. */
+.manuscript {
+  font:
+    1.08rem/1.7 "Segoe UI",
+    system-ui,
+    sans-serif;
+  text-align: left;
+  color: var(--ink);
+  background: #f8f9f7;
+  border: 1px solid #d9e3dd;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-block: 10px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  unicode-bidi: isolate;
+}
+.feedback .manuscript {
+  background: #fff;
+  margin-bottom: 0;
+}
+.teacher-note {
+  white-space: pre-wrap;
+  margin-block: 8px;
+}
+mark {
+  color: #412f00;
+  background: #ffe7a4;
+  padding: 1px 2px;
+  border-radius: 3px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+body[data-mode="teacher"] main {
+  max-width: 880px;
+}
+.tools {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 0 12px;
+}
+.tools .notice {
+  white-space: pre-wrap;
+}
+.inbox {
+  display: grid;
+  gap: 18px;
+}
+.review .hint {
+  font-size: 0.94rem;
+}
+.proposals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.proposal h3 {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  text-align: start;
+}
+.gate.held {
+  background: #fff4d8;
+  border-color: #b56c0b;
+  color: #59420d;
+}
+.gate h3 {
+  margin: 0;
+}
+.gate p {
+  font-size: 0.94rem;
+}
+/* Keep the optional local rule separate from the teacher's decision.
+   Use native disclosure for keyboard and screen-reader access. */
+[data-grammar-check] {
+  margin-block-start: 0.6rem;
+  border-block-start: 1px solid currentColor;
+  overflow-wrap: anywhere;
+}
+[data-grammar-check] summary {
+  padding-block: 0.55rem;
+  min-block-size: 44px;
+  font-weight: 650;
+  cursor: pointer;
+}
+[data-grammar-check] summary:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 3px;
+  border-radius: 0.25rem;
+}
+[data-grammar-check] summary bdi {
+  color: var(--ink);
+  font-weight: 700;
+}
+[data-grammar-check] p {
+  margin-block: 0 0.4rem;
+  line-height: 1.8;
+}
+/* Private only. Keep the two writing directions readable and allow line
+   breaks at phone width without collapsing the distinction between edits. */
+[data-linked-review] {
+  margin-block: 0.9rem;
+  background: #f6faf8;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  padding-inline: 1rem;
+  overflow-wrap: anywhere;
+}
+[data-linked-review] summary {
+  min-block-size: 48px;
+  padding-block: 0.7rem;
+  color: var(--green);
+  font-weight: 700;
+  cursor: pointer;
+}
+[data-linked-review] summary:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+[data-linked-review] ol {
+  margin: 0;
+  padding-inline-start: 1.55rem;
+}
+[data-linked-review] li {
+  border-block-start: 1px solid var(--line);
+  padding-block: 0.65rem;
+}
+[data-linked-review] li::marker {
+  color: var(--green);
+  font-weight: bold;
+}
+[data-linked-review] p {
+  margin-block: 0.35rem 0.7rem;
+}
+/* A short note stays next to its own edit in either writing direction.
+   Reflow long German compounds rather than widening the comparison. */
+[data-linked-review] [data-position-lesson] {
+  border-inline-start: 3px solid var(--line);
+  padding-inline-start: 0.7rem;
+  margin-block: 0.55rem 0.1rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+[data-linked-review] .position {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 1rem;
+  margin: 0;
+}
+[data-linked-review] .position strong {
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+[data-linked-review] bdi {
+  unicode-bidi: isolate;
+  white-space: pre-wrap;
+}
+[data-linked-review] dl {
+  margin: 0.45rem 0 0;
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  column-gap: 1rem;
+  row-gap: 0.15rem;
+  align-items: baseline;
+}
+[data-linked-review] dt {
+  font-size: 0.9rem;
+  color: var(--dim);
+}
+[data-linked-review] dd {
+  margin: 0;
+  color: var(--green);
+  font-weight: 650;
+}
+[data-linked-review] .manuscript {
+  background: #fff;
+  margin-block-end: 1rem;
+}
+.decisions {
+  margin-block: 14px;
+}
+.decisions label {
+  align-items: center;
+}
+.decisions input {
+  margin: 0;
+}
+/* Once a review starts, replace the planning prompt and spare editing space
+   with the original passage and feedback. Keep the complete passage reachable
+   at large text sizes, including browsers without content-sized textareas. */
+main:has(.levels:disabled) .intro > p:last-child,
+.levels:disabled + .prompt {
+  display: none;
+}
+.levels:disabled {
+  gap: 0;
+  margin-bottom: 4px;
+}
+.levels:disabled legend {
+  line-height: 1.8;
+  font-size: 0.9rem;
+  color: var(--dim);
+  margin-inline-end: 8px;
+}
+.levels:disabled input:checked + label {
+  min-width: 40px;
+  min-height: 26px;
+  border: 0;
+  border-radius: 8px;
+}
+.writer-grid textarea[readonly] {
+  field-sizing: content;
+  min-height: 3.4rem;
+  height: auto;
+  resize: none;
+  margin-bottom: 6px;
+}
+/* Keep the actions above the fold on a wide, short desktop. No fixed-height
+   page or clipped panels, so a long teacher note still reads normally. */
+@media (min-width: 801px) {
+  body[data-mode="writer"] main {
+    padding-block: 18px 22px;
+  }
+  body[data-mode="writer"] :is(.intro, .stages) {
+    margin-bottom: 12px;
+  }
+  .writer-grid :is(.paper, .guide) {
+    padding-block: 18px;
+  }
+  .writer-grid .feedback {
+    margin-block: 10px;
+    padding-block: 12px;
+  }
+  .writer-grid .feedback .manuscript {
+    padding-block: 10px;
+  }
+  .writer-grid .notice:not(:empty) {
+    margin-block: 4px;
+  }
+}
+@media (min-width: 801px) and (max-height: 850px) {
+  body[data-mode="writer"] nav {
+    min-height: 58px;
+  }
+  body[data-mode="writer"] h1 {
+    font-size: 1.7rem;
+    line-height: 1.45;
+  }
+  .writer-grid textarea:not([readonly]) {
+    height: clamp(8.5rem, 23vh, 12.5rem);
+  }
+}
+@media (max-width: 800px) {
+  .writer-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .stages li {
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.84rem;
+    text-align: center;
+  }
+}
+@media (max-width: 600px) {
+  nav,
+  main {
+    width: calc(100% - 26px);
+  }
+  nav {
+    min-height: 58px;
+    gap: 8px;
+  }
+  .brand {
+    font-size: 16px;
+    gap: 8px;
+  }
+  .brand img {
+    height: 32px;
+    width: 32px;
+  }
+  .intro {
+    margin-bottom: 14px;
+  }
+  .intro > p:last-child {
+    font-size: 0.95rem;
+  }
+  .stages {
+    gap: 5px;
+    margin-bottom: 14px;
+  }
+  .stages li {
+    line-height: 1.55;
+    border-bottom-width: 3px;
+    font-size: 0.8125rem;
+  }
+  .stages span {
+    min-width: 26px;
+    height: 26px;
+  }
+  .levels legend {
+    float: none;
+    line-height: 1.5;
+    margin: 0 0 6px;
+  }
+  .levels label {
+    flex: 1;
+  }
+  .prompt {
+    font-size: 0.9rem;
+    margin: 10px 0;
+  }
+  .paper,
+  .guide {
+    padding: 15px;
+    border-radius: 15px;
+  }
+  .writer-grid textarea {
+    height: 165px;
+  }
+  .paper > .buttons > * {
+    flex: 1 1 11rem;
+  }
+  .proposals {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .line:has(.counter) {
+    flex-wrap: wrap;
+    gap: 2px 6px;
+  }
+  .gate,
+  .feedback {
+    padding: 12px;
+  }
+}
+@media (forced-colors: active) {
+  .levels input:checked + label,
+  .stages [aria-current] {
+    outline: 2px solid Highlight;
+  }
+}

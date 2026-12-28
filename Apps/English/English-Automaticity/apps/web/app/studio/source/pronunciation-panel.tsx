@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { StaffOnly } from "@/components/staff-access";
 import {
+  localSoundPreview,
   parseLocalPronunciationObservation,
   type LocalPronunciationObservation,
 } from "@automaticity/learning-core/pronunciation-assessment";
@@ -438,12 +439,17 @@ function PronunciationRecording({
         </>
       )}
       {playbackMessage && <p role="status">{playbackMessage}</p>}
+      {/* Keep the reviewed recording controls available on public sites,
+          without offering a staff download that the web build omits. */}
       <StaffOnly>
-        <LocalSoundAnalysis
-          audioBlob={audioBlob}
-          recordingBusy={recordingBusy}
-          onReplay={replayWord}
-        />
+        {typeof window !== "undefined" &&
+          localSoundPreview(window.location.hostname) && (
+            <LocalSoundAnalysis
+              audioBlob={audioBlob}
+              recordingBusy={recordingBusy}
+              onReplay={replayWord}
+            />
+          )}
       </StaffOnly>
     </>
   );

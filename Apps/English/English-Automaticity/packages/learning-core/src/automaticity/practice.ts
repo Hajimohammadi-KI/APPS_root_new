@@ -23,6 +23,7 @@ import {
 } from "./storage";
 import { preserveLegacyStateDurable } from "./migration";
 import { mountReviewPanel } from "./review-panel";
+import { attachPracticeRecording } from "./recording-playback";
 import { initializeStaffWorkspace } from "./staff-interface";
 import {
   appendLearnerFeedbackPanel,
@@ -62,6 +63,7 @@ import {
 } from "./media";
 import {
   isCheckedTask,
+  nextLevelSuggestion,
   selectDailyFocus,
   selectDailyTask,
   shouldResumeSavedPractice,
@@ -75,7 +77,9 @@ import {
   type PracticeSession as Session,
 } from "./practice-session";
 import {
+  dailyPlanKey,
   loadDailyPlan,
+  practiceDay,
   saveDailyPlan,
   dailyResponseCount,
   RESPONSE_GOALS,
@@ -107,6 +111,11 @@ import {
   practiceGoal,
   shouldOpenPracticeOptions,
 } from "./practice-journey";
+import {
+  nextLevelInvitation,
+  practiceMilestone,
+  reviewInvitation,
+} from "./practice-milestones";
 import { LEARNING_TARGET, learningTarget } from "./learning-target";
 import {
   mountSupportLanguageGuide,
@@ -139,10 +148,17 @@ import {
   RECENT_GERMAN_NOTEBOOK_VERSION,
 } from "./notebook-practice";
 import { mountWritingRevisionWorkbench } from "./writing-revision-workbench";
+// Keep optional local review independent of the course's normal submit action.
+import { canRequestWriting, writingLink } from "./writing-pilot-client";
+import { writingPilotAvailable } from "../writing-pilot-contract";
+// Only open practice can replace a generic example with its lesson pattern.
+import { lessonRehearsal } from "./lesson-rehearsal";
 import {
   buildCorrectionFeedback,
   renderCorrectionFeedback,
 } from "../correction-feedback";
+// Present open drafts separately from answer keys or graded corrections.
+import { presentWritingSummary } from "./writing-summary";
 
 const stages: Stage[] = [
   "notice",
@@ -250,42 +266,102 @@ export function showAssessmentFeedback(
       response,
       verdict:
         assessment.verdict === "needs_repair" ? "needs_repair" : "not_assessed",
+      // Older attempts can lack all accepted answers. Keep a missing
+      // reference explicit and leave the stored verdict untouched.
       correction:
         assessment.verdict === "needs_repair"
           ? (assessment.correction ??
             (task.answerPolicy === "closed"
-              ? (nearest?.answer ?? task.acceptedAnswers[0])
+              ? (nearest?.answer ?? task.acceptedAnswers[0] ?? null)
               : null))
           : null,
       ...(rule ? { rule } : {}),
       feedback,
     });
-    report.innerHTML = renderCorrectionFeedback(lesson);
+    // Select a rehearsal after assessment, never as evidence for a grade.
+    const rehearsal = lessonRehearsal(task, lesson);
+    report.innerHTML = renderCorrectionFeedback(lesson, rehearsal?.example);
     const card = report.firstElementChild;
     if (card) {
       const extra = element("details", undefined, "lesson-feedback-details");
-      const more =
-        readSupportLanguage(language) === "fa"
-          ? "توضیح بیشتر و تمرین پیشنهادی"
-          : language === "de"
-            ? "Erläuterung und weitere Übung"
-            : "Explanation and more practice";
-      const caption = element("summary", more);
-      caption.lang = readSupportLanguage(language) === "fa" ? "fa" : language;
+      // The disclosure is interface text. Read the stored choice from
+      // this report, even when both languages use the Latin alphabet.
+      const more = {
+        fa: "توضیح بیشتر و تمرین پیشنهادی",
+        en: "Explanation and more practice",
+        de: "Erläuterung und weitere Übung",
+      }[lesson.supportLanguage];
+      // The question names one thing to check before opening the example.
+      const caption = element("summary", rehearsal?.question ?? more);
+      if (rehearsal) caption.dataset.lessonQuestion = "";
+      caption.lang = lesson.supportLanguage;
       caption.dir = caption.lang === "fa" ? "rtl" : "ltr";
       extra.append(caption);
+      // Keep the first reason with the suggested sentence. The detailed table
+      // still includes every edit and the original assessment remains intact.
+      const suggestion = card.querySelector(".correction-sentence");
+      const reason = lesson.points[0]?.explanation;
+      if (suggestion && reason && task.answerPolicy === "open") {
+        const explanation = element("p", reason);
+        explanation.dataset.practiceExplanation = "";
+        // Use the same pronunciation for the visible reason and the
+        // detailed table. Examples and the learner's draft keep their own.
+        explanation.lang =
+          card.querySelector("tbody tr td:last-child")?.getAttribute("lang") ??
+          lesson.supportLanguage;
+        explanation.dir = "auto";
+        suggestion.after(explanation);
+        const summary = card.querySelector(".correction-summary");
+        if (
+          summary &&
+          lesson.verdict === "not_assessed" &&
+          lesson.supportLanguage === "fa" &&
+          !/\p{Script=Arabic}/u.test(summary.textContent ?? "")
+        ) {
+          extra.append(summary);
+        }
+      }
+      // Some open responses yield a question instead of an edit. It is the
+      // primary feedback, even when there is no replacement sentence.
+      const showQuestion =
+        task.answerPolicy === "open" &&
+        lesson.verdict === "not_assessed" &&
+        presentWritingSummary(card, extra, lesson);
       for (const section of Array.from(
         card.querySelectorAll<HTMLElement>("[data-correction-section]"),
       )) {
         if (
           section.dataset.correctionSection !== "correction" ||
-          (!lesson.correction &&
+          (!showQuestion &&
+            !lesson.correction &&
             !lesson.meaningIssues?.length &&
             !lesson.meaningQuestion)
         )
           extra.append(section);
       }
-      card.append(extra);
+      // In an ungraded exercise a learner opens the question to see the
+      // example. Keep the saved original and every assessment note after
+      // it, rather than making them scroll past the draft a second time.
+      if (rehearsal) {
+        const sample = extra.querySelector('[data-correction-section="rule"]');
+        const step = extra.querySelector('[data-correction-section="next"]');
+        if (sample?.querySelector("[data-self-review]") && step) {
+          caption.after(sample, step);
+          // Keep the uncertainty notice explicit. This question opens a
+          // worked example, not a hint that the submitted text is correct.
+          const status = card.querySelector(
+            '[data-writing-scope="unverified"]',
+          );
+          if (status)
+            status.textContent = {
+              fa: "هنوز پیشنهاد مطمئنی ندارم. برای دیدن مثال، پرسش زیر را باز کن.",
+              en: "No reliable suggestion yet. Open the question below for an example.",
+              de: "Noch kein sicherer Vorschlag. Öffne die Frage unten für ein Beispiel.",
+            }[lesson.supportLanguage];
+        }
+      }
+      // Never show a keyboard stop that expands to an empty disclosure.
+      if (extra.childElementCount > 1) card.append(extra);
     }
     target.replaceChildren(report);
   } else target.replaceChildren(element("p", feedback));
@@ -524,15 +600,18 @@ export async function mountPractice(
   const recentNotebook =
     language === "de" &&
     requested.get("notebook") === RECENT_GERMAN_NOTEBOOK_VERSION;
+  // Only an explicitly requested level should narrow the notebook. The
+  // special recent-errors link keeps precedence over any level in the URL.
+  const notebookScope = recentNotebook
+    ? { sourceVersion: RECENT_GERMAN_NOTEBOOK_VERSION }
+    : pathRequest.level
+      ? { level: pathRequest.level }
+      : {};
   // ?notebook=1 opens the next item from the learner's error notebook, of the
   // requested grammar level (&level=B1) while that level has one left.
   const notebookStart =
     requested.has("notebook") && !requestedTask
-      ? (notebookProgress(pack, initialState.attempts, {
-          ...(recentNotebook
-            ? { sourceVersion: RECENT_GERMAN_NOTEBOOK_VERSION }
-            : { level: requested.get("level") ?? undefined }),
-        }).next ??
+      ? (notebookProgress(pack, initialState.attempts, notebookScope).next ??
         (recentNotebook
           ? null
           : notebookProgress(pack, initialState.attempts).next))
@@ -556,20 +635,28 @@ export async function mountPractice(
   });
   let recording: StoredRecording | null = null;
   let recorder: MediaRecorder | null = null,
-    stream: MediaStream | null = null,
-    audioUrl: string | null = null;
+    stream: MediaStream | null = null;
+  // The draft and the saved history have different lifetimes. Neither
+  // should leave a playable or downloadable URL behind after replacement.
+  let releaseDraftRecording: (() => void) | null = null;
+  let releaseHistoryRecording: (() => void) | null = null;
   let stopRecording: (() => void) | null = null;
   let microphoneRequest: AbortController | null = null;
   let busy = false,
     recordingPending = false;
   let lockRelease: (() => void) | null = null;
   let editing = true;
+  let taskPaused = false;
   let stageOptionsExpanded = false;
   let disposeRecordingReview: (() => void) | null = null;
   let disposeWritingRevision: (() => void) | null = null;
   const feedback = element("div", "", "feedback");
   feedback.setAttribute("role", "status");
   feedback.setAttribute("aria-live", "polite");
+  const firstResult = () =>
+    taskPanel.querySelector<HTMLElement>(
+      ".lesson-result, .feedback[data-feedback-first]",
+    );
   const errorBox = element("p", "", "error");
   errorBox.id = "practice-error";
   errorBox.setAttribute("role", "alert");
@@ -583,11 +670,21 @@ export async function mountPractice(
     undefined,
     "practice-language-guide",
   );
-  const languageGuide = mountSupportLanguageGuide(languageGuideHost, language, {
-    stage: task.stage,
-    constructionId: unit.id,
-    familyId: unit.familyIds[0],
-  });
+  // Read the current unit on each render. A unit without a grammar
+  // family still gets its own stage and construction guide.
+  const guideContext = () => {
+    const familyId = unit.familyIds[0];
+    return {
+      stage: task.stage,
+      constructionId: unit.id,
+      ...(familyId ? { familyId } : {}),
+    };
+  };
+  const languageGuide = mountSupportLanguageGuide(
+    languageGuideHost,
+    language,
+    guideContext(),
+  );
   const progressPanel = element("section", undefined, "card");
   const focusPanel = element("div", undefined, "focus-list");
   const notebookPanel = element("section", undefined, "card practice-notebook");
@@ -618,7 +715,11 @@ export async function mountPractice(
         "Some saved records could not be read. Export a backup before attempting repairs.",
         "Einige gespeicherte Einträge sind nicht lesbar. Exportiere vor einer Reparatur eine Sicherung.",
       );
-    return reduceAutomaticityEvents(read.events, language, now());
+    const reduced = reduceAutomaticityEvents(read.events, language, now());
+    return {
+      ...reduced,
+      incomplete: read.unreadable.length > 0 || reduced.rejected.length > 0,
+    };
   };
   const assertEditable = () => {
     if (!editing)
@@ -664,8 +765,8 @@ export async function mountPractice(
       throw new Error("Draft was not saved");
   };
   const clearAudio = () => {
-    if (audioUrl) URL.revokeObjectURL(audioUrl);
-    audioUrl = null;
+    releaseDraftRecording?.();
+    releaseDraftRecording = null;
     recording = null;
   };
   const readSavedSession = (raw: string | null): Session | null => {
@@ -1100,7 +1201,10 @@ export async function mountPractice(
   historyDisclosure.id = "practice-history";
   const openHistory =
     location.hash === "#practice-history" ||
-    (requested.get("review") === "1" &&
+    // A teacher's review link belongs to the professional form below.
+    // Learners continue to get their own response history.
+    (!staffRole &&
+      requested.get("review") === "1" &&
       !requested.has("attempt") &&
       !requested.has("repairOf") &&
       !requested.has("task") &&
@@ -1498,15 +1602,37 @@ export async function mountPractice(
         );
     }
   }
-  function renderDailyPlan(): void {
+  function renderDailyPlan(): DailyPracticePlan {
     const focusedControl = document.activeElement?.id;
-    const { plan, unreadable } = loadDailyPlan(localStorage, language, now());
+    const at = now();
+    const { plan, unreadable } = loadDailyPlan(localStorage, language, at);
     if (plan.paused) focusSection.open = true;
-    const count = dailyResponseCount(
-      ledger().attempts.map((row) => row.attempt),
-      language,
-      now(),
+    const evidence = ledger();
+    const attempts = evidence.attempts.map((row) => row.attempt);
+    const count = dailyResponseCount(attempts, language, at);
+    // Keep an open result in sync when the learner changes today's goal.
+    const milestone = taskPanel.querySelector<HTMLElement>(
+      "[data-practice-milestone]",
     );
+    if (milestone) {
+      const last = attempts.at(-1);
+      const support = readSupportLanguage(language);
+      const message =
+        last &&
+        last.id === session.submittedId &&
+        Date.parse(last.at) <= Date.parse(at)
+          ? practiceMilestone(
+              unreadable || evidence.incomplete ? null : plan,
+              count,
+              last.at,
+              support,
+            )
+          : null;
+      milestone.lang = support;
+      milestone.dir = support === "fa" ? "rtl" : "ltr";
+      milestone.textContent = message ?? "";
+      milestone.hidden = !message;
+    }
     const goal = element("select");
     goal.id = "daily-response-goal";
     const label = element(
@@ -1606,6 +1732,7 @@ export async function mountPractice(
       );
     if (focusedControl === goal.id) goal.focus();
     else if (focusedControl === pause.id) pause.focus();
+    return plan;
   }
   function expose(kind: "example" | "hint" | "solution"): void {
     assertEditable();
@@ -1820,6 +1947,9 @@ export async function mountPractice(
       .filter((row) => row.attempt.task.constructionId === unit.id)
       .slice(-5)
       .reverse();
+    // Drop the previous recording link before replacing its history entry.
+    releaseHistoryRecording?.();
+    releaseHistoryRecording = null;
     historyPanel.replaceChildren(
       element("h2", t("Recent attempts", "Letzte Versuche")),
     );
@@ -1928,13 +2058,29 @@ export async function mountPractice(
                     "Die Originalaufnahme ist nicht verfügbar.",
                   ),
                 );
+              // The response can disappear while storage is being read.
+              // Replaying the same entry should never accumulate audio tags.
+              if (!entry.isConnected) return;
+              releaseHistoryRecording?.();
               const player = element("audio");
               player.controls = true;
-              const url = URL.createObjectURL(saved.blob);
-              player.src = url;
-              player.onended = () => URL.revokeObjectURL(url);
               entry.append(player);
-              await player.play();
+              const release = attachPracticeRecording(
+                player,
+                saved.blob,
+                readSupportLanguage(language),
+              );
+              releaseHistoryRecording = () => {
+                release();
+                player.remove();
+              };
+              try {
+                await player.play();
+              } catch (error) {
+                // A media error shows its own local recovery link. Surface
+                // other errors unless the player was already replaced.
+                if (player.isConnected && !player.error) throw error;
+              }
             },
           ),
         );
@@ -2051,6 +2197,9 @@ export async function mountPractice(
     learnerTools.clear();
     disposeRecordingReview?.();
     disposeRecordingReview = null;
+    // Rendering a new task disposes the controls, never the saved audio.
+    releaseDraftRecording?.();
+    releaseDraftRecording = null;
     disposeWritingRevision?.();
     disposeWritingRevision = null;
     const activeTasks = activePracticeTasks(unit).filter(
@@ -2067,10 +2216,8 @@ export async function mountPractice(
       ),
       lessonTitle,
     );
-    if (
-      !retirement &&
-      loadDailyPlan(localStorage, language, now()).plan.paused
-    ) {
+    taskPaused = loadDailyPlan(localStorage, language, now()).plan.paused;
+    if (!retirement && taskPaused) {
       taskPanel.append(
         element(
           "p",
@@ -2246,11 +2393,8 @@ export async function mountPractice(
         );
       taskPanel.append(goals);
     }
-    languageGuide.update({
-      stage: task.stage,
-      constructionId: unit.id,
-      familyId: unit.familyIds[0],
-    });
+    // Drop the previous family's hint when moving to an ungrouped unit.
+    languageGuide.update(guideContext());
     const currentRepairId =
       session.previousAttemptId ??
       new URLSearchParams(location.search).get("repairOf");
@@ -2513,8 +2657,8 @@ export async function mountPractice(
       const message = element(
         "p",
         t(
-          "This exercise has been replaced because its prompt did not reliably test the intended grammar. Your earlier work is kept below.",
-          "Diese Übung wurde ersetzt, weil ihre Aufgabenstellung die vorgesehene Grammatik nicht zuverlässig geprüft hat. Deine bisherige Arbeit bleibt unten erhalten.",
+          "This exercise has been updated. You can still view your earlier work below.",
+          "Diese Übung wurde aktualisiert. Deine bisherige Arbeit kannst du unten ansehen.",
         ),
       );
       message.setAttribute("role", "status");
@@ -2528,7 +2672,11 @@ export async function mountPractice(
       );
       const replacement = taskById.get(retirement.replacementTaskId)!;
       const updatedPrompt = element("p", undefined, "task-prompt");
-      appendPromptParts(updatedPrompt, replacement.prompt, language);
+      appendPromptParts(
+        updatedPrompt,
+        lessonInstructions(language, replacement).text,
+        language,
+      );
       taskPanel.append(
         message,
         updatedPrompt,
@@ -2554,12 +2702,15 @@ export async function mountPractice(
         saved,
       );
       if (recording) {
-        if (audioUrl) URL.revokeObjectURL(audioUrl);
-        audioUrl = URL.createObjectURL(recording.blob);
+        // Archived exercises use the same local-only player as current drafts.
         const audio = element("audio");
         audio.controls = true;
-        audio.src = audioUrl;
         archive.append(audio);
+        releaseDraftRecording = attachPracticeRecording(
+          audio,
+          recording.blob,
+          readSupportLanguage(language),
+        );
       }
       taskPanel.append(archive);
       return;
@@ -2642,8 +2793,7 @@ export async function mountPractice(
         if (!answer.disabled) {
           answer.focus({ preventScroll: true });
           answer.scrollIntoView({ block: "nearest", behavior: "instant" });
-        } else
-          showStep(taskPanel.querySelector(".lesson-result") ?? promptHeading);
+        } else showStep(firstResult() ?? promptHeading);
       },
       "practice-close-reference",
     );
@@ -2864,11 +3014,16 @@ export async function mountPractice(
       const audio = element("audio");
       audio.controls = true;
       const drawAudio = () => {
-        if (audioUrl) URL.revokeObjectURL(audioUrl);
+        // Re-recording must also remove the older recovery link.
+        releaseDraftRecording?.();
+        releaseDraftRecording = null;
         if (recording) {
-          audioUrl = URL.createObjectURL(recording.blob);
-          audio.src = audioUrl;
           media.append(audio);
+          releaseDraftRecording = attachPracticeRecording(
+            audio,
+            recording.blob,
+            readSupportLanguage(language),
+          );
           disposeRecordingReview?.();
           disposeRecordingReview = mountRecordingReview(media, {
             blob: recording.blob,
@@ -3339,8 +3494,7 @@ export async function mountPractice(
               renderTask();
               renderProgress();
               renderFocus();
-              if (session.submittedId)
-                showStep(taskPanel.querySelector(".lesson-result"));
+              if (session.submittedId) showStep(firstResult());
             }
             refreshReviews();
           } catch (error) {
@@ -3358,9 +3512,35 @@ export async function mountPractice(
     outcome.lang = promptHeading.lang;
     outcome.dir = promptHeading.dir;
     outcome.setAttribute("aria-labelledby", "lesson-result-title");
+    feedback.removeAttribute("data-feedback-first");
     taskPanel.append(form, feedback);
+    // A separate tab receives a copy only after a click. It cannot change a
+    // saved attempt, a pending answer or an explicit language preference.
+    const writingLevel = unit.level;
+    if (
+      !staffRole &&
+      !retirement &&
+      canRequestWriting(language, location.host, writingLevel, task)
+    ) {
+      void writingPilotAvailable(language).then((available) => {
+        if (!available || !form.isConnected) return;
+        const link = writingLink(
+          writingLevel,
+          f(
+            "بازبینی با مدرس در برگهٔ تازه · بدون نمره",
+            "Open a copy for teacher review · No grade",
+            "Kopie zur Prüfung öffnen · Ohne Note",
+          ),
+          answer,
+        );
+        link.lang = label.lang;
+        link.dir = label.dir;
+        feedback.after(link);
+      });
+    }
     if (session.submittedId) {
-      const saved = ledger().attempts.find(
+      const evidence = ledger();
+      const saved = evidence.attempts.find(
         (row) => row.attempt.id === session.submittedId,
       );
       if (saved) observeResponse(saved.attempt);
@@ -3425,7 +3605,11 @@ export async function mountPractice(
         }
       }
       if (saved) {
-        const count = ledger().attempts.filter(
+        const milestone = element("p");
+        milestone.dataset.practiceMilestone = "";
+        milestone.hidden = true;
+        outcome.append(milestone);
+        const count = evidence.attempts.filter(
           (row) => row.attempt.task.constructionId === unit.id,
         ).length;
         const progress = element(
@@ -3442,7 +3626,14 @@ export async function mountPractice(
       const followUp = nextLessonTask(unit, task, saved?.assessment?.verdict);
       const atEnd = task.stage === "transfer" || task.stage === "retain";
       if (followUp) {
-        const label = stageNames[stages.indexOf(followUp.stage)]!;
+        const label =
+          followUp.stage === "repair"
+            ? f(
+                "یک جملهٔ جدید را اصلاح کن",
+                "Correct a new sentence",
+                "Einen neuen Satz korrigieren",
+              )
+            : stageNames[stages.indexOf(followUp.stage)]!;
         const advance = button(
           f("بعدی · " + label, "Next · " + label, "Weiter · " + label),
           () => fresh(followUp),
@@ -3454,16 +3645,43 @@ export async function mountPractice(
         atEnd &&
         (category === "accepted" || category === "unscored")
       ) {
-        outcome.append(
-          element(
-            "p",
-            f(
-              "برای امروز کافی است. چند روز دیگر یک جمله را از حافظه بساز.",
-              "You can stop here. Try a sentence from memory in a few days.",
-              "Für heute reicht es. Bilde in ein paar Tagen einen Satz aus dem Gedächtnis.",
-            ),
-          ),
+        const support = readSupportLanguage(language);
+        const review =
+          saved && !evidence.incomplete
+            ? evidence.progress.find(
+                (row) =>
+                  row.constructionId === unit.id &&
+                  row.modality === task.modality &&
+                  row.lastAttemptAt === saved.attempt.at,
+              )
+            : undefined;
+        const invitation = element(
+          "p",
+          reviewInvitation(review?.nextReviewAt ?? null, now(), support) ??
+            {
+              fa: "برای امروز کافی است. دفعهٔ بعد یک جمله را از حافظه بساز.",
+              en: "You can stop here. Next time, try a sentence from memory.",
+              de: "Für heute reicht es. Bilde beim nächsten Mal einen Satz aus dem Gedächtnis.",
+            }[support],
         );
+        invitation.lang = support;
+        invitation.dir = support === "fa" ? "rtl" : "ltr";
+        outcome.append(invitation);
+        const upcoming = nextLevelSuggestion(pack, evidence, unit.level);
+        const start = upcoming
+          ? resolveLearningPath(pack, localStorage, now(), { level: upcoming })
+          : null;
+        if (upcoming && start?.level === upcoming) {
+          const suggestion = element(
+            "a",
+            nextLevelInvitation(unit.level, upcoming, support),
+          );
+          suggestion.href = start.href;
+          suggestion.lang = support;
+          suggestion.dir = support === "fa" ? "rtl" : "ltr";
+          suggestion.dataset.nextLevel = upcoming;
+          outcome.append(suggestion);
+        }
       }
       const finish = element(
         "a",
@@ -3537,6 +3755,15 @@ export async function mountPractice(
         saved?.assessment,
         meaning?.value,
       );
+      if (
+        followUp &&
+        // Keep the limits of an inconclusive check next to the saved draft.
+        feedback.querySelector(
+          ".correction-sentence, .meaning-review, [data-writing-scope], [data-usage-note]",
+        )
+      ) {
+        feedback.dataset.feedbackFirst = "";
+      }
       if (
         saved &&
         task.modality === "writing" &&
@@ -3958,8 +4185,11 @@ export async function mountPractice(
       reference,
       closeReference,
       form,
-      ...(session.submittedId ? [outcome] : []),
-      feedback,
+      ...(!session.submittedId
+        ? [feedback]
+        : feedback.hasAttribute("data-feedback-first")
+          ? [feedback, outcome]
+          : [outcome, feedback]),
       independentNext,
       help,
       ...(repairContext && session.submittedId ? [repairContext] : []),
@@ -3970,6 +4200,13 @@ export async function mountPractice(
     if (document.hidden) microphoneRequest?.abort();
   });
   window.addEventListener("storage", (event) => {
+    if (event.key === dailyPlanKey(language, practiceDay(now()))) {
+      // Only a pause change needs a new task view in a read-only tab.
+      // Leave the editing tab's unsaved input and recordings alone.
+      const { paused } = renderDailyPlan();
+      if (!editing && paused !== taskPaused) renderTask();
+      return;
+    }
     if (busy) return;
     if (
       event.key?.startsWith(`automaticity:v2:${language}:event:`) ||
@@ -3989,6 +4226,7 @@ export async function mountPractice(
     )
       return;
     renderTask();
+    if (session.submittedId) renderDailyPlan();
   });
   window.addEventListener("pagehide", () => {
     disposeRecordingReview?.();
@@ -3998,7 +4236,9 @@ export async function mountPractice(
     microphoneRequest?.abort();
     stream?.getTracks().forEach((track) => track.stop());
     lockRelease?.();
-    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    // Both object URLs are scoped to this page, not persisted in the draft.
+    releaseDraftRecording?.();
+    releaseHistoryRecording?.();
   });
   window.addEventListener("popstate", () => {
     if (editing) saveSession();
@@ -4110,8 +4350,18 @@ export async function mountPractice(
           renderFocus();
         },
         editing,
+        // Starting a fresh exercise removes transient query parameters.
+        // Use the original request when opening the authorized review panel.
+        requested,
       )
     : () => {};
+  // Give a direct review link a keyboard destination only after the
+  // verified teacher panel exists. Leave explicit history links alone.
+  if (staffRole && !openHistory && reviewsDisclosure.open) {
+    const title = reviewsDisclosure.querySelector("summary");
+    title?.focus({ preventScroll: true });
+    title?.scrollIntoView({ block: "start" });
+  }
   // The fragment can arrive before the history panel exists. Wait for the
   // first task layout, and keep the summary's native keyboard behaviour.
   if (openHistory) {

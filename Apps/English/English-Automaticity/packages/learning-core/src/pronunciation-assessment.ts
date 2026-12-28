@@ -1,4 +1,9 @@
 import { recordingQuality } from "./recording-quality";
+// The web upload excludes the optional research engine and its weights.
+// The local review workstation retains the experiment and both notices.
+export function localSoundPreview(hostname: string): boolean {
+  return ["127.0.0.1", "localhost", "[::1]"].includes(hostname);
+}
 export const LOCAL_PRONUNCIATION_MODEL_ID = "hama-js@1.7.0/asr-v3" as const;
 export const localModelAssetManifest = [
   {

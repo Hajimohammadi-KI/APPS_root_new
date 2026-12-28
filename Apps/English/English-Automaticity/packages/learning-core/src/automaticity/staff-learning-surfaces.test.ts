@@ -6,6 +6,9 @@ import { mountDailyNotebook } from "./daily-notebook";
 import { notebookCopy } from "./notebook-practice";
 import { notebookCardLines } from "./practice";
 import { initializeStaffWorkspace } from "./staff-interface";
+// Use the same event keys and task shape as the local progress reader.
+import { eventPrefix } from "./storage";
+import type { PracticeTask } from "./curriculum";
 
 class ElementStub {
   children: (ElementStub | string)[] = [];
@@ -130,6 +133,95 @@ test("learner progress shows next actions without technical skill evidence metho
   expect(summary.textContent).toContain("gespeicherte Antworten");
   expect(summary.textContent).not.toContain("Selbstständige Genauigkeit");
 });
+
+// Distinct writing topics give each saved response a due review. Keep
+// speaking empty so a single saved response does not affect its label.
+for (const language of ["en", "de"] as const)
+  for (const n of [0, 1, 2])
+    test(`${language}: progress labels agree with ${n} saved responses and reviews`, async () => {
+      const de = language === "de";
+      const summary = browser(
+        de ? "/fortschritt" : "/progress",
+        false,
+        language,
+      );
+      const root = new ElementStub("section");
+      const at = new Date(Date.now() - 3 * 86400000).toISOString();
+      const events = packs[language].units
+        .slice(0, n)
+        .map((unit: { tasks: PracticeTask[] }, index: number) => ({
+          version: 2,
+          type: "attempt",
+          id: "count-" + index,
+          language,
+          at,
+          task: unit.tasks.find((task) => task.modality === "writing"),
+          response: {
+            text: de ? "Hallo." : "Hello.",
+            sha256: "a".repeat(64),
+            originalTranscriptSha256: null,
+            transcriptEdited: false,
+          },
+          timing: {
+            startedAt: at,
+            activeMs: null,
+            firstInputMs: null,
+            source: "unavailable",
+          },
+          assistance: {
+            hintCount: 0,
+            exampleSeen: false,
+            solutionRevealed: false,
+            selfReportedAssistance: false,
+          },
+          audio: null,
+          previousAttemptId: null,
+        }));
+      // The fixture only exposes read access, mirroring the overview.
+      const keys = Array.from(
+        { length: n },
+        (_, i) => eventPrefix(language) + "count-" + i,
+      );
+      put("localStorage", {
+        length: n,
+        key: (i: number) => keys[i] ?? null,
+        getItem: (key: string) =>
+          JSON.stringify(events[keys.indexOf(key)]) ?? null,
+      });
+      disposers.push(
+        mountEvidenceOverview(root as unknown as HTMLElement, language),
+      );
+      await Bun.sleep(0);
+      const saved = de
+        ? n === 1
+          ? "gespeicherte Antwort"
+          : "gespeicherte Antworten"
+        : n === 1
+          ? "saved response"
+          : "saved responses";
+      const due = de
+        ? n === 1
+          ? "fällige Wiederholung"
+          : "fällige Wiederholungen"
+        : n === 1
+          ? "due review"
+          : "due reviews";
+      // Compare whole lines. A plural ending can hide behind a singular prefix.
+      const lines = (element: ElementStub) =>
+        element.children.map((child) =>
+          typeof child === "string" ? child : child.textContent,
+        );
+      expect(lines(summary)).toContain(`${n} ${saved}`);
+      expect(lines(summary)).toContain(`${n} ${due}`);
+      expect(lines(root)).toContain(
+        `${de ? "Schreiben" : "Writing"}: ${n} ${saved}`,
+      );
+      expect(lines(root)).toContain(
+        de
+          ? "Sprechen: 0 gespeicherte Antworten"
+          : "Speaking: 0 saved responses",
+      );
+    });
 
 for (const language of ["en", "de"] as const)
   test(`${language}: daily learner notebook keeps the next exercise without progress counters`, async () => {

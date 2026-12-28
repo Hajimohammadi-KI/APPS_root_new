@@ -31,10 +31,14 @@ export function useInstallApp() {
       const result = await promptInstall();
       if (result !== "unavailable") return result;
     }
-    const guide = document.getElementById("installationsschritte");
+    // On Home, open the existing device panel instead of leaving the lesson
+    // path for Settings when the browser has no native installation offer.
+    const guide =
+      document.getElementById("installationsschritte") ??
+      document.querySelector("details#install");
     if (guide instanceof HTMLDetailsElement) {
       guide.open = true;
-      guide.scrollIntoView({ block: "nearest" });
+      guide.scrollIntoView({ block: "start" });
       guide.querySelector("summary")?.focus({ preventScroll: true });
     } else {
       window.location.assign("/einstellungen#installationsschritte");

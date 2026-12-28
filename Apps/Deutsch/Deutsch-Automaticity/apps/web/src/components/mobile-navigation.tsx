@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
+import { Brand } from "@/components/brand";
 import { LearningNavigation } from "@/components/learning-navigation";
 import { Button } from "@/components/ui/button";
 
@@ -17,14 +18,24 @@ export function MobileNavigation({
   const pathname = usePathname();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
+  const closeMenu = useCallback(() => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     if (!open) return;
-    panelRef.current?.querySelector<HTMLElement>("a[href]")?.focus();
+    const mobile = window.matchMedia("(max-width: 899px)");
+    const leaveMobile = () => setOpen(false);
+    mobile.addEventListener("change", leaveMobile);
+    const navigation = panelRef.current?.querySelector(".learning-navigation");
+    const active = navigation?.querySelector<HTMLElement>(
+      '[aria-current="page"]',
+    );
+    (active ?? navigation?.querySelector("a"))?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
+        closeMenu();
         return;
       }
       if (event.key !== "Tab") return;
@@ -45,19 +56,24 @@ export function MobileNavigation({
       }
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+    return () => {
+      mobile.removeEventListener("change", leaveMobile);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, closeMenu]);
 
   if (homePinned && pathname === "/")
     return (
       <Button
         aria-label="Zum angehefteten Menü"
         className="size-11"
-        onClick={() =>
-          document
-            .querySelector("[data-pinned-home-navigation]")
-            ?.scrollIntoView({ block: "start" })
-        }
+        onClick={() => {
+          const menu = document.querySelector("[data-pinned-home-navigation]");
+          menu?.scrollIntoView({ block: "start" });
+          menu
+            ?.querySelector<HTMLAnchorElement>("a[href]")
+            ?.focus({ preventScroll: true });
+        }}
         size="icon"
         variant="ghost"
       >
@@ -77,14 +93,15 @@ export function MobileNavigation({
         size="icon"
         variant="outline"
       >
-        {open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+        <Menu aria-hidden="true" />
       </Button>
       {open ? (
         <>
           <button
             aria-label="Navigation schließen"
             className="german-mobile-menu-scrim"
-            onClick={() => setOpen(false)}
+            onClick={closeMenu}
+            tabIndex={-1}
             type="button"
           />
           <aside
@@ -95,6 +112,19 @@ export function MobileNavigation({
             ref={panelRef}
             role="dialog"
           >
+            <div className="navigation-brand-row">
+              <Brand onNavigate={() => setOpen(false)} />
+              <Button
+                aria-label="Navigation schließen"
+                className="navigation-dismiss"
+                onClick={closeMenu}
+                size="icon"
+                type="button"
+                variant="ghost"
+              >
+                <X aria-hidden="true" />
+              </Button>
+            </div>
             <LearningNavigation
               language="de"
               current={pathname}

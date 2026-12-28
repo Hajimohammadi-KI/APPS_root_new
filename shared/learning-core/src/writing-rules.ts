@@ -2,7 +2,10 @@ import { sentencePatterns } from "./writing-patterns";
 import { tokenizeText } from "./text";
 import { ENGLISH_FINITE_TO_BASE } from "./english-lexicon";
 import { GERMAN_NOUN_CORPUS, GERMAN_NOUNS } from "./german-nouns";
-export { resolveWritingEdits } from "./writing-conflicts";
+import { receives } from "./german-word-roles";
+import { wordTable } from "./word-table";
+// Import the low-level resolver directly. Tutor checks can now re-use local feedback without a module cycle.
+export { resolveWritingEdits } from "./writing-edit-groups";
 export { countPerfectUses } from "./english-lexicon";
 
 export interface WritingIssue {
@@ -212,7 +215,7 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
     // institute, a research and development plan); only a clear clause
     // continuation shows that it is the head noun.
     const clauseBoundary = new Set(
-      "for about on from to with is was are were in at that which today now here there yesterday tomorrow again too".split(
+      "for about on from to with is was are were in at that which today now here there yesterday tomorrow tonight left again too".split(
         " ",
       ),
     );
@@ -243,6 +246,41 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
           w,
         ),
       );
+    // "an bread", "an useful advice": the article itself has to go. A milk or
+    // a rice can be one portion, so for these only the impossible an counts.
+    const strictMass = new Set(
+      "advice information furniture equipment homework luggage".split(" "),
+    );
+    const mass = new Set([
+      ...strictMass,
+      ..."bread rice milk butter sugar salt flour water money cheese meat music traffic".split(
+        " ",
+      ),
+    ]);
+    const describing = new Set(
+      "useful good great nice new old important helpful interesting special extra more different useless expensive cheap fresh cold hot".split(
+        " ",
+      ),
+    );
+    for (let i = 0; i < tokens.length - 1; i++) {
+      const described = describing.has(lower[i + 1] ?? "");
+      const noun = lower[i + (described ? 2 : 1)] ?? "";
+      if (
+        nounPhraseEnds(i + (described ? 3 : 2)) &&
+        ((lower[i] === "an" &&
+          mass.has(noun) &&
+          !(strictMass.has(noun) && !described)) ||
+          (lower[i] === "a" && described && strictMass.has(noun))) &&
+        !(tokens[i]!.text !== lower[i] && !sentenceStart(i)) &&
+        !(noun === "information" && legalSense(i))
+      )
+        add(
+          i,
+          capitalized(i) ? "Some" : "some",
+          "EN_UNCOUNTABLE",
+          "This noun is uncountable in this use; use some or a suitable unit phrase.",
+        );
+    }
     for (let i = 0; i < tokens.length - 1; i++) {
       if (
         nounPhraseEnds(i + 2) &&
@@ -676,7 +714,14 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
         // ", mit dem Student und Professor kämpfen" and ", dem Student und
         // Lehrer begegnen": a relative pronoun.
         !relativeAfterPreposition(articleIndex - 1) &&
-        tokens[articleIndex - 1]?.text !== ","
+        tokens[articleIndex - 1]?.text !== "," &&
+        // "Er ist einen Student": sein takes the nominative, ein Student.
+        !(
+          lower[articleIndex] === "einen" &&
+          /^(?:bin|bist|ist|sind|seid|war|waren|bleibt|blieb)$/u.test(
+            lower[articleIndex - 1] ?? "",
+          )
+        )
       )
         add(
           i,
@@ -751,26 +796,48 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
           "Dieses durch den Artikel bestimmte Nomen wird großgeschrieben.",
         );
     }
-    const sein: Readonly<Record<string, string>> = {
+    const sein = wordTable({
       habe: "bin",
       hast: "bist",
       hat: "ist",
       haben: "sind",
       habt: "seid",
-    };
+    });
     for (let i = 0; i < tokens.length; i++) {
-      if (!sein[lower[i]!]) continue;
+      const other = sein[lower[i]!];
+      if (!other) continue;
       // Capitalized mid-sentence it is a noun or name: in aller Hast, seine Habe.
       if (capitalized(i) && !sentenceStart(i)) continue;
+      // Habe can also be third-person reported speech. Never supply bin
+      // unless ich is present. The clause reviewer handles a confirmed
+      // Konjunktiv I separately, with its own example and explanation.
+      if (
+        lower[i] === "habe" &&
+        lower[i - 1] !== "ich" &&
+        lower[i + 1] !== "ich"
+      )
+        continue;
       let end = i + 1;
       while (
         end < tokens.length &&
         tokens[end]!.kind === "word" &&
-        !["und", "oder", "aber", "weil", "dass"].includes(lower[end]!)
+        !(
+          /^(?:und|oder|aber|weil|dass)$/u.test(lower[end]!) ||
+          // "… nach Rom geflogen wo meine Tante lebt": a clause without comma.
+          (/^(?:wo|wohin|um|als|wenn|obwohl|nachdem|bevor|damit)$/u.test(
+            lower[end]!,
+          ) &&
+            /^(?:gegangen|gekommen|geblieben|geflogen|gereist|angekommen)$/u.test(
+              lower[end - 1]!,
+            ))
+        )
       )
         end++;
       const phrase = lower.slice(i + 1, end).join(" ");
       const finalParticiple = lower[end - 1] ?? "";
+      // "hat das Baby gekommen" may mean bekommen: with an object of its own
+      // the participle, not the auxiliary, can be the slip.
+      if (receives(lower.slice(i + 1, end))) continue;
       const interveningFinite = lower
         .slice(i + 1, end - 1)
         .some((word) =>
@@ -820,7 +887,7 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
       )
         add(
           i,
-          sein[lower[i]!]!,
+          capitalized(i) ? other[0]!.toUpperCase() + other.slice(1) : other,
           "DE_PERFEKT_AUXILIARY",
           "Dieses intransitive Perfekt benötigt hier das Hilfsverb sein.",
         );
@@ -903,7 +970,7 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
       });
     }
     // ihr is also dative "her" and possessive, so it never signals a case error.
-    const dative: Readonly<Record<string, string>> = {
+    const dative = wordTable<string>({
       ich: "mir",
       mich: "mir",
       du: "dir",
@@ -911,8 +978,8 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
       er: "ihm",
       ihn: "ihm",
       wir: "uns",
-    };
-    const accusative: Readonly<Record<string, string>> = {
+    });
+    const accusative = wordTable<string>({
       ich: "mich",
       mir: "mich",
       du: "dich",
@@ -920,12 +987,21 @@ function lineIssues(source: string, language: "en" | "de"): WritingIssue[] {
       er: "ihn",
       ihm: "ihn",
       wir: "uns",
-    };
+    });
     for (let i = 0; i < tokens.length - 1; i++) {
       // seit before a nominative pronoun is the conjunction (Seit ich hier wohne).
       if (lower[i] === "seit" && pronouns.has(lower[i + 1]!)) continue;
       // Capitalized "Du" and "Ich" are nouns: mit Du anreden, kein Du ohne Ich.
       if (capitalized(i + 1)) continue;
+      // "nach ihn draußen": the pronoun stands inside "nach draußen" and is
+      // the object of the verb. The dative would only hide that.
+      if (
+        lower[i] === "nach" &&
+        /^(?:draußen|drinnen|oben|unten|hinten|vorne?|links|rechts|hause)$/u.test(
+          lower[i + 2] ?? "",
+        )
+      )
+        continue;
       if (infinitiveClause(i) || fixedPhrase(i)) continue;
       // A pre-nominal attribute: "für mir unbekannte Wörter", also after an
       // adverb or coordination: "gegen mir völlig unbekannte Gegner".

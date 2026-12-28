@@ -1,3 +1,4 @@
+import { phraseInFront } from "./german-fronting";
 import {
   englishOrder,
   englishQuestions,
@@ -6,12 +7,53 @@ import {
   swapGermanPair,
 } from "./word-order";
 import { phraseIssues } from "./german-phrases";
+// Keep auxiliary-order coaching in the ungraded draft pass only.
+import { advancedWritingIssues } from "./advanced-writing";
+// These optional draft explanations are kept outside the evaluator and closed tasks.
+import { complexAgreement } from "./complex-agreement";
+import { complexClauses } from "./complex-clauses";
+import { academicInflection, englishInflection } from "./academic-inflection";
 import { academicObject, conversationPartner } from "./local-writing-clauses";
 // Advisory patterns for an open draft only. These suggestions never enter
 // grading, a closed answer key, or the learner's saved response.
 import type { WritingIssue } from "./writing-rules";
+import {
+  generalSentenceIssues,
+  guessesPresent,
+  misreads,
+} from "./general-sentence-rules";
+import { knownGermanWord } from "./local-writing";
 import { englishTransfer, germanTransfer } from "./transfer-patterns";
 import { englishSentences, germanSentences } from "./sentence-patterns";
+import { englishDraftRevisions } from "./english-draft-revisions";
+import { germanDraftRevisions } from "./german-draft-revisions";
+import { englishClauseReview } from "./english-clause-review";
+import { englishNounUsage } from "./english-noun-usage";
+import { englishWordForms } from "./english-word-forms";
+import { englishEssayIssues } from "./english-essay";
+import { germanClauseReview } from "./german-clause-review";
+import { germanNounReview } from "./german-noun-review";
+import { countedNouns } from "./counted-nouns";
+import { englishPastTime } from "./english-past-time";
+import { germanObjectArticles } from "./german-object-articles";
+import { germanSecondAuxiliary } from "./german-second-auxiliary";
+import { germanSubjectArticles } from "./german-subject-articles";
+import { englishEverydayErrors } from "./english-everyday-errors";
+import { germanEverydayErrors } from "./german-everyday-errors";
+import { germanVerbForms } from "./german-verb-table";
+import { hypotheticalOrder } from "./german-word-roles";
+import { germanAgreementReview } from "./german-agreement-review";
+import { sentenceBoundaries } from "./sentence-boundaries";
+// Extra beginner practice suggestions stay in the ungraded draft pipeline.
+import {
+  beginnerEnglish,
+  beginnerGerman,
+  beginnerQuestions,
+} from "./beginner-draft-revisions";
+// Keep the level-specific suggestions in this ungraded review layer only.
+import { levelEnglish, levelEnglishQuestions } from "./english-level-revisions";
+// Use the full declarative frame for German agreement and insertion checks.
+import { levelGerman, levelGermanQuestions } from "./german-level-revisions";
 export type Rule = readonly [
   RegExp,
   string,
@@ -46,6 +88,7 @@ const componentCount =
 const componentNoun =
   "(?:section|chapter|part|module|element|component|stage|unit|step|table)";
 const en: Rule[] = [
+  ...englishDraftRevisions,
   ...englishTransfer,
   ...englishSentences,
   // A reporting phrase is essential here. A direct "When does ...?"
@@ -384,6 +427,7 @@ function conversationCase(prefix: string, suffix: string): Rule {
   ];
 }
 const de: Rule[] = [
+  ...germanDraftRevisions,
   // Require the final particle of teilnehmen. Without teil, an can
   // express motion toward a place and an accusative may be appropriate.
   [
@@ -527,7 +571,7 @@ const de: Rule[] = [
     (s) => s + (/e$/u.test(s) ? "n" : "en"),
   ],
   [
-    /^(?:(?:Obwohl|Weil|Wenn|Nachdem|Bevor|Sobald|Falls|Während|Als) [^,;:]{3,110}|(?:Wäre|Hätte|Wären|Hätten) [^,;:]{3,110}), ((?:wir|sie|ich|er|es|du|ihr) (?:gingen|fuhren|blieben|kamen|waren|hatten|haben|sind|müssen|mussten|sollten|konnten|wollten|werden|können|wollen|hätten|wären|würden|lernen|gehen|fahren|bleiben|kommen|arbeiten|machen|ging|kam|blieb|war|bin|ist|gehe|muss|werde|hat|habe|wird|hätte|wäre|würde|kann|kommt|geht|lernt|fährt|bleibt))(?= |$)/du,
+    /^(?:Obwohl|Weil|Wenn|Nachdem|Bevor|Sobald|Falls|Während|Als) [^,;:]{3,110}, ((?:wir|sie|ich|er|es|du|ihr) (?:gingen|fuhren|blieben|kamen|waren|hatten|haben|sind|müssen|mussten|sollten|konnten|wollten|werden|können|wollen|hätten|wären|würden|lernen|gehen|fahren|bleiben|kommen|arbeiten|machen|ging|kam|blieb|war|bin|ist|gehe|muss|werde|hat|habe|wird|hätte|wäre|würde|kann|kommt|geht|lernt|fährt|bleibt))(?= |$)/du,
     "fronted",
     "Der Nebensatz besetzt das Vorfeld. Danach folgt das finite Verb.",
     (s, match) => {
@@ -753,66 +797,272 @@ const fa: Record<string, string> = {
 };
 const wordOrderRules = {
   en: {
-    question: [...en, ...englishQuestions],
-    statement: [...en, ...englishOrder],
+    // Keep direct quantity questions out of statements and quoted fragments.
+    question: [
+      ...en,
+      ...englishQuestions,
+      ...beginnerQuestions,
+      ...levelEnglishQuestions,
+    ],
+    statement: [...en, ...englishOrder, ...levelEnglish],
   },
   de: {
-    question: [...de, ...germanOrder, ...germanQuestions],
-    statement: [...de, ...germanOrder],
+    // Restrict spelling in direct technical questions to that sentence type.
+    question: [
+      ...de,
+      ...germanOrder,
+      ...germanQuestions,
+      ...levelGermanQuestions,
+    ],
+    statement: [...de, ...germanOrder, ...levelGerman],
   },
 };
+
+// Match against ordinary spaces, then use UTF-16 offsets in the original
+// clause for both the displayed excerpt and the replacement boundaries.
+function clauseSpacing(raw: string) {
+  if (!/ {2}|[\t\u00a0\u202f]/u.test(raw)) return { clause: raw };
+  const offsets: number[] = [];
+  let clause = "";
+  for (let i = 0; i < raw.length; i++) {
+    const char = raw[i]!;
+    const space = /[ \t\u00a0\u202f]/u.test(char);
+    if (space && clause.endsWith(" ")) continue;
+    offsets.push(i);
+    clause += space ? " " : char;
+  }
+  offsets.push(raw.length);
+  return { clause, offsets };
+}
+
+// Only rescan a second subject after an independent first predicate.
+// "My friend and my sister work ..." and "I watched my brother drive"
+// must never be split into singular subjects.
+function clauseSections(text: string, language: "en" | "de") {
+  const sections: { start: number; value: string }[] = [];
+  if (text.length > 640) return sections;
+  const separator =
+    language === "en"
+      ? /(?:, (?:but|and|yet|so) |; )(?=(?:I|we|you|he|she|they|my|your|our|the|his|her|their) )/gu
+      : /(?:, (?:aber|und|denn|doch) | und |; )(?=(?:ich|du|er|sie|es|wir|ihr|Sie) )|, (?=(?:weil|obwohl|damit|bevor|nachdem|sobald|wenn) )/gu;
+  let start = 0;
+  const save = (end: number) => {
+    const piece = text.slice(start, end);
+    if (piece.length > 5)
+      sections.push({ start, value: piece[0]!.toUpperCase() + piece.slice(1) });
+  };
+  for (const join of text.matchAll(separator)) {
+    const end = join.index!;
+    if (end - start < 8) continue;
+    if (join[0] === ", and " && text.slice(start, end).includes(",")) continue;
+    if (
+      join[0] === " und " &&
+      !/^(?:Ich|Wir|Du|Sie|Er|Ihr|ich|wir|du|sie|er|ihr) [a-zäöüß]+ /u.test(
+        text.slice(start, end),
+      )
+    )
+      continue;
+    save(end);
+    if (join[0] === ", ") return sections;
+    start = end + join[0].length;
+  }
+  if (start) save(text.length);
+  return sections;
+}
+
+/** ", ruf mich an", ", lassen Sie es": a verb opens the clause after next. */
+function laterMainClause(rest: string) {
+  const [, verb, next] =
+    /^[^.!?,;:]*, (\p{Ll}+) (du|ihr|Sie|mich|mir|uns|ich|wir|er|sie|es|man|bitte|doch|einfach|sofort)(?!\p{L})/u.exec(
+      rest,
+    ) ?? [];
+  // "…, sagen Sie es mir" asks for something.
+  if (next === "Sie" && /en$/u.test(verb!)) return true;
+  return (
+    !!verb &&
+    // "…, sagt er" only names the speaker.
+    !/^(?:sag|mein|frag|denk|dach|glaub|schr[ei]+b|antwort|erzähl|erklär|find|fand|rief|ruft)\p{Ll}*$/u.test(
+      verb,
+    ) &&
+    (/^(?:bleib|denk|fahr|frag|geh|gib|hilf|hol|hör|iss|komm|lass|lies|mach|nimm|ruf|sag|schau|schick|schreib|sei|sieh|trink|zeig)e?$/u.test(
+      verb,
+    ) ||
+      germanVerbForms(verb).some(([, form]) => form !== "participle"))
+  );
+}
+
 export function revisionIssues(
   text: string,
   language: "en" | "de",
   support: "en" | "de" | "fa",
 ): WritingIssue[] {
   const result: WritingIssue[] =
-    language === "de" ? phraseIssues(text, support) : [];
+    language === "de"
+      ? [
+          ...phraseIssues(text, support),
+          ...germanClauseReview(text, support),
+          ...germanNounReview(text, support),
+          ...germanSubjectArticles(text, support),
+          ...germanObjectArticles(text, support),
+          ...germanSecondAuxiliary(text, support),
+          ...countedNouns(text, "de", support),
+          ...academicInflection(text, support),
+          ...germanAgreementReview(text, support),
+        ]
+      : [
+          ...englishClauseReview(text, support),
+          ...englishNounUsage(text, support),
+          ...englishWordForms(text, support),
+          ...countedNouns(text, "en", support),
+          ...englishPastTime(text, support),
+          // Confirm a count boundary or an explicit comparator before suggesting an edit.
+          ...englishInflection(text, support),
+          ...englishEssayIssues(text, support),
+        ];
+  // Submit original offsets to the same overlap and second-pass checks as
+  // other draft suggestions. Do not silently apply an edit to an answer.
+  result.push(...advancedWritingIssues(text, language, support));
+  // Use the entire draft so the matrix predicate can follow an embedded clause.
+  result.push(...complexAgreement(text, language, support));
+  // Keep the new clause constructions in ungraded advice only. The answer
+  // key, the learner's response and the assessment verdict do not change.
+  result.push(...complexClauses(text, language, support));
+  result.push(...sentenceBoundaries(text, language, support));
   for (const m of text.matchAll(/(?:^|[.!?]\s+)([^.!?\n\r]+)/gu)) {
-    const clause = m[1]!.trim(),
-      offset = m.index! + m[0].indexOf(clause);
+    const raw = m[1]!.trim();
+    const offset = m.index! + m[0].indexOf(raw);
+    // A reference such as Vol. I is a single subject. The dot does not
+    // introduce a new first-person sentence to which a verb rule can apply.
+    if (
+      language === "en" &&
+      /^I\b/u.test(raw) &&
+      /\b(?:vol|art|bk|ch|chap|no|nr|p|pp|fig|sec|para|ed)\.\s+$/iu.test(
+        text.slice(0, offset),
+      )
+    )
+      continue;
+    const { clause, offsets } = clauseSpacing(raw);
     const mode =
       text[m.index! + m[0].length] === "?" ? "question" : "statement";
-    for (const [
-      pattern,
-      ruleId,
-      message,
-      edit,
-      persianMessage,
-    ] of wordOrderRules[language][mode]) {
-      // A stand-alone direct question and an embedded wh-clause can
-      // start with identical words. Use the actual sentence punctuation.
-      if (
-        mode === "question" &&
-        (ruleId === "coordSubject" ||
-          (ruleId === "dependentOrder" && !clause.includes(",")))
-      )
-        continue;
-      const match = pattern.exec(clause);
-      if (!match) continue;
-      // Another sentence can establish a deliberate narrative present.
-      // Keep tense suggestions limited to one independent report.
-      if (
-        ruleId === "finishedReport" &&
-        ![clause, clause + "."].includes(text.trim())
-      )
-        continue;
-      const original = match[1]!,
-        replacement = edit(original, match);
-      if (!replacement || replacement === original) continue;
-      const start = offset + match.indices![1]![0];
-      result.push({
-        start,
-        end: start + original.length,
-        original,
-        replacement,
-        ruleId,
-        message:
-          support === "fa"
-            ? (persianMessage ?? fa[ruleId] ?? message)
-            : message,
-      });
+    const scan = (value: string, base: number, rules: readonly Rule[]) => {
+      for (const [pattern, ruleId, message, edit, persianMessage] of rules) {
+        // A stand-alone direct question and an embedded wh-clause can
+        // start with identical words. Use the actual sentence punctuation.
+        if (
+          mode === "question" &&
+          (ruleId === "coordSubject" ||
+            (ruleId === "dependentOrder" && !clause.includes(",")))
+        )
+          continue;
+        const first = pattern.exec(value);
+        if (!first) continue;
+        // Another sentence can establish a deliberate narrative present.
+        // Keep tense suggestions limited to one independent report.
+        if (
+          ruleId === "finishedReport" &&
+          ![raw, raw + "."].includes(text.trim())
+        )
+          continue;
+        const matches =
+          !pattern.source.startsWith("^") &&
+          first.index + first[0].length < value.length &&
+          /[,;]|\b(?:and|but|or|und|oder|aber)\b/u.test(value)
+            ? value.matchAll(new RegExp(pattern.source, pattern.flags + "g"))
+            : [first];
+        for (const match of matches) {
+          const replacement = edit(match[1]!, match);
+          if (!replacement || replacement === match[1]) continue;
+          const [from, to] = match.indices![1]!;
+          const start = offset + (offsets?.[base + from] ?? base + from);
+          const end = offset + (offsets?.[base + to] ?? base + to);
+          const original = text.slice(start, end);
+          if (original === replacement) continue;
+          result.push({
+            start,
+            end,
+            original,
+            replacement,
+            ruleId,
+            message:
+              support === "fa"
+                ? (persianMessage ?? fa[ruleId] ?? message)
+                : message,
+          });
+        }
+      }
+    };
+    scan(clause, 0, wordOrderRules[language][mode]);
+    if (mode === "statement") {
+      // Check the whole statement first so a subordinate clause or the
+      // second half of a compound subject cannot look like a new sentence.
+      scan(clause, 0, language === "en" ? beginnerEnglish : beginnerGerman);
+      for (const section of clauseSections(clause, language))
+        scan(
+          section.value,
+          section.start,
+          language === "en" ? englishDraftRevisions : germanDraftRevisions,
+        );
     }
   }
-  return result;
+  // A bare verb beside a finished time ("He go there last week") may stand for
+  // the past. Do not present the present tense as its correction.
+  const specific = result.filter((issue) => {
+    if (misreads(text, language, issue, knownGermanWord)) return false;
+    if (language === "en") return !guessesPresent(text, issue);
+    const before = text.slice(0, issue.start);
+    // A dash already separates "— bevor ich ging" and "— sondern".
+    if (issue.replacement.startsWith(",") && /[–—]\s*$/u.test(before))
+      return false;
+    // "Wie auch immer, ihr braucht" is a remark, not a dependent clause.
+    return !(
+      /(?:afterDependent|fronted|deInitial)$/u.test(issue.ruleId) &&
+      (/(?:^|[.!?]\s+)(?:(?:Wie|Was|Wer|Wo) auch immer|Ob [^.!?,]* oder [^.!?,]*), $/u.test(
+        before,
+      ) ||
+        // "Was jetzt ist, es wird nicht bleiben": es takes up the whole clause
+        // again, so changing places cannot be the repair.
+        (/^(?:es|er|das|der) /u.test(issue.original) &&
+          /(?:^|[.!?]\s+)(?:Was|Wer) [^.!?,]*, $/u.test(before)) ||
+        // "Falls du merkst, es geht nicht, ruf mich an": the main clause comes
+        // later, and the clause in the middle says what somebody notices.
+        laterMainClause(text.slice(issue.end)) ||
+        // "… gefallen… nun, ich habe": the sentence starts again.
+        /(?:…|\.{3})[^.!?]*$|[,–—] (?:na |nun |also )?(?:nun|ja|naja|tja|also|gut|schön|ach|nein|okay|ok), $/u.test(
+          before,
+        ) ||
+        hypotheticalOrder(
+          (before + text.slice(issue.start))
+            .slice(/[^.!?;:]*$/u.exec(before)!.index)
+            .trimStart(),
+        ) ||
+        phraseInFront(
+          before
+            .split(/[.!?;:]\s+/u)
+            .at(-1)!
+            .replace(/,\s*$/u, ""),
+        ))
+    );
+  });
+  if (language === "en")
+    specific.push(
+      ...englishEverydayErrors(text, support, specific, (issue) =>
+        misreads(text, "en", issue),
+      ),
+    );
+  else
+    specific.push(
+      ...germanEverydayErrors(text, support, specific, (issue) =>
+        misreads(text, "de", issue),
+      ),
+    );
+  return [
+    ...specific,
+    ...generalSentenceIssues(
+      text,
+      language,
+      support,
+      specific,
+      knownGermanWord,
+    ),
+  ];
 }

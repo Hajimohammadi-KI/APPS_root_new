@@ -87,10 +87,19 @@ try {
     });
     await page.addScriptTag({ content: await readFile(bundle, "utf8") });
     await expect(page.locator("#choice")).toHaveText("Storage unavailable");
+    // A Persian learner interface must still emit a course-language form.
+    const review = page.locator(".human-speech-review");
+    await expect(review).toHaveAttribute("lang", language);
+    await expect(review).toHaveAttribute("dir", "ltr");
+    await expect(review).not.toContainText(/\p{Script=Arabic}/u);
+    const reviewButton = review.getByRole("button", {
+      name:
+        language === "de"
+          ? "Paket für die Lehrkraft herunterladen"
+          : "Download audio review packet",
+    });
     await page.locator(".human-speech-review > summary").click();
-    await page
-      .getByRole("button", { name: "دریافت بستهٔ صوت برای بازبینی معلم" })
-      .click();
+    await reviewButton.click();
     await page.locator("#toggle").click();
     await page.waitForTimeout(650);
     assert.equal(
@@ -99,16 +108,20 @@ try {
       `${language}: a disabled/changed recording still downloaded`,
     );
     await page.locator("#toggle").click();
-    await expect(
-      page.getByRole("button", { name: "دریافت بستهٔ صوت برای بازبینی معلم" }),
-    ).toBeEnabled();
-    await page
-      .getByRole("button", { name: "دریافت بستهٔ صوت برای بازبینی معلم" })
-      .click();
+    await expect(reviewButton).toBeEnabled();
+    await reviewButton.click();
     await expect.poll(() => downloads.length).toBe(1);
     const html = await readFile(await downloads[0].path(), "utf8");
     assert.ok(html.includes("data:audio/webm;base64,"));
-    assert.ok(html.includes("No automatic pronunciation grade"));
+    // The exported document must also work on its own on a second device.
+    assert.ok(
+      html.includes(
+        language === "de"
+          ? "Keine automatische Aussprachebewertung"
+          : "No automatic pronunciation grade",
+      ),
+    );
+    assert.doesNotMatch(html, /lang="fa"|dir="rtl"|\p{Script=Arabic}/u);
     assert.deepEqual(errors, []);
     console.log(
       `${language}: blocked storage, export cancellation and selected-audio download passed offline.`,

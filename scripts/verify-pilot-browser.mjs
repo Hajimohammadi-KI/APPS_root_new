@@ -166,6 +166,48 @@ try {
             "local report without a network or learner data",
             async () => {
               await open("/support#local-report");
+              // Visibility alone passed even with the form four screens
+              // below the link. Verify the destination after hydration.
+              const heading = page.locator("#contact-title");
+              await expect(heading).toBeFocused({ timeout: 7500 });
+              // The preferred help language can change the height of the
+              // preceding guide. Check the settled layout, not a transient frame.
+              await page.waitForLoadState("networkidle");
+              await page.evaluate(() => document.fonts.ready.then(() => true));
+              await expect(heading).toBeInViewport({ ratio: 1 });
+              await expect
+                .poll(async () => {
+                  const y = (await heading.boundingBox())?.y ?? -1;
+                  return y >= 56 && y <= 180;
+                })
+                .toBe(true);
+              await page.keyboard.press("Tab");
+              await expect(page.locator("#contact-category")).toBeFocused();
+              // A 44px select can be visually empty when a desktop style
+              // consumes its entire height with padding on a small screen.
+              assert(
+                await page.locator("#contact-category").evaluate((select) => {
+                  const s = getComputedStyle(select);
+                  const height =
+                    select.clientHeight -
+                    parseFloat(s.paddingTop) -
+                    parseFloat(s.paddingBottom);
+                  const width =
+                    select.clientWidth -
+                    parseFloat(s.paddingLeft) -
+                    parseFloat(s.paddingRight);
+                  const canvas = document
+                    .createElement("canvas")
+                    .getContext("2d");
+                  canvas.font = s.fontSize + " " + s.fontFamily;
+                  return (
+                    height >= parseFloat(s.fontSize) &&
+                    Array.from(select.options).every(
+                      (item) => canvas.measureText(item.text).width <= width,
+                    )
+                  );
+                }),
+              );
               const message = page.locator("#contact-message");
               await expect(message).toBeVisible({ timeout: 2600 });
               await page.waitForLoadState("networkidle");

@@ -74,6 +74,11 @@ async function exercise(browser, device, base, index) {
     await expect(page.locator("[data-coach-form]")).toBeVisible({
       timeout: 15000,
     });
+    // The form renders before the coach has loaded its lesson and review data.
+    // A forced navigation during either download cancels it in WebKit. Inspect
+    // the settled layout and keep reporting all actual browser errors below.
+    await page.waitForLoadState("networkidle", { timeout: 45000 });
+    await fit();
     await visit("/#progress-sync");
     const panel = page.locator("[data-progress-sync]");
     await expect(panel).toHaveAttribute("data-status", "off");

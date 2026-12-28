@@ -59,6 +59,52 @@ test("the saved failed practice answer uses the correction lesson without editin
   }
 });
 
+// An older saved task can be missing a reference. Keep the assessment and
+// learner's response, without inventing a model or printing an absent value.
+test("missing closed references leave a repair ungraded by the renderer", () => {
+  const previous = globalThis.document;
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { createElement: () => new NodeStub() },
+  });
+  try {
+    for (const language of ["en", "de"] as const) {
+      const target = new NodeStub();
+      const task = {
+        id: language + ".test.missing-key",
+        modality: "writing",
+        answerPolicy: "closed",
+        acceptedAnswers: [],
+      } as PracticeTask;
+      const assessment = { verdict: "needs_repair" as const, correction: null };
+      const answer = language === "en" ? "I is here." : "Ich ist hier.";
+      showAssessmentFeedback(
+        target as unknown as HTMLElement,
+        "Review this answer.",
+        answer,
+        [],
+        language,
+        undefined,
+        task,
+        assessment,
+      );
+      const html = target.children
+        .map((child) => (child as NodeStub).innerHTML)
+        .join("");
+      expect(html).not.toContain('class="correction-sentence"');
+      expect(html).not.toContain("undefined");
+      expect(html).not.toContain('data-correction-verdict="pass"');
+      expect(assessment).toEqual({ verdict: "needs_repair", correction: null });
+      expect(task.acceptedAnswers).toEqual([]);
+    }
+  } finally {
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: previous,
+    });
+  }
+});
+
 test("the saved unassessed practice answer does not reveal the task's model as its correction", () => {
   const previous = globalThis.document;
   Object.defineProperty(globalThis, "document", {

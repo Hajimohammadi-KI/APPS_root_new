@@ -402,7 +402,11 @@ function german(line: string): Reading | undefined {
     if (/^(?:fäng|fang)/u.test(finite))
       return lead ? reading(original, null, "incomplete") : undefined;
     if (
-      /^(?:zum |zur |nach Hause)/u.test(tail) &&
+      // "Wo bist du zur Zeit?" and "Wann ist sie nach Hause gekommen?" lack
+      // nothing. Only a bare destination asks for a verb of movement.
+      /^(?:zum (?:Arzt|Bahnhof|Flughafen|Hotel|Kurs|Markt|Park|Strand|Supermarkt|Unterricht|Zug)|zur (?:Apotheke|Arbeit|Bank|Bibliothek|Haltestelle|Kirche|Post|Schule|Uni|Universität)|nach Hause)$/u.test(
+        tail,
+      ) &&
       !/^(?:komm|geh|fahr|fähr)/u.test(finite)
     )
       return first || (middle && !last)
@@ -476,7 +480,18 @@ export function conversationAdvice(
       points: [],
       model: false,
       example: undefined,
-      draftHint: reasons[r.reason][support],
+      // "Weißt du, was willst du von Tom?": willst may be the main verb, but
+      // its place is the same open point in both readings.
+      draftHint:
+        reasons[
+          language === "de" &&
+          r.reason === "incomplete" &&
+          /, (?:was|wer|wen|wem|wie|wo|wohin|woher|wann|warum) \p{Ll}+ (?:ich|du|er|sie|es|wir|ihr|man|Sie)(?!\p{L})/u.test(
+            text,
+          )
+            ? "deOrder"
+            : r.reason
+        ][support],
     };
   if (r.candidate === r.original) return null;
   const correction = proposed(text, r);
@@ -522,7 +537,14 @@ export function conversationAdvice(
       },
     ],
     model: false,
-    example: undefined,
+    // Illustrate embedded word order with a different example. Do
+    // not attach this practice to a request or an unresolved reading.
+    example:
+      r.reason === "order" || r.reason === "separable"
+        ? language === "de"
+          ? "Ich weiß nicht, wann die Schule anfängt."
+          : "I wonder when the museum opens."
+        : undefined,
     followup,
   };
 }

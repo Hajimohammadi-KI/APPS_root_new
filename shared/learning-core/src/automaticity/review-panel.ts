@@ -1,8 +1,10 @@
 import type { AssessmentEvent, Language, Verdict } from "./contracts";
 import type { CurriculumPack } from "./curriculum";
+import { showReviewerPrompt } from "./content-review";
 import { readAutomaticityEvents, appendAutomaticityEvent } from "./storage";
 import { reduceAutomaticityEvents } from "./evidence";
 import { readRecording } from "./media";
+import { recordingCopyLink } from "./recording-playback";
 import { sha256 } from "./backup";
 import { mountAssessmentFeedbackPanel } from "./assessment-feedback-panel";
 import { qualifyHumanReview, readHumanReviewManifest } from "./human-review";
@@ -28,12 +30,17 @@ export function mountReviewPanel(
   pack: CurriculumPack,
   onSaved: () => void,
   canEdit = true,
+  // The exercise bootstrap may already have consumed the original URL.
+  request = new URLSearchParams(location.search),
 ): () => void {
   const en = language === "en",
     t = (a: string, b: string) => (en ? a : b);
   const details = node("details");
   details.id = "response-review";
-  details.open = new URLSearchParams(location.search).get("review") === "1";
+  // A deep link is a temporary view. Only an explicit selection replaces
+  // the teacher's saved row, even across a live refresh of the panel.
+  let linkedAttempt = request.get("attempt");
+  details.open = request.get("review") === "1" || linkedAttempt !== null;
   details.append(
     node(
       "summary",
@@ -183,11 +190,13 @@ export function mountReviewPanel(
   details.append(form);
   const refreshFeedbackMemory = mountAssessmentFeedbackPanel(details, pack);
   root.append(details);
+  // A local confirmation binds both the original audio and the reviewed
+  // transcript. Until it is complete there is no evidence to save.
   let selectedId = "",
     audioReview: {
       sha256: string;
-      confirmed: boolean;
-      transcriptSha256?: string;
+      confirmed: true;
+      transcriptSha256: string;
     } | null = null,
     audioUrl: string | null = null,
     displayGeneration = 0,
@@ -198,9 +207,7 @@ export function mountReviewPanel(
   >();
   try {
     selectedId =
-      new URLSearchParams(location.search).get("attempt") ??
-      localStorage.getItem(reviewSelectionKey(language)) ??
-      "";
+      linkedAttempt ?? localStorage.getItem(reviewSelectionKey(language)) ?? "";
   } catch {
     /* Response selection is optional. */
   }
@@ -302,10 +309,15 @@ export function mountReviewPanel(
     media.replaceChildren();
     status.textContent = "";
     if (!row) {
-      original.textContent = t(
-        "No saved responses yet.",
-        "Noch keine gespeicherten Antworten.",
-      );
+      // Do not silently substitute the newest answer for an unavailable
+      // link. A reviewer must actively choose another response first.
+      original.textContent =
+        linkedAttempt !== null
+          ? t(
+              "This response is not available on this device. Choose a saved response to review.",
+              "Diese Antwort ist auf diesem Gerät nicht verfügbar. Wähle eine gespeicherte Antwort zur Prüfung aus.",
+            )
+          : t("No saved responses yet.", "Noch keine gespeicherten Antworten.");
       prompt.textContent = "";
       save.disabled = true;
       return;
@@ -367,7 +379,8 @@ export function mountReviewPanel(
             "The saved draft could not be read or updated. It was kept. Download your current draft before leaving.",
             "Der gespeicherte Entwurf konnte nicht gelesen oder aktualisiert werden. Er bleibt erhalten. Lade deinen aktuellen Entwurf vor dem Verlassen herunter.",
           );
-    if (canEdit)
+    // Merely visiting a link must not overwrite an existing preference.
+    if (canEdit && linkedAttempt === null)
       try {
         localStorage.setItem(reviewSelectionKey(language), selectedId);
       } catch {
@@ -392,11 +405,14 @@ export function mountReviewPanel(
         );
       }
     }
-    prompt.textContent =
-      pack.units
-        .flatMap((unit) => unit.tasks)
-        .find((task) => task.id === row.attempt.task.id)?.prompt ??
-      t(
+    // Keep the submitted response verbatim. Only a known translation
+    // prompt gets the same English reference used in content review.
+    const task = pack.units
+      .flatMap((unit) => unit.tasks)
+      .find((item) => item.id === row.attempt.task.id);
+    if (task) showReviewerPrompt(prompt, task);
+    else
+      prompt.textContent = t(
         "Earlier practice: the original prompt and assistance are not established. Recordings remain available in the audio library.",
         "Frühere Übung: Originalaufgabe und Hilfen sind nicht belegt. Aufnahmen bleiben in der Audiobibliothek verfügbar.",
       );
@@ -407,6 +423,8 @@ export function mountReviewPanel(
       );
       play.type = "button";
       play.onclick = () => {
+        // A retry can appear during a save if decoding failed in the meantime.
+        if (saving || generation !== displayGeneration) return;
         void (async () => {
           const audio = await readRecording(
             indexedDB,
@@ -430,10 +448,11 @@ export function mountReviewPanel(
           if (generation !== displayGeneration || selectedId !== row.attempt.id)
             return;
           if (audioUrl) URL.revokeObjectURL(audioUrl);
-          audioUrl = URL.createObjectURL(audio.blob);
+          // Keep the verified source separate from changes to the media element.
+          const originalUrl = URL.createObjectURL(audio.blob);
+          audioUrl = originalUrl;
           const player = node("audio");
           player.controls = true;
-          player.src = audioUrl;
           media.replaceChildren(player);
           const confirmed = node("input");
           confirmed.type = "checkbox";
@@ -447,8 +466,30 @@ export function mountReviewPanel(
           );
           label.prepend(confirmed);
           media.append(label);
+          // A delayed event from a replaced player must not affect a retry
+          // or the next response. Keep the original in local storage on failure.
+          const currentPlayer = () =>
+            generation === displayGeneration && media.contains(player);
+          player.onerror = () => {
+            if (!currentPlayer()) return;
+            audioReview = null;
+            const message = node(
+              "p",
+              t(
+                "This browser cannot play the recording. The transcript is unconfirmed. Try loading the original again.",
+                "Dieser Browser kann die Aufnahme nicht abspielen. Das Transkript ist unbestätigt. Lade das Original erneut.",
+              ),
+            );
+            message.setAttribute("role", "alert");
+            message.dataset.recordingUnavailable = "";
+            // External playback cannot establish listening evidence. Keep only a
+            // deliberate copy action and a retry, with no confirmation checkbox.
+            const copy = recordingCopyLink(audio.blob, originalUrl, language);
+            if (copy) message.append(" ", copy);
+            media.replaceChildren(message, play);
+          };
           player.onended = () => {
-            if (generation === displayGeneration && !saving) {
+            if (currentPlayer() && !saving) {
               const ranges: [number, number][] = [];
               for (let i = 0; i < player.played.length; i++)
                 ranges.push([player.played.start(i), player.played.end(i)]);
@@ -456,18 +497,27 @@ export function mountReviewPanel(
                 ranges,
                 player.duration,
               );
+              // An incomplete playback cannot carry an earlier check forward.
+              if (confirmed.disabled) {
+                confirmed.checked = false;
+                audioReview = null;
+              }
             }
           };
           confirmed.onchange = () => {
-            if (generation === displayGeneration)
-              audioReview = {
-                sha256: row.attempt.audio!.sha256,
-                confirmed: confirmed.checked,
-                transcriptSha256: confirmed.checked
-                  ? row.attempt.response.sha256
-                  : undefined,
-              };
+            // Unchecking clears both references together. A stale player
+            // cannot change the confirmation of the newly displayed draft.
+            if (!currentPlayer() || saving || confirmed.disabled) return;
+            audioReview = confirmed.checked
+              ? {
+                  sha256: row.attempt.audio!.sha256,
+                  confirmed: true,
+                  transcriptSha256: row.attempt.response.sha256,
+                }
+              : null;
           };
+          // Install the failure handler before the browser starts decoding.
+          player.src = originalUrl;
         })().catch((error) => {
           if (generation === displayGeneration)
             status.textContent = String(error);
@@ -491,12 +541,17 @@ export function mountReviewPanel(
       option.value = row.attempt.id;
       select.append(option);
     }
-    if (available.some((row) => row.attempt.id === selectedId))
+    // Keep an unavailable link unselected, including when a second tab
+    // creates a new response while the reviewer is looking at this panel.
+    if (linkedAttempt !== null) select.value = linkedAttempt;
+    else if (available.some((row) => row.attempt.id === selectedId))
       select.value = selectedId;
     display();
   };
   select.onchange = () => {
     persist();
+    // The native select change is the teacher's explicit choice.
+    linkedAttempt = null;
     display();
   };
   form.addEventListener("input", (event) => {
@@ -520,7 +575,9 @@ export function mountReviewPanel(
         | HTMLButtonElement
       >("input,select,textarea,button"),
     );
-    const capturedAudioReview = audioReview ? { ...audioReview } : null;
+    // Each check creates a fresh binding. Keep its identity so an error
+    // while waiting for approval cannot certify an invalidated recording.
+    const capturedAudioReview = audioReview;
     form.setAttribute("aria-busy", "true");
     void (async () => {
       const row = rows().find((row) => row.attempt.id === selectedId);
@@ -581,6 +638,10 @@ export function mountReviewPanel(
         feedback.value,
         correction.value,
       ]);
+      // Disabling inputs only protects this tab. The qualification request
+      // below yields long enough for another editor to replace this draft.
+      const submittedDraft = entry.raw;
+      const submittedKey = reviewDraftKey(language, row.attempt.id);
       const approved =
         reviewer.value === "human"
           ? await qualifyHumanReview(
@@ -595,7 +656,18 @@ export function mountReviewPanel(
       const current = rows().find(
         (current) => current.attempt.id === row.attempt.id,
       );
+      // Re-read the same response immediately before recording a review.
+      // Never promote stale feedback or remove the other editor's version.
+      if (localStorage.getItem(submittedKey) !== submittedDraft)
+        throw new Error(
+          t(
+            "The review draft changed while saving. Download your draft before reloading to compare it with the newer one. No review was saved.",
+            "Der Entwurf hat sich beim Speichern geändert. Lade deinen Entwurf vor dem Neuladen herunter und vergleiche ihn mit der neueren Fassung. Es wurde keine Bewertung gespeichert.",
+          ),
+        );
+      // Playback errors can arrive even while form controls are disabled.
       if (
+        capturedAudioReview !== audioReview ||
         reviewState !==
           JSON.stringify([
             selectedId,

@@ -78,8 +78,10 @@ export async function preserveLegacyStateDurable(
         const tx = db.transaction("snapshots", "readwrite");
         tx.objectStore("snapshots").add(row);
         tx.oncomplete = () => resolve();
-        tx.onabort = () => reject(tx.error);
-        tx.onerror = () => reject(tx.error);
+        // A request error bubbles before the transaction exposes its error.
+        // Wait for abort so a concurrent insert can be verified below.
+        tx.onabort = () =>
+          reject(tx.error ?? new Error("Snapshot save aborted"));
       });
     } catch (error) {
       if (error instanceof DOMException && error.name === "ConstraintError")

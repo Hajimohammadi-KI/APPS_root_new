@@ -708,6 +708,15 @@ export const englishOrder: Rule[] = [
   ],
 ];
 export const englishQuestions: Rule[] = [
+  // An ability question already has a modal. Limit the second verb to
+  // familiar actions so that "Does she can fruit?" keeps its lexical verb.
+  [
+    /^(Do (?:I|you|we|they) can|Does (?:she|he) can) (?:drive|swim|sing|dance|walk|run|cook|ski|read|write|study)(?: well| today| now| tomorrow)?$/du,
+    "abilityQuestion",
+    "Start the question with Can, then keep the subject and base verb.",
+    (value) => "Can " + value.split(" ")[1],
+    "برای پرسیدن دربارهٔ توانایی، Can را اول بیاور و بعد از فاعل از شکل سادهٔ فعل استفاده کن.",
+  ],
   [
     order(
       "^(?:" +

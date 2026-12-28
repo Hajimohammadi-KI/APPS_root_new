@@ -187,7 +187,10 @@ try {
                   }
                   const note = one("#practice-meaning");
                   verify(
-                    !!note === task.prompt.includes("Bedeutung auf Persisch"),
+                    !!note ===
+                      (task.prompt.includes("Bedeutung auf Persisch") ||
+                        (task.modality === "writing" &&
+                          task.answerPolicy === "open")),
                     "meaning field",
                   );
                   if (note) {

@@ -1,7 +1,24 @@
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
 // Cache public improvements with the app while keeping the staff archive private.
-const CACHE = "deutschflow-web-2026.12.24.2";
-const APP_PAGES = ["/", "/coach", "/studio", "/einstellungen", "/support"];
+// Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
+// Refresh the device report layout without clearing saved learner observations.
+// Refresh English and German review forms without touching learner choices.
+const CACHE = "deutschflow-web-2026.12.28.1";
+// Every Next.js document needs its own build assets.
+const APP_PAGES = [
+  "/",
+  "/coach",
+  "/studio",
+  "/einstellungen",
+  "/support",
+  "/fortschritt",
+  "/fehler",
+  "/wiederholungen",
+  "/ressourcen",
+  "/audio",
+  "/fertigkeiten",
+  "/privacy",
+];
 const CORE = [
   ...APP_PAGES,
   "/learning-core/adherence-shadow.js",
@@ -13,7 +30,8 @@ const CORE = [
   "/device-access/grammar-tutor.js",
   "/learning-core/task-guide.js",
   "/local-transcription/worker.js",
-  "/replacements/de/grammar-runtime.js?v=2026.12.24.2",
+  // Keep the offline grammar preview in step with the German page.
+  "/replacements/de/grammar-runtime.js?v=2026.12.24.11",
   "/replacements/de/grammar-catalog.js?v=20261102-content-2",
   "/device-access/learning-path.js",
   "/device-access/grammar-drafts.js",
@@ -27,7 +45,8 @@ const CORE = [
   "/practice",
   "/learning-core/practice.js",
   "/learning-core/progress-sync.js",
-  "/learning-core/local-pronunciation-worker.js",
+  // The optional phoneme experiment loads on demand on the local workstation.
+  // Installing the student lessons must never require this excluded worker.
   "/learning-core/overview.js",
   "/learning-core/practice.css",
   "/learning-core/support-language.js",
@@ -40,12 +59,8 @@ const CORE = [
   "/device-access/navigation-config.js",
   "/device-access/page-chrome.js",
   "/learning-core/curriculum-de.json",
-  "/audio",
-  "/fehler",
   "/heute",
   "/grammatik",
-  "/wiederholungen",
-  "/ressourcen",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -110,27 +125,140 @@ async function fetchPublicFile(path) {
 }
 
 // Reject an incomplete update so the active worker keeps its usable cache.
-async function installApp() {
+async function installApp(restore = false) {
+  // Stage missing files in memory while checking the release at both ends.
+  // Existing lesson files and all saved answers survive a failed download.
+  if (restore) await requireCurrentRelease();
+  const recovered = new Map();
   const cache = await caches.open(CACHE);
   const pages = new Map();
   const chunks = new Set();
-  async function prepare(path) {
-    const { href, response, type } = await fetchPublicFile(path);
-    if (type !== "text/html") return cache.put(href, response);
-    if (APP_PAGES.includes(path)) {
-      const assets = pageAssets(await response.clone().text());
-      if (!assets.some((asset) => new URL(asset).pathname.endsWith(".js"))) {
-        throw new Error(`Missing scripts for ${path}`);
-      }
-      for (const asset of assets) chunks.add(asset);
+  async function collectChunks(path, response) {
+    const assets = pageAssets(await response.text());
+    if (!assets.some((asset) => new URL(asset).pathname.endsWith(".js"))) {
+      throw new Error(`Missing scripts for ${path}`);
     }
+    for (const asset of assets) chunks.add(asset);
+  }
+  async function prepare(path) {
+    // Reuse cached documents for their exact chunk names. Never rewrite a
+    // healthy entry or store the user's personal queries as installation URLs.
+    if (restore) {
+      const stored = await cache.match(path);
+      if (stored) {
+        if (APP_PAGES.includes(path)) await collectChunks(path, stored);
+        return;
+      }
+    }
+    const { href, response, type } = await fetchPublicFile(path);
+    if (type !== "text/html") {
+      if (restore) recovered.set(href, response);
+      else await cache.put(href, response);
+      return;
+    }
+    if (APP_PAGES.includes(path)) await collectChunks(path, response.clone());
     pages.set(href, response);
   }
   await Promise.all(CORE.map(prepare));
   await Promise.all([...chunks].map(prepare));
+  // A concurrent online visit can fill a gap while the download runs.
+  async function save([href, file]) {
+    if (!restore || !(await cache.match(href))) await cache.put(href, file);
+  }
+  if (restore) {
+    await requireCurrentRelease();
+    await Promise.all([...recovered].map(save));
+  }
   // An installed page is only usable after its scripts and styles are stored.
-  await Promise.all([...pages].map(([href, page]) => cache.put(href, page)));
+  await Promise.all([...pages].map(save));
 }
+
+// Ask only the controlling worker about its own release. An installation
+// event, an old cache or an online response cannot confirm offline files.
+async function lessonCacheReady() {
+  if (!(await caches.has(CACHE))) return false;
+  const cache = await caches.open(CACHE);
+  const files = new Set((await cache.keys()).map((request) => request.url));
+  if (
+    !CORE.every((path) => files.has(new URL(path, self.location.origin).href))
+  )
+    return false;
+
+  // A page kept without its scripts or styles can show a shell that cannot
+  // open a lesson. Use the same asset parser as installation, including queries.
+  for (const path of APP_PAGES) {
+    const page = await cache.match(path);
+    if (!page) return false;
+    const assets = pageAssets(await page.text());
+    if (
+      !assets.some((url) => new URL(url).pathname.endsWith(".js")) ||
+      !assets.every((url) => files.has(url))
+    )
+      return false;
+  }
+  return true;
+}
+
+// Restore only after an explicit request. When a new release is available,
+// do not mix it into the active cache. The normal update handles that case.
+async function requireCurrentRelease() {
+  const marker = await fetch(
+    new URL("/web-release.json", self.location.origin).href,
+    {
+      credentials: "omit",
+      redirect: "error",
+      cache: "no-store",
+    },
+  );
+  if (marker.status !== 200) throw new Error("Cannot verify current release");
+  const { release, language } = await marker.json();
+  if (language !== "de" || release !== CACHE.split("-").pop())
+    throw new Error("Release changed");
+}
+
+// Coalesce simultaneous requests from multiple tabs. The worker chooses its
+// own allowlist, never a URL supplied by the page. No learner storage is used.
+let restoration;
+async function restoreLessonFiles() {
+  if (!restoration) {
+    restoration = installApp(true)
+      .then(lessonCacheReady)
+      .finally(() => {
+        restoration = undefined;
+      });
+  }
+  return restoration;
+}
+
+// Keep this check read-only and local. Return no paths, device information,
+// draft data or learner observations, even if the storage API is blocked.
+self.addEventListener("message", (event) => {
+  const reply = event.ports?.[0];
+  if (!reply) return;
+  // A check never starts a download. Accept a repair only from the same
+  // origin with its own reply port and confirm the cache again afterwards.
+  if (event.data?.type === "RESTORE_LESSON_FILES") {
+    if (
+      !event.source?.url ||
+      new URL(event.source.url).origin !== self.location.origin
+    )
+      return;
+    event.waitUntil(
+      restoreLessonFiles().then(
+        (complete) => reply.postMessage(complete ? "ready" : "failed"),
+        () => reply.postMessage("failed"),
+      ),
+    );
+    return;
+  }
+  if (event.data?.type !== "LESSON_CACHE_STATUS") return;
+  event.waitUntil(
+    lessonCacheReady().then(
+      (complete) => reply.postMessage(complete ? "ready" : "missing"),
+      () => reply.postMessage("unavailable"),
+    ),
+  );
+});
 
 self.addEventListener("install", (event) => {
   event.waitUntil(installApp());
@@ -181,6 +309,8 @@ self.addEventListener("fetch", (event) => {
   if (
     url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/") ||
+    // Never serve an old pilot document after a local review session ends.
+    url.pathname === "/writing" ||
     // These optional checks require fresh data, even in an installed app.
     url.pathname === "/release-manifest.json" ||
     /^\/learning-core\/scheduler-pilot-(?:en|de)\.json$/u.test(url.pathname) ||

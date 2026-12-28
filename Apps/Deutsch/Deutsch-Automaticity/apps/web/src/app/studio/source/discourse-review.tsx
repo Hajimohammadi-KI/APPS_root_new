@@ -45,8 +45,9 @@ export function DiscourseReview({
       if (request === current.current) setStatus("failed");
     }
   }
+  // Keep the downloadable review controls LTR inside a Persian lesson.
   return (
-    <div data-discourse-review="">
+    <div data-discourse-review="" lang={language} dir="ltr">
       <button
         type="button"
         disabled={status === "pending" || transcript.length > 20000}

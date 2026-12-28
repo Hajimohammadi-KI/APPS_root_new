@@ -62,16 +62,24 @@ async function review(language, base, width, height) {
           (await page.locator(".lh-days time").count()) === 7,
           id + " missing daily activity",
         );
-        check(
-          (await page
-            .getByText(
-              language === "en"
-                ? /These numbers show practice activity/
-                : /Diese Zahlen zeigen Übungsaktivität/,
-            )
-            .count()) === 1,
-          id + " duplicate activity note",
-        );
+        // On a fresh profile the weekly activity disclosure stays closed.
+        // Check the language the learner actually sees after opening it.
+        const calendar = page.locator(".lh-week-preview");
+        await expect(calendar).toHaveCount(1);
+        const weeklyToggle = calendar.locator("summary");
+        await weeklyToggle.press("Enter");
+        const note = calendar.locator("#lh-activity-note");
+        await expect(note).toBeVisible();
+        const support = await calendar.getAttribute("lang");
+        const activity = {
+          en: /These numbers show practice activity/,
+          de: /Diese Zahlen zeigen Übungsaktivität/,
+          fa: /این عددها فقط میزان تمرین را نشان می‌دهند/,
+        };
+        await expect(note).toHaveText(activity[support]);
+        await expect(page.getByText(activity[support])).toHaveCount(1);
+        await expect(page.locator("#lh-activity-note")).toHaveCount(1);
+        await weeklyToggle.press("Enter");
         const guide = page.locator("[data-persian-route-guide]");
         await guide.locator("summary").press("Enter");
         await expect(guide.locator("a")).toBeVisible();

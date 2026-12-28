@@ -26,8 +26,15 @@ test("only explicit, anonymous, fixed device observations are retained locally",
   assert.match(panel, /onClick=\{forget\}/);
   assert.deepEqual(observationIds, [
     "launch",
+    // Cold offline launch and signed upgrade carry no identifiers.
+    "offlineLaunch",
+    "upgrade",
     "start",
     "focus",
+    // Never derive these independent results from the earlier focus choice.
+    "keyboard",
+    "reader",
+    "zoom",
     "tomorrow",
     "send",
     "return",

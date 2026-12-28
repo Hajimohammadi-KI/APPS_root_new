@@ -119,6 +119,13 @@ function render(language, page, stored = null) {
     body.append(sidebar);
   }
   const practice = page === "practice" ? new Element("main") : null;
+  const daily = page === "daily" ? new Element("nav") : null;
+  if (daily) {
+    const sideBody = new Element("div");
+    sideBody.className = "side-body";
+    daily.append(originalBrand, sideBody);
+    body.append(daily);
+  }
   let ready;
   const document = {
     body,
@@ -132,9 +139,11 @@ function render(language, page, stored = null) {
         ? practice
         : selector === ".sidebar"
           ? sidebar
-          : selector === ".header-actions"
-            ? controls
-            : null,
+          : selector === "nav.side"
+            ? daily
+            : selector === ".header-actions"
+              ? controls
+              : null,
   };
   runInNewContext(source, {
     document,
@@ -142,9 +151,11 @@ function render(language, page, stored = null) {
       pathname:
         page === "practice"
           ? "/practice"
-          : language === "de"
-            ? "/grammatik"
-            : "/grammar",
+          : page === "daily"
+            ? navigation[language].more[0].href
+            : language === "de"
+              ? "/grammatik"
+              : "/grammar",
     },
     window: { languageNavigation: navigation, addEventListener() {} },
     localStorage: {
@@ -191,8 +202,62 @@ test("W04 static pages apply valid reading preferences without writes", () => {
 });
 
 for (const language of ["de", "en"]) {
+  test(`${language} static menus expose help and privacy after settings without repeating them in learning tools`, () => {
+    const practice = render(language, "practice").body;
+    const items = navigation[language].more;
+    const isHelp = ({ href }) => href === "/support" || href === "/privacy";
+    for (const panel of [
+      practice.querySelector(".calm-practice-sidebar"),
+      practice.querySelector(".calm-practice-nav-panel"),
+      render(language, "grammar").sidebar.querySelector("nav"),
+      render(language, "daily").body.querySelector(".side-body"),
+    ]) {
+      const footer = panel.querySelector(".nav-assistance");
+      expect(footer).not.toBeNull();
+      expect(panel.children.at(-1)).toBe(footer);
+      expect(panel.children.at(-2).href).toBe(navigation[language].settings);
+      expect(
+        footer.children.map((link) => [link.href, link.textContent]),
+      ).toEqual(items.filter(isHelp).map(({ href, label }) => [href, label]));
+      const tools = panel
+        .querySelector(".calm-nav-more")
+        .querySelector("section");
+      expect(tools.children.map((link) => link.href)).toEqual(
+        items.filter((item) => !isHelp(item)).map((item) => item.href),
+      );
+    }
+  });
+  test(`${language} practice: Escape dismisses mobile navigation and returns focus to its trigger`, () => {
+    const { body } = render(language, "practice");
+    const menu = body.querySelector(".calm-practice-nav");
+    const trigger = menu.querySelector("summary");
+    const open = language === "en" ? "Open navigation" : "Navigation öffnen";
+    const close =
+      language === "en" ? "Close navigation" : "Navigation schließen";
+    let focused = menu.querySelector("a");
+    trigger.focus = () => {
+      focused = trigger;
+    };
+    expect(trigger.getAttribute("aria-label")).toBe(open);
+    menu.open = true;
+    menu.handlers.get("toggle")?.();
+    expect(trigger.getAttribute("aria-label")).toBe(close);
+    const press = (key) =>
+      menu.handlers.get("keydown")?.({ key, preventDefault() {} });
+    press("Tab");
+    expect(menu.open).toBe(true);
+    expect(focused).not.toBe(trigger);
+    press("Escape");
+    expect(menu.open).toBe(false);
+    expect(focused).toBe(trigger);
+    menu.handlers.get("toggle")?.();
+    expect(trigger.getAttribute("aria-label")).toBe(open);
+    const navigation = menu.querySelector("nav");
+    expect(navigation.querySelector("nav")).toBeNull();
+    expect(navigation.querySelector("a").href).toBe("/");
+  });
   for (const page of ["grammar", "practice"]) {
-    test(`${language} ${page}: the product brand links home with a consistent initials mark`, () => {
+    test(`${language} ${page}: home link has the product name and a text-free decorative mark`, () => {
       const { body, existingAction, action, originalBrand } = render(
         language,
         page,
@@ -203,9 +268,7 @@ for (const language of ["de", "en"]) {
       expect(brand.getAttribute("aria-label")).toContain(
         language === "de" ? "DeutschFlow" : "English Automaticity",
       );
-      expect(brand.querySelector(".calm-brand-icon").textContent).toBe(
-        language === "de" ? "DF" : "EA",
-      );
+      expect(brand.querySelector(".calm-brand-icon").textContent).toBe("");
       expect(brand.querySelector("strong").textContent).toBe(
         language === "de" ? "DeutschFlow" : "English Automaticity",
       );

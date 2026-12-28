@@ -66,6 +66,54 @@ function pack(app: string, language: string) {
     ),
   ) as CurriculumPack;
 }
+for (const [id, singular, plural, wrong] of [
+  [
+    "de.c.001.retrieve.3.cues-202611013.writing",
+    "Sie ist müde.",
+    "Sie sind müde.",
+    "Sie seid müde.",
+  ],
+  [
+    "de.c.016.retrieve.1.distinct-202611022.writing",
+    "Sie ist gestern nach Hause gegangen.",
+    "Sie sind gestern nach Hause gegangen.",
+    "Sie haben gestern nach Hause gegangen.",
+  ],
+  [
+    "de.c.111.retrieve.content-20261101-3.writing",
+    "Sie lässt ihre Haare schneiden.",
+    "Sie lassen ihre Haare schneiden.",
+    "Sie lässt ihre Haare schneidet.",
+  ],
+] as const) {
+  test(`${id}: an unqualified Sie allows singular and plural without rewriting history`, () => {
+    const source = pack("Deutsch/Deutsch-Automaticity", "de");
+    const unit = reviseAcceptedAlternatives(source).units.find((row) =>
+      id.startsWith(row.id + "."),
+    )!;
+    const prior = unit.tasks.find((row) => row.id === id)!;
+    expect(prior.acceptedAnswers).toEqual([singular]);
+    const next = unit.retiredTasks?.find(
+      (row) => row.taskId === id,
+    )?.replacementTaskId;
+    const task = activePracticeTasks(unit).find((row) => row.id === next);
+    expect(task?.acceptedAnswers).toEqual([singular, plural]);
+    expect(task?.prompt).toEqual(prior.prompt);
+    const check = (text: string) =>
+      checkClosedAnswer(
+        { ...task!, terminalFullStop: task!.normalisation.terminalFullStop },
+        text,
+        "de",
+      ).verdict;
+    for (const text of [singular, plural]) expect(check(text)).toBe("pass");
+    for (const text of [
+      wrong,
+      plural.replace("Sie ", "Du "),
+      plural.replace("Sie ", "sie "),
+    ])
+      expect(check(text)).not.toBe("pass");
+  });
+}
 for (const row of cases) {
   test(`${row.id}: the exact valid alternative passes in a new authored version; near errors do not`, () => {
     const source = pack(row.app, row.language);

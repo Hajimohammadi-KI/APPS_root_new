@@ -4,7 +4,15 @@ import {
 } from "./automaticity/spelling-feedback";
 import type { SpellingChoice } from "./spelling-context";
 import { usageNote, type UsageNote } from "./writing-guidance";
-import { freeWritingHints } from "./free-writing";
+// Refine open word choices only inside the existing ungraded review gate.
+import { reviewLocalContext } from "./contextual-review";
+// The same wording identifies the default open practice notice in old attempts.
+import {
+  openPracticeStatus,
+  openPracticeCheck,
+} from "./automaticity/writing-task-guidance";
+// The spelling comparison comes from the same offline engine as the rewrite.
+import { predictLocalEdits } from "./local-writing";
 import { compatibleTutorEdits } from "./writing-conflicts";
 import { reviewIntentFeedback, type MeaningIssue } from "./intent-review";
 import { alignAnswers, type AnswerEdit } from "./automaticity/answer-alignment";
@@ -40,6 +48,10 @@ export interface CorrectionFeedbackInput {
   readonly source?: "ai" | "human";
 }
 export interface CorrectionFeedback {
+  // Offer optional self-practice only for a new unassessed open draft.
+  readonly selfReview?: boolean;
+  // An intermediate draft for comparison only. Never an accepted answer.
+  readonly spellingRevision?: string;
   readonly language: "en" | "de";
   readonly supportLanguage: "fa" | "en" | "de";
   readonly verdict: CorrectionFeedbackInput["verdict"];
@@ -243,7 +255,7 @@ export function buildCorrectionFeedback(
     !input.comparison &&
     !input.points;
   const local = mayReview
-    ? freeWritingHints(
+    ? reviewLocalContext(
         input.response,
         input.language,
         supportLanguage,
@@ -463,7 +475,33 @@ export function buildCorrectionFeedback(
     ...(local && "draftHint" in local && local.draftHint
       ? { draftHint: local.draftHint }
       : {}),
+    // A missing local correction is never a successful assessment.
+    ...(mayReview &&
+    !local &&
+    !note &&
+    text(input.response) &&
+    !meaning.meaningIssues?.length &&
+    !meaning.meaningQuestion
+      ? { selfReview: true }
+      : {}),
     ...(local?.model ? { offlineModel: true } : {}),
+    // Only show a spelling pass when all of its changes also appear
+    // in the ungraded full suggestion, even if capitalization came first.
+    ...(local?.model &&
+    correction &&
+    !("spellingChoice" in local && local.spellingChoice) &&
+    input.language === "en" &&
+    points.length > 1 &&
+    !meaning.meaningQuestion &&
+    !meaning.meaningIssues?.length
+      ? spellingComparison(
+          input.response,
+          correction,
+          points,
+          supportLanguage,
+          input.intendedMeaningFa,
+        )
+      : {}),
     ...(local && "requestAlternative" in local && local.requestAlternative
       ? { requestAlternative: true }
       : {}),
@@ -479,11 +517,15 @@ export function buildCorrectionFeedback(
           exampleMeaningFa: local.exampleMeaningFa,
         }
       : {}),
+    // Free writing can start from an unrelated lesson. Explain the actual
+    // edit or abstain. A provided assessment or fixed task keeps its own rule.
     rule: authored
       ? sampleRule
-      : text(input.rule, 4000) ||
-        local?.points[0]?.explanation ||
-        labels.noRule,
+      : mayReview
+        ? local?.points[0]?.explanation || labels.noRule
+        : text(input.rule, 4000) ||
+          local?.points[0]?.explanation ||
+          labels.noRule,
     reminders: reminders.length
       ? reminders
       : agree
@@ -562,17 +604,127 @@ function correctionText(target: "de" | "en") {
   return { attrs, inline, block, language };
 }
 
+// Recheck the original words only for mixed drafts. Reusing the complete
+// rewrite here would silently include grammar changes in the spelling view.
+function spellingComparison(
+  response: string,
+  correction: string,
+  points: readonly CorrectionPoint[],
+  support: "en" | "de" | "fa",
+  intent?: string,
+) {
+  const spelling = predictLocalEdits(response, "en", support, intent);
+  if (
+    !spelling?.correction ||
+    !spelling.spellingOnly ||
+    spelling.correction === correction ||
+    spelling.points.length >= points.length ||
+    points.some((p) => p.checkName)
+  )
+    return {};
+  // Matching both sides prevents a second reading of the same word from
+  // appearing as an extra correction in the spelling-only disclosure.
+  const remaining = [...points];
+  for (const s of spelling.points) {
+    const index = remaining.findIndex(
+      (p) => p.original === s.original && p.corrected === s.corrected,
+    );
+    if (index < 0) return {};
+    remaining.splice(index, 1);
+  }
+  return { spellingRevision: spelling.correction };
+}
+
+// An order-only correction has all the same words, so a sentence-level
+// alignment calls the whole draft one move. Mark only the short groups in
+// the reviewer's explanation. Replay them in order and require the complete
+// result to match before returning any markup, including for repeated words.
+function movedGroups(report: CorrectionFeedback, proposal: string) {
+  if (
+    report.verdict !== "not_assessed" ||
+    report.source !== "bounded" ||
+    report.offlineModel ||
+    report.points.length === 0 ||
+    report.points.length > 6 ||
+    /[\p{Script=Arabic}\p{Bidi_Control}]/u.test(proposal)
+  )
+    return;
+  let sourceAt = 0;
+  let targetAt = 0;
+  let html = "";
+  for (const { original, corrected } of report.points) {
+    // Limit this to small, verified word permutations. Keep the existing
+    // renderer for punctuation, substitutions, long groups and deletions.
+    if (
+      !original ||
+      !corrected ||
+      corrected.length > 120 ||
+      original.length > 120 ||
+      alignAnswers(corrected, original)[0]?.type !== "order"
+    )
+      return;
+    let at = report.response.indexOf(original, sourceAt);
+    while (at >= 0 && !proposal.startsWith(corrected, targetAt + at - sourceAt))
+      at = report.response.indexOf(original, at + 1);
+    if (at < 0) return;
+    const context = report.response.slice(sourceAt, at);
+    if (!proposal.startsWith(context, targetAt)) return;
+    // Keep every learner-controlled character escaped, even outside the mark.
+    html += escape(context) + "<mark>" + escape(corrected) + "</mark>";
+    sourceAt = at + original.length;
+    targetAt += context.length + corrected.length;
+  }
+  const rest = report.response.slice(sourceAt);
+  if (proposal.slice(targetAt) !== rest) return;
+  return html + escape(rest);
+}
+
 /** All response/model text is escaped; headings and table order are shared by both apps. */
-export function renderCorrectionFeedback(report: CorrectionFeedback): string {
+export function renderCorrectionFeedback(
+  report: CorrectionFeedback,
+  // Optional lesson example for the practice view only. Other callers
+  // keep their contextual prompts and saved assessment objects unchanged.
+  practiceExample?: string,
+): string {
   const support = report.supportLanguage,
     labels = copy[support],
     german = report.language === "de";
   const { attrs, inline, block, language } = correctionText(report.language);
   const tr = (fa: string, en: string, de: string) =>
     support === "fa" ? fa : support === "en" ? en : de;
+  // Support prose written in English or German cannot be identified
+  // by script alone. Preserve the course language for examples and the
+  // original sentence, and Persian for genuine right-to-left passages.
+  const proseLanguage = (value: string) =>
+    language(value) === "fa"
+      ? "fa"
+      : support === "fa"
+        ? report.language
+        : support;
+  const guide = (value: string, cls = "") =>
+    "<p" +
+    (cls ? ' class="' + cls + '"' : "") +
+    " " +
+    attrs(proseLanguage(value)) +
+    ">" +
+    inline(value) +
+    "</p>";
   const confirmName = report.points.some((point) => point.checkName);
   const compare = report.points.some(
     (point) => point.kind === "comparison" && !point.checkName,
+  );
+  // An ungraded comparison against the Persian plan is not a grammar
+  // correction. Name the task in the selected support language, and
+  // reserve the rewrite heading for an actual proposed sentence.
+  const meaningOnly =
+    report.verdict === "not_assessed" &&
+    !report.correction &&
+    !compare &&
+    Boolean(report.meaningIssues?.length || report.meaningQuestion);
+  const comparisonTitle = tr(
+    "مقایسه با منظورت",
+    "Check your meaning",
+    "Bedeutung prüfen",
   );
   const title = report.requestAlternative
     ? tr(
@@ -589,18 +741,57 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
         : german
           ? "Korrektur"
           : "Correction";
-  const rule = german ? "Grammatikregel" : "Grammar rule",
-    remember = german ? "Merke" : "Remember",
-    next = german ? "Nächste Übung" : "Next exercise";
+  // The learner's support setting controls the headings of open practice.
+  // Leave the actual example and the original response in the target language.
+  const ungraded =
+    report.verdict === "not_assessed" &&
+    (report.source === "bounded" || report.source === "unavailable");
+  // Translate the exact stock notice, including between English and German.
+  // Leave teacher comments, task-specific wording and saved evidence intact.
+  const standardNotice =
+    ungraded &&
+    report.feedback ===
+      openPracticeStatus[report.language] +
+        " " +
+        openPracticeCheck[report.language];
+  const summaryHtml = standardNotice
+    ? guide(
+        openPracticeStatus[support] + " " + openPracticeCheck[support],
+        "correction-summary",
+      )
+    : report.feedback
+      ? block("p", report.feedback, "correction-summary")
+      : "";
+  const headingLanguage = ungraded ? support : report.language;
+  const rule = ungraded
+      ? tr("نکتهٔ دستوری", "Grammar rule", "Grammatikregel")
+      : german
+        ? "Grammatikregel"
+        : "Grammar rule",
+    remember = ungraded
+      ? tr("یادت بماند", "Remember", "Merke")
+      : german
+        ? "Merke"
+        : "Remember",
+    next = ungraded
+      ? tr("تمرین بعدی", "Next exercise", "Nächste Übung")
+      : german
+        ? "Nächste Übung"
+        : "Next exercise";
   const section = (
     name: string,
     heading: string,
     content: string,
-    lang: "en" | "de" | "fa" = report.language,
+    // Section defaults apply to the practice headings, never to the draft.
+    lang: "en" | "de" | "fa" = headingLanguage,
   ) =>
     `<section data-correction-section="${name}"><h3 ${attrs(lang)}>${escape(heading)}</h3>${content}</section>`;
-  const sentence = (value: string) =>
-    `<span ${attrs(language(value))}>${inline(value)}</span>`;
+  // Mark only proposals. Original text, Persian isolates and teacher
+  // feedback retain their existing safe rendering.
+  const sentence = (value: string, proposal = false) => {
+    const marked = proposal ? movedGroups(report, value) : undefined;
+    return `<span ${attrs(language(value))}>${marked ?? inline(value)}</span>`;
+  };
   const note = report.usageNote;
   const noteTitle =
     note?.kind === "style"
@@ -645,9 +836,7 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
       ' data-correction-verdict="' +
       report.verdict +
       '">' +
-      (report.feedback
-        ? block("p", report.feedback, "correction-summary")
-        : "") +
+      summaryHtml +
       section(
         "correction",
         noteTitle,
@@ -660,6 +849,41 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
   const comparisonNote = usage
     ? section("usage", noteTitle, usage, support)
     : "";
+  // A grammar question can coexist with a warning about the intended meaning.
+  // Prepare the shared, escaped comparison before the early return.
+  const intent = report.intendedMeaningFa
+    ? `<p ${attrs("fa")}><strong ${attrs(support)}>${escape(labels.intent)}</strong> ${inline(report.intendedMeaningFa)}</p>`
+    : "";
+  const meaning = report.meaningIssues?.length
+    ? '<aside class="meaning-review" lang="fa" dir="rtl"><strong>بازبینی معنی روی دستگاه</strong>' +
+      report.meaningIssues
+        .map(
+          (issue) =>
+            '<div data-meaning-kind="' +
+            escape(issue.kind) +
+            '">' +
+            block("p", issue.note) +
+            '<p class="meaning-evidence" ' +
+            attrs(report.language) +
+            ">" +
+            escape(issue.evidence) +
+            "</p>" +
+            (issue.alternative
+              ? '<p lang="fa" dir="rtl">گزینه‌ای برای مقایسه</p><p class="meaning-option" ' +
+                attrs(report.language) +
+                ">" +
+                escape(issue.alternative) +
+                "</p>"
+              : "") +
+            "</div>",
+        )
+        .join("") +
+      "</aside>"
+    : report.meaningQuestion
+      ? '<aside class="meaning-review" data-meaning-clarification lang="fa" dir="rtl"><strong>یک سؤال برای روشن شدن معنی</strong>' +
+        block("p", report.meaningQuestion) +
+        "</aside>"
+      : "";
   if (report.draftHint) {
     const original =
       '<p class="correction-original"><strong>' +
@@ -671,9 +895,9 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
       '<aside class="meaning-review" data-draft-hint ' +
       attrs(support) +
       ">" +
-      block("p", report.draftHint) +
-      block(
-        "p",
+      // Clarifying questions belong to the selected support language.
+      guide(report.draftHint) +
+      guide(
         tr(
           "این راهنما نمره را تغییر نمی‌دهد.",
           "Your score is unchanged.",
@@ -690,7 +914,8 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
       section(
         "correction",
         tr("یک قدم کوتاه", "One small step", "Ein kleiner Schritt"),
-        original + help,
+        // Keep the unresolved tense and the independent warning visible together.
+        original + (meaning ? intent + meaning : "") + help,
         support,
       ) +
       "</div>"
@@ -715,7 +940,7 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
               "<li " +
               attrs(support) +
               ">" +
-              escape(o.meaning) +
+              escape(o.meaning || o.word) +
               "<p data-spelling-reading " +
               attrs(report.language) +
               ">" +
@@ -745,8 +970,8 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
               attrs(report.language) +
               ">" +
               escape(word) +
-              "</bdi> · " +
-              escape(meaning) +
+              "</bdi>" +
+              (meaning ? " · " + escape(meaning) : "") +
               "</li>",
           )
           .join("") +
@@ -772,29 +997,71 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
       ) +
       "</aside>"
     : "";
+  // Native disclosure keeps the main revision prominent and leaves
+  // the partial example out of the editor and all assessment actions.
+  const spellingOnly =
+    report.verdict === "not_assessed" &&
+    report.source === "bounded" &&
+    report.spellingRevision &&
+    report.correction &&
+    !question
+      ? '<details class="correction-spelling-only"><summary>' +
+        escape(
+          tr(
+            "فقط تغییرات املایی",
+            "Spelling changes only",
+            "Nur Rechtschreibänderungen",
+          ),
+        ) +
+        "</summary>" +
+        block("p", report.spellingRevision, "correction-spelling-draft") +
+        "</details>"
+      : "";
+  // The explanatory paragraph is written in the support language. A
+  // Latin alphabet alone cannot tell an English reader from a German one.
+  const emptyNotice = compare
+    ? tr(
+        "این تفاوت با یک پاسخ پذیرفته‌شدهٔ تمرین است. پاسخ تو هنوز نمره نگرفته است.",
+        "This compares your wording with one accepted answer. Your response is unscored.",
+        "Vergleich mit einer zulässigen Lösung. Deine Antwort bleibt unbewertet.",
+      )
+    : report.meaningIssues?.length || report.meaningQuestion
+      ? tr(
+          "معنی را با منظورت مقایسه کن. این پیشنهاد نمره نیست.",
+          "Check the meaning against your intention. This comparison is ungraded.",
+          "Vergleiche die Aussage mit deiner Absicht. Dafür gibt es keine Note.",
+        )
+      : labels.noCorrection;
   const correction =
     (report.response
       ? `<p class="correction-original"><strong>${escape(labels.response)}</strong>${sentence(report.response)}</p>`
       : "") +
     (question
-      ? options
+      ? (report.correction && !fullReadings
+          ? `<p class="correction-sentence" ${attrs(language(report.correction))}>${sentence(report.correction, true)}</p>` +
+            guide(
+              tr(
+                "فقط بخش‌های مطمئن اصلاح شده‌اند. واژهٔ زیر هنوز همان است که نوشته‌ای.",
+                "Only the certain parts are corrected. The word below is still as you wrote it.",
+                "Nur die sicheren Stellen sind korrigiert. Das Wort unten steht noch so, wie du es geschrieben hast.",
+              ),
+            )
+          : "") + options
       : report.correction
-        ? `<p class="correction-sentence" ${attrs(language(report.correction))}>${sentence(report.correction)}</p>` +
+        ? `<p class="correction-sentence" ${attrs(language(report.correction))}>${sentence(report.correction, true)}</p>` +
+          spellingOnly +
           (report.meaningFa
             ? block("p", report.meaningFa, "correction-translation")
             : "")
-        : block(
-            "p",
-            compare
-              ? tr(
-                  "این تفاوت با یک پاسخ پذیرفته‌شدهٔ تمرین است. پاسخ تو هنوز نمره نگرفته است.",
-                  "This compares your wording with one accepted answer. Your response is unscored.",
-                  "Vergleich mit einer zulässigen Lösung. Deine Antwort bleibt unbewertet.",
-                )
-              : report.meaningIssues?.length || report.meaningQuestion
-                ? "معنی را با منظورت مقایسه کن. این پیشنهاد نمره نیست."
-                : labels.noCorrection,
-          ));
+        : `<p ${attrs(support)}>${inline(emptyNotice)}</p>`);
+  // Only a proposed sentence may label this section as a correction
+  // when the learner is comparing the meaning of an ungraded draft.
+  const correctionSection = section(
+    "correction",
+    meaningOnly ? comparisonTitle : title,
+    correction + intent + meaning,
+    meaningOnly || report.source === "bounded" ? support : report.language,
+  );
   const nameNotice = confirmName
     ? '<aside class="meaning-review" data-name-check ' +
       attrs(support) +
@@ -809,6 +1076,17 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
       ) +
       "</aside>"
     : "";
+  // The checker can miss an error in the sentence it has just revised. Keep
+  // this in the one source line, which the practice page replaces as a whole.
+  const incomplete =
+    ungraded && report.source === "bounded" && report.correction
+      ? " " +
+        tr(
+          "شاید خطای دیگری هم مانده باشد.",
+          "Other errors may remain.",
+          "Weitere Fehler sind möglich.",
+        )
+      : "";
   const sourceNotice = report.offlineModel
     ? block(
         "p",
@@ -816,12 +1094,177 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
           "پیشنهاد مدل آفلاین • معنی جمله را خودت بررسی کن. نمره تغییر نکرد.",
           "Offline model suggestion. Check the meaning. Your score is unchanged.",
           "Vorschlag des Offline-Modells. Prüfe die Bedeutung. Deine Bewertung bleibt unverändert.",
-        ),
+        ) + incomplete,
         "correction-source",
       )
     : report.source === "ai" || report.source === "bounded"
-      ? block("p", labels[report.source], "correction-source")
+      ? guide(labels[report.source] + incomplete, "correction-source")
       : "";
+  // A diagnostic gap should lead to one concrete check, never three
+  // empty error sections. Keep any task-specific next step and reminders.
+  const checking = report.selfReview || meaningOnly;
+  if (
+    checking &&
+    !report.points.length &&
+    !report.correction &&
+    !question &&
+    ungraded
+  ) {
+    const more = report.reminders.filter((line) => line !== labels.reminder);
+    const personal = more.length
+      ? section(
+          "remember",
+          remember,
+          "<ul>" + more.map((line) => block("li", line)).join("") + "</ul>",
+          support,
+        )
+      : "";
+    const retry = (suggested: string) =>
+      section(
+        "next",
+        next,
+        report.nextExercise !== labels.next
+          ? block("p", report.nextExercise)
+          : guide(suggested),
+        support,
+      );
+    // Specific lessons present their note with the draft itself. The
+    // normal summary stays in place for other contexts and meaning checks.
+    const wrap = (content: string, preface = summaryHtml) =>
+      '<div class="correction-feedback" ' +
+      attrs(support) +
+      ' data-correction-verdict="not_assessed">' +
+      preface +
+      content +
+      "</div>";
+
+    // Keep an actual discrepancy more prominent than a generic practice
+    // example. The intended meaning stays separate from the learner's text.
+    if (meaningOnly)
+      return wrap(
+        correctionSection +
+          personal +
+          retry(
+            tr(
+              "اول منظورت را انتخاب کن. فقط همان بخش را دوباره بنویس و زمان، مقدار و منفی بودن جمله را با منظورت مقایسه کن.",
+              "Decide what you meant. Rewrite just that part and check the time, quantity and any negation against your intention.",
+              "Entscheide, was du meinst. Formuliere nur diese Stelle neu und prüfe Zeit, Menge und Verneinung.",
+            ),
+          ),
+      );
+    // A structural cue selects an optional rehearsal, never an analysis
+    // of correctness. Use an unrelated example to avoid supplying an answer.
+    const embedded = german
+      ? /[, ](?:ob|wann|wo|warum|wie|wer|was|wieso|weshalb|inwieweit) /u.test(
+          report.response,
+        )
+      : /\b(?:whether|(?:ask|asks|asked|know|knew|wonder|wondered|tell|understand|explain|remember)(?: me| us| them)? (?:if|what|when|where|why|who|how))\b/iu.test(
+          report.response,
+        );
+    const practice = embedded
+      ? german
+        ? {
+            example: "Ich weiß nicht, wann der Zug abfährt.",
+            prompt: tr(
+              "پرسش Wann beginnt der Kurs? را با Ich möchte wissen بازنویسی کن. در این پرسش غیرمستقیم، فعل صرف‌شده را در پایان بند بگذار.",
+              "Embed Wann beginnt der Kurs? after Ich möchte wissen. Put the finite verb at the end of this indirect question.",
+              "Leite Wann beginnt der Kurs? mit Ich möchte wissen ein. Setze das finite Verb ans Ende der indirekten Frage.",
+            ),
+          }
+        : {
+            example: "Do you know where the train stops?",
+            prompt: tr(
+              "پرسش Where does the bus stop? را با Do you know شروع کن. در بخش دوم، فاعل را پیش از فعل بگذار.",
+              "Start Where does the bus stop? with Do you know. Put the subject before the verb in the embedded question.",
+              "Beginne Where does the bus stop? mit Do you know. Stelle in der eingebetteten Frage das Subjekt vor das Verb.",
+            ),
+          }
+      : german
+        ? {
+            example: "Die Liste der Termine liegt auf dem Tisch.",
+            prompt: tr(
+              "فاعل و فعل صرف‌شده را پیدا کن. در مثال، اگر از Die Listen شروع کنی، شکل فعل چطور عوض می‌شود؟",
+              "Find the subject and its finite verb. In the example, how would the verb change if you began with Die Listen?",
+              "Finde Subjekt und finites Verb. Wie ändert sich im Beispiel das Verb, wenn du mit Die Listen beginnst?",
+            ),
+          }
+        : {
+            example: "The list of dates is on the desk.",
+            prompt: tr(
+              "فاعل و فعل را پیدا کن. در مثال، اگر از The lists شروع کنی، شکل فعل چطور عوض می‌شود؟",
+              "Find the subject and its verb. What changes in the example if you begin with The lists?",
+              "Finde das Subjekt und das zugehörige Verb. Was ändert sich im Beispiel, wenn du mit The lists beginnst?",
+            ),
+          };
+    // Bold only the lesson author's paired markers. Learner text never
+    // enters this formatter and even marked segments remain escaped.
+    const parts =
+      typeof practiceExample === "string" ? practiceExample.split("*") : [];
+    const targeted =
+      parts.length >= 3 &&
+      parts.length % 2 === 1 &&
+      parts.every((part, i) => i % 2 === 0 || part.trim().length > 0);
+    const example = targeted
+      ? parts
+          .map((part, i) =>
+            i % 2 ? "<strong>" + escape(part) + "</strong>" : escape(part),
+          )
+          .join("")
+      : escape(practice.example);
+    // Let the learner try the pattern without asking them to replace
+    // correct wording. retry() still prefers an explicit next exercise.
+    const step = targeted
+      ? tr(
+          "به بخش‌های پررنگ مثال دقت کن. با همین الگو یک جملهٔ تازه بساز. در نوشتهٔ خودت فقط جایی را تغییر بده که به روشن‌تر شدن منظورت کمک می‌کند.",
+          "Notice the bold parts. Try the pattern in a new sentence. Only revise your draft if it helps you express what you mean.",
+          "Achte auf die fett gedruckten Stellen. Probiere das Muster in einem neuen Satz aus. Ändere deinen Text nur, wenn deine Aussage dadurch klarer wird.",
+        )
+      : practice.prompt;
+    const original =
+      '<p class="correction-original"><strong>' +
+      escape(labels.response) +
+      "</strong>" +
+      sentence(report.response) +
+      "</p>";
+    // The completion screen moves generic summaries to the top. Keep a
+    // lesson-specific message with its original instead. Only the exact
+    // stock notice can be shortened, never a teacher or exercise comment.
+    const draftNote = !targeted
+      ? ""
+      : standardNotice
+        ? guide(openPracticeStatus[support])
+        : report.feedback
+          ? block("p", report.feedback)
+          : "";
+    const scope = guide(
+      tr(
+        "برای این نوشته اصلاح مطمئنی ندارم. این مثال برای تمرین است و درست یا غلط بودن پاسخت را مشخص نمی‌کند.",
+        "There is no reliable correction for this draft. This practice example does not tell you whether your response is right or wrong.",
+        "Für diesen Entwurf gibt es keine sichere Korrektur. Das Übungsbeispiel bewertet deine Antwort nicht.",
+      ),
+    );
+    return wrap(
+      section(
+        "correction",
+        tr("خودت بررسی کن", "Check your draft", "Prüfe deinen Entwurf"),
+        original + intent + scope + draftNote,
+        support,
+      ) +
+        section(
+          "rule",
+          tr("مثال تمرینی", "Practice example", "Übungsbeispiel"),
+          "<p data-self-review " +
+            attrs(report.language) +
+            ">" +
+            example +
+            "</p>",
+          support,
+        ) +
+        personal +
+        retry(step),
+      targeted ? "" : summaryHtml,
+    );
+  }
   const analysis = report.requestAlternative
     ? tr("تفاوت دو معنی", "Two possible meanings", "Zwei mögliche Bedeutungen")
     : compare
@@ -859,45 +1302,12 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
               : point.kind === "comparison"
                 ? "comparison"
                 : "error";
-          return `<tr data-correction-kind="${kind}">${cell(0, inline(point.category) + (kind === "style" ? `<br><small>${escape(labels.style)}</small>` : ""), language(point.category))}${cell(1, sentence(point.original || labels.missing), language(point.original || labels.missing))}${cell(2, sentence(point.corrected || labels.remove), language(point.corrected || labels.remove))}${cell(3, inline(point.explanation), language(point.explanation))}</tr>`;
+          return `<tr data-correction-kind="${kind}">${cell(0, inline(point.category) + (kind === "style" ? `<br><small>${escape(labels.style)}</small>` : ""), report.source === "bounded" ? proseLanguage(point.category) : language(point.category))}${cell(1, sentence(point.original || labels.missing), language(point.original || labels.missing))}${cell(2, sentence(point.corrected || labels.remove), language(point.corrected || labels.remove))}${cell(3, inline(point.explanation), report.source === "bounded" ? proseLanguage(point.explanation) : language(point.explanation))}</tr>`;
         })
         .join("")}</tbody></table></div>`
     : block("p", labels.noErrors);
-  const intent = report.intendedMeaningFa
-    ? `<p ${attrs("fa")}><strong ${attrs(support)}>${escape(labels.intent)}</strong> ${inline(report.intendedMeaningFa)}</p>`
-    : "";
-  const meaning = report.meaningIssues?.length
-    ? '<aside class="meaning-review" lang="fa" dir="rtl"><strong>بازبینی معنی روی دستگاه</strong>' +
-      report.meaningIssues
-        .map(
-          (issue) =>
-            '<div data-meaning-kind="' +
-            escape(issue.kind) +
-            '">' +
-            block("p", issue.note) +
-            '<p class="meaning-evidence" ' +
-            attrs(report.language) +
-            ">" +
-            escape(issue.evidence) +
-            "</p>" +
-            (issue.alternative
-              ? '<p lang="fa" dir="rtl">گزینه‌ای برای مقایسه</p><p class="meaning-option" ' +
-                attrs(report.language) +
-                ">" +
-                escape(issue.alternative) +
-                "</p>"
-              : "") +
-            "</div>",
-        )
-        .join("") +
-      "</aside>"
-    : report.meaningQuestion
-      ? '<aside class="meaning-review" data-meaning-clarification lang="fa" dir="rtl"><strong>یک سؤال برای روشن شدن معنی</strong>' +
-        block("p", report.meaningQuestion) +
-        "</aside>"
-      : "";
   if (question)
-    return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${section("correction", fullReadings ? tr("مقایسهٔ جمله‌ها", "Compare sentences", "Sätze vergleichen") : tr("املای واژه", "Word spelling", "Schreibweise"), correction + meaning, support)}${report.points.length ? section("errors", tr("پیشنهاد املایی دیگر", "Other spelling suggestions", "Weitere Schreibvorschläge"), table, support) : ""}</div>`;
+    return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${section("correction", fullReadings ? tr("مقایسهٔ جمله‌ها", "Compare sentences", "Sätze vergleichen") : tr("املای واژه", "Word spelling", "Schreibweise"), correction + meaning, support)}${report.points.length ? section("errors", report.offlineModel && report.points.every((point) => /^(?:املا|Spelling|Schreibung)$/u.test(point.category)) ? tr("پیشنهاد املایی دیگر", "Other spelling suggestions", "Weitere Schreibvorschläge") : tr("اصلاح‌های دیگر", "Other corrections", "Weitere Korrekturen"), table, support) : ""}</div>`;
   // Keep the source words in their own direction, even within Persian help.
   const proof = report.graphRelations?.length
     ? '<ul data-graph-relations="">' +
@@ -921,5 +1331,5 @@ export function renderCorrectionFeedback(report: CorrectionFeedback): string {
     ? block("p", report.example) +
       (report.exampleMeaningFa ? block("p", report.exampleMeaningFa) : "")
     : "";
-  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${report.feedback ? block("p", report.feedback, "correction-summary") : ""}${sourceNotice}${nameNotice}${section("correction", title, correction + intent + meaning, report.source === "bounded" ? support : report.language)}${comparisonNote}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), proof + illustration, support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, block("p", report.nextExercise))}</div>`;
+  return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${summaryHtml}${sourceNotice}${nameNotice}${correctionSection}${comparisonNote}${section("errors", analysis, table, support)}${report.example ? section("rule", tr("نمونهٔ مشابه", "Similar example", "Ähnliches Beispiel"), proof + illustration, support) : section("rule", rule, block("p", report.rule))}${section("remember", remember, `<ul>${report.reminders.map((line) => block("li", line)).join("")}</ul>`)}${section("next", next, report.source === "bounded" && !report.nextExercise.includes("\n") ? guide(report.nextExercise) : block("p", report.nextExercise))}</div>`;
 }

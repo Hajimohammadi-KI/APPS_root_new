@@ -12,6 +12,9 @@ import {
 
 import { navigationConfig } from "./navigation-config";
 
+const isAssistance = (href: string) =>
+  href === "/support" || href === "/privacy";
+
 /** Shared route presentation only; existing exercise and storage logic stays in its app. */
 export function LearningNavigation({
   language,
@@ -28,7 +31,8 @@ export function LearningNavigation({
 }) {
   const config = navigationConfig[language];
   const main = config.main;
-  const more = config.more;
+  const more = config.more.filter((item) => !isAssistance(item.href));
+  const assistance = config.more.filter((item) => isAssistance(item.href));
   const en = language === "en";
   return (
     <nav
@@ -111,6 +115,18 @@ export function LearningNavigation({
         <Settings aria-hidden="true" />
         <span>{en ? "Settings" : "Einstellungen"}</span>
       </a>
+      <div className="nav-assistance">
+        {assistance.map((item) => (
+          <a
+            href={item.href}
+            key={item.href}
+            aria-current={current === item.href ? "page" : undefined}
+            onClick={onNavigate}
+          >
+            {item.label}
+          </a>
+        ))}
+      </div>
     </nav>
   );
 }

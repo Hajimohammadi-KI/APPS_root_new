@@ -22,7 +22,15 @@ for (const language of ["en", "de"] as const) {
  import {renderToStaticMarkup} from "react-dom/server";
  mock.module("@automaticity/learning-core/speech",()=>import("./shared/learning-core/src/speech"));
  const {ReviewReturns}=await import("./shared/language-home/review-returns");
- for(const locale of ["fa","${language}"]) console.log(renderToStaticMarkup(createElement(ReviewReturns,{language:"${language}",locale})));
+ // Simulate older hosts still passing the learner's saved interface choice.
+ const {HumanSpeechReview}=await import("./shared/language-home/human-speech-review");
+ const {DiscourseReview}=await import("./shared/language-home/discourse-review");
+ for(const locale of ["fa","${language}"]) {
+   const language="${language}";
+   console.log(renderToStaticMarkup(createElement(ReviewReturns,{language,locale})));
+   console.log(renderToStaticMarkup(createElement(HumanSpeechReview,{language,supportLanguage:locale,disabled:false,audioBlob:null,intendedWords:""})));
+   console.log(renderToStaticMarkup(createElement(DiscourseReview,{language,level:"C2",transcript:""})));
+ }
 `,
         ],
         {
@@ -45,7 +53,24 @@ for (const language of ["en", "de"] as const) {
       expect(html.match(/<fieldset disabled=""/gu)).toHaveLength(4);
       expect(html).not.toContain('checked=""');
       expect(html).not.toContain("data:audio");
-      expect(html).toContain('dir="rtl"');
+      // Only the review sections switch direction. A learner can keep Persian.
+      expect(html).not.toMatch(/dir="rtl"|lang="fa"|\p{Script=Arabic}/u);
+      expect(
+        html.match(new RegExp('lang="' + language + '"', "g"))?.length,
+      ).toBeGreaterThanOrEqual(8);
+      expect(html).toContain(
+        language === "de"
+          ? "Prüfbögen und Folgetermine"
+          : "Teacher forms and follow-up dates",
+      );
+      expect(html).toContain(
+        language === "de" ? "Art der Begutachtung" : "Review format",
+      );
+      expect(html).toContain(
+        language === "de"
+          ? "Prüfbogen für Lehrkräfte"
+          : "Download teacher review form",
+      );
     },
   );
   test(

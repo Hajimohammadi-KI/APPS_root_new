@@ -1,3 +1,16 @@
+import { pluralThing } from "./counted-nouns";
+import { germanPlural, nounGender } from "./german-noun-review";
+import { mannerExample } from "./manner-or-quality";
+import { drinksPeople } from "./person-or-thing";
+import { englishOpenChoice } from "./english-open-choices";
+import { numberQuestion } from "./numbered-things";
+import { personWord } from "./german-subjects";
+import {
+  bothNumbers,
+  hypotheticalOrder,
+  spokenCondition,
+} from "./german-word-roles";
+
 // An optional comparison is not an edit. Choose at most one short, locally
 // explainable example. No example is used by grading or the answer key.
 type Support = "fa" | "en" | "de";
@@ -565,6 +578,211 @@ function letters(s: string, n: Note) {
   }
 }
 
+// A claim about the noun in general: "is important", "can buy happiness",
+// "should be free". A single event (has gone, was stolen, is in the drawer)
+// is about one identified sum, school or service.
+const generalClaim =
+  /^(?:(?:is|are|remains?)(?: not| never)?(?: (?:very|so|really|more|most|too|also|still|always|often|usually|only|just|a|an|the|one|of))*(?: \p{L}+ly)? (?:important|necessary|essential|useful|better|best|worse|worst|expensive|cheap|cheaper|free|key|vital|crucial|powerful|everything|nothing|evil|problems?|power|happiness|right|basis|way|things?|part|root|solution|valuable|helpful|reliable|convenient|clean|safe|dangerous)|should(?: not| always| also)? be(?: \p{L}+)? (?:free|cheap|cheaper|better|safer|cleaner|available|accessible|reliable|improved|affordable|compulsory|important)|(?:can|cannot|can['’]t)(?: not| never| also| only)? (?:buy|bring|make|change|solve|destroy|improve|corrupt)(?= (?!(?:the|this|that|it|my|our|your|his|her|their|an?) )\p{L})|(?:makes?|gives?|brings?|helps?|changes?) (?:people|us|you|life|everyone|children|happiness|the world)|plays? an? (?:\p{L}+ )*(?:role|part)|matters)(?![\p{L}])/iu;
+// An article can identify a particular resource. Show the difference
+// between a general claim and a specific one without deleting the article.
+// "The rest of the money", "all the money" and "the money we raised" are
+// noun groups that name their referent, so there is nothing to ask.
+const askNumber = (s: string, language: "en" | "de", n: Note) => {
+  const open = numberQuestion(
+    s,
+    language,
+    language === "en" ? pluralThing : (noun) => germanPlural(noun) ?? undefined,
+  );
+  return open && n("clarify", open.example, open.fa, open.en, open.de);
+};
+function englishChoice(s: string, n: Note) {
+  const number = askNumber(s, "en", n);
+  if (number) return number;
+  const open = englishOpenChoice(s);
+  if (open) return n(open.kind, open.example, open.fa, open.en, open.de);
+  if (drinksPeople(s))
+    return n(
+      "clarify",
+      "They sell alcoholic drinks. · The group helps alcoholics.",
+      "alcoholics یعنی آدم‌هایی که به الکل اعتیاد دارند. برای نوشیدنی بنویس alcoholic drinks یا alcohol.",
+      "Alcoholics are people who are addicted to alcohol. For the drink, write alcoholic drinks or alcohol.",
+      "Alcoholics sind alkoholabhängige Menschen. Für das Getränk schreibst du alcoholic drinks oder alcohol.",
+    );
+  const found =
+    /(?:^|[,;:] |\b(?:that|because|and|but|so|although|though|think|believe|say|feel|agree|know) )the (public transport|money|education) (?=\p{L})/iu.exec(
+      s,
+    );
+  const claim =
+    found && generalClaim.exec(s.slice(found.index + found[0].length));
+  const match =
+    claim &&
+    // "The public transport is cheap in Vienna" names a place.
+    !/^[^,;]* (?:in|at|of|on|near|around) (?:my|our|this|that|the|\p{Lu})/u.test(
+      s.slice(found.index + found[0].length + claim[0].length),
+    )
+      ? found
+      : null;
+  const object =
+    /\b(?:invest|invests|invested|investing) (?:more |less |enough )?(?:money )?in the (education|public transport)[.!?]?$/iu.exec(
+      s,
+    );
+  const head = (match ?? object)?.[1]?.toLowerCase();
+  if (head) {
+    const sample =
+      head === "money"
+        ? "Money matters. · The money we raised is for books."
+        : head === "education"
+          ? "Education matters. · The education I received shaped my career."
+          : "Public transport saves space. · The public transport in my city is reliable.";
+    return n(
+      "meaning",
+      sample,
+      "منظورت یک مفهوم کلی است یا مورد مشخصی که خواننده می‌شناسد؟ در مثال اول اسم را بدون the آورده‌ایم. در مثال دوم معلوم است دربارهٔ کدام مورد صحبت می‌کنیم.",
+      "Are you speaking in general or about something the reader can identify? In the first example the noun is general. In the second, the reader knows which one you mean.",
+      "Meinst du den Begriff allgemein oder etwas Bestimmtes? Im ersten Beispiel steht das Nomen ohne the. Im zweiten ist klar, was genau gemeint ist.",
+    );
+  }
+  // The uncountable noun work and the activity working can both
+  // follow of. The second version puts the emphasis on the activity.
+  if (
+    /\b(?:advantages?|benefits?|disadvantages?|drawbacks?|risks?|challenges?|costs?) of work from home[.!?]?$/iu.test(
+      s,
+    )
+  ) {
+    return n(
+      "style",
+      "One advantage of working from home is a flexible schedule.",
+      "اگر منظورت خودِ فعالیت است، پس از of می‌توانی از working استفاده کنی. واژهٔ work هم می‌تواند اسم باشد.",
+      "To focus on the activity, you can use working after of. Work can also be a noun.",
+      "Wenn du die Tätigkeit meinst, kannst du nach of die Form working verwenden. Work kann auch ein Nomen sein.",
+    );
+  }
+}
+
+// A neutral written order is an option, not proof that a phrase in the
+// German Nachfeld is ungrammatical. Avoid replacing a possible emphasis.
+function germanChoice(s: string, n: Note) {
+  const number = askNumber(s, "de", n);
+  if (number) return number;
+  const manner = mannerExample(s);
+  if (manner)
+    return n(
+      "clarify",
+      manner,
+      "می‌خواهی بگویی کار چطور انجام شده یا خودِ اسم چه ویژگی‌ای دارد؟ برای «چطور»، واژهٔ اول قید است و پایانهٔ صرفی ندارد. برای دو ویژگی، هر دو صفت پایانه می‌گیرند.",
+      "Do you mean how something was done, or what the noun is like? A word that says how has no ending. Two qualities both take an ending.",
+      "Meinst du, wie etwas gemacht ist, oder wie die Sache selbst ist? Als Adverb hat das erste Wort keine Endung. Bei zwei Eigenschaften haben beide Adjektive eine Endung.",
+    );
+  // The article says several and the verb says one. The noun fits both.
+  // Only verbs without an object: "Die Fenster putzt Tom" is correct.
+  for (const m of s.matchAll(
+    / (?:ist|war|hat|hatte|wird|arbeitet|bleibt|fehlt|funktioniert|gefällt|geht|glänzt|kommt|kostet|lacht|lächelt|lebt|liegt|schläft|schmeckt|sitzt|steht|wartet|weint|wohnt)(?![\p{L}])/gu,
+  )) {
+    const both = bothNumbers(s, m.index, m[0].trim());
+    if (both)
+      return n(
+        "clarify",
+        both.join(" · "),
+        "منظورت یکی است یا چند تا؟ برای یکی، حرف تعریف و فعل مفرد بیاور و برای چند تا، die و فعل جمع.",
+        "Do you mean one or several? Use a singular article and verb for one, or die and a plural verb for several.",
+        "Meinst du eins oder mehrere? Für eins stehen Artikel und Verb im Singular, für mehrere die und ein Verb im Plural.",
+      );
+  }
+  // "Heute sucht sie ein Arzt": sie looks the same as subject and object, so
+  // a changed article would decide who looks for whom.
+  const person =
+    /(?:^|\s)(?:brauch|such)t sie ein (?:\p{Ll}+er )?(\p{Lu}\p{L}+)(?!\p{L})/u.exec(
+      s,
+    )?.[1];
+  if (person && nounGender(person) === "m" && personWord(person))
+    return n(
+      "clarify",
+      "Sie sucht einen Arzt. · Ein Arzt sucht sie.",
+      "چه کسی دنبال چه کسی است؟ اگر «او» کننده است، حرف تعریف مذکر einen می‌شود. اگر شخص دوم کننده است، ein درست است.",
+      "Who does it to whom? If sie is the subject, the masculine article becomes einen. If the other person is the subject, ein is correct.",
+      "Wer tut es und wem gilt es? Ist sie das Subjekt, heißt der Artikel einen. Ist die andere Person das Subjekt, bleibt es bei ein.",
+    );
+  if (
+    /\bzu der Arbeit (?:gehen|fahren|laufen|kommen|gehe|fahre|laufe|komme|gegangen|gefahren)(?: (?:kann|konnte|muss|musste|möchte|will|wollte|bin|ist))?[.!?]?$/u.test(
+      s,
+    )
+  ) {
+    return n(
+      "style",
+      "Morgen fahre ich mit dem Bus zur Arbeit.",
+      "برای رفتن به محل کار، معمولاً zu و der را به صورت zur می‌نویسیم. اگر روی مورد خاصی تأکید داری، می‌توانی der را جدا بیاوری.",
+      "For the usual trip to work, zu and der normally combine as zur. Keep them separate if you want to stress a particular noun.",
+      "Für den üblichen Arbeitsweg ist die Kurzform „zur Arbeit“ üblich. Bei besonderer Betonung kann „zu der“ getrennt bleiben.",
+    );
+  }
+  const information =
+    /\bInformationen (?:brauche|brauchen|braucht|benötige|benötigen|benötigt|suche|suchen|sucht|erhalte|erhalten|erhält) über (?:die|den|das|eine?|einen) (?:[\p{Ll}]+ )?\p{Lu}[\p{L}-]+[.!?]?$/u.test(
+      s,
+    );
+  const time =
+    /\bZeit (?:verliere|verlierst|verliert|verlieren|spare|sparen|spart|verbringe|verbringt|verbringen) (?:im Verkehr|im Stau|auf dem Weg|am Bahnhof|im Zug)[.!?]?$/u.test(
+      s,
+    );
+  if (
+    (information || time) &&
+    /\b(?:weil|obwohl|wenn|dass|damit|da|falls|ob|während|bevor)\b[^.!?;:]{3,195}[.!?]?$/u.test(
+      s,
+    )
+  ) {
+    return n(
+      "style",
+      information
+        ? "Ich frage nach, weil ich Informationen über die Anmeldung brauche."
+        : "Sie fährt früher los, damit sie im Verkehr keine Zeit verliert.",
+      "در نوشتار معمول، می‌توانی این عبارت را پیش از فعل پایانیِ بند بیاوری. آوردنش پس از فعل می‌تواند برای تأکید باشد.",
+      "For a neutral written sentence, you can put the phrase before the final verb of the clause. Placing it after the verb can add emphasis.",
+      "Im neutralen Schreibstil kannst du die Wortgruppe vor das letzte Verb im Nebensatz setzen. Im Nachfeld kann sie eine besondere Betonung erhalten.",
+    );
+  }
+}
+
+// Both orders after such a condition are correct, so the note names the
+// neutral one and never touches the draft. Hätte and wäre in both clauses
+// form a fixed literary pattern that needs no comment.
+function conditionOrder(s: string, n: Note) {
+  for (const sentence of s.split(/(?<=[.!?])\s+/u)) {
+    const literary =
+      /^(Sollte|Könnte|Müsste|Dürfte|Würde|Hätte|Wäre|Käme|Ginge|Bliebe|Gäbe)(?:n|st|t)? [^,;:]{3,130}, (?:ich|du|er|sie|es|wir|ihr|man|Sie) (würde|könnte|müsste|sollte|dürfte|hätte|wäre|käme|ginge|bliebe|gäbe)(?:n|st|t)? /u.exec(
+        sentence,
+      );
+    if (
+      literary &&
+      !(
+        /^(?:Hätte|Wäre)$/u.test(literary[1]!) &&
+        /^(?:hätte|wäre)$/u.test(literary[2]!)
+      )
+    )
+      return n(
+        "style",
+        "Sollte es regnen, würden wir drinnen feiern.",
+        "ترتیب جمله‌ات درست است و لحن ادبی یا تأکیدی دارد. در نوشتهٔ معمولی، فعل درست بعد از ویرگول می‌آید.",
+        "Your word order is correct and sounds literary or emphatic. In neutral German the verb comes right after the comma.",
+        "Deine Wortstellung ist richtig und klingt gehoben oder betont. Im neutralen Stil steht das Verb direkt nach dem Komma.",
+      );
+    if (hypotheticalOrder(sentence))
+      return n(
+        "style",
+        "Wenn ich Zeit hätte, würde ich dich besuchen.",
+        "این ترتیب در گفتار و متن ادبی دیده می‌شود. در آلمانی معمولی، بعد از بخش wenn اول فعل می‌آید و بعد فاعل.",
+        "This order occurs in speech and in literary texts. In neutral German the verb comes right after the wenn clause, before its subject.",
+        "Diese Stellung kommt beim Sprechen und in literarischen Texten vor. Im neutralen Stil steht nach dem wenn-Satz zuerst das Verb und dann das Subjekt.",
+      );
+    if (spokenCondition(sentence))
+      return n(
+        "style",
+        "Wenn du Hilfe brauchst, ruf mich an.",
+        "این ترتیب در گفتار رایج است، چون بخش wenn فقط دلیل گفتن جملهٔ دوم را نشان می‌دهد. اگر جملهٔ دوم به شرط وابسته باشد، فعل درست بعد از ویرگول می‌آید.",
+        "This order is common in speech, because the wenn clause only shows why you say the second part. If the second part depends on the condition, its verb comes right after the comma.",
+        "Diese Stellung ist beim Sprechen üblich, weil der wenn-Satz nur den Anlass nennt. Hängt der zweite Teil von der Bedingung ab, steht sein Verb direkt nach dem Komma.",
+      );
+  }
+}
+
 export function usageNote(
   draft: string,
   language: "en" | "de",
@@ -583,7 +801,9 @@ export function usageNote(
     n = notes(support);
   // A mixed transcript may prompt a short example, never a rewrite.
   if (language === "en")
-    return /\p{Script=Arabic}/u.test(s) ? undefined : english(s, n);
+    return /\p{Script=Arabic}/u.test(s)
+      ? undefined
+      : (english(s, n) ?? englishChoice(s, n));
   const fragment = germanFragments(s, n);
   if (fragment || /\p{Script=Arabic}/u.test(s)) return fragment;
   // Preserve the original dative pronoun. The note illustrates the
@@ -625,6 +845,11 @@ export function usageNote(
       "Viel describes amount and lange duration. Add schon only if you mean already.",
       "Viel beschreibt die Menge, lange die Dauer. Schon betont, wie spät es bereits ist.",
     );
-  const note = placesAndObjects(s, n) ?? negation(s, n) ?? letters(s, n);
+  const note =
+    placesAndObjects(s, n) ??
+    negation(s, n) ??
+    letters(s, n) ??
+    conditionOrder(s, n) ??
+    germanChoice(s, n);
   return note?.example === s ? undefined : note;
 }

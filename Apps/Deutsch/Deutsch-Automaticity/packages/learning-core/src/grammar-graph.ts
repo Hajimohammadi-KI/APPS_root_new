@@ -1,3 +1,4 @@
+import { personWord } from "./german-subjects";
 import { tokenizeText, type TextToken } from "./text";
 import {
   germanArticle,
@@ -175,6 +176,10 @@ function extract(unit: Unit, lang: Lang): GrammarClause | undefined {
   let persons = subjectPerson(key(actorAt), lang);
   let actorEnd = actorAt + 1;
   let possibleFrontedObject = false;
+  const pronounBehindVerb =
+    de &&
+    /^(?:sie|es)$/iu.test(actor.text) &&
+    actorAt > (modalAt < 0 ? verbAt : modalAt);
   if (!persons) {
     // Include a recognised modifier in the subject span while checking
     // agreement against the head. Never skip an arbitrary intervening word.
@@ -287,7 +292,9 @@ function extract(unit: Unit, lang: Lang): GrammarClause | undefined {
     // matters if it changes the required number or case. Two plural phrases
     // with identical nominative/accusative forms require the same verb either way.
     objectFirstReading =
-      possibleFrontedObject &&
+      (possibleFrontedObject ||
+        // "Wann untersucht sie ein Kollege?": sie can be the patient.
+        (pronounBehindVerb && personWord(head))) &&
       germanArticle(article, gender, "nom") === article &&
       (form !== article ||
         required !== head ||
@@ -469,19 +476,42 @@ export function grammarGraph(text: string, language: Lang) {
   return spans(text).flatMap((unit) => extract(unit, language) ?? []);
 }
 
+// Konjunktiv I can be the *only* modal after a redundant final kann is
+// removed. Use an exact signature of this narrow reported construction.
+// The two optional finite duplicates are the only tokens that can differ.
+function reportedModal(text: string, language: Lang) {
+  if (language !== "de" || text.length > 600) return;
+  const m =
+    /^([^,;:]{1,130}, (?:er|sie|man) (?:habe (?:\p{L}+ ){1,10}?(?:hat )?und )?könne (?:\p{L}+ ){0,9}\p{Ll}+en)( kann)?$/u.exec(
+      text,
+    );
+  if (!m) return;
+  // No added duplicate may pass the check in reverse. Preserve the full
+  // predicate and every speaker, time and negation marker in the key.
+  return {
+    key: m[1]!.replace(/ hat und könne /u, " und könne "),
+    duplicate: !!m[2] || m[1]!.includes(" hat und könne "),
+  };
+}
+
 // An adverb or a longer object may prevent a complete reading. A missing
 // object edge cannot authorize changing an explicit speaker or polarity.
 function partialFacts(text: string, language: Lang) {
   const tokens = tokenizeText(text).map((t) => folded(t.text));
   const modal = tokens.findIndex((w) => lookupVerb(modals[language], w));
-  if (modal < 0) return;
+  // A report with könne still has modality and its negation must match.
+  if (modal < 0 && !reportedModal(text, language)) return;
   const actor = [tokens[modal - 1], tokens[modal + 1]].find(
     (w) => w && subjectPerson(w, language),
   );
   const negative = tokens.filter((w) =>
     language === "de"
       ? /^(?:nicht|nie|kein(?:e|en|em|er|es)?)$/u.test(w)
-      : /^(?:not|never|cannot|[a-z]+n't)$/u.test(w),
+      : // Missing apostrophes in an earlier clause are still negative.
+        // Keep ambiguous lexical forms such as cant and wont out.
+        /^(?:not|never|cannot|[a-z]+n't|(?:do|does|did|has|have|had|is|are|was|were|should|could|would|must|need)nt)$/u.test(
+          w,
+        ),
   ).length;
   return { actor, negative };
 }
@@ -511,7 +541,12 @@ export function compatibleGrammarEdit(
     b = spans(corrected);
   for (const lang of language ? [language] : (["en", "de"] as const)) {
     if (a.length !== b.length) {
-      if (a.some((x) => extract(x, lang)) || b.some((x) => extract(x, lang)))
+      // Splitting or merging an indirect report makes its actors and
+      // polarity impossible to align against the original sentence.
+      if (
+        a.some((x) => extract(x, lang) || reportedModal(x.text, lang)) ||
+        b.some((x) => extract(x, lang) || reportedModal(x.text, lang))
+      )
         return false;
       continue;
     }
@@ -525,6 +560,17 @@ export function compatibleGrammarEdit(
       if (unit.text === next.text && !changeOfIntent) continue;
       const before = extract(unit, lang);
       const after = extract(next, lang);
+      // In an identified modal report, require the very same claim.
+      // Keep every existing graph and polarity check below in force.
+      const sourceReport = reportedModal(unit.text, lang);
+      const targetReport = reportedModal(next.text, lang);
+      if (
+        (sourceReport || targetReport) &&
+        (changeOfIntent ||
+          sourceReport?.key !== targetReport?.key ||
+          targetReport?.duplicate)
+      )
+        return false;
       if (!before) {
         const left = partialFacts(
             withoutConditionalWill(unit.text, next.text),
@@ -542,6 +588,23 @@ export function compatibleGrammarEdit(
       }
       if (changeOfIntent && (before || after)) return false;
       if (before) {
+        // For a known German clause opener, allow only its first letter
+        // to be capitalized on top of the exact verified revision. Do not
+        // fold names, Sie, nouns or the rest of the text to lowercase.
+        const reading =
+          before.status === "compatible" ? unit.text : before.revision;
+        if (
+          lang === "de" &&
+          unit.start === 0 &&
+          reading &&
+          after?.status === "compatible" &&
+          /^(?:ich|wir|er|es|man|heute|morgen|jetzt|gestern|danach|dann|zuerst|leider|deshalb|hier|dort) /u.test(
+            unit.text,
+          ) &&
+          reading[0] === unit.text[0] &&
+          reading[0]!.toUpperCase() + reading.slice(1) === next.text
+        )
+          continue;
         if (
           !before.revision ||
           normalize(before.revision) !== normalize(next.text) ||

@@ -644,6 +644,18 @@ export function phraseIssues(text: string, support: Support): WritingIssue[] {
 // learner can choose a tense or a preposition before asking for another pass.
 export function draftPrompt(text: string, support: Support) {
   const i = languageIndex(support);
+  // The day itself can be the subject, with ihr as dative ("for her").
+  // Without context we cannot infer that the writer is addressing a group.
+  if (
+    /^Ihr ist (?:heute|morgen|übermorgen) zu (?:früh|spät)[.!?]?$/u.test(
+      text.trim(),
+    )
+  )
+    return [
+      "اگر چند نفر را خطاب می‌کنی، بنویس «ihr seid». اگر زمان پیشنهادی برای او خیلی زود یا دیر است، «ihr ist» می‌تواند درست باشد.",
+      "Use “ihr seid” when addressing several people. If the proposed day is too early or too late for her, “ihr ist” can be right.",
+      "Sprichst du mehrere Personen an? Dann passt „ihr seid“. Ist der vorgeschlagene Tag für sie zu früh oder zu spät, kann „ihr ist“ stimmen.",
+    ][i];
   // A missing actor or an ambiguous intention cannot be reconstructed from a fragment.
   // Explain the verb form while leaving the missing subject to the learner.
   const fragment = /^Dann kann ([a-zäöüß]+)[.!?]?$/iu.exec(text.trim());
@@ -667,7 +679,8 @@ export function draftPrompt(text: string, support: Support) {
       "Meinst du weiteres \u00DCberlegen oder eine Meinung? Vergleiche dar\u00FCber nachdenken mit Was denkst du dar\u00FCber?",
     ][i];
   if (
-    /\b(?:habe|hat|haben|hast) (?:\p{L}+ ){1,9}(?:gegessen|geschrieben|gelernt|gelesen|bekommen|gemacht) (?:habe|hat|haben|hast)(?:,|\.|$)/u.test(
+    // "was wir gemacht haben und was er gelesen hat" are two clauses.
+    /\b(?:habe|hat|haben|hast) (?:(?!(?:und|oder|aber|sondern|sowie|als|wie|dass|weil|ob|wenn|was|wer|wo|wann|warum|woher|wohin|welche[mnrs]?) )\p{L}+ ){1,9}(?:gegessen|geschrieben|gelernt|gelesen|bekommen|gemacht) (?:habe|hat|haben|hast)(?:,|\.|$)/u.test(
       text,
     )
   )

@@ -8,6 +8,10 @@ for (const [language, app] of [
   test(`${language} readiness gives the teacher exact cycle links without claiming human validation`, async () => {
     const base = `Apps/${app}/apps/web/public/`;
     const data = await Bun.file(base + "assessment-readiness.json").json();
+    const catalog = await Bun.file(
+      base + "learning-core/curriculum-" + data.language + ".json",
+    ).json();
+    expect(data.contentVersion).toBe(catalog.version);
     const html = await Bun.file(base + "assessment-readiness.html").text();
     expect(data.reviewReadiness?.status).toBe("awaiting_human_evidence");
     expect(data.reviewReadiness?.contentReviewedTasks).toBe(0);
@@ -25,8 +29,24 @@ for (const [language, app] of [
       expect(html).toContain(link.url.replaceAll("&", "&amp;"));
       expect(link.unitId.startsWith(language + ".")).toBe(true);
     }
-    expect(html).toContain("دانلود فایل");
-    expect(html).toContain("دو داور مستقل");
+    // The protected handoff is a reviewer surface. An English or German
+    // teacher must be able to reach the six units without reading Persian.
+    expect(html).toContain(`<html lang="${language}" dir="ltr">`);
+    expect(html).not.toMatch(/\p{Script=Arabic}|lang="fa"|dir="rtl"/u);
+    expect(html).toContain('src="/learning-core/staff-guard.js"');
+    expect(html).toContain(
+      language === "en"
+        ? "Download the JSON file"
+        : "Lade die JSON-Datei herunter",
+    );
+    expect(html).toContain(
+      language === "en"
+        ? "two independent reviewers"
+        : "zwei unabhängige Prüfpersonen",
+    );
+    // A teacher should not be sent to a developer-only benchmark page.
+    expect(html).not.toContain('href="/assessment-benchmarks.html"');
+    expect(html.match(/<article\b/g)?.length).toBe(data.units.length);
   });
   test(`${language} study preparation is distinct from a completed study and exposes no future questions`, async () => {
     const base = `Apps/${app}/apps/web/public/`;
@@ -44,9 +64,23 @@ for (const [language, app] of [
       /"(?:prompt|acceptedAnswers|solution|response)"/u,
     );
     const html = await Bun.file(base + "assessment-readiness.html").text();
-    expect(html).toContain("آماده‌سازی مطالعهٔ شخصی");
-    expect(html).toContain("۷ روز");
-    expect(html).toContain("۳۰ روز");
-    expect(html).toContain("پس از تمرین");
+    // Follow-up names and limitations remain visible in both languages.
+    const copy =
+      language === "en"
+        ? [
+            "Prepare the writing study",
+            "Day 7",
+            "Day 30",
+            "After practice",
+            "no active study",
+          ]
+        : [
+            "Schreibstudie vorbereiten",
+            "Tag 7",
+            "Tag 30",
+            "Nach dem Üben",
+            "keine aktive Studie",
+          ];
+    for (const phrase of copy) expect(html).toContain(phrase);
   });
 }

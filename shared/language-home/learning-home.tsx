@@ -1,16 +1,28 @@
 "use client";
+import {
+  PracticeWeek,
+  usePracticeLanguage,
+  weekCopy,
+} from "./practice-activity";
 import { ProgressSync } from "./progress-sync";
-import { DeviceGuide } from "./device-guide";
+// Home exposes the same guide as a shareable shortcut and a full device panel.
+import { DeviceGuide, InstallShortcut } from "./device-guide";
 import { QuickPlacement } from "./placement";
 import { LearningSupport } from "./learning-support";
+// The path uses the same home selection and local catalog in both courses.
+import {
+  LessonPath,
+  readLessonPath,
+  type LessonPathData,
+  type Recommendation,
+} from "./lesson-path";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   loadCoach,
   coachDraftSlot,
   coachDay,
   practiceDay,
-  readSupportLanguage,
-  type SupportLanguage,
+  writingPilotAvailable,
 } from "@automaticity/learning-core/automaticity";
 import type { DailyDashboard } from "@automaticity/learning-core/automaticity";
 import {
@@ -20,6 +32,10 @@ import {
   Check,
   ChevronRight,
   Headphones,
+  PenLine,
+  Layers,
+  Route,
+  FolderOpen,
   RotateCcw,
   Settings2,
   Wrench,
@@ -36,6 +52,7 @@ const copy = {
     levelSetup:
       "Change your level at the top. Choose your explanation language in Tools & help.",
     next: "Your next step",
+    firstSentence: "One sentence to start",
     start: "Make room for a little English.",
     repair: "Turn a mistake into progress.",
     review: "Bring what you learned back to mind.",
@@ -68,12 +85,6 @@ const copy = {
       "Use it in a new situation",
     ],
     methodNote: "Your next exercise follows your practice history.",
-    week: "Last 7 days",
-    weekNote: "Saved practice answers and evaluated conversations each day",
-    empty: "No saved responses in these seven days.",
-    emptyNote:
-      "Submit a practice answer or evaluate a conversation to add activity.",
-    days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     explore: "More ways to practise",
     exploreNote: "Choose a focus when you want extra practice.",
     grammar: "Grammar lab",
@@ -96,6 +107,7 @@ const copy = {
     levelSetup:
       "Das Niveau wählst du oben. Die Sprache für Erklärungen findest du unter Hilfe & Werkzeuge.",
     next: "Dein nächster Schritt",
+    firstSentence: "Ein Satz zum Einstieg",
     start: "Ein kleiner Schritt für dein Deutsch.",
     repair: "Aus einem Fehler wird Fortschritt.",
     review: "Rufe Gelerntes wieder ab.",
@@ -130,12 +142,6 @@ const copy = {
       "In neuen Situationen anwenden",
     ],
     methodNote: "Die nächste Übung richtet sich nach deinem bisherigen Lernen.",
-    week: "Deine letzten 7 Tage",
-    weekNote: "Übungsantworten und ausgewertete Gespräche pro Tag",
-    empty: "In diesen sieben Tagen gibt es noch keine gespeicherte Antwort.",
-    emptyNote:
-      "Beantworte eine Übung oder werte ein Gespräch aus, damit hier Aktivität erscheint.",
-    days: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
     explore: "Weitere Übungen",
     exploreNote: "Wähle einen Bereich, wenn du zusätzlich üben möchtest.",
     grammar: "Grammatiklabor",
@@ -153,6 +159,9 @@ const copy = {
 const guidance = {
   fa: {
     start: "شروع اولین تمرین",
+    // Keep the familiar Persian action in the route guide and on the path.
+    pathContinue: "ادامهٔ تمرین",
+    afterLesson: "آفرین! برای درس بعدی با یک جمله شروع کن.",
     continue: "ادامهٔ تمرین",
     draft: "ادامهٔ تمرین نیمه‌کاره",
     resumeNote: "تمرین قبلی‌ات اینجاست. اول صورت سؤال را دوباره بخوان.",
@@ -160,7 +169,7 @@ const guidance = {
     repair: "بازبینی پاسخ",
     review: "شروع مرور",
     paused: "دیدن برنامهٔ متوقف‌شده",
-    intro: "امروز یک جمله هم کافی است. اگر مطمئن نیستی، اول مثال را ببین.",
+    intro: "یک جمله بنویس و پاسخت را بررسی کن. اگر خواستی، اول مثال را ببین.",
     again: "یک جمله از حافظه بنویس. بعد از بررسی، هر وقت خواستی استراحت کن.",
     repairNote:
       "پاسخت را دوباره بخوان. یک بخش را اصلاح کن و بعد بدون کمک امتحان کن.",
@@ -174,7 +183,10 @@ const guidance = {
     ],
   },
   en: {
-    start: "Start one exercise",
+    start: "Try one sentence",
+    // Name the destination when a specific lesson is shown.
+    pathContinue: "Continue lesson",
+    afterLesson: "Nice work! Start the next lesson with one sentence.",
     continue: "Continue my plan",
     draft: "Resume this exercise",
     resumeNote:
@@ -183,8 +195,7 @@ const guidance = {
     repair: "Review my answer",
     review: "Start a review",
     paused: "Open paused plan",
-    intro:
-      "One sentence is enough today. If you feel unsure, look at an example first.",
+    intro: "Write a sentence and check it. You can look at an example first.",
     again:
       "Try one sentence from memory. Check it, then take a break whenever you want.",
     repairNote: copy.en.repairDescription,
@@ -198,7 +209,10 @@ const guidance = {
     ],
   },
   de: {
-    start: "Eine Übung starten",
+    start: "Einen Satz üben",
+    // Use the same lesson wording as the German recap.
+    pathContinue: "Lektion fortsetzen",
+    afterLesson: "Gut gemacht! Starte die nächste Lektion mit einem Satz.",
     continue: "Plan fortsetzen",
     draft: "Übung fortsetzen",
     resumeNote:
@@ -208,7 +222,7 @@ const guidance = {
     review: "Wiederholung starten",
     paused: "Plan öffnen",
     intro:
-      "Ein Satz reicht für heute. Wenn du unsicher bist, schau dir zuerst ein Beispiel an.",
+      "Schreib einen Satz und prüfe ihn. Du kannst dir vorher ein Beispiel ansehen.",
     again:
       "Versuche einen Satz aus dem Gedächtnis. Prüfe ihn und mach Pause, wann du möchtest.",
     repairNote: copy.de.repairDescription,
@@ -223,14 +237,6 @@ const guidance = {
   },
 } as const;
 
-type Recommendation = {
-  level: string;
-  unit: { title: string };
-  href: string;
-  optionalDraftHref?: string;
-  source?: string;
-};
-
 export function LearningHome({
   language,
   name,
@@ -238,7 +244,8 @@ export function LearningHome({
   daily,
   ready,
   learningPath,
-  nextStep = learningPath,
+  // Both entry points provide the recommendation from watchLearningPath.
+  nextStep: selection = learningPath,
   children,
 }: {
   language: "en" | "de";
@@ -251,17 +258,19 @@ export function LearningHome({
   children: ReactNode;
 }) {
   const t = copy[language];
-  const [support, setSupport] = useState<SupportLanguage>(language);
+  const support = usePracticeLanguage(language);
+  // Only a preview with the supervised worker gets the extra writing link.
+  // Discovering the tool never changes the learner's current lesson or level.
+  const [pilot, setPilot] = useState(false);
   useEffect(() => {
-    const sync = () => setSupport(readSupportLanguage(language));
-    sync();
-    const events = ["pageshow", "storage", "automaticity:support-language"];
-    for (const name of events) window.addEventListener(name, sync);
+    let active = true;
+    void writingPilotAvailable(language).then((enabled) => {
+      if (active) setPilot(enabled);
+    });
     return () => {
-      for (const name of events) window.removeEventListener(name, sync);
+      active = false;
     };
   }, [language]);
-
   // A configured coach is today's default only when no paused exercise, draft or due repair takes precedence.
   const [coach, setCoach] = useState<"start" | "resume" | null>(null);
   useEffect(() => {
@@ -301,22 +310,65 @@ export function LearningHome({
   }, [language]);
   const guide = guidance[support];
   const direction = support === "fa" ? "rtl" : "ltr";
+  // The calendar counts practice. Its explanation follows the chosen
+  // guidance language even when the exercise is in a different language.
+  const activityNote =
+    support === "fa"
+      ? "این عددها فقط میزان تمرین را نشان می‌دهند."
+      : copy[support].activityNote;
   const usable = daily !== null && daily.percentage !== null;
+  // The existing watcher refreshes the selection on history, focus and choice
+  // changes. Ignore a late catalog read after switching level or leaving Home.
+  const [snapshot, setSnapshot] = useState<LessonPathData | null>(null);
+  const allowAdvance =
+    usable && !daily.paused && !daily.repairs && !daily.dueReviews && !coach;
+  useEffect(() => {
+    if (!selection || !usable) return;
+    let active = true;
+    void readLessonPath(language, selection, allowAdvance).then(
+      (data) => {
+        if (active) setSnapshot(data);
+      },
+      // The original recommendation remains usable when history is unavailable.
+      () => {
+        if (active) setSnapshot(null);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [selection, language, usable, allowAdvance]);
+  // Avoid relabeling another selection or resetting a keyboard user's expanded
+  // list when a focus event refreshes the same recommendation.
+  const path =
+    usable &&
+    snapshot &&
+    snapshot.selection.href === selection?.href &&
+    snapshot.selection.source === selection.source &&
+    snapshot.selection.optionalDraftHref === selection.optionalDraftHref &&
+    snapshot.allowAdvance === allowAdvance
+      ? snapshot
+      : null;
+  const nextStep = path?.current ?? selection;
   // مرور موعدرسیده به صف همان نسخه می‌رود؛ انتخاب گرامر در پیوند مستقل محفوظ است.
   const receptive =
     usable && !daily.paused && daily.repairs === 0 ? daily.receptiveNext : null;
   const practiceHref =
     language === "en" ? (nextStep?.href ?? "/practice") : "/practice";
   const mainHref = receptive?.href ?? nextStep?.href ?? "/practice";
+  const hasActivity =
+    usable && (daily.hasHistory || daily.week.some((day) => day.count > 0));
   // A learner with no saved practice has nothing to come "back" to; a wrong
   // "Welcome back" on the first visit reads as a bug, so greet them plainly.
   const firstVisit =
     usable &&
+    !hasActivity &&
+    nextStep?.source !== "draft" &&
+    !nextStep?.optionalDraftHref &&
     daily.responses === 0 &&
     daily.dueReviews === 0 &&
     daily.repairs === 0 &&
-    daily.streak === 0 &&
-    daily.week.every((day) => day.count === 0);
+    daily.streak === 0;
   const displayName = name.trim();
   // Avoid flashing a returning-learner greeting before local history is available.
   const welcome = !ready || firstVisit ? t.welcomeNew : t.welcome;
@@ -351,7 +403,14 @@ export function LearningHome({
     paused: guide.pause,
     repair: guide.repairNote,
     review: guide.recall,
-    start: resuming ? guide.resumeNote : starting ? guide.intro : guide.again,
+    // Celebrate the transition only after a real finish, never just a visit.
+    start: resuming
+      ? guide.resumeNote
+      : starting
+        ? guide.intro
+        : path && path.current !== path.selection
+          ? guide.afterLesson
+          : guide.again,
   }[priority];
   const action =
     !ready && !resuming && priority === "start"
@@ -365,13 +424,40 @@ export function LearningHome({
         : priority === "start"
           ? starting
             ? guide.start
-            : guide.continue
+            : path
+              ? guide.pathContinue
+              : guide.continue
           : guide[priority];
-  const maximum = Math.max(
-    1,
-    ...((usable && daily?.week.map((day) => day.count)) || []),
-  );
+  // Show the actual curriculum position beside the lesson title. Keep all
+  // first-time prompts, urgent reviews and coach headings in their own context.
+  const heading =
+    starting && !toCoach
+      ? t.firstSentence
+      : path && priority === "start" && !toCoach
+        ? language === "en"
+          ? `Lesson ${path.position} of ${path.lessons.length}`
+          : `Lektion ${path.position} von ${path.lessons.length}`
+        : t.next;
   const courses = [
+    // Keep the pilot inside optional practice, away from the daily goal button.
+    ...(pilot
+      ? [
+          {
+            title:
+              language === "en"
+                ? "Writing with a teacher"
+                : "Schreiben mit Feedback",
+            description:
+              language === "en"
+                ? "B2–C2 · Local review, no grade"
+                : "B2–C2 · Lokal und ohne Note",
+            href: ["B2", "C1", "C2"].includes(level)
+              ? "/writing?level=" + level
+              : "/writing",
+            icon: PenLine,
+          },
+        ]
+      : []),
     {
       title: t.grammar,
       description: t.grammarNote,
@@ -401,7 +487,11 @@ export function LearningHome({
       <header className="lh-heading">
         <div>
           <p className="lh-eyebrow">
-            {t.language} · {t.eyebrow}
+            {/* Keep the course identity visible when space is shared with Install. */}
+            <span>
+              {t.language}
+              <span className="lh-heading-subtitle"> · {t.eyebrow}</span>
+            </span>
           </p>
           <h1>
             {displayName && displayName !== t.fallback ? (
@@ -413,16 +503,23 @@ export function LearningHome({
             )}
           </h1>
         </div>
-        <a className="lh-settings" href="/practice?options=1#practice-options">
-          <Settings2 aria-hidden="true" />
-          <span>
-            {t.level} <strong>{nextStep?.level ?? level}</strong>
-          </span>
-          <span className="lh-sr-only">
-            {" "}
-            · {language === "en" ? "Change your level" : "Niveau ändern"}
-          </span>
-        </a>
+        {/* Treat installation as an optional utility, separate from starting a lesson. */}
+        <div className="lh-device-actions">
+          <InstallShortcut support={support} />
+          <a
+            className="lh-settings"
+            href="/practice?options=1#practice-options"
+          >
+            <Settings2 aria-hidden="true" />
+            <span>
+              {t.level} <strong>{nextStep?.level ?? level}</strong>
+            </span>
+            <span className="lh-sr-only">
+              {" "}
+              · {language === "en" ? "Change your level" : "Niveau ändern"}
+            </span>
+          </a>
+        </div>
       </header>
 
       <section className="lh-hero" aria-labelledby="lh-next-title">
@@ -430,7 +527,7 @@ export function LearningHome({
         <div className="lh-hero-copy">
           <p className="lh-eyebrow">
             <BookOpen aria-hidden="true" />
-            {t.next}
+            {heading}
           </p>
           <h2 id="lh-next-title">
             {toCoach ? (
@@ -456,7 +553,7 @@ export function LearningHome({
               : reason}
           </p>
           {/* Keep the alternative reachable as a text link, without a second full-width task. */}
-          <div className="lh-actions">
+          <div className="lh-actions" dir={direction}>
             <a
               className="lh-primary"
               data-learning-path-primary
@@ -474,24 +571,17 @@ export function LearningHome({
               lang={support}
               dir={direction}
             >
-              {toCoach ? (
-                <BookOpen aria-hidden="true" />
-              ) : (
-                <CalendarDays aria-hidden="true" />
-              )}
-              <span>
-                {toCoach
-                  ? support === "fa"
-                    ? "تمرین جداگانه"
-                    : support === "de"
-                      ? "Einzelübung"
-                      : "Single exercise"
-                  : support === "fa"
-                    ? "مربی روزانه · ۴۵ یا ۱۰ دقیقه"
-                    : support === "de"
-                      ? "Tagescoach · 45 oder 10 Min."
-                      : "Daily coach · 45 or 10 min"}
-              </span>
+              {toCoach
+                ? support === "fa"
+                  ? "تمرین جداگانه"
+                  : support === "de"
+                    ? "Einzelübung"
+                    : "Single exercise"
+                : support === "fa"
+                  ? "مربی روزانه · ۴۵ یا ۱۰ دقیقه"
+                  : support === "de"
+                    ? "Tagescoach · 45 oder 10 Min."
+                    : "Daily coach · 45 or 10 min"}
             </a>
           </div>
           {nextStep?.optionalDraftHref ? (
@@ -546,7 +636,22 @@ export function LearningHome({
             ? "Abgleich prüfen"
             : "Check sync status"}
       </a>
-      <QuickPlacement language={language} />
+      {/* Keep the current lesson and the level map together, ahead of the
+          activity calendar. Changing levels closes the previous list. */}
+      {path ? (
+        <LessonPath
+          key={path.current.level}
+          path={path}
+          language={language}
+          support={support}
+          primaryHref={toCoach ? "/coach" : mainHref}
+        />
+      ) : null}
+      {ready && usable && hasActivity ? (
+        <PracticeWeek daily={daily} support={support} preview={false} />
+      ) : null}
+      {/* Returning learners see their actual activity before the optional placement check. */}
+      {firstVisit ? <QuickPlacement language={language} /> : null}
       {starting ? (
         <details className="lh-first-steps" lang={support} dir={direction}>
           <summary>{guide.how}</summary>
@@ -571,7 +676,9 @@ export function LearningHome({
           ) : (
             <>
               <h2 id="lh-today-title">{t.today}</h2>
-              <p id="lh-activity-note">{t.activityNote}</p>
+              <p id="lh-activity-note" lang={support} dir={direction}>
+                {activityNote}
+              </p>
             </>
           )}
         </div>
@@ -584,32 +691,34 @@ export function LearningHome({
           className="lh-metrics"
           aria-describedby={firstVisit ? undefined : "lh-activity-note"}
         >
-          <a className="lh-metric lh-goal" href={practiceHref}>
-            <span className="lh-metric-label">
-              <span className="lh-goal-icon" aria-hidden="true" />
-              {firstVisit ? t.eyebrow : t.daily}
-            </span>
-            <strong>
+          {!starting || practiceHref !== mainHref ? (
+            <a className="lh-metric lh-goal" href={practiceHref}>
+              <span className="lh-metric-label">
+                <span className="lh-goal-icon" aria-hidden="true" />
+                {firstVisit ? t.eyebrow : t.daily}
+              </span>
+              <strong>
+                {usable ? (
+                  <>
+                    {daily.responses}
+                    <span> / {daily.goal}</span>
+                  </>
+                ) : (
+                  "—"
+                )}
+              </strong>
+              <span className="lh-metric-description">
+                {usable ? t.responses : ready ? t.unavailable : t.loading}
+              </span>
               {usable ? (
-                <>
-                  {daily.responses}
-                  <span> / {daily.goal}</span>
-                </>
-              ) : (
-                "—"
-              )}
-            </strong>
-            <span className="lh-metric-description">
-              {usable ? t.responses : ready ? t.unavailable : t.loading}
-            </span>
-            {usable ? (
-              <progress
-                aria-label={t.daily}
-                value={Math.min(daily.responses, daily.goal)}
-                max={daily.goal}
-              />
-            ) : null}
-          </a>
+                <progress
+                  aria-label={t.daily}
+                  value={Math.min(daily.responses, daily.goal)}
+                  max={daily.goal}
+                />
+              ) : null}
+            </a>
+          ) : null}
           <a
             className="lh-metric"
             href={
@@ -666,120 +775,105 @@ export function LearningHome({
         </div>
       </section>
 
+      {!firstVisit ? <QuickPlacement language={language} /> : null}
       {/* Group setup after the learning actions. Existing deep links and short routes stay visible. */}
-      <section
-        data-home-tools=""
-        className="lh-tools"
-        aria-labelledby="lh-tools-heading"
-      >
-        <h2 id="lh-tools-heading" lang={support} dir={direction}>
-          {support === "fa"
-            ? "دستگاه‌ها و تنظیمات تمرین"
-            : support === "de"
-              ? "Geräte und Lernhilfen"
-              : "Devices and learning tools"}
-        </h2>
-        <ProgressSync language={language} support={support} />
-        <DeviceGuide language={language} support={support} surface="home" />
-        <LearningSupport language={language} />
-      </section>
-      <div className="lh-bottom-grid">
-        <section className="lh-week" aria-labelledby="lh-week-title">
-          <details key={firstVisit ? "empty" : "history"} open={!firstVisit}>
-            <summary>
-              <h2 id="lh-week-title">{t.week}</h2>
-            </summary>
-            <p className="lh-week-caption">{t.weekNote}</p>
-            {firstVisit ? (
-              <p className="lh-week-caption">{t.activityNote}</p>
-            ) : null}
-            {usable ? (
-              <>
-                <ol className="lh-days">
-                  {daily.week.map((day) => (
-                    <li key={day.date}>
-                      <span className="lh-day-count">{day.count}</span>
-                      <span className="lh-bar" aria-hidden="true">
-                        <span
-                          style={{ height: `${(day.count / maximum) * 100}%` }}
-                        />
-                      </span>
-                      <time dateTime={day.date}>
-                        <span>{t.days[day.weekday]}</span>
-                        <span className="lh-date">
-                          {day.date.slice(8)}.{day.date.slice(5, 7)}
-                        </span>
-                      </time>
-                    </li>
-                  ))}
-                </ol>
-                {daily.week.every((day) => day.count === 0) ? (
-                  <p className="lh-week-empty-note">
-                    {t.empty} {t.emptyNote}
-                  </p>
-                ) : null}
-              </>
-            ) : (
-              <div className="lh-empty">
-                <CalendarDays aria-hidden="true" />
-                <strong>{ready ? t.unavailable : t.loading}</strong>
-                <p>{ready ? t.unavailableNote : t.local}</p>
-              </div>
-            )}
-          </details>
+      <div className="lh-extras">
+        <section
+          data-home-tools=""
+          className="lh-tools"
+          aria-labelledby="lh-tools-heading"
+        >
+          <h2 id="lh-tools-heading" lang={support} dir={direction}>
+            {support === "fa"
+              ? "دستگاه‌ها و تنظیمات تمرین"
+              : support === "de"
+                ? "Geräte und Lernhilfen"
+                : "Devices and learning tools"}
+          </h2>
+          <ProgressSync language={language} support={support} />
+          {/* A Safari visit to #install must resume the same lesson or coach as Home. */}
+          <DeviceGuide
+            language={language}
+            support={support}
+            surface="home"
+            browserHref={toCoach ? "/coach" : mainHref}
+          />
+          <LearningSupport language={language} />
         </section>
-        <section className="lh-explore" aria-labelledby="lh-explore-title">
-          {/* Keep optional routes one tap away without competing with the main action. */}
-          <details className="lh-more">
-            <summary id="lh-explore-title">{t.explore}</summary>
-            <p>{t.exploreNote}</p>
-            <div className="lh-course-list">
-              {courses.map(({ title, description, href, icon: Icon }) => (
-                <a key={title} href={href}>
-                  <span className="lh-course-icon">
-                    <Icon aria-hidden="true" />
+        <section className="lh-library" aria-labelledby="lh-library-heading">
+          <h2 id="lh-library-heading" lang={support} dir={direction}>
+            {support === "fa"
+              ? "تمرین و پیشرفت"
+              : support === "de"
+                ? "Üben und Fortschritt"
+                : "Practice and progress"}
+          </h2>
+          <section className="lh-explore" aria-labelledby="lh-explore-title">
+            {/* Keep optional routes one tap away without competing with the main action. */}
+            <details className="lh-more">
+              <summary id="lh-explore-title">
+                <Layers aria-hidden="true" />
+                <span>{t.explore}</span>
+                <ChevronRight aria-hidden="true" />
+              </summary>
+              <p>{t.exploreNote}</p>
+              <div className="lh-course-list">
+                {courses.map(({ title, description, href, icon: Icon }) => (
+                  <a key={title} href={href}>
+                    <span className="lh-course-icon">
+                      <Icon aria-hidden="true" />
+                    </span>
+                    <span>
+                      <strong>{title}</strong>
+                      <span>{description}</span>
+                    </span>
+                    <ArrowRight aria-hidden="true" />
+                  </a>
+                ))}
+              </div>
+            </details>
+          </section>
+          {ready && usable && !hasActivity ? (
+            <details className="lh-week-preview" lang={support} dir={direction}>
+              <summary>{weekCopy[support].period}</summary>
+              <PracticeWeek daily={daily} support={support} preview />
+              {/* Only first visits lack the activity note by Today's metrics. */}
+              {firstVisit ? <p id="lh-activity-note">{activityNote}</p> : null}
+            </details>
+          ) : null}
+          <details className="lh-method">
+            <summary>
+              <Route aria-hidden="true" />
+              <span>{t.method}</span>
+              <ChevronRight aria-hidden="true" />
+            </summary>
+            <ol>
+              {t.steps.map((step, index) => (
+                <li key={step}>
+                  <span aria-hidden="true">
+                    {String(index + 1).padStart(2, "0")}
                   </span>
-                  <span>
-                    <strong>{title}</strong>
-                    <span>{description}</span>
-                  </span>
-                  <ArrowRight aria-hidden="true" />
-                </a>
+                  {step}
+                </li>
               ))}
-            </div>
+            </ol>
+            <p>{t.methodNote}</p>
+            {firstVisit ? <p>{t.levelSetup}</p> : null}
+          </details>
+
+          <details className="lh-evidence">
+            <summary>
+              <FolderOpen aria-hidden="true" />
+              <span>
+                <strong>{t.evidence}</strong>
+                <span>{t.evidenceNote}</span>
+              </span>
+              <ChevronRight aria-hidden="true" />
+            </summary>
+            <div>{children}</div>
           </details>
         </section>
       </div>
-
-      <details className="lh-method">
-        <summary>
-          {t.method}
-          <ChevronRight aria-hidden="true" />
-        </summary>
-        <ol>
-          {t.steps.map((step, index) => (
-            <li key={step}>
-              <span aria-hidden="true">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              {step}
-            </li>
-          ))}
-        </ol>
-        <p>{t.methodNote}</p>
-        {firstVisit ? <p>{t.levelSetup}</p> : null}
-      </details>
-
-      <details className="lh-evidence">
-        <summary>
-          <span>
-            <strong>{t.evidence}</strong>
-            <span>{t.evidenceNote}</span>
-          </span>
-          <ChevronRight aria-hidden="true" />
-        </summary>
-        <div>{children}</div>
-      </details>
       <footer className="lh-footer">
         <p className="lh-local">
           <Check aria-hidden="true" />

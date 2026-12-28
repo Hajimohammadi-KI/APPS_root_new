@@ -1586,29 +1586,34 @@ test("W29 collect contextual and model spelling edits in source order across pun
     expect(check(language, expected).correction).toBeNull();
   }
 });
-test("W29 ambiguous words keep unrelated spelling hints and show all distinct choices without a completed sentence", () => {
-  for (const [language, draft, words, fixes] of [
+test("W29 ambiguous words keep unrelated spelling hints and show all distinct choices beside a partial correction", () => {
+  for (const [language, draft, words, fixes, partial] of [
     [
       "en",
       "My freind saw a kitcen and a priate near the libary after shcool.",
       ["kitchen", "kitten", "pirate", "private"],
       ["friend", "library", "school"],
+      "My friend saw a kitcen and a priate near the library after school.",
     ],
     [
       "de",
       "Jeden Mogen stehen eine Fasche und eine Tasce vor der Schuhle und der Bibilothek.",
       ["Flasche", "Tasche", "Tasse"],
       ["Morgen", "Schule", "Bibliothek"],
+      "Jeden Morgen stehen eine Fasche und eine Tasce vor der Schule und der Bibliothek.",
     ],
   ] as const) {
     const r = check(language, draft),
       html = renderCorrectionFeedback(r);
-    expect(r.correction, draft).toBeNull();
+    // The open words stay in the text. Nothing calls it a finished sentence.
+    expect(r.correction, draft).toBe(partial);
+    expect(html).toMatch(/Only the certain parts|فقط بخش‌های مطمئن/u);
     expect(r.verdict).toBe("not_assessed");
     expect(r.points.map((p) => p.corrected)).toEqual([...fixes]);
     for (const w of words)
       expect(html, draft).toContain('dir="ltr">' + w + "<");
-    expect(html).not.toContain("correction-sentence");
+    // What is certain is shown. The open words are still the learner's own.
+    expect(html).toContain("correction-sentence");
   }
 });
 test("W29 multiple slips do not override closed, marked, protected or mixed examples", () => {
@@ -1678,7 +1683,10 @@ test("W29 recheck disputed spellings once using repaired neighbours, preserving 
     "de",
     "Wir speilen im Prak, sehen eine Fasche und eine Tasce.",
   );
-  expect(amb.correction).toBeNull();
+  // Certain parts are corrected, open words stay as the learner wrote them.
+  expect(amb.correction).toBe(
+    "Wir spielen im Park, sehen eine Fasche und eine Tasce.",
+  );
   expect(amb.spellingChoice?.original).toBe("Fasche");
   expect(amb.points.map((e) => e.corrected)).toEqual(["spielen", "Park"]);
   for (const s of ["Die Küce.", "Ich sehe die Küce."]) {

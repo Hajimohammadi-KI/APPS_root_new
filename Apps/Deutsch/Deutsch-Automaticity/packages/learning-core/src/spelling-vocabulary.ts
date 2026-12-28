@@ -1,3 +1,5 @@
+import { commonMisspellings } from "./common-misspellings";
+import { distinctWord } from "./distinct-words";
 import type { Lexicon, WritingLanguage } from "./local-writing-model";
 
 // Reviewed spellings for everyday administration and abstract writing that
@@ -81,27 +83,97 @@ export function possibleCompound(lex: Lexicon, w: string) {
 }
 const protectedForms = {
   en: new Set(
-    "throughput throughputs fibreglass funnest nobble belies trussed reinvesting parcelled licences analysed organising travelling organisations programmes judgement centres honour favourites neighbour metres realise criticised recognised travellers recognise learnt burnt whilst amongst".split(
+    "throughput throughputs fibreglass funnest nobble belies trussed reinvesting parcelled licences analysed organising travelling organisations programmes judgement centres honour favourites neighbour metres realise criticised recognised travellers recognise learnt burnt whilst amongst medallist medallists medalist medalists peen peened peening gigged gigging scrapped scrapping ticker tickers comune comuni".split(
       " ",
     ),
   ),
   de: new Set(
-    "abholung abholungen abholtermin abholtermine abholzeit abholzeiten warteschlange nachweis arztpraxis sekretariat waten bieder garben reede quäntchen fliehn gehn stehn sehn kohlenhydrat kommiss achillessehne sehne losung losungen schrot leibchen zehne eisbar bewahrung herhaben beredet schiffsfahrt masse mass busse schlosse rate kasse erbe arbeiten deren eure bessre andre siehts gibts wars gehts".split(
+    "beige beiger beiges beigem süßsauer süßsaurer süßsaures recycelbar recycelbare recycelbaren recycelbarer recycelbares recycelbarem abholung abholungen abholtermin abholtermine abholzeit abholzeiten warteschlange nachweis arztpraxis sekretariat waten bieder garben reede quäntchen fliehn gehn stehn sehn kohlenhydrat kommiss achillessehne sehne losung losungen schrot leibchen zehne eisbar bewahrung herhaben beredet schiffsfahrt masse mass busse schlosse rate kasse erbe arbeiten deren eure bessre andre siehts gibts wars gehts".split(
       " ",
     ),
   ),
 };
+// An uncommon role, instrument, unit or technical term cannot safely
+// be replaced by a more frequent everyday word. These are vetoes only:
+// none of these stems becomes a spelling suggestion or an accepted answer.
+const distinctNouns = new Set(
+  "rater prion wight dram sower corer cot clod inset sorter caret drier coder ricer tankful filer wader coupe covey shogun setter maser rial caper miter minster caster delver ester caner brae borer hart sipper wold".split(
+    " ",
+  ),
+);
+// For example, "inured" and "injured", "temping" and "tempting"
+// express different states. A verbal ending is not a typo signal.
+const distinctReadings = new Set(
+  (
+    "singe singes singed singeing inure inures inured inuring appal appals " +
+    "gab gabbed gabbing pry pries pried prying prise prises prised prising " +
+    "stave staves staved staving trilled trilling temp temped temping " +
+    "potting potted cashes bleaches gabled reveling revelling keeling ruing " +
+    "serous sopping celerity uneatable inanely inanity suppler personalty sightly gradated"
+  ).split(" "),
+);
+function independentSpelling(lang: WritingLanguage, w: string) {
+  if (lang === "en") {
+    // Keep number and possessives, including the plural in "two cots".
+    const noun = w.replace(/(?:['’]s|s['’])$/u, "");
+    return (
+      distinctReadings.has(w) ||
+      distinctNouns.has(noun) ||
+      (noun.endsWith("s") && distinctNouns.has(noun.slice(0, -1)))
+    );
+  }
+  // German case, plural endings and nominalized verbs can all survive
+  // a context in which the higher-frequency word would be grammatical.
+  return /^(?:(?:tube|schelle)n?|(?:vereidigung|veraltung|verirrung)(?:en)?|einritt(?:s|es|e|en)?|zuber[ns]?|siels?|(?:veralten|stauen)s?|tauende[ns]?|gelebte[nrms]?)$/u.test(
+    w,
+  );
+}
 export function keepSpelling(lex: Lexicon, lang: WritingLanguage, w: string) {
+  // Check genuine competing readings before scoring the nearest word.
+  if (independentSpelling(lang, w) || distinctWord(lang, w)) return true;
+  // A funder need not be the founder. A payer need not be a player.
+  // Protect possessives as well as both numbers before ranking typos.
+  if (lang === "en" && /^(?:funder|payer)(?:s['’]?|['’]s)?$/u.test(w))
+    return true;
+  // Rektion is a grammatical relation. Adding an 'a' changes the
+  // subject to a reaction, even if the longer word is more frequent.
+  if (lang === "de" && /^rektion(?:en)?$/u.test(w)) return true;
+  // Anreise and Abreise are opposite parts of a trip. A one-letter
+  // difference is not a typo. Keep the same distinction for registration.
+  if (
+    lang === "de" &&
+    /^(?:an|ab)(?:reise[n]?|fahrt(?:en)?|meldung(?:en)?|melden|gemeldet|gereist)$/u.test(
+      w,
+    )
+  )
+    return true;
+  // These are independent nouns, even when conversational data favours
+  // Auswertung, Begründung or Anstellung. Never teach a different action.
+  if (
+    lang === "de" &&
+    /^(?:ausweitung|aufwertung|begrünung|abstellung)(?:en)?$/u.test(w)
+  )
+    return true;
+  // British spelling and ordinary technical words can be one keystroke
+  // away from an unrelated common word. Do not change their meanings.
+  if (
+    lang === "en" &&
+    /^(?:centrepieces?|slatted|laterally|treasuries|barbels?|discuses|deifications?|miliary)$/u.test(
+      w,
+    )
+  )
+    return true;
+  // Rare but correct words one letter away from floating, livers or clear.
+  if (lang === "en" && /^(?:flout(?:s|ed|ing)?|livres?)$/u.test(w)) return true;
+  // A step on a scale is a gradation. Protect both numbers before
+  // candidate scoring can prefer the more frequent graduation.
+  if (lang === "en" && /^gradations?$/u.test(w)) return true;
   // The conversation corpus favours "evakuieren". A one-key substitution
   // would change the meaning of the coach's academic verb "evaluieren".
   if (lang === "de" && /^evaluier(?:e|st|t|en|te|test|ten|tet)?$/u.test(w))
     return true;
   // Corpus membership includes occasional misspellings.
-  if (
-    (lang === "de" && w === "fahhrad") ||
-    (lang === "en" && w === "inconsisent")
-  )
-    return false;
+  if (commonMisspellings[lang].has(w)) return false;
   return (
     lex.protectedWord(w) || reviewed[lang].has(w) || protectedForms[lang].has(w)
   );
@@ -262,6 +334,18 @@ export function plausibleForm(
     return false;
   }
   if (capital && compound(lex, w)) return true;
+  // genagelt, geföhnt: verbs made from Nagel and Föhn.
+  const made = capital
+    ? undefined
+    : /^(?:ge|ver|zer|ent|be)(\p{L}{4,}?)t$/u.exec(w)?.[1];
+  const names = (s: string) => /^\p{Lu}/u.test(lex.words[lex.id(s)] ?? "");
+  if (
+    made &&
+    // Doubling or losing a letter is a slip, not another noun.
+    !/(.)\1\1/u.test(made) &&
+    names(made)
+  )
+    return true;
   if (!capital) {
     const stem = w.replace(
       /^(?:zurück|zusammen|entgegen|zu|ab|auf|an|mit|hin|nach|unter|um|bei|fort|vor|aus|über|her|ein|weg)/u,

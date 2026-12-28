@@ -6,6 +6,49 @@ import {
   type PracticeTask,
 } from "./curriculum";
 
+// Only the reviewer gets this English meaning gloss. Match both the task
+// and its source wording so a future edit cannot reuse an obsolete gloss.
+// The learner sees the original task and the review digest still covers it.
+const sourceMeanings = [
+  {
+    ids: ["de.c.090.retrieve.0.writing", "de.c.090.retrieve.98.speaking"],
+    source: "در خیابان من یک سوپرمارکت وجود دارد.",
+    english: "There is a supermarket on my street.",
+  },
+  {
+    ids: ["de.c.090.retrieve.3.writing"],
+    source: "در اتاق من یک میز تحریر وجود دارد.",
+    english: "There is a desk in my room.",
+  },
+];
+export function reviewerPrompt(task: Pick<PracticeTask, "id" | "prompt">): {
+  instruction: string;
+  englishMeaning?: string;
+} {
+  const match = sourceMeanings.find(
+    (row) => row.ids.includes(task.id) && task.prompt.endsWith(row.source),
+  );
+  if (!match) return { instruction: task.prompt };
+  return {
+    instruction: task.prompt.slice(0, -match.source.length).trimEnd(),
+    englishMeaning: match.english,
+  };
+}
+
+// Both review surfaces quote the gloss in its own language. No markup,
+// approval fields, answers or translations are added to the original task.
+export function showReviewerPrompt(target: HTMLElement, task: PracticeTask) {
+  const view = reviewerPrompt(task);
+  target.textContent = view.instruction;
+  if (view.englishMeaning) {
+    const quote = target.ownerDocument.createElement("q");
+    quote.lang = "en";
+    quote.dir = "ltr";
+    quote.textContent = view.englishMeaning;
+    target.append(" (Englische Bedeutung für die Prüfung) ", quote);
+  }
+}
+
 /** The checks of scripts/lib/curriculum-review-evidence.ts, in its order. */
 export const CONTENT_CHECKS = [
   "formAccurate",

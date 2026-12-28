@@ -47,6 +47,8 @@ import {
   lessonModel,
   shadowingStages,
   speak,
+  writingGoal,
+  writingReminder,
 } from "./automaticity/lesson-content";
 import { useLessonRecorder } from "./automaticity/use-lesson-recorder";
 import {
@@ -294,7 +296,8 @@ export function AutomaticityScreen({
       evidenceBundle(analysis, {
         attemptId: crypto.randomUUID(),
         occurredAt,
-        prompt: `Write four original sentences using ${topic}.`,
+        // Keep new response records consistent with the task the learner saw.
+        prompt: `Describe an experience using ${topic}. ${writingGoal(topic).instruction}`,
         mode: "writing",
         inputText: journal,
       }),
@@ -308,12 +311,15 @@ export function AutomaticityScreen({
           ? "done"
           : "needs_repair",
     );
+    // A length reminder gives the learner a next action without claiming
+    // that an otherwise sound sentence needs a grammar correction.
+    const reminder = writingReminder(topic, analysis);
     setMessage(
       !analysis.verified
         ? "Draft saved. Assessment is unavailable; this attempt does not count as verified progress."
         : analysis.masteryEligible
           ? `Journal saved. You have created real ${topic} output.`
-          : `Draft saved. Use the feedback to produce complete, accurate ${topic} sentences.`,
+          : `Draft saved. ${reminder || "Review the feedback and try again."}`,
     );
   }
 
@@ -330,7 +336,8 @@ export function AutomaticityScreen({
       evidenceBundle(analysis, {
         attemptId: crypto.randomUUID(),
         occurredAt,
-        prompt: `Recall ${topic} after a delay and transfer it to a new context.`,
+        // Preserve the prompt shown for this particular review.
+        prompt: `Use ${topic} in a new situation without copying your earlier answer. ${writingGoal(topic).instruction}`,
         mode: "transfer",
         inputText: delayedTransfer,
         fromDueReview: true,
@@ -365,10 +372,12 @@ export function AutomaticityScreen({
         review.stabilityScore = Math.min(100, review.stabilityScore + 20);
       });
     }
+    // A scheduled review alone cannot establish delayed recall or transfer.
+    // A missed practice threshold also does not identify a grammar mistake.
     setMessage(
       analysis.targetHit
-        ? "Delayed recall and novel transfer saved as separate evidence events."
-        : "Transfer saved, but the target form still needs repair before this review can pass.",
+        ? "Review complete. You used the target form in this response."
+        : "This check couldn't confirm the practice goal. The review stays open for another try.",
     );
   }
 
@@ -516,6 +525,7 @@ export function AutomaticityScreen({
             message={message}
           />
           <StepCards
+            topic={topic}
             completion={completion}
             activeStep={activeStep}
             onSelect={setActiveStep}

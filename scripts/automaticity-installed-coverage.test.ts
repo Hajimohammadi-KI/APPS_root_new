@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import {
   copyFile,
   mkdir,
@@ -41,6 +42,22 @@ function run(...args: string[]) {
     stdout: result.stdout.toString(),
     stderr: result.stderr.toString(),
   };
+}
+// A fresh Windows checkout must have the same bytes as the reviewed catalog.
+// Parsing JSON first would hide a converted final newline and invalidate its hash.
+for (const pack of PACK_PATHS) {
+  test(`installed catalog bytes match the review manifest for ${pack}`, async () => {
+    const bytes = await readFile(resolve(root, pack));
+    const manifest = await readFile(
+      resolve(root, pack.replace("/curriculum-", "/review-approvals-")),
+      "utf8",
+    );
+    const expected: { curriculumSha256: string } = JSON.parse(manifest);
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe(
+      expected.curriculumSha256,
+    );
+    expect(manifest).not.toContain("\r");
+  });
 }
 test("installed-only verifies real active coverage without inventing human approval", () => {
   const result = run("--installed-only");

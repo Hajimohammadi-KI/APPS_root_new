@@ -32,15 +32,59 @@ test("home includes checked receptive reviews, keeps unchecked choices out, and 
   const at = Date.parse(now);
   saveReceptiveChoice(saved, question, "no", at, false);
   expect(dailyDashboard(saved, "en", now).dueReviews).toBe(0);
+  expect(dailyDashboard(saved, "en", now).hasHistory).toBe(false);
+  expect(dailyDashboard(saved, "en", now).week.at(-1)?.count).toBe(0);
   saveReceptiveChoice(saved, question, "no", at, true);
   const home = dailyDashboard(saved, "en", now);
+  expect(home.hasHistory).toBe(true);
+  expect(home.week.at(-1)?.count).toBe(1);
+  expect(home.responses).toBe(0);
+  expect(dailyDashboard(saved, "de", now).hasHistory).toBe(false);
+  expect(dailyDashboard(saved, "en", atDay(-1)).hasHistory).toBe(false);
+  const later = dailyDashboard(saved, "en", atDay(10));
+  expect(later.hasHistory).toBe(true);
+  expect(later.week.every((day) => day.count === 0)).toBe(true);
   expect(home.dueReviews).toBe(1);
   expect(home.receptiveNext?.title).toBe(question.title);
   expect(home.receptiveNext?.href).toContain("/progress#receptive");
   expect(dailyDashboard(saved, "de", now).dueReviews).toBe(0);
   saveReceptiveChoice(saved, question, "yes", at, true);
+  const second = dailyDashboard(saved, "en", now);
+  expect(second.week.at(-1)?.count).toBe(2);
+  expect(second.streak).toBe(1);
+  expect(second.responses).toBe(0);
+  expect(second.percentage).toBe(0);
   expect(dailyDashboard(saved, "en", now).dueReviews).toBe(0);
   expect(dailyDashboard(saved, "en", atDay(1)).dueReviews).toBe(1);
+});
+
+test("out-of-range and future receptive dates cannot earn a practice mark", () => {
+  const saved = store();
+  for (const at of [-1e19, Date.parse(atDay(1))]) {
+    saveReceptiveChoice(
+      saved,
+      {
+        language: "de",
+        id: "reading",
+        revision: "one",
+        title: "Lesen",
+        destination: "/fertigkeiten",
+        prompt: "Wann?",
+        options: [
+          { id: "am", label: "Morgens" },
+          { id: "pm", label: "Abends" },
+        ],
+        correctId: "am",
+      },
+      "am",
+      at,
+      true,
+    );
+  }
+  const today = dailyDashboard(saved, "de", now);
+  expect(today.hasHistory).toBe(false);
+  expect(today.week.some((day) => day.count > 0)).toBe(false);
+  expect(dailyDashboard(saved, "de", atDay(1)).week.at(-1)?.count).toBe(1);
 });
 
 test("due receptive review links use each app's actual progress route", () => {
@@ -170,6 +214,18 @@ test("home counts the practice ledger and chosen goal, not legacy completion fla
   expect(view.dueReviews).toBe(0);
 });
 
+test("a break longer than a week preserves the learner's history in the right language", () => {
+  const saved = store();
+  appendAutomaticityEvent(saved, attempt("old", atDay(-10)));
+  appendAutomaticityEvent(saved, attempt("later", atDay(1), "de"));
+  const view = dailyDashboard(saved, "en", now);
+  expect(view.week.every((day) => day.count === 0)).toBe(true);
+  expect(view.streak).toBe(0);
+  expect(view.hasHistory).toBe(true);
+  expect(dailyDashboard(saved, "de", now).hasHistory).toBe(false);
+  expect(dailyDashboard(store(), "en", now).hasHistory).toBe(false);
+});
+
 test("week labels match their actual dates and yesterday's rhythm survives until today's practice", () => {
   const saved = store();
   appendAutomaticityEvent(saved, attempt("yesterday", atDay(-1)));
@@ -235,6 +291,7 @@ test("the activity week includes saved conversation responses without changing t
     );
   }
   const view = dailyDashboard(saved, "de", now);
+  expect(view.hasHistory).toBe(true);
   expect(view.week.at(-1)?.count).toBe(1);
   expect(view.streak).toBe(1);
   expect(view.responses).toBe(0);

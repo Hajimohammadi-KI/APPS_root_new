@@ -35,6 +35,18 @@ const pluralVerb = table(
 
 export const everydayEnglish: Rule[] = [
   [
+    /^The (?:results|findings|outcomes) of (?:this|the|our) (?:study|analysis|experiment|review|survey|trial) (shows|suggests|reveals|indicates|confirms|demonstrates)(?= (?:a |an |the |that |no |how |why ))/u,
+    "EN_PLURAL_HEAD",
+    "The plural subject comes before of. Use a plural verb even if the noun after of is singular.",
+    (word) => word.slice(0, -1),
+  ],
+  [
+    /^One of (?:my|our|your|his|her|their|the) (?:friends|colleagues|students|teachers|brothers|sisters|neighbors|neighbours) (live|work|teach|study)(?= (?:in|at|near|for) (?:the |a |an )?\p{L}+(?: \p{L}+){0,3}$)/u,
+    "EN_ONE_OF_VERB",
+    "The subject is one. Use the third-person singular form in the present simple.",
+    lookup(table("live:lives work:works teach:teaches study:studies")),
+  ],
+  [
     rx(
       `^(?:I|He|She|It|We|You|They) (?:can|could|will|would|must|should|might|may) (?:not )?(${any(afterModal)})(?= |$)`,
     ),
@@ -218,6 +230,50 @@ const without = table(
 );
 
 export const everydayGerman: Rule[] = [
+  [
+    /^(?:Ich bin|Du bist|Er ist|Sie ist|Wir sind|Ihr seid|Sie sind) (?:gestern |heute |schon |gerade )?(?:nach Hause |zur Schule |zur Arbeit |ins Kino |spazieren )?(gegangt)$/u,
+    "DE_GEHEN_PARTICIPLE",
+    "Das Partizip II von gehen heißt gegangen.",
+    () => "gegangen",
+  ],
+  [
+    /^(?:Ich möchte|Du möchtest|Er möchte|Sie möchte|Wir möchten|Sie möchten|Ich muss|Wir müssen) (?:heute |morgen |gerne? )?(ein)(?= (?:neuen |freien |früheren )?Termin (?:vereinbaren|buchen|absagen|verschieben|ausmachen|finden|bestätigen)$)/u,
+    "DE_TERMIN_ACC",
+    "Termin ist maskulin und steht hier als direktes Objekt im Akkusativ. Verwende einen.",
+    () => "einen",
+  ],
+  [
+    /^(?:Ich interessiere mich|Du interessierst dich|(?:Er|Sie) interessiert sich|Wir interessieren uns|Sie interessieren sich) (?:sehr )?für die (deutschen|englischen|französischen|italienischen|spanischen|persischen|arabischen|türkischen)(?= Sprache$)/u,
+    "DE_LANGUAGE_ENDING",
+    "Nach für die steht Sprache im Akkusativ Singular. Das Adjektiv endet auf -e.",
+    (word) => word.slice(0, -1),
+  ],
+  [
+    /^(?:Ich kaufe(?: mir)?|Du kaufst(?: dir)?|(?:Er|Sie) kauft(?: sich)?|Wir kaufen(?: uns)?|Sie kaufen(?: sich)?) (einen)(?= (?:neues|gebrauchtes|kleines|großes|gutes|altes|teures|günstiges) (?:Fahrrad|Auto|Buch|Handy|Haus|Geschenk|Ticket|Gerät)$)/u,
+    "DE_NEUTER_ACC",
+    "Bei einem sächlichen direkten Objekt lautet der Artikel ein. Das Adjektiv behält die Endung -es.",
+    () => "ein",
+  ],
+  [
+    /^Ich (?:muss|will|soll|kann|darf|möchte) (?:heute |morgen |übermorgen |jeden Tag )?(?:sehr |so |nicht )?(?:früh |spät |früher |später )?(aufstehe|aufwache|anfange|losgehe|einkaufe|abfahre|anrufe)$/u,
+    "DE_MODAL_BASE",
+    "Nach dem Modalverb steht der vollständige Infinitiv mit dem Präfix am Satzende.",
+    (word) => word + "n",
+  ],
+  [
+    // The following accusative or content clause excludes an inverted
+    // reading such as "Die Ergebnisse der Studie zeigt eine Grafik".
+    /^Die (?:Ergebnisse|Resultate|Daten|Befunde) (?:der|dieser|unserer) (?:Studie|Analyse|Untersuchung|Umfrage) (zeigt|belegt|bestätigt)(?= (?:den|einen) (?:deutlichen |klaren |signifikanten |starken )?(?:Unterschied|Zusammenhang|Effekt|Anstieg|Trend|Einfluss)$| eine (?:klare|deutliche) Tendenz$|, dass )/u,
+    "DE_RESEARCH_PLURAL",
+    "Das Subjekt vor dem Genitivattribut steht im Plural. Die Verbform richtet sich nach diesem Subjekt.",
+    lookup(table("zeigt:zeigen belegt:belegen bestätigt:bestätigen")),
+  ],
+  [
+    /^(?:Ich habe|Du hast|Er hat|Sie hat|Wir haben|Ihr habt|Sie haben) (?:heute |morgen |leider )?(?:keine |wenig |genug |viel )?(Zeit)(?= um (?:in Ruhe |etwas |selbst |gemeinsam )?zu (?:kochen|essen|schlafen|lernen|arbeiten|lesen|schreiben|üben|spielen|reisen)$)/u,
+    "DE_UM_ZU_COMMA",
+    "Trenne die Infinitivgruppe mit um … zu durch ein Komma ab.",
+    () => "Zeit,",
+  ],
   [
     rx(
       `^(?:Ich|Er|Es|Wir|Du) (bin|ist|sind|bist)(?= (?:gestern |heute |schon |gerade )?${participleObject}$)`,
@@ -432,6 +488,22 @@ export const everydayGerman: Rule[] = [
 ];
 
 export const everydayPersian: Readonly<Record<string, string>> = {
+  EN_PLURAL_HEAD:
+    "فاعل پیش از of آمده و جمع است. در زمان حال ساده، فعل این فاعل را بدون s بنویس.",
+  EN_ONE_OF_VERB:
+    "در ساختار one of، فاعل اصلی one است. فعل زمان حال را برای یک نفر صرف کن.",
+  DE_GEHEN_PARTICIPLE:
+    "شکل سوم فعل gehen بی‌قاعده است. برای گذشتهٔ نقلی از gegangen استفاده کن.",
+  DE_TERMIN_ACC:
+    "واژهٔ Termin مذکر است و اینجا مفعول مستقیم است. در حالت آکوزاتیو einen بنویس.",
+  DE_LANGUAGE_ENDING:
+    "واژهٔ Sprache مؤنث و مفرد است. در این عبارت، صفت بعد از die با e تمام می‌شود.",
+  DE_NEUTER_ACC:
+    "اسم خنثی این جمله مفعول مستقیم است. حرف تعریف را ein بنویس و پسوند es صفت را نگه دار.",
+  DE_RESEARCH_PLURAL:
+    "فاعل جمله پیش از عبارت ملکی آمده و جمع است. فعل را با آن هماهنگ کن.",
+  DE_UM_ZU_COMMA:
+    "پیش از عبارت هدف که با um شروع می‌شود و مصدر با zu دارد، ویرگول بگذار.",
   EN_WANT_OBJECT:
     "بعد از want جملهٔ that نمی‌آید. اول شخص را بیاور و بعد to و شکل پایهٔ فعل را بنویس.",
   EN_THERE_PLURAL:
@@ -493,6 +565,14 @@ export const everydayPersian: Readonly<Record<string, string>> = {
 };
 
 export const everydayExamples: Readonly<Record<string, string>> = {
+  EN_PLURAL_HEAD: "The findings of this review show a clear trend.",
+  EN_ONE_OF_VERB: "One of our teachers works in London.",
+  DE_GEHEN_PARTICIPLE: "Wir sind nach Hause gegangen.",
+  DE_TERMIN_ACC: "Ich möchte einen Termin buchen.",
+  DE_LANGUAGE_ENDING: "Ich interessiere mich für die spanische Sprache.",
+  DE_NEUTER_ACC: "Ich kaufe ein neues Buch.",
+  DE_RESEARCH_PLURAL: "Die Ergebnisse der Untersuchung zeigen einen Effekt.",
+  DE_UM_ZU_COMMA: "Wir haben Zeit, um zu üben.",
   EN_WANT_OBJECT: "She wants me to call her.",
   EN_THERE_PLURAL: "There are several reasons.",
   EN_MASS_NOUN: "The information is correct.",

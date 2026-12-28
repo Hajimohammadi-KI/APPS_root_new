@@ -1,4 +1,5 @@
 import { observationForm, summarizeObservations } from "./learner-observation";
+import { summarizeDeviceReports } from "./device-reports";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import {
@@ -255,6 +256,12 @@ if (mode === "calibrate" && first && !second) {
   }
 } else if (mode === "observe" && first && !second) {
   await writeFile(first, observationForm(), { encoding: "utf8", flag: "wx" });
+} else if (mode === "devices") {
+  // Read only explicitly selected anonymous reports. Keep raw timestamps
+  // out of the output and do not write to the app or the verification ledger.
+  const rows: unknown[] = [];
+  for (const file of Bun.argv.slice(3)) rows.push(await readFile(file));
+  console.log(JSON.stringify(summarizeDeviceReports(rows), null, 2));
 } else if (mode === "summarize") {
   console.log(
     summarizeObservations(await Promise.all(Bun.argv.slice(3).map(readFile))),
@@ -267,5 +274,5 @@ if (mode === "calibrate" && first && !second) {
   console.log(JSON.stringify(summary, null, 2));
 } else
   throw Error(
-    "Use calibrate <local manifest.json>, audit <original.html> <first.json> <second.json>, generate <new directory>, compare <first.json> <second.json>, observe <output.html> or summarize <five JSON files>.",
+    "Use calibrate <local manifest.json>, audit <original.html> <first.json> <second.json>, generate <new directory>, compare <first.json> <second.json>, observe <output.html>, devices <device report JSON files> or summarize <five JSON files>.",
   );

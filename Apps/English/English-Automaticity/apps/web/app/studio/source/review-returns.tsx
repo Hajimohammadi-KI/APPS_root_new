@@ -3,13 +3,21 @@ import { useEffect, useRef, useState } from "react";
 import { auditPacket } from "@automaticity/learning-core/speech";
 
 import { ReviewEvidence } from "./review-evidence";
+// Use the same read-error vocabulary as the private recording log.
+import {
+  readReviewText,
+  ReviewReadError,
+  unreadableReview,
+} from "./review-cohort";
 type Language = "en" | "de";
 type Report = Awaited<ReturnType<typeof auditPacket>>;
+// Gate the comparison vocabulary on the course instead of the learner's
+// support setting. Uploaded answers and field names retain their schemas.
 const labels = {
   en: {
     title: "Compare two teacher reviews",
     intro:
-      "Select the original offline form from this version (.html) and the two answers (.json). Add them together or one at a time. Files stay on this device.",
+      "Select the original offline form (.html) and the two answers (.json). Add them together or one at a time. Files stay on this device.",
     choose: "Select review files",
     reading: "Comparing…",
     chosen: "files selected",
@@ -58,31 +66,6 @@ const labels = {
     speech: "Aufnahme",
     discourse: "Texthinweis",
   },
-  fa: {
-    title: "مقایسهٔ نظر دو داور",
-    intro:
-      "فرم اصلی آفلاین همین نسخه با پسوند HTML و دو پاسخ JSON را با هم یا جداگانه انتخاب کن. فایل‌ها روی همین دستگاه می‌مانند.",
-    choose: "انتخاب فایل‌های داوری",
-    reading: "در حال مقایسه…",
-    chosen: "فایل انتخاب شده",
-    invalid:
-      "فرم اصلی همین زبان و دو پاسخ کامل با شناسه‌های متفاوت لازم است. نمونه، نسخهٔ فرم و تأیید پخش را بررسی کن.",
-    clear: "پاک کردن انتخاب",
-    save: "ذخیرهٔ مقایسه",
-    local:
-      "خلاصه بدون صدا، متن، مشخصات و یادداشت داور ذخیره می‌شود. تطبیق فایل‌ها استقلال داوران را اثبات نمی‌کند و نمره نمی‌دهد.",
-    agreement: "توافق داوران",
-    pending: "اختلاف یا ابهام در نظرها",
-    listen:
-      "پیش از تغییر تلفظ، با معلم بررسی کن که کدام صدا یا تکیه نیاز به تمرین دارد.",
-    ok: "هر دو داور عبارت هدف را در این ضبط واضح شنیدند.",
-    unresolved: "نظرها متفاوت یا نامشخص است. نظر داور دیگری را بگیر.",
-    useful: "هر دو داور راهنما را مفید دانستند",
-    revise: "راهنما نیاز به بازبینی دارد",
-    misleading: "راهنما ممکن است گمراه‌کننده باشد",
-    speech: "ضبط صدا",
-    discourse: "راهنمای متن",
-  },
 };
 
 async function readFiles(files: File[], language: Language) {
@@ -92,10 +75,12 @@ async function readFiles(files: File[], language: Language) {
     [a, b] = answers;
   if (!source || !a || !b || packets.length !== 1 || answers.length !== 2)
     throw Error("Expected three files");
+  // Keep the original three-file validation intact. A read failure cannot
+  // be treated as a vote or an invalid teaching judgment.
   const [html, first, second] = await Promise.all([
-    source.text(),
-    a.text(),
-    b.text(),
+    readReviewText(source),
+    readReviewText(a),
+    readReviewText(b),
   ]);
   const kind = html.includes('data-kind="speech"') ? "speech" : "discourse";
   return auditPacket(
@@ -116,30 +101,18 @@ function download(result: Report) {
     window.setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 }
-export function ReviewReturns({
-  language,
-  locale,
-}: {
-  language: Language;
-  locale: "fa" | Language;
-}) {
-  const t = labels[locale];
+export function ReviewReturns({ language }: { language: Language }) {
+  const t = labels[language];
   // A unanimous request for revision is still work, even without disagreement.
-  const actions =
-    locale === "fa"
-      ? "نیازمند اقدام"
-      : locale === "de"
-        ? "Handlungsbedarf"
-        : "Action required";
+  const actions = language === "de" ? "Handlungsbedarf" : "Action required";
   const standard =
-    locale === "fa"
-      ? "۱۲ نمونهٔ استاندارد"
-      : locale === "de"
-        ? "12 Standardbeispiele"
-        : "12 standard examples";
+    language === "de" ? "12 Standardbeispiele" : "12 standard examples";
   const [files, setFiles] = useState<File[]>([]);
   const [report, setReport] = useState<Report | null>(null);
-  const [status, setStatus] = useState<"idle" | "reading" | "failed">("idle");
+  // Access to local files can be restored by selecting them again.
+  const [status, setStatus] = useState<
+    "idle" | "reading" | "failed" | "unreadable"
+  >("idle");
   const run = useRef(0);
   useEffect(
     () => () => {
@@ -184,8 +157,10 @@ export function ReviewReturns({
       if (generation !== run.current) return;
       setReport(result);
       setStatus("idle");
-    } catch {
-      if (generation === run.current) setStatus("failed");
+    } catch (error) {
+      // A slower, superseded read must not replace a later comparison.
+      if (generation === run.current)
+        setStatus(error instanceof ReviewReadError ? "unreadable" : "failed");
     }
   }
   const describe = (row: Report["rows"][number]) => {
@@ -209,12 +184,12 @@ export function ReviewReturns({
   };
   return (
     <>
-      <ReviewEvidence language={language} locale={locale} />
+      <ReviewEvidence language={language} />
       <details
         data-review-pair=""
         className="review-returns"
-        lang={locale}
-        dir={locale === "fa" ? "rtl" : "ltr"}
+        lang={language}
+        dir="ltr"
         onToggle={(event) => {
           if (!event.currentTarget.open) reset();
         }}
@@ -242,6 +217,10 @@ export function ReviewReturns({
                 : `${files.length} / 3 ${t.chosen}`}
             </span>
           </div>
+          {/* Explain how to retry locally without asking for a new review. */}
+          {status === "unreadable" ? (
+            <p role="alert">{unreadableReview[language]}</p>
+          ) : null}
           {status === "failed" ? <p role="alert">{t.invalid}</p> : null}
           {report ? (
             <div

@@ -7,6 +7,7 @@ import {
 import type { CurriculumPack } from "./curriculum";
 import { appendAutomaticityEvent, type LocalStore } from "./storage";
 import { sha256 } from "./backup";
+import { loadCurriculumPack } from "./catalog-download";
 
 export interface LegacySyncResult {
   imported: number;
@@ -173,26 +174,16 @@ export async function syncLegacyPractice(
   return result;
 }
 
-const packs = new Map<Language, Promise<CurriculumPack>>();
+// Starting a second fetch for the same catalog can disagree with Home,
+// especially if connectivity changes between two concurrent requests.
 export async function syncLegacyPracticeInBrowser(
   language: Language,
 ): Promise<LegacySyncResult> {
-  let pending = packs.get(language);
-  if (!pending) {
-    pending = fetch(`/learning-core/curriculum-${language}.json`).then(
-      async (response) => {
-        if (!response.ok)
-          throw new Error("Grammar catalog unavailable for history sync");
-        return (await response.json()) as CurriculumPack;
-      },
-    );
-    packs.set(language, pending);
-    pending.catch(() => packs.delete(language));
-  }
+  const pack = await loadCurriculumPack(language);
   const result = await syncLegacyPractice(
     localStorage,
     language,
-    await pending,
+    pack,
     new Date().toISOString(),
   );
   window.dispatchEvent(

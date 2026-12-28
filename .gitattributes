@@ -33,6 +33,9 @@ Apps/**/apple-touch-icon.png -filter -diff -merge -text
 Apps/**/icon-192.png -filter -diff -merge -text
 Apps/**/icon-512.png -filter -diff -merge -text
 Apps/**/icon-512-generated.png -filter -diff -merge -text
+# The two Web App Manifests use these PNGs even on hosts without Git LFS.
+Apps/English/English-Automaticity/apps/web/public/icons/book-maskable.png -filter -diff -merge -text
+Apps/Deutsch/Deutsch-Automaticity/apps/web/public/icons/book-maskable.png -filter -diff -merge -text
 Apps/Study-Tracker/public/icon-maskable-512.png -filter -diff -merge -text
 Apps/**/automaticity-journey-hero.png -filter -diff -merge -text
 Apps/**/automaticity-progress-story.png -filter -diff -merge -text
@@ -54,6 +57,13 @@ research/assessment-benchmark/*.ts text eol=lf
 research/assessment-benchmark/runs/**/*.snapshot -text
 
 Apps/**/apps/web/public/improvements.html text eol=lf
+# Review manifests hash the complete generated catalog, including its final LF.
+# Preserve both byte-checked outputs when Git on Windows converts other text.
+Apps/English/English-Automaticity/apps/web/public/learning-core/curriculum-en.json text eol=lf
+Apps/English/English-Automaticity/apps/web/public/learning-core/review-approvals-en.json text eol=lf
+Apps/Deutsch/Deutsch-Automaticity/apps/web/public/learning-core/curriculum-de.json text eol=lf
+Apps/Deutsch/Deutsch-Automaticity/apps/web/public/learning-core/review-approvals-de.json text eol=lf
+
 # Generated roadmaps are checked byte-for-byte before either language app builds.
 # Keep a Windows checkout identical to the generator and Linux deployment.
 docs/language-apps-roadmap.html text eol=lf

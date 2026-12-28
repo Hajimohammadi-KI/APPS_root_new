@@ -188,6 +188,14 @@ label {
   border-radius: 12px;
   margin: 18px 0;
 }
+.feedback[data-feedback-first] {
+  scroll-margin-block-start: 5.5rem;
+}
+.feedback [data-practice-explanation] {
+  margin-block: 0.6rem;
+  line-height: 1.8;
+  text-align: start;
+}
 .error:not(:empty) {
   background: #fff3ed;
   border: 1px solid #d3a690;
@@ -882,4 +890,17 @@ details {
 .recording-review .review-sounds {
   text-align: left;
   unicode-bidi: isolate;
+}
+
+/* Keep the optional local review link separate from the primary lesson action. */
+#practice-root .writing-pilot-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  max-width: 100%;
+  padding-block: 0.4rem;
+  color: #075f54;
+  font-size: 0.93rem;
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
 }

@@ -80,6 +80,8 @@ test("the student upload leaves editor skills and local launchers behind", () =>
     "scripts/language-apps-roadmap.mjs",
     "scripts/build-local-transcription.mjs",
     "scripts/build-german-transcription.mjs",
+    // Both transcription build scripts import this shared packaging guard.
+    "scripts/hosted-speech-assets.mjs",
     "Apps/English/English-Automaticity/apps/web/public/screenshots/dashboard-wide.png",
     "Apps/Deutsch/Deutsch-Automaticity/apps/web/public/legacy/service-worker.js",
     "Apps/Deutsch/Deutsch-Automaticity/apps/web/src/app/page.tsx",
@@ -106,6 +108,21 @@ for (const [language, root, config, alias, destination] of [
     "/fortschritt",
   ],
 ] as const) {
+  // Both install manifests offer this exact 512 px icon. A Git LFS pointer
+  // can return HTTP 200 yet still leave an installed app without its artwork.
+  test(
+    language + " ships a real 512px maskable PNG in a fresh checkout",
+    () => {
+      const path = root + "/apps/web/public/icons/book-maskable.png";
+      expect(ignored.ignores(path)).toBe(false);
+      const file = readFileSync(path);
+      expect(file.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+      expect(file.toString("ascii", 12, 16)).toBe("IHDR");
+      expect(file.readUInt32BE(16)).toBe(512);
+      expect(file.readUInt32BE(20)).toBe(512);
+    },
+  );
+
   test(
     language +
       " student release omits the experimental phoneme engine and still installs",

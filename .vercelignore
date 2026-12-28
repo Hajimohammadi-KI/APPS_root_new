@@ -27,6 +27,8 @@ research/
 !/scripts/language-apps-roadmap.mjs
 !/scripts/build-local-transcription.mjs
 !/scripts/build-german-transcription.mjs
+# The two transcription builds also check the public directory on Git builds.
+!/scripts/hosted-speech-assets.mjs
 shared/
 tmp/
 Apps/Apps-For-Integeration/

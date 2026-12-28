@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-27T12:26:37.424Z",
+  "publishedAt": "2026-12-28T18:08:38.864Z",
   "version": "27.4.69",
-  "webRelease": "2026.12.27.8",
+  "webRelease": "2026.12.28.1",
   "changes": [
+    "Practise each topic from A1 to C2 with more sentences. Writing feedback now checks context before suggesting a word. Your own writing stays ungraded.",
     "Writing and speech review forms now use English. Your learning hints keep the language you selected.",
     "Review several linked grammar and punctuation changes in one response. Your original stays available and your writing is ungraded.",
     "Compare the meaning of your original sentence with an ungraded grammar suggestion, an example and a new exercise.",
@@ -25,7 +26,6 @@
     "Each open improvement now explains what is missing. In the local pilot you can ask for teacher feedback on B2–C2 writing without changing your grade or progress.",
     "Compare spelling changes with the full draft. Check agreement, verb forms and comparisons without changing your original.",
     "Review contractions, verb forms, comparisons and spelling together in your own writing. Suggestions stay ungraded.",
-    "Review several suggestions together in a longer sentence. Offline checks now cover more verb forms, articles and clause boundaries.",
-    "Check your writing offline for more verb forms, word order and agreement. Your original wording stays in the editor."
+    "Review several suggestions together in a longer sentence. Offline checks now cover more verb forms, articles and clause boundaries."
   ]
 }

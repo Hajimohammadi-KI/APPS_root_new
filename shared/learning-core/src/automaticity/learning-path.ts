@@ -327,9 +327,36 @@ export function resolveLearningPath(
         ),
       );
   }
-  const preferred = draftUnit?.level === level ? draftUnit.id : undefined;
+  // Continue also stores a receipt for the last submitted answer. At any
+  // level it must not pin that topic. Explicit choices and unfinished drafts
+  // returned above, and the selector still handles repairs and due reviews.
+  const preferred =
+    draftUnit?.level === level && !session?.submittedId
+      ? draftUnit.id
+      : undefined;
+
+  // A level-only path cannot visit prerequisites from another level, even
+  // a later one (several B1–C1 topics refer to C2 subordination). Exclude
+  // those links only from ranking, preserving same-level order, unknown
+  // references, pilot exclusions and every learner's original evidence.
+  const outsideLevel = new Set(
+    pack.units.filter((unit) => unit.level !== level).map((unit) => unit.id),
+  );
+  const ranking = {
+    ...policyPack,
+    units: policyPack.units.map((unit) =>
+      unit.level === level
+        ? {
+            ...unit,
+            prerequisites: unit.prerequisites.filter(
+              (id) => !outsideLevel.has(id),
+            ),
+          }
+        : unit,
+    ),
+  };
   const next = selectNextLearningTask(
-    policyPack,
+    ranking,
     state,
     at,
     level,
@@ -339,7 +366,9 @@ export function resolveLearningPath(
   return next?.task
     ? withDraft(
         selected(
-          next.unit,
+          // Present the original prerequisites even for a direct entry.
+          policyPack.units.find((unit) => unit.id === next.unit.id) ??
+            next.unit,
           next.task,
           saved ? "saved_choice" : preferred ? "continued" : "recommendation",
           next.reason,

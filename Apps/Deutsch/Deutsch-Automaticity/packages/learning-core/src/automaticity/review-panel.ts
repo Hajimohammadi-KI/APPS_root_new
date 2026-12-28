@@ -189,11 +189,13 @@ export function mountReviewPanel(
   details.append(form);
   const refreshFeedbackMemory = mountAssessmentFeedbackPanel(details, pack);
   root.append(details);
+  // A local confirmation binds both the original audio and the reviewed
+  // transcript. Until it is complete there is no evidence to save.
   let selectedId = "",
     audioReview: {
       sha256: string;
-      confirmed: boolean;
-      transcriptSha256?: string;
+      confirmed: true;
+      transcriptSha256: string;
     } | null = null,
     audioUrl: string | null = null,
     displayGeneration = 0,
@@ -420,6 +422,8 @@ export function mountReviewPanel(
       );
       play.type = "button";
       play.onclick = () => {
+        // A retry can appear during a save if decoding failed in the meantime.
+        if (saving || generation !== displayGeneration) return;
         void (async () => {
           const audio = await readRecording(
             indexedDB,
@@ -446,7 +450,6 @@ export function mountReviewPanel(
           audioUrl = URL.createObjectURL(audio.blob);
           const player = node("audio");
           player.controls = true;
-          player.src = audioUrl;
           media.replaceChildren(player);
           const confirmed = node("input");
           confirmed.type = "checkbox";
@@ -460,8 +463,28 @@ export function mountReviewPanel(
           );
           label.prepend(confirmed);
           media.append(label);
+          // A delayed event from a replaced player must not affect a retry
+          // or the next response. Keep the original in local storage on failure.
+          const currentPlayer = () =>
+            generation === displayGeneration && media.contains(player);
+          player.onerror = () => {
+            if (!currentPlayer()) return;
+            audioReview = null;
+            const message = node(
+              "p",
+              t(
+                "This browser cannot play the recording. The transcript is unconfirmed. Try loading the original again.",
+                "Dieser Browser kann die Aufnahme nicht abspielen. Das Transkript ist unbestätigt. Lade das Original erneut.",
+              ),
+            );
+            message.setAttribute("role", "alert");
+            message.dataset.recordingUnavailable = "";
+            media.replaceChildren(message, play);
+            if (audioUrl) URL.revokeObjectURL(audioUrl);
+            audioUrl = null;
+          };
           player.onended = () => {
-            if (generation === displayGeneration && !saving) {
+            if (currentPlayer() && !saving) {
               const ranges: [number, number][] = [];
               for (let i = 0; i < player.played.length; i++)
                 ranges.push([player.played.start(i), player.played.end(i)]);
@@ -469,18 +492,27 @@ export function mountReviewPanel(
                 ranges,
                 player.duration,
               );
+              // An incomplete playback cannot carry an earlier check forward.
+              if (confirmed.disabled) {
+                confirmed.checked = false;
+                audioReview = null;
+              }
             }
           };
           confirmed.onchange = () => {
-            if (generation === displayGeneration)
-              audioReview = {
-                sha256: row.attempt.audio!.sha256,
-                confirmed: confirmed.checked,
-                transcriptSha256: confirmed.checked
-                  ? row.attempt.response.sha256
-                  : undefined,
-              };
+            // Unchecking clears both references together. A stale player
+            // cannot change the confirmation of the newly displayed draft.
+            if (!currentPlayer() || saving || confirmed.disabled) return;
+            audioReview = confirmed.checked
+              ? {
+                  sha256: row.attempt.audio!.sha256,
+                  confirmed: true,
+                  transcriptSha256: row.attempt.response.sha256,
+                }
+              : null;
           };
+          // Install the failure handler before the browser starts decoding.
+          player.src = audioUrl;
         })().catch((error) => {
           if (generation === displayGeneration)
             status.textContent = String(error);
@@ -538,7 +570,9 @@ export function mountReviewPanel(
         | HTMLButtonElement
       >("input,select,textarea,button"),
     );
-    const capturedAudioReview = audioReview ? { ...audioReview } : null;
+    // Each check creates a fresh binding. Keep its identity so an error
+    // while waiting for approval cannot certify an invalidated recording.
+    const capturedAudioReview = audioReview;
     form.setAttribute("aria-busy", "true");
     void (async () => {
       const row = rows().find((row) => row.attempt.id === selectedId);
@@ -626,7 +660,9 @@ export function mountReviewPanel(
             "Der Entwurf hat sich beim Speichern geändert. Lade deinen Entwurf vor dem Neuladen herunter und vergleiche ihn mit der neueren Fassung. Es wurde keine Bewertung gespeichert.",
           ),
         );
+      // Playback errors can arrive even while form controls are disabled.
       if (
+        capturedAudioReview !== audioReview ||
         reviewState !==
           JSON.stringify([
             selectedId,

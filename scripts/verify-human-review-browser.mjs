@@ -28,6 +28,88 @@ const browser = await chromium.launch({ channel: "msedge", headless: true }),
     scope: `${installed ? "Installed" : "Compiled source"} review UI; synthetic reviewed catalog and scope injected only in isolated test browser contexts. The real shipped approvals remain empty. No actual human review or learner result is created.`,
     cases: [],
   };
+
+// Put a separate synthetic spoken attempt in this disposable profile. Use
+// one second of silence so the browser can play it without microphone access.
+async function openAudioReview(page, base, language, unit) {
+  const task = unit.tasks.find(
+    (item) =>
+      item.modality === "speaking" &&
+      item.stage === "produce" &&
+      !unit.retiredTasks?.some((retired) => retired.taskId === item.id),
+  );
+  assert.ok(task);
+  const wav = Buffer.alloc(8044, 128);
+  Buffer.from(
+    "UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAAA=",
+    "base64",
+  ).copy(wav);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.writeUInt32LE(wav.length - 44, 40);
+  await page.addScriptTag({ url: base + "/learning-core/automaticity-v2.js" });
+  const id = await page.evaluate(
+    async ({ language, task, data }) => {
+      const api = window.AutomaticityV2;
+      const original = api
+        .readAutomaticityEvents(localStorage, language)
+        .events.find((event) => event.type === "attempt");
+      const blob = new Blob(
+        [Uint8Array.from(atob(data), (c) => c.charCodeAt(0))],
+        { type: "audio/wav" },
+      );
+      const id = crypto.randomUUID();
+      const clip = await api.storeRecording(indexedDB, {
+        id,
+        language,
+        taskId: task.id,
+        createdAt: original.at,
+        blob,
+        durationMs: 1000,
+      });
+      // Keep the original synthetic response immutable. No content or reviewer
+      // approval is added to the spoken exercise.
+      api.appendAutomaticityEvent(localStorage, {
+        ...original,
+        id,
+        task: {
+          ...task,
+          definitionSha256: await api.sha256(JSON.stringify(task)),
+        },
+        audio: {
+          id,
+          sha256: clip.sha256,
+          bytes: blob.size,
+          durationMs: clip.durationMs,
+          mime: blob.type,
+          persisted: true,
+        },
+      });
+      return id;
+    },
+    { language, task, data: wav.toString("base64") },
+  );
+  await page.goto(base + "/staff/practice?review=1&attempt=" + id);
+  await expect(page.locator("#review-attempt")).toHaveValue(id);
+  const review = page.locator("#response-review");
+  await review
+    .getByRole("button", {
+      name:
+        language === "en"
+          ? "Load original recording"
+          : "Originalaufnahme laden",
+      exact: true,
+    })
+    .click();
+  const confirmed = review.locator("audio + label input[type=checkbox]");
+  await expect(confirmed).toBeDisabled();
+  await review.locator("audio").evaluate(async (player) => {
+    player.muted = true;
+    await player.play();
+  });
+  await expect(confirmed).toBeEnabled();
+  await confirmed.check();
+}
+
 try {
   for (const language of ["en", "de"]) {
     const publicRoot = resolve(
@@ -118,12 +200,17 @@ try {
         "unknown-reviewer",
         "offline-approval",
         "edited-during-save",
+        // A playback error may invalidate confirmation while the save waits.
+        "audio-error-during-save",
         // A separate browser tab may save its own draft while controls
         // in the first tab are disabled waiting for approval metadata.
         "concurrent-draft",
       ]) {
+        const audioFailure = scenario === "audio-error-during-save";
         const inFlight =
-          scenario === "edited-during-save" || scenario === "concurrent-draft";
+          audioFailure ||
+          scenario === "edited-during-save" ||
+          scenario === "concurrent-draft";
         const context = await browser.newContext({ serviceWorkers: "block" }),
           page = await context.newPage(),
           errors = [];
@@ -196,6 +283,8 @@ try {
             "unscored",
           );
           await expect(page.locator("[data-repair-action]")).toBeVisible();
+          // Use a real player and the compiled review panel, with no learner data.
+          if (audioFailure) await openAudioReview(page, base, language, unit);
           await page.locator("#review-kind").selectOption("human");
           await page
             .locator("#reviewer-name")
@@ -204,7 +293,9 @@ try {
                 ? "Someone else"
                 : "Synthetic reviewer",
             );
-          await page.locator("#review-verdict").selectOption("pass");
+          await page
+            .locator("#review-verdict")
+            .selectOption(audioFailure ? "not_assessed" : "pass");
           await page
             .locator("#review-feedback")
             .fill(
@@ -226,7 +317,26 @@ try {
               // Playwright fill waits for controls to be enabled, which
               // would test a later edit instead of a change during saving.
               await expect(field).toBeDisabled();
-              if (scenario === "edited-during-save") {
+              if (audioFailure) {
+                // Force a decode failure after confirmation. The saved original
+                // stays intact and a later reload must require fresh listening.
+                await page
+                  .locator("#response-review audio")
+                  .evaluate((player) => {
+                    player.src = URL.createObjectURL(
+                      new Blob(["unplayable"], { type: "audio/wav" }),
+                    );
+                    player.load();
+                  });
+                await expect(
+                  page.locator("[data-recording-unavailable]"),
+                ).toContainText(
+                  language === "en" ? "cannot play" : "nicht abspielen",
+                );
+                await expect(
+                  page.locator("#response-review audio"),
+                ).toHaveCount(0);
+              } else if (scenario === "edited-during-save") {
                 await field.evaluate((input) => {
                   input.value = "A newer draft must be preserved.";
                   input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -330,9 +440,14 @@ try {
               await page.locator("#review-feedback").inputValue(),
               "A newer draft must be preserved.",
             );
+          // A failed media check preserves both original attempts and the draft.
+          if (audioFailure)
+            await expect(page.locator("#review-feedback")).toHaveValue(
+              /^Synthetic human review/,
+            );
           assert.equal(
             events.filter((event) => event.type === "attempt").length,
-            1,
+            audioFailure ? 2 : 1,
           );
           await page.addScriptTag({
             url: `${base}/learning-core/automaticity-v2.js`,

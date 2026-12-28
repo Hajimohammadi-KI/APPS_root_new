@@ -265,11 +265,13 @@ export function showAssessmentFeedback(
       response,
       verdict:
         assessment.verdict === "needs_repair" ? "needs_repair" : "not_assessed",
+      // Older attempts can lack all accepted answers. Keep a missing
+      // reference explicit and leave the stored verdict untouched.
       correction:
         assessment.verdict === "needs_repair"
           ? (assessment.correction ??
             (task.answerPolicy === "closed"
-              ? (nearest?.answer ?? task.acceptedAnswers[0])
+              ? (nearest?.answer ?? task.acceptedAnswers[0] ?? null)
               : null))
           : null,
       ...(rule ? { rule } : {}),
@@ -597,15 +599,18 @@ export async function mountPractice(
   const recentNotebook =
     language === "de" &&
     requested.get("notebook") === RECENT_GERMAN_NOTEBOOK_VERSION;
+  // Only an explicitly requested level should narrow the notebook. The
+  // special recent-errors link keeps precedence over any level in the URL.
+  const notebookScope = recentNotebook
+    ? { sourceVersion: RECENT_GERMAN_NOTEBOOK_VERSION }
+    : pathRequest.level
+      ? { level: pathRequest.level }
+      : {};
   // ?notebook=1 opens the next item from the learner's error notebook, of the
   // requested grammar level (&level=B1) while that level has one left.
   const notebookStart =
     requested.has("notebook") && !requestedTask
-      ? (notebookProgress(pack, initialState.attempts, {
-          ...(recentNotebook
-            ? { sourceVersion: RECENT_GERMAN_NOTEBOOK_VERSION }
-            : { level: requested.get("level") ?? undefined }),
-        }).next ??
+      ? (notebookProgress(pack, initialState.attempts, notebookScope).next ??
         (recentNotebook
           ? null
           : notebookProgress(pack, initialState.attempts).next))
@@ -661,11 +666,21 @@ export async function mountPractice(
     undefined,
     "practice-language-guide",
   );
-  const languageGuide = mountSupportLanguageGuide(languageGuideHost, language, {
-    stage: task.stage,
-    constructionId: unit.id,
-    familyId: unit.familyIds[0],
-  });
+  // Read the current unit on each render. A unit without a grammar
+  // family still gets its own stage and construction guide.
+  const guideContext = () => {
+    const familyId = unit.familyIds[0];
+    return {
+      stage: task.stage,
+      constructionId: unit.id,
+      ...(familyId ? { familyId } : {}),
+    };
+  };
+  const languageGuide = mountSupportLanguageGuide(
+    languageGuideHost,
+    language,
+    guideContext(),
+  );
   const progressPanel = element("section", undefined, "card");
   const focusPanel = element("div", undefined, "focus-list");
   const notebookPanel = element("section", undefined, "card practice-notebook");
@@ -2352,11 +2367,8 @@ export async function mountPractice(
         );
       taskPanel.append(goals);
     }
-    languageGuide.update({
-      stage: task.stage,
-      constructionId: unit.id,
-      familyId: unit.familyIds[0],
-    });
+    // Drop the previous family's hint when moving to an ungrouped unit.
+    languageGuide.update(guideContext());
     const currentRepairId =
       session.previousAttemptId ??
       new URLSearchParams(location.search).get("repairOf");

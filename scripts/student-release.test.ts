@@ -80,6 +80,8 @@ test("the student upload leaves editor skills and local launchers behind", () =>
     "scripts/language-apps-roadmap.mjs",
     "scripts/build-local-transcription.mjs",
     "scripts/build-german-transcription.mjs",
+    // Both transcription build scripts import this shared packaging guard.
+    "scripts/hosted-speech-assets.mjs",
     "Apps/English/English-Automaticity/apps/web/public/screenshots/dashboard-wide.png",
     "Apps/Deutsch/Deutsch-Automaticity/apps/web/public/legacy/service-worker.js",
     "Apps/Deutsch/Deutsch-Automaticity/apps/web/src/app/page.tsx",

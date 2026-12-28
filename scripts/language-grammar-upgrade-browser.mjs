@@ -10,7 +10,8 @@ const require = createRequire(
   resolve(root, "Apps/English/English-Automaticity/package.json"),
 );
 const { chromium, expect } = require("@playwright/test");
-const baseline = "cd74db7372f1ea55860b58b4c4ab859f10fd569f";
+const baseline =
+  process.env.UPGRADE_BASELINE ?? "cd74db7372f1ea55860b58b4c4ab859f10fd569f";
 const changed = new Set(
   execFileSync(
     "git",
@@ -50,8 +51,8 @@ try {
     const daily = language === "en" ? "/daily" : "/heute";
     const prefix =
       language === "en" ? "english-automaticity-web-" : "deutschflow-web-";
-    const oldRelease = "2026.12.28.2",
-      newRelease = "2026.12.28.3";
+    const oldRelease = process.env.UPGRADE_OLD_RELEASE ?? "2026.12.28.2",
+      newRelease = process.env.UPGRADE_NEW_RELEASE ?? "2026.12.28.3";
     const routes = {
       [grammar]:
         language === "en"

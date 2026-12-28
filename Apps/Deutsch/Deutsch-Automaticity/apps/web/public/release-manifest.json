@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-28T22:29:22.692Z",
+  "publishedAt": "2026-12-28T22:50:20.185Z",
   "version": "20.9.67",
-  "webRelease": "2026.12.28.3",
+  "webRelease": "2026.12.28.4",
   "changes": [
+    "Der erweiterte adaptive Check mit 24–36 Fragen prüft Grammatik, Wortschatz und Lesen. Hinweise nach Fertigkeit; kein Niveau bei unzureichender Evidenz.",
     "Der Tagesplan und die Grammatik zeigen beim Laden einen klaren Einstieg, bis die richtige Übung bereit ist. Die Bedienelemente springen nicht während der Vorbereitung.",
     "Grammatikvorschläge berücksichtigen Satzbau und Bedeutung. Entwürfe und Lernfortschritt bleiben auch bei mehreren Tabs und beim App-Update erhalten. Freie Texte bleiben unbenotet.",
     "Übe jedes Thema von A1 bis C2 mit mehr Beispielsätzen. Bei mehrdeutigen Wörtern berücksichtigt die Schreibhilfe den Zusammenhang. Freie Texte bleiben unbenotet.",

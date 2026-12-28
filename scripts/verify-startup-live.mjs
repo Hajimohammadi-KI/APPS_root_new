@@ -24,6 +24,7 @@ const targets = [
 ];
 const hash = (b) => createHash("sha256").update(b).digest("hex");
 const out = [];
+const expectedRelease = process.argv[2] ?? "2026.12.28.3";
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 try {
   for (const target of targets) {
@@ -31,7 +32,7 @@ try {
     const marker = await (
       await fetch(base + "/web-release.json?verify=" + Date.now())
     ).json();
-    assert.equal(marker.release, "2026.12.28.3");
+    assert.equal(marker.release, expectedRelease);
     for (const name of [
       "device-access/page-chrome.js",
       "device-access/page-chrome.css",

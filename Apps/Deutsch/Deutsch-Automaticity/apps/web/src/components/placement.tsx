@@ -22,8 +22,8 @@ import "./placement.css";
 // explicitly ungraded sample in the learner's chosen support language.
 const words = {
   en: {
-    title: "Quick level check",
-    note: "3–5 questions · No time limit",
+    title: "Adaptive placement check",
+    note: "24–36 questions · No time limit",
     start: "Start check",
     later: "Later",
     resume: "Resume check",
@@ -31,7 +31,21 @@ const words = {
     again: "Try again",
     close: "Close",
     pause: "Pause",
-    prompt: "Choose the phrase that fits.",
+    prompt: "Choose the best answer for the question.",
+    estimate: "Estimated practice level (provisional)",
+    mixed: "Mixed evidence across levels. No reliable single estimate yet.",
+    legacy:
+      "This older short check does not provide a level estimate. Try the extended check.",
+    full: "Start the full check",
+    breakdown: "Evidence by skill",
+    levels: "Evidence by level",
+    supported: "Supported in this sample",
+    notSupported: "Not yet demonstrated",
+    domain: {
+      grammar: "Grammar",
+      vocabulary: "Vocabulary",
+      reading: "Reading comprehension",
+    },
     step: "Question",
     next: "Continue",
     skip: "Not sure",
@@ -42,7 +56,7 @@ const words = {
     band: "Suggested practice range",
     noBand: "Too little consistent evidence for a range.",
     caution:
-      "This samples written grammar. It cannot certify your level or assess speaking.",
+      "This check samples grammar, vocabulary and reading; its difficulty levels have not yet been independently calibrated. It does not assess listening, speaking or independent writing and cannot certify your CEFR level.",
     review: "Review the answers",
     probe: "Optional · Write one sentence in about 20–30 seconds",
     private:
@@ -56,8 +70,8 @@ const words = {
       "Changes could not be saved. You can finish here and reload to see the stored check.",
   },
   de: {
-    title: "Kurzer Einstufungstest",
-    note: "3–5 Fragen · Ohne Zeitdruck",
+    title: "Adaptiver Einstufungscheck",
+    note: "24–36 Fragen · Ohne Zeitdruck",
     start: "Test starten",
     later: "Später",
     resume: "Test fortsetzen",
@@ -65,7 +79,22 @@ const words = {
     again: "Erneut testen",
     close: "Schließen",
     pause: "Pausieren",
-    prompt: "Wähle die passende Ergänzung.",
+    prompt: "Wähle die beste Antwort auf die Frage.",
+    estimate: "Vorgeschlagenes Übungsniveau (vorläufig)",
+    mixed:
+      "Uneinheitliche Hinweise über die Stufen. Noch keine verlässliche Einzelschätzung.",
+    legacy:
+      "Der frühere Kurztest liefert keine Niveauschätzung. Mach den erweiterten Check.",
+    full: "Erweiterten Check starten",
+    breakdown: "Hinweise nach Fertigkeit",
+    levels: "Hinweise nach Niveau",
+    supported: "In dieser Stichprobe belegt",
+    notSupported: "Noch nicht belegt",
+    domain: {
+      grammar: "Grammatik",
+      vocabulary: "Wortschatz",
+      reading: "Leseverstehen",
+    },
     step: "Frage",
     next: "Weiter",
     skip: "Nicht sicher",
@@ -76,7 +105,7 @@ const words = {
     band: "Empfohlener Übungsbereich",
     noBand: "Noch zu wenige eindeutige Hinweise für eine Einstufung.",
     caution:
-      "Die Stichprobe zur Grammatik bewertet weder dein Sprechen noch dein gesamtes Sprachniveau.",
+      "Dieser Check prüft eine Stichprobe aus Grammatik, Wortschatz und Lesen; die Schwierigkeit wurde noch nicht unabhängig kalibriert. Hören, Sprechen und freies Schreiben werden nicht bewertet. Kein CEFR-Nachweis.",
     review: "Antworten prüfen",
     probe: "Optional · Ein Satz in etwa 20–30 Sekunden",
     private:
@@ -90,8 +119,8 @@ const words = {
       "Speichern nicht möglich. Du kannst hier fortfahren. Nach dem Neuladen siehst du den gespeicherten Test.",
   },
   fa: {
-    title: "تعیین سطح کوتاه",
-    note: "۳ تا ۵ سؤال · بدون محدودیت زمانی",
+    title: "آزمون تطبیقی تعیین سطح",
+    note: "۲۴ تا ۳۶ سؤال · بدون محدودیت زمانی",
     start: "شروع آزمون",
     later: "بعداً",
     resume: "ادامهٔ آزمون",
@@ -99,7 +128,17 @@ const words = {
     again: "آزمون دوباره",
     close: "بستن",
     pause: "مکث",
-    prompt: "گزینهٔ مناسب برای جای خالی را انتخاب کن.",
+    prompt: "بهترین پاسخ را برای سؤال انتخاب کن.",
+    estimate: "سطح پیشنهادی برای تمرین (موقت)",
+    mixed: "نتیجهٔ سطح‌ها ناسازگار است؛ هنوز تخمین واحد قابل اعتماد نداریم.",
+    legacy:
+      "آزمون کوتاه قبلی تعیین سطح قابل اتکا نمی‌دهد. آزمون کامل را شروع کن.",
+    full: "شروع آزمون کامل",
+    breakdown: "شواهد به تفکیک مهارت",
+    levels: "شواهد به تفکیک سطح",
+    supported: "در این نمونه پشتیبانی شد",
+    notSupported: "هنوز شواهد کافی نیست",
+    domain: { grammar: "گرامر", vocabulary: "واژگان", reading: "درک متن" },
     step: "سؤال",
     next: "ادامه",
     skip: "مطمئن نیستم",
@@ -110,7 +149,7 @@ const words = {
     band: "بازهٔ پیشنهادی تمرین",
     noBand: "برای پیشنهاد بازهٔ سطح، پاسخ‌های روشن بیشتری لازم است.",
     caution:
-      "این آزمون کوتاه فقط بخشی از گرامر نوشتاری را می‌سنجد. از آن نمی‌توان سطح گفتار یا سطح کلی زبان را تعیین کرد.",
+      "این آزمون نمونه‌ای از گرامر، واژگان و خواندن است؛ دشواری سؤال‌ها هنوز کالیبراسیون مستقل نشده است. شنیدن، مکالمه و نوشتن آزاد نمره ندارند و نتیجه گواهی CEFR نیست.",
     review: "بررسی پاسخ‌ها",
     probe: "اختیاری · یک جمله در حدود ۲۰ تا ۳۰ ثانیه",
     private:
@@ -250,6 +289,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
   function start() {
     const pending: PlacementRound = {
       variant: state.completed?.variant === 0 ? 1 : 0,
+      method: "extended-v1",
       answers: [],
     };
     write({ ...state, pending });
@@ -334,7 +374,24 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
         {failed ? <p role="status">{t.failed}</p> : null}
         {question && state.pending ? (
           <>
-            <p>{t.prompt}</p>
+            <p>
+              {t.prompt}
+              {question.domain ? <> · {t.domain[question.domain]}</> : null}
+            </p>
+            {state.pending.method ? (
+              <progress
+                aria-label={t.step}
+                max={36}
+                value={state.pending.answers.length}
+              />
+            ) : (
+              <>
+                <p>{t.legacy}</p>
+                <button type="button" onClick={start}>
+                  {t.full}
+                </button>
+              </>
+            )}
             <p
               id={label}
               className="qp-question"
@@ -383,11 +440,16 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
             <p className="qp-question" dir="ltr" lang={language}>
               {result.focus.topic}
             </p>
-            <p>
-              {result.band ? (
+            <p data-placement-level-estimate="">
+              {state.completed?.method !== "extended-v1" ? (
+                t.legacy
+              ) : result.estimatedLevel ? (
                 <>
-                  {t.band} <bdi dir="ltr">{result.band}</bdi>
+                  <strong>{t.estimate}</strong>{" "}
+                  <bdi dir="ltr">{result.estimatedLevel}</bdi>
                 </>
+              ) : result.mixed ? (
+                t.mixed
               ) : (
                 t.noBand
               )}
@@ -405,6 +467,37 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
               {t.unknown} {number(result.unknown.length)}
             </p>
             <p>{t.caution}</p>
+            {result.domains ? (
+              <section data-placement-domains="">
+                <strong>{t.breakdown}</strong>
+                <ul>
+                  {result.domains.map((row) => (
+                    <li key={row.domain} data-placement-domain={row.domain}>
+                      {t.domain[row.domain]}:{" "}
+                      <bdi dir="ltr">
+                        {number(row.correct)} / {number(row.asked)}
+                      </bdi>{" "}
+                      · {t.unknown} {number(row.asked - row.known)}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {result.levels ? (
+              <details data-placement-levels="">
+                <summary>{t.levels}</summary>
+                <ul>
+                  {result.levels.map((row) => (
+                    <li key={row.level}>
+                      <bdi dir="ltr">
+                        {row.level} {number(row.correct)} / {number(row.asked)}
+                      </bdi>{" "}
+                      · {row.supported ? t.supported : t.notSupported}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
             {/* The optional production step stays separate from the scored choices and the practice link. */}
             <WritingProbe
               key={result.focus.taskId}
@@ -418,7 +511,13 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
                 <ul>
                   {result.errors.map(({ item }) => (
                     <li key={item.prompt} lang={language} dir="ltr">
-                      <a href={placementLink(item)}>{item.topic}</a>
+                      {!item.domain ? (
+                        <a href={placementLink(item)}>{item.topic}</a>
+                      ) : (
+                        <span>
+                          {t.domain[item.domain]}: {item.prompt}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -474,7 +573,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
               ))}
             </details>
             <button type="button" data-placement-retry="" onClick={start}>
-              {t.again}
+              {state.completed?.method === "extended-v1" ? t.again : t.full}
             </button>
           </div>
         ) : null}

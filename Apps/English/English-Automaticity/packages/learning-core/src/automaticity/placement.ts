@@ -7,10 +7,12 @@ import {
   type PlacementItem,
 } from "./placement-bank";
 import type { LocalStore } from "./storage";
+import { replayExtended, extendedResult } from "./placement-extended";
 
 type Choice = number | null;
 export interface PlacementRound {
   variant: 0 | 1;
+  method?: "extended-v1";
   answers: readonly Choice[];
 }
 export interface PlacementState {
@@ -75,9 +77,12 @@ function replay(language: Language, round: PlacementRound) {
   return { rows, step: nextItem(language, round.variant, rows) };
 }
 export function placementStep(language: Language, round: PlacementRound) {
-  return replay(language, round).step;
+  return round.method === "extended-v1"
+    ? replayExtended(language, round).step
+    : replay(language, round).step;
 }
 export function placementResult(language: Language, round: PlacementRound) {
+  if (round.method === "extended-v1") return extendedResult(language, round);
   const { rows, step } = replay(language, round);
   if (step) return null;
   const hits = rows.filter((r) => r.hit);
@@ -102,7 +107,19 @@ export function placementResult(language: Language, round: PlacementRound) {
         : anchor.rank < 4
           ? "B1–B2"
           : "C1–C2";
-  return { correct: hits.length, graded, errors, unknown, focus, band, rows };
+  return {
+    correct: hits.length,
+    graded,
+    errors,
+    unknown,
+    focus,
+    band,
+    rows,
+    estimatedLevel: null,
+    mixed: false,
+    levels: undefined,
+    domains: undefined,
+  };
 }
 export function placementLink(item: PlacementItem) {
   return (
@@ -174,9 +191,11 @@ function checkPlacement(value: unknown, language: Language): PlacementState {
     if (
       !isRecord(round) ||
       Object.keys(round).some(
-        (field) => field !== "answers" && field !== "variant",
+        (field) =>
+          field !== "answers" && field !== "variant" && field !== "method",
       ) ||
       !Array.isArray(round.answers) ||
+      (round.method !== undefined && round.method !== "extended-v1") ||
       (round.variant !== 0 && round.variant !== 1)
     )
       throw Error("Invalid placement data");
@@ -184,6 +203,9 @@ function checkPlacement(value: unknown, language: Language): PlacementState {
       placementStep(language, {
         variant: round.variant,
         answers: round.answers,
+        ...(round.method === "extended-v1"
+          ? { method: "extended-v1" as const }
+          : {}),
       }) === null;
     if (done !== (key === "completed")) throw Error("Invalid placement status");
   }
@@ -224,7 +246,11 @@ export function initialPlacement(
     const result = placementResult(language, completed);
     // Even a perfect recognition round needs a level-appropriate production baseline.
     // Preserve the concrete task and the suggested practice range independently.
-    if (!result) return undefined;
+    if (
+      !result ||
+      (completed.method === "extended-v1" && !result.estimatedLevel)
+    )
+      return undefined;
     const letter = result.band?.[0];
     const band: "A" | "B" | "C" | null =
       letter === "A" || letter === "B" || letter === "C" ? letter : null;

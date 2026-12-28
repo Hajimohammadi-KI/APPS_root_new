@@ -4,6 +4,7 @@ export const placementLevels = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 type Level = (typeof placementLevels)[number];
 export interface PlacementItem {
   level: Level;
+  domain?: "grammar" | "vocabulary" | "reading";
   skill: string;
   // Keep the new writing sample independent of the later coach answer.
   taskId: string;

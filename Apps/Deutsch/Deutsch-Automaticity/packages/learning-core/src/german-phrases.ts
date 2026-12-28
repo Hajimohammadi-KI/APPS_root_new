@@ -679,7 +679,8 @@ export function draftPrompt(text: string, support: Support) {
       "Meinst du weiteres \u00DCberlegen oder eine Meinung? Vergleiche dar\u00FCber nachdenken mit Was denkst du dar\u00FCber?",
     ][i];
   if (
-    /\b(?:habe|hat|haben|hast) (?:\p{L}+ ){1,9}(?:gegessen|geschrieben|gelernt|gelesen|bekommen|gemacht) (?:habe|hat|haben|hast)(?:,|\.|$)/u.test(
+    // "was wir gemacht haben und was er gelesen hat" are two clauses.
+    /\b(?:habe|hat|haben|hast) (?:(?!(?:und|oder|aber|sondern|sowie|als|wie|dass|weil|ob|wenn|was|wer|wo|wann|warum|woher|wohin|welche[mnrs]?) )\p{L}+ ){1,9}(?:gegessen|geschrieben|gelernt|gelesen|bekommen|gemacht) (?:habe|hat|haben|hast)(?:,|\.|$)/u.test(
       text,
     )
   )

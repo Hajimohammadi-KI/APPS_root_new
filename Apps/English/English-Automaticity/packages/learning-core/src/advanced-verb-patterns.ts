@@ -3,7 +3,7 @@ import type { Offer } from "./advanced-writing";
 // A to-infinitive can follow the trigger directly or name the person
 // expected to act. A modal, a causative let/make, or help does not require
 // this edit. Share one lexical check across both kinds of construction.
-const actions = new Set(
+export const actionVerbs: ReadonlySet<string> = new Set(
   // Touch with an explicit object is a request action. Touch used as a bare noun still has no object.
   // Remain can name the action that a group has been asked to perform.
   "accept accompany achieve acknowledge address admit advise affect agree allow analyse analyze answer apologise apologize appear apply arrange arrive ask assess attend avoid become begin break bring build buy call cancel change check choose clarify clean collect come compare complete confirm consider contact continue contribute convince correct cover create decide deliver deny describe determine develop discuss distribute earn eat encourage enjoy enter establish evaluate examine exercise expect explain express face fill find finish fix follow forget forgive get give go grow handle happen hear hold identify ignore improve include increase indicate inform introduce investigate invite join justify keep know learn leave let listen live look lose make manage meet mention move obtain offer open order organise organize overcome participate pay persuade pick plan prepare present prevent print protect prove provide publish purchase put raise reach read receive recognise recognize recommend reconsider record recover reduce refuse reject remain remember remove reply report request return review revise run save say see seek sell send share show sign solve speak spend start stay stop study submit succeed suggest support take tell think touch travel try understand use visit wait walk watch win work write".split(
@@ -45,7 +45,7 @@ function isAction(base: string, tail: string) {
   // Asking questions is a complete action, even without an article.
   if (base === "ask" && /^(?:questions|permission|directions)\b/u.test(next))
     return true;
-  if (!actions.has(base)) return false;
+  if (!actionVerbs.has(base)) return false;
   if (objects.test(next)) return true;
   if (base === "look")
     return /^(?:after|into|at|for|through|over|forward)\b/u.test(next);

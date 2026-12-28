@@ -120,8 +120,8 @@ test("Separate false decisions from abstentions and diagnostics from independent
     expect(r.openHints).toMatchObject({
       unwantedCorrections: 0,
       misses: 0,
-      additionalExactCorrections: language === "de" ? 11 : 12,
-      additionalErrorsWithoutCorrection: language === "de" ? 1 : 0,
+      additionalExactCorrections: 12,
+      additionalErrorsWithoutCorrection: 0,
       additionalUnexpectedCorrections: 0,
     });
   }
@@ -174,13 +174,11 @@ test("Render the real blind review page without exposing the answer key or draft
   }
 });
 // These alternate mistakes exercise different constructions than the
-// source errors. Leave compound mistakes open instead of manufacturing a repair.
+// source errors. Two independent mistakes in one sentence are both repaired.
 for (const language of ["en", "de"] as const) {
   for (const [, , correct, , other] of grammarChallenges[language]) {
     test("Other construction · " + other, () => {
-      const expected =
-        other === "Ich weiß meine Kollegin seit drei Jahr." ? null : correct;
-      expect(feedback(language, other).correction).toBe(expected);
+      expect(feedback(language, other).correction).toBe(correct);
     });
   }
 }

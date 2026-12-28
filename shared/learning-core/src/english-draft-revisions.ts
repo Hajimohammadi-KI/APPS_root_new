@@ -11,7 +11,7 @@ const verbs =
   habits +
   " answer ask change check close do explain find give have help join lift look meet open pick read repair send show stop talk tell translate turn use wait";
 
-function thirdPerson(base: string) {
+export function thirdPerson(base: string) {
   if (base === "have") return "has";
   if (/[^aeiou]y$/u.test(base)) return base.slice(0, -1) + "ies";
   return base + (/(?:ch|sh|ss|x|go|do)$/u.test(base) ? "es" : "s");

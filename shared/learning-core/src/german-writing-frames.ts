@@ -3,6 +3,7 @@
 // silently move the span belonging to another issue.
 import type { Offer } from "./advanced-writing";
 import { intendedParticiple } from "./german-participles";
+import { relativeDas } from "./german-relative-das";
 
 // Indirect questions keep the learner's question word and speaker.
 // Require a reporting frame, not just a question after the word und.
@@ -162,7 +163,13 @@ function correspondence(s: string, add: Offer) {
   )) {
     const word = m[1]!;
     const listed = Object.hasOwn(verbs, word);
-    const form = listed ? null : intendedParticiple(word);
+    const form = listed
+      ? null
+      : intendedParticiple(
+          word,
+          s.slice(0, m.indices![1]![0]),
+          s.slice(m.indices![1]![1]),
+        );
     // A second finite verb after und may only look like a participle.
     if (
       form &&
@@ -214,6 +221,14 @@ function clauses(s: string, add: Offer) {
         /^(?:man|ich|wir|er|sie|du) (?:gesehen|gehabt|gekauft|gemeint|bestellt|vermisst|besucht|gesucht|gefunden|erwartet|verstanden|gewollt|bekommen|gemacht|gesagt|gewusst|gelesen|gehört|braucht|brauchen|kennt|kennen|mag|liebt|sieht|sehen|meint|versteht|verstehen|will|wollen|habe|hat|haben|ist|sind)\b/u.test(
           m[4]!,
         ))
+    )
+      continue;
+    // "zu dem Ergebnis, das": the noun itself announces the content. Behind
+    // a verb, das can still go back to an object in front of it.
+    if (
+      word === "das" &&
+      /^(?:hat )?\p{Ll}+$/u.test(hook) &&
+      relativeDas(s.slice(0, i).replace(/,? $/u, ""), m[4]!)
     )
       continue;
     if (word === "das")
@@ -282,7 +297,16 @@ function infinitives(s: string, add: Offer) {
     /^(Um|Ohne|Statt|Anstatt) (?:[\p{L}-]+ ){1,11}(?:zu [\p{Ll}]+n|(?:vor|ab|an|mit|um|aus|auf|ein|zurück|weiter)zu[\p{Ll}]+n) (muss|müssen|kann|können|könnte|könnten|soll|sollen|sollte|sollten|ist|sind|hat|haben|braucht|brauchen|wird|werden|würden|würde|will|wollen|gehe|gehen|lerne|lernen|arbeitet|arbeiten|empfiehlt) /du.exec(
       s,
     );
-  if (purpose)
+  // "Um acht Uhr zu frühstücken ist schön": here the infinitive is the subject
+  // and um belongs to the time. Only a subject of its own proves a second clause.
+  const ownSubject =
+    /^(?:ich|du|er|sie|es|wir|ihr|man|Sie|jeder|jede|alle|niemand|keiner|jemand|viele|einige)(?!\p{L})|^(?:(?:der|die|das|k?eine?|(?:mein|dein|sein|ihr|unser|euer|unsr|eur)e?|diese[rs]?|viele?|mehr|genug) )?(?:\p{Ll}+e[nrs]? )*\p{Lu}[\p{L}-]+ (?!(?:von|für|aus|mit|in|an|auf|und|oder|zu|als|wie)(?!\p{L}))\p{L}/u;
+  if (
+    purpose &&
+    (purpose[1] !== "Um" ||
+      !/^(?:ist|sind|wird|kann|könnte|soll|sollte)$/u.test(purpose[2]!) ||
+      ownSubject.test(s.slice(purpose[0].length)))
+  )
     add("deIntroBoundary", purpose.indices![2]![0] - 1, " ", ", ", purpose[1]);
   for (const m of s.matchAll(
     /(?:^| )((?:[Ii]ch freue mich|[Ww]ir freuen uns|freue mich|freuen uns)|(?:mich|uns|sich) entschieden|(?:mich|uns|sich) entschlossen|beschlossen|entschieden|geplant|vorgenommen|vergessen|versucht|versprochen|[Pp]lane|[Pp]lanen|[Vv]ersuche|[Vv]ersuchen|(?:ist|war|wäre|bleibt) (?:sehr |besonders |nicht |wirklich |auch )?(?:wichtig|schwierig|einfach|sinnvoll|leicht|möglich|unmöglich|notwendig|besser|schwer|richtig|schön|gut|hilfreich|ratsam|entscheidend|nötig)|(?:wichtig|schwierig|leicht|notwendig|gut|einfach|sinnvoll|schwer|besser|möglich) ist|fällt (?:es )?(?:einem|uns|mir|ihm|ihr|ihnen)(?: schwer| leicht)?)(,?) ((?:[\p{L}-]+ ){1,9}?(?:zu [\p{Ll}]+n|(?:vor|ab|an|nach|mit|um|aus|auf|ein|zurück|kennen|weiter)zu[\p{Ll}]+n))(?=$|,| (?:weil|wenn|obwohl|die|der|das|und (?:hoffe|freue|möchte|bedanke|wünsche|werde|bitte|warte|danke|schreibe|hoffen|freuen|möchten|werden|bedanken|bitten|danken|wünschen))\b)/dgu,
@@ -415,7 +439,10 @@ function changes(s: string, add: Offer) {
     /(?:^| )(?:[Dd]ass?|[Ww]eil|[Oo]bwohl|[Ww]enn|[Oo]b) (man) (?:[\p{L}-]+ ){1,9}?(?:lernen|machen|verbessern|sprechen|verstehen|arbeiten|studieren|erreichen|nutzen|finden|sehen|kaufen|bleiben|kommen|fahren|helfen|bekommen|bezahlen) (können|müssen|sollen|dürfen|wollen)(?=$|,| (?:und|aber) )/dgu,
   )) {
     if (
-      /\b(?:und|oder|wird|werden|kann|muss|soll|sollte|hat|hätte)\b/u.test(m[0])
+      // "dass man hier habe fahren können": the auxiliary comes first there.
+      /\b(?:und|oder|wird|werde|werden|würde|kann|muss|soll|sollte|hat|habe|hatte|hätte|ließ|lässt)\b/u.test(
+        m[0],
+      )
     )
       continue;
     const form: Record<string, string> = {

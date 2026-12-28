@@ -79,54 +79,10 @@ function reportedQuestion(sentence: string, offer: Offer) {
     offer("deEmbedded", m.indices![2]![0], m[2]!, m[4] + " " + m[3], m[1]);
 }
 
-// The first clause already fills position one. Keep optional dann/so or a
-// new independent sentence intact. Require a matching conditional predicate.
-function frontedConditions(sentence: string, offer: Offer) {
-  const m =
-    /^(Sollte|Sollten) (?:sich )?(?:das (?:Verkehrsaufkommen|Wetter|Ergebnis|Angebot|Projekt|Verfahren|Interesse|Vorhaben)|die (?:Nachfrage|Lage|Situation|Belastung|Zahl der Anträge|Entwicklung|Regelung|Kosten|Zahlen|Preise|Ausgaben|Einnahmen|Werte|Mieten)|der (?:Plan|Preis|Bedarf|Vorschlag|Verbrauch)) (?:weiter |erneut |wieder |tatsächlich |noch |deutlich |stark |unerwartet |nicht ){0,3}(?:steigen|sinken|zunehmen|abnehmen|wachsen|fallen|verdoppeln|halbieren|ändern|verbessern|verschlechtern|scheitern|funktionieren|bleiben|eintreten|stimmen), ((ich|du|er|sie|wir|ihr|Sie|man) (würde|würdest|würden|würdet|müsste|müsstest|müssten|müsstet|könnte|könntest|könnten|könntet|sollte|solltest|sollten|solltet)) (?=(?:[\p{L}-]+ ){0,11}(?:[\p{Ll}-]{3,}en|sein|tun)(?:$|,))/du.exec(
-      sentence,
-    );
-  if (m) {
-    const many =
-      /^Sollten (?:sich )?die (?:Kosten|Zahlen|Preise|Ausgaben|Einnahmen|Werte|Mieten) /u.test(
-        sentence,
-      );
-    const number =
-      (/^(?:ich|er|sie|man)$/u.test(m[3]!) && m[4]!.endsWith("e")) ||
-      (/^(?:wir|sie|Sie)$/u.test(m[3]!) && m[4]!.endsWith("en")) ||
-      (m[3] === "du" && m[4]!.endsWith("st")) ||
-      (m[3] === "ihr" && m[4]!.endsWith("et"));
-    if (
-      number &&
-      many === (m[1] === "Sollten") &&
-      !/^Sollte (?:sich )?die (?:Kosten|Zahlen|Preise|Ausgaben|Einnahmen|Werte|Mieten) /u.test(
-        sentence,
-      )
-    )
-      offer("deInitial", m.indices![2]![0], m[2]!, m[4] + " " + m[3], m[1]);
-  }
-  // A past passive condition followed by an explicit plural agent can
-  // introduce a modal result. Keep an independent comment headed by das,
-  // or an intervening so/dann, out of the inversion.
-  const passive =
-    /^(Wären|Wäre) ((?:die (?:Daten|Zahlen|Befunde|Berichte|Pläne|Ergebnisse|Vorschläge|Informationen|Unterlagen|Anträge|Dokumente))|(?:der (?:Bericht|Vorschlag|Antrag|Plan)|die (?:Studie|Analyse|Mitteilung|Entscheidung)|das (?:Ergebnis|Dokument|Gutachten))) (?:(?:früher|später|bereits|rechtzeitig|schon|vorher|pünktlich|vollständig|nicht|damals|sofort|noch) ){0,3}(?:veröffentlicht|vorgelegt|geprüft|übermittelt|freigegeben|verschickt|eingereicht|bereitgestellt|ausgewertet|erhoben|angenommen|genehmigt|bekannt gegeben) worden, ((?:die|unsere|ihre|alle) (?:Fachleute|Forscher|Forscherinnen|Verantwortlichen|Experten|Expertinnen|Mitglieder|Beteiligten|Behörden|Unternehmen|Wissenschaftler|Behördenvertreter|Mitarbeiter|Studierenden|Teilnehmer)) (hätten) (?=(?:[\p{L}-]+ ){0,10}(?:können|müssen|sollen)($|,))/du.exec(
-      sentence,
-    );
-  if (passive) {
-    // Match Wäre and Wären to the actual subject before moving hätten.
-    const plural =
-      /^die (?:Daten|Zahlen|Befunde|Berichte|Pläne|Ergebnisse|Vorschläge|Informationen|Unterlagen|Anträge|Dokumente)$/u.test(
-        passive[2]!,
-      );
-    if (plural === (passive[1] === "Wären"))
-      offer(
-        "deInitial",
-        passive.indices![3]![0],
-        passive[3] + " " + passive[4],
-        passive[4] + " " + passive[3],
-        passive[1],
-      );
-  }
+// A phrase before the main clause fills position one. A condition that starts
+// with its verb is no such phrase: "Sollte die Nachfrage sinken, wir würden
+// den Preis anpassen" is a correct literary order.
+function frontedPhrases(sentence: string, offer: Offer) {
   // A government body or a business may perform an action rather than
   // describe a state after a prepositional opening. Keep any modifier.
   const agency =
@@ -603,7 +559,7 @@ export function germanRevisions(sentence: string, offer: Offer) {
   // Compare indicative and reported contexts before changing the verb position.
   indirectPerfect(sentence, offer);
   reportedQuestion(sentence, offer);
-  frontedConditions(sentence, offer);
+  frontedPhrases(sentence, offer);
   forecasts(sentence, offer);
   passiveNumber(sentence, offer);
   feasibility(sentence, offer);

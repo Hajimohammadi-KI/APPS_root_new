@@ -1314,11 +1314,6 @@ const pairs: readonly Pair[] = [
   ],
   [
     "de",
-    "Es fehlt an verlässlichen Angaben. Wären die Daten früher veröffentlicht worden, die Fachleute hätten rechtzeitig reagieren können.",
-    "Es fehlt an verlässlichen Angaben. Wären die Daten früher veröffentlicht worden, hätten die Fachleute rechtzeitig reagieren können.",
-  ],
-  [
-    "de",
     "Die Studie blendet entscheidende Unterschiede aus. Einer der Gründe, aus denen ich Bedenken habe, sind der geringe Stichprobenumfang.",
     "Die Studie blendet entscheidende Unterschiede aus. Einer der Gründe, aus denen ich Bedenken habe, ist der geringe Stichprobenumfang.",
   ],
@@ -1606,16 +1601,6 @@ const pairs: readonly Pair[] = [
   ],
   [
     "de",
-    "Wäre der Bericht vorgelegt worden, wir hätten reagieren können.",
-    "Wäre der Bericht vorgelegt worden, hätten wir reagieren können.",
-  ],
-  [
-    "de",
-    "Hätten wir früher davon erfahren, wir hätten sofort reagiert.",
-    "Hätten wir früher davon erfahren, hätten wir sofort reagiert.",
-  ],
-  [
-    "de",
     "Die Schwierigkeiten, mit der wir zu kämpfen hatten, waren erheblich.",
     "Die Schwierigkeiten, mit denen wir zu kämpfen hatten, waren erheblich.",
   ],
@@ -1754,11 +1739,6 @@ const pairs: readonly Pair[] = [
     "de",
     "Die neuen Öffnungszeiten könnten den Andrang verringern. Für eine belastbare Prognose möchte ich wissen, wie viele Besucher kommen tatsächlich am Abend.",
     "Die neuen Öffnungszeiten könnten den Andrang verringern. Für eine belastbare Prognose möchte ich wissen, wie viele Besucher tatsächlich am Abend kommen.",
-  ],
-  [
-    "de",
-    "Der Umbau könnte die Zahl der Unfälle senken. Sollte sich das Verkehrsaufkommen verdoppeln, ich würde meine Prognose noch einmal prüfen.",
-    "Der Umbau könnte die Zahl der Unfälle senken. Sollte sich das Verkehrsaufkommen verdoppeln, würde ich meine Prognose noch einmal prüfen.",
   ],
   [
     "de",
@@ -2153,16 +2133,6 @@ const pairs: readonly Pair[] = [
   ],
   [
     "de",
-    "Sollte die Nachfrage sinken, wir würden den Preis anpassen.",
-    "Sollte die Nachfrage sinken, würden wir den Preis anpassen.",
-  ],
-  [
-    "de",
-    "Sollten die Kosten steigen, ich müsste meine Entscheidung überdenken.",
-    "Sollten die Kosten steigen, müsste ich meine Entscheidung überdenken.",
-  ],
-  [
-    "de",
     "Ob der Plan funktioniert, lassen sich noch nicht sagen.",
     "Ob der Plan funktioniert, lässt sich noch nicht sagen.",
   ],
@@ -2361,7 +2331,7 @@ const pairs: readonly Pair[] = [
   [
     "de",
     "Sollte die Nachfrage steigen, wir würden mehr Personal einstellen. Ob das ausreicht, lassen sich noch nicht sagen.",
-    "Sollte die Nachfrage steigen, würden wir mehr Personal einstellen. Ob das ausreicht, lässt sich noch nicht sagen.",
+    "Sollte die Nachfrage steigen, wir würden mehr Personal einstellen. Ob das ausreicht, lässt sich noch nicht sagen.",
   ],
   [
     "de",
@@ -3293,6 +3263,37 @@ const preserve: readonly [Course, string][] = [
   ["de", "Er behauptete, sein Vater sei ein studierter Arzt."],
   ["de", "Sie sagte, die Unterlagen seien bereits geprüft worden."],
   ["de", "Sollte das nicht klappen, ich weiß auch nicht weiter."],
+  // A condition that starts with its verb allows both orders afterwards.
+  ["de", "Wäre der Bericht vorgelegt worden, wir hätten reagieren können."],
+  ["de", "Wäre der Bericht vorgelegt worden, hätten wir reagieren können."],
+  ["de", "Hätten wir früher davon erfahren, wir hätten sofort reagiert."],
+  ["de", "Hätten wir früher davon erfahren, hätten wir sofort reagiert."],
+  [
+    "de",
+    "Der Umbau könnte die Zahl der Unfälle senken. Sollte sich das Verkehrsaufkommen verdoppeln, ich würde meine Prognose noch einmal prüfen.",
+  ],
+  [
+    "de",
+    "Der Umbau könnte die Zahl der Unfälle senken. Sollte sich das Verkehrsaufkommen verdoppeln, würde ich meine Prognose noch einmal prüfen.",
+  ],
+  ["de", "Sollte die Nachfrage sinken, wir würden den Preis anpassen."],
+  ["de", "Sollte die Nachfrage sinken, würden wir den Preis anpassen."],
+  [
+    "de",
+    "Sollten die Kosten steigen, ich müsste meine Entscheidung überdenken.",
+  ],
+  [
+    "de",
+    "Sollten die Kosten steigen, müsste ich meine Entscheidung überdenken.",
+  ],
+  [
+    "de",
+    "Es fehlt an verlässlichen Angaben. Wären die Daten früher veröffentlicht worden, die Fachleute hätten rechtzeitig reagieren können.",
+  ],
+  [
+    "de",
+    "Es fehlt an verlässlichen Angaben. Wären die Daten früher veröffentlicht worden, hätten die Fachleute rechtzeitig reagieren können.",
+  ],
   ["de", "Sie sagte, sie habe ihr Kind nach Hause gefahren."],
   ["de", "Er erklärte, sie habe die Unterlagen in der Stadt abgegeben."],
   ["de", "Das Foto, das ich ihr gestern gezeigt habe, ist sehr alt."],

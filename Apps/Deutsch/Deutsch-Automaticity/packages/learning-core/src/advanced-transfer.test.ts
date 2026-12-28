@@ -3279,10 +3279,7 @@ for (const [language, response, target] of [
 // No reliable change is not a verdict. Rehearsal should use a different
 // sentence, never the task's model answer or a fictitious grammar error.
 for (const [language, response] of [
-  [
-    "en",
-    "My advisor wondered whether the committee thinked about the applicants.",
-  ],
+  ["en", "My advisor wondered whether the committee had met the applicants."],
   ["de", "Wir würden gern wissen, ob die Unterlagen morgen vorliegen."],
 ] as const) {
   test(language + " guide a self-check without claiming success", () => {

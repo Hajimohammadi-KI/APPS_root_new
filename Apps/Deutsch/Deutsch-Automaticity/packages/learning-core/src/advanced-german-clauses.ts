@@ -1,4 +1,5 @@
 import type { Offer } from "./advanced-writing";
+import { seitOpensClause } from "./german-word-roles";
 
 // These clauses contain more than one candidate for an agreement or
 // position error. Work on the original phrase so an edit cannot create
@@ -435,14 +436,8 @@ export function startsGermanGroup(prep: string, before: string, group: string) {
         group,
       )
     );
-  // A finite predicate after the noun can make seit a conjunction.
-  // Never change a possible clause subject into a dative object.
-  return (
-    prep === "seit" &&
-    /^(?:der|die|das|ein|eine|meine|unsere) (?:\p{Ll}+ )?\p{Lu}[\p{L}-]+ (?:[\p{L}-]+ ){0,6}(?:steht|besteht|ist|sind|war|wurde|wird|hat|haben|arbeitet|wohnt|läuft|gilt|fehlt|endet|begann|feststeht)(?=[,.!?; ]|$)/u.test(
-      group,
-    )
-  );
+  // Never change the subject of a seit-clause into a dative object.
+  return prep === "seit" && seitOpensClause(before, group);
 }
 
 // A complete was-clause is the subject of ist. A person inside that

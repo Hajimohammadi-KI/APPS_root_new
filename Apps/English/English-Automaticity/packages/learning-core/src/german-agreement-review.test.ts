@@ -58,8 +58,8 @@ const pairs = [
     "Ich glaube, dass viele Eltern länger arbeiten müssen.",
   ],
   [
-    "Sie glaubt, dass diese Entscheidung falsch sind.",
-    "Sie glaubt, dass diese Entscheidung falsch ist.",
+    "Sie glaubt, dass die Entscheidung falsch sind.",
+    "Sie glaubt, dass die Entscheidung falsch ist.",
   ],
   // The head remains the subject across the relative clause. If the
   // relative pronoun is itself the subject it also inherits that number.

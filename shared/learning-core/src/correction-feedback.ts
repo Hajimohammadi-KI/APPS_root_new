@@ -488,6 +488,7 @@ export function buildCorrectionFeedback(
     // in the ungraded full suggestion, even if capitalization came first.
     ...(local?.model &&
     correction &&
+    !("spellingChoice" in local && local.spellingChoice) &&
     input.language === "en" &&
     points.length > 1 &&
     !meaning.meaningQuestion &&
@@ -938,7 +939,7 @@ export function renderCorrectionFeedback(
               "<li " +
               attrs(support) +
               ">" +
-              escape(o.meaning) +
+              escape(o.meaning || o.word) +
               "<p data-spelling-reading " +
               attrs(report.language) +
               ">" +
@@ -968,8 +969,8 @@ export function renderCorrectionFeedback(
               attrs(report.language) +
               ">" +
               escape(word) +
-              "</bdi> · " +
-              escape(meaning) +
+              "</bdi>" +
+              (meaning ? " · " + escape(meaning) : "") +
               "</li>",
           )
           .join("") +
@@ -1035,7 +1036,16 @@ export function renderCorrectionFeedback(
       ? `<p class="correction-original"><strong>${escape(labels.response)}</strong>${sentence(report.response)}</p>`
       : "") +
     (question
-      ? options
+      ? (report.correction && !fullReadings
+          ? `<p class="correction-sentence" ${attrs(language(report.correction))}>${sentence(report.correction, true)}</p>` +
+            guide(
+              tr(
+                "فقط بخش‌های مطمئن اصلاح شده‌اند. واژهٔ زیر هنوز همان است که نوشته‌ای.",
+                "Only the certain parts are corrected. The word below is still as you wrote it.",
+                "Nur die sicheren Stellen sind korrigiert. Das Wort unten steht noch so, wie du es geschrieben hast.",
+              ),
+            )
+          : "") + options
       : report.correction
         ? `<p class="correction-sentence" ${attrs(language(report.correction))}>${sentence(report.correction, true)}</p>` +
           spellingOnly +
@@ -1296,7 +1306,7 @@ export function renderCorrectionFeedback(
         .join("")}</tbody></table></div>`
     : block("p", labels.noErrors);
   if (question)
-    return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${section("correction", fullReadings ? tr("مقایسهٔ جمله‌ها", "Compare sentences", "Sätze vergleichen") : tr("املای واژه", "Word spelling", "Schreibweise"), correction + meaning, support)}${report.points.length ? section("errors", tr("پیشنهاد املایی دیگر", "Other spelling suggestions", "Weitere Schreibvorschläge"), table, support) : ""}</div>`;
+    return `<div class="correction-feedback" ${attrs(support)} data-correction-verdict="${report.verdict}">${section("correction", fullReadings ? tr("مقایسهٔ جمله‌ها", "Compare sentences", "Sätze vergleichen") : tr("املای واژه", "Word spelling", "Schreibweise"), correction + meaning, support)}${report.points.length ? section("errors", report.offlineModel && report.points.every((point) => /^(?:املا|Spelling|Schreibung)$/u.test(point.category)) ? tr("پیشنهاد املایی دیگر", "Other spelling suggestions", "Weitere Schreibvorschläge") : tr("اصلاح‌های دیگر", "Other corrections", "Weitere Korrekturen"), table, support) : ""}</div>`;
   // Keep the source words in their own direction, even within Persian help.
   const proof = report.graphRelations?.length
     ? '<ul data-graph-relations="">' +

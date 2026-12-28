@@ -89,7 +89,8 @@ function english(suggest: Suggest) {
 
 function german(suggest: Suggest) {
   suggest(
-    /(?:^|[.!?]\s+)(ich|wir)(?= (?:bin|sind|war|waren|habe|haben|suche|suchen|brauche|brauchen|möchte|möchten|kann|können|hoffe|hoffen|gehe|gehen|lerne|lernen|wohne|wohnen|arbeite|arbeiten|finde|finden|schreibe|schreiben|komme|kommen|mache|machen|reise|reisen|warte|warten|weiß|wissen|denke|denken|glaube|glauben|würde|würden|freue|freuen)\b)/gu,
+    // After an ellipsis the sentence may simply go on.
+    /(?:^|(?<!\.)[.!?]\s+)(ich|wir)(?= (?:bin|sind|war|waren|habe|haben|suche|suchen|brauche|brauchen|möchte|möchten|kann|können|hoffe|hoffen|gehe|gehen|lerne|lernen|wohne|wohnen|arbeite|arbeiten|finde|finden|schreibe|schreiben|komme|kommen|mache|machen|reise|reisen|warte|warten|weiß|wissen|denke|denken|glaube|glauben|würde|würden|freue|freuen)\b)/gu,
     (s) => s[0]!.toUpperCase() + s.slice(1),
     "Am Satzanfang schreibt man das erste Wort groß.",
     "اولین واژهٔ جمله را با حرف بزرگ آغاز کن.",
@@ -110,7 +111,7 @@ function german(suggest: Suggest) {
     "wissenSpelling",
   );
   suggest(
-    /(?:^|[!?]\s+)(?:(?:Wann|Wo|Warum|Wie|Wohin|Was|Wer) (?:geht|ist|sind|war|kann|können|kommt|fährt|beginnt|endet|hast|haben|möchten|möchtest|wollen|willst|kostet|machen|machst)) (?![^.!?]*, (?!wann |wie |ob |wo |warum |was |wer |welche ))[\p{L}\p{M} ,’'-]{2,130}(\.)(?=$)/gu,
+    /(?:^|[!?]\s+)(?:(?:Wann|Wo|Warum|Wie|Wohin|Was|Wer) (?:geht|ist|sind|war|kann|können|kommt|fährt|beginnt|endet|hast|haben|möchten|möchtest|wollen|willst|kostet|machen|machst)) (?!(?:überhaupt|noch|schon|auch|heute|gestern|morgen|nicht|kein(?:e|en)?|nur|sehr|zu|leider|immer|jetzt|dann|alle|viel|viele|genug|wenig) )(?![^.!?]*, (?!wann |wie |ob |wo |warum |was |wer |welche ))[\p{L}\p{M} ,’'-]{2,130}(\.)(?=$)/gu,
     () => "?",
     "Eine direkte Frage endet mit einem Fragezeichen.",
     "پایان پرسش مستقیم علامت سؤال بگذار.",

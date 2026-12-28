@@ -186,18 +186,29 @@ test("local explanations add one independent example and never suggest partial r
       .replace(/<[^>]*>/gu, "")
       .split(report.points[0]!.explanation),
   ).toHaveLength(2);
-  for (const response of [
-    "Hätte wir früher angekommen, hätten wir den Zug erreicht.",
-    "Hättest ich früher angekommen, hätte ich den Zug erreicht.",
-  ]) {
-    expect(
-      buildCorrectionFeedback({
-        response,
-        language: "de",
-        openWriting: true,
-        verdict: "not_assessed",
-      }).correction,
-    ).toBeNull();
+  // hätte needs two changes: the person of wir and the verb sein. Only the
+  // finished form is shown, with a reason for each of them.
+  for (const [response, correction] of [
+    [
+      "Hätte wir früher angekommen, hätten wir den Zug erreicht.",
+      "Wären wir früher angekommen, hätten wir den Zug erreicht.",
+    ],
+    [
+      "Hättest ich früher angekommen, hätte ich den Zug erreicht.",
+      "Wäre ich früher angekommen, hätte ich den Zug erreicht.",
+    ],
+  ] as const) {
+    const repaired = buildCorrectionFeedback({
+      response,
+      language: "de",
+      openWriting: true,
+      verdict: "not_assessed",
+    });
+    expect(repaired.correction).toBe(correction);
+    expect(repaired.points).toHaveLength(1);
+    expect(repaired.points[0]!.explanation.split(". ").length).toBeGreaterThan(
+      1,
+    );
   }
 });
 

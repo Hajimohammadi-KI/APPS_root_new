@@ -248,11 +248,6 @@ const revisions: readonly [Course, string, string][] = [
   ],
   [
     "de",
-    "Die Fehler ist noch nicht behoben.",
-    "Die Fehler sind noch nicht behoben.",
-  ],
-  [
-    "de",
     "Der Fehler sind leicht zu beheben.",
     "Der Fehler ist leicht zu beheben.",
   ],

@@ -126,7 +126,7 @@ function contraction(
     return "it's";
   if (
     key === "im" &&
-    !/^(?:[a-z]{3,}ing|a|an|not|very|so|also|just|really|glad|in|on|from|at|here|there|sure|sorry|happy|fine|good|afraid|tired|ready|interested|excited|currently|still|going|new|busy|more|too)\b/u.test(
+    !/^(?:[a-z]{3,}ing|a|an|not|very|so|also|just|really|glad|in|on|from|at|here|there|sure|sorry|happy|fine|good|afraid|tired|ready|interested|excited|currently|still|going|new|busy|more|too|late|early|hungry|thirsty|bored|sad|angry|ill|sick|single|married|alone|proud|nervous|worried|lucky|free|able|old|young|tall|glad|pretty|quite|already|always|often|usually|back|home|okay|ok|well|better)\b/u.test(
       following,
     )
   )
@@ -169,7 +169,9 @@ export function englishMechanics(text: string, support: Support) {
     return;
   const words = mechanicsWords(text);
   if (
-    words.length < 3 ||
+    // "Im tired." has two words and still needs its apostrophe.
+    words.length <
+      (/^\s*(?:im|ive|youre|theyre|weve)\s/iu.test(text) ? 2 : 3) ||
     (!englishCue.test(text) &&
       !/\b(?:i|we|you|they|he|she|it)(?:['’](?:m|ve|d|ll|re|s))? [a-z]+/iu.test(
         text,
@@ -208,7 +210,18 @@ export function englishMechanics(text: string, support: Support) {
     const sentenceStart =
       !earlier.trim() ||
       (/[.?!]\s+$/u.test(earlier) &&
-        !/\.{2,}\s+$/u.test(earlier) &&
+        !/(?:\.{2,}|\. \.)\s+$/u.test(earlier) &&
+        // "while watching Jeopardy! and eating": the mark is part of a name.
+        !(
+          /^(?:and|or|but)$/u.test(word) &&
+          /\p{Ll},? \p{Lu}[\p{L}']+!\s+$/u.test(earlier)
+        ) &&
+        // "Oh! this made him angry": the cry belongs to the sentence.
+        !/(?:^|[.?!]\s+)(?:Ah|Alas|Ha|O|Oh)!\s+$/u.test(earlier) &&
+        // "Smith & Co. as an engineer": the period belongs to the short form.
+        !/\b(?:Co|Ltd|Inc|Corp|Bros|Mr|Mrs|Ms|Dr|Prof|St|Mt|vs|approx|dept|e\.g|i\.e)\.\s+$/u.test(
+          earlier,
+        ) &&
         !/\b(?:say|says|said|shout|shouts|shouted|cry|cried)\s+\p{L}+!\s+$/u.test(
           earlier,
         ));
@@ -293,7 +306,15 @@ export function englishMechanics(text: string, support: Support) {
   const q =
     !last.includes(",") &&
     directQuestion.test(last) &&
-    !/^(?:do|have|will|can) (?:your|my|the|this|that|it)\b/iu.test(last);
+    !/^(?:do|have|will|can) (?:your|my|the|this|that|it)\b/iu.test(last) &&
+    // A polite request may end with a period: "Could you please call me."
+    !/^(?:can|could|will|would) you (?:please|kindly)\b/iu.test(last) &&
+    // "Which was the best day of my life." continues the sentence before it.
+    !/^which (?:is|are|was|were)\b/iu.test(last) &&
+    // "What can I say is ..." has a second verb: it is no question at all.
+    !/^what (?:can|could|did|do|does|will|would|should|must|have|has) (?:i|you|he|she|it|we|they) (?:\w+ ){1,3}?(?:is|was|are|were)\b/iu.test(
+      last,
+    );
   // A period is a writing-style suggestion only with other clear changes.
   // A complete answer without a final period already counts in exercises.
   if (

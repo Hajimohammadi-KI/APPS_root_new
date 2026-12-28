@@ -42,9 +42,13 @@ export function windowsOf(word: string) {
   }
   return windows;
 }
-export function lookup(data: WritingData) {
+export function lookup(
+  data: WritingData,
+  misspelled?: ReadonlyMap<string, string>,
+) {
   const words = [...data.words.split(" "), ...data.rare.split(" ")];
   const ids = new Map(words.map((w, i) => [w.toLowerCase(), i]));
+  for (const w of misspelled?.keys() ?? []) ids.delete(w);
   const counts = [...data.frequencies].map((c) => alphabet.indexOf(c));
   const pairs = new Map<number, number>();
   for (const record of data.pairs.split(" ")) {
@@ -52,6 +56,7 @@ export function lookup(data: WritingData) {
     pairs.set(Math.floor(n / 16), n % 16);
   }
   function protectedWord(w: string) {
+    if (misspelled?.has(w)) return false;
     return (
       ids.has(w) ||
       hashes(w).every(

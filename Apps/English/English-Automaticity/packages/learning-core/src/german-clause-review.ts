@@ -1,4 +1,5 @@
 import type { WritingIssue } from "./writing-rules";
+import { relativeDas } from "./german-relative-das";
 import { modals, verbs } from "./grammar-lexicon";
 
 type Support = "fa" | "en" | "de";
@@ -78,14 +79,80 @@ const reporting =
   /(?:^| )(?:glaub\p{Ll}*|hoff\p{Ll}*|weiß|wiss\p{Ll}*|wusst\p{Ll}*|denk\p{Ll}*|dacht\p{Ll}*|sag\p{Ll}*|find\p{Ll}*|mein\p{Ll}*|gehört|gesagt|gedacht|gewusst|gelesen|gesehen|erfahren|sicher|wichtig|klar|gut|schade|froh|schön|freu\p{Ll}* mich|freu\p{Ll}* uns|Leid|leid)(?: nicht| auch| sehr| schon)?$/u;
 const indirect =
   /(?:^| )(?:frag\p{Ll}*|gefragt|sag\p{Ll}*|gesagt|weiß|wiss\p{Ll}*|wusst\p{Ll}*|erfahr\p{Ll}*|erklär\p{Ll}*|versteh\p{Ll}*|zeig\p{Ll}*|interessiert|verraten|erinnern|mitteilen|schreiben|erfahren|sehen|erzähl\p{Ll}*)(?: mir| mich| uns| Ihnen| dir| dich| auch| bitte| noch| leider| nicht| genau){0,4}$/iu;
+// These words open the clause together with weil or wenn. A comma, where
+// one is needed, stands before the pair: "und zwar weil", "und nicht weil".
+const opensTogether =
+  /(?:^| )(?:zwar|einerseits|andererseits|teils|teilweise|nämlich|zumindest|wenigstens|jedenfalls|hauptsächlich|kurz|lange|vor allem|(?:und|oder|aber|sondern) nicht)$/u;
 const noBoundary =
-  /(?:^| )(?:und|auch|oder|aber|nur|so|noch|gerade|selbst|sogar|bloß|allein|es sei denn|besonders|erst|außer|immer|egal|genau|sondern|ohne|statt|anstatt|um|einfach|als|zumal|vorausgesetzt|insbesondere|ob|je|bis|dann)$/u;
+  /(?:^| )(?:und|auch|oder|aber|nur|so|noch|gerade|selbst|sogar|bloß|allein|es sei denn|besonders|erst|außer|immer|egal|genau|sondern|ohne|statt|anstatt|um|einfach|als|zumal|vorausgesetzt|insbesondere|ob|je|bis|dann|sonder)$|(?:^|[,;:–—] )(?:doch|denn|jedoch|nun|allerdings|möglicherweise|vielleicht|vor allem|wahrscheinlich|zumindest)$/u;
 
 function isPurpose(prefix: string, body: string) {
-  // The same preposition can express a time or govern a nominal object
-  // inside another infinitive group (sich um etwas kümmern).
+  // "um so mehr zu schätzen": um so stands before a comparative.
+  if (/^(?:um )?so (?:mehr|weniger|\p{Ll}+er)(?: |$)/u.test(body)) return false;
+  // One infinitive group is still open: the second um belongs to the verb,
+  // as in "um uns heute um den Garten kümmern zu können".
   if (
-    /^(?:eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|halb|viertel|Mitternacht|Mittag) /u.test(
+    /(?:(?:^|, )[Uu]m|(?:^| )um (?:sich|mich|dich|uns|euch|nicht|nie|ihn|ihm|ihr|ihnen|sie|es|mir|dir|heute|morgen|dort|auch|endlich|immer)) (?!.*(?: |^)(?:\p{Ll}+)?zu)/u.test(
+      prefix + " ",
+    )
+  )
+    return false;
+  if (
+    /(?:^| )(?:mich|dich|sich|uns|euch)(?: |$)/u.test(prefix) &&
+    /(?:^| )zu (?:kümmern|bemühen|bewerben|sorgen|drehen|streiten)$|(?:^| )(?:kümmern|bemühen|bewerben|sorgen|streiten) zu (?:können|müssen|dürfen|wollen|sollen)$/u.test(
+      body,
+    )
+  )
+    return false;
+  // Behind a comma without a verb of its own, an infinitive group is
+  // already open: ", seine Firma um viel Geld zu bringen".
+  const own = prefix.split(/[,;:]/u).at(-1)!.trim();
+  if (
+    /[,;:]/u.test(prefix) &&
+    !own
+      .split(" ")
+      .some(
+        (w) =>
+          /^\p{Ll}/u.test(w) &&
+          !/^(?:heute|gerade|gerne|beide|alle|viele|ohne|statt|bitte)$/u.test(
+            w,
+          ) &&
+          finite(w),
+      )
+  )
+    return false;
+  // "Lust, morgen um den See zu laufen", "Er plant, …": the main clause
+  // calls for an infinitive group without um.
+  if (
+    /(?:^| )(?:Lust|Angst|Idee|Plan|Traum|Wunsch|verboten|erlaubt|versuch(?:e|st|t|en|te|ten)|plan(?:e|st|t|en|te|ten)|beginn(?:e|st|t|en)|begann(?:en)?|beschließ(?:e|t|en)|beschloss(?:en)?|hoff(?:e|st|t|en|te|ten)|träum(?:e|st|t|en|te|ten)|vergess(?:e|en)|vergisst|vergaß(?:en)?|versprech(?:e|en)|verspricht|versprach(?:en)?|versprochen)(?: |$)/u.test(
+      prefix,
+    )
+  )
+    return false;
+  // "Du brauchst dir um Tom keine Sorgen zu machen": zu machen belongs to
+  // brauchst. "Ich brauche ein Auto, um …" already has its object.
+  if (
+    (/(?:^| )brauch(?:e|st|t|en|te|ten)(?: |$)/u.test(prefix) &&
+      !/ brauch\p{Ll}* .*\p{Lu}/u.test(prefix)) ||
+    /(?:^| )(?:schein(?:e|st|t|en)|schien(?:en)?|pfleg(?:e|st|t|en|te|ten)|droh(?:e|st|t|en|te|ten))(?: |$)/u.test(
+      prefix,
+    ) ||
+    / (?:Sorgen?|Gedanken|Mühe) zu machen$/u.test(body) ||
+    // "Du brauchst dir keine Sorgen um mich zu machen": the noun governs um.
+    / (?:Bemühungen|Gedanken|Kampf|Sorgen?|Streit|Trauer|Wettbewerb)$/u.test(
+      prefix,
+    ) ||
+    // "Du hast um deine Freiheit zu kämpfen": haben … zu means must.
+    (/(?:^| )(?:habe?|hast|hat|haben|habt|hatten?|hattest|hattet)(?: (?:ich|du|er|sie|es|wir|ihr|Sie|man))?(?: (?:auch|immer|jetzt|noch|nicht|nur|oft|selbst|stets))?$/iu.test(
+      prefix,
+    ) &&
+      !/^(?:sich |mich |dich |uns |euch )?(?:\p{Ll}+)?zu/u.test(body))
+  )
+    return false;
+  // The same preposition can express a time, an amount or govern a nominal
+  // object inside another infinitive group (sich um etwas kümmern).
+  if (
+    /^(?:\d|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|(?:\p{Ll}*(?:zehn|zig|ßig|hundert|tausend))|elf|zwölf|halb|viertel|jeden Preis|die Hälfte|das Doppelte|Mitternacht|Mittag)(?: |$)/u.test(
       body,
     )
   )
@@ -115,7 +182,19 @@ function relativeBoundary(prefix: string, body: string) {
     )
   )
     return false;
-  const last = body.split(" ").at(-1)!;
+  const words = body.split(" "),
+    last = words.at(-1)!;
+  // "ob ich auf der Liste der zu der Feier Eingeladenen stehe": the open
+  // clause still needs its verb, so a second clause would need another one.
+  const own = prefix.split(",").at(-1)!.trim();
+  if (
+    /^(?:als|bevor|bis|da|damit|dass|falls|indem|nachdem|ob|obwohl|seit|seitdem|sobald|solange|sooft|während|wann|warum|weil|wenn|wie|wo|wobei|wohin)(?= )/iu.test(
+      own,
+    ) &&
+    !own.split(" ").slice(1).some(finite) &&
+    !words.slice(0, -1).some(finite)
+  )
+    return false;
   return finite(last) && !/(?:en|ern|eln)$/u.test(last);
 }
 
@@ -266,7 +345,7 @@ function verbFinal(body: string) {
   if (!m) return;
   const verb = m[1]!,
     rest = m[2]!;
-  if (!finite(verb) || /[,\d]/u.test(rest)) return;
+  if (!finite(verb) || /[,;:\d–—()]/u.test(rest)) return;
   const frame = rest.split(" ");
   const last = frame.at(-1)!;
   let final = verb;
@@ -393,6 +472,9 @@ function fronted(clause: string, start: number, add: Add) {
       one = words[i + 1]!,
       two = words[i + 2]!;
     if (!finite(end[0])) continue;
+    // A dash or a bracket already separates the two parts.
+    if (/[^\s\p{L}]/u.test(clause.slice(end.index! + end[0].length, two.index)))
+      continue;
     // Never invert a pronoun followed by a possessive noun phrase.
     if (
       determinerSlot(
@@ -522,9 +604,34 @@ function checkSentence(clause: string, start: number, add: Add) {
       (word === "dass" && /\bdass [^,;]+ und$/u.test(prefix) && !withComma);
     if (!body || (noBoundary.test(prefix) && !parallel) || !before.some(finite))
       continue;
+    // "auf dass er lebe" means so that he may live. Only a separated prefix
+    // ("Pass auf, dass …") ends its clause here, and "Ich warte auf dass"
+    // needs darauf instead of a comma.
+    if (
+      word === "dass" &&
+      /(?:^| )auf$/u.test(prefix) &&
+      !/(?:^| )(?:achte?|fällt|fiel|hör(?:e|en|t)?|pass(?:e|en|t|te|ten)?)(?: |$)/iu.test(
+        prefix,
+      )
+    )
+      continue;
+    if (
+      word === "dass"
+        ? // "trotzdem dass" stands for obwohl in older and spoken German, and
+          // "kaum dass" is one conjunction.
+          /(?:^| )(?:zwar|nämlich|andererseits|teils|trotzdem|kaum|(?:und|oder|aber|sondern) nicht)$/u.test(
+            prefix,
+          )
+        : /^(?:ob|wenn|weil|obwohl|sobald|falls|bevor|nachdem|während)$/u.test(
+            word,
+          ) && opensTogether.test(prefix)
+    )
+      continue;
     const wordAt = start + join.index! + join[1]!.length;
+    // A dash, a colon or a bracket already separates the two parts.
+    const separated = /[-–—:;(]$/u.test(prefix);
     const comma = (rule: RuleName) => {
-      if (withComma) return;
+      if (withComma || separated) return;
       if (word === "dass") {
         // Coalesce with DE_COMMA_DASS when it also matches.
         const token = before.at(-1)!;
@@ -540,9 +647,11 @@ function checkSentence(clause: string, start: number, add: Add) {
     if (word === "aber" || word === "sondern") {
       if (
         // A dash already separates the contrast.
-        !/[–—-]\s*$/u.test(prefix) &&
+        !/[–—/-]\s*$/u.test(prefix) &&
         before.length >= 3 &&
         ((word === "sondern" &&
+          // "Viele Tiere sondern Gerüche ab": here it is the verb absondern.
+          !/ (?:ab|aus)$/u.test(body) &&
           /\b(?:nicht|kein(?:e|en|em|er|es)?|nie)\b/u.test(prefix)) ||
           (word === "aber" &&
             // Check both sides before inserting a comma into a learner's words.
@@ -615,10 +724,19 @@ function checkSentence(clause: string, start: number, add: Add) {
         !/\b(?:zeigt|zeigen|zeigte|zeigten|gezeigt)$/u.test(prefix)
       )
         continue;
+      if (relativeDas(prefix, body)) continue;
+      // "Er sagt, das alles sind nur Teile": the verb follows das alles at
+      // once, so this is a main clause and das is no conjunction.
+      if (
+        /^(?:alles|beides|andere|hier|da|dort)$/u.test(after[0]!) &&
+        after[1] &&
+        finite(after[1])
+      )
+        continue;
       add(
-        withComma ? wordAt : start + join.index!,
+        withComma || separated ? wordAt : start + join.index!,
         wordAt + word.length,
-        withComma ? "dass" : ", dass",
+        withComma || separated ? "dass" : ", dass",
         "complementDass",
       );
       // The conjunction supplies a subject slot. The noun capitalization

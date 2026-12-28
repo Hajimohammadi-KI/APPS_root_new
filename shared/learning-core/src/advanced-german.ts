@@ -212,7 +212,12 @@ function passive(clause: string, start: number, offer: Offer) {
         : after
           ? finiteSein.test(after) ||
             (after === "sein" && before.some((w) => modal.test(w)))
-          : before.some((w) => finiteSein.test(w));
+          : before.some((w) => finiteSein.test(w)) &&
+            // "dass die Welt ist nicht für dich gemacht wurde" has one
+            // finite verb too many. Which one was meant stays open.
+            !/^(?:dass|weil|obwohl|wenn|ob|da|nachdem|bevor|damit)$/iu.test(
+              before[0] ?? "",
+            );
     if (complete) {
       offer("deCompletedPassive", start + form, word, "worden");
       return;
@@ -263,7 +268,9 @@ const adverbs =
 
 function embedded(matrix: string, clause: string, start: number, offer: Offer) {
   const match = finite.exec(clause);
-  if (!match || !frame.test(matrix) || !/^[\p{L} -]+$/u.test(clause)) return;
+  // "Frage 1: Tom, wie kommt das?": a label in front of a colon governs nothing.
+  const governor = matrix.split(/[:;]\s+/u).at(-1)!;
+  if (!match || !frame.test(governor) || !/^[\p{L} -]+$/u.test(clause)) return;
   // All four captures are mandatory in the finite-verb pattern.
   const cue = match[1]!,
     original = match[2]!,

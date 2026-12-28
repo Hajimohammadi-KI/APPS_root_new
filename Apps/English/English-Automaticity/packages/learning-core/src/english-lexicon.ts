@@ -1,10 +1,11 @@
+import { wordTable } from "./word-table";
 import { tokenizeText } from "./text";
 export const ENGLISH_PARTICIPLES = new Set(
   "been become begun bent bet bitten blown broken brought built burnt burned bought caught chosen come cost cut dealt done drawn dreamt dreamed drunk driven eaten fallen fed felt fought found flown forgotten forgiven frozen got gotten given gone grown hung had heard hidden hit held hurt kept known laid led left lent let lain lit lost made meant met paid put read ridden rung risen run said seen sold sent set shaken shone shot shown shut sung sat slept slid smelt smelled spoken spent spilt spilled split spread stood stolen stuck struck sworn swept swum swung taken taught torn told thought thrown understood woken worn won written worked practised practiced studied visited finished opened closed learned learnt used tried watched played walked helped lived loved arrived called cleaned cooked decided enjoyed explained expected needed offered passed planned prepared received remembered returned started stayed stopped talked tested travelled traveled waited wanted washed written".split(
     " ",
   ),
 );
-export const ENGLISH_FINITE_TO_BASE: Readonly<Record<string, string>> = {
+export const ENGLISH_FINITE_TO_BASE = wordTable<string>({
   goes: "go",
   does: "do",
   has: "have",
@@ -34,7 +35,7 @@ export const ENGLISH_FINITE_TO_BASE: Readonly<Record<string, string>> = {
   studied: "study",
   worked: "work",
   visited: "visit",
-};
+});
 export function countPerfectUses(text: string): number {
   const tokens = tokenizeText(text).map((t) =>
     t.normalized.toLocaleLowerCase("en"),

@@ -463,7 +463,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
   const localizedMessage = (messages) =>
     messages?.[explanationLanguage] || messages?.Deutsch || "";
   const containsPersian = (value) =>
-    /[\u0600-\u06ff]/u.test(String(value ?? ""));
+    Array.from(String(value ?? "")).some((character) => /\p{Script=Arabic}/u.test(character) && /\p{Letter}/u.test(character));
   const exerciseMetadata = (exercise) =>
     exercise?.[2] && typeof exercise[2] === "object" ? exercise[2] : null;
   const isOpenProduction = (exercise) =>
@@ -476,9 +476,9 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     String(value ?? "")
       .split(/(?:[.!?]+|\n+)/u)
       .map((part) => part.trim())
-      .filter(Boolean).length;
+      .filter((part) => /\p{Letter}/u.test(part)).length;
   const countWords = (value) =>
-    String(value ?? "").match(/[\p{Letter}\p{Number}'’-]+/gu)?.length || 0;
+    String(value ?? "").match(/\p{Letter}+(?:[\u0027\u2019-]\p{Letter}+)*/gu)?.length || 0;
   const localizedDimensions = (metadata) => {
     const labels =
       dimensionLabels[explanationLanguage] || dimensionLabels.Deutsch;
@@ -1243,7 +1243,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       $("#intentInput").focus();
       return;
     }
-    if (!answer) {
+    if (!/[\p{Letter}\p{Number}]/u.test(answer) || (open && !/\p{Letter}/u.test(answer))) {
       feedback.className = "feedback show bad";
       feedback.innerHTML = renderFeedbackPoints([
         { type: "completeness", message: copy.empty },
@@ -1711,7 +1711,17 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     }
 
     window.createLanguageDrawer($("#sidebar"), $("#menuBtn"), $("#scrim"));
+    // The displayed verdict applies only to the exact submitted text.
+    const clearEditedFeedback = () => {
+      const feedback = $("#feedback");
+      feedback.className = "feedback";
+      feedback.textContent = "";
+    };
+    $("#answerInput").addEventListener("input", clearEditedFeedback);
+    $("#intentInput").addEventListener("input", clearEditedFeedback);
     drafts = window.createGrammarDrafts({
+      onChange: clearEditedFeedback,
+      onConflict: () => notify("Ein Entwurf wurde gleichzeitig in einem anderen Tab bearbeitet. Die lokale Eingabe bleibt erhalten."),
       language: "de",
       answer: $("#answerInput"),
       intent: $("#intentInput"),

@@ -430,3 +430,8 @@ body.language-workspace {
     margin-left: auto;
   }
 }
+
+/* Fragment targets and programmatic scrolling must clear the sticky toolbar. */
+html {
+  scroll-padding-block-start: 88px;
+}

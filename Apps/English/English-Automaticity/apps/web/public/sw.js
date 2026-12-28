@@ -3,7 +3,7 @@
 // Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
 // Refresh the device report layout without clearing saved learner observations.
 // Refresh English and German review forms without touching learner choices.
-const CACHE = "english-automaticity-web-2026.12.28.1";
+const CACHE = "english-automaticity-web-2026.12.28.2";
 // Every Next.js document, including the fallback, needs its own build assets.
 const APP_PAGES = [
   "/",
@@ -265,7 +265,7 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+  if (event.data?.type === "SKIP_WAITING") event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {

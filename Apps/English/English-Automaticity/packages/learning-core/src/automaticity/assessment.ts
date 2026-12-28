@@ -1,4 +1,5 @@
 import { normalizeText } from "../text";
+import { hasMeaningfulPracticeResponse } from "./practice-session";
 import { checkClosedAnswer } from "./closed-answer";
 import {
   parseAutomaticityEvent,
@@ -106,7 +107,7 @@ export function assessControlledTask(
     if (c2) base.feedback += ` ${c2.target}`;
     return base;
   }
-  if (!attempt.response.text.trim()) {
+  if (!hasMeaningfulPracticeResponse(attempt.response.text)) {
     base.feedback = english
       ? "Add your own response before checking."
       : "Ergänze zuerst deine eigene Antwort.";

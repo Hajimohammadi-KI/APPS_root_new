@@ -105,6 +105,9 @@
     "packages/domain": {
       "name": "@grammar/domain",
       "version": "10.8.2026",
+      "dependencies": {
+        "@automaticity/learning-core": "workspace:*",
+      },
       "devDependencies": {
         "@types/bun": "^1.3.14",
         "@typescript/native": "npm:typescript@7.0.2",

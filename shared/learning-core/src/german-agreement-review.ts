@@ -1,6 +1,7 @@
 // A complete relative clause can be the subject of the next verb.
 import { freeRelativeEnd } from "./advanced-german-clauses";
 import { nounGender, onlyPlural } from "./german-noun-review";
+import { genderOfNoun, onlyNumber } from "./german-noun-group";
 import {
   feminineNoun,
   keepsForm,
@@ -994,6 +995,57 @@ export function germanAgreementReview(
     /(?:[^.!?;\n\r:–—()-]|-(?=\p{L})|(?<=\p{L})-)+/gu,
   )) {
     const raw = s[0];
+    // In a bounded genitive prefield or je/desto comparison the fronted
+    // constituent cannot govern the matrix verb. Only explicit number cues
+    // or a passive with a distributive nominative provide a repair.
+    const prefieldModal =
+      /^\s*(?:Angesichts|Wegen|Trotz|Infolge) (?:der|die) (?:\p{Ll}+en )?\p{Lu}\p{Ll}+ (\p{Ll}+) (das|der) (\p{Lu}\p{Ll}+) (?:seine|ihre) (\p{Lu}\p{Ll}+) \p{Ll}+(?:en|ern|eln)$/du.exec(
+        raw,
+      );
+    if (prefieldModal) {
+      const [, form, article, noun, object] = prefieldModal;
+      const verb = forms.get(form!);
+      if (
+        verb &&
+        modal.has(verb.lemma) &&
+        verb.forms[3] === form &&
+        genderOfNoun(noun!) === (article === "das" ? "n" : "m") &&
+        onlyNumber(object!) === "one"
+      ) {
+        add(
+          { value: form!, start: s.index! + prefieldModal.indices![1]![0] },
+          verb.forms[2]!,
+          "finiteAgreement",
+        );
+      }
+    }
+    const compare =
+      /^\s*Je \p{Ll}+er die (\p{Lu}\p{Ll}+) (ist|war|w\u00e4re), (?:desto|umso) \p{Ll}+er (\p{Ll}+) jeder (?:\p{Ll}+e )?\p{Lu}\p{Ll}+ (?:\p{Ll}+t|\p{Ll}+en) werden$/du.exec(
+        raw,
+      );
+    if (compare && onlyNumber(compare[1]!) === "many") {
+      const verb = forms.get(compare[2]!);
+      if (verb && verb.forms[2] === compare[2])
+        add(
+          { value: compare[2]!, start: s.index! + compare.indices![2]![0] },
+          verb.forms[3]!,
+          "finiteAgreement",
+        );
+    }
+    // The second half of a comparison has its own independent number cue.
+    const passive =
+      /, (?:desto|umso) \p{Ll}+er (\p{Ll}+) jeder (?:\p{Ll}+e )?\p{Lu}\p{Ll}+ (?:\p{Ll}+t|\p{Ll}+en) werden$/du.exec(
+        raw,
+      );
+    if (passive) {
+      const verb = forms.get(passive[1]!);
+      if (verb && modal.has(verb.lemma) && verb.forms[3] === passive[1])
+        add(
+          { value: passive[1]!, start: s.index! + passive.indices![1]![0] },
+          verb.forms[2]!,
+          "finiteAgreement",
+        );
+    }
     if (raw.length > 450 || /["«»„“]/u.test(raw)) continue;
     // "Ich tanzen? Niemals!" repeats an idea in surprise.
     if (

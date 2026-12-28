@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-28T18:08:38.864Z",
+  "publishedAt": "2026-12-28T21:05:40.418Z",
   "version": "20.9.67",
-  "webRelease": "2026.12.28.1",
+  "webRelease": "2026.12.28.2",
   "changes": [
+    "Grammatikvorschläge berücksichtigen Satzbau und Bedeutung. Entwürfe und Lernfortschritt bleiben auch bei mehreren Tabs und beim App-Update erhalten. Freie Texte bleiben unbenotet.",
     "Übe jedes Thema von A1 bis C2 mit mehr Beispielsätzen. Bei mehrdeutigen Wörtern berücksichtigt die Schreibhilfe den Zusammenhang. Freie Texte bleiben unbenotet.",
     "Die Bewertungsformulare für Schreiben und Sprechen sind jetzt auf Deutsch. Deine Lernhilfen bleiben in der gewählten Sprache.",
     "Prüfe mehrere Hinweise zu Grammatik und Zeichensetzung in einem Text. Dein Original bleibt erhalten und wird nicht benotet.",

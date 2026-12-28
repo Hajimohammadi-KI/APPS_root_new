@@ -159,7 +159,7 @@ function correspondence(s: string, add: Offer) {
     gekommt: "gekommen",
   };
   for (const m of s.matchAll(
-    /(?:^| )([a-zäöüß]+)(?=$|,| (?:und|aber|oder|weil|obwohl|als|habe|hat|haben|hast|bin|ist|sind|hatte|hatten|war|waren)\b)/dgu,
+    /(?:^| )([a-zäöüß]+)(?=$|,| (?:und|aber|oder|weil|obwohl|als|habe|hat|haben|hast|bin|ist|sind|hatte|hatten|war|waren|wurde|wurden|wird|werden)\b)/dgu,
   )) {
     const word = m[1]!;
     const listed = Object.hasOwn(verbs, word);
@@ -186,7 +186,7 @@ function correspondence(s: string, add: Offer) {
       (!/(?:^| )(?:hab(?:e|en|t)|hat|hast|hatte|hatten|bin|bist|ist|sind|seid|war|waren|hätte|hätten|wurde|wurden|werden|wird) (?:[\p{L}-]+ ){0,10}$/iu.test(
         s.slice(0, m.indices![1]![0]),
       ) &&
-        !/^ (?:habe|hat|haben|hast|bin|ist|sind|hatte|hatten|war|waren)\b/u.test(
+        !/^ (?:habe|hat|haben|hast|bin|ist|sind|hatte|hatten|war|waren|wurde|wurden|wird|werden)\b/u.test(
           s.slice(m.indices![1]![1]),
         ))
     )

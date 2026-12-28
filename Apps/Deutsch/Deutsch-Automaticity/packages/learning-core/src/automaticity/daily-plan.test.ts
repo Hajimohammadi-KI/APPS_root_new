@@ -79,7 +79,7 @@ test("failed preservation never overwrites a corrupt plan", () => {
 });
 test("daily effort counts saved response identities once without requiring a correctness judgment", () => {
   const row = (id: string, at = noon, language = "en") =>
-    ({ id, at, language }) as AttemptEvent;
+    ({ id, at, language, response: { text: "I am ready." } }) as AttemptEvent;
   const prior = new Date(2026, 8, 4, 23, 59).toISOString(),
     future = new Date(2026, 8, 5, 13).toISOString();
   expect(

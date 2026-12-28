@@ -53,12 +53,57 @@ const reason = {
   fa: (t: string) => `${t} زمانی تمام‌شده است؛ پس فعل به شکل گذشته می‌آید.`,
 };
 
+// A few closed multi-clause constructions provide independent tense evidence.
+// Restrict edits to identifiable finite slots and do not infer tense from an
+// arbitrary neighbouring past event.
+function linkedPast(sentence: string, offset: number, support: Support): WritingIssue[] {
+  const issues: WritingIssue[] = [];
+  const offer = (m: RegExpExecArray, group: number, replacement: string, ruleId: string) => {
+    const original = m[group];
+    const span = m.indices?.[group];
+    if (!span || !original || replacement === original) return;
+    issues.push({start:offset+span[0],end:offset+span[1],original,replacement,ruleId,message: support === "de" ? "Verbform und Satzbau an die Zeitangabe und den Satzanschluss anpassen." : support === "fa" ? "صورت فعل باید با زمان یا ساختار جمله هماهنگ باشد." : "Match the verb form to the tense or clause structure."});
+  };
+  const base = (v: string) => {
+    const r=englishReading(v);
+    return r?.forms.has("base") && !r.forms.has("past") && (irregularVerb(r.verb) || everyday.test(r.verb) || /^(?:reject|refuse|reach|support|contain|complete|approve|submit)$/u.test(r.verb)) ? r.verb : undefined;
+  };
+  const pastOffer=(m: RegExpExecArray,group:number)=>{const v=base(m[group]!);if(v) offer(m,group,pastOf(v),"linkedPastTime");};
+  // Although introduces a past state; the explicit date modifies the simple
+  // main event. A contrast marker may still be awaiting removal.
+  const although=/^(?:Although|Even though) [a-z ]{1,40}\b(?:was|were) [a-z ]{1,30}, (?:but )?(?:I|we|you|he|she|they|it) ([a-z]+) ([a-z ]{1,45}) (?:yesterday|last (?:week|month|year|night))$/du.exec(sentence);
+  if(although && !another.test(although[2]!) && /^(?:to |the |a |an |home\b|out\b)/u.test(although[2]!)) pastOffer(although,1);
+  // A fronted negative correlative requires inversion when the second arm
+  // explicitly repeats the same subject, not when it contrasts two subjects.
+  const notOnly=/^Not only ((?:the|my|our|their|his|her) (?:[a-z]+ )??[a-z]+|I|we|he|she|they) ([a-z]+) ([a-z ]{1,60}), but (I|we|he|she|they|it) also ([a-z]+) (?:to |the |a |an |[a-z]+ )[a-z ]+$/du.exec(sentence);
+  if(notOnly && (notOnly[1]!.toLowerCase()===notOnly[4]!.toLowerCase() || (/^(?:the|our|my|their) (?:committee|team|board|group|company|organisation|organization|department|council)$/u.test(notOnly[1]!) && notOnly[4]==="it")) && !another.test(notOnly[3]!)) {
+    const verb=englishReading(notOnly[2]!);
+    if(verb?.forms.has("past") && !verb.forms.has("base") && /^(?:reject|accept|approve|decline|dismiss|refuse|announce|cancel|finish|complete|submit|start|stop|agree|decide|present|recommend|choose|review)$/u.test(verb.verb)) {
+      const start=notOnly.indices![1]![0], end=notOnly.indices![2]![1], original=sentence.slice(start,end);
+      issues.push({start:offset+start,end:offset+end,original,replacement:`did ${notOnly[1]} ${verb.verb}`,ruleId:"negativeCorrelativeInversion",message:"After sentence-initial not only, invert the auxiliary and subject."});
+      pastOffer(notOnly,5);
+    }
+  }
+  // Uncountable subject, bounded reduced passive, and shared coordinated
+  // predicate; do not infer the agreement from the agent in the by-phrase.
+  const mass=/^(?:The )?(?:evidence|information|research|equipment|advice|furniture) (?:presented|provided|submitted|collected|supplied|given|prepared) by (?:the |our |my |their )?(?:two |three |several |many )?[a-z]+s (was|were) (?:inconsistent|insufficient|unreliable|incomplete|invalid|unavailable|damaged|incorrect|inaccurate|useful|relevant) and ([a-z]+) to [a-z]+ [a-z ]+$/diu.exec(sentence);
+  if(mass) {offer(mass,1,"was","massSubjectAgreement");pastOffer(mass,2);}
+  // For neither/nor with unlike numbers, a clearly plural proximal noun
+  // governs agreement; an explicit dated when-clause supplies past tense.
+  const neither=/^Neither (?:the|my|our|their) [a-z]+ nor (?:the|my|our|their) (reports|documents|files|records|results|letters|students|members|participants|employees|applications|forms|witnesses|proposals|answers|tickets|books|notes) (was|were) (?:available|ready|present|accessible|complete|valid|prepared) when (?:the|my|our|their) [a-z]+ ([a-z]+) (?:yesterday|last (?:week|month|year|night))$/du.exec(sentence);
+  if(neither) {offer(neither,2,"were","nearestCorrelativeAgreement");pastOffer(neither,3);}
+  // No sooner had ... than ... is an explicit sequence of two past events.
+  const sooner=/^No sooner had (?:I|we|you|he|she|they|it) ([a-z]+) ([a-z ]{1,50}) than (?:I|we|you|he|she|they|it|(?:the|my|our|their) (?:[a-z]+ )?[a-z]+) ([a-z]+)(?: [a-z ]{1,50})?$/du.exec(sentence);
+  if(sooner && !another.test(sooner[2]!)) {const v=base(sooner[1]!);if(v) offer(sooner,1,irregularVerb(v)?.participle??pastOf(v),"pastPerfectParticiple");pastOffer(sooner,3);}
+  return issues;
+}
 export function englishPastTime(text: string, support: Support) {
   const found: WritingIssue[] = [];
   if (text.length > 2400) return found;
   for (const m of text.matchAll(/[^.!?\n\r]+(?![^.!?\n\r]*\?)/gu)) {
     const sentence = m[0].trim();
     const at = m.index + m[0].indexOf(sentence);
+    found.push(...linkedPast(sentence, at, support));
     const first = opening.exec(sentence);
     const last = first ? null : closing.exec(sentence);
     if (!first && !last) continue;

@@ -1,4 +1,5 @@
 import {
+  hasMeaningfulAttempt,
   loadCurriculumPack,
   practiceDay,
   readAutomaticityEvents,
@@ -32,6 +33,7 @@ export async function readLessonHistory(language: Language) {
   for (const { attempt, assessment, success } of evidence.attempts) {
     const task = attempt.task;
     if (
+      !hasMeaningfulAttempt(attempt) ||
       task.partition !== "practice" ||
       (task.stage !== "transfer" && task.stage !== "retain")
     )

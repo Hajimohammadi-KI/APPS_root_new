@@ -592,6 +592,11 @@ function readHead(words: string[], start: number): Subject | null {
     // Only skip a complete relative clause with an identifiable predicate.
     let cursor = predicate + 1;
     if (pronoun.has(words[cursor] ?? "")) cursor++;
+    else if (determiners.has(words[cursor] ?? "")) {
+      const relativeHead = words[cursor + 1] ?? "";
+      if (people.has(plurals.get(relativeHead) ?? relativeHead)) cursor += 2;
+      else return null;
+    }
     if (
       !/^(?:wrote|sent|submitted|reviewed|checked|received|approved|signed|published|prepared|ordered|requested|provided|bought|presented|delivered|designed)$/u.test(
         words[cursor] ?? "",
@@ -606,6 +611,11 @@ function readHead(words: string[], start: number): Subject | null {
       cursor += 2;
     if (/^(?:yesterday|today|recently|earlier)$/u.test(words[cursor] ?? ""))
       cursor++;
+    else if (
+      words[cursor] === "last" &&
+      /^(?:week|month|year|night)$/u.test(words[cursor + 1] ?? "")
+    )
+      cursor += 2;
     predicate = cursor;
   }
   if (

@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-28T18:08:38.864Z",
+  "publishedAt": "2026-12-28T21:05:40.418Z",
   "version": "27.4.69",
-  "webRelease": "2026.12.28.1",
+  "webRelease": "2026.12.28.2",
   "changes": [
+    "Grammar suggestions now preserve grammatical sentences and avoid changing their meaning. Drafts and progress are protected across tabs and app updates. Writing remains ungraded.",
     "Practise each topic from A1 to C2 with more sentences. Writing feedback now checks context before suggesting a word. Your own writing stays ungraded.",
     "Writing and speech review forms now use English. Your learning hints keep the language you selected.",
     "Review several linked grammar and punctuation changes in one response. Your original stays available and your writing is ungraded.",

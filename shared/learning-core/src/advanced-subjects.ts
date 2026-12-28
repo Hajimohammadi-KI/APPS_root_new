@@ -470,6 +470,21 @@ export function englishSubjects(text: string, offer: Offer) {
 // insufficient: "Die Veröffentlichung der Daten haben wir verhindert."
 // Require an intransitive result, reflexive change or a known complement.
 function singularPredicate(verb: string, tail: string) {
+  // A finite modal with a passive complement and no additional subject.
+  if (
+    /^(?:können|müssen|sollen|dürfen)$/u.test(verb) &&
+    /^ (?:(?:derzeit|heute|noch|nicht|kaum|bereits|erst|später|bisher|weiterhin|eindeutig|vollständig|abschließend|sorgfältig|ausführlich) )*(?:beantwortet|geklärt|geprüft|diskutiert|entschieden|untersucht|beurteilt|bestätigt|widerlegt|begründet|erklärt|veröffentlicht|dokumentiert|abgeschlossen|überarbeitet) werden(?=$|,)/u.test(
+      tail,
+    )
+  )
+    return (
+      {
+        können: "kann",
+        müssen: "muss",
+        sollen: "soll",
+        dürfen: "darf",
+      } as Record<string, string>
+    )[verb];
   if (verb === "haben") {
     if (
       /^ sich (?:[\p{L}-]+ ){0,7}(?:verdoppelt|halbiert|verdreifacht|vervielfacht|erhöht|verringert|geändert|verändert|verbessert|verschlechtert|reduziert|stabilisiert|entwickelt|bewährt)(?=$|,)/u.test(

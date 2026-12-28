@@ -205,6 +205,31 @@ function grammarPage(
 }
 
 describe("active Grammar-Labor answer handler", () => {
+  it.each(["?", "\u061f", "\u06f1", "\u200c"])(
+    "rejects a non-linguistic intent without recording progress: %s",
+    async (intent) => {
+      const page = grammarPage("Ich spiele heute Fußball.", { open: true });
+      await page.answer("Ich spiele heute Fußball.", intent);
+      expect(page.feedback.className).toContain("bad");
+      expect(page.storage.has("deutsch-automaticity:grammar-progress:v3")).toBe(
+        false,
+      );
+    },
+  );
+  it.each(["\u200c", "---", "123"])(
+    "rejects a non-linguistic open response: %s",
+    async (response) => {
+      const page = grammarPage("Ich spiele heute Fußball.", { open: true });
+      await page.answer(
+        response,
+        "\u0645\u0646 \u0628\u0627\u0632\u06cc \u0645\u06cc\u200c\u06a9\u0646\u0645",
+      );
+      expect(page.feedback.className).toContain("bad");
+      expect(page.storage.has("deutsch-automaticity:grammar-progress:v3")).toBe(
+        false,
+      );
+    },
+  );
   it.each([
     [
       "Die Kollegin, die neben mir sitzt, spricht auch Spanisch.",

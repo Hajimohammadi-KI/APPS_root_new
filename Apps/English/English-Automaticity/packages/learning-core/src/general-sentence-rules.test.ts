@@ -259,3 +259,182 @@ for (const [support, notice] of [
       ),
     ).not.toContain(notice);
   });
+
+// Dec 28 audit: correct sentences must not be changed.
+test("Dec 28 audit: EN-S01", () => {
+  const report = review("en", "No one but my parents knows.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: EN-S02", () => {
+  const report = review("en", "No one but my parents knows the answer.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: EN-S03", () => {
+  const report = review("en", "Nobody but my friends knows the answer.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: EN-S04", () => {
+  const report = review("en", "No one but the children knows the answer.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: EN-S05", () => {
+  const report = review("en", "Nobody but the teachers knows the truth.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: EN-S06", () => {
+  const report = review("en", "Nobody but my parents has a key.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: EN-S07", () => {
+  const report = review("en", "Nobody but my brothers is interested.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: EN-S08", () => {
+  const report = review("en", "Everybody but my friends has left.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S01", () => {
+  const report = review("de", "Tom haben gestern fünf Kinder eingeladen.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S02", () => {
+  const report = review("de", "Tom haben gestern sieben Freunde angerufen.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S03", () => {
+  const report = review("de", "Tom haben gestern Freunde angerufen.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S04", () => {
+  const report = review(
+    "de",
+    "Tom haben gestern zahlreiche Kollegen angerufen.",
+  );
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S05", () => {
+  const report = review("de", "Tom haben fünf Kinder eingeladen.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S06", () => {
+  const report = review(
+    "de",
+    "Tom haben gestern mindestens zehn Freunde eingeladen.",
+  );
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S07", () => {
+  const report = review("de", "Tom haben schon Hunderte besucht.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S08", () => {
+  const report = review("de", "Anna haben heute acht Menschen besucht.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S09", () => {
+  const report = review("de", "Paul haben heute nur wenige Leute gesehen.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S10", () => {
+  const report = review("de", "Maria haben heute etliche Gäste gratuliert.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S11", () => {
+  const report = review(
+    "de",
+    "Lisa haben gestern mehr als fünf Gäste geholfen.",
+  );
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S12", () => {
+  const report = review("de", "Max haben am Dienstag sechs Lehrer gefragt.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S13", () => {
+  const report = review("de", "Tom haben deutsche Journalisten befragt.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S14", () => {
+  const report = review(
+    "de",
+    "Lisa haben inzwischen hunderte Menschen geschrieben.",
+  );
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S15", () => {
+  const report = review("de", "Anna werden bestimmt noch mehr Leute besuchen.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S16", () => {
+  const report = review("de", "Peter müssen heute noch fünf Schüler anrufen.");
+  expect(report.correction).toBeNull();
+});
+test("Dec 28 audit: DE-S17", () => {
+  const report = review(
+    "de",
+    "Sara haben gestern fünf Leute im Bahnhof gesehen.",
+  );
+  expect(report.correction).toBeNull();
+});
+
+// Independent co-occurring errors; no change to the intended meaning.
+test("Dec 28 multi: EN-M05", () => {
+  const report = review("en", "I didn't went to work because I was feel sick.");
+  expect(report.correction).toBe(
+    "I didn't go to work because I was feeling sick.",
+  );
+});
+test("Dec 28 multi: EN-M06", () => {
+  const report = review(
+    "en",
+    "There is two books on the table and both belongs to me.",
+  );
+  expect(report.correction).toBe(
+    "There are two books on the table and both belong to me.",
+  );
+});
+test("Dec 28 multi: EN-M07", () => {
+  const report = review(
+    "en",
+    "She has went to London twice and have met my uncle.",
+  );
+  expect(report.correction).toBe(
+    "She has gone to London twice and has met my uncle.",
+  );
+});
+test("Dec 28 multi: EN-M10", () => {
+  const report = review(
+    "en",
+    "I look forward to hear from you and I hope you replies soon.",
+  );
+  expect(report.correction).toBe(
+    "I look forward to hearing from you and I hope you reply soon.",
+  );
+});
+test("Dec 28 multi: EN-M13", () => {
+  const report = review(
+    "en",
+    "She didn't realized that the documents had already been send.",
+  );
+  expect(report.correction).toBe(
+    "She didn't realize that the documents had already been sent.",
+  );
+});
+test("Dec 28 multi: EN-M16", () => {
+  const report = review(
+    "en",
+    "By the time the meeting started, we had already wrote the report and send it to the manager.",
+  );
+  expect(report.correction).toBe(
+    "By the time the meeting started, we had already written the report and sent it to the manager.",
+  );
+});
+test("Dec 28 multi: EN-M17", () => {
+  const report = review(
+    "en",
+    "Had she knew the risks, she would never have sign the agreement.",
+  );
+  expect(report.correction).toBe(
+    "Had she known the risks, she would never have signed the agreement.",
+  );
+});

@@ -1306,17 +1306,17 @@
     <link rel="stylesheet" href="/device-access/writing.css" />
     <script src="/device-access/writing.js"></script>
     <script src="/device-access/grammar-drafts.js"></script>
-    <script defer src="/device-access/grammar-layout.js"></script>
-    <script defer src="/device-access/learning-path.js"></script>
+    <script defer blocking="render" src="/device-access/grammar-layout.js"></script>
+    <script defer blocking="render" src="/device-access/learning-path.js"></script>
     <link rel="stylesheet" href="/device-access/page-chrome.css" />
-    <script defer src="/device-access/navigation-config.js"></script>
-    <script defer src="/device-access/page-chrome.js"></script>
+    <script defer blocking="render" src="/device-access/navigation-config.js"></script>
+    <script defer blocking="render" src="/device-access/page-chrome.js"></script>
     <link rel="stylesheet" href="/device-access/calm-theme.css" />
     <link rel="stylesheet" href="/device-access/explanation-language.css" />
     <link rel="stylesheet" href="/device-access/worksheet.css" />
     <script defer src="/learning-core/support-language.js"></script>
   </head>
-  <body>
+  <body class="language-workspace">
     <!-- Inline SVG symbol library -->
     <svg
       aria-hidden="true"
@@ -1563,7 +1563,7 @@
             >
               Thema wählen oder suchen
             </button>
-            <div id="catalogContents">
+            <div id="catalogContents" hidden>
               <div class="catalog-tools">
                 <label class="search-box"
                   ><span class="sr-only">Themen suchen</span
@@ -2003,7 +2003,17 @@
             }
             return "<strong>بررسی پاسخ شما</strong><p>پاسخ را به‌صورت کامل و به آلمانی بنویس.</p>";
           };
+          answer.addEventListener("input", () => {
+            feedback.className = "feedback";
+            feedback.textContent = "";
+            feedback.removeAttribute("style");
+          });
           $("#checkBtn").addEventListener("click", () => {
+            if (!/[\p{Letter}\p{Number}]/u.test(answer.value)) {
+              feedback.className = "feedback show bad";
+              feedback.textContent = "Bitte gib eine Antwort ein.";
+              return;
+            }
             const value = normalize(answer.value);
             const task = tasks[taskIndex];
             if (!task.answer) {

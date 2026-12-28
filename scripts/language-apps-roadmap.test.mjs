@@ -405,7 +405,7 @@ test("R86 book icon check follows the verified release", async () => {
     ["published", "published", true],
   ]) {
     item.status = status;
-    data.changes[0].state = state;
+    data.changes.find((change) => change.ref === data.release).state = state;
     const html = renderRoadmap(data);
     expect(
       html.includes(item.label.en) && html.includes(item.label.de),
@@ -458,7 +458,7 @@ test("W26 and W32 distinguish deployed tools from independent validation in both
       ["published", "published", true],
     ]) {
       item.implementation = { release: data.release, status };
-      data.changes[0].state = state;
+      data.changes.find((change) => change.ref === data.release).state = state;
       const html = renderRoadmap(data);
       const tools = [
         ...html.matchAll(
@@ -535,7 +535,7 @@ test("W32 links directly to the four personal coach checks only after verificati
     .find((w) => w.id === "W32");
   item.personalCoach = { release: data.release, status: "published" };
   for (const state of ["local", "published"]) {
-    data.changes[0].state = state;
+    data.changes.find((change) => change.ref === data.release).state = state;
     const html = renderRoadmap(data);
     const matches = [
       ...html.matchAll(/data-personal-tool="W32"[^>]*>\s*<input[^>]+>/gu),

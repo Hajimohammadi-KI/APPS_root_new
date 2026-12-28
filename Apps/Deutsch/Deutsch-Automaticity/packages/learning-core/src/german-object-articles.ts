@@ -1,5 +1,6 @@
 import { weakMasculine } from "./everyday-nouns";
 import { nounGender, onlyPlural } from "./german-noun-review";
+import { genderOfNoun, onlyNumber } from "./german-noun-group";
 import { germanPerson } from "./everyday-nouns";
 import { personWord } from "./german-subjects";
 import { germanVerbForms } from "./german-verb-table";
@@ -230,6 +231,43 @@ export function germanObjectArticles(
       if (!joins.test(after ?? "")) break;
       i += adjective ? 3 : 2;
     }
+  }
+  // A coordinated second verb can share an explicit first-person subject.
+  // Read only a complete short direct object at the very end, so an overt
+  // second subject or an infinitive group cannot be mistaken for an object.
+  for (const match of text.matchAll(
+    /(?:^|[.!?]\s+)(Ich|Wir) [^,.!?;:]{1,140}? und (\p{Ll}+) (?:(?:heute|gestern|morgen|gern|gerne|oft|auch|noch|jeden Tag|jeden Morgen|jeden Abend) ){0,3}(ein|kein|mein|dein|sein|unser) (\p{Lu}\p{Ll}+)(?=[.!?]|$)/dgu,
+  )) {
+    const [, subject, verb, article, noun] = match;
+    const readings = germanVerbForms(verb!);
+    if (
+      !readings.some(
+        ([lemma, tense, number]) =>
+          transitive.has(lemma) &&
+          tense === "present" &&
+          (subject === "Ich"
+            ? number === "one" && /e$/u.test(verb!)
+            : number === "many"),
+      )
+    )
+      continue;
+    if (
+      genderOfNoun(noun!) !== "m" ||
+      onlyNumber(noun!) === "many" ||
+      weakMasculine.test(noun!)
+    )
+      continue;
+    const [start, end] = match.indices![3]!;
+    if (found.some((issue) => issue.start === start)) continue;
+    const replacement = article! + "en";
+    found.push({
+      start,
+      end,
+      original: article!,
+      replacement,
+      ruleId: "objectArticle",
+      message: messages[support](noun!, replacement),
+    });
   }
   return found;
 }

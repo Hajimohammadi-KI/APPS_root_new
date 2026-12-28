@@ -851,7 +851,7 @@ const rules: readonly Rule[] = [
   // Wegen das schlechte Wetter
   [
     rx(
-      "\\b(?<p>wegen|trotz) (?<d>das|die|der|den|mein|dein|sein|unser|ihr|meine|deine|seine|unsere|ihre|ein|eine) (?:(?<j>\\p{Ll}+e[nrs]?) )?(?<n>\\p{Lu}\\p{Ll}+)(?! \\p{Lu})(?!-)",
+      "\\b(?<p>wegen|trotz|angesichts) (?<d>das|die|der|den|mein|dein|sein|unser|ihr|meine|deine|seine|unsere|ihre|ein|eine) (?:(?<j>\\p{Ll}+e[nrs]?) )?(?<n>\\p{Lu}\\p{Ll}+)(?! \\p{Lu})(?!-)",
     ),
     (m, put, s) => {
       const { d, j, n } = m.groups as Record<string, string | undefined>;
@@ -1423,7 +1423,15 @@ const rules: readonly Rule[] = [
     rx(
       `^(?<d>der) (?<n>\\p{Lu}\\p{Ll}+) (?:ist|war) (?:(?:sehr|zu|nicht|leider|auch|so|heute|ganz|nur) ){0,2}${thingState}${stop}|^(?<e>der) (?<k>\\p{Lu}\\p{Ll}+) (?:(?:macht|gefällt) (?:mir|uns|ihm|ihr|dir|allen|den Kindern|viel|keinen|großen)|beginnt|dauert|endet|kostet|schmeckt|funktioniert|steht|liegt|hängt)\\b`,
     ),
-    (m, put) => {
+    (m, put, s) => {
+      // A fronted dative may precede the subject in separable dative frames.
+      if (
+        m.groups.k &&
+        /\b(?:zugrunde|gegen\u00fcber|zugute)\b/u.test(
+          s.slice(m.index! + m[0].length),
+        )
+      )
+        return;
       const n = (m.groups.n ?? m.groups.k)!;
       if (genderOfNoun(n) !== "f" || onlyNumber(n) !== "one" || personWord(n))
         return;

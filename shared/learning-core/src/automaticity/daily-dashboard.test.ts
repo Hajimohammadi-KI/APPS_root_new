@@ -321,3 +321,22 @@ test("a response mirrored in both ledgers counts once on its practice day", () =
   );
   expect(dailyDashboard(saved, "de", now).week.at(-1)?.count).toBe(1);
 });
+
+test("historical invisible or punctuation-only attempts stay stored but earn no daily activity", () => {
+  for (const language of ["en", "de"] as const) {
+    const saved = store();
+    for (const [i, text] of ["\u200c", "...", "?"].entries()) {
+      const a = attempt(`invalid-${i}`, now, language);
+      appendAutomaticityEvent(saved, {
+        ...a,
+        response: { ...a.response, text },
+      });
+    }
+    const before = saved.length;
+    const view = dailyDashboard(saved, language, now);
+    expect(view.responses).toBe(0);
+    expect(view.week.at(-1)?.count).toBe(0);
+    expect(view.streak).toBe(0);
+    expect(saved.length).toBe(before);
+  }
+});

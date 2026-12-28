@@ -10,7 +10,7 @@ import {
   verbNotNoun,
   wegIsNoun,
 } from "./german-word-roles";
-import { englishReading } from "./english-verb-table";
+import { englishReading, irregularVerb } from "./english-verb-table";
 import { nameOrCount, openOther } from "./numbered-things";
 import { wordTable } from "./word-table";
 import type { WritingIssue } from "./writing-rules";
@@ -41,6 +41,11 @@ const notes = {
     "Use the past participle after have, has or had.",
     "Nach have, has oder had steht das Partizip Perfekt.",
     "پس از have، has یا had شکل سوم فعل می‌آید.",
+  ],
+  progressive: [
+    "Use the -ing form after be to express an ongoing action or state.",
+    "Nach be steht die -ing-Form, um eine andauernde Handlung oder einen Zustand auszudrücken.",
+    "پس از فعل be برای بیان عمل یا وضعیت در حال ادامه، شکل ing فعل را به کار ببر.",
   ],
   preposition: [
     "This adjective or verb takes a fixed preposition.",
@@ -377,6 +382,87 @@ function english(sentence: string, at: number, add: Add, numbered: boolean) {
         add(at + m.index! + m[0].length - word.length, word, fixed, note);
     }
   };
+  // Independent, transparent clause frames; only edit the verb, never the
+  // surrounding evidence/meaning. Avoid reading nominal "both works" as a verb.
+  replace(
+    /(?:^|\b(?:and|but) )both (belongs|knows|agrees|has|is)(?![\p{L}])/gu,
+    (word) =>
+      wordTable({
+        belongs: "belong",
+        knows: "know",
+        agrees: "agree",
+        has: "have",
+        is: "are",
+      })[word],
+    "agreement",
+  );
+  replace(
+    /\b(?:I|you|he|she|we|they) (?:am|is|are|was|were) (feel)(?= (?:sick|ill|better|worse|tired|well|sad|happy|unwell|cold|warm)\b)/giu,
+    () => "feeling",
+    "progressive",
+  );
+  replace(
+    /\b(?:(?:I|you|we|they) (?:hope|think|believe|know)|(?:he|she|it) (?:hopes|thinks|believes|knows)) (?:I|you|we|they) ([a-z]+)(?![\p{L}])/giu,
+    (word, m) =>
+      !hasFiniteVerb(sentence.slice(m.index! + m[0].length))
+        ? word === "replies"
+          ? "reply"
+          : toBase.get(word)
+        : undefined,
+    "agreement",
+  );
+  // With an overt singular subject and a parallel perfect auxiliary, the
+  // second have cannot introduce a new subject.
+  replace(
+    /(?:^|[,;] )(?:(?:[Ss]he|[Hh]e|[Ii]t) has) (?:(?:already|just|never|often) )?[a-z]+ (?:(?!and |but |or |who |which |that |because |when |while |if )[\p{L}\p{N}'’-]+ ){0,12}and (have)(?= [a-z]+\b)/gu,
+    (_, m) => {
+      const following = /^ ([a-z]+)\b/u.exec(
+        sentence.slice(m.index! + m[0].length),
+      )?.[1];
+      return following && englishReading(following)?.forms.has("participle")
+        ? "has"
+        : undefined;
+    },
+    "agreement",
+  );
+  // A shared perfect auxiliary governs both coordinated participles when the
+  // second verb takes an overt object pronoun. Restrict it to known inflections.
+  replace(
+    /\b(?:I|you|he|she|it|we|they) (?:have|has|had) (?:(?:already|just|never) )?[a-z]+ (?:(?!and |but |or |who |which |that |because |when |while |if )[\p{L}\p{N}'’-]+ ){0,12}and ([a-z]+)(?= (?:it|them|him|her|us|me)\b)/giu,
+    (word, m) => {
+      const first =
+        /\b(?:have|has|had) (?:(?:already|just|never) )?([a-z]+)/iu.exec(
+          m[0],
+        )?.[1];
+      const firstForm = first && englishReading(first);
+      if (
+        !firstForm ||
+        !(firstForm.forms.has("participle") || firstForm.forms.has("past"))
+      )
+        return;
+      return irregularVerb(word)?.participle;
+    },
+    "participle",
+  );
+  replace(
+    /\b(?:would|could|should|might|must|may) (?:(?:never|not|already|just) )?have ([a-z]+)(?= (?:the|a|an|my|your|his|her|our|their)\b)/gu,
+    (word) =>
+      wordTable({
+        sign: "signed",
+        approve: "approved",
+        complete: "completed",
+        prepare: "prepared",
+        finish: "finished",
+        submit: "submitted",
+        send: "sent",
+        write: "written",
+        choose: "chosen",
+        take: "taken",
+        make: "made",
+        give: "given",
+      })[word],
+    "participle",
+  );
   replace(
     /\b(?:don['’]t|doesn['’]t|didn['’]t|(?:do|does|did) not|[Dd](?:o|oes|id) (?:I|you|he|she|it|we|they)|(?:can|could|will|would|should|must|might|may)n?['’]t|won['’]t|cannot|(?:I|[Yy]ou|[Hh]e|[Ss]he|[Ii]t|[Ww]e|[Tt]hey) (?:can|could|will|would|should|must|might|may)(?: not)?) ([a-z]+)(?![\p{L}'’-])/gu,
     (word, m) => {
@@ -414,6 +500,15 @@ function english(sentence: string, at: number, add: Add, numbered: boolean) {
         )
       )
         return;
+      // Explicit do-support cannot be followed by a regular past form.
+      const reading = englishReading(word);
+      if (
+        /^(?:didn['’]t|did not) /iu.test(m[0]) &&
+        /ed$/u.test(word) &&
+        reading?.forms.has("past") &&
+        !reading.forms.has("base")
+      )
+        return reading.verb;
       return anyBase(word);
     },
     "base",
@@ -486,10 +581,30 @@ const needsArticle =
   /^(?:\p{Lu}\p{Ll}*)?(?:[Ww]ohnung|[Zz]eitung|[Rr]echnung|[Pp]rüfung|[Ee]inladung|[Vv]orlesung|[Uu]niversität|[Ss]tation|[Bb]estellung|[Bb]uchung|[Aa]bteilung|[Ss]itzung|[Vv]eranstaltung|[Aa]usstellung|[Aa]nmeldung|[Bb]ewerbung|[Hh]eizung|[Kk]reuzung|[Ss]iedlung|[Vv]erpackung)$/u;
 // "Anna haben wir getroffen": the name is the object, a plural noun or pronoun
 // later in the clause may be the subject. Leave such a sentence alone.
-const frontedObject = (rest: string) =>
-  /^[^,.!?]*? (?:wir|sie|Sie|die|meine|deine|seine|ihre|Ihre|unsere|eure|viele|alle|beide|einige|manche|mehrere|andere|diese|zwei|drei|vier|und)(?= |[.,!?]|$)/u.test(
-    rest,
-  ) || /^ \p{Lu}\p{Ll}+(?:e|en|er|n|s) \p{Ll}/u.test(rest);
+const frontedObject = (rest: string) => {
+  const clause = rest.split(/[,.!?;]/u)[0]!;
+  // A fronted name is not necessarily the subject. A numeral, quantifier or
+  // later bare plural is enough to make singularization unsafe.
+  if (
+    / (?:wir|sie|Sie|die|meine|deine|seine|ihre|Ihre|unsere|eure|viele|alle|beide|einige|manche|mehrere|andere|diese|zahlreiche|etliche|wenige|mehr|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|\d+|[\p{L}]*(?:zehn|zig|hundert|tausend)(?:e)?|Hunderte|Tausende|und)(?= |$)/u.test(
+      clause,
+    )
+  )
+    return true;
+  for (const noun of clause.matchAll(/\b\p{Lu}\p{Ll}*(?:e|en|er|n|s)\b/gu)) {
+    const before = clause.slice(0, noun.index);
+    // Definite singular case-marked phrases and unambiguously singular
+    // articles cannot supply a plural nominative. Prefer abstention elsewhere.
+    if (
+      /(?:^| )(?:ein|eine|einen|einem|einer|eines|der|das|dem|den|am|im|zum|zur|beim|vom)(?: \p{Ll}+(?:e|en|er|es))? $/u.test(
+        before,
+      )
+    )
+      continue;
+    return true;
+  }
+  return false;
+};
 const finite =
   "(?:bin|bist|ist|sind|seid|war|waren|habe|hast|hat|haben|habt|hatte|hatten|kann|kannst|können|konnte|konnten|muss|musst|müssen|musste|mussten|will|willst|wollen|wollte|wollten|soll|sollst|sollen|sollte|darf|dürfen|werde|wirst|wird|werden|möchte|möchten)";
 const auxiliary = new RegExp("^" + finite + "$", "u");
@@ -532,6 +647,14 @@ function german(
     // "Ich tanzen? Niemals!" repeats an idea in surprise.
     if (!ich ? frontedObject(rest) : /^\s*\?/u.test(rest)) continue;
     add(at + m.indices![2]![0], word, next, "agreement");
+  }
+  // In a subordinate clause with a known singular subject and no competing
+  // noun/pronoun, a bare participle followed by a plural auxiliary is unsafe.
+  for (const m of sentence.matchAll(
+    /\b(?:dass|ob|weil|obwohl) (?:die|eine) (?:Maßnahme|Studie|Analyse|Frage|These|Aussage|Entscheidung|Untersuchung|Anforderung|\p{Lu}\p{Ll}*(?:ung|heit|keit|schaft|tion|sion|tät)) (?:(?:nicht|noch|schon|bereits|wirklich|deutlich|tatsächlich|zunächst|zuletzt|bisher|bislang|auch|immer|nie) )*(?:ge\p{Ll}+(?:t|en)|\p{Ll}+iert) (haben|sind|waren)(?=$|[,.;!?])/dgu,
+  )) {
+    const fixed = plural3.get(m[1]!);
+    if (fixed) add(at + m.indices![1]![0], m[1]!, fixed, "agreement");
   }
   // Only an article directly before the noun; the suffix decides the gender.
   // The case must be certain as well. A two-way preposition, a noun before a
@@ -675,6 +798,18 @@ function misreadsEnglish(
   { original, replacement, start, ruleId }: WritingIssue,
 ) {
   const upTo = text.slice(0, start);
+  // Indefinite singular subject plus an exceptive noun phrase: "Nobody but
+  // my parents has a key." The noun after but is not a new clause subject.
+  if (
+    (toBase.get(original) === replacement ||
+      (original === "is" && replacement === "are") ||
+      (original === "was" && replacement === "were") ||
+      (original === "does" && replacement === "do")) &&
+    /\b(?:no one|nobody|everyone|everybody|anyone|anybody|someone|somebody|everything|nothing|something|anything) (?:but|except) (?:[\p{L}'’-]+ ){1,8}$/iu.test(
+      before,
+    )
+  )
+    return true;
   // "in 5 class", "to other city": one or several? Only the writer knows.
   if (
     /^(?:enCountHead|numberPluralEn)$/u.test(ruleId) &&

@@ -1286,17 +1286,17 @@
     <link rel="stylesheet" href="/device-access/writing.css" />
     <script src="/device-access/writing.js"></script>
     <script src="/device-access/grammar-drafts.js"></script>
-    <script defer src="/device-access/grammar-layout.js"></script>
-    <script defer src="/device-access/learning-path.js"></script>
+    <script defer blocking="render" src="/device-access/grammar-layout.js"></script>
+    <script defer blocking="render" src="/device-access/learning-path.js"></script>
     <link rel="stylesheet" href="/device-access/page-chrome.css" />
-    <script defer src="/device-access/navigation-config.js"></script>
-    <script defer src="/device-access/page-chrome.js"></script>
+    <script defer blocking="render" src="/device-access/navigation-config.js"></script>
+    <script defer blocking="render" src="/device-access/page-chrome.js"></script>
     <link rel="stylesheet" href="/device-access/calm-theme.css" />
     <link rel="stylesheet" href="/device-access/explanation-language.css" />
     <link rel="stylesheet" href="/device-access/worksheet.css" />
     <script defer src="/learning-core/support-language.js"></script>
   </head>
-  <body>
+  <body class="language-workspace">
     <!-- Inline SVG symbol library -->
     <svg
       aria-hidden="true"
@@ -1542,7 +1542,7 @@
             >
               Choose or search a topic
             </button>
-            <div id="catalogContents">
+            <div id="catalogContents" hidden>
               <div class="catalog-tools">
                 <label class="search-box"
                   ><span class="sr-only">Search topics</span
@@ -2400,10 +2400,27 @@
         let lastMistake = "";
         let assistanceUsed = false;
         let ownWriting = false;
+        const clearFeedback = (clearRepair = true) => {
+          feedback.className = "feedback";
+          feedback.textContent = "";
+          feedback.removeAttribute("style");
+          if (clearRepair) {
+            repairBox.classList.remove("show");
+            repairInput.value = "";
+          }
+        };
+        answer.addEventListener("input", () => clearFeedback());
+        intent.addEventListener("input", () => clearFeedback());
+        repairInput.addEventListener("input", () => clearFeedback(false));
         const drafts = window.createGrammarDrafts({
           language: "en",
           answer,
           intent,
+          onChange: () => clearFeedback(),
+          onConflict: () => {
+            feedback.className = "feedback show";
+            feedback.textContent = "This draft changed in another tab. Both versions were retained in the backup; check your current text before submitting.";
+          },
           onError: () => {
             feedback.className = "feedback show bad";
             feedback.textContent =
@@ -2528,8 +2545,12 @@
           assistanceUsed = drafts.assisted;
           if (ownWriting) intent.focus();
         });
+        const hasLearningText = (text) => (text.match(/\p{L}/gu) || []).length >= 2;
+        const hasPersianMeaning = (text) => [...text].filter(
+          (character) => /\p{L}/u.test(character) && /\p{Script=Arabic}/u.test(character),
+        ).length >= 2;
         const preserveResponse = (text, mode) => {
-          if (!text.trim()) return true;
+          if (!text.replace(/[\s\p{Cf}]/gu, "")) return false;
           assistanceUsed ||=
             drafts.assisted || referencePanels().some((panel) => panel.open);
           const key = "english-automaticity:grammar-open-responses:v1";
@@ -2616,16 +2637,16 @@
           repairInput.focus();
         };
         $("#checkBtn").addEventListener("click", async () => {
-          if (!preserveResponse(answer.value, "writing")) return;
           const task = currentTask();
           if (isRecitationTask(task) || task.open || ownWriting) {
-            if (!answer.value.trim()) {
+            if (!hasLearningText(answer.value)) {
               feedback.className = "feedback show bad";
               feedback.textContent =
                 "Write your own explanation first, then compare.";
               return;
             }
             if (isRecitationTask(task) && !ownWriting) {
+              if (!preserveResponse(answer.value, "writing")) return;
               feedback.className = "feedback show";
               feedback.textContent =
                 "Practice saved without a correctness score. Compare your explanation with the rule.";
@@ -2633,13 +2654,14 @@
               finishDailyActivity();
               return;
             }
-            if (!/[\u0600-\u06ff]/u.test(intent.value)) {
+            if (!hasPersianMeaning(intent.value)) {
               feedback.className = "feedback show";
               feedback.textContent =
                 "ابتدا معنی موردنظرت را به فارسی بنویس تا پاسخ انگلیسی با همان معنا بررسی شود.";
               intent.focus();
               return;
             }
+            if (!preserveResponse(answer.value, "writing")) return;
             const context = {
               language: "en",
               topic: progress.activeTopic,
@@ -2680,20 +2702,21 @@
             );
             window.languageGrammarTutor.offer(feedback,context);
             repairBox.classList.remove("show");
-            if (!ownWriting) {
+            if (!ownWriting && (result?.ok || result?.reason === "offline")) {
               completeCurrent();
               finishDailyActivity();
             }
             return;
           }
           const value = normalize(answer.value);
-          if (!value) {
+          if (!value || !answer.value.replace(/[\s\p{Cf}]/gu, "")) {
             feedback.className = "feedback show";
             feedback.textContent = "Write your own response first.";
             return;
           }
           // The learning path's verdict: wrong only when certainly wrong.
           const check = checkTaskResponse(task, answer.value);
+          if (!preserveResponse(answer.value, "writing")) return;
           const isCorrect = check.verdict === "pass";
           const wrong = check.verdict === "needs_repair";
           feedback.className = `feedback show ${isCorrect ? "good" : wrong ? "bad" : ""}`;
@@ -2738,7 +2761,7 @@
           feedback.textContent = `One model to compare: ${currentTask().answer} Comparing with a model is assisted practice; it does not establish independent recall.`;
         });
         $("#repairBtn").addEventListener("click", () => {
-          if (!repairInput.value.trim()) {
+          if (!repairInput.value.replace(/[\s\p{Cf}]/gu, "")) {
             feedback.className = "feedback show";
             feedback.textContent = "Write your revised response first.";
             repairInput.focus();

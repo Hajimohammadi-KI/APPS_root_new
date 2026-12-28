@@ -1066,3 +1066,25 @@ for (const clean of [
   test("English clause review preserves / " + clean, () => {
     expect(review(clean).correction).toBeNull();
   });
+
+// A restrictive relative clause can contain a distinct nominal subject and
+// a finished time adjunct. The matrix verb belongs to the matrix head.
+test("relative clause with independent nominal subject and time adjunct", () => {
+  expect(
+    review(
+      "The report that my colleagues wrote last week contain several mistake.",
+    ).correction,
+  ).toBe(
+    "The report that my colleagues wrote last week contains several mistakes.",
+  );
+  expect(
+    review(
+      "The reports that my colleagues wrote last week contain several mistakes.",
+    ).correction,
+  ).toBeNull();
+  expect(
+    review(
+      "The report that my colleagues wrote last week contains several mistakes.",
+    ).correction,
+  ).toBeNull();
+});

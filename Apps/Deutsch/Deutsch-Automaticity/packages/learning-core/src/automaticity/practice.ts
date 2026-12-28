@@ -70,6 +70,7 @@ import {
   repairTaskForAttempt,
 } from "./selector";
 import {
+  hasMeaningfulPracticeResponse,
   hasUnfinishedPractice,
   parseSavedPracticeSession,
   practiceResumeNotice,
@@ -3308,7 +3309,7 @@ export async function mountPractice(
       void (async () => {
         assertEditable();
         if (busy || session.submittedId) return;
-        if (!answer.value.trim()) {
+        if (!hasMeaningfulPracticeResponse(answer.value)) {
           answer.setAttribute("aria-invalid", "true");
           answer.focus();
           throw new Error(

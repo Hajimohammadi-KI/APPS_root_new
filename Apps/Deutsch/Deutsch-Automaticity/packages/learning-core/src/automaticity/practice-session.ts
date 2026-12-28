@@ -29,6 +29,10 @@ type SessionState = Pick<PracticeSession, "draft" | "submittedId" | "audioId"> &
     >
   >;
 
+/** True only for text containing at least one letter or number; format controls are not answers. */
+export const hasMeaningfulPracticeResponse = (value: string): boolean =>
+  /[\p{L}\p{N}]/u.test(value);
+
 /** Help is part of an attempt even before the learner starts writing. */
 export function hasUnfinishedPractice(session: SessionState): boolean {
   return (

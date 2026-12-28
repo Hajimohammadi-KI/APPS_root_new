@@ -212,3 +212,34 @@ for (const product of products) {
     expect(writes).toBe(0);
   });
 }
+
+test("English manual update keeps the skip-waiting operation alive", async () => {
+  const handlers: Array<
+    (event: {
+      data: { type: string };
+      waitUntil(p: Promise<unknown>): void;
+    }) => void
+  > = [];
+  let requested = false;
+  vm.runInNewContext(await readFile(products[0]!.path, "utf8"), {
+    self: {
+      addEventListener(name: string, handler: (typeof handlers)[number]) {
+        if (name === "message") handlers.push(handler);
+      },
+      skipWaiting: async () => {
+        requested = true;
+      },
+    },
+  });
+  const pending: Promise<unknown>[] = [];
+  for (const handler of handlers)
+    handler({
+      data: { type: "SKIP_WAITING" },
+      waitUntil(p) {
+        pending.push(p);
+      },
+    });
+  expect(requested).toBe(true);
+  expect(pending).toHaveLength(1);
+  await Promise.all(pending);
+});

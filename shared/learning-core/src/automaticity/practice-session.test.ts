@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  hasMeaningfulPracticeResponse,
   parseSavedPracticeSession,
   preparePracticeSession,
   practiceResumeNotice,
@@ -25,6 +26,27 @@ const saved: PracticeSession = {
 };
 
 describe("practice session continuity", () => {
+  test("rejects invisible and punctuation-only answers without blocking language-specific text", () => {
+    for (const invalid of [
+      "",
+      " ",
+      "\u200c",
+      "\u200b\u200d\u2060",
+      "...",
+      "؟",
+      "\u00a0",
+    ]) {
+      expect(hasMeaningfulPracticeResponse(invalid)).toBe(false);
+    }
+    for (const valid of [
+      "I agree.",
+      "Ich bin müde.",
+      "Persian: می‌روم",
+      "2026",
+    ]) {
+      expect(hasMeaningfulPracticeResponse(valid)).toBe(true);
+    }
+  });
   test("a reopened empty question is not described as a restored draft", () => {
     const empty = { ...saved, draft: "" };
     expect(practiceResumeNotice(empty, "fa")).toContain(

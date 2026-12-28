@@ -1,5 +1,6 @@
 import { isRecord, type AttemptEvent, type Language } from "./contracts";
 import type { LocalStore } from "./storage";
+import { hasMeaningfulPracticeResponse } from "./practice-session";
 
 export const RESPONSE_GOALS = [3, 5, 8] as const;
 export interface DailyPracticePlan {
@@ -69,6 +70,19 @@ export function saveDailyPlan(
   if (store.getItem(key) !== bytes)
     throw new Error("Daily practice plan was not saved");
 }
+/** Do not award effort for invisible/punctuation-only text. Retain the original event. */
+export function hasMeaningfulAttempt(attempt: AttemptEvent): boolean {
+  return (
+    (typeof attempt.response?.text === "string" &&
+      hasMeaningfulPracticeResponse(attempt.response.text)) ||
+    !!(
+      attempt.task?.modality === "speaking" &&
+      attempt.audio?.persisted &&
+      attempt.audio.bytes > 0 &&
+      attempt.audio.durationMs > 0
+    )
+  );
+}
 /** Practice effort only. No correctness, independence or mastery is inferred. */
 export function dailyResponseCount(
   attempts: readonly AttemptEvent[],
@@ -82,6 +96,7 @@ export function dailyResponseCount(
       .filter(
         (attempt) =>
           attempt.language === language &&
+          hasMeaningfulAttempt(attempt) &&
           Number.isFinite(Date.parse(attempt.at)) &&
           Date.parse(attempt.at) <= deadline &&
           practiceDay(attempt.at) === day,

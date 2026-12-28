@@ -1,6 +1,12 @@
-import { dailyResponseCount, loadDailyPlan, practiceDay } from "./daily-plan";
+import {
+  dailyResponseCount,
+  hasMeaningfulAttempt,
+  loadDailyPlan,
+  practiceDay,
+} from "./daily-plan";
 import { readAutomaticityEvents, type LocalStore } from "./storage";
 import type { Language } from "./contracts";
+import { hasMeaningfulPracticeResponse } from "./practice-session";
 import { reduceAutomaticityEvents, unresolvedRepairs } from "./evidence";
 import { readLearningEvidenceLedger } from "../index";
 import { loadReceptiveRecords, receptiveDue } from "./receptive-practice";
@@ -37,7 +43,8 @@ export function dailyDashboard(
     }
   }
   for (const attempt of attempts) {
-    if (Date.parse(attempt.at) > deadline) continue;
+    if (!hasMeaningfulAttempt(attempt) || Date.parse(attempt.at) > deadline)
+      continue;
     const day = practiceDay(attempt.at);
     const ids = dayCounts.get(day) ?? new Set<string>();
     ids.add(attempt.id);
@@ -50,7 +57,7 @@ export function dailyDashboard(
   for (const response of ledger.responses) {
     if (
       languages.get(response.contentUnitId) !== language ||
-      !response.inputText.trim() ||
+      !hasMeaningfulPracticeResponse(response.inputText) ||
       !Number.isFinite(Date.parse(response.submittedAt)) ||
       Date.parse(response.submittedAt) > deadline
     )

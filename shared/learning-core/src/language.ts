@@ -79,13 +79,26 @@ export function detectTextLanguage(text: string): "de" | "fa" | "en" | "other" {
   const germanHits = words.filter((word) => german.has(word)).length;
   const sharedHits = new Set(words.filter((word) => shared.has(word))).size;
   const englishHits = words.filter((word) => english.has(word)).length;
+  // Distinctive verbs in a short complete clause can provide lexical evidence
+  // even when its subject is a shared pronoun or a proper name.
+  const shortClause =
+    words.length >= 3 &&
+    words.length <= 6 &&
+    (/^(?:Er|Es|Man|[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+) (?:spielt|wohnt|ging|arbeitet|isst|lernt|kauft|besucht)\b.*\b(?:heute|gestern|morgen|gern|in|ins|jeden|am)\b/u.test(
+      value,
+    ) ||
+      /^(?:Heute|Gestern|Morgen) (?:regnet|regnete|schneit|schneite) es[.!?]?$/u.test(
+        value,
+      ));
   const scores = languageNgramScores(value);
   // Asymmetric abstention: a statistical model can veto lexical evidence,
   // but cannot promote unknown Latin text into the expected language.
-  if (germanHits && scores.en - scores.de > 1.5) return "other";
+  if ((germanHits || shortClause) && scores.en - scores.de > 1.5)
+    return "other";
   if (englishHits && scores.de - scores.en > 1.5) return "other";
-  if (englishHits && (germanHits || sharedHits >= 2)) return "other";
+  if (englishHits && (germanHits || sharedHits >= 2 || shortClause))
+    return "other";
   if (englishHits) return "en";
-  if (germanHits || sharedHits >= 2) return "de";
+  if (germanHits || sharedHits >= 2 || shortClause) return "de";
   return "other";
 }

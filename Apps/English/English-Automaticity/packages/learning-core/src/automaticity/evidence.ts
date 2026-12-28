@@ -1,4 +1,5 @@
 import { hasReviewedAudio } from "./audio-review";
+import { hasMeaningfulPracticeResponse } from "./practice-session";
 import {
   parseAutomaticityEvent,
   type AssessmentEvent,
@@ -265,7 +266,7 @@ export function reduceAutomaticityEvents(
       !assisted &&
       !exposed &&
       audioEligible &&
-      attempt.response.text.trim().length > 0 &&
+      hasMeaningfulPracticeResponse(attempt.response.text) &&
       attempt.task.stage !== "notice" &&
       attempt.task.stage !== "repair";
     const checked =

@@ -218,10 +218,10 @@ function append(
 // Auswahlindizes und die Versuch-ID, keine freien Texte.
 const completionKey = (language: Language) =>
   `automaticity:v2:${language}:placement-finalization`;
+export const placementQuarantinePrefix = (language: Language) =>
+  completionKey(language) + ":quarantine:";
 type CompletionReceipt = { version: 1; previous: string; at: string; id: string };
-function readCompletionReceipt(store: LocalStore, language: Language) {
-  const raw = store.getItem(completionKey(language));
-  if (raw === null) return null;
+function parseCompletionReceipt(raw: string) {
   const value: unknown = JSON.parse(raw);
   if (!isRecord(value) || Object.keys(value).length !== 4 ||
       value.version !== 1 || typeof value.previous !== "string" ||
@@ -231,6 +231,45 @@ function readCompletionReceipt(store: LocalStore, language: Language) {
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(value.id))
     throw Error("Invalid placement completion receipt");
   return { raw, value: value as unknown as CompletionReceipt };
+}
+// Beschaedigte Belege nur isolieren, wenn kein Archivabschluss zu der
+// offenen Runde passen koennte. Alte und mehrdeutige Ergebnisse nie erraten.
+function readCompletionReceipt(store: LocalStore, language: Language) {
+  const raw = store.getItem(completionKey(language));
+  if (raw === null) return null;
+  try { return parseCompletionReceipt(raw); }
+  catch {
+    const current = readPlacement(store, language);
+    const history = readPlacementHistory(store, language);
+    const pending = current.pending;
+    if (history.invalid || (pending && history.attempts.some(({ round }) =>
+      round.variant === pending.variant && round.method === pending.method &&
+      round.answers.length === pending.answers.length + 1 &&
+      pending.answers.every((answer, i) => answer === round.answers[i]))))
+      throw Error("Ambiguous damaged placement completion receipt");
+    const prefix = placementQuarantinePrefix(language);
+    let backup: string | null = null;
+    for (let i = 0; i < store.length; i++) {
+      const key = store.key(i);
+      if (key?.startsWith(prefix) && store.getItem(key) === raw) {
+        backup = key;
+        break;
+      }
+    }
+    if (!backup) {
+      backup = prefix + crypto.randomUUID();
+      if (store.getItem(backup) !== null) throw Error("Placement quarantine collision");
+      store.setItem(backup, raw);
+    }
+    if (store.getItem(backup) !== raw ||
+        store.getItem(completionKey(language)) !== raw ||
+        JSON.stringify(readPlacement(store, language)) !== JSON.stringify(current))
+      throw Error("Placement quarantine not verified");
+    store.removeItem(completionKey(language));
+    if (store.getItem(completionKey(language)) !== null)
+      throw Error("Placement quarantine not cleared");
+    return null;
+  }
 }
 function clearCompletionReceipt(store: LocalStore, language: Language, raw: string) {
   // Der Ergebnisdatensatz ist bereits gespeichert. Eine fehlgeschlagene

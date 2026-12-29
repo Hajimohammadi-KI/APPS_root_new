@@ -1,6 +1,7 @@
 import {
   parsePlacementAttempt,
   placementAttemptPrefix,
+  placementQuarantinePrefix,
 } from "./placement-history";
 import { isRecord, validDate, validHash, type Language } from "./contracts";
 import { ownsStorageKey, type LocalStore } from "./storage";
@@ -598,7 +599,9 @@ export function keysRemovedByRestore(
     if (
       kept.has(key) ||
       key.startsWith(placementAttemptPrefix("en")) ||
-      key.startsWith(placementAttemptPrefix("de"))
+      key.startsWith(placementAttemptPrefix("de")) ||
+      key.startsWith(placementQuarantinePrefix("en")) ||
+      key.startsWith(placementQuarantinePrefix("de"))
     )
       return false;
     const group = kind(key);
@@ -734,7 +737,8 @@ export async function restoreCompleteBackup(
   const existingHistory = new Map(original.localStorage);
   for (const [key, value] of backup.localStorage)
     if (
-      key.startsWith(placementAttemptPrefix(language)) &&
+      (key.startsWith(placementAttemptPrefix(language)) ||
+        key.startsWith(placementQuarantinePrefix(language))) &&
       existingHistory.has(key) &&
       existingHistory.get(key) !== value
     )

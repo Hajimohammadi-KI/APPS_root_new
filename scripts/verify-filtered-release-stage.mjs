@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import {createHash} from "node:crypto";
-import {execFileSync} from "node:child_process";
+import {execFileSync,spawnSync} from "node:child_process";
 import assert from "node:assert/strict";
 const [stageArg,language,release,baseline]=process.argv.slice(2);
 assert.ok(stageArg && ["en","de"].includes(language) && /^\d{4}\.\d{2}\.\d{2}\.\d+$/.test(release) && /^[a-f0-9]{7,40}$/.test(baseline),"Usage: stage en|de release baselineCommit");
@@ -11,7 +11,17 @@ const prefix="Apps/"+folder+"/";
 const expectedProject=language==="en"?"english-grammar-automaticity-pwa":"deutschflow-grammar";
 const config=JSON.parse(await fs.readFile(path.join(stage,".vercel/project.json"),"utf8"));
 assert.equal(config.projectName,expectedProject);
-assert.equal(config.settings.rootDirectory,prefix+"apps/web");
+// Vercel CLI speichert manche Projektverknüpfungen ohne settings.
+if(config.settings?.rootDirectory!==undefined)
+ assert.equal(config.settings.rootDirectory,prefix+"apps/web");
+// Den tatsächlichen Projektpfad immer über die schreibgeschützte Abfrage prüfen.
+const inspect=spawnSync("bun",["x","vercel","project","inspect",expectedProject],{cwd:stage,encoding:"utf8"});
+assert.equal(inspect.status,0,"project inspection failed");
+const info=(inspect.stdout+String.fromCharCode(10)+inspect.stderr).replace(/\x1b\[[0-9;]*m/gu,"");
+const foundId=info.match(/^\s*ID\s+(prj_\S+)/mu)?.[1];
+const foundRoot=info.match(/^\s*Root Directory\s+(\S+)/mu)?.[1];
+assert.equal(foundId,config.projectId);
+assert.equal(foundRoot,prefix+"apps/web");
 const equalHash=async(rel)=>{
  const actual=await fs.readFile(path.resolve(stage,rel));
  const expected=await fs.readFile(path.resolve(root,rel));

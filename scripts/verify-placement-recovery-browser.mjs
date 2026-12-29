@@ -24,6 +24,7 @@ for(const type of [chromium,webkit]){
    await p.evaluate(({key,lang,pending})=>localStorage.setItem(key,JSON.stringify({version:1,language:lang,pending})),{key,lang,pending:fixture[lang].pending});
    await p.reload();
    await f(p,"start").click();await f(p,"question").waitFor();
+   await expect(p.locator("[data-placement-option='"+fixture[lang].last+"']")).toBeEnabled();await expect(f(p,"save-failed")).toHaveCount(0);
    if(scenario==="held-idb"){
     const q=await ctx.newPage();await q.goto(base);
     // Ein anderer Tab hält die schreibende Transaktion: Der Klick wartet,
@@ -68,6 +69,7 @@ for(const type of [chromium,webkit]){
     await f(p,"next").click();
     if(scenario!=="quarantine"){
      await expect(f(p,"save-failed")).toBeVisible();
+     await expect(p.locator("[data-placement-option='"+fixture[lang].last+"']")).toBeEnabled();
      assert.deepEqual((await read()).pending,fixture[lang].pending);
      assert.equal(await p.evaluate(k=>localStorage.getItem(k+"-finalization"),key),"synthetic-corrupted-receipt");
      if(scenario==="ambiguous"){assert.equal((await archive()).length,1);console.log("PASS",type.name(),lang,scenario);passed++;continue;}

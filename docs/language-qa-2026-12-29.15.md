@@ -1,0 +1,13 @@
+# Lokaler Freigabenachweis 2026.12.29.15
+
+Keine Produktionsveröffentlichung – beide Domains bleiben auf .14.
+
+- Beide optimierten lokalen Builds und Typechecks erfolgreich. Kern 13.690/13.690 (431.049 Assertions, 195 Dateien). 48 gezielte Web-Tests.
+- Grammatik: 996 Browserkontrollen (240 + 570 + 186), 85 bisherige Auditsätze (46/48 vollständig, zwei vorsichtige Hinweise, 30 unveränderte Kontrollen, sieben Sprachkontrollen). A07 Entwicklungsbenchmark 192 selbst verfasste Sätze: 60/96 exakt (+3), zwei teilweise, 34 ohne direkte Korrektur; 96 Kontrollen unverändert, null mechanische Ankeränderungen. Nicht unabhängig/repräsentativ.
+- A12: 20/20 Browserfälle bei deaktivierten Web Locks (Quarantäne, Kopierfehler, Mehrdeutigkeit, gleichzeitiger Abschluss, gehaltene IndexedDB-Transaktion), 16/16 Abschlusswiederherstellungen mit/ohne Web Locks, vier Konflikt- und vier Survey-Tests ohne Web Locks. Optionen während Speicherung deaktiviert; synthetische Fehler erst nach abgeschlossener Öffnungswiederherstellung injiziert.
+- A09: 1/3/7/14/30-Tage-Plan für überprüfte Inhalte; der alte Test für abgeschlossene Konstruktionen prüft jetzt die tatsächliche frühere Fälligkeit, nicht die fehlerhafte Verschiebung.
+- A11: Satzgrenzen geschlossener Zitate. A18 Begrenzung lokaler Rate-Limiter bei Kapazität. A19 drei Browserfälle zur verspäteten Auswertung (Bearbeiten, Reset, unverändert). A20 vier Redirect-Prüfungen mit synthetischen Zugangsdaten, No-Store/No-Referrer nach Korrektur der Next-Header. Keine reale Dokument-/Anbieterprüfung.
+- A13 zwei simulierte, verschlüsselte Sync-Profile. A14 30 Offline-Seiten der Vorstufe, zwei synthetische Altcache-Aktivierungen mit IDB/LocalStorage-Erhalt und Offline-Praxis. A15 4 Axe-/Tastaturprüfungen, 39 stabile Vollseitenprüfungen .14. A16 12 WebKit-Wiederholungen, 24 HTTP 200. A17 vier zweisprachige Hilfetests auf .15. A22 14 Daily-Regressionskontrollen. A23 618 Paketdateien, 78 Bundles, React-Mirror-Prüfung. A21 beide Vercel-Projektpfade nur lesend bestätigt; EN 34/DE 37 Laufzeitdateien im gefilterten Staging mit Hashvergleich.
+- A06 800 deterministische Einstufungswege, 600 Zufallsraten-Simulationen. A08/A10: 3906 Strukturzellen und 168 Aufgaben-Stichprobe, aber keine unabhängige menschliche Qualifikation. A24 realer 10-Minuten-Kurzmodus vorhanden, 5/15-Minuten-Modi und Humanstudie offen. A25: Protokoll bereit, keine Teilnehmenden kontaktiert.
+
+Wissenschaftliche Gates und physische Gerätevalidierung bleiben ausdrücklich offen. Alle 25 Bereiche sind im separaten QA-Fortschrittsbericht einzeln dokumentiert. Kein unbekannter Fehlerprozentsatz wird behauptet.

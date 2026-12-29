@@ -197,3 +197,38 @@ test("local loopback return preserves original validated Host and port", () => {
   const unsafe=openNotebook(new Request("http://localhost:3296/notizbuch",{headers:{host:"other.example:3296"}}));
   expect(new URL(unsafe.headers.get("location")!).searchParams.get("return")).toBe("http://localhost:3296/");
 });
+
+  test("PDF handoff filters credentials and unknown parameters before leaving the app", () => {
+    delete process.env.NEXT_PUBLIC_PDF_READER_URL;
+    const query = new URLSearchParams({
+      token: "SYNTHETIC",
+      sourceUrl: "https://example.test/a.pdf?access_token=SYNTHETIC",
+      return: "/daily?level=B1&token=SYNTHETIC#token=SYNTHETIC",
+      focus: "Read the paragraph",
+    });
+    for (const handler of [openNotebook, openPdfReader]) {
+      const response = handler(new Request("https://deutsch.example/pdf-reader?" + query));
+      const target = new URL(response.headers.get("location")!);
+      expect(target.searchParams.get("token")).toBeNull();
+      expect(target.searchParams.get("sourceUrl")).toBeNull();
+      expect(target.searchParams.get("return")).toBe("https://deutsch.example/daily?level=B1");
+      expect(target.searchParams.get("focus")).toBe("Read the paragraph");
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    }
+  });
+  test("resource links reject unsafe schemes and signed URLs without rewriting access", () => {
+    delete process.env.NEXT_PUBLIC_PDF_READER_URL;
+    const href = (sourceUrl: string) => pdfReaderHrefForMaterial({
+      sourceUrl, appOrigin: "https://deutsch.example", name: "Synthetic.pdf", focus: "Read", context: "Test", isPdf: true,
+    });
+    for (const source of [
+      "ftp://example.test/a.pdf",
+      "https://user:pass@example.test/a.pdf",
+      "https://example.test/a.pdf?signature=SYNTHETIC",
+      "https://drive.google.com/file/d/syntheticDocument123/view?resourcekey=SYNTHETIC",
+      "https://127.0.0.1/a.pdf",
+    ]) expect(href(source)).toBeNull();
+    expect(new URL(href("https://example.test/a.pdf")!).searchParams.get("sourceUrl")).toBe("https://example.test/a.pdf");
+    expect(new URL(href("https://drive.google.com/file/d/syntheticDocument123/view?usp=sharing")!).searchParams.get("driveId")).toBe("syntheticDocument123");
+  });

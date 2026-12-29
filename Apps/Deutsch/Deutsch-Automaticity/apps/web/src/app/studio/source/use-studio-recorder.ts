@@ -5,6 +5,7 @@ import {
   type RecognitionEvidence,
 } from "@automaticity/learning-core/speech";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { StudioEvaluationGate } from "./studio-evaluation-gate";
 import { requestMicrophone } from "@automaticity/learning-core/automaticity";
 import {
   mayApplyTranscriptionDraft,
@@ -118,6 +119,7 @@ export function useStudioRecorder({
   const [waveform, setWaveform] = useState<WaveformDescription | null>(null);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const evaluationGate = useRef(new StudioEvaluationGate());
   const streamRef = useRef<MediaStream | null>(null);
   const microphoneRequestRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -129,6 +131,15 @@ export function useStudioRecorder({
   const draftScopeRef = useRef({ language, topicId: selected.id });
   const draftBaselineRef = useRef<ConversationDraft | null>(null);
   const [draftVersions, setDraftVersions] = useState<ConversationDraft[]>([]);
+
+  const cancelEvaluation = useCallback((update = true) => {
+    evaluationGate.current.cancel();
+    if (update) setEvaluating(false);
+  }, []);
+
+  useEffect(() => {
+    if (!onlineConsent) cancelEvaluation();
+  }, [onlineConsent, cancelEvaluation]);
 
   const cancelLocalModel = useCallback((update = true) => {
     localModelRequestRef.current += 1;
@@ -177,6 +188,7 @@ export function useStudioRecorder({
       microphoneRequestRef.current = null;
     };
     const onPageHide = () => {
+      cancelEvaluation();
       cancelLocalModel(false);
       cancelPendingMicrophone();
       setRequestingMicrophone(false);
@@ -200,6 +212,7 @@ export function useStudioRecorder({
     window.addEventListener("pagehide", onPageHide);
     return () => {
       window.removeEventListener("pagehide", onPageHide);
+      cancelEvaluation(false);
       cancelLocalModel(false);
       cancelPendingMicrophone();
       streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -210,7 +223,7 @@ export function useStudioRecorder({
       }
       window.speechSynthesis?.cancel();
     };
-  }, [cancelLocalModel]);
+  }, [cancelLocalModel, cancelEvaluation]);
 
   useEffect(
     () => () => {
@@ -221,6 +234,7 @@ export function useStudioRecorder({
 
   const resetSession = useCallback(
     (clearBaseline = true) => {
+      cancelEvaluation();
       cancelLocalModel();
       manualRevisionRef.current += 1;
       transcriptValueRef.current = "";
@@ -245,7 +259,7 @@ export function useStudioRecorder({
       setAudioMimeType("");
       window.speechSynthesis?.cancel();
     },
-    [cancelLocalModel],
+    [cancelLocalModel, cancelEvaluation],
   );
 
   // پیش‌نویس فقط متن است؛ وضعیت ضبط، نمره و تأیید صوت بازیابی نمی‌شوند.
@@ -382,6 +396,7 @@ export function useStudioRecorder({
     setLocalTranscriptPending(version.reviewRequired);
   }
   function editTranscript(value: string) {
+    cancelEvaluation();
     manualRevisionRef.current += 1;
     transcriptValueRef.current = value;
     cancelLocalModel();
@@ -427,6 +442,8 @@ export function useStudioRecorder({
         return;
       const evidence = session.accept(run, event);
       if (!evidence) return;
+      cancelEvaluation();
+      setEvaluation(null);
       setRecognitionEvidence(evidence);
       setTranscript(evidence.finalText);
       setInterimTranscript(evidence.interimText);
@@ -476,6 +493,8 @@ export function useStudioRecorder({
       recordingState !== "idle"
     )
       return;
+    cancelEvaluation();
+    setEvaluation(null);
     stopSpeechRecognition();
     recognitionSessionRef.current.setManualText(reviewed);
     transcriptEditedRef.current = true;
@@ -596,6 +615,8 @@ export function useStudioRecorder({
           setLocalModelStatus("idle");
           return;
         }
+        cancelEvaluation();
+        setEvaluation(null);
         transcriptValueRef.current = suggestion;
         transcriptEditedRef.current = true;
         recognitionSessionRef.current.setManualText(suggestion);
@@ -695,6 +716,7 @@ export function useStudioRecorder({
       };
 
       recorder.start(250);
+      cancelEvaluation();
       cancelLocalModel();
       if (savedEvidenceIdRef.current) {
         appendEvidenceInvalidationToStorage(window.localStorage, {
@@ -808,6 +830,7 @@ export function useStudioRecorder({
 
   /** `consented` is true only when called from the in-place "allow online checks" action. */
   async function evaluateTranscript({ consented = false } = {}) {
+    if (recordingState !== "idle" || requestingMicrophone) return;
     if (localTranscriptPendingRef.current) {
       setMessage("Prüfe und bestätige zuerst den lokal erkannten Text.");
       return;
@@ -825,6 +848,7 @@ export function useStudioRecorder({
       return;
     }
     setTranscript(reviewedTranscript);
+    transcriptValueRef.current = reviewedTranscript;
     setInterimTranscript("");
     if (!onlineConsent && !consented) {
       setConsentNeeded(true);
@@ -832,11 +856,16 @@ export function useStudioRecorder({
       return;
     }
     setConsentNeeded(false);
+    const controller = evaluationGate.current.start();
+    const isCurrent = () =>
+      evaluationGate.current.isCurrent(controller) &&
+      transcriptValueRef.current.trim() === reviewedTranscript;
     setEvaluating(true);
     setMessage(null);
     try {
       const response = await fetch("/api/conversation/evaluate", {
         method: "POST",
+        signal: controller.signal,
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           text: reviewedTranscript,
@@ -846,21 +875,23 @@ export function useStudioRecorder({
         }),
       });
       const payload: unknown = await response.json();
+      if (!isCurrent()) return;
       if (response.status === 429 && providerError(payload)) {
         setEvaluation(null);
         setMessage(providerError(payload));
         return;
       }
-      if (!response.ok || !isEvaluationResponse(payload))
+      if (!response.ok || !isEvaluationResponse(payload) || payload.original !== reviewedTranscript)
         throw new Error("Provider response was unavailable or invalid.");
       setEvaluation(payload);
       setAttempts((current) => current + 1);
       onEvaluated();
     } catch {
+      if (!isCurrent()) return;
       setEvaluation(null);
       setMessage(text.providerUnavailable);
     } finally {
-      setEvaluating(false);
+      if (evaluationGate.current.finish(controller)) setEvaluating(false);
     }
   }
 
@@ -871,7 +902,7 @@ export function useStudioRecorder({
   }
 
   async function saveSession() {
-    if (!evaluation || !audioBlobRef.current) {
+    if (!evaluation || evaluation.original !== transcriptValueRef.current.trim() || !audioBlobRef.current) {
       setMessage(
         "Für das Speichern werden Aufnahme und echte Auswertung benötigt.",
       );

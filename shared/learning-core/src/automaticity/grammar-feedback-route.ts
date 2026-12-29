@@ -19,23 +19,41 @@ export interface GrammarRateLimiter {
 export function createGrammarRateLimiter({
   limit = 10,
   windowMs = 60_000,
+  maxClients = 10_000,
   now = Date.now,
 }: {
   limit?: number;
   windowMs?: number;
+  maxClients?: number;
   now?: () => number;
 } = {}): GrammarRateLimiter {
   const windows = new Map<string, { start: number; count: number }>();
+  let earliestExpiry = Infinity;
+  const capacity = Number.isSafeInteger(maxClients) && maxClients > 0 ? maxClients : 10_000;
   return {
     take(client) {
       const at = now();
-      for (const [key, window] of windows)
-        if (at - window.start >= windowMs) windows.delete(key);
-      const window = windows.get(client) ?? { start: at, count: 0 };
+      // Begrenzte Client-Schluessel und aktive Fenster nie verdraengen.
+      // Unterhalb der Grenze oder vor dem ersten Ablauf kein Vollscan.
+      client = client.slice(0, 128);
+      if (windows.size >= capacity && at >= earliestExpiry) {
+        earliestExpiry = Infinity;
+        for (const [key, window] of windows) {
+          const expiry = window.start + windowMs;
+          if (at >= expiry) windows.delete(key);
+          else earliestExpiry = Math.min(earliestExpiry, expiry);
+        }
+      }
+      const existing = windows.get(client);
+      if (!existing && windows.size >= capacity)
+        return Math.max(1, Math.ceil((earliestExpiry - at) / 1000));
+      const window = existing && at < existing.start + windowMs
+        ? existing : { start: at, count: 0 };
       if (window.count >= limit)
         return Math.max(1, Math.ceil((window.start + windowMs - at) / 1000));
       window.count += 1;
       windows.set(client, window);
+      earliestExpiry = Math.min(earliestExpiry, window.start + windowMs);
       return 0;
     },
   };

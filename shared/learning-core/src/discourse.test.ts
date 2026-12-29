@@ -243,3 +243,25 @@ test("W32 repetition is local, with proper numbering after common abbreviations"
     expect(a.suggestion).not.toMatch(/repeat|Wiederholung/iu);
   }
 });
+
+
+test("A11 closed quotations preserve sentence numbering without exposing quoted cues", () => {
+  for (const [language, text, cue] of [
+    ["en", "\uD83D\uDCDD She said: \u201cIt always works.\u201d Therefore, we kept the tool.", "Therefore"],
+    ["de", "Sie sagte: \u201eEs funktioniert immer.\u201c Deshalb behielten wir das Werkzeug.", "Deshalb"],
+    ["en", "She said: \u201cTry \u2018it always works.\u2019\u201d Therefore, we kept the tool.", "Therefore"],
+    ["de", "Sie sagte: \u201eVersuch es mit \u201aEs funktioniert immer.\u2018\u201c Deshalb behielten wir das Werkzeug.", "Deshalb"],
+    ["en", "\u201cReally?\u201d I asked. Therefore, we checked the tool.", "Therefore"],
+    ["en", "\u201cReally?\u201d Alice asked. Therefore, we checked the tool.", "Therefore"],
+    ["de", "\u201eWirklich?\u201c, fragte sie. Deshalb pr\u00fcften wir das Werkzeug.", "Deshalb"],
+    ["en", "She wrote \u201cDr.\u201d Smith in the notes. Therefore, we checked the spelling.", "Therefore"],
+    ["en", "She wrote \u201cIt works\u201d. Therefore, we checked the tool.", "Therefore"],
+  ] as const) {
+    const result = discourseFeedback(text, language, "C2");
+    const observations = result.advanced!.observations;
+    expect(observations.map((o) => [o.sentence, o.relation, o.cue.text])).toEqual([[2, "result", cue]]);
+    for (const o of observations) expect(text.slice(o.cue.start, o.cue.end)).toBe(cue);
+    expect(result.advanced!.suggestion).toContain((language === "en" ? "Sentence " : "Satz ") + "2");
+    expect(result.score).toBeNull();
+  }
+});

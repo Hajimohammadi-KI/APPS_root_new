@@ -72,6 +72,9 @@ for (const engine of ["chromium", "webkit"]) {
         await page.goto(base + "/support?lang=fa#help-placement");
         await expect(help).toHaveAttribute("lang", "fa");
         await expect(help).toHaveAttribute("dir", "rtl");
+        await expect(help.locator("[data-help-languages] legend span[lang=fa]")).toHaveAttribute("dir", "rtl");
+        await expect(help.locator(`[data-help-languages] legend span[lang=${lang}]`)).toHaveAttribute("dir", "ltr");
+
         await expect(chapter("help-placement")).toHaveAttribute("open", "");
         await expect(chapter("help-placement")).toContainText("۲۴ تا ۳۶");
         await expect(chapter("help-placement")).toContainText("CEFR");
@@ -81,6 +84,9 @@ for (const engine of ["chromium", "webkit"]) {
         await switchTo(lang);
         await expect(help).toHaveAttribute("lang", lang);
         await expect(help).toHaveAttribute("dir", "ltr");
+        await expect(help.locator("[data-help-languages] legend span[lang=fa]")).toHaveAttribute("dir", "rtl");
+        await expect(help.locator(`[data-help-languages] legend span[lang=${lang}]`)).toHaveAttribute("dir", "ltr");
+
         await expect(chapter("help-placement")).toContainText("24–36");
         assert.deepEqual(await read(), [original, "B2"]);
         await page.reload();

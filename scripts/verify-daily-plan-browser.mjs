@@ -70,6 +70,11 @@ try {
       viewport: { width: 1280, height: 950 },
       serviceWorkers: "block",
     });
+    // Die Testbeschriftungen nutzen die Zielsprache; die Standard-Hilfe ist Persisch.
+    await context.addInitScript((lang) => {
+      const key = lang === "en" ? "english-explanation-language" : "deutsch-automaticity:explanation-language";
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, lang);
+    }, language);
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     page.setDefaultNavigationTimeout(30000);
@@ -186,15 +191,15 @@ try {
         .map((row) => row.verdict);
       assert.ok(firstVerdicts.includes("not_assessed"));
       assert.ok(!firstVerdicts.includes("pass"));
-      // The feedback names the unit's rule next to the marked differences.
-      await expect(page.locator(".answer-rule")).toHaveCount(1);
-      await expect(page.locator(".answer-rule")).toContainText(
-        language === "en" ? "Rule: " : "Regel: ",
-      );
-      await action(
-        "Try again as a repair",
-        "Als Korrektur erneut versuchen",
-      ).click();
+      // Die strukturierte Karte muss die nicht bewertete Antwort und die Regel zeigen.
+      await expect(page.locator(".lesson-result")).toHaveAttribute("data-result", "unscored");
+      const rule = page.locator('[data-correction-section="rule"]');
+      await expect(rule).toHaveCount(1);
+      const disclosure = page.locator(".lesson-feedback-details > summary");
+      if (await disclosure.count() && !(await rule.isVisible())) await disclosure.click();
+      await expect(rule).toBeVisible();
+      await expect(rule).not.toHaveText("");
+      await page.locator("[data-repair-action]").click();
       await action("Reveal a model", "Musterlösung zeigen").click();
       await page
         .locator("#practice-response")
@@ -214,12 +219,7 @@ try {
         "Optional writing and speaking",
         "Optional schreiben und sprechen",
       );
-      await page
-        .getByRole("link", {
-          name: `${t("Produce", "Produzieren")} · ${t("Write", "Schreiben")}`,
-          exact: true,
-        })
-        .click();
+      await page.locator(".practice-optional a").filter({hasText: t(/^(?:Produce) · Write(?: · task \d+)?$/, /^(?:Produzieren) · Schreiben(?: · Aufgabe \d+)?$/)}).first().click();
       await expect(action("Save response", "Antwort speichern")).toBeVisible();
       await expect(
         action("Save and check", "Speichern und prüfen"),
@@ -358,11 +358,10 @@ try {
       // The support-language guide and prompts also carry lang=fa; target the Persian help itself.
       const persianHelp = page.getByText("راهنمای فارسی", { exact: true });
       await persianHelp.click();
-      const persianGuide = persianHelp.locator(
-        "xpath=following-sibling::p[@lang='fa']",
-      );
-      await expect(persianGuide).toBeVisible();
+      const persianGuide = persianHelp.locator("xpath=parent::details");
+      await expect(persianGuide).toHaveAttribute("lang", "fa");
       await expect(persianGuide).toHaveAttribute("dir", "rtl");
+      await expect(persianGuide.locator("ol > li").first()).toBeVisible();
       await action("Finish for now", "Für heute pausieren").click();
       await action("Resume practice", "Weiterüben").click();
       await expect(page.locator("#practice-response")).toHaveValue(
@@ -458,12 +457,7 @@ try {
         "Optional writing and speaking",
         "Optional schreiben und sprechen",
       );
-      await page
-        .getByRole("link", {
-          name: `${t("Return later", "Später abrufen")} · ${t("Speak", "Sprechen")}`,
-          exact: true,
-        })
-        .click();
+      await page.locator(`.practice-optional a[href*="task=${encodeURIComponent(seeded.returnTaskId)}"]`).click();
       await page.waitForURL(
         (url) => url.searchParams.get("task") === seeded.returnTaskId,
       );

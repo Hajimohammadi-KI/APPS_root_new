@@ -5,11 +5,13 @@ import { ListChecks } from "lucide-react";
 import {
   coachSentence,
   placementKey,
+  withPlacementLock,
   placementLink,
   placementResult,
   placementStep,
   readPlacement,
   savePlacementWithHistory,
+  recoverPlacementCompletion,
   readPlacementHistory,
   placementAttemptPrefix,
   type PlacementAttempt,
@@ -70,7 +72,9 @@ const words = {
     chosen: "Your choice",
     answer: "Answer",
     failed:
-      "Changes could not be saved. You can finish here and reload to see the stored check.",
+      "Your answer was not saved. The test has not advanced. Try saving again or pause and reopen it.",
+    conflict: "Another tab advanced the test. Your previous selection was not counted. The saved question is now open; choose an answer again.",
+    recovered: "Your previously recorded final result was recovered. It is listed only once in your history.",
   },
   de: {
     title: "Adaptiver Einstufungscheck",
@@ -119,7 +123,9 @@ const words = {
     chosen: "Deine Wahl",
     answer: "Lösung",
     failed:
-      "Speichern nicht möglich. Du kannst hier fortfahren. Nach dem Neuladen siehst du den gespeicherten Test.",
+      "Deine Antwort wurde nicht gespeichert. Der Test ist nicht weitergegangen. Versuche es erneut oder öffne den Test nach einer Pause wieder.",
+    conflict: "Ein anderer Tab hat den Test fortgesetzt. Deine vorherige Auswahl wurde nicht gewertet. Die gespeicherte Frage ist jetzt geöffnet; wähle erneut eine Antwort.",
+    recovered: "Dein bereits archiviertes Ergebnis wurde wiederhergestellt. Es erscheint nur einmal im Verlauf.",
   },
   fa: {
     title: "آزمون تطبیقی تعیین سطح",
@@ -163,7 +169,9 @@ const words = {
     chosen: "انتخاب تو",
     answer: "پاسخ درست",
     failed:
-      "ذخیره انجام نشد. می‌توانی اینجا تا پایان ادامه بدهی. با بازکردن دوبارهٔ صفحه، آزمون ذخیره‌شده را می‌بینی.",
+      "پاسخ ذخیره نشد و آزمون جلو نرفت. دوباره تلاش کن یا آزمون را ببند و باز کن.",
+    conflict: "آزمون در زبانهٔ دیگری جلو رفته است. انتخاب قبلی تو ثبت نشد. سؤال ذخیره‌شده باز شده؛ دوباره پاسخ را انتخاب کن.",
+    recovered: "نتیجهٔ نهایی که قبلاً ثبت شده بود بازیابی شد و فقط یک بار در تاریخچه دیده می‌شود.",
   },
 } as const;
 
@@ -526,9 +534,7 @@ function LearningSurvey({
         }
         return latest;
       };
-      const saved = navigator.locks?.request
-        ? await navigator.locks.request(key, merge)
-        : merge();
+      const saved = await withPlacementLock(key, merge);
       dirty.current.clear();
       setValues(saved);
       setMessage("saved");
@@ -671,6 +677,10 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
   const [state, setState] = useState<PlacementState>({ version: 1, language });
   const [support, setSupport] = useState<SupportLanguage>(language);
   const [failed, setFailed] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [recovered, setRecovered] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [history, setHistory] = useState<{
     attempts: PlacementAttempt[];
     invalid: number;
@@ -694,6 +704,9 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
         // Ein geöffneter Test behält seinen Entwurf; der unveränderliche Verlauf wird live aktualisiert.
         if (dialog.current?.open) return;
         setState(current);
+        setPick(undefined);
+        setConflict(false);
+        setRecovered(false);
         setFailed(false);
       } catch {
         setFailed(true);
@@ -759,18 +772,55 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
       : null;
   const entry = question ? t.resume : result ? t.result : t.start;
   const number = (n: number) => n.toLocaleString(support);
-  function write(value: PlacementState) {
-    try {
-      if (!failed) {
-        savePlacementWithHistory(localStorage, state, value);
-        setHistory(
-          readPlacementHistory(localStorage, language, value.completed),
-        );
-      }
-    } catch {
-      setFailed(true);
+  async function write(value: PlacementState, focus = true) {
+    // Doppelclick und parallele Tabs duerfen keine ungespeicherten
+    // Antworten als Fortschritt anzeigen. Erst speichern, dann weiterschalten.
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    function synchronize(current: PlacementState) {
+      setState(current);
+      setHistory(readPlacementHistory(localStorage, language, current.completed));
+      setConflict(true);
+      setRecovered(false);
+      setFailed(false);
+      if (focus) focusQuestion();
+      else setPick(undefined);
     }
-    setState(value);
+    const save = () => {
+      const current = readPlacement(localStorage, language);
+      if (JSON.stringify(current) !== JSON.stringify(state)) {
+        synchronize(current);
+        return;
+      }
+      const restored = recoverPlacementCompletion(localStorage, language);
+      const persisted = restored ?? savePlacementWithHistory(localStorage, state, value);
+      setState(persisted);
+      setHistory(readPlacementHistory(localStorage, language, persisted.completed));
+      setConflict(false);
+      setRecovered(Boolean(restored));
+      setFailed(false);
+      if (focus) focusQuestion();
+    };
+    try {
+      await withPlacementLock(placementKey(language), save);
+    } catch {
+      // Bei einem Speicherausfall keine weitere Frage und kein Ergebnis
+      // vortaeuschen. Falls ein anderer Tab geschrieben hat, den Stand laden.
+      try {
+        const current = readPlacement(localStorage, language);
+        if (JSON.stringify(current) !== JSON.stringify(state)) {
+          synchronize(current);
+          return;
+        }
+      } catch { /* Beschaedigte Daten unveraendert lassen. */ }
+      setConflict(false);
+      setRecovered(false);
+      setFailed(true);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   }
   function focusQuestion() {
     setPick(undefined);
@@ -786,13 +836,39 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
       method: "extended-v1",
       answers: [],
     };
-    write({ ...state, pending });
-    focusQuestion();
+    void write({ ...state, pending });
+  }
+  async function recoverOnOpen() {
+    // Nach einem Reload den schon archivierten Abschluss unter demselben
+    // Speicherlock wiederherstellen, statt die letzte Frage neu zu bewerten.
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    const recover = () => {
+      const current = recoverPlacementCompletion(localStorage, language);
+      if (!current) return;
+      setState(current);
+      setHistory(readPlacementHistory(localStorage, language, current.completed));
+      setConflict(false);
+      setRecovered(true);
+      setFailed(false);
+      focusQuestion();
+    };
+    try {
+      await withPlacementLock(placementKey(language), recover);
+    } catch { setFailed(true); }
+    finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   }
   function open() {
     setView("test");
     if (!question && !result) start();
-    else focusQuestion();
+    else {
+      focusQuestion();
+      if (question) void recoverOnOpen();
+    }
     dialog.current?.showModal();
   }
   function openPanel(panel: "history" | "survey") {
@@ -806,9 +882,8 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
       ...state.pending,
       answers: [...state.pending.answers, pick],
     };
-    if (placementStep(language, pending)) write({ ...state, pending });
-    else write({ version: 1, language, completed: pending });
-    focusQuestion();
+    if (placementStep(language, pending)) void write({ ...state, pending });
+    else void write({ version: 1, language, completed: pending });
   }
   const compact = Boolean(state.later || state.completed || question);
   return (
@@ -865,7 +940,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
               onClick={() => {
                 // Beim Einklappen verschwindet „Später“. Die Tastaturposition bleibt erhalten.
                 entryButton.current?.focus();
-                write({ ...state, later: true });
+                void write({ ...state, later: true }, false);
               }}
             >
               {t.later}
@@ -894,7 +969,12 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
             {view === "test" && question ? t.pause : t.close}
           </button>
         </header>
-        {failed ? <p role="status">{t.failed}</p> : null}
+        {failed ? <p role="status" data-placement-save-failed="">{t.failed}</p> : null}
+        {conflict ? <p role="status" data-placement-conflict="">{t.conflict}</p> : null}
+        {recovered ? <p role="status" data-placement-recovered="">{t.recovered}</p> : null}
+        {failed && view === "test" && !question && !result ? (
+          <button type="button" disabled={saving} onClick={start}>{t.start}</button>
+        ) : null}
         {view === "history" ? (
           <PlacementHistory {...history} support={support} />
         ) : null}
@@ -939,6 +1019,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
                   lang={language}
                   aria-pressed={pick === i}
                   data-placement-option={i}
+                  disabled={saving}
                   onClick={() => setPick(i)}
                 >
                   {text}
@@ -948,6 +1029,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
                 type="button"
                 aria-pressed={pick === null}
                 data-placement-option="unsure"
+                disabled={saving}
                 onClick={() => setPick(null)}
               >
                 {t.skip}
@@ -957,7 +1039,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
               type="button"
               className="qp-main"
               data-placement-next=""
-              disabled={pick === undefined}
+              disabled={saving || pick === undefined}
               onClick={advance}
             >
               {t.next}

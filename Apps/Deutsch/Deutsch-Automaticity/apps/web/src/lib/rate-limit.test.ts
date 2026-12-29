@@ -39,3 +39,18 @@ test("leitet den Client-Schlüssel aus der ersten weitergeleiteten Adresse ab", 
   ).toBe("8.8.8.8");
   expect(clientKey(new Request("http://127.0.0.1/"))).toBe("local");
 });
+
+test("new client keys cannot exceed capacity or evict live counters", () => {
+  const now = 1_000_000;
+  const once = { ...rule, limit: 1 };
+  const makeKey = (i: number) => "synthetic-client-" + i;
+  for (let i = 0; i < 10_000; i++) {
+    if (rateLimit(from(makeKey(i)), once, now) !== null)
+      throw Error("capacity refused a valid key");
+  }
+  const rejected = rateLimit(from(makeKey(10_000)), once, now + 1);
+  expect(rejected?.status).toBe(429);
+  expect(Number(rejected?.headers.get("Retry-After"))).toBeGreaterThan(0);
+  expect(rateLimit(from(makeKey(0)), once, now + 2)?.status).toBe(429);
+  expect(rateLimit(from(makeKey(10_000)), once, now + rule.windowMs)).toBeNull();
+});

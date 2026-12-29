@@ -7,6 +7,7 @@ import { linkedGerman } from "./linked-german";
 import type { WritingIssue } from "./writing-rules";
 import { reviewEnglishAuxiliaries } from "./advanced-english";
 import { reviewGermanAuxiliaries } from "./advanced-german";
+import { reviewDeliveryAgreement } from "./delivery-agreement";
 
 type Language = "en" | "de";
 type Support = Language | "fa";
@@ -1629,6 +1630,7 @@ export function advancedWritingIssues(
       });
     };
     review(sentence, add);
+    reviewDeliveryAgreement(sentence, language, add);
     // Each language reports all its compatible edits on the same input.
     if (language === "en") linkedEnglish(sentence, add);
     else linkedGerman(sentence, add);

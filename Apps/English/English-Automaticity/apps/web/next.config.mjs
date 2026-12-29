@@ -60,6 +60,10 @@ const nextConfig = {
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders() },
+      // Ausgehende PDF-Weitergabe darf auch den Referrer nicht senden.
+      ...["/notebook", "/pdf-reader"].map((source) => ({
+        source, headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      })),
       {
         source: "/local-transcription/worker.js",
         headers: [

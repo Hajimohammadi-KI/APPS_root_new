@@ -620,6 +620,8 @@ export function RecordCard({
             className="primary"
             disabled={
               evaluating ||
+              requestingMicrophone ||
+              recordingState !== "idle" ||
               localTranscriptPending ||
               (!transcript.trim() && !interimTranscript.trim())
             }

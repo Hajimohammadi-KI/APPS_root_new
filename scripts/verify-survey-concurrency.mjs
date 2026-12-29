@@ -11,6 +11,7 @@ for (const type of [chromium, webkit]) {
     for (const [lang, base] of targets) {
       const origin = new URL(base).origin;
       const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 900 } });
+      if(process.env.PLACEMENT_DISABLE_LOCKS==="1") await context.addInitScript(()=>Object.defineProperty(navigator,"locks",{value:undefined,configurable:true}));
       await context.route("**/*", route => new URL(route.request().url()).origin === origin && ["GET", "HEAD"].includes(route.request().method()) && !new URL(route.request().url()).pathname.startsWith("/api/") ? route.continue() : route.abort());
       try {
         const a = await context.newPage(), b = await context.newPage();

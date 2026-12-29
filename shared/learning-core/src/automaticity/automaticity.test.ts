@@ -648,3 +648,49 @@ describe("review spacing for content that still awaits review", () => {
     expect(due(answer("a", day(1)), assisted).nextReviewAt).toBe(day(3));
   });
 });
+
+
+describe("A09 review spacing for reviewed content", () => {
+  const day = (n: number) => new Date(Date.UTC(2026, 8, n, 10)).toISOString();
+  const answer = (id: string, n: number, pass = true) => {
+    const row = attempt(id, day(n));
+    const verdict = assessment(row);
+    if (!pass) {
+      verdict.verdict = "needs_repair";
+      verdict.dimensions.grammar = "fail";
+    }
+    return [row, verdict] as const;
+  };
+  const due = (...events: (readonly AutomaticityEvent[])[]) => {
+    const result = reduceAutomaticityEvents(events.flat(), "en", "2026-12-01T00:00:00.000Z");
+    expect(result.rejected).toEqual([]);
+    return result.progress[0]!;
+  };
+  test("valid reviewed answers on each due date advance 1, 3, 7, 14, 30 days", () => {
+    const visits = [1, 2, 5, 12, 26].map((n) => answer("d" + n, n));
+    const expected = [2, 5, 12, 26, 56];
+    visits.forEach((_, i) => {
+      const p = due(...visits.slice(0, i + 1));
+      expect(p.nextReviewAt).toBe(day(expected[i]!));
+      expect(p.independentSuccesses).toBe(i + 1);
+      expect(p.delayedSuccesses).toBe(i);
+    });
+  });
+  test("reviewed evidence does not let unchecked, assisted or early checked practice postpone due dates", () => {
+    const planned = [answer("a", 1), answer("b", 2)];
+    const unchecked = [attempt("c", day(3))];
+    expect(due(...planned, unchecked).nextReviewAt).toBe(day(5));
+    const assisted = answer("d", 3);
+    assisted[0].assistance.solutionRevealed = true;
+    expect(due(...planned, assisted).nextReviewAt).toBe(day(5));
+    const early = [answer("c", 3), answer("d", 4)];
+    expect(due(...planned, ...early).nextReviewAt).toBe(day(5));
+    expect(due(...planned, ...early, answer("e", 5)).nextReviewAt).toBe(day(12));
+  });
+  test("a confirmed error resets the reviewed schedule to tomorrow", () => {
+    const earlyError = answer("err", 4, false);
+    const p = due(answer("a", 1), answer("b", 2), earlyError);
+    expect(p.nextReviewAt).toBe(day(5));
+    expect(p.repairNeeded).toBe(true);
+  });
+});

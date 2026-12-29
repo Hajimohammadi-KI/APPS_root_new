@@ -329,11 +329,14 @@ describe("90 percent learning target", () => {
       ],
     };
     const state = reduce(samples());
+    // Der echte 1/3/7/14/30-Tage-Plan ist am 28. September fällig.
+    // Frühere zusätzliche Versuche verschieben diese Fälligkeit nicht.
+    expect(state.progress[0]?.nextReviewAt).toBe("2026-09-28T10:00:00.000Z");
     expect(
-      selectNextLearningTask(pack, state, now, "A1", unit.id)?.unit.id,
+      selectNextLearningTask(pack, state, "2026-09-27T12:00:00Z", "A1", unit.id)?.unit.id,
     ).toBe(other.id);
     expect(
-      selectNextLearningTask(pack, state, "2026-10-12T12:00:00Z", "A1", unit.id)
+      selectNextLearningTask(pack, state, "2026-09-28T12:00:00Z", "A1", unit.id)
         ?.unit.id,
     ).toBe(unit.id);
   });

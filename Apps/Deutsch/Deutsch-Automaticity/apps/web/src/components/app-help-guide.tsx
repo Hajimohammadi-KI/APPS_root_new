@@ -71,10 +71,7 @@ export function AppHelpGuide({ target }: Readonly<{ target: Target }>) {
   const guide = getAppUsageGuide(target, language),
     manual = getAppHelpManual(target, language);
   const rtl = language === "fa";
-  const selectLabel =
-    target === "en"
-      ? "Help language / زبان راهنما"
-      : "Sprache der Hilfe / زبان راهنما";
+  const selectLabel = target === "en" ? "Help language" : "Sprache der Hilfe";
   return (
     <section
       className="mb-6 min-w-0 rounded-2xl border border-[#cfe0e4] bg-white p-4 shadow-sm sm:p-7"
@@ -89,7 +86,8 @@ export function AppHelpGuide({ target }: Readonly<{ target: Target }>) {
         className="flex min-w-0 flex-wrap gap-2 border-0 p-0"
         data-help-languages
       >
-        <legend className="sr-only">{selectLabel}</legend>
+        {/* Sprachwechsel innerhalb der zweisprachigen Beschriftung markieren. */}
+        <legend className="sr-only"><span lang={target} dir="ltr">{selectLabel}</span>{" / "}<span lang="fa" dir="rtl">زبان راهنما</span></legend>
         {([target, "fa"] as const).map((locale) => (
           <button
             type="button"

@@ -5,6 +5,7 @@ import { ListChecks } from "lucide-react";
 import {
   coachSentence,
   placementKey,
+  withPlacementLock,
   placementLink,
   placementResult,
   placementStep,
@@ -533,9 +534,7 @@ function LearningSurvey({
         }
         return latest;
       };
-      const saved = navigator.locks?.request
-        ? await navigator.locks.request(key, merge)
-        : merge();
+      const saved = await withPlacementLock(key, merge);
       dirty.current.clear();
       setValues(saved);
       setMessage("saved");
@@ -804,9 +803,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
       if (focus) focusQuestion();
     };
     try {
-      if (navigator.locks?.request) {
-        await navigator.locks.request(placementKey(language), save);
-      } else save();
+      await withPlacementLock(placementKey(language), save);
     } catch {
       // Bei einem Speicherausfall keine weitere Frage und kein Ergebnis
       // vortaeuschen. Falls ein anderer Tab geschrieben hat, den Stand laden.
@@ -858,9 +855,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
       focusQuestion();
     };
     try {
-      if (navigator.locks?.request) {
-        await navigator.locks.request(placementKey(language), recover);
-      } else recover();
+      await withPlacementLock(placementKey(language), recover);
     } catch { setFailed(true); }
     finally {
       savingRef.current = false;
@@ -1024,6 +1019,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
                   lang={language}
                   aria-pressed={pick === i}
                   data-placement-option={i}
+                  disabled={saving}
                   onClick={() => setPick(i)}
                 >
                   {text}
@@ -1033,6 +1029,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
                 type="button"
                 aria-pressed={pick === null}
                 data-placement-option="unsure"
+                disabled={saving}
                 onClick={() => setPick(null)}
               >
                 {t.skip}

@@ -254,7 +254,22 @@ const normalize = (word: string) => word.toLowerCase().replace(/\s+/gu, " ");
 function maskQuotations(text: string) {
   return text.replace(
     /„[^„“]*“|“[^“”]*”|«[^«»]*»|»[^«»]*«|"[^"]*"|‘[^‘’]*’/gu,
-    (v) => " ".repeat(v.length),
+    (v, start: number) => {
+      const masked = " ".repeat(v.length);
+      // Satzzeichen am Ende eines abgeschlossenen Zitats erhalten, ohne den
+      // zitierten Inhalt als eigenen sprachlichen Befund zu behandeln.
+      const body = v.slice(0, -1);
+      const end = /([.?!]+)[\u00bb\u00ab\u201c\u201d\u2018\u2019"']*\s*$/u.exec(body);
+      if (!end || end.index === undefined) return masked;
+      if (/(?:\b(?:Dr|Mr|Mrs|Ms|Prof|bzw|usw|ca|z|z\.\s?B|e\.g|i\.e))\.$/iu.test(body.slice(0, end.index + end[1]!.length))) return masked;
+      const following = text.slice(start + v.length);
+      if (!/^\s*(?:\p{Lu}|$)/u.test(following)) return masked;
+      // Englische Redebegleitsätze können mit großgeschriebenem Namen oder I
+      // beginnen; in diesen Fällen endet der Satz erst nach dem Begleitsatz.
+      if (/^\s+(?:I|[\p{Lu}][\p{L}'\u2019-]*)\s+(?:said|asked|replied|added|answered|whispered|shouted|cried|explained|continued|remarked|responded|muttered|exclaimed)\b/u.test(following)) return masked;
+      const punctuation = end[1]!;
+      return masked.slice(0, end.index) + punctuation + masked.slice(end.index + punctuation.length);
+    },
   );
 }
 function sentences(text: string) {

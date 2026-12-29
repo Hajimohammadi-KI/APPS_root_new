@@ -46,6 +46,8 @@ jobs:
       - run: bun scripts/language-apps-roadmap.mjs --check
       # Both apps carry a copy of shared/learning-core (R93).
       - run: bun shared/learning-core/sync-workspaces.mjs --check
+      # Gemeinsame React-Ansichten bleiben ebenfalls synchron (A23).
+      - run: bun scripts/sync-language-home.ts --check
 
   english:
     name: English Automaticity

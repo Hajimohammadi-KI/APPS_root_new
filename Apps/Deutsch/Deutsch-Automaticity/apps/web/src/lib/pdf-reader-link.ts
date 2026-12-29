@@ -1,24 +1,10 @@
-import { localApp, pdfReaderTarget } from "./pdf-reader-target";
+import { localApp, pdfReaderTarget, safeDriveId, safePdfSource, safePdfReturn } from "./pdf-reader-target";
 import localMaterialManifest from "./local-material-manifest.json";
 
-const DRIVE_FILE_ID = /^[a-zA-Z0-9_-]{10,200}$/;
 // Material links share the canonical PDF Studio with Notizbuch handoffs;
 // the former Tracker proxy on 4312 is not the reader runtime.
 const DEFAULT_LOCAL_MATERIAL_URL = "http://127.0.0.1:3199/api/materials";
 const localMaterialIds = new Set(Object.keys(localMaterialManifest));
-
-function driveFileId(value: string) {
-  try {
-    const url = new URL(value);
-    if (!["drive.google.com", "docs.google.com"].includes(url.hostname)) return null;
-    const id =
-      url.pathname.match(/\/file\/d\/([^/]+)/)?.[1] ||
-      url.searchParams.get("id");
-    return id && DRIVE_FILE_ID.test(id) ? id : null;
-  } catch {
-    return null;
-  }
-}
 
 function isPdfUrl(value: string) {
   try {
@@ -45,24 +31,30 @@ export function pdfReaderHrefForMaterial({
   materialId?: string;
   appOrigin?: string;
 }) {
-  const localSourceUrl =
-    localApp(appOrigin) && isPdf && materialId && localMaterialIds.has(materialId)
-      ? `${process.env.NEXT_PUBLIC_LOCAL_MATERIAL_URL?.trim() || DEFAULT_LOCAL_MATERIAL_URL}/${encodeURIComponent(materialId)}.pdf`
-      : null;
-  const effectiveSourceUrl = localSourceUrl || sourceUrl;
-  const driveId = driveFileId(effectiveSourceUrl);
-  if (!isPdf && !isPdfUrl(sourceUrl)) return null;
-
   const url = pdfReaderTarget(appOrigin);
-  if (driveId) url.searchParams.set("driveId", driveId);
-  else url.searchParams.set("sourceUrl", effectiveSourceUrl);
-  if (localSourceUrl) url.searchParams.set("originalSourceUrl", sourceUrl);
+  url.search = "";
+  url.hash = "";
+  const localSourceUrl =
+    localApp(appOrigin) && localApp(url.origin) && isPdf && materialId && localMaterialIds.has(materialId)
+      ? safePdfSource((
+          process.env.NEXT_PUBLIC_LOCAL_MATERIAL_URL?.trim() || DEFAULT_LOCAL_MATERIAL_URL
+        ) + "/" + encodeURIComponent(materialId) + ".pdf", appOrigin, url.origin)
+      : null;
+  const driveId = safeDriveId(sourceUrl);
+  const safeSource = isPdf || isPdfUrl(sourceUrl) ? safePdfSource(sourceUrl, appOrigin, url.origin) : null;
+  if (!isPdf && !isPdfUrl(sourceUrl)) return null;
+  if (localSourceUrl) {
+    url.searchParams.set("sourceUrl", localSourceUrl);
+    if (driveId || safeSource) url.searchParams.set("originalSourceUrl", sourceUrl);
+  } else if (driveId) url.searchParams.set("driveId", driveId);
+  else if (safeSource) url.searchParams.set("sourceUrl", safeSource);
+  else return null;
   url.searchParams.set("name", name.trim().slice(0, 600));
   url.searchParams.set("focus", focus.trim().slice(0, 600));
   url.searchParams.set("context", context.trim().slice(0, 600));
   // Keep cross-app study flows reversible instead of trapping the learner in the PDF app.
   if (typeof window !== "undefined") {
-    url.searchParams.set("return", window.location.href);
+    url.searchParams.set("return", safePdfReturn(window.location.href, window.location.origin));
     url.searchParams.set("returnLabel", "Zurück zu DeutschFlow");
   }
   return url.toString();

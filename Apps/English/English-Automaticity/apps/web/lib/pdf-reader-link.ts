@@ -1,20 +1,7 @@
-import { pdfReaderTarget } from "./pdf-reader-target";
+import { pdfReaderTarget, safeDriveId, safePdfSource, safePdfReturn } from "./pdf-reader-target";
 
-const DRIVE_FILE_ID = /^[a-zA-Z0-9_-]{10,200}$/;
 // Resource cards must use the same live PDF Studio as Notebook handoffs;
 // the retired Tracker proxy on 4312 can leave learners on an unavailable page.
-
-function driveFileId(value: string) {
-  try {
-    const url = new URL(value);
-    if (!["drive.google.com", "docs.google.com"].includes(url.hostname)) return null;
-    const id = url.pathname.match(/\/file\/d\/([^/]+)/)?.[1]
-      || url.searchParams.get("id");
-    return id && DRIVE_FILE_ID.test(id) ? id : null;
-  } catch {
-    return null;
-  }
-}
 
 function isPdfUrl(value: string) {
   try {
@@ -37,18 +24,20 @@ export function pdfReaderHrefForResource({
   context: string;
   appOrigin?: string;
 }) {
-  const driveId = driveFileId(sourceUrl);
-  if (!driveId && !isPdfUrl(sourceUrl)) return null;
-
   const url = pdfReaderTarget(appOrigin);
+  url.search = "";
+  url.hash = "";
+  const driveId = safeDriveId(sourceUrl);
+  const safeSource = isPdfUrl(sourceUrl) ? safePdfSource(sourceUrl, appOrigin, url.origin) : null;
+  if (!driveId && !safeSource) return null;
   if (driveId) url.searchParams.set("driveId", driveId);
-  else url.searchParams.set("sourceUrl", sourceUrl);
+  else if (safeSource) url.searchParams.set("sourceUrl", safeSource);
   url.searchParams.set("name", name.trim().slice(0, 600));
   url.searchParams.set("focus", focus.trim().slice(0, 600));
   url.searchParams.set("context", context.trim().slice(0, 600));
   // Keep cross-app study flows reversible instead of trapping the learner in the PDF app.
   if (typeof window !== "undefined") {
-    url.searchParams.set("return", window.location.href);
+    url.searchParams.set("return", safePdfReturn(window.location.href, window.location.origin));
     url.searchParams.set("returnLabel", "Back to English Automaticity");
   }
   return url.toString();

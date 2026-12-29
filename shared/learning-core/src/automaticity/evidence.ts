@@ -350,11 +350,8 @@ export function reduceAutomaticityEvents(
         step = Math.min(step + 1, REVIEW_GAPS.length - 1);
       anchor = at;
     }
-    // Reviewed evidence keeps its own spacing and can only move a date later.
-    const reviewedDue = eligible.at(-1)?.success
-      ? time(last.attempt.at) +
-        REVIEW_GAPS[Math.min(delays.length, REVIEW_GAPS.length - 1)]! * DAY
-      : 0;
+    // Auch menschlich überprüfte Evidenz folgt demselben Terminplan.
+    // Frühe Übung, Hilfe und zusätzliche Versuche verschieben ihn nicht.
     return {
       constructionId: first.attempt.task.constructionId,
       modality: first.attempt.task.modality,
@@ -390,9 +387,7 @@ export function reduceAutomaticityEvents(
             ? "retention_evidence"
             : "independent_evidence",
       lastAttemptAt: last.attempt.at,
-      nextReviewAt: new Date(
-        Math.max(anchor + REVIEW_GAPS[step]! * DAY, reviewedDue),
-      ).toISOString(),
+      nextReviewAt: new Date(anchor + REVIEW_GAPS[step]! * DAY).toISOString(),
     };
   });
   return { attempts: reduced, progress, rejected };

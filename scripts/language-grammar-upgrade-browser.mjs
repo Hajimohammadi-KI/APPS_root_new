@@ -215,7 +215,10 @@ try {
     let lessonURL = origin + grammar;
     async function selectOpen(p, first = false) {
       if (language === "en") {
-        await p.locator("#ownWritingBtn").click();
+        // New releases restore the writing mode from the URL after reload.
+        // Enter the mode only when it is closed, never toggle a restored mode off.
+        if (!(await p.locator("#intentInput").isVisible()))
+          await p.locator("#ownWritingBtn").click();
       } else {
         for (
           let i = 0;

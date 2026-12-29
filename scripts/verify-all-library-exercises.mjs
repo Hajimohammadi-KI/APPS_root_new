@@ -69,7 +69,7 @@ try {
                   );
             target.closest("details")?.setAttribute("open", "");
             target.click();
-            await wait(5);
+            await wait(40);
             const stats = {
                 expected: u.exercises.length,
                 checked: 0,
@@ -125,7 +125,9 @@ try {
                 if (longer[value]) {
                   fill(input, value);
                   button.click();
-                  await wait(5);
+                  // The minimum-word hint is also returned only after the
+                  // answer history has been stored. Wait before editing.
+                  for (let j = 0; j < 300 && (button.disabled || !$("#feedback").innerText.trim()); j++) await wait(12);
                   if (
                     !$("#feedback").innerText.includes("۴ کلمه") ||
                     !$("#answerLabel").innerText.includes("۴ کلمه") ||
@@ -172,8 +174,10 @@ try {
               }
               fill(input, value);
               button.click();
-              for (let j = 0; j < 90 && button.disabled; j++) await wait(12);
+              // Saving an immutable response and progress may wait for a
+              // Web Lock. A click is not proof that feedback has rendered.
               const fb = $("#feedback");
+              for (let j = 0; j < 300 && (button.disabled || !fb.innerText.trim() || (n < u.exercises.length - 1 && next.disabled && !fb.classList.contains("bad"))); j++) await wait(12);
               stats.checked++;
               if (button.disabled || !fb.innerText.trim())
                 issue("missing feedback", n);
@@ -187,7 +191,8 @@ try {
                   break;
                 }
                 next.click();
-                await wait(1);
+                // Let the newly rendered task and input bindings settle.
+                await wait(40);
               }
             }
             return stats;

@@ -307,3 +307,33 @@ test("target text and headings have their own reading direction even with Persia
     );
   }
 });
+
+for (const supportLanguage of ["fa", "de", "en"] as const) {
+  test(`${supportLanguage} asks about subject role after a safe spelling repair`, () => {
+    const response =
+      "Die Entscheidung, die gestern getreffen wurde, betreffen viele Familien.";
+    const result = buildCorrectionFeedback({
+      language: "de",
+      supportLanguage,
+      response,
+      openWriting: true,
+      verdict: "not_assessed",
+    });
+    expect(result.correction).toBe(
+      "Die Entscheidung, die gestern getroffen wurde, betreffen viele Familien.",
+    );
+    expect(result.usageNote?.kind).toBe("clarify");
+    expect(result.usageNote?.example).toContain("betrifft viele Familien");
+    expect(result.usageNote?.message).toContain("betreffen");
+    expect(result.verdict).toBe("not_assessed");
+    expect(
+      buildCorrectionFeedback({
+        language: "de",
+        supportLanguage,
+        response: "Die Maßnahme betrifft viele Familien.",
+        openWriting: true,
+        verdict: "not_assessed",
+      }).correction,
+    ).toBeNull();
+  });
+}

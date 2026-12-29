@@ -1681,3 +1681,97 @@ test("integrated skills advances automatically only with evidence for the curren
   expect(result.conflicts).toEqual([]);
   expect(result.rows).toEqual(cloud);
 });
+
+for (const language of ["en", "de"] as const) {
+  const prefix = `automaticity:v2:${language}:`;
+  test(`${language}: a silently dropped sync write rolls back the batch`, () => {
+    const db = store();
+    const d = prefix + "grammar-draft:qa",
+      level = prefix + "level";
+    db.setItem(d, write("original"));
+    db.setItem(level, "A1");
+    const before = collectProgress(db, language),
+      next = new Map(before);
+    next.set(d, write("incoming"));
+    next.set(level, "B2");
+    const set = db.setItem;
+    db.setItem = (k, v) => {
+      if (k !== level) set(k, v);
+    };
+    expect(() => writeChanges(db, before, next, language)).toThrow();
+    expect(db.getItem(d)).toBe(write("original"));
+    expect(db.getItem(level)).toBe("A1");
+  });
+  test(`${language}: a silently dropped sync removal is not reported as applied`, () => {
+    const db = store();
+    const d = prefix + "grammar-draft:qa",
+      level = prefix + "level";
+    db.setItem(d, write("original"));
+    db.setItem(level, "A1");
+    const before = collectProgress(db, language),
+      next = new Map(before);
+    next.set(d, write("incoming"));
+    next.delete(level);
+    const remove = db.removeItem;
+    db.removeItem = (k) => {
+      if (k !== level) remove(k);
+    };
+    expect(() => writeChanges(db, before, next, language)).toThrow();
+    expect(db.getItem(d)).toBe(write("original"));
+    expect(db.getItem(level)).toBe("A1");
+  });
+  test(`${language}: cannot create remote pairing if the local recovery code was not retained`, async () => {
+    const db = store(),
+      key = connectionKey(language),
+      calls: string[] = [];
+    const set = db.setItem;
+    db.setItem = (k, v) => {
+      if (k !== key) set(k, v);
+    };
+    const client = createProgressSync(language, {
+      db,
+      path: () => "/",
+      editing: () => false,
+      refresh: () => {},
+      send: async (_bearer, body) => {
+        calls.push(body.action);
+        return { etag: '"qa"' };
+      },
+    });
+    await client.create();
+    expect(calls).toEqual([]);
+    expect(db.getItem(key)).toBeNull();
+    expect(client.state().status).not.toBe("ready");
+  });
+  test(`${language}: an unretained unlink does not report off or continue synchronization`, async () => {
+    const db = store(),
+      key = connectionKey(language),
+      calls: string[] = [];
+    const client = createProgressSync(language, {
+      db,
+      path: () => "/",
+      editing: () => false,
+      refresh: () => {},
+      send: async (_bearer, body) => {
+        calls.push(body.action);
+        return { etag: '"qa"' };
+      },
+    });
+    await client.create();
+    expect(client.state().status).toBe("ready");
+    const remove = db.removeItem;
+    db.removeItem = (k) => {
+      if (k !== key) remove(k);
+    };
+    client.disconnect();
+    expect(client.state().status).toBe("error");
+    expect(db.getItem(key)).not.toBeNull();
+    const callsBefore = [...calls];
+    await client.sync();
+    expect(calls).toEqual(callsBefore);
+    db.removeItem = remove;
+    client.disconnect();
+    expect(client.state().status).toBe("off");
+    expect(db.getItem(key)).toBeNull();
+  });
+}

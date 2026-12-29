@@ -1687,6 +1687,7 @@
       </div>
       <div class="toast" id="toast" role="status"></div>
     </div>
+    <script src="/device-access/daily-session.js"></script>
     <script src="/learning-core/adherence-shadow.js"></script>
     <script src="/learning-core/forced-output-booster.js"></script>
     <script>
@@ -1961,13 +1962,9 @@
         document.getElementById("side"),
         document.getElementById("menu"),
       );
-      const dailySessionKey = "english-automaticity:daily-session:v1";
       const readDailySession = () => {
-        try {
-          return JSON.parse(localStorage.getItem(dailySessionKey) || "{}");
-        } catch {
-          return {};
-        }
+        try { return window.EnglishDailySession.read(localStorage); }
+        catch { return { completedActivities: [], mistakes: [], unreadable: true }; }
       };
       const shadowFlagEnabled = () =>
         new URLSearchParams(location.search).get("adherence-shadow") === "1";
@@ -2037,15 +2034,14 @@
           const done = completed.has(index + 1);
           card.classList.toggle("done", done);
           const tag = card.querySelector(".tag");
-          if (done) {
-            tag.textContent = "Completed";
-            tag.className = "tag green";
-          }
+          if (!tag.dataset.originalClass) { tag.dataset.originalClass = tag.className; tag.dataset.originalText = tag.textContent; }
+          tag.textContent = done ? "Completed" : tag.dataset.originalText;
+          tag.className = done ? "tag green" : tag.dataset.originalClass;
           card.querySelector(".bar span").style.width = done ? "100%" : "0";
         });
         const percent = Math.round((completed.size / cards.length) * 100);
         document.getElementById("activity-summary").textContent =
-          `${completed.size} of ${cards.length} activities complete`;
+          session.unreadable ? "Daily progress unavailable — export a backup" : `${completed.size} of ${cards.length} activities complete`;
         document.getElementById("progress-value").innerHTML =
           `${percent}<span>%</span>`;
         document
@@ -2057,21 +2053,26 @@
         Number(localStorage.getItem("english-daily-minutes") || "15"),
       );
       window.addEventListener("pageshow", refreshDailyProgress);
+      window.addEventListener("focus", refreshDailyProgress);
+      let midnightTimer;
+      function scheduleDailyRefresh() {
+        clearTimeout(midnightTimer);
+        const now = new Date(), midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        midnightTimer = setTimeout(() => { refreshDailyProgress(); scheduleDailyRefresh(); }, Math.max(100, midnight.getTime() - now.getTime() + 50));
+      }
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) { refreshDailyProgress(); scheduleDailyRefresh(); } });
+      scheduleDailyRefresh();
+      window.addEventListener("storage", (event) => { if (!event.key || event.key === window.EnglishDailySession.key) refreshDailyProgress(); });
       document.querySelectorAll(".activity .open").forEach((button, index) =>
-        button.addEventListener("click", () => {
+        button.addEventListener("click", async () => {
           const activity = index + 1,
             level = levelSelect.value,
             topic = dailyTopic(level);
-          const session = {
-            ...readDailySession(),
-            level,
-            topic,
-            currentActivity: activity,
-            startedAt: new Date().toISOString(),
-            completedActivities: readDailySession().completedActivities || [],
-            mistakes: readDailySession().mistakes || [],
-          };
-          localStorage.setItem(dailySessionKey, JSON.stringify(session));
+          try {
+            await window.EnglishDailySession.update(localStorage, (session) => ({
+              ...session, level, topic, currentActivity: activity, startedAt: new Date().toISOString(),
+            }));
+          } catch { notify("Your daily activity could not be saved. Export a backup before retrying."); return; }
           const routes = [
             "/grammar",
             "/studio",

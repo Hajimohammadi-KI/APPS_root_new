@@ -1307,6 +1307,7 @@
     <link rel="stylesheet" href="/device-access/writing.css" />
     <script src="/device-access/writing.js"></script>
     <script src="/device-access/grammar-drafts.js"></script>
+    <script src="/device-access/german-daily-session.js"></script>
     <script defer blocking="render" src="/device-access/grammar-layout.js"></script>
     <script defer blocking="render" src="/device-access/learning-path.js"></script>
     <link rel="stylesheet" href="/device-access/page-chrome.css" />
@@ -1849,12 +1850,12 @@
           const toast = $("#toast");
           const params = new URLSearchParams(location.search);
           const dailyContext =
-            params.get("from") === "daily"
+            params.get("from") === "daily" && [1, 4].includes(Number(params.get("activity"))) && Boolean(params.get("topic")?.trim()) && /^(?:A1|A2|B1|B2|C1|C2)$/u.test(params.get("level") || "A1")
               ? {
-                  activity: Number(params.get("activity") || 1),
+                  activity: Number(params.get("activity")),
                   level: params.get("level") || "A1",
                   topic: params.get("topic") || "",
-                  returnTo: params.get("return") || "/heute",
+                  returnTo: "/heute",
                 }
               : null;
           const dailySessionKey = "deutsch-automaticity:daily-session:v1";
@@ -2048,37 +2049,21 @@
             feedback.removeAttribute("style");
             answer.focus();
           });
-          const finishDailyActivity = () => {
-            const session = JSON.parse(
-              localStorage.getItem(dailySessionKey) || "{}",
-            );
-            const completed = [
-              ...new Set([
-                ...(session.completedActivities || []),
-                dailyContext.activity,
-              ]),
-            ];
-            const mistakes = lastMistake
-              ? [
-                  ...(session.mistakes || []),
-                  {
-                    activity: dailyContext.activity,
-                    topic: requestedTopic || $("#lessonTitle").textContent,
-                    answer: lastMistake,
-                  },
-                ]
-              : session.mistakes || [];
-            localStorage.setItem(
-              dailySessionKey,
-              JSON.stringify({
+          const finishDailyActivity = async () => {
+            if (!dailyContext) return;
+            try {
+              await globalThis.GermanDailySession.update(localStorage, session => ({
                 ...session,
                 currentActivity: dailyContext.activity,
-                completedActivities: completed,
-                mistakes,
-                updatedAt: new Date().toISOString(),
-              }),
-            );
-            $("#dailyCompleteDialog").showModal();
+                completedActivities: [...session.completedActivities, dailyContext.activity],
+                mistakes: lastMistake
+                  ? [...session.mistakes, { activity: dailyContext.activity, topic: requestedTopic || $("#lessonTitle").textContent, answer: lastMistake }]
+                  : session.mistakes,
+              }));
+              $("#dailyCompleteDialog").showModal();
+            } catch {
+              notify("Dein Tagesfortschritt konnte nicht gespeichert werden. Exportiere zuerst eine Sicherung.");
+            }
           };
           $("#previousBtn").addEventListener("click", () => {
             if (taskIndex > 0) {

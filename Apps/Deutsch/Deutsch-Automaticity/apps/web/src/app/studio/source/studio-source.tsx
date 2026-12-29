@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizeDailySessionMinutes } from "@automaticity/learning-core";
 import { useLearnerState } from "@/features/learner-state/learner-state-provider";
 import { playTeacherAudioByContextKey } from "@/lib/teacher-content";
+import { germanDailySession } from "@/lib/german-daily-session";
 import { StaffOnly } from "@/components/staff-access";
 import {
   conversationTopics,
@@ -63,7 +64,6 @@ const modeCards: readonly ModeCard[] = [
     "Aufnehmen und genau nachhören; ohne erfundene Aussprachewertung.",
   ],
 ];
-const dailySessionKey = "deutsch-automaticity:daily-session:v1";
 
 export default function Home() {
   const { state, updateLearnerProfile } = useLearnerState();
@@ -130,36 +130,30 @@ export default function Home() {
     fallbackTopic;
   const maxSeconds = practiceMode === "challenge" ? 60 : 120;
 
-  function finishDailyActivity(evaluation: EvaluationResponse) {
+  async function finishDailyActivity(evaluation: EvaluationResponse) {
     if (dailyActivity === null) return;
-    const current = JSON.parse(localStorage.getItem(dailySessionKey) || "{}");
-    const completed = [
-      ...new Set([...(current.completedActivities || []), dailyActivity]),
-    ];
-    const mistakes = evaluation.issues.length
-      ? [
-          ...(current.mistakes || []),
+    try {
+      await germanDailySession.update(localStorage, (current) => ({
+        ...current,
+        currentActivity: dailyActivity,
+        completedActivities: [...current.completedActivities, dailyActivity],
+        mistakes: [
+          ...current.mistakes,
           ...evaluation.issues.map((issue) => ({
             activity: dailyActivity,
             topic: selected.topic,
             message: issue.message,
             correction: evaluation.corrected,
           })),
-        ]
-      : current.mistakes || [];
-    localStorage.setItem(
-      dailySessionKey,
-      JSON.stringify({
-        ...current,
-        currentActivity: dailyActivity,
-        completedActivities: completed,
-        mistakes,
-        updatedAt: new Date().toISOString(),
-      }),
-    );
-    setDailyComplete(true);
+        ],
+      }));
+      setDailyComplete(true);
+    } catch {
+      recorder.setMessage(
+        "Die Antwort wurde gespeichert, aber der Tagesfortschritt konnte nicht gespeichert werden. Exportiere zuerst eine Sicherung.",
+      );
+    }
   }
-
   const recorder = useStudioRecorder({
     language,
     selected,

@@ -990,33 +990,62 @@ export function writeChanges(
     changed.set(k, value);
   }
   const full = legacyKey(lang);
-  if (legacyChanged)
+  const legacyRaw = legacyChanged ? db.getItem(full) : null;
+  if (legacyChanged) {
+    if (
+      !sameRows(
+        collectLegacy(legacyRaw, lang),
+        new Map([...before].filter(([key]) => key.startsWith("legacy:"))),
+      )
+    )
+      throw Error("retry");
     changed.set(
       full,
       applyLegacy(
-        db.getItem(full),
+        legacyRaw,
         lang,
         new Map([...next].filter(([key]) => key.startsWith("legacy:"))),
       ),
     );
-  const undo = new Map<string, string | null>();
+  }
+  const undo = new Map<
+    string,
+    { before: string | null; after: string | null }
+  >();
   try {
     for (const [k, v] of changed) {
       const original = db.getItem(k);
       if (
-        k !== full &&
-        (original === null ? undefined : clean(k, original, lang)) !==
-          before.get(k)
+        k === full
+          ? original !== legacyRaw
+          : (original === null ? undefined : clean(k, original, lang)) !==
+            before.get(k)
       )
         throw Error("retry");
+      undo.set(k, { before: original, after: v });
       if (v === null) db.removeItem(k);
       else db.setItem(k, v);
-      undo.set(k, original);
+      if (db.getItem(k) !== v) throw Error("sync_not_retained");
     }
   } catch (error) {
-    for (const [k, old] of [...undo].reverse())
-      if (old === null) db.removeItem(k);
-      else db.setItem(k, old);
+    let incomplete = false;
+    for (const [k, old] of [...undo].reverse()) {
+      try {
+        const current = db.getItem(k);
+        if (current === old.before) continue;
+        // Do not overwrite another tab's intervening change during rollback.
+        if (current !== old.after) {
+          incomplete = true;
+          continue;
+        }
+        if (old.before === null) db.removeItem(k);
+        else db.setItem(k, old.before);
+        if (db.getItem(k) !== old.before) incomplete = true;
+      } catch {
+        incomplete = true;
+      }
+    }
+    if (incomplete) throw Error("sync_rollback_incomplete");
     throw error;
   }
 }

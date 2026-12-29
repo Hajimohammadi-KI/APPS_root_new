@@ -43,6 +43,7 @@
 </style>
 <link rel="stylesheet" href="/device-access/mobile-drawer.css">
 <script src="/device-access/mobile-drawer.js"></script>
+<script src="/device-access/german-daily-session.js"></script>
 <link rel="stylesheet" href="/device-access/writing.css">
 <script defer blocking="render" src="/device-access/learning-path.js"></script><link rel="stylesheet" href="/device-access/page-chrome.css"><script defer blocking="render" src="/device-access/navigation-config.js"></script><script defer blocking="render" src="/device-access/page-chrome.js"></script><link rel="stylesheet" href="/device-access/calm-theme.css"><link rel="stylesheet" href="/device-access/explanation-language.css"><link rel="stylesheet" href="/device-access/worksheet.css"><script defer src="/learning-core/support-language.js"></script></head>
 <body class="language-workspace daily-workspace">
@@ -98,7 +99,7 @@ const durationPlans={
   30:{minutes:[4,4,6,4,4,4,4],units:[2,2,2,2,2,2,2]},
   45:{minutes:[6,6,9,6,6,6,6],units:[3,3,3,3,3,3,3]}
 };
-const readDailySession=()=>{try{return JSON.parse(localStorage.getItem(dailySessionKey)||'{}')}catch{return {}}};
+const readDailySession=()=>{try{return globalThis.GermanDailySession.read(localStorage)}catch{return {completedActivities:[],mistakes:[]}}};
 const readLearnerState=()=>{try{return JSON.parse(localStorage.getItem(learnerStateKey)||localStorage.getItem('german-automaticity:v20')||localStorage.getItem('grammar-automaticity:de')||'{}')}catch{return {}}};
 const shadowFlagEnabled=()=>new URLSearchParams(location.search).get('adherence-shadow')==='1';
 const daysSince=(value)=>{const time=Date.parse(value||'');return Number.isFinite(time)?Math.max(0,Math.floor((Date.now()-time)/86400000)):365};
@@ -153,17 +154,22 @@ const storedDuration=Number(localStorage.getItem(dailyDurationKey)||readLearnerS
 applyDailyDuration(storedDuration);
 document.querySelectorAll('.time').forEach(button=>button.addEventListener('click',()=>{applyDailyDuration(Number(button.dataset.min),true);refreshAdherenceShadow(Number(button.dataset.min))}));
 const refreshDailyProgress=()=>{const session=readDailySession(),completed=new Set(session.completedActivities||[]),cards=[...document.querySelectorAll('.activity')];cards.forEach((card,index)=>{const done=completed.has(index+1);card.classList.toggle('done',done);const tag=card.querySelector('.tag');if(done){tag.textContent='Abgeschlossen';tag.className='tag green';}card.querySelector('.bar span').style.width=done?'100%':'0'})};
-refreshDailyProgress();window.addEventListener('pageshow',refreshDailyProgress);
+refreshDailyProgress();
+window.addEventListener('pageshow',refreshDailyProgress);window.addEventListener('focus',refreshDailyProgress);window.addEventListener('storage',event=>{if(!event.key||event.key===dailySessionKey)refreshDailyProgress()});setInterval(refreshDailyProgress,60000);
 refreshAdherenceShadow(selectedDuration);
-document.querySelectorAll('.activity .open').forEach((button,index)=>button.addEventListener('click',()=>{
+document.querySelectorAll('.activity .open').forEach((button,index)=>button.addEventListener('click',async()=>{
   const activity=index+1;
   const card=button.closest('.activity');
   const minutes=Number(card.dataset.minutes);
   const units=Number(card.dataset.units);
   const level=currentLevel();
   const topic=requestedDailyTopic||((index===0||index===3)?grammarTopicByLevel[level]:focusByLevel[level])||focusByLevel.A1;
-  const previous=readDailySession();
-  localStorage.setItem(dailySessionKey,JSON.stringify({...previous,level,topic,sessionMinutes:selectedDuration,currentActivity:activity,activityMinutes:minutes,practiceUnits:units,startedAt:new Date().toISOString(),completedActivities:previous.completedActivities||[],mistakes:previous.mistakes||[]}));
+  try {
+    await globalThis.GermanDailySession.update(localStorage, previous=>({...previous,level,topic,sessionMinutes:selectedDuration,currentActivity:activity,activityMinutes:minutes,practiceUnits:units,startedAt:new Date().toISOString()}));
+  } catch {
+    notify("Dein Tagesplan konnte nicht gespeichert werden. Exportiere zuerst eine Sicherung.");
+    return;
+  }
   const routes=['/grammatik','/studio','/studio','/grammatik','/automatik','/automatik','/wiederholungen'];
   const query=new URLSearchParams({from:'daily',activity:String(activity),session:String(selectedDuration),minutes:String(minutes),units:String(units),level,topic,return:'/heute'});
   location.href=`${routes[index]||'/heute'}?${query}`;

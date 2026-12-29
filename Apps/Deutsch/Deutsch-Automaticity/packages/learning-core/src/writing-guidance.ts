@@ -662,6 +662,21 @@ function englishChoice(s: string, n: Note) {
 // A neutral written order is an option, not proof that a phrase in the
 // German Nachfeld is ungrammatical. Avoid replacing a possible emphasis.
 function germanChoice(s: string, n: Note) {
+  // A feminine first noun is compatible with nominative and accusative.
+  // Before a plural predicate, an animate plural after it may be the subject.
+  // Never infer the semantic roles from word position or rewrite the verb.
+  if (
+    /^Die (?:Entscheidung|Maßnahme|Regelung|Änderung|Regel)(?:, die [^,;:]{3,110},)? betreffen (?:viele|mehrere|zahlreiche|einige) (?:Familien|Menschen|Personen|Betriebe|Unternehmen|Kunden|Mitarbeiter|Studierende)[.!?]?$/u.test(
+      s,
+    )
+  )
+    return n(
+      "clarify",
+      "Die Entscheidung betrifft viele Familien. · Viele Familien betreffen die Entscheidung.",
+      "فاعل کدام است؟ اگر تصمیم بر خانواده‌ها اثر می‌گذارد، betrifft درست است. اگر Familien فاعل باشد، betreffen درست است. ترتیب کلمات به‌تنهایی فاعل را مشخص نمی‌کند؛ معنی موردنظرت را بررسی کن.",
+      "Which noun is the subject? If the decision affects the families, use betrifft. If the families are the subject, betreffen is correct. German word order alone does not determine the subject; check your intended meaning.",
+      "Was ist das Subjekt? Wirkt die Entscheidung auf die Familien, lautet das Verb betrifft. Sind die Familien das Subjekt, lautet es betreffen. Die Wortstellung allein bestimmt das Subjekt nicht; prüfe deine beabsichtigte Bedeutung.",
+    );
   const number = askNumber(s, "de", n);
   if (number) return number;
   const manner = mannerExample(s);

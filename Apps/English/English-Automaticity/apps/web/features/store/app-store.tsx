@@ -203,7 +203,7 @@ function persistAppState(state: AppState) {
   if (typeof window === "undefined") return false;
   // An unreadable previous value was already quarantined during hydration,
   // so saving never depends on parsing what is currently stored.
-  if (!writeStoredState(localStorage, STORAGE_KEY, state)) return false;
+  if (!writeStoredState(localStorage, STORAGE_KEY, state, STORAGE_RECOVERY_NAMESPACE)) return false;
   void syncLegacyPracticeInBrowser("en").catch((error) =>
     window.dispatchEvent(
       new CustomEvent("automaticity-sync-error", { detail: String(error) }),
@@ -867,7 +867,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       setState(migrateLegacy());
       if (stored.kind === "corrupt")
         setRecoveryNotice(
-          "The saved progress could not be read, so the app started from defaults. The unreadable copy was kept in this browser and is included in a Settings export.",
+          stored.quarantineKey === STORAGE_KEY ? "The saved progress could not be read. Its original data is protected and new changes cannot be saved until you export a backup or restore valid progress." : "The saved progress could not be read, so the app started from defaults. The unreadable copy was kept in this browser and is included in a Settings export.",
         );
     }
     setHydrated(true);

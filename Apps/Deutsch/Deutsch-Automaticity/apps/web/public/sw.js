@@ -3,7 +3,7 @@
 // Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
 // Refresh the device report layout without clearing saved learner observations.
 // Refresh English and German review forms without touching learner choices.
-const CACHE = "deutschflow-web-2026.12.29.1";
+const CACHE = "deutschflow-web-2026.12.29.2";
 // Every Next.js document needs its own build assets.
 const APP_PAGES = [
   "/",
@@ -35,6 +35,7 @@ const CORE = [
   "/replacements/de/grammar-catalog.js?v=20261102-content-2",
   "/device-access/learning-path.js",
   "/device-access/grammar-drafts.js",
+  "/device-access/german-daily-session.js",
   "/device-access/writing.js",
   "/device-access/writing.css",
   "/device-access/grammar-layout.js",

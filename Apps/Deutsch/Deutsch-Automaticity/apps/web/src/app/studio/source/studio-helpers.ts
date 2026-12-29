@@ -169,7 +169,13 @@ export function safeSameOriginPath(
   if (!value) return fallback;
   try {
     const candidate = new URL(value, origin);
-    if (candidate.origin !== origin) return fallback;
+    if (
+      candidate.origin !== origin ||
+      candidate.username ||
+      candidate.password ||
+      candidate.pathname.startsWith("//")
+    )
+      return fallback;
     return `${candidate.pathname}${candidate.search}${candidate.hash}`;
   } catch {
     return fallback;
@@ -208,6 +214,7 @@ export function readStudioEntry(
   const params = new URLSearchParams(search);
   if (params.get("from") !== "daily") return null;
   const activity = Number(params.get("activity"));
+  if (activity !== 2 && activity !== 3) return null;
   const requestedLevel = params.get("level");
   const requestedTopic = params.get("topic")?.toLowerCase();
   const matching =
@@ -222,7 +229,7 @@ export function readStudioEntry(
       (topic) => !requestedLevel || topic.level === requestedLevel,
     );
   return {
-    activity: Number.isFinite(activity) ? activity : 2,
+    activity,
     returnPath: safeSameOriginPath(params.get("return"), "/heute", origin),
     level: requestedLevel,
     topicId: matching?.id ?? null,

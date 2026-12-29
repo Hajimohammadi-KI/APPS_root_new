@@ -295,6 +295,9 @@ async function snapshotDatabase(
   if (!db) return null;
   try {
     const names = [...db.objectStoreNames];
+    // IndexedDB rejects a transaction with an empty store list. An empty
+    // database is valid and must not prevent backing up the other progress.
+    if (!names.length) return { name, version: db.version, stores: [] };
     const transaction = db.transaction(names, "readonly");
     const done = completed(transaction);
     const pending = names.map(async (storeName) => {
@@ -473,6 +476,7 @@ async function writeJournal(
 async function applySnapshot(
   p: BrowserPersistence,
   backup: CompleteBackup,
+  rollbackAddedKeys?: readonly string[],
 ): Promise<void> {
   // Decode before opening write transactions, which must not await external work.
   for (const snapshot of backup.databases) {
@@ -507,6 +511,7 @@ async function applySnapshot(
         if (!db.objectStoreNames.contains(store.name))
           throw new Error("Database layout differs; restore stopped.");
       }
+      if (!values.length) continue;
       const transaction = db.transaction(
         values.map((store) => store.name),
         "readwrite",
@@ -535,12 +540,23 @@ async function applySnapshot(
     const key = p.storage.key(i);
     if (key && ownsStorageKey(key, backup.language)) existing.push(key);
   }
+  // On rollback remove only keys introduced by the failed import, before
+  // restoring original bytes (which may need the freed storage quota). Do not
+  // apply compatibility exceptions to these known-new keys, or remove unrelated
+  // keys that another tab may have created in the meantime.
+  if (rollbackAddedKeys !== undefined)
+    for (const key of rollbackAddedKeys) {
+      p.storage.removeItem(key);
+      if (p.storage.getItem(key) !== null)
+        throw new Error("Introduced backup data could not be removed.");
+    }
   for (const [key, value] of backup.localStorage) p.storage.setItem(key, value);
-  for (const key of keysRemovedByRestore(
-    existing,
-    backup.localStorage.map(([key]) => key),
-  ))
-    p.storage.removeItem(key);
+  if (rollbackAddedKeys === undefined)
+    for (const key of keysRemovedByRestore(
+      existing,
+      backup.localStorage.map(([key]) => key),
+    ))
+      p.storage.removeItem(key);
   for (const [key, value] of backup.localStorage)
     if (p.storage.getItem(key) !== value)
       throw new Error("Restored state could not be verified.");
@@ -582,7 +598,9 @@ export function keysRemovedByRestore(
 /** Deletes every record of one language that a complete backup covers, on the
  * learner's explicit request (the settings offer a backup first). Other apps'
  * keys and stored credentials stay. Databases go first: when another tab keeps
- * one open, the deletion stops before any progress in localStorage is removed. */
+ * one open, localStorage is not yet removed. IndexedDB deletion cannot be
+ * cancelled once requested; earlier databases or the blocked database may be
+ * deleted even if completion times out. Never claim nothing was deleted. */
 export async function deleteCompleteLearnerData(
   persistence: BrowserPersistence,
   language: Language,
@@ -597,8 +615,8 @@ export async function deleteCompleteLearnerData(
           reject(
             new Error(
               language === "en"
-                ? "Close the app's other tabs and windows, then try again. Your learning progress was not deleted."
-                : "Schließe die anderen Tabs und Fenster der App und versuche es erneut. Dein Lernfortschritt wurde nicht gelöscht.",
+                ? "Close the app's other tabs and windows, then try again. Local text progress is still present, but some stored audio or other database records may have been deleted or may still be pending deletion."
+                : "Schließe die anderen Tabs und Fenster der App und versuche es erneut. Der lokale Textfortschritt ist noch vorhanden, aber gespeicherte Audios oder andere Datenbankeinträge können bereits gelöscht sein oder noch gelöscht werden.",
             ),
           ),
         blockedAfterMs,
@@ -648,7 +666,25 @@ export async function recoverInterruptedRestore(
   }
   if (!pending) return false;
   const before = await validateCompleteBackup(pending, language);
-  await applySnapshot(persistence, before);
+  // New journals explicitly list the import keys absent from the pre-import
+  // snapshot. Old journals remain readable with their original semantics. The
+  // list is included in the backup checksum and is revalidated before use.
+  const added = isRecord(pending) ? pending.rollbackAddedKeys : undefined;
+  if (added !== undefined) {
+    const originals = new Set(before.localStorage.map(([key]) => key));
+    if (
+      !Array.isArray(added) ||
+      added.some(
+        (key) =>
+          typeof key !== "string" ||
+          !ownsStorageKey(key, language) ||
+          originals.has(key),
+      ) ||
+      new Set(added).size !== added.length
+    )
+      throw new Error("Invalid recovery key list; nothing was restored.");
+  }
+  await applySnapshot(persistence, before, added as string[] | undefined);
   await writeJournal(persistence.indexedDB, language, null);
   return true;
 }
@@ -710,8 +746,16 @@ export async function restoreCompleteBackup(
       })),
   ];
   const { sha256: _checksum, ...originalPayload } = original;
-  const rollbackPayload = { ...originalPayload, databases: rollbackDatabases };
-  const before: CompleteBackup = {
+  const originals = new Set(original.localStorage.map(([key]) => key));
+  const rollbackAddedKeys = backup.localStorage
+    .map(([key]) => key)
+    .filter((key) => !originals.has(key));
+  const rollbackPayload = {
+    ...originalPayload,
+    databases: rollbackDatabases,
+    rollbackAddedKeys,
+  };
+  const before: CompleteBackup & { rollbackAddedKeys: string[] } = {
     ...rollbackPayload,
     sha256: await sha256(JSON.stringify(rollbackPayload)),
   };
@@ -722,7 +766,7 @@ export async function restoreCompleteBackup(
     await writeJournal(persistence.indexedDB, language, null);
   } catch (error) {
     try {
-      await applySnapshot(persistence, before);
+      await applySnapshot(persistence, before, rollbackAddedKeys);
       await writeJournal(persistence.indexedDB, language, null);
     } catch {
       throw new Error(

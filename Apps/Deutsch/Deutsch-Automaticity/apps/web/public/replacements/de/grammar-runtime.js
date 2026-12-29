@@ -17,12 +17,12 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
   const learnerStateKey = "GrammarAutomaticityV11_de";
   const dailySessionKey = "deutsch-automaticity:daily-session:v1";
   const dailyContext =
-    params.get("from") === "daily"
+    params.get("from") === "daily" && [1, 4].includes(Number(params.get("activity"))) && Boolean(params.get("topic")?.trim()) && /^(?:A1|A2|B1|B2|C1|C2)$/u.test(params.get("level") || "A1")
       ? {
-          activity: Number(params.get("activity") || 1),
+          activity: Number(params.get("activity")),
           topic: params.get("topic") || "",
           level: params.get("level") || "A1",
-          returnTo: params.get("return") || "/heute",
+          returnTo: "/heute",
         }
       : null;
 
@@ -30,6 +30,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
   let exerciseIndex = 0;
   let explanationLanguage = "Deutsch";
   let checkingOpenProduction = false;
+  let savingResponse = false;
   let toastTimer;
   let drafts;
 
@@ -490,40 +491,43 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       .map((dimension) => labels[dimension] || dimension)
       .join(", ");
   };
-  const recordGrammarError = (unit, exercise, answer, category, corrected) => {
+  const recordGrammarError = async (unit, exercise, answer, category, corrected) => {
     const key = "deutschflow:grammar-error-patterns:v1";
-    const existing = readJson(key, []);
-    const rows = Array.isArray(existing) ? existing : [];
     const metadata = exerciseMetadata(exercise);
     const signature = `${unit.level}:${unit.title}:${category}`;
-    const current = rows.find((row) => row.signature === signature);
-    const next = current
-      ? rows.map((row) =>
-          row.signature === signature
-            ? {
-                ...row,
-                occurrences: row.occurrences + 1,
-                lastSeenAt: new Date().toISOString(),
-              }
-            : row,
-        )
-      : [
-          ...rows,
-          {
-            signature,
-            level: unit.level,
-            topic: unit.title,
-            contentType:
-              metadata?.contentType || unit.contentType || "sentence",
-            category,
-            corrected,
-            occurrences: 1,
-            lastSeenAt: new Date().toISOString(),
-          },
-        ];
-    localStorage.setItem(key, JSON.stringify(next.slice(-200)));
+    const seenAt = new Date().toISOString();
+    const persist = () => {
+      const raw = localStorage.getItem(key);
+      const rows = raw === null ? [] : JSON.parse(raw);
+      if (!Array.isArray(rows) || !rows.every(row =>
+        row && typeof row === "object" &&
+        typeof row.signature === "string" &&
+        Number.isSafeInteger(row.occurrences) && row.occurrences >= 1))
+        throw new Error("Unreadable grammar error notebook");
+      const current = rows.find(row => row.signature === signature);
+      const next = current
+        ? rows.map(row => row.signature === signature
+          ? {...row, occurrences: row.occurrences + 1, lastSeenAt: seenAt}
+          : row)
+        : [...rows, {
+          signature,
+          level: unit.level,
+          topic: unit.title,
+          contentType: metadata?.contentType || unit.contentType || "sentence",
+          category,
+          corrected,
+          occurrences: 1,
+          lastSeenAt: seenAt,
+        }];
+      const bytes = JSON.stringify(next.slice(-200));
+      localStorage.setItem(key, bytes);
+      if (localStorage.getItem(key) !== bytes)
+        throw new Error("Grammar error notebook write not retained");
+    };
+    if (typeof navigator !== "undefined" && navigator.locks?.request)
+      await navigator.locks.request(key, persist);
+    else persist();
   };
-
   // Match a German article and a singular predicate, not the English
   // demonstrative "these". This evidence only permits a local preview.
   const thesisSubject = (text) =>
@@ -785,17 +789,15 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       : "";
   const learnerAllowsOnlineAI = () => window.languageGrammarTutor.allowed("de");
 
-  const saveOpenResponse = (
+  const saveOpenResponse = async (
     unit,
     exercise,
     learnerIntentFa,
     response,
     outcome,
   ) => {
-    const rows = JSON.parse(localStorage.getItem(productionKey) || "[]");
-    if (!Array.isArray(rows)) throw new Error("Unreadable response history");
     const metadata = exerciseMetadata(exercise);
-    rows.push({
+    const row = {
       version: 2,
       level: unit.level,
       topic: unit.title,
@@ -805,10 +807,20 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       assistanceUsed: drafts?.assisted ?? false,
       outcome,
       occurredAt: new Date().toISOString(),
-    });
-    localStorage.setItem(productionKey, JSON.stringify(rows));
+    };
+    const persist = () => {
+      const raw = localStorage.getItem(productionKey);
+      const rows = raw === null ? [] : JSON.parse(raw);
+      if (!Array.isArray(rows)) throw new Error("Unreadable response history");
+      const bytes = JSON.stringify([...rows, row]);
+      localStorage.setItem(productionKey, bytes);
+      if (localStorage.getItem(productionKey) !== bytes)
+        throw new Error("Response history write not retained");
+    };
+    if (typeof navigator !== "undefined" && navigator.locks?.request)
+      await navigator.locks.request(productionKey, persist);
+    else persist();
   };
-
   const tutorContext = (unit, exercise, learnerIntentFa, answer) => ({
     language: "de",
     topic: unit.title,
@@ -1082,15 +1094,15 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       : copy.closedPlaceholder;
     const checkButton = $("#checkBtn");
     checkButton.textContent = open ? copy.evaluate : copy.check;
-    checkButton.disabled = checkingOpenProduction;
-    checkButton.setAttribute("aria-busy", String(checkingOpenProduction));
+    checkButton.disabled = checkingOpenProduction || savingResponse;
+    checkButton.setAttribute("aria-busy", String(checkingOpenProduction || savingResponse));
     const feedback = $("#feedback");
     feedback.textContent = "";
     feedback.className = "feedback";
     drafts?.load(`${unitKey(unit)}:${exerciseIndex}:${exercise[0]}`);
-    $("#previousBtn").disabled = checkingOpenProduction || exerciseIndex === 0;
+    $("#previousBtn").disabled = checkingOpenProduction || savingResponse || exerciseIndex === 0;
     $("#nextBtn").disabled =
-      checkingOpenProduction || exerciseIndex === exercises.length - 1;
+      checkingOpenProduction || savingResponse || exerciseIndex === exercises.length - 1;
   };
 
   const renderLesson = (initialExercise = 0) => {
@@ -1206,27 +1218,20 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     });
   };
 
-  const markDailyComplete = () => {
-    if (!dailyContext) return;
-    const session = readJson(dailySessionKey, {});
-    const completedActivities = [
-      ...new Set([
-        ...(session.completedActivities || []),
-        dailyContext.activity,
-      ]),
-    ];
-    localStorage.setItem(
-      dailySessionKey,
-      JSON.stringify({
+  const markDailyComplete = async (unit, stillCurrent) => {
+    if (!dailyContext || unit.level !== dailyContext.level ||
+      normalize(unit.title) !== normalize(dailyContext.topic)) return;
+    try {
+      await globalThis.GermanDailySession.update(localStorage, session => ({
         ...session,
         currentActivity: dailyContext.activity,
-        completedActivities,
-        updatedAt: new Date().toISOString(),
-      }),
-    );
-    $("#dailyCompleteDialog")?.showModal();
+        completedActivities: [...session.completedActivities, dailyContext.activity],
+      }));
+      if (stillCurrent()) $("#dailyCompleteDialog")?.showModal();
+    } catch {
+      notify("Dein Tagesfortschritt konnte nicht gespeichert werden. Exportiere zuerst eine Sicherung.");
+    }
   };
-
   const markExerciseComplete = async (unit) => {
     const key = unitKey(unit),
       item = exerciseIndex,
@@ -1269,12 +1274,13 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     const completed = completedFor(unit).length;
     $(".crumbs .foundations").textContent =
       String(completed) + "/" + unit.exercises.length + " Übungen";
-    if (completed === unit.exercises.length) markDailyComplete();
+    if (completed === unit.exercises.length) await markDailyComplete(unit, stillCurrent);
+    if (!stillCurrent()) return null;
     return completed;
   };
 
   const checkAnswer = async () => {
-    if (checkingOpenProduction) return;
+    if (checkingOpenProduction || savingResponse) return;
     const unit = currentUnit();
     if (!unit) return;
     const exercise = unit.exercises?.[exerciseIndex] || [
@@ -1317,8 +1323,26 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       return;
     }
 
+    // Keep the submitted snapshot while waiting for another tab to release
+    // the response-history lock. Do not grade an edited or different task.
+    const submittedItem = exerciseIndex;
+    const submittedLanguage = explanationLanguage;
+    const currentSubmission = () =>
+      unitKey(currentUnit()) === unitKey(unit) &&
+      exerciseIndex === submittedItem &&
+      explanationLanguage === submittedLanguage &&
+      $("#answerInput").value.trim() === answer &&
+      $("#intentInput").value.trim() === learnerIntentFa;
+    savingResponse = true;
+    // The response append waits for a Web Lock. Keep navigation/check controls
+    // visibly busy rather than silently ignoring a learner's second click.
+    const savingButton = $("#checkBtn");
+    savingButton.disabled = true;
+    savingButton.setAttribute("aria-busy", "true");
+    $("#previousBtn").disabled = true;
+    $("#nextBtn").disabled = true;
     try {
-      saveOpenResponse(
+      await saveOpenResponse(
         unit,
         exercise,
         learnerIntentFa,
@@ -1326,11 +1350,23 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         open ? "submitted-unassessed" : "guided-practice",
       );
     } catch {
-      feedback.className = "feedback show bad";
-      feedback.textContent =
-        "Deine Antwort konnte nicht gespeichert werden. Lass diesen Tab offen und exportiere eine Sicherung.";
+      if (currentSubmission()) {
+        feedback.className = "feedback show bad";
+        feedback.textContent =
+          "Deine Antwort konnte nicht gespeichert werden. Lass diesen Tab offen und exportiere eine Sicherung.";
+      } else {
+        notify("Deine vorherige Antwort konnte nicht gespeichert werden.");
+      }
       return;
+    } finally {
+      savingResponse = false;
+      savingButton.disabled = checkingOpenProduction;
+      savingButton.setAttribute("aria-busy", String(checkingOpenProduction));
+      const currentExercises = currentUnit()?.exercises || [];
+      $("#previousBtn").disabled = checkingOpenProduction || exerciseIndex === 0;
+      $("#nextBtn").disabled = checkingOpenProduction || exerciseIndex >= currentExercises.length - 1;
     }
+    if (!currentSubmission()) return;
     const acceptedAnswers = open
       ? []
       : [
@@ -1605,17 +1641,26 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         drafts.markAssisted();
         feedback.innerHTML = `${reportMarkup}<p><strong>${escapeHtml(localizedIssueLabel("expected"))}:</strong> <span lang="de">${escapeHtml(expected)}</span></p><p>${escapeHtml(copy.assistedPractice)}</p>`;
       });
-      if (wrong)
-        recordGrammarError(
-          unit,
-          exercise,
-          answer,
-          localIssue?.points?.[0]?.type ||
-            (check.reason === "case" || check.reason === "punctuation"
-              ? "spelling"
-              : "target_grammar"),
-          localIssue?.corrected || expected,
-        );
+      if (wrong) {
+        try {
+          await recordGrammarError(
+            unit,
+            exercise,
+            answer,
+            localIssue?.points?.[0]?.type ||
+              (check.reason === "case" || check.reason === "punctuation"
+                ? "spelling"
+                : "target_grammar"),
+            localIssue?.corrected || expected,
+          );
+        } catch {
+          notify(localizedMessage({
+            Deutsch: "Das Fehlerheft konnte nicht gespeichert werden. Exportiere zuerst eine Sicherung.",
+            English: "The error notebook could not be saved. Export a backup first.",
+            فارسی: "دفتر خطا ذخیره نشد. ابتدا یک نسخهٔ پشتیبان بگیر.",
+          }));
+        }
+      }
       return;
     }
     const completed = await markExerciseComplete(unit);

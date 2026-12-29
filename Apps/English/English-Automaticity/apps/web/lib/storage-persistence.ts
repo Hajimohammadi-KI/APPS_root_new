@@ -24,7 +24,12 @@ export interface KeyValueStorage {
 
 export type StoredStateRead =
 	| { kind: "missing" }
-	| { kind: "ok"; value: unknown; version: number | null; newerSnapshotKey: string | null }
+	| {
+			kind: "ok";
+			value: unknown;
+			version: number | null;
+			newerSnapshotKey: string | null;
+	  }
 	| { kind: "corrupt"; quarantineKey: string };
 
 export const BACKUP_REMINDER_DAYS = 30;
@@ -52,7 +57,9 @@ export function lastBackupKey(namespace: string) {
 
 /** از ورودی ناشناخته فقط فیلد version عددیِ یک شیء را می‌خواند؛ در نبود آن null می‌دهد و شیء را تغییر نمی‌دهد. */
 function storedVersion(value: unknown) {
-	return value && typeof value === "object" && typeof (value as { version?: unknown }).version === "number"
+	return value &&
+		typeof value === "object" &&
+		typeof (value as { version?: unknown }).version === "number"
 		? (value as { version: number }).version
 		: null;
 }
@@ -62,6 +69,27 @@ function storedVersion(value: unknown) {
  * JSON خراب پیش از کنارگذاشتن در quarantine کپی می‌شود؛ دادهٔ نسخهٔ جدیدتر نیز پیش از نرمال‌سازی snapshot می‌گیرد.
  * شکست نوشتن کپی بازیابی، نتیجهٔ تشخیص را پنهان نمی‌کند؛ AppStoreProvider براساس kind پیام مناسب نشان می‌دهد.
  */
+// A recovery slot never replaces a different previous snapshot. Verify the
+// exact retained bytes before removing or overwriting the primary record.
+function retainSnapshot(
+	storage: KeyValueStorage,
+	base: string,
+	raw: string,
+): string | null {
+	try {
+		for (let i = 0; i < 1000; i++) {
+			const target = i ? `${base}-${i + 1}` : base;
+			const previous = storage.getItem(target);
+			if (previous === raw) return target;
+			if (previous !== null) continue;
+			storage.setItem(target, raw);
+			return storage.getItem(target) === raw ? target : null;
+		}
+	} catch {
+		/* Leave the primary untouched. */
+	}
+	return null;
+}
 export function readStoredState(
 	storage: KeyValueStorage,
 	key: string,
@@ -74,47 +102,80 @@ export function readStoredState(
 	let value: unknown;
 	try {
 		value = JSON.parse(raw);
+		if (!value || typeof value !== "object" || Array.isArray(value))
+			throw Error("Invalid saved state");
 	} catch {
-		const target = quarantineKey(namespace);
-		try {
-			storage.setItem(target, raw);
-			storage.removeItem(key);
-		} catch {
-			// Keeping the unreadable copy is best effort; the read result still
-			// tells the caller that defaults are in use.
+		const target = retainSnapshot(storage, quarantineKey(namespace), raw);
+		if (target) {
+			try {
+				if (storage.getItem(key) === raw) storage.removeItem(key);
+			} catch {
+				/* The original is still safe. */
+			}
 		}
-		return { kind: "corrupt", quarantineKey: target };
+		return { kind: "corrupt", quarantineKey: target ?? key };
 	}
 	const version = storedVersion(value);
 	let newerSnapshotKey: string | null = null;
-	// نسخهٔ آینده را فقط یک‌بار کپی می‌کنیم؛ اجرای چندبارهٔ نسخهٔ قدیمی نباید snapshot اصلی را بازنویسی کند.
-	if (version !== null && version > currentVersion) {
-		newerSnapshotKey = newerVersionKey(namespace, version);
-		try {
-			if (storage.getItem(newerSnapshotKey) === null) storage.setItem(newerSnapshotKey, raw);
-		} catch {
-			newerSnapshotKey = null;
-		}
-	}
+	if (version !== null && version > currentVersion)
+		newerSnapshotKey = retainSnapshot(
+			storage,
+			newerVersionKey(namespace, version),
+			raw,
+		);
 	return { kind: "ok", value, version, newerSnapshotKey };
 }
 
 /** مقدار را به JSON تبدیل و در کلید مشخص می‌نویسد؛ true یعنی setItem موفق بود و false خطای ظرفیت/دسترسی را برای هشدارِ رابط گزارش می‌کند. */
-export function writeStoredState(storage: KeyValueStorage, key: string, value: unknown) {
+export function writeStoredState(
+	storage: KeyValueStorage,
+	key: string,
+	value: unknown,
+	namespace?: string,
+) {
 	try {
-		storage.setItem(key, JSON.stringify(value));
-		return true;
+		const previous = storage.getItem(key);
+		if (previous !== null) {
+			const old = JSON.parse(previous);
+			if (!old || typeof old !== "object" || Array.isArray(old)) return false;
+			const oldVersion = storedVersion(old),
+				nextVersion = storedVersion(value);
+			if (
+				oldVersion !== null &&
+				nextVersion !== null &&
+				oldVersion > nextVersion &&
+				(!namespace ||
+					!retainSnapshot(
+						storage,
+						newerVersionKey(namespace, oldVersion),
+						previous,
+					))
+			)
+				return false;
+			if (storage.getItem(key) !== previous) return false;
+		}
+		const bytes = JSON.stringify(value);
+		if (typeof bytes !== "string") return false;
+		storage.setItem(key, bytes);
+		return storage.getItem(key) === bytes;
 	} catch {
 		return false;
 	}
 }
-
 /** فقط زوج‌های کلید/متنِ quarantine و snapshotهای نسخهٔ جدیدتر این پیشوند را برای خروجی پشتیبان جمع می‌کند؛ کلیدهای نامرتبط را صادر نمی‌کند. */
 export function recoveryEntries(storage: KeyValueStorage, namespace: string) {
 	const entries: Array<[string, string]> = [];
 	for (let index = 0; index < storage.length; index += 1) {
 		const name = storage.key(index);
-		if (!name || !(name === quarantineKey(namespace) || name.startsWith(`${namespace}:newer-v`))) continue;
+		if (
+			!name ||
+			!(
+				name === quarantineKey(namespace) ||
+				name.startsWith(`${quarantineKey(namespace)}-`) ||
+				name.startsWith(`${namespace}:newer-v`)
+			)
+		)
+			continue;
 		const raw = storage.getItem(name);
 		if (raw !== null) entries.push([name, raw]);
 	}
@@ -122,7 +183,11 @@ export function recoveryEntries(storage: KeyValueStorage, namespace: string) {
 }
 
 /** زمان خروجی پشتیبان موفق را در کلید یادآوری می‌نویسد؛ شکست آن عمداً دادهٔ یادگیرنده یا فایل خروجی را تغییر نمی‌دهد و فقط زمان یادآوری نامعلوم می‌ماند. */
-export function recordBackup(storage: KeyValueStorage, namespace: string, at: string) {
+export function recordBackup(
+	storage: KeyValueStorage,
+	namespace: string,
+	at: string,
+) {
 	try {
 		storage.setItem(lastBackupKey(namespace), at);
 	} catch {
@@ -131,10 +196,16 @@ export function recordBackup(storage: KeyValueStorage, namespace: string, at: st
 }
 
 /** نسبت به now، تاریخ معتبر آخرین پشتیبان و overdue پس از ۳۰ روز را می‌دهد؛ تاریخ مفقود/نامعتبر overdue است تا تنظیمات یادآوری را پنهان نکند. */
-export function backupReminder(storage: KeyValueStorage, namespace: string, now: Date) {
+export function backupReminder(
+	storage: KeyValueStorage,
+	namespace: string,
+	now: Date,
+) {
 	const raw = storage.getItem(lastBackupKey(namespace));
 	const lastBackupAt = raw && !Number.isNaN(Date.parse(raw)) ? raw : null;
-	const ageDays = lastBackupAt ? (now.getTime() - Date.parse(lastBackupAt)) / 86_400_000 : Number.POSITIVE_INFINITY;
+	const ageDays = lastBackupAt
+		? (now.getTime() - Date.parse(lastBackupAt)) / 86_400_000
+		: Number.POSITIVE_INFINITY;
 	return { lastBackupAt, overdue: ageDays >= BACKUP_REMINDER_DAYS };
 }
 
@@ -143,10 +214,17 @@ export interface PersistenceStatus {
 	persisted: boolean;
 }
 
-type StorageNavigator = { storage?: { persist?: () => Promise<boolean>; persisted?: () => Promise<boolean> } };
+type StorageNavigator = {
+	storage?: {
+		persist?: () => Promise<boolean>;
+		persisted?: () => Promise<boolean>;
+	};
+};
 
 /** بدون درخواست مجوز تازه، پایداری فعلی ذخیرهٔ مرورگر را می‌خواند؛ ناوبری تزریقی آزمون آفلاین را ممکن می‌کند و نبود API/خطا به وضعیت غیرپایدار تبدیل می‌شود. */
-export async function persistentStorageStatus(nav: StorageNavigator | undefined = globalThis.navigator): Promise<PersistenceStatus> {
+export async function persistentStorageStatus(
+	nav: StorageNavigator | undefined = globalThis.navigator,
+): Promise<PersistenceStatus> {
 	const persisted = nav?.storage?.persisted;
 	if (!persisted) return { supported: false, persisted: false };
 	try {
@@ -157,7 +235,9 @@ export async function persistentStorageStatus(nav: StorageNavigator | undefined 
 }
 
 /** پس از تعامل کاربر توسط AppStoreProvider فراخوانی می‌شود و درخواست persist را به مرورگر می‌دهد؛ نتیجه تضمین پشتیبان نیست و رد/خطا به persisted:false تبدیل می‌شود. */
-export async function requestPersistentStorage(nav: StorageNavigator | undefined = globalThis.navigator): Promise<PersistenceStatus> {
+export async function requestPersistentStorage(
+	nav: StorageNavigator | undefined = globalThis.navigator,
+): Promise<PersistenceStatus> {
 	const persist = nav?.storage?.persist;
 	if (!persist) return { supported: false, persisted: false };
 	try {

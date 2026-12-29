@@ -222,9 +222,17 @@ export function LearnerStateProvider({
 
   useLayoutEffect(() => {
     if (hydrated) {
-      // An unreadable previous value was already quarantined during
-      // hydration, so saving never depends on parsing what is stored.
-      if (writeStoredState(localStorage, LEGACY_STORAGE_KEY, state)) {
+      // An unreadable previous value must be verified in recovery before
+      // saving; future app data must be snapshotted before normalization.
+      if (
+        writeStoredState(
+          localStorage,
+          LEGACY_STORAGE_KEY,
+          state,
+          STORAGE_RECOVERY_NAMESPACE,
+          LEARNER_STATE_VERSION,
+        )
+      ) {
         void syncLegacyPracticeInBrowser("de").catch((error) =>
           window.dispatchEvent(
             new CustomEvent("automaticity-sync-error", {

@@ -59,6 +59,28 @@ function storedVersion(value: unknown) {
     : null;
 }
 
+// Keep distinct snapshots even when the expected recovery key is occupied.
+// Never remove or overwrite the source until the copied bytes read back.
+function retainSnapshot(
+  storage: KeyValueStorage,
+  base: string,
+  raw: string,
+): string | null {
+  try {
+    for (let i = 0; i < 1000; i++) {
+      const target = i ? `${base}-${i + 1}` : base;
+      const previous = storage.getItem(target);
+      if (previous === raw) return target;
+      if (previous !== null) continue;
+      storage.setItem(target, raw);
+      return storage.getItem(target) === raw ? target : null;
+    }
+  } catch {
+    // Leave the original bytes untouched.
+  }
+  return null;
+}
+
 export function readStoredState(
   storage: KeyValueStorage,
   key: string,
@@ -70,28 +92,27 @@ export function readStoredState(
   let value: unknown;
   try {
     value = JSON.parse(raw);
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      throw Error("Invalid saved state");
   } catch {
-    const target = quarantineKey(namespace);
-    try {
-      storage.setItem(target, raw);
-      storage.removeItem(key);
-    } catch {
-      // Keeping the unreadable copy is best effort; the read result still
-      // tells the caller that defaults are in use.
+    const target = retainSnapshot(storage, quarantineKey(namespace), raw);
+    if (target) {
+      try {
+        if (storage.getItem(key) === raw) storage.removeItem(key);
+      } catch {
+        // The backup and any original bytes remain available.
+      }
     }
-    return { kind: "corrupt", quarantineKey: target };
+    return { kind: "corrupt", quarantineKey: target ?? key };
   }
   const version = storedVersion(value);
   let newerSnapshotKey: string | null = null;
-  if (version !== null && version > currentVersion) {
-    newerSnapshotKey = newerVersionKey(namespace, version);
-    try {
-      if (storage.getItem(newerSnapshotKey) === null)
-        storage.setItem(newerSnapshotKey, raw);
-    } catch {
-      newerSnapshotKey = null;
-    }
-  }
+  if (version !== null && version > currentVersion)
+    newerSnapshotKey = retainSnapshot(
+      storage,
+      newerVersionKey(namespace, version),
+      raw,
+    );
   return { kind: "ok", value, version, newerSnapshotKey };
 }
 
@@ -99,10 +120,34 @@ export function writeStoredState(
   storage: KeyValueStorage,
   key: string,
   value: unknown,
+  namespace?: string,
+  currentVersion?: number,
 ) {
   try {
-    storage.setItem(key, JSON.stringify(value));
-    return true;
+    const previous = storage.getItem(key);
+    if (previous !== null) {
+      const old = JSON.parse(previous);
+      if (!old || typeof old !== "object" || Array.isArray(old)) return false;
+      const oldVersion = storedVersion(old);
+      // German legacy state is unversioned; its caller supplies the schema version.
+      const nextVersion = storedVersion(value) ?? currentVersion;
+      if (
+        oldVersion !== null &&
+        (nextVersion === undefined || oldVersion > nextVersion) &&
+        (!namespace ||
+          !retainSnapshot(
+            storage,
+            newerVersionKey(namespace, oldVersion),
+            previous,
+          ))
+      )
+        return false;
+      if (storage.getItem(key) !== previous) return false;
+    }
+    const bytes = JSON.stringify(value);
+    if (typeof bytes !== "string") return false;
+    storage.setItem(key, bytes);
+    return storage.getItem(key) === bytes;
   } catch {
     return false;
   }
@@ -116,6 +161,7 @@ export function recoveryEntries(storage: KeyValueStorage, namespace: string) {
       !name ||
       !(
         name === quarantineKey(namespace) ||
+        name.startsWith(`${quarantineKey(namespace)}-`) ||
         name.startsWith(`${namespace}:newer-v`)
       )
     )
@@ -125,7 +171,6 @@ export function recoveryEntries(storage: KeyValueStorage, namespace: string) {
   }
   return entries;
 }
-
 export function recordBackup(
   storage: KeyValueStorage,
   namespace: string,

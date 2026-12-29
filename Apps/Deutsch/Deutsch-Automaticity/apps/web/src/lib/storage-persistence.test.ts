@@ -149,3 +149,88 @@ test("persistent storage request and status handle unsupported and failing brows
     persisted: false,
   });
 });
+
+test("silently dropped quarantine retains original and blocks default overwrite", () => {
+  const store = new MemoryStorage();
+  store.setItem(KEY, "{bad");
+  const write = store.setItem.bind(store);
+  store.setItem = (key, value) => {
+    if (key === quarantineKey(NS)) return;
+    write(key, value);
+  };
+  expect(readStoredState(store, KEY, 27, NS)).toEqual({
+    kind: "corrupt",
+    quarantineKey: KEY,
+  });
+  expect(store.getItem(KEY)).toBe("{bad");
+  expect(writeStoredState(store, KEY, { version: 27 }, NS)).toBe(false);
+  expect(store.getItem(KEY)).toBe("{bad");
+});
+test("a silently dropped state write reports failure without claiming save", () => {
+  const store = new MemoryStorage();
+  store.setItem(KEY, JSON.stringify({ version: 27, old: true }));
+  store.setItem = () => {};
+  expect(writeStoredState(store, KEY, { version: 27, old: false }, NS)).toBe(
+    false,
+  );
+  expect(store.getItem(KEY)).toContain('"old":true');
+});
+test("two distinct corrupt originals are retained separately", () => {
+  const store = new MemoryStorage();
+  store.setItem(KEY, "{first");
+  readStoredState(store, KEY, 27, NS);
+  store.setItem(KEY, "{second");
+  readStoredState(store, KEY, 27, NS);
+  expect(
+    recoveryEntries(store, NS)
+      .map((x) => x[1])
+      .sort(),
+  ).toEqual(["{first", "{second"]);
+});
+test("silently dropped newer-version backup blocks downgrade overwrite", () => {
+  const store = new MemoryStorage();
+  const raw = JSON.stringify({ version: 30, future: true });
+  store.setItem(KEY, raw);
+  const write = store.setItem.bind(store);
+  store.setItem = (key, value) => {
+    if (key.startsWith(newerVersionKey(NS, 30))) return;
+    write(key, value);
+  };
+  expect(readStoredState(store, KEY, 27, NS)).toMatchObject({
+    kind: "ok",
+    newerSnapshotKey: null,
+  });
+  expect(writeStoredState(store, KEY, { version: 27 }, NS)).toBe(false);
+  expect(store.getItem(KEY)).toBe(raw);
+});
+
+test("versionless German normalized state cannot overwrite future bytes without verified backup", () => {
+  const store = new MemoryStorage();
+  const raw = JSON.stringify({ version: 30, future: true });
+  store.setItem(KEY, raw);
+  const write = store.setItem.bind(store);
+  store.setItem = (key, value) => {
+    if (key.startsWith(newerVersionKey(NS, 30))) return;
+    write(key, value);
+  };
+  expect(writeStoredState(store, KEY, { learner: {} }, NS, 1)).toBe(false);
+  expect(store.getItem(KEY)).toBe(raw);
+  store.setItem = write;
+  expect(writeStoredState(store, KEY, { learner: {} }, NS, 1)).toBe(true);
+  expect(store.getItem(newerVersionKey(NS, 30))).toBe(raw);
+});
+
+test("future versions with differing bytes are separately retained for recovery", () => {
+  const store = new MemoryStorage();
+  const first = JSON.stringify({ version: 30, first: true });
+  const second = JSON.stringify({ version: 30, second: true });
+  store.setItem(KEY, first);
+  readStoredState(store, KEY, 27, NS);
+  store.setItem(KEY, second);
+  readStoredState(store, KEY, 27, NS);
+  expect(
+    recoveryEntries(store, NS)
+      .map((x) => x[1])
+      .sort(),
+  ).toEqual([first, second].sort());
+});

@@ -76,6 +76,9 @@ describe("studio helpers", () => {
       safeSameOriginPath("https://evil.example/heute", "/heute", origin),
     ).toBe("/heute");
     expect(safeSameOriginPath(null, "/heute", origin)).toBe("/heute");
+    expect(
+      safeSameOriginPath(origin + "//evil.example/x", "/heute", origin),
+    ).toBe("/heute");
   });
 
   test("only a real LanguageTool payload counts as an evaluation", () => {
@@ -104,10 +107,9 @@ describe("studio helpers", () => {
     ).toBe("A2");
   });
 
-  test("a non-numeric activity falls back to activity 2 and plain visits open normally", () => {
-    expect(readStudioEntry("?from=daily&activity=abc", origin)?.activity).toBe(
-      2,
-    );
+  test("malformed or unsupported studio activity links and plain visits open normally", () => {
+    expect(readStudioEntry("?from=daily&activity=abc", origin)).toBeNull();
+    expect(readStudioEntry("?from=daily&activity=7", origin)).toBeNull();
     expect(readStudioEntry("", origin)).toBeNull();
   });
 

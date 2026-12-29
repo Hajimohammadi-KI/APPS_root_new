@@ -423,6 +423,9 @@ export function createProgressSync(language: Language, env: Environment) {
   } | null = null;
   let lastLocal: Rows | null = null;
   let observed: Rows | null = null;
+  // If the device refuses to remove the pairing key, do not claim unlink
+  // succeeded or send further synchronization requests from this instance.
+  let disconnectPending = false;
   const connection = () => readConnection(db, key);
   function set(
     status: SyncState["status"],
@@ -462,7 +465,15 @@ export function createProgressSync(language: Language, env: Environment) {
       return;
     }
     epoch++;
-    db.removeItem(key);
+    try {
+      db.removeItem(key);
+      if (db.getItem(key) !== null) throw Error("unlink_not_retained");
+    } catch {
+      disconnectPending = true;
+      set("error");
+      return;
+    }
+    disconnectPending = false;
     waiting = null;
     lastLocal = null;
     observed = null;
@@ -471,6 +482,7 @@ export function createProgressSync(language: Language, env: Environment) {
   // Capture the route synchronously, before pagehide or a failed network read.
   // Simply visiting another screen must not steal an offline draft's resume link.
   function remember() {
+    if (disconnectPending) return;
     const current = connection();
     // pagehide may arrive before another tab's pairing change is delivered.
     if (!current || current.code !== reviewedCode) return;
@@ -482,8 +494,16 @@ export function createProgressSync(language: Language, env: Environment) {
       env.path(),
       current.pendingRoute ?? current.route,
     );
-    if (path && path !== current.pendingRoute)
-      db.setItem(key, JSON.stringify({ ...current, pendingRoute: path }));
+    if (path && path !== current.pendingRoute) {
+      const value = JSON.stringify({ ...current, pendingRoute: path });
+      try {
+        db.setItem(key, value);
+        if (db.getItem(key) !== value) throw Error("route_not_retained");
+      } catch {
+        set("error");
+        return;
+      }
+    }
     observed = rows;
   }
   async function recovery() {
@@ -506,7 +526,7 @@ export function createProgressSync(language: Language, env: Environment) {
     code?: string,
     decision?: Change,
   ) {
-    if (running) return;
+    if (running || disconnectPending) return;
     running = true;
     const version = epoch;
     try {
@@ -551,6 +571,7 @@ export function createProgressSync(language: Language, env: Environment) {
           ...(archives?.length ? { archives } : {}),
         });
         db.setItem(key, value);
+        if (db.getItem(key) !== value) throw Error("pairing_not_retained");
         original = value;
       };
       if (method === "erase" && current) {
@@ -791,6 +812,7 @@ export function createProgressSync(language: Language, env: Environment) {
     }
   }
   function changed() {
+    if (disconnectPending) return false;
     try {
       return (
         db.getItem(key) !== null &&
@@ -806,6 +828,11 @@ export function createProgressSync(language: Language, env: Environment) {
     let previous: Connection | null = null;
     try {
       previous = connection();
+      if (disconnectPending && previous) {
+        set("error", previous);
+        return;
+      }
+      disconnectPending = false;
       if (previous) lastLocal = observed = collectProgress(db, language);
       // Only a completed round trip merits a connected status after reload.
       set(

@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-29T07:05:58.639Z",
-  "version": "27.4.69",
-  "webRelease": "2026.12.29.1",
+  "publishedAt": "2026-12-29T08:01:19.343Z",
+  "version": "27.4.70",
+  "webRelease": "2026.12.29.2",
   "changes": [
+    "Daily progress starts afresh each day while previous sessions are retained. Exercise history, answer saving, backup recovery and paired-device storage checks are more reliable; unverified repairs never earn mastery.",
     "Complete English and Persian help with eight practical chapters; fixed the selected-topic practice link, grammar keyboard entry and notebook return.",
     "Take a longer 24–36 question adaptive practice-level check of grammar, vocabulary and reading, with evidence by skill and no level estimate if evidence is insufficient.",
     "The daily plan and grammar pages now show a clear starting step while preparing the right exercise, instead of moving controls as content loads.",

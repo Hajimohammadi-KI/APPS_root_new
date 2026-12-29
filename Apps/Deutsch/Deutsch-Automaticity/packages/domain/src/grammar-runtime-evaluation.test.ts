@@ -14,6 +14,13 @@ const textBrowserSource = readFileSync(
   new URL("../../../apps/web/public/learning-core/text.js", import.meta.url),
   "utf8",
 );
+const dailyBrowserSource = readFileSync(
+  new URL(
+    "../../../apps/web/public/device-access/german-daily-session.js",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const tutorBrowserSource = readFileSync(
   new URL(
     "../../../apps/web/public/device-access/grammar-tutor.js",
@@ -29,6 +36,7 @@ interface TestElement {
   className: string;
   querySelectorAll: () => readonly never[];
   focus: () => void;
+  showModal: () => void;
   setAttribute: () => void;
   addEventListener: (event: string, handler: () => void) => void;
   classList: { add: () => void; remove: () => void };
@@ -48,8 +56,11 @@ function grammarPage(
     alternatives?: string[];
     ai?: AiVerdict;
     skipRecoveryWrite?: boolean;
+    skipHistoryWrite?: boolean;
+    lockRequest?: (name: string, callback: () => void) => Promise<void>;
     sharedStorage?: Map<string, string>;
     title?: string;
+    search?: string;
   } = {},
 ) {
   const storage = options.sharedStorage ?? new Map<string, string>();
@@ -69,6 +80,7 @@ function grammarPage(
         className: "",
         querySelectorAll: () => [],
         focus: () => {},
+        showModal: () => {},
         setAttribute: () => {},
         addEventListener: (event, handler) =>
           listeners.set(`${selector}:${event}`, handler),
@@ -152,9 +164,12 @@ function grammarPage(
     },
     window: {
       GERMAN_GRAMMAR_UNITS: [fixture],
-      location: { search: "" },
+      location: { search: options.search ?? "" },
       dispatchEvent: (_event: Event) => true,
     },
+    navigator: options.lockRequest
+      ? { locks: { request: options.lockRequest } }
+      : undefined,
     Event,
     AbortSignal,
     URLSearchParams,
@@ -170,12 +185,15 @@ function grammarPage(
     localStorage: {
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) =>
-        options.skipRecoveryWrite && key.includes(":recovery:")
+        (options.skipRecoveryWrite && key.includes(":recovery:")) ||
+        (options.skipHistoryWrite &&
+          key === "deutsch-automaticity:grammar-open-responses:v1")
           ? storage
           : storage.set(key, value),
     },
     harness: {} as {
       checkAnswer: () => Promise<void>;
+      dailyContext?: { returnTo: string } | null;
       detectAnswerLanguage: (text: string) => string;
       saveTodayChoice?: (unit: typeof fixture) => void;
     },
@@ -183,14 +201,15 @@ function grammarPage(
   // Load the actual runtime and expose its handler without starting unrelated UI setup.
   const instrumented = runtimeSource.replace(
     /\n\}\)\(\);\s*$/u,
-    "\n drafts = draftState; globalThis.harness = { checkAnswer, detectAnswerLanguage, saveTodayChoice: typeof saveTodayChoice === 'function' ? saveTodayChoice : undefined };\n})();",
+    "\n drafts = draftState; globalThis.harness = { checkAnswer, dailyContext, detectAnswerLanguage, saveTodayChoice: typeof saveTodayChoice === 'function' ? saveTodayChoice : undefined };\n})();",
   );
   runInNewContext(
-    `${textBrowserSource}\nwindow.AutomaticityText = globalThis.AutomaticityText;\n${tutorBrowserSource}\n${instrumented}`,
+    `${dailyBrowserSource}\n${textBrowserSource}\nwindow.AutomaticityText = globalThis.AutomaticityText;\n${tutorBrowserSource}\n${instrumented}`,
     context,
   );
   return {
     detect: context.harness.detectAnswerLanguage,
+    dailyContext: context.harness.dailyContext,
     storage,
     draftState: context.draftState,
     chooseToday: () => context.harness.saveTodayChoice?.(fixture),
@@ -730,5 +749,154 @@ describe("grammar progress across tabs", () => {
     await tab.answer("Ich habe Zeit.");
     expect(sharedStorage.get(key)).toBe("{corrupt");
     expect(tab.feedback.className).toContain("bad");
+  });
+});
+
+describe("grammar response persistence", () => {
+  const history = "deutsch-automaticity:grammar-open-responses:v1";
+  const progress = "deutsch-automaticity:grammar-progress:v3";
+  it("does not grant credit when the browser silently drops the response write", async () => {
+    const tab = grammarPage("Ich bin müde.", { skipHistoryWrite: true });
+    await tab.answer("Ich bin müde.");
+    expect(tab.storage.has(history)).toBe(false);
+    expect(tab.storage.has(progress)).toBe(false);
+    expect(tab.feedback.className).toContain("bad");
+  });
+  it("serializes response appends in two loaded tabs", async () => {
+    const storage = new Map<string, string>();
+    const requests: string[] = [];
+    let queue = Promise.resolve();
+    const lockRequest = (name: string, callback: () => void) => {
+      requests.push(name);
+      const current = queue.then(callback);
+      queue = current.catch(() => {});
+      return current;
+    };
+    const first = grammarPage("Ich bin müde.", {
+      sharedStorage: storage,
+      title: "sein",
+      lockRequest,
+    });
+    const second = grammarPage("Ich habe Zeit.", {
+      sharedStorage: storage,
+      title: "haben",
+      lockRequest,
+    });
+    await Promise.all([
+      first.answer("Ich bin müde."),
+      second.answer("Ich habe Zeit."),
+    ]);
+    expect(requests.filter((key) => key === history)).toHaveLength(2);
+    expect(
+      JSON.parse(storage.get(history)!).map(
+        (r: { response: string }) => r.response,
+      ),
+    ).toEqual(["Ich bin müde.", "Ich habe Zeit."]);
+  });
+  it("saves the submitted answer but never grades text changed while waiting for a history lock", async () => {
+    let release: (() => void) | undefined;
+    const lockRequest = (name: string, callback: () => void) =>
+      name === history
+        ? new Promise<void>((resolve) => {
+            release = () => {
+              callback();
+              resolve();
+            };
+          })
+        : Promise.resolve().then(callback);
+    const tab = grammarPage("Ich bin müde.", { lockRequest });
+    const pending = tab.answer("Ich bin müde.");
+    expect(release).toBeDefined();
+    tab.input.value = "Ich müde bin.";
+    release!();
+    await pending;
+    expect(JSON.parse(tab.storage.get(history)!)[0].response).toBe(
+      "Ich bin müde.",
+    );
+    expect(tab.storage.has(progress)).toBe(false);
+    expect(tab.feedback.className).not.toContain("good");
+  });
+});
+describe("grammar error notebook persistence", () => {
+  const notebook = "deutschflow:grammar-error-patterns:v1";
+  it("preserves unreadable error notebook bytes and keeps the submitted correction", async () => {
+    const tab = grammarPage("Ich sehe den Mann.");
+    tab.storage.set(notebook, "{corrupt");
+    await tab.answer("Ich sehe der Mann.");
+    expect(tab.storage.get(notebook)).toBe("{corrupt");
+    expect(tab.feedback.innerHTML).toContain("Akkusativ");
+  });
+  it("serializes repeated error pattern updates in two loaded tabs", async () => {
+    const storage = new Map<string, string>();
+    const requests: string[] = [];
+    let queue = Promise.resolve();
+    const lockRequest = (name: string, callback: () => void) => {
+      requests.push(name);
+      const current = queue.then(callback);
+      queue = current.catch(() => {});
+      return current;
+    };
+    const first = grammarPage("Ich sehe den Mann.", {
+      sharedStorage: storage,
+      lockRequest,
+    });
+    const second = grammarPage("Ich sehe den Mann.", {
+      sharedStorage: storage,
+      lockRequest,
+    });
+    await Promise.all([
+      first.answer("Ich sehe der Mann."),
+      second.answer("Ich sehe der Mann."),
+    ]);
+    expect(requests.filter((key) => key === notebook)).toHaveLength(2);
+    expect(JSON.parse(storage.get(notebook)!)[0].occurrences).toBe(2);
+  });
+});
+
+describe("daily grammar launch integrity", () => {
+  const key = "deutsch-automaticity:daily-session:v1";
+  it("uses only the actual daily return route for a forged URL and does not roll old completion forward", async () => {
+    const tab = grammarPage("Ich bin müde.", {
+      title: "sein",
+      search:
+        "?from=daily&activity=1&level=A2&topic=sein&return=https://example.invalid/",
+    });
+    tab.storage.set(
+      key,
+      JSON.stringify({
+        sessionDay: "2000-01-01",
+        completedActivities: [2, 3],
+        mistakes: [{ answer: "old" }],
+      }),
+    );
+    await tab.answer("Ich bin müde.");
+    expect(tab.dailyContext?.returnTo).toBe("/heute");
+    const state = JSON.parse(tab.storage.get(key)!);
+    expect(state.completedActivities).toEqual([1]);
+    expect(state.mistakes).toEqual([]);
+    expect(state.pastSessions[0].completedActivities).toEqual([2, 3]);
+  });
+  it.each(["activity=2&topic=sein", "activity=4&topic=haben"])(
+    "does not grant daily credit to wrong routing: %s",
+    async (query) => {
+      const tab = grammarPage("Ich bin müde.", {
+        title: "sein",
+        search: "?from=daily&level=A2&" + query,
+      });
+      await tab.answer("Ich bin müde.");
+      expect(tab.storage.has(key)).toBe(false);
+    },
+  );
+  it("preserves unreadable daily session bytes while retaining grammar progress", async () => {
+    const tab = grammarPage("Ich bin müde.", {
+      title: "sein",
+      search: "?from=daily&activity=1&level=A2&topic=sein",
+    });
+    tab.storage.set(key, "{bad");
+    await tab.answer("Ich bin müde.");
+    expect(tab.storage.get(key)).toBe("{bad");
+    expect(tab.storage.has("deutsch-automaticity:grammar-progress:v3")).toBe(
+      true,
+    );
   });
 });

@@ -184,7 +184,8 @@ for (const engine of ["chromium", "webkit"]) {
         );
         await field("retry").click();
         assert.deepEqual((await read()).completed, completed);
-        assert.equal((await read()).pending.variant, 1);
+        // Der Web-Lock kann asynchron erworben werden; gespeicherten Zustand abwarten.
+        await expect.poll(async () => (await read()).pending?.variant).toBe(1);
         await field("close").click();
         await field("history-start").click();
         await expect(field("history-row")).toHaveCount(1);
@@ -248,7 +249,7 @@ for (const engine of ["chromium", "webkit"]) {
         await field("close").click();
         await open();
         await field("retry").click();
-        assert.equal((await read()).pending.method, "extended-v1");
+        await expect.poll(async () => (await read()).pending?.method).toBe("extended-v1");
         console.log(
           "PASS",
           engine,

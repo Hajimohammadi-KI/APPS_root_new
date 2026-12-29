@@ -70,7 +70,8 @@ const words = {
     chosen: "Your choice",
     answer: "Answer",
     failed:
-      "Changes could not be saved. You can finish here and reload to see the stored check.",
+      "Your answer was not saved. The test has not advanced. Try saving again or pause and reopen it.",
+    conflict: "Another tab advanced the test. Your previous selection was not counted. The saved question is now open; choose an answer again.",
   },
   de: {
     title: "Adaptiver Einstufungscheck",
@@ -119,7 +120,8 @@ const words = {
     chosen: "Deine Wahl",
     answer: "Lösung",
     failed:
-      "Speichern nicht möglich. Du kannst hier fortfahren. Nach dem Neuladen siehst du den gespeicherten Test.",
+      "Deine Antwort wurde nicht gespeichert. Der Test ist nicht weitergegangen. Versuche es erneut oder öffne den Test nach einer Pause wieder.",
+    conflict: "Ein anderer Tab hat den Test fortgesetzt. Deine vorherige Auswahl wurde nicht gewertet. Die gespeicherte Frage ist jetzt geöffnet; wähle erneut eine Antwort.",
   },
   fa: {
     title: "آزمون تطبیقی تعیین سطح",
@@ -163,7 +165,8 @@ const words = {
     chosen: "انتخاب تو",
     answer: "پاسخ درست",
     failed:
-      "ذخیره انجام نشد. می‌توانی اینجا تا پایان ادامه بدهی. با بازکردن دوبارهٔ صفحه، آزمون ذخیره‌شده را می‌بینی.",
+      "پاسخ ذخیره نشد و آزمون جلو نرفت. دوباره تلاش کن یا آزمون را ببند و باز کن.",
+    conflict: "آزمون در زبانهٔ دیگری جلو رفته است. انتخاب قبلی تو ثبت نشد. سؤال ذخیره‌شده باز شده؛ دوباره پاسخ را انتخاب کن.",
   },
 } as const;
 
@@ -671,6 +674,9 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
   const [state, setState] = useState<PlacementState>({ version: 1, language });
   const [support, setSupport] = useState<SupportLanguage>(language);
   const [failed, setFailed] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [history, setHistory] = useState<{
     attempts: PlacementAttempt[];
     invalid: number;
@@ -694,6 +700,8 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
         // Ein geöffneter Test behält seinen Entwurf; der unveränderliche Verlauf wird live aktualisiert.
         if (dialog.current?.open) return;
         setState(current);
+        setPick(undefined);
+        setConflict(false);
         setFailed(false);
       } catch {
         setFailed(true);
@@ -759,18 +767,53 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
       : null;
   const entry = question ? t.resume : result ? t.result : t.start;
   const number = (n: number) => n.toLocaleString(support);
-  function write(value: PlacementState) {
-    try {
-      if (!failed) {
-        savePlacementWithHistory(localStorage, state, value);
-        setHistory(
-          readPlacementHistory(localStorage, language, value.completed),
-        );
-      }
-    } catch {
-      setFailed(true);
+  async function write(value: PlacementState, focus = true) {
+    // Doppelclick und parallele Tabs duerfen keine ungespeicherten
+    // Antworten als Fortschritt anzeigen. Erst speichern, dann weiterschalten.
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    function synchronize(current: PlacementState) {
+      setState(current);
+      setHistory(readPlacementHistory(localStorage, language, current.completed));
+      setConflict(true);
+      setFailed(false);
+      if (focus) focusQuestion();
+      else setPick(undefined);
     }
-    setState(value);
+    const save = () => {
+      const current = readPlacement(localStorage, language);
+      if (JSON.stringify(current) !== JSON.stringify(state)) {
+        synchronize(current);
+        return;
+      }
+      savePlacementWithHistory(localStorage, state, value);
+      setState(value);
+      setHistory(readPlacementHistory(localStorage, language, value.completed));
+      setConflict(false);
+      setFailed(false);
+      if (focus) focusQuestion();
+    };
+    try {
+      if (navigator.locks?.request) {
+        await navigator.locks.request(placementKey(language), save);
+      } else save();
+    } catch {
+      // Bei einem Speicherausfall keine weitere Frage und kein Ergebnis
+      // vortaeuschen. Falls ein anderer Tab geschrieben hat, den Stand laden.
+      try {
+        const current = readPlacement(localStorage, language);
+        if (JSON.stringify(current) !== JSON.stringify(state)) {
+          synchronize(current);
+          return;
+        }
+      } catch { /* Beschaedigte Daten unveraendert lassen. */ }
+      setConflict(false);
+      setFailed(true);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   }
   function focusQuestion() {
     setPick(undefined);
@@ -786,8 +829,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
       method: "extended-v1",
       answers: [],
     };
-    write({ ...state, pending });
-    focusQuestion();
+    void write({ ...state, pending });
   }
   function open() {
     setView("test");
@@ -806,9 +848,8 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
       ...state.pending,
       answers: [...state.pending.answers, pick],
     };
-    if (placementStep(language, pending)) write({ ...state, pending });
-    else write({ version: 1, language, completed: pending });
-    focusQuestion();
+    if (placementStep(language, pending)) void write({ ...state, pending });
+    else void write({ version: 1, language, completed: pending });
   }
   const compact = Boolean(state.later || state.completed || question);
   return (
@@ -865,7 +906,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
               onClick={() => {
                 // Beim Einklappen verschwindet „Später“. Die Tastaturposition bleibt erhalten.
                 entryButton.current?.focus();
-                write({ ...state, later: true });
+                void write({ ...state, later: true }, false);
               }}
             >
               {t.later}
@@ -894,7 +935,11 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
             {view === "test" && question ? t.pause : t.close}
           </button>
         </header>
-        {failed ? <p role="status">{t.failed}</p> : null}
+        {failed ? <p role="status" data-placement-save-failed="">{t.failed}</p> : null}
+        {conflict ? <p role="status" data-placement-conflict="">{t.conflict}</p> : null}
+        {failed && view === "test" && !question && !result ? (
+          <button type="button" disabled={saving} onClick={start}>{t.start}</button>
+        ) : null}
         {view === "history" ? (
           <PlacementHistory {...history} support={support} />
         ) : null}
@@ -957,7 +1002,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
               type="button"
               className="qp-main"
               data-placement-next=""
-              disabled={pick === undefined}
+              disabled={saving || pick === undefined}
               onClick={advance}
             >
               {t.next}

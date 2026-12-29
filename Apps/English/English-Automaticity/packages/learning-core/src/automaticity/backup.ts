@@ -1,3 +1,7 @@
+import {
+  parsePlacementAttempt,
+  placementAttemptPrefix,
+} from "./placement-history";
 import { isRecord, validDate, validHash, type Language } from "./contracts";
 import { ownsStorageKey, type LocalStore } from "./storage";
 
@@ -393,6 +397,8 @@ export async function validateCompleteBackup(
       keys.has(entry[0])
     )
       throw new Error("Invalid or duplicate backup storage key.");
+    if (entry[0].startsWith(placementAttemptPrefix(language)))
+      parsePlacementAttempt(entry[0], entry[1], language);
     keys.add(entry[0]);
   }
   const databases = new Set<string>();
@@ -567,6 +573,8 @@ const LATER_OWNED_KINDS = [
   ["automaticity:v2:de:coach-draft"],
   ["automaticity:v2:en:placement"],
   ["automaticity:v2:de:placement"],
+  ["automaticity:v2:en:learning-survey"],
+  ["automaticity:v2:de:learning-survey"],
   ["automaticity:v2:en:daily-coach"],
   ["automaticity:v2:de:daily-coach"],
   ["automaticity:v2:en:learning-support"],
@@ -587,7 +595,12 @@ export function keysRemovedByRestore(
       prefixes.some((prefix) => key.startsWith(prefix)),
     );
   return existing.filter((key) => {
-    if (kept.has(key)) return false;
+    if (
+      kept.has(key) ||
+      key.startsWith(placementAttemptPrefix("en")) ||
+      key.startsWith(placementAttemptPrefix("de"))
+    )
+      return false;
     const group = kind(key);
     return (
       group < 0 || restored.some((restoredKey) => kind(restoredKey) === group)
@@ -718,6 +731,14 @@ export async function restoreCompleteBackup(
   const backup = await validateCompleteBackup(input, language);
   await recoverInterruptedRestore(persistence, language);
   const original = await captureCompleteBackup(persistence, language);
+  const existingHistory = new Map(original.localStorage);
+  for (const [key, value] of backup.localStorage)
+    if (
+      key.startsWith(placementAttemptPrefix(language)) &&
+      existingHistory.has(key) &&
+      existingHistory.get(key) !== value
+    )
+      throw Error("Placement history conflict; nothing was restored.");
   for (const incoming of backup.databases) {
     const existing = original.databases.find((db) => db.name === incoming.name);
     if (

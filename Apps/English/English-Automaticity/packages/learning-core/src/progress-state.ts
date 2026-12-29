@@ -11,6 +11,10 @@ import {
   type CoachState,
 } from "./automaticity/daily-coach";
 import { readPlacement } from "./automaticity/placement";
+import {
+  parsePlacementAttempt,
+  placementAttemptPrefix,
+} from "./automaticity/placement-history";
 import { parseSavedPracticeSession } from "./automaticity/practice-session";
 import {
   eventPrefix,
@@ -38,7 +42,7 @@ function allowed(key: string, lang: Language) {
   if (key.length > 1200 || reserved.test(key)) return false;
   if (key.startsWith(prefix(lang))) {
     const name = key.slice(prefix(lang).length);
-    return /^(?:daily-coach|coach-draft|placement|level|choice|session|review-selection|daily-plan:\d{4}-\d{2}-\d{2}|(?:session:task|studio-draft|preparation|event|review-draft|grammar-draft):[^\r\n]+)$/u.test(
+    return /^(?:daily-coach|coach-draft|placement|level|choice|session|review-selection|daily-plan:\d{4}-\d{2}-\d{2}|(?:session:task|studio-draft|preparation|event|review-draft|grammar-draft|placement-attempt):[^\r\n]+)$/u.test(
       name,
     );
   }
@@ -154,6 +158,8 @@ function clean(key: string, value: string, lang: Language) {
   else if (key === coachKey(lang)) loadCoach({ getItem: () => value }, lang);
   else if (key === prefix(lang) + "placement")
     readPlacement({ getItem: () => value }, lang);
+  else if (key.startsWith(placementAttemptPrefix(lang)))
+    parsePlacementAttempt(key, value, lang);
   else {
     if (key.startsWith(eventPrefix(lang))) {
       const event = parseAutomaticityEvent(data, lang);
@@ -888,6 +894,7 @@ export async function planChanges(
     if (a !== b) {
       if (
         k.startsWith(eventPrefix(lang)) ||
+        k.startsWith(placementAttemptPrefix(lang)) ||
         /^legacy:(en|de):(sessions|attempts):/u.test(k)
       ) {
         if (a && b) throw Error("immutable_event");

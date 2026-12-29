@@ -179,6 +179,59 @@ try {
               localStorage.getItem(added) === "existing placement" &&
                 localStorage.getItem(old) === "restored older backup",
             );
+            // Actual mixed-age backup: keep both independently completed placement checks.
+            localStorage.removeItem(added);
+            const completeRound = (variant) => {
+              let round = { variant, method: "extended-v1", answers: [] };
+              let item = api.placementStep(lang, round);
+              while (item) {
+                round = { ...round, answers: [...round.answers, item.correct] };
+                item = api.placementStep(lang, round);
+              }
+              return round;
+            };
+            const emptyPlacement = api.readPlacement(localStorage, lang);
+            const first = { ...emptyPlacement, completed: completeRound(0) };
+            const second = { ...emptyPlacement, completed: completeRound(1) };
+            const firstId = "00000000-0000-4000-8000-000000000001",
+              secondId = "00000000-0000-4000-8000-000000000002";
+            const firstKey = api.placementAttemptPrefix(lang) + firstId;
+            api.savePlacementWithHistory(localStorage, emptyPlacement, first, {
+              at: "2026-12-29T12:00:00.000Z",
+              id: firstId,
+            });
+            const older = await api.captureCompleteBackup(real, lang);
+            api.savePlacementWithHistory(localStorage, first, second, {
+              at: "2027-01-29T12:00:00.000Z",
+              id: secondId,
+            });
+            const survey = `automaticity:v2:${lang}:learning-survey`;
+            localStorage.setItem(survey, "synthetic local survey");
+            await api.restoreCompleteBackup(real, older, lang);
+            check(
+              "older backup retains both date-stamped placement histories and local survey",
+              api.readPlacementHistory(localStorage, lang).attempts.length ===
+                2 && localStorage.getItem(survey) === "synthetic local survey",
+            );
+            const firstRaw = localStorage.getItem(firstKey);
+            const changed = JSON.stringify({
+              ...JSON.parse(firstRaw),
+              completedAt: "2026-12-30T12:00:00.000Z",
+            });
+            let conflict = false;
+            try {
+              await api.restoreCompleteBackup(
+                real,
+                await backup([[firstKey, changed]]),
+                lang,
+              );
+            } catch {
+              conflict = true;
+            }
+            check(
+              "conflicting history identity is refused before replacing saved evidence",
+              conflict && firstRaw === localStorage.getItem(firstKey),
+            );
             const blank = await open(emptyName);
             blank.close();
             let snapshot = null;

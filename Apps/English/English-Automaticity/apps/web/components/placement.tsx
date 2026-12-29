@@ -9,7 +9,10 @@ import {
   placementResult,
   placementStep,
   readPlacement,
-  savePlacement,
+  savePlacementWithHistory,
+  readPlacementHistory,
+  placementAttemptPrefix,
+  type PlacementAttempt,
   readSupportLanguage,
   type Language,
   type PlacementRound,
@@ -164,6 +167,389 @@ const words = {
   },
 } as const;
 
+const historyCopy = {
+  en: {
+    title: "Placement history",
+    dateUnknown:
+      "Earlier check — original date and revision unknown; reconstructed from saved answers",
+    provisional: "Provisional practice level",
+    noEstimate: "No reliable estimate",
+    version: "Scoring version",
+    comparison:
+      "Adaptive checks may ask different questions. Scores are not directly comparable or a certified CEFR level.",
+    unavailable:
+      "Some saved history could not be read; those records were left untouched.",
+    empty: "No completed check yet.",
+  },
+  de: {
+    title: "Einstufungsverlauf",
+    dateUnknown:
+      "Früherer Check — ursprüngliches Datum und Testversion unbekannt; aus gespeicherten Antworten rekonstruiert",
+    provisional: "Vorläufiges Übungsniveau",
+    noEstimate: "Keine verlässliche Schätzung",
+    version: "Testversion",
+    comparison:
+      "Adaptive Checks können unterschiedliche Fragen enthalten. Ergebnisse sind nicht direkt vergleichbar und kein zertifiziertes CEFR-Niveau.",
+    unavailable:
+      "Einige gespeicherte Ergebnisse sind nicht lesbar; sie wurden nicht verändert.",
+    empty: "Noch kein abgeschlossener Check.",
+  },
+  fa: {
+    title: "تاریخچهٔ تعیین سطح",
+    dateUnknown:
+      "آزمون قبلی — تاریخ و نسخهٔ اصلی نامعلوم؛ بازسازی از پاسخ‌های ذخیره‌شده",
+    provisional: "سطح پیشنهادی تمرین (موقت)",
+    noEstimate: "تخمین قابل اتکا نیست",
+    version: "نسخهٔ آزمون",
+    comparison:
+      "آزمون‌های تطبیقی ممکن است سؤال‌های متفاوتی داشته باشند. نمره‌ها مستقیماً قابل مقایسه نیستند و مدرک رسمی CEFR محسوب نمی‌شوند.",
+    unavailable:
+      "بعضی نتیجه‌های ذخیره‌شده خوانده نشدند؛ داده‌ها دست‌نخورده باقی ماندند.",
+    empty: "هنوز آزمونی تکمیل نشده است.",
+  },
+} as const;
+function PlacementHistory({
+  attempts,
+  invalid,
+  support,
+}: Readonly<{
+  attempts: PlacementAttempt[];
+  invalid: number;
+  support: SupportLanguage;
+}>) {
+  const t = historyCopy[support],
+    w = words[support];
+  const n = (value: number) => value.toLocaleString(support);
+  return (
+    <section data-placement-history="" className="qp-history">
+      <p>{t.comparison}</p>
+      {invalid > 0 ? <p role="status">{t.unavailable}</p> : null}
+      {!attempts.length ? <p>{t.empty}</p> : null}
+      <ol>
+        {attempts.map((row) => (
+          <li data-placement-history-row="" key={row.id}>
+            <h3>
+              {row.completedAt ? (
+                <time dateTime={row.completedAt}>
+                  {new Intl.DateTimeFormat(support, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  }).format(new Date(row.completedAt))}
+                </time>
+              ) : (
+                t.dateUnknown
+              )}
+            </h3>
+            <p>
+              {row.summary.estimatedLevel ? (
+                <>
+                  {t.provisional}:{" "}
+                  <bdi dir="ltr">{row.summary.estimatedLevel}</bdi>
+                </>
+              ) : (
+                t.noEstimate
+              )}
+            </p>
+            <p>
+              {w.score}:{" "}
+              <bdi dir="ltr">
+                {n(row.summary.correct)} / {n(row.summary.asked)}
+              </bdi>{" "}
+              · {w.unknown}: {n(row.summary.unknown)}
+            </p>
+            {row.summary.domains.length > 0 ? (
+              <ul>
+                {row.summary.domains.map((domain) => (
+                  <li key={domain.domain}>
+                    {w.domain[domain.domain]}:{" "}
+                    <bdi dir="ltr">
+                      {n(domain.correct)} / {n(domain.asked)}
+                    </bdi>{" "}
+                    · {w.unknown}: {n(domain.asked - domain.known)}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <p className="qp-history-version">
+              {t.version}: <bdi dir="ltr">{row.scoringVersion}</bdi>
+            </p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+// Closed, optional self-report. Do not mix it with the score or send it anywhere.
+const surveyOptions = {
+  goal: ["study", "work", "exam", "daily", "other"],
+  minutes: ["5", "10", "15", "20", "30"],
+  focus: [
+    "grammar",
+    "vocabulary",
+    "reading",
+    "writing",
+    "listening",
+    "speaking",
+  ],
+  canDo: ["independent", "assisted", "notyet"],
+  clarity: ["clear", "partly", "unclear", "notused"],
+  difficulty: ["easy", "appropriate", "hard", "notused"],
+  meaning: ["yes", "no", "unsure", "notused"],
+} as const;
+type SurveyField = keyof typeof surveyOptions;
+type SurveyAnswers = Partial<Record<SurveyField, string>>;
+const surveyCopy = {
+  en: {
+    title: "Your learning needs & feedback",
+    intro:
+      "Optional questions to help you plan practice and reflect on its quality. Your choices are saved only on this device and never change your placement result.",
+    goal: "Why are you learning?",
+    minutes: "How many minutes can you practise each day?",
+    focus: "Which skill needs the most help?",
+    canDo:
+      "Can you describe your day in the target language without a translator?",
+    clarity: "Was the app's feedback clear?",
+    difficulty: "How difficult were the exercises?",
+    meaning: "Has feedback changed the meaning you intended?",
+    choose: "Choose or skip",
+    save: "Save my answers",
+    saved: "Saved on this device.",
+    failed: "Could not save your answers.",
+    suggest: "Your next step",
+    coach: "Continue with a practice plan",
+    studio: "Practise in the Studio",
+    review:
+      "If an exercise or correction is wrong, use the comment form on a checked answer to report it with your explicit consent.",
+    labels: {
+      study: "Study",
+      work: "Work",
+      exam: "Exam",
+      daily: "Daily life",
+      other: "Other",
+      grammar: "Grammar",
+      vocabulary: "Vocabulary",
+      reading: "Reading",
+      writing: "Writing",
+      listening: "Listening",
+      speaking: "Speaking",
+      independent: "Independently",
+      assisted: "With some help",
+      notyet: "Not yet",
+      clear: "Clear",
+      partly: "Partly clear",
+      unclear: "Unclear",
+      notused: "Not used yet",
+      easy: "Too easy",
+      appropriate: "About right",
+      hard: "Too hard",
+      yes: "Yes",
+      no: "No",
+      unsure: "Not sure",
+    },
+  },
+  de: {
+    title: "Deine Lernziele & Rückmeldung",
+    intro:
+      "Freiwillige Fragen für deinen Lernplan und zur Qualität der Übungen. Deine Antworten bleiben auf diesem Gerät und ändern dein Einstufungsergebnis nicht.",
+    goal: "Warum lernst du?",
+    minutes: "Wie viele Minuten kannst du täglich üben?",
+    focus: "Welche Fertigkeit braucht am meisten Hilfe?",
+    canDo:
+      "Kannst du deinen Tag in der Zielsprache ohne Übersetzer beschreiben?",
+    clarity: "War die Rückmeldung der App verständlich?",
+    difficulty: "Wie schwierig waren die Übungen?",
+    meaning: "Hat eine Korrektur deine beabsichtigte Bedeutung verändert?",
+    choose: "Auswählen oder überspringen",
+    save: "Antworten speichern",
+    saved: "Auf diesem Gerät gespeichert.",
+    failed: "Speichern nicht möglich.",
+    suggest: "Dein nächster Schritt",
+    coach: "Mit dem Übungsplan weitermachen",
+    studio: "Im Studio üben",
+    review:
+      "Melde fehlerhafte Aufgaben oder Korrekturen bei einer geprüften Antwort über die Kommentarfunktion mit ausdrücklicher Einwilligung.",
+    labels: {
+      study: "Studium",
+      work: "Beruf",
+      exam: "Prüfung",
+      daily: "Alltag",
+      other: "Sonstiges",
+      grammar: "Grammatik",
+      vocabulary: "Wortschatz",
+      reading: "Lesen",
+      writing: "Schreiben",
+      listening: "Hören",
+      speaking: "Sprechen",
+      independent: "Selbstständig",
+      assisted: "Mit etwas Hilfe",
+      notyet: "Noch nicht",
+      clear: "Verständlich",
+      partly: "Teilweise verständlich",
+      unclear: "Unverständlich",
+      notused: "Noch nicht benutzt",
+      easy: "Zu leicht",
+      appropriate: "Passend",
+      hard: "Zu schwierig",
+      yes: "Ja",
+      no: "Nein",
+      unsure: "Nicht sicher",
+    },
+  },
+  fa: {
+    title: "نیازهای یادگیری و نظر شما",
+    intro:
+      "این پرسش‌ها اختیاری‌اند و به انتخاب مسیر تمرین و بررسی کیفیت کمک می‌کنند. پاسخ‌ها فقط روی این دستگاه می‌مانند و نمرهٔ تعیین سطح را تغییر نمی‌دهند.",
+    goal: "چرا زبان یاد می‌گیری؟",
+    minutes: "روزانه چند دقیقه می‌توانی تمرین کنی؟",
+    focus: "در کدام مهارت بیشتر به کمک نیاز داری؟",
+    canDo: "آیا می‌توانی روزت را به زبان هدف بدون مترجم توضیح دهی؟",
+    clarity: "آیا بازخورد برنامه روشن بود؟",
+    difficulty: "تمرین‌ها چقدر دشوار بودند؟",
+    meaning: "آیا بازخورد برنامه معنی مورد نظر تو را تغییر داده است؟",
+    choose: "انتخاب کن یا رد شو",
+    save: "ذخیرهٔ پاسخ‌ها",
+    saved: "روی این دستگاه ذخیره شد.",
+    failed: "ذخیرهٔ پاسخ‌ها ممکن نبود.",
+    suggest: "گام پیشنهادی",
+    coach: "ادامهٔ برنامهٔ تمرین",
+    studio: "تمرین در استودیو",
+    review:
+      "اگر تمرین یا تصحیح اشتباه است، در فرم نظرِ پاسخ بررسی‌شده، با رضایت صریح آن را گزارش کن.",
+    labels: {
+      study: "تحصیل",
+      work: "کار",
+      exam: "امتحان",
+      daily: "زندگی روزمره",
+      other: "سایر",
+      grammar: "گرامر",
+      vocabulary: "واژگان",
+      reading: "خواندن",
+      writing: "نوشتن",
+      listening: "شنیدن",
+      speaking: "صحبت کردن",
+      independent: "مستقل",
+      assisted: "با کمی کمک",
+      notyet: "هنوز نه",
+      clear: "روشن",
+      partly: "تا حدی روشن",
+      unclear: "نامفهوم",
+      notused: "هنوز استفاده نکرده‌ام",
+      easy: "خیلی آسان",
+      appropriate: "مناسب",
+      hard: "خیلی دشوار",
+      yes: "بله",
+      no: "خیر",
+      unsure: "مطمئن نیستم",
+    },
+  },
+} as const;
+function LearningSurvey({
+  language,
+  support,
+}: Readonly<{ language: Language; support: SupportLanguage }>) {
+  const t = surveyCopy[support];
+  const key = `automaticity:v2:${language}:learning-survey`;
+  const [values, setValues] = useState<SurveyAnswers>({});
+  const [message, setMessage] = useState<"saved" | "failed" | null>(null);
+  useEffect(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) ?? "{}");
+      const valid: SurveyAnswers = {};
+      for (const field of Object.keys(surveyOptions) as SurveyField[])
+        if (
+          (surveyOptions[field] as readonly string[]).includes(
+            raw.answers?.[field],
+          )
+        )
+          valid[field] = raw.answers[field];
+      setValues(valid);
+    } catch {
+      setMessage("failed");
+    }
+  }, [key]);
+  const label = (value: string) =>
+    t.labels[value as keyof typeof t.labels] ??
+    Number(value).toLocaleString(support);
+  const save = () => {
+    try {
+      const bytes = JSON.stringify({
+        version: 1,
+        language,
+        at: new Date().toISOString(),
+        answers: values,
+      });
+      localStorage.setItem(key, bytes);
+      if (localStorage.getItem(key) !== bytes) throw Error("not saved");
+      setMessage("saved");
+    } catch {
+      setMessage("failed");
+    }
+  };
+  return (
+    <section data-placement-survey="" className="qp-survey">
+      <p>{t.intro}</p>
+      {(Object.keys(surveyOptions) as SurveyField[]).map((field) => (
+        <label key={field}>
+          {t[field]}
+          <select
+            data-survey-field={field}
+            value={values[field] ?? ""}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              setValues((old) => {
+                const next = { ...old };
+                if (value) next[field] = value;
+                else delete next[field];
+                return next;
+              });
+              setMessage(null);
+            }}
+          >
+            <option value="">{t.choose}</option>
+            {surveyOptions[field].map((value) => (
+              <option key={value} value={value}>
+                {label(value)}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))}
+      <button
+        className="qp-main"
+        type="button"
+        data-survey-save=""
+        onClick={save}
+      >
+        {t.save}
+      </button>
+      {message ? (
+        <p role="status" data-survey-status={message}>
+          {t[message]}
+        </p>
+      ) : null}
+      {values.focus || values.goal || values.minutes ? (
+        <p>
+          {t.suggest}: {values.goal ? label(values.goal) : ""}{" "}
+          {values.focus ? `· ${label(values.focus)}` : ""}{" "}
+          {values.minutes ? `· ${label(values.minutes)}` : ""}.{" "}
+          <a
+            href={
+              values.focus === "speaking" || values.focus === "writing"
+                ? "/studio"
+                : "/coach"
+            }
+          >
+            {values.focus === "speaking" || values.focus === "writing"
+              ? t.studio
+              : t.coach}
+          </a>
+        </p>
+      ) : null}
+      <p>{t.review}</p>
+    </section>
+  );
+}
 // Keep the draft outside the synced placement schema. A different question
 // remounts this component, so old text cannot unlock the next model answer.
 function WritingProbe({
@@ -229,6 +615,11 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
   const [state, setState] = useState<PlacementState>({ version: 1, language });
   const [support, setSupport] = useState<SupportLanguage>(language);
   const [failed, setFailed] = useState(false);
+  const [history, setHistory] = useState<{
+    attempts: PlacementAttempt[];
+    invalid: number;
+  }>({ attempts: [], invalid: 0 });
+  const [view, setView] = useState<"test" | "history" | "survey">("test");
   const [pick, setPick] = useState<number | null>();
   const dialog = useRef<HTMLDialogElement>(null);
   const entryButton = useRef<HTMLButtonElement>(null);
@@ -239,22 +630,35 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
   useEffect(() => {
     const refresh = () => {
       setSupport(readSupportLanguage(language));
-      if (dialog.current?.open) return;
       try {
-        setState(readPlacement(localStorage, language));
+        const current = readPlacement(localStorage, language);
+        setHistory(
+          readPlacementHistory(localStorage, language, current.completed),
+        );
+        // An open test keeps its own draft; immutable history can update live.
+        if (dialog.current?.open) return;
+        setState(current);
         setFailed(false);
       } catch {
         setFailed(true);
       }
     };
     const changed = (e: StorageEvent) => {
-      if (!e.key || e.key === placementKey(language)) refresh();
+      if (
+        !e.key ||
+        e.key === placementKey(language) ||
+        e.key.startsWith(placementAttemptPrefix(language))
+      )
+        refresh();
     };
+    const placementDialog = dialog.current;
+    placementDialog?.addEventListener("close", refresh);
     refresh();
     window.addEventListener("pageshow", refresh);
     window.addEventListener("storage", changed);
     window.addEventListener("automaticity:support-language", refresh);
     return () => {
+      placementDialog?.removeEventListener("close", refresh);
       window.removeEventListener("pageshow", refresh);
       window.removeEventListener("storage", changed);
       window.removeEventListener("automaticity:support-language", refresh);
@@ -301,7 +705,12 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
   const number = (n: number) => n.toLocaleString(support);
   function write(value: PlacementState) {
     try {
-      if (!failed) savePlacement(localStorage, state, value);
+      if (!failed) {
+        savePlacementWithHistory(localStorage, state, value);
+        setHistory(
+          readPlacementHistory(localStorage, language, value.completed),
+        );
+      }
     } catch {
       setFailed(true);
     }
@@ -325,9 +734,15 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
     focusQuestion();
   }
   function open() {
+    setView("test");
     if (!question && !result) start();
     else focusQuestion();
     dialog.current?.showModal();
+  }
+  function openPanel(panel: "history" | "survey") {
+    setView(panel);
+    focusQuestion();
+    if (!dialog.current?.open) dialog.current?.showModal();
   }
   function advance() {
     if (!state.pending || pick === undefined) return;
@@ -368,6 +783,24 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
           >
             {entry}
           </button>
+          {history.attempts.length || history.invalid ? (
+            <button
+              type="button"
+              className="qp-plain"
+              data-placement-history-start=""
+              onClick={() => openPanel("history")}
+            >
+              {historyCopy[support].title}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="qp-plain"
+            data-placement-survey-start=""
+            onClick={() => openPanel("survey")}
+          >
+            {surveyCopy[support].title}
+          </button>
           {!compact ? (
             <button
               type="button"
@@ -388,9 +821,13 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
       <dialog className="qp-dialog" aria-labelledby={heading} ref={dialog}>
         <header>
           <h2 tabIndex={-1} ref={title} id={heading}>
-            {question && state.pending
-              ? `${t.step} ${number(state.pending.answers.length + 1)}`
-              : t.heading}
+            {view === "history"
+              ? historyCopy[support].title
+              : view === "survey"
+                ? surveyCopy[support].title
+                : question && state.pending
+                  ? `${t.step} ${number(state.pending.answers.length + 1)}`
+                  : t.heading}
           </h2>
           <button
             type="button"
@@ -398,11 +835,17 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
             data-placement-close=""
             onClick={() => dialog.current?.close()}
           >
-            {question ? t.pause : t.close}
+            {view === "test" && question ? t.pause : t.close}
           </button>
         </header>
         {failed ? <p role="status">{t.failed}</p> : null}
-        {question && state.pending ? (
+        {view === "history" ? (
+          <PlacementHistory {...history} support={support} />
+        ) : null}
+        {view === "survey" ? (
+          <LearningSurvey language={language} support={support} />
+        ) : null}
+        {view === "test" && question && state.pending ? (
           <>
             <p>
               {t.prompt}
@@ -465,7 +908,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
             </button>
           </>
         ) : null}
-        {result ? (
+        {view === "test" && result ? (
           <div data-placement-result="" className="qp-result">
             <p className="qp-question" dir="ltr" lang={language}>
               {result.focus.topic}
@@ -497,6 +940,20 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
               {t.unknown} {number(result.unknown.length)}
             </p>
             <p>{t.caution}</p>
+            <button
+              type="button"
+              data-result-history=""
+              onClick={() => openPanel("history")}
+            >
+              {historyCopy[support].title}
+            </button>
+            <button
+              type="button"
+              data-result-survey=""
+              onClick={() => openPanel("survey")}
+            >
+              {surveyCopy[support].title}
+            </button>
             {result.domains ? (
               <section data-placement-domains="">
                 <strong>{t.breakdown}</strong>

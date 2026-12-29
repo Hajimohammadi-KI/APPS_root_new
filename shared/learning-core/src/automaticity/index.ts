@@ -53,6 +53,7 @@ export type {
   PersonalCycle,
 } from "./personal-items";
 export * from "./placement";
+export * from "./placement-history";
 export * from "./coach-draft";
 // Home may discover the optional local writing surface without loading a model.
 export { writingPilotAvailable } from "../writing-pilot-contract";

@@ -1,0 +1,192 @@
+import { expect, test } from "bun:test";
+import {
+  placementKey,
+  placementStep,
+  readPlacement,
+  savePlacement,
+  type PlacementRound,
+} from "./placement";
+import {
+  parsePlacementAttempt,
+  placementAttemptPrefix,
+  readPlacementHistory,
+  savePlacementWithHistory,
+} from "./placement-history";
+import { keysRemovedByRestore } from "./backup";
+import { collectProgress, hashes, planChanges } from "../progress-state";
+import type { Language } from "./contracts";
+function memory(initial: [string, string][] = []) {
+  const data = new Map(initial);
+  return {
+    data,
+    get length() {
+      return data.size;
+    },
+    key(i: number) {
+      return [...data.keys()][i] ?? null;
+    },
+    getItem(k: string) {
+      return data.get(k) ?? null;
+    },
+    setItem(k: string, v: string) {
+      data.set(k, v);
+    },
+    removeItem(k: string) {
+      data.delete(k);
+    },
+  };
+}
+function completed(language: Language, variant: 0 | 1): PlacementRound {
+  let round: PlacementRound = { variant, method: "extended-v1", answers: [] };
+  let item = placementStep(language, round);
+  while (item) {
+    round = { ...round, answers: [...round.answers, item.correct] };
+    item = placementStep(language, round);
+  }
+  return round;
+}
+const at1 = "2026-12-29T14:00:00.000Z",
+  at2 = "2027-01-29T14:00:00.000Z";
+const id1 = "00000000-0000-4000-8000-000000000001",
+  id2 = "00000000-0000-4000-8000-000000000002";
+for (const lang of ["en", "de"] as const) {
+  test(`${lang}: old undated result, retakes and exact repeated answers survive`, () => {
+    const db = memory(),
+      empty = readPlacement(db, lang),
+      legacy = {
+        ...empty,
+        completed: { variant: 0 as const, answers: [0, 1, 0] },
+      };
+    savePlacement(db, empty, legacy);
+    expect(
+      readPlacementHistory(db, lang, legacy.completed).attempts[0]?.completedAt,
+    ).toBeNull();
+    const round = completed(lang, 1),
+      pending = {
+        ...legacy,
+        pending: { ...round, answers: round.answers.slice(0, -1) },
+      };
+    savePlacementWithHistory(db, legacy, pending);
+    expect(readPlacementHistory(db, lang).attempts).toHaveLength(1);
+    const result = { ...empty, completed: round };
+    savePlacementWithHistory(db, pending, result, { at: at1, id: id1 });
+    expect(
+      readPlacementHistory(db, lang).attempts[0]?.summary.estimatedLevel,
+    ).toBe("C2");
+    const retry = {
+      ...result,
+      pending: { ...round, answers: round.answers.slice(0, -1) },
+    };
+    savePlacementWithHistory(db, result, retry);
+    savePlacementWithHistory(db, retry, result, { at: at2, id: id2 });
+    const h = readPlacementHistory(db, lang).attempts;
+    expect(h.map((a) => a.completedAt)).toEqual([at2, at1, null]);
+    expect(h[0]?.summary.domains).toHaveLength(3);
+    expect(h[0]?.round).toEqual(h[1]?.round);
+    expect(readPlacement(db, lang).completed).toEqual(round);
+    expect(() =>
+      savePlacementWithHistory(db, retry, result, { at: at2, id: id2 }),
+    ).toThrow("Placement changed");
+    expect(readPlacementHistory(db, lang).attempts).toHaveLength(3);
+  });
+  test(`${lang}: archived rows validate, corrupted bytes preserved and backup cannot prune history`, () => {
+    const db = memory(),
+      prev = readPlacement(db, lang),
+      next = { ...prev, completed: completed(lang, 0) };
+    savePlacementWithHistory(db, prev, next, { at: at1, id: id1 });
+    const key = placementAttemptPrefix(lang) + id1,
+      raw = db.getItem(key)!;
+    // A prior assessment may have used stricter thresholds than today.
+    const frozen = JSON.parse(raw);
+    frozen.summary.estimatedLevel = "B2";
+    expect(
+      parsePlacementAttempt(key, JSON.stringify(frozen), lang).summary
+        .estimatedLevel,
+    ).toBe("B2");
+    expect(
+      parsePlacementAttempt(key, raw, lang).summary.correct,
+    ).toBeGreaterThan(0);
+    for (const bad of [
+      { ...JSON.parse(raw), language: lang === "en" ? "de" : "en" },
+      { ...JSON.parse(raw), summary: { correct: 999 } },
+      { ...JSON.parse(raw), completedAt: "fake" },
+      { ...JSON.parse(raw), extra: "text" },
+    ])
+      expect(() =>
+        parsePlacementAttempt(key, JSON.stringify(bad), lang),
+      ).toThrow();
+    const broken = placementAttemptPrefix(lang) + "damaged";
+    db.setItem(broken, "broken");
+    expect(readPlacementHistory(db, lang).invalid).toBe(1);
+    expect(db.getItem(broken)).toBe("broken");
+    expect(
+      keysRemovedByRestore(
+        [key, broken, placementKey(lang)],
+        [placementKey(lang)],
+      ),
+    ).toEqual([]);
+    expect(keysRemovedByRestore([key, broken], [key])).toEqual([]);
+  });
+  test(`${lang}: independent attempts merge without losing either result`, async () => {
+    const left = memory(),
+      right = memory(),
+      empty = readPlacement(left, lang);
+    savePlacementWithHistory(
+      left,
+      empty,
+      { ...empty, completed: completed(lang, 0) },
+      { at: at1, id: id1 },
+    );
+    savePlacementWithHistory(
+      right,
+      empty,
+      { ...empty, completed: completed(lang, 1) },
+      { at: at2, id: id2 },
+    );
+    const a = collectProgress(left, lang),
+      b = collectProgress(right, lang);
+    const plan = await planChanges(a, b, {}, lang, "remote");
+    expect(plan.conflicts).toEqual([]);
+    expect(plan.rows.has(placementAttemptPrefix(lang) + id1)).toBe(true);
+    expect(plan.rows.has(placementAttemptPrefix(lang) + id2)).toBe(true);
+    const base = await hashes(plan.rows);
+    const missing = new Map(plan.rows);
+    missing.delete(placementAttemptPrefix(lang) + id1);
+    const merged = await planChanges(missing, plan.rows, base, lang);
+    expect(merged.rows.has(placementAttemptPrefix(lang) + id1)).toBe(true);
+    const tampered = new Map(a),
+      key = placementAttemptPrefix(lang) + id1;
+    tampered.set(
+      key,
+      JSON.stringify({ ...JSON.parse(a.get(key)!), completedAt: at2 }),
+    );
+    await expect(planChanges(a, tampered, {}, lang)).rejects.toThrow(
+      "immutable_event",
+    );
+  });
+  test(`${lang}: failed archive write preserves previous active result`, () => {
+    const db = memory(),
+      empty = readPlacement(db, lang),
+      legacy = {
+        ...empty,
+        completed: { variant: 0 as const, answers: [0, 1, 0] },
+      };
+    savePlacement(db, empty, legacy);
+    const refusing = {
+      ...db,
+      setItem(k: string, v: string) {
+        if (k.startsWith(placementAttemptPrefix(lang))) throw Error("quota");
+        db.setItem(k, v);
+      },
+    };
+    expect(() =>
+      savePlacementWithHistory(
+        refusing,
+        legacy,
+        { ...empty, completed: completed(lang, 1) },
+        { at: at1, id: id1 },
+      ),
+    ).toThrow("quota");
+    expect(readPlacement(db, lang)).toEqual(legacy);
+  });
+}

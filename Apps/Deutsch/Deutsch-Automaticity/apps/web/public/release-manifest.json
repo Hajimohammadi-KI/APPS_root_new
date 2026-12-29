@@ -1,8 +1,9 @@
 {
   "publishedAt": "2026-12-29T12:16:00.21Z",
   "version": "20.9.69",
-  "webRelease": "2026.12.29.4",
+  "webRelease": "2026.12.29.5",
   "changes": [
+    "Einstufungsergebnisse mit Datum und Fertigkeitshinweisen behalten; freiwillige Fragen zu Lernzielen und Feedback ändern das Ergebnis nicht.",
     "Neue Einwilligung nach Änderung der Kommentarkategorie; Quittungen und Rückzug bleiben auch bei verzögerten Antworten in mehreren Tabs geschützt.",
     "Unterschiedliche Studio-Entwürfe bleiben wiederherstellbar; der Tagescoach aktualisiert sich nach Mitternacht ohne Neuladen.",
     "Tagesfortschritt startet am neuen Tag neu; frühere Sitzungen bleiben erhalten. Antworten, Fehlerprotokoll, Sicherung und Synchronisierung werden vor einer Erfolgsmeldung geprüft. Rücksprünge bleiben in der App.",

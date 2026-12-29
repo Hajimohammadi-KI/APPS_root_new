@@ -1,0 +1,265 @@
+import { isRecord, type Language } from "./contracts";
+import {
+  placementResult,
+  readPlacement,
+  savePlacement,
+  type PlacementRound,
+  type PlacementState,
+} from "./placement";
+import type { LocalStore } from "./storage";
+
+// One immutable key per completed check; no free text or personal identity.
+// Keep the scoring/bank version with the snapshot. A future scoring revision
+// must retain the version-specific validator rather than regrade old records.
+export const placementAttemptPrefix = (language: Language) =>
+  `automaticity:v2:${language}:placement-attempt:`;
+const scoringVersion = (round: PlacementRound) =>
+  round.method === "extended-v1" ? "extended-v1-2026-12-29" : "short-v1";
+const roundBytes = (round: PlacementRound) =>
+  JSON.stringify([round.variant, round.method ?? null, round.answers]);
+const legacyId = (round: PlacementRound) =>
+  `legacy-${round.variant}-${round.method ?? "short"}-${round.answers.map((x) => (x === null ? "u" : x)).join("")}`;
+function snapshot(language: Language, round: PlacementRound) {
+  const result = placementResult(language, round);
+  if (!result) throw Error("Placement not completed");
+  return {
+    estimatedLevel: result.estimatedLevel,
+    correct: result.correct,
+    graded: result.graded,
+    asked: result.rows.length,
+    unknown: result.unknown.length,
+    domains: result.domains ?? [],
+  };
+}
+export interface PlacementAttempt {
+  version: 1;
+  language: Language;
+  id: string;
+  completedAt: string | null;
+  scoringVersion: ReturnType<typeof scoringVersion> | "legacy-unknown";
+  round: PlacementRound;
+  summary: ReturnType<typeof snapshot>;
+}
+export function parsePlacementAttempt(
+  key: string,
+  raw: string,
+  language: Language,
+): PlacementAttempt {
+  const value: unknown = JSON.parse(raw);
+  if (
+    !isRecord(value) ||
+    Object.keys(value).length !== 7 ||
+    value.version !== 1 ||
+    value.language !== language ||
+    typeof value.id !== "string" ||
+    key !== placementAttemptPrefix(language) + value.id ||
+    !(
+      value.completedAt === null ||
+      (typeof value.completedAt === "string" &&
+        Number.isFinite(Date.parse(value.completedAt)) &&
+        new Date(value.completedAt).toISOString() === value.completedAt)
+    )
+  )
+    throw Error("Invalid placement history");
+  // Validate the archived format and numerical invariants, not today's scoring
+  // thresholds. A historic snapshot is evidence of what was displayed then;
+  // changing a bank must not silently rescore or hide the stored result.
+  const round = value.round;
+  if (
+    !isRecord(round) ||
+    Object.keys(round).some(
+      (k) => !["variant", "method", "answers"].includes(k),
+    ) ||
+    (round.variant !== 0 && round.variant !== 1) ||
+    (round.method !== undefined && round.method !== "extended-v1") ||
+    !Array.isArray(round.answers) ||
+    round.answers.some((x) => x !== null && x !== 0 && x !== 1 && x !== 2)
+  )
+    throw Error("Invalid placement history round");
+  const extended = round.method === "extended-v1";
+  if (
+    round.answers.length < (extended ? 24 : 3) ||
+    round.answers.length > (extended ? 36 : 5)
+  )
+    throw Error("Invalid placement history length");
+  const savedRound = round as unknown as PlacementRound;
+  if (
+    value.completedAt === null
+      ? value.id !== legacyId(savedRound) ||
+        value.scoringVersion !== "legacy-unknown"
+      : !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(
+          value.id,
+        ) ||
+        value.scoringVersion !==
+          (extended ? "extended-v1-2026-12-29" : "short-v1")
+  )
+    throw Error("Invalid placement history revision");
+  const summary = value.summary;
+  const count = (n: unknown): n is number =>
+    typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+  const asked = round.answers.length,
+    unknown = round.answers.filter((x) => x === null).length;
+  if (
+    !isRecord(summary) ||
+    Object.keys(summary).length !== 6 ||
+    !count(summary.correct) ||
+    summary.asked !== asked ||
+    summary.unknown !== unknown ||
+    summary.graded !== asked - unknown ||
+    summary.correct > asked - unknown ||
+    !(
+      summary.estimatedLevel === null ||
+      (extended &&
+        ["A1", "A2", "B1", "B2", "C1", "C2"].includes(
+          summary.estimatedLevel as string,
+        ))
+    ) ||
+    !Array.isArray(summary.domains) ||
+    summary.domains.length !== (extended ? 3 : 0)
+  )
+    throw Error("Invalid placement history evidence");
+  if (extended) {
+    let totalAsked = 0,
+      totalKnown = 0,
+      totalCorrect = 0;
+    const domains = new Set<string>();
+    for (const row of summary.domains) {
+      if (
+        !isRecord(row) ||
+        Object.keys(row).length !== 4 ||
+        typeof row.domain !== "string" ||
+        !["grammar", "vocabulary", "reading"].includes(row.domain) ||
+        domains.has(row.domain) ||
+        !count(row.asked) ||
+        !count(row.known) ||
+        !count(row.correct) ||
+        row.correct > row.known ||
+        row.known > row.asked
+      )
+        throw Error("Invalid placement history skill evidence");
+      domains.add(row.domain);
+      totalAsked += row.asked;
+      totalKnown += row.known;
+      totalCorrect += row.correct;
+    }
+    if (
+      totalAsked !== asked ||
+      totalKnown !== asked - unknown ||
+      totalCorrect !== summary.correct
+    )
+      throw Error("Invalid placement history totals");
+  }
+  return value as unknown as PlacementAttempt;
+}
+function makeAttempt(
+  language: Language,
+  round: PlacementRound,
+  completedAt: string | null,
+  id: string,
+): PlacementAttempt {
+  return {
+    version: 1,
+    language,
+    id,
+    completedAt,
+    scoringVersion:
+      completedAt === null ? "legacy-unknown" : scoringVersion(round),
+    round,
+    summary: snapshot(language, round),
+  };
+}
+type HistoryStore = Pick<LocalStore, "getItem" | "length" | "key">;
+export function readPlacementHistory(
+  store: HistoryStore,
+  language: Language,
+  completed?: PlacementRound,
+) {
+  const attempts: PlacementAttempt[] = [];
+  let invalid = 0;
+  for (let i = 0; i < store.length; i++) {
+    const key = store.key(i);
+    if (!key?.startsWith(placementAttemptPrefix(language))) continue;
+    try {
+      const raw = store.getItem(key);
+      if (raw !== null)
+        attempts.push(parsePlacementAttempt(key, raw, language));
+    } catch {
+      invalid++;
+    }
+  }
+  // Older saved results had no date. Show them honestly, even before a retake.
+  if (
+    completed &&
+    !attempts.some((row) => roundBytes(row.round) === roundBytes(completed))
+  )
+    attempts.push(makeAttempt(language, completed, null, legacyId(completed)));
+  attempts.sort(
+    (a, b) =>
+      (b.completedAt ?? "").localeCompare(a.completedAt ?? "") ||
+      a.id.localeCompare(b.id),
+  );
+  return { attempts, invalid };
+}
+function append(
+  store: Pick<LocalStore, "getItem" | "setItem">,
+  attempt: PlacementAttempt,
+) {
+  const key = placementAttemptPrefix(attempt.language) + attempt.id,
+    raw = JSON.stringify(attempt);
+  parsePlacementAttempt(key, raw, attempt.language);
+  const existing = store.getItem(key);
+  if (existing !== null && existing !== raw)
+    throw Error("Placement history conflict");
+  if (existing === null) store.setItem(key, raw);
+  if (store.getItem(key) !== raw) throw Error("Placement history not saved");
+}
+export function savePlacementWithHistory(
+  store: LocalStore,
+  previous: PlacementState,
+  next: PlacementState,
+  options?: { at: string; id: string },
+) {
+  const language = previous.language;
+  if (
+    JSON.stringify(previous) !== JSON.stringify(readPlacement(store, language))
+  )
+    throw Error("Placement changed");
+  // Validate the full new state before appending any record.
+  readPlacement({ getItem: () => JSON.stringify(next) }, language);
+  if (previous.completed) {
+    const old = readPlacementHistory(store, language).attempts;
+    if (
+      !old.some(
+        (row) => roundBytes(row.round) === roundBytes(previous.completed!),
+      )
+    )
+      append(
+        store,
+        makeAttempt(
+          language,
+          previous.completed,
+          null,
+          legacyId(previous.completed),
+        ),
+      );
+  }
+  if (
+    next.completed &&
+    !next.pending &&
+    (previous.pending ||
+      !previous.completed ||
+      roundBytes(previous.completed) !== roundBytes(next.completed))
+  ) {
+    const identity = options ?? {
+      at: new Date().toISOString(),
+      id: crypto.randomUUID(),
+    };
+    append(
+      store,
+      makeAttempt(language, next.completed, identity.at, identity.id),
+    );
+  }
+  // Write verified archive before replacing the current result. The history
+  // survives even if storage fills before the current-state write succeeds.
+  savePlacement(store, previous, next);
+}

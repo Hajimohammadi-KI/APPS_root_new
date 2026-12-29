@@ -205,3 +205,48 @@ html body .qp fieldset.qp-answers {
   margin: 0;
   padding: 0;
 }
+
+html body .qp .qp-history ol,
+html body .qp .qp-history ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+html body .qp .qp-history ol {
+  display: grid;
+  gap: 12px;
+  margin-block: 12px;
+}
+html body .qp .qp-history ol > li {
+  border: 1px solid #c5dfd9;
+  border-radius: 12px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+html body .qp .qp-history h3 {
+  margin: 0 0 6px;
+  font-size: 1.04rem;
+}
+html body .qp .qp-history-version {
+  font-size: 0.875rem;
+}
+html body .qp .qp-survey {
+  display: grid;
+  gap: 12px;
+}
+html body .qp .qp-survey label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+html body .qp .qp-survey select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid #47736c;
+  border-radius: 8px;
+  color: inherit;
+  background: white;
+  font: inherit;
+}

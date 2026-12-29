@@ -1,8 +1,9 @@
 {
   "publishedAt": "2026-12-29T12:16:00.202Z",
   "version": "27.4.71",
-  "webRelease": "2026.12.29.4",
+  "webRelease": "2026.12.29.5",
   "changes": [
+    "Keep dated placement results with skill evidence and answer optional learning-needs and feedback questions without affecting the score.",
     "Feedback requires fresh consent after changing the category; receipt recovery and withdrawal are safer across tabs.",
     "Keep and restore conflicting Studio drafts; start today’s coach correctly after midnight; blank or nonlinguistic repairs do not count as practice.",
     "Daily progress starts afresh each day while previous sessions are retained. Exercise history, answer saving, backup recovery and paired-device storage checks are more reliable; unverified repairs never earn mastery.",

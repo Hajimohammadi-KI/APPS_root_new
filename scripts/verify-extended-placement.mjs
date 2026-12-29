@@ -118,12 +118,59 @@ for (const engine of ["chromium", "webkit"]) {
         );
         await page.reload();
         await expect(button).toBeVisible();
+        // Optional questions are independent of placement and require no network.
+        const initial = await read();
+        await field("survey-start").click();
+        const survey = field("survey");
+        await expect(survey).toBeVisible();
+        for (const [name, value] of Object.entries({
+          goal: "work",
+          minutes: "10",
+          focus: "speaking",
+          canDo: "assisted",
+          clarity: "partly",
+          difficulty: "hard",
+          meaning: "unsure",
+        }))
+          await survey
+            .locator(`[data-survey-field="${name}"]`)
+            .selectOption(value);
+        await survey.locator("[data-survey-save]").click();
+        await expect(
+          survey.locator('[data-survey-status="saved"]'),
+        ).toBeVisible();
+        assert.deepEqual(await read(), initial);
+        await field("close").click();
+        await page.reload();
+        await field("survey-start").click();
+        await expect(survey.locator('[data-survey-field="goal"]')).toHaveValue(
+          "work",
+        );
+        await expect(
+          survey.locator('[data-survey-field="clarity"]'),
+        ).toHaveValue("partly");
+        await expect(survey.locator('[data-survey-field="canDo"]')).toHaveValue(
+          "assisted",
+        );
+        assert.ok(
+          await placement
+            .locator("dialog")
+            .evaluate((d) => d.scrollWidth <= d.clientWidth + 1),
+        );
+        await field("close").click();
         await open();
         const target = fixtures.find(
           (x) => x.lang === lang && x.variant === 0 && x.rank === 3,
         );
         await solve(target, true);
         const completed = (await read()).completed;
+        await placement.locator("[data-result-history]").click();
+        await expect(field("history-row")).toHaveCount(1);
+        await expect(
+          field("history-row").first().locator("time"),
+        ).toHaveAttribute("datetime", /T/);
+        await field("close").click();
+        await open();
         await field("probe-open").click();
         await expect(field("probe-compare")).toBeDisabled();
         await field("probe").fill("A private attempt");
@@ -138,8 +185,41 @@ for (const engine of ["chromium", "webkit"]) {
         await field("retry").click();
         assert.deepEqual((await read()).completed, completed);
         assert.equal((await read()).pending.variant, 1);
+        await field("close").click();
+        await field("history-start").click();
+        await expect(field("history-row")).toHaveCount(1);
+        await field("close").click();
+        await open();
         const unknown = fixtures.find((x) => x.lang === lang && x.rank === -1);
         await solve(unknown);
+        await placement.locator("[data-result-history]").click();
+        await expect(field("history-row")).toHaveCount(2);
+        await expect(field("history-row").locator("time")).toHaveCount(2);
+        await expect(field("history-row").last()).toContainText("B2");
+        await field("close").click();
+        await page.reload();
+        await field("history-start").click();
+        await expect(field("history-row")).toHaveCount(2);
+        // Another tab can contribute an immutable result to the open history.
+        const otherTab = await context.newPage();
+        await otherTab.goto(base);
+        await otherTab.evaluate((prefix) => {
+          const key = Object.keys(localStorage).find((k) =>
+            k.startsWith(prefix + "placement-attempt:"),
+          );
+          const row = JSON.parse(localStorage.getItem(key));
+          const id = "10000000-0000-4000-8000-000000000001";
+          localStorage.setItem(
+            prefix + "placement-attempt:" + id,
+            JSON.stringify({
+              ...row,
+              id,
+              completedAt: "2026-12-29T00:00:00.000Z",
+            }),
+          );
+        }, prefix);
+        await expect(field("history-row")).toHaveCount(3);
+        await otherTab.close();
         assert.equal(
           await page.evaluate((k) => localStorage.getItem(k), prefix + "level"),
           "A2",
@@ -162,13 +242,18 @@ for (const engine of ["chromium", "webkit"]) {
         await open();
         await expect(field("result")).toBeVisible();
         assert.equal(await field("domain").count(), 0);
+        await placement.locator("[data-result-history]").click();
+        await expect(field("history-row")).toHaveCount(4);
+        await expect(field("history-row").locator("time")).toHaveCount(3);
+        await field("close").click();
+        await open();
         await field("retry").click();
         assert.equal((await read()).pending.method, "extended-v1");
         console.log(
           "PASS",
           engine,
           lang,
-          "B2 estimate, paused resume, all-unknown retake, old-result compatibility, original level retained",
+          "B2 estimate, paused resume, all-unknown retake, dated history, live cross-tab history, legacy unknown date, optional survey, original level retained",
         );
       } catch (error) {
         failed++;

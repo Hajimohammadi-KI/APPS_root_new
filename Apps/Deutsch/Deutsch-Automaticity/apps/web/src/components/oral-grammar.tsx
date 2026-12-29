@@ -215,6 +215,7 @@ export function OralGrammar({
   const [accuracy, setAccuracy] = useState<OralAccuracy | null>(null);
   const [ease, setEase] = useState<OralEase | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const [focusRequest, setFocusRequest] = useState(0);
   const panel = useRef<HTMLDetailsElement>(null);
   const writing = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -273,11 +274,17 @@ export function OralGrammar({
     </>
   );
   function focus() {
-    requestAnimationFrame(() => {
-      heading.current?.focus({ preventScroll: true });
-      heading.current?.scrollIntoView({ block: "start" });
-    });
+    setFocusRequest((request) => request + 1);
   }
+  // Erst nach dem React-Commit auf die neue Überschrift wechseln. Ein
+  // früher Animationsframe kann noch auf die vorherige Aufgabe zeigen.
+  useEffect(() => {
+    if (!focusRequest) return;
+    const target = heading.current;
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "start" });
+  }, [focusRequest]);
   async function saveOrdered(action: () => void) {
     if (writing.current) return;
     writing.current = true;

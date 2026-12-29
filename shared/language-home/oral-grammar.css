@@ -98,6 +98,10 @@
 .oral-grammar .oral-history li {
   margin-block: 8px;
 }
+/* Fokussierte Aufgaben- und Ergebnisüberschriften unter der fixierten Kopfzeile halten. */
+.oral-grammar [tabindex="-1"] {
+  scroll-margin-block: 100px 32px;
+}
 .oral-grammar [tabindex="-1"]:focus-visible {
   outline: 3px solid #2b59b4;
   outline-offset: 3px;

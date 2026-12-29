@@ -1,0 +1,112 @@
+.daily-coach .oral-grammar {
+  margin-block: 16px;
+}
+.daily-coach .oral-grammar .oral-fa {
+  display: block;
+  color: var(--soft);
+  font-size: 0.92em;
+  font-weight: 500;
+}
+.daily-coach .oral-grammar .dc-main .oral-fa {
+  color: #fff;
+}
+.oral-grammar .oral-body,
+.oral-grammar fieldset,
+.oral-grammar .oral-prompt,
+.oral-grammar .oral-cue {
+  display: grid;
+  gap: 12px;
+}
+.oral-grammar .oral-row,
+.oral-grammar .oral-actions,
+.oral-grammar .oral-due {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.oral-grammar .oral-actions > button,
+.oral-grammar .oral-body > button {
+  display: block;
+  text-align: start;
+}
+.oral-grammar .oral-prompt,
+.oral-grammar .oral-cue,
+.oral-grammar .oral-due {
+  background: var(--sand);
+  border-radius: 12px;
+  padding: 14px;
+  border: 1px solid var(--rim);
+}
+.oral-grammar .oral-prompt {
+  font-size: 1.13rem;
+  font-weight: 650;
+}
+.oral-grammar .oral-note {
+  color: var(--soft);
+  font-size: 0.94rem;
+}
+.oral-grammar label.oral-radio {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  padding: 5px;
+}
+.oral-grammar .oral-radio input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--sea);
+}
+.oral-grammar fieldset {
+  border: 1px solid var(--rim);
+  border-radius: 12px;
+  padding: 12px;
+  margin: 0;
+}
+.oral-grammar legend {
+  padding-inline: 5px;
+  font-weight: 650;
+  max-width: 100%;
+}
+.oral-grammar select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid #97bdb3;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.oral-grammar button:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+.oral-grammar .oral-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+.oral-grammar .oral-summary dd {
+  font-weight: 700;
+  color: var(--ink);
+}
+.oral-grammar .oral-history li {
+  margin-block: 8px;
+}
+.oral-grammar [tabindex="-1"]:focus-visible {
+  outline: 3px solid #2b59b4;
+  outline-offset: 3px;
+}
+@media (max-width: 420px) {
+  .oral-grammar .oral-row {
+    align-items: flex-start;
+  }
+  .oral-grammar .oral-actions > button {
+    width: 100%;
+  }
+}

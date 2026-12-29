@@ -1,8 +1,10 @@
 {
   "publishedAt": "2026-12-29T12:16:00.202Z",
   "version": "27.4.71",
-  "webRelease": "2026.12.29.5",
+  "webRelease": "2026.12.29.6",
   "changes": [
+    "Practise target grammar aloud from memory, compare after speaking, repeat once, transfer to a different prompt and revisit later. Your self-report is not a speaking score.",
+    "Keep different answers to learning-needs questions when saving in two browser tabs.",
     "Keep dated placement results with skill evidence and answer optional learning-needs and feedback questions without affecting the score.",
     "Feedback requires fresh consent after changing the category; receipt recovery and withdrawal are safer across tabs.",
     "Keep and restore conflicting Studio drafts; start today’s coach correctly after midnight; blank or nonlinguistic repairs do not count as practice.",

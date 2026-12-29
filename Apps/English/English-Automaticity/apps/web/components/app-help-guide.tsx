@@ -165,6 +165,31 @@ export function AppHelpGuide({ target }: Readonly<{ target: Target }>) {
               {chapter.body.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}
+              {chapter.id === "help-skills" ? (
+                <div className="grid gap-2 rounded-lg border border-[#cfe0e4] p-3" data-oral-help="">
+                  <h4 className="font-bold">
+                    {language === "fa"
+                      ? "خودکارسازی گرامر هنگام گفتار (آزمایشی)"
+                      : language === "de"
+                        ? "Grammatik aus dem Gedächtnis sprechen (Pilot)"
+                        : "Speak grammar from memory (pilot)"}
+                  </h4>
+                  <p>
+                    {language === "fa"
+                      ? "در مربی روزانه یک ساختار انتخاب کن؛ ابتدا بدون نمونه با صدای بلند بگو، با نمونه مقایسه کن، همان پاسخ را دوباره از حافظه بگو و در یک موقعیت دیگر به کار ببر. در تاریخ مرور برگرد. پاسخ‌ها و آسانی گفتار خوداظهاری‌اند و نمرهٔ گفتار یا سطح زبان نیستند. میکروفون، ارسال داده، همگام‌سازی و پشتیبان‌گیری برای این بخش فعال نیستند."
+                      : language === "de"
+                        ? "Wähle im Tagescoach ein Muster, sprich zuerst ohne Beispiel laut, vergleiche, wiederhole aus dem Gedächtnis und probiere eine andere Situation. Komm am empfohlenen Tag wieder. Die Selbstauskunft bewertet weder Aussprache noch Sprachniveau; kein Mikrofon, Versand, Sync oder Backup für diesen Pilotverlauf."
+                        : "Choose one pattern in the Daily coach. Speak aloud before seeing the example, compare, repeat from memory, then try a different setting. Return on the suggested review date. Self-reports are not speaking scores or level assessments; no microphone, transmission, pairing or backup for this pilot history."}
+                  </p>
+                  <a href="/coach#oral-grammar" className={actionClass}>
+                    {language === "fa"
+                      ? "تمرین گفتار هدفمند"
+                      : language === "de"
+                        ? "Mündliche Grammatikübung"
+                        : "Start oral grammar practice"}
+                  </a>
+                </div>
+              ) : null}
               <div className="flex flex-wrap gap-2">
                 {chapter.actions.map((action) => (
                   <a

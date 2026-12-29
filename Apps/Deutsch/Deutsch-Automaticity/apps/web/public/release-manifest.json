@@ -1,8 +1,10 @@
 {
   "publishedAt": "2026-12-29T12:16:00.21Z",
   "version": "20.9.69",
-  "webRelease": "2026.12.29.5",
+  "webRelease": "2026.12.29.6",
   "changes": [
+    "Übe Grammatik laut aus dem Gedächtnis, vergleiche erst danach, wiederhole einmal und übertrage die Regel in eine neue Situation. Die Selbsteinschätzung ist keine Sprachnote.",
+    "Unterschiedliche Antworten auf Lernbedarfsfragen bleiben beim Speichern in zwei Tabs erhalten.",
     "Einstufungsergebnisse mit Datum und Fertigkeitshinweisen behalten; freiwillige Fragen zu Lernzielen und Feedback ändern das Ergebnis nicht.",
     "Neue Einwilligung nach Änderung der Kommentarkategorie; Quittungen und Rückzug bleiben auch bei verzögerten Antworten in mehreren Tabs geschützt.",
     "Unterschiedliche Studio-Entwürfe bleiben wiederherstellbar; der Tagescoach aktualisiert sich nach Mitternacht ohne Neuladen.",

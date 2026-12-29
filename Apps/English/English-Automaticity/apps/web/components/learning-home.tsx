@@ -477,6 +477,22 @@ export function LearningHome({
       icon: BookOpen,
     },
     {
+      title:
+        support === "fa"
+          ? "خودکارسازی گرامر در گفتار"
+          : support === "de"
+            ? "Grammatik frei sprechen"
+            : "Speak grammar from memory",
+      description:
+        support === "fa"
+          ? "تمرین آزمایشی · پاسخ مستقل و مرور"
+          : support === "de"
+            ? "Pilot · Abruf und Transfer"
+            : "Pilot · recall and transfer",
+      href: "/coach#oral-grammar",
+      icon: RotateCcw,
+    },
+    {
       title: t.speaking,
       description: t.speakingNote,
       href: "/studio",

@@ -452,38 +452,91 @@ function LearningSurvey({
   const key = `automaticity:v2:${language}:learning-survey`;
   const [values, setValues] = useState<SurveyAnswers>({});
   const [message, setMessage] = useState<"saved" | "failed" | null>(null);
-  useEffect(() => {
-    try {
-      const raw = JSON.parse(localStorage.getItem(key) ?? "{}");
-      const valid: SurveyAnswers = {};
-      for (const field of Object.keys(surveyOptions) as SurveyField[])
-        if (
-          (surveyOptions[field] as readonly string[]).includes(
-            raw.answers?.[field],
-          )
-        )
-          valid[field] = raw.answers[field];
-      setValues(valid);
-    } catch {
-      setMessage("failed");
+  const [saving, setSaving] = useState(false);
+  const dirty = useRef(new Set<SurveyField>());
+  const pending = useRef(false);
+  function readLatest(): SurveyAnswers {
+    const bytes = localStorage.getItem(key);
+    if (bytes === null) return {};
+    const raw = JSON.parse(bytes);
+    if (raw?.version !== 1 || raw.language !== language || !raw.answers ||
+      typeof raw.answers !== "object" || Array.isArray(raw.answers)) {
+      throw Error("Unreadable learning survey");
     }
+    const valid: SurveyAnswers = {};
+    for (const [field, value] of Object.entries(raw.answers)) {
+      if (!Object.hasOwn(surveyOptions, field) || typeof value !== "string" ||
+        !(surveyOptions[field as SurveyField] as readonly string[]).includes(value)) {
+        throw Error("Unreadable learning survey answer");
+      }
+      valid[field as SurveyField] = value;
+    }
+    return valid;
+  }
+  useEffect(() => {
+    const refresh = () => {
+      try {
+        const latest = readLatest();
+        setValues((old) => {
+          const next = { ...latest };
+          for (const field of dirty.current) {
+            if (old[field]) next[field] = old[field];
+            else delete next[field];
+          }
+          return next;
+        });
+      } catch {
+        setMessage("failed");
+      }
+    };
+    refresh();
+    const changed = (event: StorageEvent) => {
+      if (event.key === key || event.key === null) refresh();
+    };
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+    // The survey key captures its language. Preserve edits when other tabs save.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const label = (value: string) =>
     t.labels[value as keyof typeof t.labels] ??
     Number(value).toLocaleString(support);
-  const save = () => {
+  const save = async () => {
+    if (pending.current) return;
+    pending.current = true;
+    setSaving(true);
     try {
-      const bytes = JSON.stringify({
-        version: 1,
-        language,
-        at: new Date().toISOString(),
-        answers: values,
-      });
-      localStorage.setItem(key, bytes);
-      if (localStorage.getItem(key) !== bytes) throw Error("not saved");
+      const changed = [...dirty.current];
+      const snapshot = { ...values };
+      const merge = () => {
+        const latest = readLatest();
+        for (const field of changed) {
+          if (snapshot[field]) latest[field] = snapshot[field];
+          else delete latest[field];
+        }
+        if (changed.length) {
+          const bytes = JSON.stringify({
+            version: 1,
+            language,
+            at: new Date().toISOString(),
+            answers: latest,
+          });
+          localStorage.setItem(key, bytes);
+          if (localStorage.getItem(key) !== bytes) throw Error("not saved");
+        }
+        return latest;
+      };
+      const saved = navigator.locks?.request
+        ? await navigator.locks.request(key, merge)
+        : merge();
+      dirty.current.clear();
+      setValues(saved);
       setMessage("saved");
     } catch {
       setMessage("failed");
+    } finally {
+      pending.current = false;
+      setSaving(false);
     }
   };
   return (
@@ -494,9 +547,11 @@ function LearningSurvey({
           {t[field]}
           <select
             data-survey-field={field}
+            disabled={saving}
             value={values[field] ?? ""}
             onChange={(event) => {
               const value = event.currentTarget.value;
+              dirty.current.add(field);
               setValues((old) => {
                 const next = { ...old };
                 if (value) next[field] = value;
@@ -519,7 +574,8 @@ function LearningSurvey({
         className="qp-main"
         type="button"
         data-survey-save=""
-        onClick={save}
+        disabled={saving}
+        onClick={() => void save()}
       >
         {t.save}
       </button>

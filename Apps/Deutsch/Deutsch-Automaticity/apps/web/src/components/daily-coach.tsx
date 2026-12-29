@@ -40,6 +40,7 @@ import {
 } from "./coach-sections";
 import { AdaptiveCoach } from "./adaptive-coach";
 import { QuickPlacement } from "./placement";
+import { OralGrammar } from "./oral-grammar";
 import "./daily-coach.css";
 
 const today = () => practiceDay(new Date().toISOString());
@@ -209,6 +210,7 @@ export function DailyCoach({ language }: { language: Language }) {
         ) : null}
       </header>
       <QuickPlacement language={language} />
+      {day ? <OralGrammar language={language} day={day} /> : null}
       {failed ? (
         <div ref={warning} className="dc-alert" role="alert" tabIndex={-1}>
           {t.problem}{" "}

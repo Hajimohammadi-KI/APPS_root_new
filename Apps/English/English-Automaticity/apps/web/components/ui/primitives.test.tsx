@@ -21,6 +21,13 @@ describe("page heading", () => {
     );
   });
 
+  test("nested sections use H2 without losing the page-heading class", () => {
+    const html = renderToStaticMarkup(<PageHeading headingLevel={2} description="Supplementary" title="Mission" />);
+    expect(html).toContain("<h2>Mission</h2>");
+    expect(html).not.toContain("<h1>");
+    expect(html).toContain("page-heading");
+  });
+
   test("omits eyebrow and actions when they are not given", () => {
     const html = renderToStaticMarkup(
       <PageHeading description="All sources." title="Resources" />,

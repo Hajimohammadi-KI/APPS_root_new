@@ -8,18 +8,21 @@ export function PageHeading({
   description,
   eyebrow,
   title,
+  headingLevel = 1,
   ...props
 }: Omit<React.HTMLAttributes<HTMLDivElement>, "title"> & {
   actions?: React.ReactNode;
   description: React.ReactNode;
   eyebrow?: React.ReactNode;
   title: React.ReactNode;
+  headingLevel?: 1 | 2;
 }) {
   return (
     <div className={cn("page-heading", className)} {...props}>
       <div>
         {eyebrow}
-        <h1>{title}</h1>
+        {/* Untergeordnete Abschnitte behalten die visuelle Gestaltung, aber nicht die H1-Rolle. */}
+        {headingLevel === 2 ? <h2>{title}</h2> : <h1>{title}</h1>}
         <p>{description}</p>
       </div>
       {actions}

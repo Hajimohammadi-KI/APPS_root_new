@@ -1019,6 +1019,22 @@ const rules: readonly Rule[] = [
       put("v", verb === "sein" ? "sind" : verb, "deNounVerbNumber");
     },
   ],
+  // Ein eindeutiger maskuliner Singular mit attributivem Adjektiv
+  // bleibt Singular; Dativartikel aendern, Adjektivendung behalten.
+  [
+    rx(
+      "^(?:ich|du|er|sie|wir|ihr|man) (?:habe|hast|hat|haben|habt) (?<d>den|einen) (?:alten|jungen|kranken|netten|freundlichen|bekannten|neuen) (?:Mann|Arzt|Chef)(?: (?:gestern|heute|oft|schon|wirklich|nicht|auch))* geholfen" + stop,
+    ),
+    (m, put) => put("d", m.groups.d === "den" ? "dem" : "einem", "deDativeVerb"),
+  ],
+  // Im Perfekt von bestehen ist bestand in dieser Objektkonstruktion
+  // keine eigenstaendige finite Erzaehlform.
+  [
+    rx(
+      "^(?:ich|du|er|sie|wir|ihr|man) (?:habe|hast|hat|haben|habt) (?:(?:gestern|heute|schon|endlich|nicht|leider) )*(?:die Prüfung|den Test|das Examen|den Abschluss)(?: (?:gestern|heute|schon|endlich|nicht|leider))* (?<v>bestand)" + stop,
+    ),
+    (_, put) => put("v", "bestanden", "dePerfectParticiple"),
+  ],
   // Im eindeutigen Perfekt-Rahmen regiert helfen den Dativ, auch bei N-Deklination.
   [
     rx(

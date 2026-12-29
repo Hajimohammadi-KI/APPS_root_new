@@ -727,6 +727,11 @@ function germanLinks(sentence: string, offer: Offer) {
       sentence,
     );
   if (forward) offer("deForward", forward.indices![1]![0], "auf", "darauf");
+  // Ein Akkusativpronomen gehoert zum folgenden zu-Infinitiv.
+  const forwardMissingComma =
+    /^(?:Ich|Wir|Du|Er|Sie) freu(?:e|en|st|t) (?:mich|uns|dich|sich) (auf) (?:dich|euch|ihn|sie|uns|mich) (?:wiederzusehen|kennenzulernen|zu besuchen|zu treffen|zu sehen)$/du.exec(sentence);
+  if (forwardMissingComma)
+    offer("deForward", forwardMissingComma.indices![1]![0], "auf", "darauf,");
   const visit =
     /\bin ((sein|ihr|mein|dein|unser)en (?:neuen|alten|eigenen|kleinen|großen|schönen)) (?:Wohnung|Unterkunft|Stadt|Gemeinde|Schule|Klinik) (?:zu )?besuchen$/du.exec(
       sentence,
@@ -773,6 +778,12 @@ function germanLinks(sentence: string, offer: Offer) {
 // A complete bounded subject must be present. Do not select the noun
 // nearest the verb across a relative clause or a participial attribute.
 function germanHeads(sentence: string, offer: Offer) {
+  // Von markiert die nachgestellte Dativgruppe; sie ist nicht das Subjekt.
+  const owner =
+    /^(Die (?:Mutter|Frau|Lehrerin|Schwester)|Der (?:Vater|Mann|Lehrer|Bruder)) von (?:zwei|drei|vier|fünf|mehreren|vielen) (?:Kindern|Schülern|Studierenden|Söhnen|Töchtern|Menschen|Personen|Freunden) (arbeiten|wohnen|lernen|warten|kommen|leben) (?:heute|morgen|jetzt|hier|dort|zu Hause|seit Jahren)$/du.exec(sentence);
+  if (owner)
+    offer("deHead", owner.indices![2]![0], owner[2]!, owner[2]!.slice(0,-2) + (/^(?:arbeit|wart)$/u.test(owner[2]!.slice(0,-2)) ? "et" : "t"), owner[1]);
+
   const time =
     /\bwie viel (Zeit|Geld|Platz|Raum|Energie|Personal|Material) (?:(?:uns|dir|mir|ihnen|euch|dafür|noch|insgesamt|tatsächlich|wirklich|derzeit) ){0,3}zur Verfügung (stehen)$/du.exec(
       sentence,

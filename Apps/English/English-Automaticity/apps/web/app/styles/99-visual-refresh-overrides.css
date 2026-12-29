@@ -163,7 +163,7 @@
   box-shadow: 0 18px 48px rgba(65, 43, 84, 0.09);
 }
 
-.app-content:not([data-screen="home"]) .page-heading h1,
+.app-content:not([data-screen="home"]) .page-heading :is(h1, h2),
 .learning-page-intro h1 {
   color: #3a244f;
   font-weight: 850;
@@ -483,7 +483,7 @@ body {
   box-shadow: 0 18px 48px rgb(31 41 55 / 8%);
 }
 
-.app-content:not([data-screen="home"]) .page-heading h1,
+.app-content:not([data-screen="home"]) .page-heading :is(h1, h2),
 .learning-page-intro h1 {
   color: #23395b;
 }

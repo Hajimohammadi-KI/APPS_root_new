@@ -153,7 +153,7 @@
         height: 31px;
         stroke-width: 1.6;
       }
-      .brand h1 {
+      .brand-title {
         margin: 0;
         font-size: 16px;
         line-height: 1.15;
@@ -272,7 +272,7 @@
         width: 26px;
         height: 26px;
       }
-      .page-id h2 {
+      .page-id :is(h1, h2) {
         margin: 0;
         font-size: 20px;
         line-height: 1.1;
@@ -955,7 +955,7 @@
         .page-icon {
           display: none;
         }
-        .page-id h2 {
+        .page-id :is(h1, h2) {
           font-size: 18px;
         }
         .page-id p {
@@ -1424,7 +1424,7 @@
             </svg>
           </div>
           <div>
-            <h1>DeutschFlow</h1>
+            <div class="brand-title">DeutschFlow</div>
             <p>Messbares tägliches Sprachtraining</p>
           </div>
         </div>
@@ -1527,7 +1527,7 @@
               <svg class="icon"><use href="#i-book" /></svg>
             </div>
             <div>
-              <h2>Grammatik-Labor</h2>
+              <h1>Grammatik-Labor</h1>
               <p>
                 <span id="unitCount">144</span> vollständige Einheiten von A1
                 bis C2

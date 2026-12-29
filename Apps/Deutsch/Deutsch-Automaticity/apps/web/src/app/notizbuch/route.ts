@@ -1,11 +1,9 @@
-// Port 4332 is the shared PDF Studio readiness contract; the retired 4322 port breaks local handoffs.
-const DEFAULT_PDF_READER_URL = "http://127.0.0.1:4332/";
+import { pdfReaderTarget, pdfReaderAppOrigin } from "../../lib/pdf-reader-target";
 
 export function GET(request: Request) {
   const incoming = new URL(request.url);
-  const target = new URL(
-    process.env.NEXT_PUBLIC_PDF_READER_URL ?? DEFAULT_PDF_READER_URL,
-  );
+  const origin = pdfReaderAppOrigin(request);
+  const target = pdfReaderTarget(origin);
   incoming.searchParams.forEach((value, key) => {
     if (!["lang", "source", "return", "returnLabel"].includes(key))
       target.searchParams.set(key, value);
@@ -13,13 +11,13 @@ export function GET(request: Request) {
 
   // Preserve a legitimate app-relative return as an absolute reader link.
   // Never allow a caller to change the return origin or product identity.
-  let returnTo = new URL("/", incoming.origin);
+  let returnTo = new URL("/", origin);
   const requestedReturn = incoming.searchParams.get("return");
   if (requestedReturn) {
     try {
-      const candidate = new URL(requestedReturn, incoming.origin);
+      const candidate = new URL(requestedReturn, origin);
       if (
-        candidate.origin === incoming.origin &&
+        candidate.origin === origin &&
         !candidate.username &&
         !candidate.password
       )

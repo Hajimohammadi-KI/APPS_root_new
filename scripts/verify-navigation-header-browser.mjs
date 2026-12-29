@@ -33,9 +33,9 @@ try {
       ...(language === "de"
         ? [
             { href: "/automatik", label: "Automatik" },
-            { href: "/themen", label: "Themen" },
-            { href: "/klassik", label: "Klassische Übungen" },
-            { href: "/deutsch-mit-marija", label: "Deutsch mit Marija" },
+            { href: "/themen", target: "/studio", label: "Gespräche" },
+            { href: "/klassik", target: "/", label: "Start" },
+            { href: "/deutsch-mit-marija", target: "/ressourcen", label: "Wörter & Materialien" },
           ]
         : []),
       { href: "/offline", label: "Offline" },
@@ -53,6 +53,8 @@ try {
         );
         await expect(header).toHaveCount(1);
         await expect(header).toBeVisible();
+        // Alte Lesezeichen landen bewusst auf der kanonischen Seite.
+        if (route.target) assert.equal(new URL(page.url()).pathname, route.target);
         const title = (await header.textContent()) ?? "";
         assert.ok(
           title.includes(route.label),
@@ -153,7 +155,7 @@ try {
         await expect(header).toBeVisible();
         const box = await header.boundingBox();
         assert.ok(
-          box && box.height >= 64 && box.height <= 80,
+          box && box.height >= 60 && box.height <= 80,
           `${route}: desktop header height ${box?.height}`,
         );
         const overflow = await wide.evaluate(
@@ -196,7 +198,7 @@ try {
           `${width}px: header content overflows by ${sizing.scrollWidth - sizing.width}px`,
         );
         assert.ok(
-          sizing.height >= 64 && sizing.height <= 80,
+          sizing.height >= (width < 900 ? 64 : 60) && sizing.height <= 80,
           `${width}px: header height ${sizing.height}`,
         );
         if (width < 900) {

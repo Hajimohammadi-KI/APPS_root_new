@@ -19,7 +19,7 @@ describe("gemeinsame PDF-Reader-Links", () => {
     delete process.env.NEXT_PUBLIC_PDF_READER_URL;
 
     const response = openPdfReader(
-      new Request("https://deutsch.example/pdf-reader"),
+      new Request("http://127.0.0.1:3199/pdf-reader"),
     );
     const location = new URL(response.headers.get("location") ?? "");
 
@@ -45,6 +45,7 @@ describe("gemeinsame PDF-Reader-Links", () => {
     const href = pdfReaderHrefForMaterial({
       sourceUrl:
         "https://drive.google.com/file/d/1TV1AAAHkng5USBOeewMc3NpHFk97eMwi/view",
+      appOrigin: "http://127.0.0.1:3199",
       name: "Begegnungen A1",
       focus: "Lektion 1 · Nominativ erkennen",
       context: "Deutsch A1 · Grammatik",
@@ -69,6 +70,7 @@ describe("gemeinsame PDF-Reader-Links", () => {
       "https://drive.google.com/file/d/1x1TfLy_Az6Ztd0HBO52exAEh2FmptFxZ/view";
     const href = pdfReaderHrefForMaterial({
       sourceUrl,
+      appOrigin: "http://127.0.0.1:3199",
       materialId: "idiom-day-1",
       name: "Tag 1 · Redewendungen",
       focus: "Erfolg und Misserfolg",
@@ -171,3 +173,27 @@ for (const [path, handler] of [
     });
   }
 }
+
+test("public notebook and PDF aliases never fall back to localhost", () => {
+  delete process.env.NEXT_PUBLIC_PDF_READER_URL;
+  for(const handler of [openNotebook,openPdfReader]){
+    const response=handler(new Request("https://deutsch.example/notizbuch"));
+    expect(new URL(response.headers.get("location")!).origin).toBe("https://research-pdf-studio.vercel.app");
+  }
+  process.env.NEXT_PUBLIC_PDF_READER_URL="http://127.0.0.1:4332/";
+  const response=openPdfReader(new Request("https://deutsch.example/pdf-reader"));
+  expect(new URL(response.headers.get("location")!).origin).toBe("https://research-pdf-studio.vercel.app");
+  const href=pdfReaderHrefForMaterial({sourceUrl:"https://drive.google.com/file/d/syntheticDocument123/view",materialId:"idiom-day-1",name:"Test.pdf",focus:"Lesen",context:"A1",isPdf:true,appOrigin:"https://deutsch.example"});
+  const url=new URL(href!);
+  expect(url.origin).toBe("https://research-pdf-studio.vercel.app");
+  expect(url.searchParams.get("driveId")).toBe("syntheticDocument123");
+  expect(url.searchParams.get("sourceUrl")).toBeNull();
+});
+
+test("local loopback return preserves original validated Host and port", () => {
+  delete process.env.NEXT_PUBLIC_PDF_READER_URL;
+  const response=openNotebook(new Request("http://localhost:3296/notizbuch",{headers:{host:"127.0.0.1:3296"}}));
+  expect(new URL(response.headers.get("location")!).searchParams.get("return")).toBe("http://127.0.0.1:3296/");
+  const unsafe=openNotebook(new Request("http://localhost:3296/notizbuch",{headers:{host:"other.example:3296"}}));
+  expect(new URL(unsafe.headers.get("location")!).searchParams.get("return")).toBe("http://localhost:3296/");
+});

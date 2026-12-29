@@ -35,6 +35,12 @@ function notes(support: Support) {
 type Note = ReturnType<typeof notes>;
 
 function english(s: string, n: Note) {
+  // Work kann auch ein Nomen sein. Die Taetigkeit als Gerundium anbieten.
+  if (/^(?:I am|She is|He is|We are|They are) accustomed to work under pressure[.!]?$/u.test(s))
+    return n("style", s.replace("to work under pressure","to working under pressure"),
+      "اگر منظورت عادت به انجام کار تحت فشار است، بعد از to در accustomed to از فعل ing استفاده کن. work به عنوان اسم نیز ممکن است.",
+      "If you mean the activity, use working after accustomed to. Work can also be a noun.",
+      "Wenn du die Tätigkeit meinst, verwende working nach accustomed to. Work kann auch ein Nomen sein.");
   // The text alone cannot tell us which person provided the item.
   // Show both directions without asserting that the author meant one.
   if (
@@ -662,6 +668,20 @@ function englishChoice(s: string, n: Note) {
 // A neutral written order is an option, not proof that a phrase in the
 // German Nachfeld is ungrammatical. Avoid replacing a possible emphasis.
 function germanChoice(s: string, n: Note) {
+  // Bei einem artikellosen Land die Zielform zeigen, ohne Text automatisch zu loeschen.
+  if (/^(?:Ich|Du|Er|Sie|Wir|Ihr) (?:möchte|möchten|will|wollen|werde|werden|kann|können) nach dem (?:Deutschland|Frankreich|Italien|Spanien|Polen|Portugal|Japan|Kanada|Iran|Indien) (?:reisen|fahren|fliegen)[.!]?$/u.test(s))
+    return n("example", s.replace("nach dem ", "nach "),
+      "نام این کشور بدون آرتیکل است. برای مقصد سفر از nach + نام کشور استفاده می‌کنیم.",
+      "This country name has no article here. Use nach and the country name for the destination.",
+      "Dieser Ländername steht hier ohne Artikel. Für das Reiseziel genügt nach und der Ländername.");
+  // Den Lehrer kann ein fehlerhafter Singular oder ein Plural ohne -n sein.
+  // Den Numerus nicht raten; beide Dativformen zeigen.
+  if (/^(?:Ich|Wir|Er|Sie) (?:danke|danken|dankt) den Lehrer[.!]?$/u.test(s))
+    return n("clarify", "Ich danke dem Lehrer. · Ich danke den Lehrern.",
+      "منظورت یک معلم است یا چند معلم؟ فعل danken داتیو می‌گیرد. مفرد dem Lehrer و جمع den Lehrern است.",
+      "Do you mean one teacher or several? Danken takes the dative: dem Lehrer for one, den Lehrern for several.",
+      "Meinst du einen Lehrer oder mehrere? Danken verlangt den Dativ: dem Lehrer im Singular, den Lehrern im Plural.");
+
   // A feminine first noun is compatible with nominative and accusative.
   // Before a plural predicate, an animate plural after it may be the subject.
   // Never infer the semantic roles from word position or rewrite the verb.

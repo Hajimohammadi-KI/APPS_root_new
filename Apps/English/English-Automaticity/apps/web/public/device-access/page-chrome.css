@@ -166,7 +166,7 @@ body.language-workspace {
   width: 36px;
   height: 36px;
 }
-.language-workspace .topbar .page-id h2 {
+.language-workspace .topbar .page-id :is(h1, h2) {
   margin: 0;
   font-size: 1rem;
 }

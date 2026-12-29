@@ -5,7 +5,7 @@ export default function ProgressPage() {
   return (
     <AppShell screen="progress">
       <ProgressScreen>
-        <AutomaticityScreen />
+        <AutomaticityScreen headingLevel={2} />
       </ProgressScreen>
     </AppShell>
   );

@@ -1006,7 +1006,7 @@ document.addEventListener("DOMContentLoaded", () => {
       tools.append(summary, actions);
       actions.prepend(buildNativeLanguagePicker());
     }
-    const pageTitle = document.querySelector(".topbar .page-id h2");
+    const pageTitle = document.querySelector(".topbar .page-id :is(h1, h2)");
     if (pageTitle) pageTitle.textContent = config.main[2].label;
     return;
   }

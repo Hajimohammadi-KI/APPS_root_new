@@ -22,7 +22,7 @@ describe("shared PDF reader links", () => {
     );
     const location = new URL(response.headers.get("location") ?? "");
 
-    expect(location.origin).toBe("http://127.0.0.1:4332");
+    expect(location.origin).toBe("https://research-pdf-studio.vercel.app");
     expect(location.searchParams.get("return")).toBe(
       "https://english.example/",
     );
@@ -35,6 +35,7 @@ describe("shared PDF reader links", () => {
     const href = pdfReaderHrefForResource({
       sourceUrl:
         "https://drive.google.com/file/d/1TV1AAAHkng5USBOeewMc3NpHFk97eMwi/view",
+      appOrigin: "http://127.0.0.1:3198",
       name: "A1 reading.pdf",
       focus: "Find the main idea",
       context: "English A1 · Reading",
@@ -136,4 +137,23 @@ test("PDF reader alias resolves a same-origin relative return and retains URL fr
   expect(location.searchParams.get("return")).toBe(
     "https://english.example/daily?level=B1#notebook",
   );
+});
+
+// Fehlende oder lokale Produktionskonfiguration darf keine lokale URL ausgeben.
+test("hosted fallback and explicit local environment", () => {
+  delete process.env.NEXT_PUBLIC_PDF_READER_URL;
+  expect(new URL(openNotebook(new Request("http://127.0.0.1:3198/notebook")).headers.get("location")!).origin).toBe("http://127.0.0.1:4332");
+  process.env.NEXT_PUBLIC_PDF_READER_URL="http://127.0.0.1:4332/";
+  expect(new URL(openPdfReader(new Request("https://english.example/pdf-reader")).headers.get("location")!).origin).toBe("https://research-pdf-studio.vercel.app");
+  const href=pdfReaderHrefForResource({sourceUrl:"https://drive.google.com/file/d/syntheticDocument123/view",name:"Test.pdf",focus:"Read",context:"A1",appOrigin:"https://english.example"});
+  expect(new URL(href!).origin).toBe("https://research-pdf-studio.vercel.app");
+  expect(pdfReaderHrefForResource({sourceUrl:"https://notgoogle.com/file/d/syntheticDocument123/view",name:"Test",focus:"Read",context:"A1"})).toBeNull();
+});
+
+test("local loopback return preserves original validated Host and port", () => {
+  delete process.env.NEXT_PUBLIC_PDF_READER_URL;
+  const response=openNotebook(new Request("http://localhost:3296/notebook",{headers:{host:"127.0.0.1:3296"}}));
+  expect(new URL(response.headers.get("location")!).searchParams.get("return")).toBe("http://127.0.0.1:3296/");
+  const unsafe=openNotebook(new Request("http://localhost:3296/notebook",{headers:{host:"other.example:3296"}}));
+  expect(new URL(unsafe.headers.get("location")!).searchParams.get("return")).toBe("http://localhost:3296/");
 });

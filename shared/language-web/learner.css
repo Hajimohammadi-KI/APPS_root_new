@@ -542,7 +542,7 @@ html
     header.german-app-topbar,
     header.topbar
   )
-  :is(.topbar-title, .calm-topbar-title, .page-id h2) {
+  :is(.topbar-title, .calm-topbar-title, .page-id :is(h1, h2)) {
   color: var(--learner-ink) !important;
   font-size: max(16px, 0.96rem) !important;
   letter-spacing: -0.012em;
@@ -774,7 +774,7 @@ html
       header.german-app-topbar,
       header.topbar
     )
-    :is(.topbar-title, .calm-topbar-title, .page-id h2) {
+    :is(.topbar-title, .calm-topbar-title, .page-id :is(h1, h2)) {
     font-size: 16px !important;
   }
 }

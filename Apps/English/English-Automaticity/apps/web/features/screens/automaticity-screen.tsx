@@ -62,10 +62,12 @@ export function AutomaticityScreen({
   embedded = false,
   focusedStep,
   stepOffset = 0,
+  headingLevel = 1,
 }: {
   embedded?: boolean;
   focusedStep?: number;
   stepOffset?: number;
+  headingLevel?: 1 | 2;
 } = {}) {
   const { state, hydrated, mutate, recordAttempt } = useAppStore();
   const [nextStep, setNextStep] = React.useState<LearningPathSelection | null>(
@@ -500,6 +502,7 @@ export function AutomaticityScreen({
           className="automaticity-hero"
           description="Activate, use accurately, automate aloud, and transfer into free speech. The mission ends with saved evidence, not a simple click."
           eyebrow={<Badge>Today · {missionMinutes} minutes</Badge>}
+          headingLevel={headingLevel}
           title="Supplementary Automaticity Mission"
         />
       ) : focusedStep === undefined ? (

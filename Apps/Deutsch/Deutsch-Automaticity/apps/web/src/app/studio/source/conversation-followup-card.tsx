@@ -248,21 +248,25 @@ export function ConversationFollowupCard({
       className="conversation-followup-card"
       aria-labelledby="conversation-followup-title"
     >
-      <h3 id="conversation-followup-title">
+      <h3
+        id="conversation-followup-title"
+        lang={fa ? "fa" : language}
+        dir={fa ? "rtl" : "ltr"}
+      >
         {label(
           "ادامهٔ گفت‌وگو",
           "Continue the conversation",
           "Gespräch fortsetzen",
         )}
       </h3>
-      <p>
+      <p lang={fa ? "fa" : language} dir={fa ? "rtl" : "ltr"}>
         {label(
           "هشت نوبت گفت‌وگوی هدایت‌شده با هدف متناسب با سطح و موضوع. نقش مقابل فرضی است؛ پاسخ‌ها جدا ذخیره می‌شوند و نمره ندارند.",
           "Eight guided turns with goals for your level and topic. The partner is simulated; answers are saved separately and are not scored.",
           "Acht geführte Gesprächsschritte mit Zielen für dein Niveau und Thema. Die Gegenrolle ist simuliert; Antworten werden getrennt gespeichert und nicht bewertet.",
         )}
       </p>
-      <p>
+      <p lang={fa ? "fa" : language} dir={fa ? "rtl" : "ltr"}>
         {label(
           "این نقش بعضی از واژه‌های پاسخ را دنبال می‌کند و ممکن است معنی را اشتباه بفهمد؛ درستی پاسخ را تأیید نمی‌کند.",
           "The simulated partner follows a few words in your response and can misunderstand it; it does not verify correctness.",

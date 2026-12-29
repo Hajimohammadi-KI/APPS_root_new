@@ -82,7 +82,12 @@ export function IntegratedSkillsCatalog() {
   return (
     <div className="space-y-4">
       <ReceptiveReviewSummary language="de" />
-      <a className="text-sm font-bold underline" href="#human-speech-practice">
+      <a
+        className="text-sm font-bold underline"
+        href="#human-speech-practice"
+        lang={language}
+        dir={language === "fa" ? "rtl" : "ltr"}
+      >
         {language === "fa"
           ? "تمرین با صدای انسانی و مقایسهٔ تلفظ خودت"
           : language === "en"

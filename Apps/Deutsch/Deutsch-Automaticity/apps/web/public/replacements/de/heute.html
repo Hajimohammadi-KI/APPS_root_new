@@ -114,10 +114,11 @@ function refreshAdherenceShadow(minutes){
   Object.defineProperty(window,'__automaticityAdherenceShadow',{configurable:true,writable:true,value:result});
 }
 const focusByLevel={A1:'sein: bin/ist/sind',A2:'Perfekt im Alltag',B1:'Nebensätze und sichere Wortstellung',B2:'Konjunktiv II und präzise Erklärungen',C1:'Komplexer Satzbau und Register',C2:'Nuancierte Stil- und Registerwahl'};
+const grammarTopicByLevel={A1:'Personalpronomen und sein',A2:'Perfekt mit haben',B1:'obwohl/trotzdem',B2:'Konjunktiv II Vergangenheit',C1:'Informationsstruktur und Vorfeld',C2:'Regionale Variation und Standardregister'};
 const launchContext = new URLSearchParams(location.search);
 const requestedDailyLevel = launchContext.get('from') === 'grammar' && Object.hasOwn(focusByLevel,launchContext.get('level')) ? launchContext.get('level') : null;
 const requestedDailyTopic = requestedDailyLevel ? launchContext.get('topic') : null;
-const currentLevel=()=>{const state=readLearnerState();return requestedDailyLevel||state?.learningLevel||state?.learner?.selfDeclaredLevel||localStorage.getItem('german-cefr-level')||'A1'};
+const currentLevel=()=>{const state=readLearnerState();const selected=requestedDailyLevel||state?.learningLevel||state?.learner?.selfDeclaredLevel||localStorage.getItem('german-cefr-level');return Object.hasOwn(focusByLevel,selected)?selected:'A1'};
 document.getElementById('mission-focus').textContent = `Zusätzlicher Tagesplan · ${requestedDailyTopic||focusByLevel[currentLevel()]||focusByLevel.A1} · ${currentLevel()}`;
 const notebookDaily=document.querySelector('[data-notebook-daily]');notebookDaily.dataset.level=currentLevel();
 let selectedDuration=15;
@@ -160,7 +161,7 @@ document.querySelectorAll('.activity .open').forEach((button,index)=>button.addE
   const minutes=Number(card.dataset.minutes);
   const units=Number(card.dataset.units);
   const level=currentLevel();
-  const topic=requestedDailyTopic||focusByLevel[level]||focusByLevel.A1;
+  const topic=requestedDailyTopic||((index===0||index===3)?grammarTopicByLevel[level]:focusByLevel[level])||focusByLevel.A1;
   const previous=readDailySession();
   localStorage.setItem(dailySessionKey,JSON.stringify({...previous,level,topic,sessionMinutes:selectedDuration,currentActivity:activity,activityMinutes:minutes,practiceUnits:units,startedAt:new Date().toISOString(),completedActivities:previous.completedActivities||[],mistakes:previous.mistakes||[]}));
   const routes=['/grammatik','/studio','/studio','/grammatik','/automatik','/automatik','/wiederholungen'];

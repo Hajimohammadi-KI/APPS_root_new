@@ -15,6 +15,7 @@ const files = {
   "install-bootstrap.ts": "components/install-bootstrap.ts",
   "install-controller.ts": "components/install-controller.ts",
   "use-device-install.ts": "components/use-device-install.ts",
+  "app-help-guide.tsx": "components/app-help-guide.tsx",
   "placement.tsx": "components/placement.tsx",
   "placement.css": "components/placement.css",
   "progress-sync.tsx": "components/progress-sync.tsx",

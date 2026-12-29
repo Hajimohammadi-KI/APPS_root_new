@@ -120,3 +120,54 @@ describe("gemeinsame PDF-Reader-Links", () => {
     expect(notebookLocation.searchParams.get("activity")).toBe("7");
   });
 });
+
+for (const [path, handler] of [
+  ["notizbuch", openNotebook],
+  ["pdf-reader", openPdfReader],
+] as const) {
+  test(`${path} preserves selected context but resolves same-origin return and fixed provider identity`, () => {
+    process.env.NEXT_PUBLIC_PDF_READER_URL =
+      "https://reader.example/?source=unexpected";
+    const query = new URLSearchParams({
+      return: "/grammatik?topic=haben#practice",
+      lang: "en",
+      source: "other",
+      returnLabel: "Unexpected",
+      activity: "7",
+    });
+    const output = new URL(
+      handler(
+        new Request(`https://deutsch.example/${path}?${query}`),
+      ).headers.get("location")!,
+    );
+    expect(output.searchParams.get("return")).toBe(
+      "https://deutsch.example/grammatik?topic=haben#practice",
+    );
+    expect(output.searchParams.get("lang")).toBe("de");
+    expect(output.searchParams.get("source")).toBe("german-notebook");
+    expect(output.searchParams.get("returnLabel")).toBe(
+      "Zurück zu DeutschFlow",
+    );
+    expect(output.searchParams.get("activity")).toBe("7");
+  });
+  for (const invalidReturn of [
+    "//evil.example/",
+    "https://evil.example/",
+    "javascript:alert(1)",
+    "https://user:pass@deutsch.example/",
+    "http://deutsch.example/",
+    "http://[",
+  ]) {
+    test(`${path} rejects unsafe return ${invalidReturn}`, () => {
+      const query = new URLSearchParams({ return: invalidReturn });
+      const output = new URL(
+        handler(
+          new Request(`https://deutsch.example/${path}?${query}`),
+        ).headers.get("location")!,
+      );
+      expect(output.searchParams.get("return")).toBe(
+        "https://deutsch.example/",
+      );
+    });
+  }
+}

@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-28T22:50:20.185Z",
+  "publishedAt": "2026-12-29T07:05:58.644Z",
   "version": "20.9.67",
-  "webRelease": "2026.12.28.4",
+  "webRelease": "2026.12.29.1",
   "changes": [
+    "Vollständige deutsche und persische Hilfe mit acht praktischen Kapiteln; korrigierter Link zum gewählten Thema und Sprachkennzeichnung persischer Texte.",
     "Der erweiterte adaptive Check mit 24–36 Fragen prüft Grammatik, Wortschatz und Lesen. Hinweise nach Fertigkeit; kein Niveau bei unzureichender Evidenz.",
     "Der Tagesplan und die Grammatik zeigen beim Laden einen klaren Einstieg, bis die richtige Übung bereit ist. Die Bedienelemente springen nicht während der Vorbereitung.",
     "Grammatikvorschläge berücksichtigen Satzbau und Bedeutung. Entwürfe und Lernfortschritt bleiben auch bei mehreren Tabs und beim App-Update erhalten. Freie Texte bleiben unbenotet.",

@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { persianRouteGuide } from "./persian-route-guide";
+import {
+  persianRouteGuide,
+  persianRouteGuideHref,
+} from "./persian-route-guide";
 
 test("every learner activity route has a short Persian path", () => {
   for (const [language, routes] of [
@@ -68,4 +71,34 @@ test("home guidance names the actual primary action in each app", () => {
   expect(persianRouteGuide("/", "en")?.steps.join(" ")).not.toContain(
     "Plan fortsetzen",
   );
+});
+
+test("topic guide links to the selected grammar lesson in both apps", () => {
+  for (const [path, lang, topic, level] of [
+    ["/grammatik", "de", "haben", "A1"],
+    ["/grammar", "en", "Past simple: regular verbs", "A2"],
+  ] as const) {
+    const guide = persianRouteGuide(path, lang)!;
+    const href = persianRouteGuideHref(path, guide, topic, level);
+    const url = new URL(href, "https://local.invalid");
+    expect(url.pathname).toBe("/practice");
+    expect(url.searchParams.get("topic")).toBe(topic);
+    expect(url.searchParams.get("level")).toBe(level);
+  }
+  expect(
+    persianRouteGuideHref(
+      "/grammatik",
+      persianRouteGuide("/grammatik", "de")!,
+      "  ",
+      "A1",
+    ),
+  ).toBe("/practice");
+  expect(
+    persianRouteGuideHref(
+      "/heute",
+      persianRouteGuide("/heute", "de")!,
+      "haben",
+      "A1",
+    ),
+  ).toBe("/practice");
 });

@@ -347,7 +347,7 @@ export function RecordCard({
         ♩
       </div>
       <div className="record-main">
-        <h3>
+        <h3 lang={persian ? "fa" : "de"} dir={persian ? "rtl" : "ltr"}>
           {persian
             ? recordingState === "recording"
               ? "در حال ضبط پاسخ"
@@ -363,7 +363,11 @@ export function RecordCard({
         <strong>
           {formatTime(seconds)} / {formatTime(maxSeconds)}
         </strong>
-        <span className="ready">
+        <span
+          className="ready"
+          lang={persian ? "fa" : "de"}
+          dir={persian ? "rtl" : "ltr"}
+        >
           {persian
             ? recordingState === "paused"
               ? "ضبط موقتاً متوقف است"

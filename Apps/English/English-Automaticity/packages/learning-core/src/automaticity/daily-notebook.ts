@@ -29,9 +29,15 @@ export function mountDailyNotebook(
     value.textContent = text;
     return value;
   };
-  const link = (text: string, href: string) => {
+  const link = (
+    text: string,
+    href: string,
+    textLanguage: Language | "fa" = language,
+  ) => {
     const value = node("a", text);
     value.href = staff ? href.replace(/^\/practice/u, "/staff/practice") : href;
+    value.lang = textLanguage;
+    value.dir = textLanguage === "fa" ? "rtl" : "ltr";
     value.style.cssText =
       "justify-self:start;display:inline-flex;min-height:40px;align-items:center;padding:8px 16px;border-radius:12px;background:#007f83;color:#fff;font-weight:700;text-decoration:none";
     return value;
@@ -86,6 +92,7 @@ export function mountDailyNotebook(
                   ? "شروع یا ادامهٔ تمرین‌های تازه"
                   : "Neue Übungen beginnen oder fortsetzen",
                 `/practice?notebook=${encodeURIComponent(RECENT_GERMAN_NOTEBOOK_VERSION)}`,
+                persian ? "fa" : "de",
               )
             : recentNode(
                 "p",

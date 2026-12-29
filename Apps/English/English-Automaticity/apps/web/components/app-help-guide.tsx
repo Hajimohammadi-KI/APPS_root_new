@@ -1,0 +1,216 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import {
+  getAppUsageGuide,
+  getAppHelpManual,
+  readSupportLanguage,
+  supportLanguageKey,
+  type SupportLanguage,
+} from "@automaticity/learning-core/automaticity";
+type Target = "en" | "de";
+const localName = { en: "English", de: "Deutsch", fa: "فارسی" } as const;
+const actionClass =
+  "inline-flex min-h-11 items-center rounded-lg border border-[#cfe0e4] px-3 py-1 font-semibold text-[#00676b] underline underline-offset-4 break-words";
+const chapterClass = "rounded-xl border border-[#cfe0e4] bg-white p-3 sm:p-4";
+const alignChapter = (href: string) => {
+  if (!href.startsWith("#")) return;
+  const element = document.getElementById(href.slice(1));
+  if (element instanceof HTMLDetailsElement) element.open = true;
+};
+/** Help language is intentionally independent from the learner's saved
+ * explanation-language preference. Direct links may select either language. */
+export function AppHelpGuide({ target }: Readonly<{ target: Target }>) {
+  const [language, setLanguage] = useState<SupportLanguage>(target);
+  const picked = useRef(false);
+  useEffect(() => {
+    const refresh = () => {
+      const requested = new URLSearchParams(location.search).get("lang");
+      if (requested === "fa" || requested === target) {
+        setLanguage(requested);
+        return;
+      }
+      if (picked.current) return;
+      setLanguage(readSupportLanguage(target) === "fa" ? "fa" : target);
+    };
+    const changed = (event: StorageEvent) => {
+      if (!event.key || event.key === supportLanguageKey(target)) refresh();
+    };
+    refresh();
+    window.addEventListener("automaticity:support-language", refresh);
+    window.addEventListener("storage", changed);
+    const reveal = () => {
+      const hash = location.hash;
+      if (hash.startsWith("#help-") || hash === "#offline-ready") {
+        alignChapter(hash);
+        requestAnimationFrame(() =>
+          document
+            .getElementById(hash.slice(1))
+            ?.scrollIntoView({ block: "start" }),
+        );
+      }
+    };
+    reveal();
+    window.addEventListener("hashchange", realign);
+    function realign() {
+      alignChapter(location.hash);
+    }
+    return () => {
+      window.removeEventListener("automaticity:support-language", refresh);
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("hashchange", realign);
+    };
+  }, [target]);
+  function choose(value: Target | "fa") {
+    picked.current = true;
+    setLanguage(value);
+    // Preserve browser history state and the selected chapter; do not write to storage.
+    const url = new URL(location.href);
+    url.searchParams.set("lang", value);
+    history.replaceState(history.state, "", url);
+  }
+  const guide = getAppUsageGuide(target, language),
+    manual = getAppHelpManual(target, language);
+  const rtl = language === "fa";
+  const selectLabel =
+    target === "en"
+      ? "Help language / زبان راهنما"
+      : "Sprache der Hilfe / زبان راهنما";
+  return (
+    <section
+      className="mb-6 min-w-0 rounded-2xl border border-[#cfe0e4] bg-white p-4 shadow-sm sm:p-7"
+      data-app-usage-guide
+      id="daily-plan"
+      lang={language}
+      dir={rtl ? "rtl" : "ltr"}
+      style={{ scrollMarginTop: 100, overflowWrap: "anywhere" }}
+    >
+      <div id="user-guide" style={{ scrollMarginTop: 100 }} />
+      <fieldset
+        className="flex min-w-0 flex-wrap gap-2 border-0 p-0"
+        data-help-languages
+      >
+        <legend className="sr-only">{selectLabel}</legend>
+        {([target, "fa"] as const).map((locale) => (
+          <button
+            type="button"
+            key={locale}
+            lang={locale}
+            dir={locale === "fa" ? "rtl" : "ltr"}
+            aria-pressed={language === locale}
+            data-help-language={locale}
+            onClick={() => choose(locale)}
+            className={
+              "inline-flex min-h-11 items-center rounded-lg border px-4 font-bold " +
+              (language === locale
+                ? "border-[#00676b] bg-[#00676b] text-white"
+                : "border-[#cfe0e4] bg-white text-[#00676b]")
+            }
+          >
+            {localName[locale]}
+          </button>
+        ))}
+      </fieldset>
+      <h2 className="mt-4 text-2xl font-bold text-[#08364a]">
+        {manual.heading}
+      </h2>
+      <p className="mt-2 leading-7 text-[#315467]">{manual.description}</p>
+      <nav
+        aria-label={manual.contents}
+        className="mt-4 flex flex-wrap gap-2"
+        data-help-toc
+      >
+        {manual.chapters.map((chapter) => (
+          <a
+            key={chapter.id}
+            href={"#" + chapter.id}
+            className={actionClass}
+            onClick={() => alignChapter("#" + chapter.id)}
+          >
+            {chapter.title}
+          </a>
+        ))}
+      </nav>
+      <h3 className="mt-6 text-xl font-bold text-[#08364a]">{guide.title}</h3>
+      <p className="mt-2 leading-7 text-[#315467]">{guide.intro}</p>
+      <ol className="mt-4 grid gap-3 p-0 sm:grid-cols-2">
+        {guide.steps.map((step) => (
+          <li
+            className="list-none rounded-xl border border-[#d8e6e8] bg-[#f1f8f9] p-4"
+            key={step.title}
+          >
+            <h4 className="font-bold text-[#08364a]">{step.title}</h4>
+            <p className="mt-2 leading-7">{step.description}</p>
+            <a
+              className="mt-3 inline-flex min-h-11 items-center font-semibold text-[#00676b] underline underline-offset-4"
+              href={step.href}
+            >
+              {step.linkLabel}
+            </a>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-5 grid gap-3" data-help-chapters>
+        {manual.chapters.map((chapter) => (
+          <details
+            key={chapter.id}
+            id={chapter.id}
+            data-help-chapter={chapter.id}
+            className={chapterClass}
+            style={{ scrollMarginTop: 100 }}
+          >
+            <summary className="min-h-11 cursor-pointer font-bold text-[#08364a] leading-7">
+              {chapter.title}
+            </summary>
+            <div className="mt-2 grid gap-3 leading-7">
+              {chapter.body.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+              <div className="flex flex-wrap gap-2">
+                {chapter.actions.map((action) => (
+                  <a
+                    key={action.href}
+                    href={action.href}
+                    className={actionClass}
+                    onClick={() => alignChapter(action.href)}
+                  >
+                    {action.label}
+                  </a>
+                ))}
+              </div>
+            </div>
+          </details>
+        ))}
+      </div>
+      <div
+        className="mt-5 rounded-xl border border-[#cfe0e4] bg-[#eaf5f6] p-4"
+        id="reminder-help"
+        style={{ scrollMarginTop: 100 }}
+      >
+        <h3 className="font-bold text-[#08364a]">{guide.reminder.title}</h3>
+        <p className="mt-2 leading-7">{guide.reminder.description}</p>
+        <a
+          className="mt-3 inline-flex min-h-11 items-center font-semibold text-[#00676b] underline underline-offset-4"
+          href={guide.reminder.href}
+        >
+          {guide.reminder.linkLabel}
+        </a>
+      </div>
+      <h3 className="mt-5 font-bold text-[#08364a]">{guide.otherTitle}</h3>
+      <nav aria-label={guide.otherTitle} className="mt-2 flex flex-wrap gap-2">
+        {(["grammar", "studio", "progress", "settings"] as const).map(
+          (section) => (
+            <a
+              href={guide.links[section]}
+              key={section}
+              className={actionClass}
+            >
+              {guide.otherLabels[section]}
+            </a>
+          ),
+        )}
+      </nav>
+      <p className="mt-5 leading-7">{guide.limits}</p>
+      <p className="mt-2 leading-7">{guide.backup}</p>
+    </section>
+  );
+}

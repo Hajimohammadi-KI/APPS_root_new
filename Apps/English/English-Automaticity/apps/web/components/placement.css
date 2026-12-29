@@ -1,6 +1,7 @@
 /* Compact, optional placement on both entry points. Native dialog keeps the
    current exercise mounted while only one placement question has focus. */
 html body .qp {
+  scroll-margin-top: 100px;
   margin-block: 0 12px;
   min-width: 0;
   text-align: start;

@@ -463,7 +463,10 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
   const localizedMessage = (messages) =>
     messages?.[explanationLanguage] || messages?.Deutsch || "";
   const containsPersian = (value) =>
-    Array.from(String(value ?? "")).some((character) => /\p{Script=Arabic}/u.test(character) && /\p{Letter}/u.test(character));
+    Array.from(String(value ?? "")).some(
+      (character) =>
+        /\p{Script=Arabic}/u.test(character) && /\p{Letter}/u.test(character),
+    );
   const exerciseMetadata = (exercise) =>
     exercise?.[2] && typeof exercise[2] === "object" ? exercise[2] : null;
   const isOpenProduction = (exercise) =>
@@ -478,7 +481,8 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       .map((part) => part.trim())
       .filter((part) => /\p{Letter}/u.test(part)).length;
   const countWords = (value) =>
-    String(value ?? "").match(/\p{Letter}+(?:[\u0027\u2019-]\p{Letter}+)*/gu)?.length || 0;
+    String(value ?? "").match(/\p{Letter}+(?:[\u0027\u2019-]\p{Letter}+)*/gu)
+      ?.length || 0;
   const localizedDimensions = (metadata) => {
     const labels =
       dimensionLabels[explanationLanguage] || dimensionLabels.Deutsch;
@@ -901,11 +905,34 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     };
   };
 
-  const progress = readJson(progressKey, {});
+  let progress = readJson(progressKey, {});
   const unitKey = (unit) => `${unit.level}:${unit.title}`;
-  const completedFor = (unit) => progress[unitKey(unit)] || [];
-  const saveProgress = () =>
-    localStorage.setItem(progressKey, JSON.stringify(progress));
+  const completedFor = (unit) => [
+    ...new Set(
+      (Array.isArray(progress[unitKey(unit)])
+        ? progress[unitKey(unit)]
+        : []
+      ).filter(
+        (i) => Number.isSafeInteger(i) && i >= 0 && i < unit.exercises.length,
+      ),
+    ),
+  ];
+  const readValidProgress = () => {
+    const raw = localStorage.getItem(progressKey);
+    const latest = raw === null ? {} : JSON.parse(raw);
+    if (
+      !latest ||
+      typeof latest !== "object" ||
+      Array.isArray(latest) ||
+      !Object.values(latest).every(
+        (row) =>
+          Array.isArray(row) &&
+          row.every((i) => Number.isSafeInteger(i) && i >= 0),
+      )
+    )
+      throw Error("Invalid saved grammar progress");
+    return latest;
+  };
 
   const notify = (message) => {
     const toast = $("#toast");
@@ -1200,15 +1227,50 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     $("#dailyCompleteDialog")?.showModal();
   };
 
-  const markExerciseComplete = (unit) => {
-    const key = unitKey(unit);
-    progress[key] = [...new Set([...(progress[key] || []), exerciseIndex])];
-    saveProgress();
+  const markExerciseComplete = async (unit) => {
+    const key = unitKey(unit),
+      item = exerciseIndex,
+      submittedText = $("#answerInput").value,
+      submittedIntent = $("#intentInput").value;
+    const stillCurrent = () =>
+      unitKey(currentUnit()) === key &&
+      exerciseIndex === item &&
+      $("#answerInput").value === submittedText &&
+      $("#intentInput").value === submittedIntent;
+    const persist = () => {
+      const latest = readValidProgress();
+      latest[key] = [...new Set([...(latest[key] || []), item])];
+      const bytes = JSON.stringify(latest);
+      localStorage.setItem(progressKey, bytes);
+      if (localStorage.getItem(progressKey) !== bytes)
+        throw Error("Progress write not retained");
+      progress = latest;
+    };
+    try {
+      if (typeof navigator !== "undefined" && navigator.locks?.request)
+        await navigator.locks.request(progressKey, persist);
+      else persist();
+    } catch {
+      if (!stillCurrent()) return null;
+      const feedback = $("#feedback");
+      feedback.className = "feedback show bad";
+      feedback.textContent = localizedMessage({
+        Deutsch:
+          "Dein Fortschritt konnte nicht gespeichert werden. Lass den Tab offen und exportiere zuerst eine Sicherung.",
+        English:
+          "Your progress could not be saved. Keep this tab open and export a backup first.",
+        فارسی:
+          "پیشرفت ذخیره نشد. این زبانه را باز نگه دار و ابتدا فایل پشتیبان بگیر.",
+      });
+      return null;
+    }
     renderCatalog();
+    if (!stillCurrent()) return null;
+    const completed = completedFor(unit).length;
     $(".crumbs .foundations").textContent =
-      `${progress[key].length}/${unit.exercises.length} Übungen`;
-    if (progress[key].length === unit.exercises.length) markDailyComplete();
-    return progress[key].length;
+      String(completed) + "/" + unit.exercises.length + " Übungen";
+    if (completed === unit.exercises.length) markDailyComplete();
+    return completed;
   };
 
   const checkAnswer = async () => {
@@ -1243,7 +1305,10 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       $("#intentInput").focus();
       return;
     }
-    if (!/[\p{Letter}\p{Number}]/u.test(answer) || (open && !/\p{Letter}/u.test(answer))) {
+    if (
+      !/[\p{Letter}\p{Number}]/u.test(answer) ||
+      (open && !/\p{Letter}/u.test(answer))
+    ) {
       feedback.className = "feedback show bad";
       feedback.innerHTML = renderFeedbackPoints([
         { type: "completeness", message: copy.empty },
@@ -1437,7 +1502,8 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       $("#nextBtn").disabled = exerciseIndex === unit.exercises.length - 1;
 
       drafts.markAssisted();
-      const completed = markExerciseComplete(unit);
+      const completed = await markExerciseComplete(unit);
+      if (completed === null) return;
       feedback.className = "feedback show";
       feedback.innerHTML = window.languageGrammarTutor.render(
         tutorContext(unit, exercise, learnerIntentFa, answer),
@@ -1552,7 +1618,8 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         );
       return;
     }
-    const completed = markExerciseComplete(unit);
+    const completed = await markExerciseComplete(unit);
+    if (completed === null) return;
     if (!recitation) {
       const usedAlternative =
         normalizeAnswer(answer) !== normalizeAnswer(expected);
@@ -1721,7 +1788,10 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     $("#intentInput").addEventListener("input", clearEditedFeedback);
     drafts = window.createGrammarDrafts({
       onChange: clearEditedFeedback,
-      onConflict: () => notify("Ein Entwurf wurde gleichzeitig in einem anderen Tab bearbeitet. Die lokale Eingabe bleibt erhalten."),
+      onConflict: () =>
+        notify(
+          "Ein Entwurf wurde gleichzeitig in einem anderen Tab bearbeitet. Die lokale Eingabe bleibt erhalten.",
+        ),
       language: "de",
       answer: $("#answerInput"),
       intent: $("#intentInput"),
@@ -1818,6 +1888,22 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
 
     setupLearningControls();
     renderLesson(exerciseIndex);
+    window.addEventListener("storage", (event) => {
+      if (event.key !== progressKey && event.key !== null) return;
+      try {
+        progress = readValidProgress();
+        renderCatalog();
+        const unit = currentUnit();
+        if (unit)
+          $(".crumbs .foundations").textContent =
+            String(completedFor(unit).length) +
+            "/" +
+            unit.exercises.length +
+            " Übungen";
+      } catch {
+        /* Preserve unreadable bytes; do not overwrite. */
+      }
+    });
     document.documentElement.dataset.startupContent = "ready";
     window.dispatchEvent(new Event("language-workspace-ready"));
   };

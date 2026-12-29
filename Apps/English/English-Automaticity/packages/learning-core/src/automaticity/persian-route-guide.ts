@@ -188,3 +188,18 @@ export function persianRouteGuide(
 ): PersianRouteGuide | null {
   return (language === "de" ? german : english)[pathname] ?? null;
 }
+
+/** Grammar guides follow the current lesson, not the global next task. */
+export function persianRouteGuideHref(
+  pathname: string,
+  guide: PersianRouteGuide,
+  topic?: string | null,
+  level?: string | null,
+): string {
+  if ((pathname !== "/grammatik" && pathname !== "/grammar") || !topic?.trim())
+    return guide.next.href;
+  const query = new URLSearchParams({ topic: topic.trim() });
+  if (level && /^(?:A1|A2|B1|B2|C1|C2)$/u.test(level.trim()))
+    query.set("level", level.trim());
+  return `${guide.next.href}?${query}`;
+}

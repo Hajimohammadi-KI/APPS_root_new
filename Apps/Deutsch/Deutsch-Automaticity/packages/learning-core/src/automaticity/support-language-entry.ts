@@ -1,6 +1,9 @@
 import { watchLearnerOptions } from "./learner-options";
 import type { Language } from "./contracts";
-import { persianRouteGuide } from "./persian-route-guide";
+import {
+  persianRouteGuide,
+  persianRouteGuideHref,
+} from "./persian-route-guide";
 import {
   getSupportGuide,
   mountSupportLanguageGuide,
@@ -29,6 +32,22 @@ function setup() {
     routePanel.dir = "rtl";
     host.append(routePanel);
   }
+  const refreshTopicHref = () => {
+    if (!route || !routePanel) return;
+    const next = routePanel.querySelector<HTMLAnchorElement>("a");
+    if (!next) return;
+    const context = new URLSearchParams(location.search);
+    const isLoading =
+      document.documentElement.dataset.startupState === "loading";
+    const title = document.querySelector("#lessonTitle")?.textContent?.trim();
+    const level = document.querySelector(".crumbs .badge")?.textContent?.trim();
+    next.href = persianRouteGuideHref(
+      location.pathname,
+      route,
+      isLoading ? context.get("topic") || title : title || context.get("topic"),
+      isLoading ? context.get("level") || level : level || context.get("level"),
+    );
+  };
   const updateRoute = () => {
     if (!route || !routePanel) return;
     routePanel.hidden = readSupportLanguage(target) !== "fa";
@@ -43,8 +62,10 @@ function setup() {
     }
     const next = document.createElement("a");
     next.href = route.next.href;
+    next.addEventListener("click", refreshTopicHref);
     next.textContent = route.next.label;
     routePanel.replaceChildren(title, steps, next);
+    refreshTopicHref();
   };
   const existingButton = (language: string) => {
     const value =
@@ -113,6 +134,26 @@ function setup() {
       );
     });
   });
+  window.addEventListener("language-topic-changed", refreshTopicHref);
+  window.addEventListener("language-workspace-ready", refreshTopicHref);
+  if (typeof MutationObserver !== "undefined" && routePanel) {
+    const title = document.querySelector("#lessonTitle"),
+      level = document.querySelector(".crumbs .badge");
+    if (title) {
+      const observer = new MutationObserver(refreshTopicHref);
+      observer.observe(title, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+      if (level)
+        observer.observe(level, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        });
+    }
+  }
   reference?.addEventListener("toggle", updateFallback);
   // Persist nothing during first render. Legacy controls own their matching key.
   controller.update({});
@@ -139,6 +180,7 @@ function setup() {
     () => {
       syncOriginal();
       updateFallback();
+      refreshTopicHref();
     },
     { once: true },
   );

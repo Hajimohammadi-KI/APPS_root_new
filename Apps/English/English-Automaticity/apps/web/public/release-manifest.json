@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-28T22:50:20.183Z",
+  "publishedAt": "2026-12-29T07:05:58.639Z",
   "version": "27.4.69",
-  "webRelease": "2026.12.28.4",
+  "webRelease": "2026.12.29.1",
   "changes": [
+    "Complete English and Persian help with eight practical chapters; fixed the selected-topic practice link, grammar keyboard entry and notebook return.",
     "Take a longer 24–36 question adaptive practice-level check of grammar, vocabulary and reading, with evidence by skill and no level estimate if evidence is insufficient.",
     "The daily plan and grammar pages now show a clear starting step while preparing the right exercise, instead of moving controls as content loads.",
     "Grammar suggestions now preserve grammatical sentences and avoid changing their meaning. Drafts and progress are protected across tabs and app updates. Writing remains ungraded.",

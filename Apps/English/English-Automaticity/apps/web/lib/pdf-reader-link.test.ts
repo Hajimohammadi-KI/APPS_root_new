@@ -23,7 +23,9 @@ describe("shared PDF reader links", () => {
     const location = new URL(response.headers.get("location") ?? "");
 
     expect(location.origin).toBe("http://127.0.0.1:4332");
-    expect(location.searchParams.get("return")).toBe("https://english.example/");
+    expect(location.searchParams.get("return")).toBe(
+      "https://english.example/",
+    );
     expect(location.searchParams.get("returnLabel")).toBe(
       "Back to English Automaticity",
     );
@@ -31,7 +33,8 @@ describe("shared PDF reader links", () => {
 
   test("sends an exact Drive PDF to the shared reader", () => {
     const href = pdfReaderHrefForResource({
-      sourceUrl: "https://drive.google.com/file/d/1TV1AAAHkng5USBOeewMc3NpHFk97eMwi/view",
+      sourceUrl:
+        "https://drive.google.com/file/d/1TV1AAAHkng5USBOeewMc3NpHFk97eMwi/view",
       name: "A1 reading.pdf",
       focus: "Find the main idea",
       context: "English A1 · Reading",
@@ -41,17 +44,22 @@ describe("shared PDF reader links", () => {
 
     expect(url.origin).toBe("http://127.0.0.1:4332");
     expect(url.pathname).toBe("/");
-    expect(url.searchParams.get("driveId")).toBe("1TV1AAAHkng5USBOeewMc3NpHFk97eMwi");
+    expect(url.searchParams.get("driveId")).toBe(
+      "1TV1AAAHkng5USBOeewMc3NpHFk97eMwi",
+    );
     expect(url.searchParams.get("focus")).toBe("Find the main idea");
   });
 
   test("leaves non-PDF learning pages outside the PDF reader", () => {
-    expect(pdfReaderHrefForResource({
-      sourceUrl: "https://learnenglish.britishcouncil.org/skills/reading/a1-reading",
-      name: "A1 Reading",
-      focus: "Reading",
-      context: "English A1",
-    })).toBeNull();
+    expect(
+      pdfReaderHrefForResource({
+        sourceUrl:
+          "https://learnenglish.britishcouncil.org/skills/reading/a1-reading",
+        name: "A1 Reading",
+        focus: "Reading",
+        context: "English A1",
+      }),
+    ).toBeNull();
   });
 
   test("uses the hosted reader on the web and preserves incoming context", () => {
@@ -68,4 +76,64 @@ describe("shared PDF reader links", () => {
     expect(location.searchParams.get("lang")).toBe("en");
     expect(location.searchParams.get("topic")).toBe("present-perfect");
   });
+});
+
+test("notebook keeps English app context and rejects misleading return destinations", () => {
+  const location = new URL(
+    openNotebook(
+      new Request(
+        "https://english.example/notebook?return=https%3A%2F%2Fother.example%2F&returnLabel=Other&lang=de&source=foreign",
+      ),
+    ).headers.get("location")!,
+  );
+  expect(location.searchParams.get("return")).toBe("https://english.example/");
+  expect(location.searchParams.get("returnLabel")).toBe(
+    "Back to English Automaticity",
+  );
+  expect(location.searchParams.get("lang")).toBe("en");
+  expect(location.searchParams.get("source")).toBe("english-notebook");
+});
+test("notebook daily return resolves to the calling app rather than PDF Studio", () => {
+  const location = new URL(
+    openNotebook(
+      new Request(
+        "https://english.example/notebook?from=daily&return=%2Fdaily&activity=7",
+      ),
+    ).headers.get("location")!,
+  );
+  expect(location.searchParams.get("return")).toBe(
+    "https://english.example/daily",
+  );
+  expect(location.searchParams.get("from")).toBe("daily");
+  expect(location.searchParams.get("activity")).toBe("7");
+});
+
+test("PDF reader alias rejects foreign return context while preserving document parameters", () => {
+  const location = new URL(
+    openPdfReader(
+      new Request(
+        "https://english.example/pdf-reader?return=//other.example/path&returnLabel=Other&lang=de&source=foreign&driveId=testDocumentId123&focus=Reading",
+      ),
+    ).headers.get("location")!,
+  );
+  expect(location.searchParams.get("return")).toBe("https://english.example/");
+  expect(location.searchParams.get("returnLabel")).toBe(
+    "Back to English Automaticity",
+  );
+  expect(location.searchParams.get("lang")).toBe("en");
+  expect(location.searchParams.get("source")).toBe("english-pdf-reader");
+  expect(location.searchParams.get("driveId")).toBe("testDocumentId123");
+  expect(location.searchParams.get("focus")).toBe("Reading");
+});
+test("PDF reader alias resolves a same-origin relative return and retains URL fragment", () => {
+  const location = new URL(
+    openPdfReader(
+      new Request(
+        "https://english.example/pdf-reader?return=%2Fdaily%3Flevel%3DB1%23notebook",
+      ),
+    ).headers.get("location")!,
+  );
+  expect(location.searchParams.get("return")).toBe(
+    "https://english.example/daily?level=B1#notebook",
+  );
 });

@@ -16,7 +16,9 @@ const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const targets = [
   {
     language: "en",
-    base: "https://english-grammar-automaticity-pwa.vercel.app",
+    base:
+      process.env.AUDIT_BASE_EN ??
+      "https://english-grammar-automaticity-pwa.vercel.app",
     app: "Apps/English/English-Automaticity",
     route: "/grammar?topic=" + encodeURIComponent("Verb be: am/is/are"),
     worker: "english-automaticity-web-",
@@ -24,7 +26,7 @@ const targets = [
   },
   {
     language: "de",
-    base: "https://deutschflow-grammar.vercel.app",
+    base: process.env.AUDIT_BASE_DE ?? "https://deutschflow-grammar.vercel.app",
     app: "Apps/Deutsch/Deutsch-Automaticity",
     route: "/grammatik?unit=0&exercise=0",
     worker: "deutschflow-web-",
@@ -34,7 +36,9 @@ const targets = [
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const results = [];
 try {
-  for (const target of targets.filter(t=>!process.argv.includes('--english-only')||t.language==='en')) {
+  for (const target of targets.filter(
+    (t) => !process.argv.includes("--english-only") || t.language === "en",
+  )) {
     const ctx = await browser.newContext({
       serviceWorkers: "block",
       viewport: { width: 1280, height: 900 },
@@ -51,10 +55,22 @@ try {
     const page = await ctx.newPage();
     page.setDefaultTimeout(20000);
     await page.addInitScript(() => {
-      window.__auditShift = 0; window.__auditShifts=[];
+      window.__auditShift = 0;
+      window.__auditShifts = [];
       new PerformanceObserver((list) => {
         for (const entry of list.getEntries())
-          if (!entry.hadRecentInput) { window.__auditShift += entry.value; window.__auditShifts.push({value:entry.value,sources:entry.sources.map(x=>({node:x.node?.nodeName,id:x.node?.id,cls:String(x.node?.className||''),dy:Math.round(x.currentRect.y-x.previousRect.y)}))}); }
+          if (!entry.hadRecentInput) {
+            window.__auditShift += entry.value;
+            window.__auditShifts.push({
+              value: entry.value,
+              sources: entry.sources.map((x) => ({
+                node: x.node?.nodeName,
+                id: x.node?.id,
+                cls: String(x.node?.className || ""),
+                dy: Math.round(x.currentRect.y - x.previousRect.y),
+              })),
+            });
+          }
       }).observe({ type: "layout-shift", buffered: true });
     });
     try {
@@ -185,7 +201,8 @@ try {
       await page.waitForTimeout(1000);
       layout.push({
         route: "grammar",
-        CLS: await page.evaluate(() => window.__auditShift),shifts:await page.evaluate(()=>window.__auditShifts),
+        CLS: await page.evaluate(() => window.__auditShift),
+        shifts: await page.evaluate(() => window.__auditShifts),
       });
       const daily = target.language === "en" ? "/daily" : "/heute";
       for (const [route, id, width] of [
@@ -217,7 +234,8 @@ try {
         await page.waitForTimeout(1000);
         layout.push({
           route,
-          CLS: await page.evaluate(() => window.__auditShift),shifts:await page.evaluate(()=>window.__auditShifts),
+          CLS: await page.evaluate(() => window.__auditShift),
+          shifts: await page.evaluate(() => window.__auditShifts),
         });
       }
       results.push({
@@ -236,6 +254,16 @@ try {
 } finally {
   await browser.close();
 }
-assert.equal(results.reduce((sum,row)=>sum+row.controls,0),process.argv.includes('--english-only')?8:30);
-assert.equal(results.reduce((sum,row)=>sum+row.languageTotal,0),process.argv.includes('--english-only')?0:7);
-console.log("ONLINE AUDIT PASS",release,process.argv.includes("--english-only")?"English cases":"all 85 cases");
+assert.equal(
+  results.reduce((sum, row) => sum + row.controls, 0),
+  process.argv.includes("--english-only") ? 8 : 30,
+);
+assert.equal(
+  results.reduce((sum, row) => sum + row.languageTotal, 0),
+  process.argv.includes("--english-only") ? 0 : 7,
+);
+console.log(
+  "ONLINE AUDIT PASS",
+  release,
+  process.argv.includes("--english-only") ? "English cases" : "all 85 cases",
+);

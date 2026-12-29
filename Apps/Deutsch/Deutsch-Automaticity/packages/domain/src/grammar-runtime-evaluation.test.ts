@@ -48,9 +48,11 @@ function grammarPage(
     alternatives?: string[];
     ai?: AiVerdict;
     skipRecoveryWrite?: boolean;
+    sharedStorage?: Map<string, string>;
+    title?: string;
   } = {},
 ) {
-  const storage = new Map<string, string>();
+  const storage = options.sharedStorage ?? new Map<string, string>();
   if (options.ai)
     storage.set(
       "GrammarAutomaticityV11_de",
@@ -126,7 +128,7 @@ function grammarPage(
   };
   const fixture = {
     level: "A2",
-    title: "Grammatik im Kontext",
+    title: options.title ?? "Grammatik im Kontext",
     rule: "Formuliere die Bedeutung.",
     examples: [expected],
     exercises: [
@@ -684,5 +686,49 @@ describe("active Grammar-Labor answer handler", () => {
     ]) {
       expect(page.detect(text)).toBe(detectAnswerLanguage(text));
     }
+  });
+});
+
+describe("grammar progress across tabs", () => {
+  const key = "deutsch-automaticity:grammar-progress:v3";
+  it("merges distinct new completions from two already-open pages", async () => {
+    const sharedStorage = new Map<string, string>();
+    const first = grammarPage("Ich bin müde.", {
+      sharedStorage,
+      title: "sein",
+    });
+    const second = grammarPage("Ich habe Zeit.", {
+      sharedStorage,
+      title: "haben",
+    });
+    await first.answer("Ich bin müde.");
+    await second.answer("Ich habe Zeit.");
+    expect(JSON.parse(sharedStorage.get(key)!)).toEqual({
+      "A2:sein": [0],
+      "A2:haben": [0],
+    });
+  });
+  it("does not restore a previous completion after an explicit reset", async () => {
+    const sharedStorage = new Map<string, string>([
+      [key, JSON.stringify({ "A2:sein": [0] })],
+    ]);
+    const tab = grammarPage("Ich habe Zeit.", {
+      sharedStorage,
+      title: "haben",
+    });
+    sharedStorage.delete(key);
+    await tab.answer("Ich habe Zeit.");
+    expect(JSON.parse(sharedStorage.get(key)!)).toEqual({ "A2:haben": [0] });
+  });
+  it("preserves unreadable stored progress instead of reporting success", async () => {
+    const sharedStorage = new Map<string, string>();
+    const tab = grammarPage("Ich habe Zeit.", {
+      sharedStorage,
+      title: "haben",
+    });
+    sharedStorage.set(key, "{corrupt");
+    await tab.answer("Ich habe Zeit.");
+    expect(sharedStorage.get(key)).toBe("{corrupt");
+    expect(tab.feedback.className).toContain("bad");
   });
 });

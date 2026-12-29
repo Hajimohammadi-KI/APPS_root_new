@@ -260,6 +260,35 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
       window.removeEventListener("automaticity:support-language", refresh);
     };
   }, [language]);
+  useEffect(() => {
+    if (location.hash !== "#placement-check") return;
+    let stopped = false;
+    const align = () => {
+      if (stopped || location.hash !== "#placement-check") return;
+      const target = document.getElementById("placement-check");
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      if (rect.top < 64 || rect.top > innerHeight - 60)
+        target.scrollIntoView({ block: "start" });
+    };
+    const frame = requestAnimationFrame(align);
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(align);
+    if (observer) observer.observe(document.body);
+    const events = ["pointerdown", "wheel", "touchstart", "keydown"];
+    const timer = window.setTimeout(stop, 2200);
+    function stop() {
+      if (stopped) return;
+      stopped = true;
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      observer?.disconnect();
+      for (const event of events) window.removeEventListener(event, stop, true);
+    }
+    for (const event of events)
+      window.addEventListener(event, stop, { capture: true, passive: true });
+    return stop;
+  }, []);
   const t = words[support];
   const question = state.pending
     ? placementStep(language, state.pending)
@@ -315,6 +344,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
     <section
       className="qp"
       data-placement=""
+      id="placement-check"
       data-compact={compact}
       lang={support}
       dir={support === "fa" ? "rtl" : "ltr"}

@@ -175,7 +175,10 @@ export function ReceptiveReviewSummary({
       className="receptive-review-summary rounded-2xl border p-4"
       dir={fa ? "rtl" : "ltr"}
     >
-      <summary className="min-h-11 cursor-pointer font-bold">
+      <summary
+        className="min-h-11 cursor-pointer font-bold"
+        lang={fa ? "fa" : language}
+      >
         {t(
           `مرور خواندن و شنیدن · ${due.length} سؤال در نوبت`,
           `Reading and listening reviews · ${due.length} due`,

@@ -611,6 +611,24 @@ export function LearningHome({
         </div>
       </section>
 
+      <p className="mb-2 mt-1" lang={support} dir={direction}>
+        <a
+          data-user-guide-link
+          className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+          href={
+            "/support?lang=" +
+            (support === "fa" ? "fa" : language) +
+            "#user-guide"
+          }
+        >
+          {support === "fa"
+            ? "راهنمای کامل برنامه (فارسی و زبان اصلی)"
+            : language === "en"
+              ? "Help (English · فارسی)"
+              : "Hilfe (Deutsch · فارسی)"}
+        </a>
+      </p>
+
       {/* A conflict or interrupted sync must remain visible even below a long lesson. */}
       <a
         className="lh-sync-attention"

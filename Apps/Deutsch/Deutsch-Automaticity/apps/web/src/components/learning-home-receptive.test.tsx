@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LearningHome } from "./learning-home";
+import { ReceptiveReviewSummary } from "./receptive-review-summary";
 test("a due receptive question is counted and has a direct next action on home", () => {
   const html = renderToStaticMarkup(
     <LearningHome
@@ -67,3 +68,8 @@ for (const priority of ["paused", "repair"])
       'href="/practice"',
     );
   });
+
+test("German receptive review summary declares its Persian support language", () => {
+  const html = renderToStaticMarkup(<ReceptiveReviewSummary language="de" />);
+  expect(html).toMatch(/<summary[^>]*lang="fa"[^>]*>مرور خواندن و شنیدن/u);
+});

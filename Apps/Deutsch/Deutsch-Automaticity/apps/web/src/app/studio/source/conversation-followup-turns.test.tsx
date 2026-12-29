@@ -17,6 +17,9 @@ test("the learner sees the selected topic and eight unscored simulated turns", (
     />,
   );
   expect(html).toContain("هشت نوبت");
+  expect(html).toContain(
+    '<h3 id="conversation-followup-title" lang="fa" dir="rtl">ادامهٔ گفت‌وگو</h3>',
+  );
   expect(html).toContain("نقش مقابل فرضی است");
   expect(html).toContain("C2");
   expect(html).toContain("Reliable knowledge");

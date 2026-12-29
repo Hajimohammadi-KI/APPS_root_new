@@ -113,6 +113,10 @@ test("Persian support makes recording actions and transcript label understandabl
     />,
   );
   expect(html).toContain("ضبط پاسخ");
+  expect(html).toContain('<h3 lang="fa" dir="rtl">ضبط پاسخ</h3>');
+  expect(html).toContain(
+    '<span class="ready" lang="fa" dir="rtl">آماده</span>',
+  );
   expect(html).toContain("شروع ضبط");
   expect(html).toContain("توقف ضبط");
   expect(html).toContain("متن گفتار");

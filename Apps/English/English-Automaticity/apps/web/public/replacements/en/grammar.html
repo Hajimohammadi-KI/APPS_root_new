@@ -530,6 +530,9 @@
         padding: 0 14px;
         background: #fff;
       }
+      #lessonTitle { font: inherit; font-weight: 700; margin: 0; }
+      .grammar-skip { position: fixed; top: 8px; left: 8px; z-index: 10000; transform: translateY(-200%); padding: 12px 16px; background: white; color: #173c34; border: 2px solid currentColor; border-radius: 6px; }
+      .grammar-skip:focus { transform: none; }
       .crumbs {
         display: flex;
         align-items: center;
@@ -1300,6 +1303,8 @@
   <body class="language-workspace">
 <section data-startup-status aria-labelledby="startup-heading"><h2 id="startup-heading">Grammar exercise</h2><p data-startup-message role="status">Preparing your chosen topic and saved answer.</p><p data-startup-persian lang="fa" dir="rtl">درس و پاسخ ذخیره‌شدهٔ شما در حال آماده‌شدن است.</p><a href="/practice">Open practice directly</a></section>
 
+    <a class="grammar-skip" href="#grammar-main">Skip to main content</a>
+
     <!-- Inline SVG symbol library -->
     <svg
       aria-hidden="true"
@@ -1534,7 +1539,7 @@
           </div>
         </header>
 
-        <main class="workspace">
+        <main class="workspace" id="grammar-main" tabindex="-1">
           <aside class="catalog" aria-label="Grammar topic browser">
             <button
               type="button"
@@ -1576,7 +1581,7 @@
                 <span class="badge">A1</span
                 ><span class="foundations">Foundations &amp; other</span
                 ><span>•</span
-                ><strong id="lessonTitle">Verb be: am/is/are</strong>
+                ><h1 id="lessonTitle">Verb be: am/is/are</h1>
               </div>
               <button class="use-btn" data-action="use-today">
                 <svg
@@ -1954,72 +1959,89 @@
         const exerciseCount = (level, topic) =>
           grammarUnit(level, topic).exercises.length;
         const progressKey = "english-automaticity:grammar-progress:v2";
-        const saved = (() => {
+        const readProgress = () => {
           try {
-            return JSON.parse(localStorage.getItem(progressKey) || "{}");
+            const value = JSON.parse(localStorage.getItem(progressKey) || "{}");
+            return value && typeof value === "object" && !Array.isArray(value) ? value : {};
           } catch {
             return {};
           }
-        })();
+        };
+        const saved = readProgress();
         const params = new URLSearchParams(location.search);
+        const normalizedTopic = (value) => String(value || "").trim().toLowerCase();
+        const requestedTopic = params.get("topic");
+        const requestedLesson = requestedTopic
+          ? grammarUnits.find((unit) => normalizedTopic(unit.title) === normalizedTopic(requestedTopic))
+          : null;
+        const savedLevel = Object.hasOwn(curriculum, saved.activeLevel) ? saved.activeLevel : "A1";
+        const savedTopic = curriculum[savedLevel].find((topic) => normalizedTopic(topic) === normalizedTopic(saved.activeTopic));
         const dailyContext =
           params.get("from") === "daily"
             ? {
                 activity: Number(params.get("activity") || 1),
-                level: params.get("level") || "A1",
-                topic: params.get("topic") || "",
+                level: Object.hasOwn(curriculum, params.get("level")) ? params.get("level") : requestedLesson?.level || savedLevel,
+                topic: requestedTopic || "",
                 returnTo: params.get("return") || "/daily",
               }
             : null;
+        // Daily labels are human-readable summaries, not curriculum titles.
+        const dailyAliases = {
+          "present simple and everyday routines": "Present simple vs continuous",
+          "present perfect for experience and results": "Present perfect",
+          "conditionals and precise explanations": "Mixed conditionals",
+          "advanced clause control": "Complex relative clauses",
+          "nuanced register and style": "Style shifting",
+        };
         const findDailyTopic = (level, requested) => {
           const topics = curriculum[level] || curriculum.A1;
-          const needle = (requested || "").toLowerCase();
-          return (
-            topics.find(
-              (topic) =>
-                needle.includes(topic.toLowerCase()) ||
-                topic.toLowerCase().includes(needle.split(" for ")[0]),
-            ) || topics[0]
-          );
+          const needle = normalizedTopic(requested);
+          const exact = topics.find((topic) => normalizedTopic(topic) === needle);
+          if (exact) return exact;
+          const alias = dailyAliases[needle];
+          if (alias && topics.includes(alias)) return alias;
+          const partial = needle ? topics.filter((topic) => needle.includes(normalizedTopic(topic)) || normalizedTopic(topic).includes(needle.split(" for ")[0])) : [];
+          if (partial.length === 1) return partial[0];
+          return level === savedLevel && savedTopic ? savedTopic : topics[0];
         };
-        const requestedTopic = params.get("topic");
-        const requestedLesson = requestedTopic
-          ? Object.entries(curriculum)
-              .flatMap(([level, topics]) =>
-                topics.map((topic) => ({ level, topic })),
-              )
-              .find(
-                ({ topic }) =>
-                  topic.toLowerCase() === requestedTopic.toLowerCase(),
-              )
-          : null;
         const progress = {
           completed: Array.isArray(saved.completed) ? saved.completed : [],
-          activeLevel:
-            dailyContext?.level ||
-            requestedLesson?.level ||
-            saved.activeLevel ||
-            "A1",
+          activeLevel: dailyContext?.level || requestedLesson?.level || savedLevel,
           activeTopic: dailyContext
             ? findDailyTopic(dailyContext.level, dailyContext.topic)
-            : requestedLesson?.topic ||
-              saved.activeTopic ||
-              "Verb be: am/is/are",
-          taskIndex:
-            dailyContext || requestedLesson
-              ? 0
-              : Number.isInteger(saved.taskIndex)
-                ? saved.taskIndex
-                : 0,
+            : requestedLesson?.title || savedTopic || curriculum[savedLevel][0],
+          taskIndex: dailyContext || requestedLesson ? 0 : Number.isInteger(saved.taskIndex) ? saved.taskIndex : 0,
         };
-        const completedSet = new Set(progress.completed);
-        const saveProgress = () =>
-          localStorage.setItem(
-            progressKey,
-            JSON.stringify({ ...progress, completed: [...completedSet] }),
-          );
-        const topicKey = (level, topic, index) =>
-          `${level}::${topic}::${index}`;
+        const topicKey = (level, topic, index) => `${level}::${topic}::${index}`;
+        const validCompletion = new Set(grammarUnits.flatMap((unit) => unit.exercises.map((_, index) => topicKey(unit.level, unit.title, index))));
+        const completedSet = new Set(progress.completed.filter((key) => validCompletion.has(key)));
+        const mergeCompletion = (keys) => {
+          if (!Array.isArray(keys)) return;
+          for (const key of keys) if (validCompletion.has(key)) completedSet.add(key);
+        };
+        const saveProgress = async (newCompletion) => {
+          const selection = { activeLevel: progress.activeLevel, activeTopic: progress.activeTopic, taskIndex: progress.taskIndex };
+          const apply = () => {
+            const raw=localStorage.getItem(progressKey);
+            const latest=raw===null?{}:JSON.parse(raw);
+            if(!latest||typeof latest!=="object"||Array.isArray(latest)||(latest.completed!==undefined&&(!Array.isArray(latest.completed)||!latest.completed.every(key=>typeof key==="string"))))throw Error("Unreadable saved learner progress");
+            // Merge only the newly completed task into today's stored record.
+            // An import/reset must not resurrect stale keys held by this tab.
+            completedSet.clear();
+            mergeCompletion(latest.completed);
+            if (newCompletion && validCompletion.has(newCompletion)) completedSet.add(newCompletion);
+            const storedSelection = Object.hasOwn(curriculum, latest.activeLevel) && curriculum[latest.activeLevel].includes(latest.activeTopic);
+            const chosen = newCompletion && storedSelection ? {} : selection;
+            const storedCompletions=[...new Set([...(latest.completed||[]), ...(newCompletion&&validCompletion.has(newCompletion)?[newCompletion]:[])])];
+            const bytes=JSON.stringify({...latest,...chosen,completed:storedCompletions});
+            localStorage.setItem(progressKey,bytes);
+            if(localStorage.getItem(progressKey)!==bytes)throw Error("Progress write not retained");
+          };
+          // Serialize same-origin edits across tabs where supported. Older
+          // browsers still reread the stored record immediately before saving.
+          if (navigator.locks?.request) await navigator.locks.request(progressKey, apply);
+          else apply();
+        };
         const topicCompleted = (level, topic) =>
           Array.from({ length: exerciseCount(level, topic) }, (_, index) =>
             completedSet.has(topicKey(level, topic, index)),
@@ -2328,7 +2350,7 @@
               progress.activeTopic = topic.dataset.topic;
               progress.taskIndex = 0;
               taskIndex = 0;
-              saveProgress();
+              void saveProgress().catch(()=>notify("Your progress could not be saved. Export a backup before changing devices."));
               const topicUrl = new URL(location.href);
               topicUrl.searchParams.set("topic", progress.activeTopic);
               topicUrl.searchParams.set("level", progress.activeLevel);
@@ -2502,12 +2524,20 @@
           nextBtn.disabled = !completedSet.has(currentExerciseKey());
           nextBtn.setAttribute("aria-disabled", String(nextBtn.disabled));
         };
-        const completeCurrent = () => {
-          completedSet.add(currentExerciseKey());
+        const completeCurrent = async () => {
+          const submittedKey=currentExerciseKey(), submittedText=answer.value, submittedIntent=intent.value, submittedMode=ownWriting;
+          const stillCurrent=()=>currentExerciseKey()===submittedKey&&answer.value===submittedText&&intent.value===submittedIntent&&ownWriting===submittedMode;
           progress.taskIndex = taskIndex;
-          saveProgress();
+          try { await saveProgress(submittedKey); }
+          catch {
+            if(!stillCurrent())return false;
+            feedback.className = "feedback show bad";
+            feedback.textContent = "Your completion could not be saved. Try again after checking your storage.";
+            return false;
+          }
           renderCurriculum();
           updatePathStatus();
+          return stillCurrent();
         };
         const resetTask = () => {
           ownWriting = false;
@@ -2536,7 +2566,7 @@
           $("#ownWritingBtn").textContent = ownWriting
             ? "برگشت به تمرین اصلی"
             : "تمرین جملهٔ خودم";
-          $("#intentRow").hidden = !ownWriting;
+          $("#intentRow").hidden = !ownWriting && (!currentTask().open || isRecitationTask(currentTask()));
           $("#exercisePrompt").textContent = ownWriting
             ? `یک جملهٔ انگلیسی دربارهٔ موقعیتی تازه با ساختار «${progress.activeTopic}» بنویس.`
             : currentTask().prompt;
@@ -2653,8 +2683,7 @@
               feedback.className = "feedback show";
               feedback.textContent =
                 "Practice saved without a correctness score. Compare your explanation with the rule.";
-              completeCurrent();
-              finishDailyActivity();
+              if (await completeCurrent()) finishDailyActivity();
               return;
             }
             if (!hasPersianMeaning(intent.value)) {
@@ -2706,8 +2735,7 @@
             window.languageGrammarTutor.offer(feedback,context);
             repairBox.classList.remove("show");
             if (!ownWriting && (result?.ok || result?.reason === "offline")) {
-              completeCurrent();
-              finishDailyActivity();
+              if (await completeCurrent()) finishDailyActivity();
             }
             return;
           }
@@ -2728,8 +2756,7 @@
               ? "Correct stored form. Practice with help completed; this does not establish independent mastery."
               : "Correct stored form. Guided practice completed. Independent mastery is checked separately in additional practice.";
             repairBox.classList.remove("show");
-            completeCurrent();
-            finishDailyActivity();
+            if (await completeCurrent()) finishDailyActivity();
           } else {
             assistanceUsed = true;
             drafts.markAssisted();
@@ -2763,7 +2790,7 @@
           feedback.className = "feedback show";
           feedback.textContent = `One model to compare: ${currentTask().answer} Comparing with a model is assisted practice; it does not establish independent recall.`;
         });
-        $("#repairBtn").addEventListener("click", () => {
+        $("#repairBtn").addEventListener("click", async () => {
           if (!repairInput.value.replace(/[\s\p{Cf}]/gu, "")) {
             feedback.className = "feedback show";
             feedback.textContent = "Write your revised response first.";
@@ -2780,8 +2807,7 @@
             feedback.textContent =
               "Correct stored form. Assisted repair completed; this does not establish independent recall.";
             repairBox.classList.remove("show");
-            completeCurrent();
-            finishDailyActivity();
+            if (await completeCurrent()) finishDailyActivity();
           } else {
             showRepairFeedback(task, check, repairInput.value);
           }
@@ -2805,7 +2831,7 @@
             }
           }
           progress.taskIndex = taskIndex;
-          saveProgress();
+          void saveProgress().catch(()=>notify("Your progress could not be saved. Export a backup before changing devices."));
           renderCurriculum();
           resetTask();
           answer.focus();
@@ -2814,7 +2840,7 @@
           if (taskIndex > 0) {
             taskIndex -= 1;
             progress.taskIndex = taskIndex;
-            saveProgress();
+            void saveProgress().catch(()=>notify("Your progress could not be saved. Export a backup before changing devices."));
             resetTask();
             answer.focus();
           } else if (dailyContext) {
@@ -2993,6 +3019,15 @@
             "Tip: select a topic, answer the recall task, then open the supporting sections.",
           ),
         );
+        // Refresh the displayed completion count, without restoring stale
+        // keys or changing the other tab's explicit navigation selection.
+        window.addEventListener("storage", (event) => {
+          if (event.key !== progressKey && event.key !== null) return;
+          completedSet.clear();
+          mergeCompletion(readProgress().completed);
+          renderCurriculum();
+          updatePathStatus();
+        });
         document.documentElement.dataset.startupContent = "ready";
         window.dispatchEvent(new Event("language-workspace-ready"));
       })();

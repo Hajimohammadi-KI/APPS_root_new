@@ -1,8 +1,9 @@
 {
   "publishedAt": "2026-12-29T12:16:00.21Z",
   "version": "20.9.69",
-  "webRelease": "2026.12.29.9",
+  "webRelease": "2026.12.29.10",
   "changes": [
+    "Mehrdeutige Satzlesarten werden geschützt; Verbklammer, finale Nebensätze und kontextgebundene Schreibfehler werden vorsichtig korrigiert.",
     "Die fokussierte Überschrift der Sprechübung bleibt unter der festen Kopfzeile sichtbar.",
     "Beim Beginn und Abschluss einer Sprechübung gilt auch direkt nach Mitternacht das tatsächliche lokale Datum.",
     "Nimm freiwillig bis zu 60 Sekunden auf und höre deine eigene Antwort lokal an. Die Aufnahme wird beim Verlassen der Aufgabe verworfen; fehlende Aufnahme- oder Wiedergabeunterstützung blockiert das Üben nicht.",

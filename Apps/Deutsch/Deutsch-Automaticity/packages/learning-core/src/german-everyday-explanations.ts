@@ -493,6 +493,28 @@ const entries = {
       "Bestelle zwei Dinge in einem Café.",
     ],
   ),
+  deSoThat: entry(
+    "بعد از um مصدر با zu می‌آید. اگر جملهٔ هدف فاعل و فعل صرف‌شده دارد، damit لازم است.",
+    "um goes with zu and an infinitive. With a subject and a finite verb, the purpose needs damit.",
+    "um steht mit zu und dem Infinitiv. Mit einem Subjekt und einem konjugierten Verb steht damit.",
+    "Ich erkläre es langsam, damit du es verstehst.",
+    [
+      "با damit بنویس برای کمک به یک دوست چه می‌کنی.",
+      "Say with damit what you do to help a friend.",
+      "Schreibe mit damit, was du für einen Freund tust.",
+    ],
+  ),
+  deWouldForm: entry(
+    "همراه مصدر، شکل {to} می‌آید و چیزی فرضی یا مورد انتظار را بیان می‌کند. wurde گذشتهٔ werden است.",
+    "With an infinitive the form is {to}. It tells what would happen. wurde is the past of werden.",
+    "Mit einem Infinitiv heißt die Form {to}. Sie sagt, was geschehen würde. wurde ist die Vergangenheit von werden.",
+    "Ich glaube, dass ihr das gefallen würde.",
+    [
+      "با würde بنویس با یک هفتهٔ آزاد چه می‌کردی.",
+      "Say with würde what you would do with a free week.",
+      "Schreibe mit würde, was du mit einer freien Woche machen würdest.",
+    ],
+  ),
   deLanguageName: entry(
     "نام زبان در اینجا اسم است و با حرف بزرگ نوشته می‌شود: {to}.",
     "The name of the language is a noun here, so it has a capital letter: {to}.",

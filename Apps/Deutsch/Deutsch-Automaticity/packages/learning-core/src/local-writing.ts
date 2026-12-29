@@ -7,6 +7,7 @@ import {
 import { startsGermanGroup } from "./advanced-german-clauses";
 import { intendedParticiple } from "./german-participles";
 import { rareVerbForm } from "./german-word-roles";
+import { misplacedSpelling } from "./misplaced-spelling";
 // A noun after have can look like an irregular past-tense verb.
 import { possibleSpokeNoun } from "./advanced-english";
 // Preserve the explicitly plural article before inferring singular gender.
@@ -514,6 +515,12 @@ function spell(
 ): Choice | SpellingChoice | null {
   if (lang === "de") {
     const w = token.toLowerCase();
+    // Nur ein explizites du lizenziert brauchst; Er brauchts bleibt unangetastet.
+    if (w === "brauchts" && (left === "du" || right.toLowerCase() === "du"))
+      return {
+        replacement: w === token ? "brauchst" : "Brauchst",
+        kind: "spelling",
+      };
     const modern = modernSpelling(lex, token);
     if (modern) return { replacement: modern, kind: "spelling" };
     if (
@@ -535,7 +542,19 @@ function spell(
     intent,
     support,
   );
-  if (!change || !("replacement" in change) || lang === "en") return change;
+  if (!change || !("replacement" in change)) return change;
+  // Die Wortform muss zur grammatischen Position passen; keine Singularisierung eines Plurals.
+  if (
+    misplacedSpelling(
+      lang,
+      change.replacement,
+      token.toLowerCase(),
+      context,
+      following,
+    )
+  )
+    return null;
+  if (lang === "en") return change;
   // gwußt: gewusst, not the older gewußt
   const today = modernSpelling(lex, change.replacement);
   return today ? { ...change, replacement: today } : change;
@@ -609,6 +628,37 @@ function search(
         lex.id(w.replace(/([lr])e$/u, "e$1")) >= 0))
   )
     return null;
+  // Klare Satzpositionen lösen nur die jeweilige Schreibmehrdeutigkeit auf.
+  if (
+    lang === "de" &&
+    w === "neugierieg" &&
+    /\b(?:bin|bist|ist|sind|seid|war|waren) (?:\p{Ll}+ )*(?:und|oder) $/u.test(
+      context,
+    ) &&
+    /^\s*(?:$|[,.!?;:])/u.test(following)
+  )
+    return { replacement: "neugierig", kind: "spelling" };
+  if (
+    lang === "en" &&
+    w === "evryday" &&
+    left &&
+    !/^(?:am|is|are|was|were|be|been)$/u.test(left) &&
+    /^\s*(?:$|[,.!?;:])/u.test(following) &&
+    context.trim().split(/\s+/u).length > 2
+  )
+    return { replacement: "every day", kind: "spelling" };
+  // Physisch und psychisch haben unterschiedliche Bedeutungen; nicht raten.
+  if (lang === "de" && /^psysisch(?:e[rmns]?)?$/u.test(w)) {
+    const suffix = w.slice("psysisch".length);
+    return {
+      original: token,
+      options: ["psychisch", "physisch"].map((word) => ({
+        word:
+          (capital ? word[0]!.toUpperCase() + word.slice(1) : word) + suffix,
+        meaning: "",
+      })),
+    };
+  }
   const near = capital && left ? undefined : openReadings(lang, w);
   if (near && !hasSpellingFrame(lang, token) && !hasContrast(lang, token))
     return {

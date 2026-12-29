@@ -2254,6 +2254,35 @@ const rules: readonly Rule[] = [
       );
     },
   ],
+  // Altersangabe als attributives Kompositum vor einem Personenwort.
+  [
+    rx(
+      "\\b(?:am|is|was|['’]m|['’]s) (?<x>(?<n>\\d{1,3}|[a-z]+(?:-[a-z]+)?)[ -]years?[ -]old) (?=(?:woman|man|girl|boy|student|teacher|person|lady|child|doctor|engineer|nurse|housewife|mother|father|pupil|worker)\\b)",
+    ),
+    (m, put) => {
+      const n = m.groups.n!.toLowerCase();
+      if (
+        !/^\d+$/u.test(n) &&
+        !/^(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty(?:-\p{Ll}+)?)$/u.test(
+          n,
+        )
+      )
+        return;
+      const article = /^(?:8|11$|18$|eight|eleven)/u.test(n) ? "an" : "a";
+      put("x", `${article} ${n}-year-old`, "enAgeNoun");
+    },
+  ],
+  // Ein vorhandener Artikel bleibt erhalten; die Altersangabe braucht Bindestriche.
+  [
+    rx(
+      "\\b(?<x>(?<a>a|an) (?<n>\\d{1,3})[ -]years?[ -]old) (?=(?:woman|man|girl|boy|student|teacher|person|lady|child|doctor|engineer|nurse|mother|father|pupil|worker|car|building|tree|vehicle|house|dog|cat)\\b)",
+    ),
+    (m, put) => {
+      const n = m.groups.n!;
+      const article = /^(?:8|11$|18$)/u.test(n) ? "an" : "a";
+      put("x", article + " " + n + "-year-old", "enAgeNoun");
+    },
+  ],
   // Yesterday we went to the cinema and see a good film.
   [
     rx(

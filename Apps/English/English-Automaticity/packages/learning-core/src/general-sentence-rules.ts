@@ -13,6 +13,11 @@ import {
 import { englishReading, irregularVerb } from "./english-verb-table";
 import { nameOrCount, openOther } from "./numbered-things";
 import { wordTable } from "./word-table";
+import {
+  doubtfulEnglishChange,
+  doubtfulGermanChange,
+} from "./doubtful-changes";
+import { verbsLast } from "./verbs-last";
 import type { WritingIssue } from "./writing-rules";
 
 // General rules for ungraded writing. They depend on closed word classes and
@@ -772,7 +777,8 @@ function german(
           : plural3
       )?.get(m[2]!) ?? m[2]!;
     const [from, to] = [m.indices![2]![0], m.indices![3]![0] + rest.length];
-    add(at + from, sentence.slice(from, to), rest + " " + agreed, "verbFinal");
+    const moved = verbsLast(rest, agreed);
+    if (moved) add(at + from, sentence.slice(from, to), moved, "verbFinal");
   }
 }
 
@@ -798,6 +804,8 @@ function misreadsEnglish(
   { original, replacement, start, ruleId }: WritingIssue,
 ) {
   const upTo = text.slice(0, start);
+  // Mehrdeutige Lesarten nicht durch eine erzwungene Korrektur festlegen.
+  if (doubtfulEnglishChange(before, after, original)) return true;
   // Indefinite singular subject plus an exceptive noun phrase: "Nobody but
   // my parents has a key." The noun after but is not a new clause subject.
   if (
@@ -1136,6 +1144,8 @@ function misreadsGerman(
   after: string,
   { original, replacement, start }: WritingIssue,
 ) {
+  // Die neue Schutzprüfung ergänzt, nicht ersetzt, die bisherigen Kontextregeln.
+  if (doubtfulGermanChange(before, after, original, replacement)) return true;
   const added = /^,? ?/u.test(replacement) && replacement.includes(",");
   if (wrongPreposition(before, after)) return true;
   if (severalReadings(before, after, text.slice(start), original, replacement))

@@ -1,4 +1,6 @@
 import { matchesOf } from "./rule-matches";
+import { verbsLast } from "./verbs-last";
+import { onlyInfinitive } from "./doubtful-changes";
 import { germanCaseErrors, type CaseEdit } from "./german-case-errors";
 import {
   germanEverydayNote,
@@ -427,7 +429,8 @@ const rules: readonly Rule[] = [
       )
         return;
       if (verbIs(v, "infinitive") && !/^(?:wir|sie)$/iu.test(who)) return;
-      put("x", `${who}${r} ${v}`, "deVerbEnd");
+      const moved = r.trim() ? verbsLast(r, v) : v;
+      if (moved) put("x", `${who} ${moved}`, "deVerbEnd");
     },
   ],
   // …, dass Deutsch ist schwer.
@@ -493,7 +496,9 @@ const rules: readonly Rule[] = [
       // Spoken "weil das Wetter ist schlecht" is common, but written German
       // needs the verb at the end as well.
       void c;
-      put("x", `${r} ${v}`, "deVerbEnd");
+      // Auch ein vorangestelltes Partizip oder ein Infinitiv gehört in die rechte Satzklammer.
+      const moved = verbsLast(r, v);
+      if (moved) put("x", moved, "deVerbEnd");
     },
   ],
   // Ich versuche Deutsch lernen.
@@ -1616,13 +1621,62 @@ const rules: readonly Rule[] = [
     ),
     (m, put) => put("p", "nach Hause", "deToPlace"),
   ],
+  // Finale Konjunktion mit eigenem Subjekt und finitem Verb.
+  [
+    rx(
+      ",? (?<x>um) (?:ich|du|er|wir|ihr) (?<r>[^.,!?;:]+?) (?:kann|kannst|können|könnt|könnte|könntest|könnten|muss|musst|müssen|will|willst|wollen|darf|darfst|dürfen)(?=\\s*(?:$|[.,!?]))",
+    ),
+    (m, put) => {
+      if (onlyInfinitive(m.groups.r!.split(" ").at(-1)!))
+        put("x", "damit", "deSoThat");
+    },
+  ],
+  // …, dass viele Leute kommen wurden.
+  [
+    rx(
+      "\\b(?:dass|ob|weil|wenn) (?<s>[^.,!?;:]+?) (?<i>\\p{Ll}+n) (?<x>wurden?)(?=\\s*(?:$|[.,!?]))",
+    ),
+    (m, put) => {
+      const { s: before, i } = m.groups as { s: string; i: string };
+      const who = before.split(/\b(?:dass|ob|weil|wenn) /u).at(-1)!;
+      if (!onlyInfinitive(i) || /\b(?:von|durch|zu)\b/u.test(who)) return;
+      const many = /^(?:wir|viele|mehrere|alle|einige)(?!\p{L})/iu.test(who);
+      const one =
+        /^(?:ich|er|es|man|(?:mein|dein|sein|ihr|unser|der|das|ein) \p{Lu}\p{L}+)(?!\p{L})/iu.test(
+          who,
+        );
+      put(
+        "x",
+        many ? "würden" : one ? "würde" : m.groups.x!.replace("u", "ü"),
+        "deWouldForm",
+      );
+    },
+  ],
+  // München ist einer schöne Stadt.
+  [
+    rx(
+      "\\b(?:ist|war|bleibt|wird|wäre) (?:(?:auch|wirklich|noch|sicher|für mich) )?(?<x>einer) (?<a>(?:\\p{Ll}+e,? )*\\p{Ll}+e) (?<n>\\p{Lu}\\p{L}+)(?=\\s*(?:$|[.,!?]| (?:und|mit|in|für|von|aus|am|im)\\b))",
+    ),
+    (m, put) => {
+      if (genderOfNoun(m.groups.n!) === "f") put("x", "eine", "deCaseIs");
+    },
+  ],
   // nach die Türkei
   [
     rx(
-      "\\b(?<x>(?:nach|zu|zur|zum|in|in der|nach der) (?:die )?(?<c>Türkei|Schweiz|Ukraine|Slowakei|Mongolei|USA|Niederlande))(?=\\s*(?:$|[.,!?]| (?:und|mit|am|im|um|fahren|fliegen|gefahren|geflogen|gereist|reisen)\\b))",
+      "\\b(?<x>(?:nach|zu|zur|zum|in|in der|nach der) (?:die )?(?<c>Türkei|Schweiz|Ukraine|Slowakei|Mongolei|USA|Niederlande))(?=\\s*(?:$|[.,!?]| \\p{Ll}))",
     ),
     (m, put, s) => {
       const x = m.groups.x!;
+      const next = /^ (\p{Ll}+)/u.exec(s.slice(m.index + x.length))?.[1];
+      if (
+        next &&
+        !/^nach die /iu.test(x) &&
+        !/^(?:und|mit|am|im|um|fahren|fliegen|gefahren|geflogen|gereist|reisen)$/u.test(
+          next,
+        )
+      )
+        return;
       const to = "in die " + m.groups.c!;
       if (x.toLowerCase() === to.toLowerCase()) return;
       if (!/^nach (?:die )?/iu.test(x) || /^nach der/iu.test(x)) return;
@@ -1635,6 +1689,7 @@ const rules: readonly Rule[] = [
       put("x", cap(x, to), "deCountryArticle");
     },
   ],
+
   // In Montag habe ich Kurs.
   [
     rx(

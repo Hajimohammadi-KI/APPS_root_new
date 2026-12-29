@@ -18,6 +18,19 @@ const entry = (
 });
 
 const entries = {
+  enAgeNoun: entry(
+    [
+      "وقتی سن پیش از اسم می‌آید، year مفرد است، خط تیره می‌گیرد و یک نفر a یا an لازم دارد: {to}.",
+      "In front of a noun the age takes hyphens and year stays singular. One person also needs a or an: {to}.",
+      "Vor einem Nomen steht das Alter mit Bindestrichen, und year bleibt im Singular. Eine Person braucht auch a oder an: {to}.",
+    ],
+    "She is a 35-year-old doctor.",
+    [
+      "سن و شغل دو نفر را در یک جمله بنویس.",
+      "Give the age and the job of two people, each in one sentence.",
+      "Nenne Alter und Beruf von zwei Personen, jeweils in einem Satz.",
+    ],
+  ),
   enArticleJob: entry(
     [
       "برای گفتن شغل یا نقش یک نفر، پیش از اسم شغل a یا an می‌آید: {to}.",

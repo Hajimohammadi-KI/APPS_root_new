@@ -29,6 +29,7 @@ try {
       page.setDefaultTimeout(20000);
       const errors = [];
       const posts = [];
+      await page.route("**/*", route=>new URL(route.request().url()).origin===new URL(base).origin && ["GET","HEAD"].includes(route.request().method()) ? route.continue() : route.abort());
       page.on("pageerror", (e) => errors.push(e.message));
       page.on("request", (r) => {
         if (
@@ -46,6 +47,10 @@ try {
           ? /Allow online feedback when I request a check/
           : /Online-KI für ausdrücklich gestartete Rückmeldungen erlauben/,
       );
+      // Online feedback is opt-in in a fresh browser.
+      await expect(choice).not.toBeChecked();
+      await choice.check();
+      await page.reload({ waitUntil: "domcontentloaded" });
       await expect(choice).toBeChecked();
       await choice.uncheck();
       await page.reload({ waitUntil: "domcontentloaded" });

@@ -126,6 +126,9 @@ try {
       const page = await context.newPage();
       const posted = [];
       const deleted = [];
+      let finishPost, finishGet, getStarted;
+      let holdGet = false;
+      let failGetOnce = false;
       await page.route("**/*", route => new URL(route.request().url()).origin === studentBase && ["GET","HEAD"].includes(route.request().method()) ? route.continue() : route.abort());
       await page.route("**/api/learner-feedback**", async (route) => {
         const request = route.request();
@@ -133,6 +136,7 @@ try {
         const url = new URL(request.url());
         if (request.method() === "POST") {
           posted.push(JSON.parse(request.postData()));
+          await new Promise(resolve => { finishPost = resolve; });
           return route.fulfill({
             status: 201,
             json: {
@@ -145,13 +149,16 @@ try {
           deleted.push(url.search);
           return route.fulfill({ json: { state: "withdrawn" } });
         }
-        if (url.searchParams.get("id"))
+        if (url.searchParams.get("id")) {
+          if(failGetOnce) {failGetOnce=false; return route.fulfill({status:503,json:{error:"mock unavailable"}}); }
+          if (holdGet) await new Promise(resolve => { finishGet=resolve; getStarted(); });
           return route.fulfill({
             json: {
               state: "answer_accepted",
               reply: "Thanks, that is correct.",
             },
           });
+        }
         return route.fulfill({ json: { available: true } });
       });
       const text = "A synthetic answer for review.";
@@ -169,6 +176,12 @@ try {
       );
       await consent.check();
       assert.equal(await send.isDisabled(), false);
+      // A changed category changes the exact consented preview.
+      await page.locator('input[type="radio"][value="other"]').check();
+      assert.equal(await consent.isChecked(), false, "changing category withdraws consent");
+      assert.equal(await send.isDisabled(), true);
+      await page.getByLabel(t.category).check();
+      await consent.check();
       await page
         .locator('textarea[id^="learner-feedback-comment-"]')
         .fill("Comment written after consent.");
@@ -182,7 +195,18 @@ try {
         /Comment written after consent\./,
       );
       await consent.check();
+      // A partially damaged older receipt must not crash or be discarded.
+      const receiptKey = `automaticity:v2:${language}:learner-feedback:receipts`;
+      const old = [{ id: 43, token: "r".repeat(43) }, { legacy: "keep these original bytes" }];
+      await page.evaluate(({key, rows}) => localStorage.setItem(key, JSON.stringify(rows)), {key:receiptKey, rows:old});
       await send.click();
+      await page.waitForFunction(() => document.querySelector(".learner-feedback fieldset")?.disabled);
+      assert.equal(await send.isDisabled(), true);
+      assert.equal(await consent.isDisabled(), true);
+      assert.equal(await page.locator('textarea[id^="learner-feedback-comment-"]').isDisabled(), true);
+      for(let i=0; !finishPost && i<100; i++) await new Promise(resolve => setTimeout(resolve,30));
+      assert.equal(typeof finishPost, "function", "mock send started");
+      finishPost();
       await page.getByText("#42").first().waitFor();
       assert.equal(posted.length, 1);
       const body = posted[0];
@@ -207,7 +231,8 @@ try {
         (key) => JSON.parse(localStorage.getItem(key)),
         `automaticity:v2:${language}:learner-feedback:receipts`,
       );
-      assert.equal(receipts[0].id, 42);
+      assert.deepEqual(receipts.slice(0, 2), old);
+      assert.equal(receipts[2].id, 42);
 
       // Receipts are now shown in Saved responses rather than on every task.
       await page.goto(`${studentBase}/practice?review=1`, { waitUntil: "networkidle" });
@@ -220,11 +245,46 @@ try {
         )
           el.setAttribute("open", "");
       });
-      await list.getByRole("button", { name: t.status }).click();
+      // Both the recoverable old receipt and the current one are visible.
+      await list.getByText("#43", {exact:false}).first().waitFor();
+      const current = list.locator("li").filter({hasText:"#42"});
+      failGetOnce = true;
+      await current.getByRole("button", { name: t.status }).click();
+      await current.getByText(/could not be checked|konnte nicht geprüft werden/).waitFor();
+      assert.equal(await current.getByRole("button", {name:t.status}).isDisabled(),false);
+      await current.getByRole("button", { name: t.status }).click();
       await list.getByText(t.accepted).waitFor();
       await list.getByText("Thanks, that is correct.").waitFor();
-      page.once("dialog", (dialog) => dialog.accept());
-      await list.getByRole("button", { name: t.withdraw }).click();
+      // An older request in tab A must not resurrect the receipt withdrawn in B.
+      holdGet = true;
+      const started = new Promise(resolve => {getStarted = resolve;});
+      await current.getByRole("button", { name: t.status }).click();
+      await Promise.race([started,new Promise((_,reject)=>setTimeout(()=>reject(Error("held GET not started")),10000))]);
+      assert.equal(await current.getByRole("button", { name: t.withdraw }).isDisabled(), true);
+      const second = await context.newPage();
+      await second.route("**/*", route => new URL(route.request().url()).origin === studentBase && ["GET","HEAD"].includes(route.request().method()) ? route.continue() : route.abort());
+      await second.route("**/api/learner-feedback**", route => {
+        if(route.request().method() === "DELETE") {
+          deleted.push(new URL(route.request().url()).search);
+          return route.fulfill({ json: { state: "withdrawn" } });
+        }
+        return route.fulfill({ json: { available: true } });
+      });
+      await second.goto(`${studentBase}/practice?review=1`, {waitUntil:"networkidle"});
+      const secondList = second.locator("#learner-feedback-receipts");
+      await secondList.evaluate(node => { for(let el=node; el; el=el.parentElement?.closest("details") ?? null) el.setAttribute("open", ""); });
+      second.once("dialog", dialog => dialog.accept());
+      await secondList.locator("li").filter({hasText:"#42"}).getByRole("button", {name:t.withdraw}).click();
+      await secondList.locator("li").filter({hasText:"#42"}).getByText(/Withdrawn|Zurückgezogen/).waitFor();
+      finishGet();
+      await page.waitForLoadState("networkidle");
+      await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).find(row=>row.id===42)?.state === "withdrawn",receiptKey);
+      await page.waitForTimeout(300);
+      const finalRows = await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),receiptKey);
+      assert.equal(finalRows[2].state,"withdrawn","delayed status must not undo withdrawal");
+      assert.equal(finalRows[2].reply,"","withdrawal removes local reply");
+      assert.deepEqual(finalRows.slice(0,2),old);
+      await second.close();
       await list
         .getByText(/Withdrawn|Zurückgezogen/)
         .first()

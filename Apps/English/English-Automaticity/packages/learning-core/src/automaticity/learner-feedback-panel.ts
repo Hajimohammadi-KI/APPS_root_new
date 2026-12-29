@@ -63,39 +63,90 @@ export interface LearnerFeedbackReceipt {
 }
 const receiptsKey = (language: "en" | "de") =>
   `automaticity:v2:${language}:learner-feedback:receipts`;
-export function readLearnerFeedbackReceipts(
-  language: "en" | "de",
-): LearnerFeedbackReceipt[] {
+const receiptStates = [
+  "received",
+  "answer_accepted",
+  "answer_rejected",
+  "exercise_fix_planned",
+  "no_change",
+  "withdrawn",
+  "deleted",
+] as const;
+function isReceiptState(
+  value: unknown,
+): value is LearnerFeedbackReceipt["state"] {
+  return receiptStates.includes(value as LearnerFeedbackReceipt["state"]);
+}
+function isTerminal(state: LearnerFeedbackReceipt["state"]): boolean {
+  return state === "withdrawn" || state === "deleted";
+}
+function asReceipt(value: unknown): LearnerFeedbackReceipt | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Partial<LearnerFeedbackReceipt>;
+  if (
+    !Number.isSafeInteger(row.id) ||
+    row.id! <= 0 ||
+    typeof row.token !== "string" ||
+    !/^[A-Za-z0-9_-]{43}$/u.test(row.token)
+  )
+    return null;
+  // Even an older or partly damaged row with a valid receipt remains usable.
+  const state = isReceiptState(row.state) ? row.state : "received";
+  return {
+    id: row.id!,
+    token: row.token,
+    taskId: typeof row.taskId === "string" ? row.taskId : "",
+    category: LEARNER_FEEDBACK_CATEGORIES.includes(row.category!)
+      ? row.category!
+      : "other",
+    at: typeof row.at === "string" ? row.at : "",
+    state,
+    reply: !isTerminal(state) && typeof row.reply === "string" ? row.reply : "",
+  };
+}
+function readReceiptRows(language: "en" | "de"): unknown[] | null {
   try {
     const rows: unknown = JSON.parse(
       localStorage.getItem(receiptsKey(language)) ?? "[]",
     );
-    return Array.isArray(rows)
-      ? rows.filter(
-          (row): row is LearnerFeedbackReceipt =>
-            typeof row?.id === "number" && typeof row?.token === "string",
-        )
-      : [];
+    return Array.isArray(rows) ? rows : null;
   } catch {
-    return [];
+    return null;
   }
 }
-function writeReceipts(
+export function readLearnerFeedbackReceipts(
   language: "en" | "de",
-  rows: LearnerFeedbackReceipt[],
-): boolean {
+): LearnerFeedbackReceipt[] {
+  return (readReceiptRows(language) ?? [])
+    .map(asReceipt)
+    .filter((row): row is LearnerFeedbackReceipt => row !== null);
+}
+async function mutateReceipts(
+  language: "en" | "de",
+  mutate: (rows: unknown[]) => unknown[],
+): Promise<boolean> {
+  const key = receiptsKey(language);
+  const write = () => {
+    try {
+      const rows = readReceiptRows(language);
+      if (!rows) return false; // Never replace an unreadable receipt archive.
+      const bytes = JSON.stringify(mutate(rows));
+      localStorage.setItem(key, bytes);
+      if (localStorage.getItem(key) !== bytes) return false;
+      window.dispatchEvent(new Event("automaticity:learner-feedback-receipts"));
+      return true;
+    } catch {
+      return false;
+    }
+  };
   try {
-    const key = receiptsKey(language),
-      bytes = JSON.stringify(rows);
-    localStorage.setItem(key, bytes);
-    if (localStorage.getItem(key) !== bytes) return false;
-    window.dispatchEvent(new Event("automaticity:learner-feedback-receipts"));
-    return true;
+    return navigator.locks
+      ? await navigator.locks.request(key, write)
+      : write();
   } catch {
     return false;
   }
 }
-
 const copy = {
   en: {
     summary: "Comment on this check",
@@ -194,6 +245,7 @@ export function appendLearnerFeedbackPanel(
     const group = node("fieldset");
     group.append(node("legend", t.summary));
     let category: LearnerFeedbackCategory | null = null;
+    let sending = false;
     for (const value of LEARNER_FEEDBACK_CATEGORIES) {
       const radio = node("input"),
         label = node("label");
@@ -202,6 +254,7 @@ export function appendLearnerFeedbackPanel(
       radio.value = value;
       radio.onchange = () => {
         category = value;
+        consent.checked = false;
         update();
       };
       label.append(radio, ` ${t.categories[value]}`);
@@ -282,7 +335,7 @@ export function appendLearnerFeedbackPanel(
               value.comment || "—",
             ].join("\n");
       send.disabled =
-        !category || !consent.checked || typeof value === "string";
+        sending || !category || !consent.checked || typeof value === "string";
     };
     comment.oninput = () => {
       consent.checked = false;
@@ -293,9 +346,17 @@ export function appendLearnerFeedbackPanel(
     send.onclick = async () => {
       const value = draft();
       if (send.disabled || typeof value === "string" || !category) return;
-      send.disabled = true;
+      sending = true;
+      group.disabled =
+        comment.disabled =
+        consent.disabled =
+        send.disabled =
+          true;
       status.textContent = t.sending;
-      const release = await fetch("/web-release.json", { cache: "no-store" })
+      const release = await fetch("/web-release.json", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      })
         .then((response) => response.json())
         .then((body: { release?: unknown }) =>
           typeof body.release === "string" ? body.release : null,
@@ -314,23 +375,25 @@ export function appendLearnerFeedbackPanel(
         const { receipt } = (await response.json()) as {
           receipt: { id: number; token: string };
         };
-        const saved = writeReceipts(language, [
-          ...readLearnerFeedbackReceipts(language),
+        const saved = await mutateReceipts(language, (rows) => [
+          ...rows,
           {
             id: receipt.id,
             token: receipt.token,
             taskId: task.id,
-            category,
+            category: value.category,
             at: value.consent.at,
             state: "received",
             reply: "",
           },
         ]);
         status.textContent = saved ? t.sent(receipt.id) : t.unsaved(receipt.id);
-        consent.checked = false;
-        update();
       } catch {
         status.textContent = t.failed;
+      } finally {
+        sending = false;
+        group.disabled = comment.disabled = consent.disabled = false;
+        consent.checked = false;
         update();
       }
     };
@@ -384,6 +447,8 @@ export function mountLearnerFeedbackReceipts(
   const t = receiptCopy[language];
   const details = node("details"),
     list = node("ul");
+  const pending = new Set<number>();
+  const failed = new Set<number>();
   details.id = "learner-feedback-receipts";
   details.append(node("summary", t.summary), list);
   root.append(details);
@@ -396,18 +461,43 @@ export function mountLearnerFeedbackReceipts(
         line = node("p"),
         note = node("p");
       line.textContent = `#${row.id} · ${row.at.slice(0, 10)} · ${row.taskId} · ${t.states[row.state] ?? row.state}`;
-      if (row.reply) note.textContent = t.reply + row.reply;
+      if (failed.has(row.id)) note.textContent = t.failed;
+      else if (row.reply) note.textContent = t.reply + row.reply;
       item.append(line, note);
-      const update = (next: Partial<LearnerFeedbackReceipt>) => {
-        writeReceipts(
-          language,
-          readLearnerFeedbackReceipts(language).map((receipt) =>
-            receipt.id === row.id ? { ...receipt, ...next } : receipt,
-          ),
+      const update = async (
+        state: LearnerFeedbackReceipt["state"],
+        reply?: string,
+      ) => {
+        return mutateReceipts(language, (rows) =>
+          rows.map((raw) => {
+            const receipt = asReceipt(raw);
+            if (
+              !receipt ||
+              receipt.id !== row.id ||
+              receipt.token !== row.token
+            )
+              return raw;
+            // A delayed status request in another tab must not undo withdrawal.
+            if (
+              receipt.state === "deleted" ||
+              (isTerminal(receipt.state) && !isTerminal(state))
+            )
+              return raw;
+            return {
+              ...(raw as object),
+              state,
+              reply: isTerminal(state) ? "" : (reply ?? receipt.reply),
+            };
+          }),
         );
-        render();
       };
       const ask = async (method: "GET" | "DELETE") => {
+        if (pending.has(row.id)) return;
+        pending.add(row.id);
+        item
+          .querySelectorAll("button")
+          .forEach((button) => (button.disabled = true));
+        failed.delete(row.id);
         try {
           const response = await fetch(
             `${ENDPOINT}?id=${row.id}&token=${encodeURIComponent(row.token)}`,
@@ -418,15 +508,30 @@ export function mountLearnerFeedbackReceipts(
             state: LearnerFeedbackReceipt["state"];
             reply?: string;
           };
-          update({ state: body.state, reply: body.reply ?? row.reply });
+          if (
+            !isReceiptState(body.state) ||
+            (method === "DELETE" && !isTerminal(body.state))
+          )
+            throw Error("invalid status");
+          if (
+            !(await update(
+              body.state,
+              typeof body.reply === "string" ? body.reply : undefined,
+            ))
+          )
+            throw Error("storage unavailable");
         } catch {
-          note.textContent = t.failed;
+          failed.add(row.id);
+        } finally {
+          pending.delete(row.id);
+          render();
         }
       };
       if (row.state !== "withdrawn" && row.state !== "deleted") {
         const check = node("button", t.check),
           withdraw = node("button", t.withdraw);
         check.type = withdraw.type = "button";
+        check.disabled = withdraw.disabled = pending.has(row.id);
         check.onclick = () => void ask("GET");
         withdraw.onclick = () => {
           if (confirm(t.confirm)) void ask("DELETE");

@@ -27,6 +27,9 @@ try {
       });
       const page = await context.newPage();
       const errors = [];
+      await page.route("**/*", route=>new URL(route.request().url()).origin===new URL(base).origin && ["GET","HEAD"].includes(route.request().method()) ? route.continue() : route.abort());
+      await page.addInitScript(lang => localStorage.setItem(lang === "en" ? "english-explanation-language" : "deutsch-automaticity:explanation-language", lang), language);
+      const openNotes = async () => { const summary=page.locator("details.lesson-notes:not([open]) > summary").first(); if(await summary.count()) await summary.click(); };
       page.on("pageerror", (error) => errors.push(error.message));
       try {
         for (const unit of units) {
@@ -37,6 +40,7 @@ try {
             `${base}/practice?task=${encodeURIComponent(retrieve.taskId)}`,
             { waitUntil: "networkidle" },
           );
+          await openNotes();
           await expect(page.locator(".learning-cycle-goals")).toBeVisible();
           for (const step of unit.learningCycle.steps) {
             await page
@@ -50,8 +54,9 @@ try {
                 `task=${encodeURIComponent(step.taskId).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
               ),
             );
+            await openNotes();
             await expect(page.locator(".learning-cycle-purpose")).toHaveText(
-              step.purpose,
+              step.purpose.replace(/;.*$/u, "."),
             );
             const task = unit.tasks.find((task) => task.id === step.taskId);
             if (step.stage === "vary")

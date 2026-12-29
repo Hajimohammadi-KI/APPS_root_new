@@ -11,3 +11,11 @@ Keine Produktionsveröffentlichung – beide Domains bleiben auf .14.
 - A06 800 deterministische Einstufungswege, 600 Zufallsraten-Simulationen. A08/A10: 3906 Strukturzellen und 168 Aufgaben-Stichprobe, aber keine unabhängige menschliche Qualifikation. A24 realer 10-Minuten-Kurzmodus vorhanden, 5/15-Minuten-Modi und Humanstudie offen. A25: Protokoll bereit, keine Teilnehmenden kontaktiert.
 
 Wissenschaftliche Gates und physische Gerätevalidierung bleiben ausdrücklich offen. Alle 25 Bereiche sind im separaten QA-Fortschrittsbericht einzeln dokumentiert. Kein unbekannter Fehlerprozentsatz wird behauptet.
+
+## Produktionsprüfung
+
+- Veröffentlichung auf beiden kanonischen Domains freigegeben und Version 2026.12.29.15 bestätigt. Erste Deployments EN dpl_8gdezchdrbChzhzya7Vtv8AYtfZP; DE dpl_8cY4Cvnx1NfdMksZayUACm84y11V.
+- Online: 996/996 Grammatikprüfungen, 85 Auditsätze (46/48 vollständig, zwei Teilhinweise, 30 unveränderte Kontrollen, sieben Sprachkontrollen), 20/20 Recovery/Mutex-Fälle, 8/8 Abschlusswiederherstellung ohne Web Locks, 3/3 DE-Studio mit abgefangenem Mock, 12/12 Überschriften, 4/4 PDF-Redirects samt Parameterfilter und No-Referrer/No-Store, 30/30 Asset-Hashes.
+- Hilfe: Chromium EN/DE funktional bestanden; WebKit DE im Wiederholungslauf bestanden, EN Navigationsmeldung zu Access-Control trat erneut auf. Die Funktionsassertionen waren erfolgreich; der strenge Fehlerfreiheitstest blieb bei WebKit EN offen. Reales Safari und wissenschaftliche Validierung bleiben offen.
+
+Separater WebKit-Diagnoselauf: sechs unabhängige Hilfe-/Home-Navigationen und zwölf explizite uncached API-freie Marker-/Curriculum-GETs erfolgreich (HTTP 200, 124/156 Units), keine Pageerrors oder Abruffehler. Die ursprüngliche Meldung war in diesem Szenario nicht reproduzierbar; sie bleibt als Browserdiagnostik offen.

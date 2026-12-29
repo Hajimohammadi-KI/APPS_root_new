@@ -21,8 +21,8 @@ import {
 } from "@automaticity/learning-core/automaticity";
 import "./placement.css";
 
-// A recognition score alone cannot demonstrate production. Offer one short,
-// explicitly ungraded sample in the learner's chosen support language.
+// Ein Erkennungsergebnis allein belegt keine Sprachproduktion. Biete eine kurze,
+// ausdrücklich unbewertete Aufgabe in der gewählten Hilfssprache an.
 const words = {
   en: {
     title: "Adaptive placement check",
@@ -280,7 +280,7 @@ function PlacementHistory({
   );
 }
 
-// Closed, optional self-report. Do not mix it with the score or send it anywhere.
+// Freiwillige Selbstauskunft mit festen Antwortoptionen, getrennt von der Bewertung und ohne Übertragung.
 const surveyOptions = {
   goal: ["study", "work", "exam", "daily", "other"],
   minutes: ["5", "10", "15", "20", "30"],
@@ -495,7 +495,7 @@ function LearningSurvey({
     };
     window.addEventListener("storage", changed);
     return () => window.removeEventListener("storage", changed);
-    // The survey key captures its language. Preserve edits when other tabs save.
+    // Der Speicherschlüssel enthält die Sprache. Ungespeicherte Eingaben bleiben bei Änderungen anderer Tabs erhalten.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const label = (value: string) =>
@@ -606,8 +606,8 @@ function LearningSurvey({
     </section>
   );
 }
-// Keep the draft outside the synced placement schema. A different question
-// remounts this component, so old text cannot unlock the next model answer.
+// Den Entwurf nicht in das synchronisierte Einstufungsschema aufnehmen. Eine neue Frage
+// erzeugt diese Komponente erneut; alter Text kann die nächste Musterantwort nicht freigeben.
 function WritingProbe({
   language,
   support,
@@ -620,8 +620,8 @@ function WritingProbe({
   const [draft, setDraft] = useState("");
   const [shown, setShown] = useState(false);
   const t = words[support];
-  // Use the coach's minimum writing effort before revealing an example.
-  // This checks for placeholders only and never grades the learner's text.
+  // Vor der Musterantwort den Mindestaufwand des Coaches für Schreibaufgaben prüfen.
+  // Die Prüfung erkennt nur Platzhalter und bewertet den Text nicht.
   const canCompare = coachSentence(draft);
   return (
     <details className="qp-probe">
@@ -691,7 +691,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
         setHistory(
           readPlacementHistory(localStorage, language, current.completed),
         );
-        // An open test keeps its own draft; immutable history can update live.
+        // Ein geöffneter Test behält seinen Entwurf; der unveränderliche Verlauf wird live aktualisiert.
         if (dialog.current?.open) return;
         setState(current);
         setFailed(false);
@@ -863,7 +863,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
               className="qp-plain"
               data-placement-later=""
               onClick={() => {
-                // Later disappears when the strip contracts. Preserve keyboard position.
+                // Beim Einklappen verschwindet „Später“. Die Tastaturposition bleibt erhalten.
                 entryButton.current?.focus();
                 write({ ...state, later: true });
               }}

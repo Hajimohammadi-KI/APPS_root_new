@@ -1,8 +1,9 @@
 {
   "publishedAt": "2026-12-29T12:16:00.21Z",
   "version": "20.9.69",
-  "webRelease": "2026.12.29.6",
+  "webRelease": "2026.12.29.7",
   "changes": [
+    "Nimm freiwillig bis zu 60 Sekunden auf und höre deine eigene Antwort lokal an. Die Aufnahme wird beim Verlassen der Aufgabe verworfen; fehlende Aufnahme- oder Wiedergabeunterstützung blockiert das Üben nicht.",
     "Übe Grammatik laut aus dem Gedächtnis, vergleiche erst danach, wiederhole einmal und übertrage die Regel in eine neue Situation. Die Selbsteinschätzung ist keine Sprachnote.",
     "Unterschiedliche Antworten auf Lernbedarfsfragen bleiben beim Speichern in zwei Tabs erhalten.",
     "Einstufungsergebnisse mit Datum und Fertigkeitshinweisen behalten; freiwillige Fragen zu Lernzielen und Feedback ändern das Ergebnis nicht.",

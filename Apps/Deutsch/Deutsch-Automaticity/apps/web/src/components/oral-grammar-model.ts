@@ -171,7 +171,7 @@ export function writeOralSession(
   parseOralSession(serialized, next.language);
   const k = key(next);
   if (previous && key(previous) !== k) throw Error("Mismatched session");
-  // Don't overwrite a saved stage if another tab already advanced this same session.
+  // Eine gespeicherte Phase nicht überschreiben, wenn ein anderer Tab weitergegangen ist.
   if (
     store.getItem(k) !== (previous === null ? null : JSON.stringify(previous))
   )
@@ -218,7 +218,7 @@ function currentPrompt(
   const seen = new Map<number, number>();
   for (const session of history)
     if (session.pattern === pattern.id) {
-      // A displayed prompt is exposed even if a learner paused or chose not to answer.
+      // Eine angezeigte Aufgabe gilt auch bei Pause oder fehlender Antwort als bekannt.
       for (const a of [
         ...session.attempts,
         ...(session.current ? [session.current] : []),
@@ -325,8 +325,8 @@ export function finishOralStage(
         attempts[0]?.prompt,
       ),
     };
-  // Self-report schedules another opportunity, not verified mastery.
-  // Never extrapolate intervals on a seen prompt, prompted answer or uncertain report.
+  // Die Selbstauskunft plant eine weitere Abrufgelegenheit, keinen geprüften Lernnachweis.
+  // Bei bekannten Aufgaben, Hilfen oder unsicherer Einschätzung das Intervall nicht verlängern.
   const positive =
     reportedIndependent(a) &&
     a.fresh &&

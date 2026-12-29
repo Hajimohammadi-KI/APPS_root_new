@@ -1,4 +1,4 @@
-// Isolated browser storage only. No account data or service writes.
+// Nur isolierter Browserspeicher: keine Kontodaten und keine Schreibzugriffe auf einen Dienst.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -26,7 +26,7 @@ for (const type of [chromium, webkit]) {
           await page.locator("[data-placement-survey-start]").click();
           await field(page, "goal").waitFor();
         }
-        // B's unsaved choice must survive an A-side storage event.
+        // Die ungespeicherte Auswahl in Tab B muss ein Speicherereignis aus Tab A überstehen.
         await field(b, "focus").selectOption("speaking");
         await field(a, "goal").selectOption("work");
         await save(a);
@@ -34,17 +34,17 @@ for (const type of [chromium, webkit]) {
         await expect(field(b, "focus")).toHaveValue("speaking");
         await save(b);
         assert.deepEqual((await read(b)).answers, { goal: "work", focus: "speaking" });
-        // Intentional clearing removes that field, not other unrelated responses.
+        // Bewusstes Leeren entfernt nur dieses Feld und keine anderen Antworten.
         await expect(field(a, "focus")).toHaveValue("speaking");
         await field(a, "goal").selectOption("");
         await save(a);
         assert.deepEqual((await read(a)).answers, { focus: "speaking" });
-        // Concurrent disjoint writes serialize through Web Locks if available.
+        // Gleichzeitige Änderungen verschiedener Felder werden bei Web-Locks-Unterstützung serialisiert.
         await field(a, "minutes").selectOption("10");
         await field(b, "canDo").selectOption("assisted");
         await Promise.all([save(a), save(b)]);
         assert.deepEqual((await read(b)).answers, { focus: "speaking", minutes: "10", canDo: "assisted" });
-        // Do not destroy damaged or future-version data on save.
+        // Beschädigte Daten oder Daten neuerer Formatversionen beim Speichern nicht überschreiben.
         const damaged = '{"version":999,"answers":{"future":"keep"}}';
         await a.evaluate(([k, v]) => localStorage.setItem(k, v), [key, damaged]);
         await field(a, "focus").selectOption("writing");

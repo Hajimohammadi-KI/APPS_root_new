@@ -1,4 +1,4 @@
-// Read-only network; create local synthetic practice histories in fresh profiles.
+// Nur lesende Netzwerkzugriffe; synthetische Übungsverläufe in frischen Profilen.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -45,7 +45,7 @@ for (const [engine, type, options] of [
         await expect(panel.locator('[data-oral-stage="first"]')).toBeVisible();
         await expect(field("model")).toHaveCount(0);
         const firstPrompt = await panel.locator(".oral-prompt").innerText();
-        // Another tab resumes the same session rather than creating a duplicate.
+        // Ein anderer Tab setzt dieselbe Sitzung fort, statt ein Duplikat zu erzeugen.
         const tab = await context.newPage();
         await tab.clock.install({time:initial});
         await tab.goto(base+"/coach#oral-grammar"); await tab.waitForLoadState("networkidle"); phase="two-tab";
@@ -66,7 +66,7 @@ for (const [engine, type, options] of [
         await expect(panel.locator("[data-oral-cue-content]")).toBeVisible();
         await expect(field("model")).toHaveCount(0);
         await tab.waitForLoadState("networkidle"); await tab.close();
-        // Pause and reload without exposing the answer. Then record unable-to-produce.
+        // Pause und neu laden, ohne die Antwort anzuzeigen. Danach eine fehlende Antwort erfassen.
         await field("pause").click(); await settle(); phase="resume";
         await page.reload(); await settle();
         await expect(panel).toHaveAttribute("open","");
@@ -118,7 +118,7 @@ for (const [engine, type, options] of [
         assert.equal(review.attempts[0].fresh,true);
         assert.equal(review.nextReview,"2027-01-02");
         assert.equal(rows.find(row=>!row.delayed).nextReview,"2026-12-30");
-        // Both guide languages keep the same eight help chapters and link to this feature.
+        // Beide Hilfssprachen enthalten weiterhin acht Kapitel und einen Link zu dieser Funktion.
         for(const support of [language,"fa"]){
           await settle(); phase="help "+support; await page.goto(base+"/support?lang="+support+"#help-skills"); await settle();
           await expect(page.locator("[data-help-chapter]")).toHaveCount(8);

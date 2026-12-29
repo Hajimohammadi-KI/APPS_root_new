@@ -166,7 +166,10 @@ export function AppHelpGuide({ target }: Readonly<{ target: Target }>) {
                 <p key={paragraph}>{paragraph}</p>
               ))}
               {chapter.id === "help-skills" ? (
-                <div className="grid gap-2 rounded-lg border border-[#cfe0e4] p-3" data-oral-help="">
+                <div
+                  className="grid gap-2 rounded-lg border border-[#cfe0e4] p-3"
+                  data-oral-help=""
+                >
                   <h4 className="font-bold">
                     {language === "fa"
                       ? "خودکارسازی گرامر هنگام گفتار (آزمایشی)"
@@ -176,10 +179,10 @@ export function AppHelpGuide({ target }: Readonly<{ target: Target }>) {
                   </h4>
                   <p>
                     {language === "fa"
-                      ? "در مربی روزانه یک ساختار انتخاب کن؛ ابتدا بدون نمونه با صدای بلند بگو، با نمونه مقایسه کن، همان پاسخ را دوباره از حافظه بگو و در یک موقعیت دیگر به کار ببر. در تاریخ مرور برگرد. پاسخ‌ها و آسانی گفتار خوداظهاری‌اند و نمرهٔ گفتار یا سطح زبان نیستند. میکروفون، ارسال داده، همگام‌سازی و پشتیبان‌گیری برای این بخش فعال نیستند."
+                      ? "در مربی روزانه یک الگو را انتخاب کن، پیش از دیدن نمونه با صدای بلند پاسخ بده، مقایسه کن، از حافظه تکرار کن و یک موقعیت تازه را امتحان کن. در روز پیشنهادی برگرد. خودارزیابی نمرهٔ گفتار یا تعیین سطح نیست. می‌توانی اختیاری تا ۶۰ ثانیه روی دستگاه ضبط و گوش کنی؛ صدا فقط در حافظهٔ موقت همان تمرین می‌ماند و سپس حذف می‌شود. ارسال، رونویسی، نمره‌دهی، همگام‌سازی و پشتیبان‌گیری انجام نمی‌شود."
                       : language === "de"
-                        ? "Wähle im Tagescoach ein Muster, sprich zuerst ohne Beispiel laut, vergleiche, wiederhole aus dem Gedächtnis und probiere eine andere Situation. Komm am empfohlenen Tag wieder. Die Selbstauskunft bewertet weder Aussprache noch Sprachniveau; kein Mikrofon, Versand, Sync oder Backup für diesen Pilotverlauf."
-                        : "Choose one pattern in the Daily coach. Speak aloud before seeing the example, compare, repeat from memory, then try a different setting. Return on the suggested review date. Self-reports are not speaking scores or level assessments; no microphone, transmission, pairing or backup for this pilot history."}
+                        ? "Wähle im Tagescoach ein Muster, sprich zuerst ohne Beispiel laut, vergleiche, wiederhole aus dem Gedächtnis und probiere eine andere Situation. Komm am empfohlenen Tag wieder. Die Selbstauskunft bewertet weder Aussprache noch Sprachniveau; Optional kannst du bis zu 60 Sekunden lokal aufnehmen und zum Vergleich anhören. Das Audio bleibt nur im Arbeitsspeicher dieser Aufgabe und wird danach gelöscht, ohne Versand, Transkription oder Benotung. Kein Sync oder Backup für den Pilotverlauf."
+                        : "Choose one pattern in the Daily coach. Speak aloud before seeing the example, compare, repeat from memory, then try a different setting. Return on the suggested review date. Self-reports are not speaking scores or level assessments; Optional local recording (up to 60 seconds) lets you replay your answer. Audio remains in memory for this task only, then is discarded; no transmission, transcription, or scoring. No pairing or backup for this pilot history."}
                   </p>
                   <a href="/coach#oral-grammar" className={actionClass}>
                     {language === "fa"

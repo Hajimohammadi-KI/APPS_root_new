@@ -20,6 +20,7 @@ import {
   type OralSession,
   type OralStage,
 } from "./oral-grammar-model";
+import { OralGrammarVoice } from "./oral-grammar-voice";
 import "./oral-grammar.css";
 
 const words = {
@@ -65,7 +66,7 @@ const words = {
     complete:
       "This is personal practice, not an oral test or a CEFR certificate. Repeating a model is not independent learning evidence.",
     privacy:
-      "Speak without the microphone here. Only your choices, dates and prompt IDs stay on this device. No audio, words, or report are sent; this pilot history is not paired or backed up.",
+      "Microphone use is optional. A recording stays in memory for this task only; it is deleted when you leave, pause, or switch tasks. Nothing is uploaded, transcribed or scored. Only your choices, dates and prompt IDs stay on this device; this history is not paired or backed up.",
     warning:
       "Unable to save or read practice safely. Nothing is overwritten; reload and try again.",
     damaged:
@@ -123,7 +124,7 @@ const words = {
     complete:
       "Dies ist eine persönliche Übung, kein mündlicher Test und kein CEFR-Nachweis. Das Wiederholen eines Musters ist kein selbstständiger Lernnachweis.",
     privacy:
-      "Sprich hier ohne Mikrofon. Nur deine Auswahl, Datum und Aufgaben-ID bleiben auf diesem Gerät. Audio, Wörter und Bericht werden nicht verschickt; dieser Pilotverlauf wird nicht gekoppelt oder gesichert.",
+      "Das Mikrofon ist optional. Die Aufnahme bleibt nur für diese Aufgabe im Arbeitsspeicher und wird beim Verlassen, Pausieren oder Aufgabenwechsel gelöscht. Kein Upload, keine Transkription oder Benotung. Nur deine Auswahl, Datum und Aufgaben-ID bleiben auf diesem Gerät; der Verlauf wird nicht gekoppelt oder gesichert.",
     warning:
       "Die Übung konnte nicht sicher gelesen oder gespeichert werden. Nichts wird überschrieben; lade die Seite neu.",
     damaged:
@@ -180,7 +181,7 @@ const fa = {
   complete:
     "این یک تمرین شخصی است؛ آزمون گفتار یا مدرک CEFR نیست. تکرار نمونه، شاهد یادگیری مستقل نیست.",
   privacy:
-    "اینجا بدون میکروفون صحبت کن. فقط انتخاب‌ها، تاریخ و شناسهٔ پرسش در همین دستگاه می‌ماند. صدا، جمله و گزارش ارسال نمی‌شود؛ تاریخچهٔ آزمایشی فعلاً همگام یا پشتیبان‌گیری نمی‌شود.",
+    "میکروفون اختیاری است. صدا فقط در حافظهٔ موقت همین تمرین می‌ماند و با ترک، توقف یا تغییر تمرین حذف می‌شود. هیچ ارسال، رونویسی یا نمره‌دهی انجام نمی‌شود. فقط انتخاب‌ها، تاریخ و شناسهٔ پرسش در دستگاه می‌ماند؛ تاریخچه همگام یا پشتیبان‌گیری نمی‌شود.",
   warning:
     "خواندن یا ذخیرهٔ امن ممکن نبود. داده‌ها جایگزین نمی‌شوند؛ صفحه را دوباره بارگذاری کن.",
   damaged:
@@ -254,7 +255,7 @@ export function OralGrammar({
       window.removeEventListener("focus", update);
       window.removeEventListener("hashchange", openFromLink);
     };
-    // Refresh from browser storage only after mount.
+    // Den Browserspeicher erst nach dem Einhängen der Komponente lesen.
   }, [language, refresh]);
   const active = history.find((s) => s.id === activeId) ?? null;
   const due = duePattern(history, language, day);
@@ -283,7 +284,7 @@ export function OralGrammar({
     try {
       if (navigator.locks?.request)
         await navigator.locks.request(oralPrefix(language), action);
-      else action(); // Older browsers use compare-before-write and read-back verification.
+      else action(); // Ältere Browser vergleichen vor dem Schreiben und prüfen danach.
       setError(false);
     } catch {
       setError(true);
@@ -340,7 +341,7 @@ export function OralGrammar({
     focus();
   }
   const stage = active?.current;
-  // Other tabs may advance this stage. Never carry the previous self-report into a new task.
+  // Andere Tabs können die Phase ändern. Selbstauskunft nicht in eine neue Aufgabe übernehmen.
   useEffect(() => {
     setAccuracy(null);
     setEase(null);
@@ -478,6 +479,11 @@ export function OralGrammar({
           {stage.stage !== "repeat" ? (
             <p className="oral-note">{bi(stage.fresh ? "fresh" : "seen")}</p>
           ) : null}
+          <OralGrammarVoice
+            key={`${active.id}:${stage.stage}:${stage.prompt}`}
+            language={language}
+            spoken={stage.spoken}
+          />
           {stage.spoken === null ? (
             <>
               <p>{bi("speak")}</p>

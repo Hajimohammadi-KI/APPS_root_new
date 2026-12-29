@@ -110,3 +110,16 @@
     width: 100%;
   }
 }
+
+.oral-grammar .oral-voice {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  border: 1px solid var(--rim);
+  border-radius: 12px;
+  padding: 12px;
+}
+.oral-grammar .oral-voice audio {
+  width: 100%;
+  max-width: 100%;
+}

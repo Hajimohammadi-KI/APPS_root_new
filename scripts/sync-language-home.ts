@@ -43,6 +43,7 @@ const files = {
   "coach-reference.css": "components/coach-reference.css",
   "daily-coach.tsx": "components/daily-coach.tsx",
   "oral-grammar.tsx": "components/oral-grammar.tsx",
+  "oral-grammar-voice.tsx": "components/oral-grammar-voice.tsx",
   "oral-grammar.css": "components/oral-grammar.css",
   "oral-grammar-model.ts": "components/oral-grammar-model.ts",
   "oral-grammar-bank.ts": "components/oral-grammar-bank.ts",

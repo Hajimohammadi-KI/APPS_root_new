@@ -1,5 +1,5 @@
-// Curated pilot material. Bands describe practice complexity, not measured CEFR.
-// Every situation requests the target form without showing a ready-made answer.
+// Kuratierte Pilotaufgaben. Die Bänder beschreiben die Übungskomplexität, kein gemessenes CEFR-Niveau.
+// Jede Situation fordert das Zielmuster, ohne eine fertige Antwort vorzugeben.
 export type OralLanguage = "en" | "de";
 export type OralPrompt = { prompt: string; fa: string; model: string };
 export type OralPattern = {
@@ -157,9 +157,9 @@ export const oralPatterns: Record<
       band: "C1–C2",
       title: "Mixed conditional: past cause, present effect",
       titleFa: "شرطی ترکیبی: علت گذشته و نتیجهٔ کنونی",
-      cue: "Use if + past perfect for an unreal past cause and would + infinitive for its present consequence.",
+      cue: "Use if + past perfect for an unreal past cause and would + base form (bare infinitive) for its present consequence.",
       cueFa:
-        "برای علت خلاف واقع در گذشته از if + گذشتهٔ کامل و برای نتیجهٔ اکنون از would + مصدر استفاده کن.",
+        "برای علت خلاف واقع در گذشته از if + گذشتهٔ کامل و برای نتیجهٔ اکنون از would + شکل پایهٔ فعل (بدون to) استفاده کن.",
       prompts: [
         {
           prompt:
@@ -296,9 +296,9 @@ export const oralPatterns: Record<
       band: "B1–B2",
       title: "Nebensatz mit weil",
       titleFa: "جملهٔ وابسته با weil",
-      cue: "Im weil-Nebensatz steht das finite Verb am Ende. Der Hauptsatz behält seine Verbposition.",
+      cue: "In diesen weil-Sätzen steht das finite Verb am Ende. Der Hauptsatz behält seine Verbposition.",
       cueFa:
-        "در جملهٔ وابسته با weil فعل صرف‌شده در انتها می‌آید؛ جایگاه فعل جملهٔ اصلی حفظ می‌شود.",
+        "در این نمونه‌های جملهٔ وابسته با weil فعل صرف‌شده در انتها می‌آید؛ جایگاه فعل جملهٔ اصلی حفظ می‌شود.",
       prompts: [
         {
           prompt:

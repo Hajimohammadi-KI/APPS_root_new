@@ -2,7 +2,7 @@ export type CaptureState =
   | { status: "idle" | "requesting" | "recording" | "finishing" | "error" }
   | { status: "ready"; durationMs: number; url: string };
 
-// These fields describe microphone energy, never word timing, language or fluency.
+// Diese Angaben beschreiben nur die Mikrofonenergie, nicht Wortzeitpunkte, Sprache oder Sprechflüssigkeit.
 export type SoundTiming = {
   decodedMs: number;
   activeMs: number;
@@ -10,8 +10,8 @@ export type SoundTiming = {
   gaps: number;
 };
 
-// Codecs pad short recordings. Reject a truncated take before preview so the
-// learner sees the same measurement the history is allowed to include.
+// Codecs können kurze Aufnahmen auffüllen. Verkürzte Aufnahmen vor der Vorschau
+// ablehnen, damit angezeigte und zulässige Verlaufswerte übereinstimmen.
 export function durationMatches(decodedMs: number, elapsedMs: number) {
   return (
     Number.isSafeInteger(elapsedMs) &&
@@ -20,8 +20,8 @@ export function durationMatches(decodedMs: number, elapsedMs: number) {
   );
 }
 
-// Measure only full 20 ms frames. Six consecutive frames above the amplitude
-// floor filter isolated clicks. Count quiet gaps only BETWEEN sustained runs.
+// Nur vollständige 20-ms-Fenster messen. Sechs aufeinanderfolgende Fenster
+// über der Amplitudenschwelle filtern einzelne Klicks. Nur Pausen zwischen anhaltenden Läufen zählen.
 export function measureSound(
   samples: Float32Array,
   rate: number,
@@ -50,8 +50,8 @@ export function measureSound(
       if (!Number.isFinite(energy)) return null;
     }
     if (energy / frame >= 0.015 ** 2) {
-      // Short bursts are too brief to count as sustained sound, but they
-      // interrupt silence and must reset the continuous quiet-frame count.
+      // Kurze Impulse zählen nicht als anhaltender Ton, unterbrechen aber die
+      // Stille und müssen den Zähler zusammenhängender stiller Fenster zurücksetzen.
       quietFrames = 0;
       run++;
       continue;
@@ -100,8 +100,8 @@ const device: AudioDevice = {
   release: (url) => URL.revokeObjectURL(url),
 };
 
-// Each request owns its stream. A late permission or encoder event cannot
-// replace the next take, even if the learner has already changed activities.
+// Jede Anfrage besitzt ihren eigenen Stream. Eine verspätete Freigabe oder ein
+// Encoder-Ereignis darf eine spätere Aufnahme nicht ersetzen, auch nach Aufgabenwechsel.
 export class CoachRecorder {
   private generation = 0;
   private state: CaptureState = { status: "idle" };
@@ -115,6 +115,7 @@ export class CoachRecorder {
   constructor(
     private readonly update: (state: CaptureState) => void,
     private readonly audio: AudioDevice = device,
+    private readonly maximumMs = 180_000,
   ) {}
 
   private show(state: CaptureState) {
@@ -138,8 +139,8 @@ export class CoachRecorder {
       recorder.ondataavailable = null;
       recorder.onstop = null;
       recorder.onerror = null;
-      // Stopping all tracks also ends an active recorder, without a second
-      // stop request after an encoder failure.
+      // Das Beenden aller Spuren stoppt auch eine laufende Aufnahme, ohne eine
+      // zweite Stop-Anfrage nach einem Encoder-Fehler zu senden.
     }
   }
   discard() {
@@ -198,15 +199,15 @@ export class CoachRecorder {
       recorder.start();
       this.startedAt = this.audio.timestamp();
       this.show({ status: "recording" });
-      this.timeout = setTimeout(() => this.stop(), 180000);
+      this.timeout = setTimeout(() => this.stop(), this.maximumMs);
     } catch {
       if (key === this.generation) this.fail();
     }
   }
   stop() {
     if (this.state.status !== "recording" || !this.recorder) return;
-    // This is elapsed recording time. It includes silence, and cannot
-    // establish speaking time, response latency or the quality of speech.
+    // Hier wird nur die verstrichene Aufnahmedauer einschließlich Stille erfasst.
+    // Daraus lassen sich weder Sprechzeit, Antwortlatenz noch Sprachqualität ableiten.
     const elapsed = Math.round(this.audio.timestamp() - this.startedAt);
     if (
       !Number.isSafeInteger(elapsed) ||
@@ -225,8 +226,8 @@ export class CoachRecorder {
       this.fail();
     }
   }
-  // Decode the current take only on request, without fetching a URL or
-  // persisting the recording. Unsupported codecs must leave playback usable.
+  // Die aktuelle Aufnahme nur auf Anfrage dekodieren, ohne URL-Abruf oder
+  // Speicherung. Nicht unterstützte Codecs dürfen die Wiedergabe nicht blockieren.
   isCurrent(state: CaptureState) {
     return this.state === state;
   }

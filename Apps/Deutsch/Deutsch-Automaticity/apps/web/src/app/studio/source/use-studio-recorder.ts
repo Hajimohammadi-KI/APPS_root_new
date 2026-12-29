@@ -25,6 +25,9 @@ import {
 import { saveConversationSession } from "./conversation-storage";
 import {
   readConversationDraft,
+  readConversationDraftVersions,
+  conversationDraftKey,
+  type ConversationDraft,
   saveConversationDraft,
 } from "./conversation-draft";
 import {
@@ -124,6 +127,8 @@ export function useStudioRecorder({
   const attemptIdRef = useRef<string | null>(null);
   const savedEvidenceIdRef = useRef<string | null>(null);
   const draftScopeRef = useRef({ language, topicId: selected.id });
+  const draftBaselineRef = useRef<ConversationDraft | null>(null);
+  const [draftVersions, setDraftVersions] = useState<ConversationDraft[]>([]);
 
   const cancelLocalModel = useCallback((update = true) => {
     localModelRequestRef.current += 1;
@@ -253,6 +258,18 @@ export function useStudioRecorder({
     } catch {
       /* storage can be blocked */
     }
+    draftBaselineRef.current = draft;
+    try {
+      setDraftVersions(
+        readConversationDraftVersions(
+          language,
+          selected.id,
+          window.localStorage,
+        ),
+      );
+    } catch {
+      setDraftVersions([]);
+    }
     if (!draft) return;
     transcriptEditedRef.current = true;
     transcriptValueRef.current = draft.transcript;
@@ -262,9 +279,48 @@ export function useStudioRecorder({
     setLocalTranscriptPending(draft.reviewRequired);
   }, [language, selected.id, resetSession]);
 
+  useEffect(() => {
+    const refresh = (event: StorageEvent) => {
+      if (
+        event.key !== null &&
+        event.key !== conversationDraftKey(language, selected.id)
+      )
+        return;
+      try {
+        const versions = readConversationDraftVersions(
+          language,
+          selected.id,
+          window.localStorage,
+        );
+        const current = readConversationDraft(
+          language,
+          selected.id,
+          window.localStorage,
+        );
+        if (
+          current &&
+          (current.transcript !== transcriptValueRef.current ||
+            current.reviewRequired !== localTranscriptPendingRef.current) &&
+          !versions.some(
+            (v) =>
+              v.transcript === current.transcript &&
+              v.reviewRequired === current.reviewRequired,
+          )
+        )
+          versions.push(current);
+        setDraftVersions(versions);
+      } catch {
+        /* Leave the visible local draft intact. */
+      }
+    };
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, [language, selected.id]);
+
   function persistTranscriptDraft(
     value: string,
     reviewRequired = localTranscriptPendingRef.current,
+    preserveCurrent = false,
   ) {
     const scope = draftScopeRef.current;
     let saved = false;
@@ -275,7 +331,18 @@ export function useStudioRecorder({
         value,
         reviewRequired,
         window.localStorage,
+        { expected: draftBaselineRef.current, preserveCurrent },
       );
+      if (saved) {
+        draftBaselineRef.current = { transcript: value, reviewRequired };
+        setDraftVersions(
+          readConversationDraftVersions(
+            scope.language,
+            scope.topicId,
+            window.localStorage,
+          ),
+        );
+      }
     } catch {
       /* storage can be blocked */
     }
@@ -283,8 +350,37 @@ export function useStudioRecorder({
       setMessage(
         "Dein Entwurf konnte auf diesem Gerät nicht gespeichert werden. Lass diesen Tab geöffnet und kopiere deinen Text, bevor du ihn verlässt.",
       );
+    return saved;
   }
 
+  function restoreDraft(version: ConversationDraft) {
+    if (
+      recordingState !== "idle" ||
+      requestingMicrophone ||
+      evaluating ||
+      audioBlobRef.current
+    )
+      return;
+    if (
+      !persistTranscriptDraft(
+        transcriptValueRef.current,
+        localTranscriptPendingRef.current,
+        true,
+      )
+    )
+      return;
+    if (
+      !persistTranscriptDraft(version.transcript, version.reviewRequired, true)
+    )
+      return;
+    resetSession();
+    transcriptEditedRef.current = true;
+    transcriptValueRef.current = version.transcript;
+    recognitionSessionRef.current.setManualText(version.transcript);
+    setTranscript(version.transcript);
+    localTranscriptPendingRef.current = version.reviewRequired;
+    setLocalTranscriptPending(version.reviewRequired);
+  }
   function editTranscript(value: string) {
     manualRevisionRef.current += 1;
     transcriptValueRef.current = value;
@@ -865,6 +961,8 @@ export function useStudioRecorder({
     setMessage,
     resetSession,
     editTranscript,
+    draftVersions,
+    restoreDraft,
     setBrowserSpeechAllowed,
     confirmLocalTranscript,
     transcribeWithLocalModel,

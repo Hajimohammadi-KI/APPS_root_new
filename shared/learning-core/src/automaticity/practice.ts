@@ -27,6 +27,7 @@ import { attachPracticeRecording } from "./recording-playback";
 import { initializeStaffWorkspace } from "./staff-interface";
 import {
   appendLearnerFeedbackPanel,
+  mountLearnerFeedbackReceipts,
   pausedTaskIds,
 } from "./learner-feedback-panel";
 import { reduceAutomaticityEvents } from "./evidence";
@@ -1217,6 +1218,21 @@ export async function mountPractice(
     t("My recent responses", "Meine letzten Antworten"),
   );
   historyDisclosure.append(historySummary, historyPanel);
+  // Student receipts must not depend on access to the private teacher review
+  // panel. Keep them in the promised Saved responses disclosure, outside
+  // the historyPanel that is replaced whenever the exercise changes.
+  if (!staffRole) {
+    const refreshReceipts = mountLearnerFeedbackReceipts(
+      historyDisclosure,
+      language,
+    );
+    historyDisclosure.addEventListener("toggle", refreshReceipts);
+    window.addEventListener(
+      "automaticity:learner-feedback-receipts",
+      refreshReceipts,
+    );
+    window.addEventListener("storage", refreshReceipts);
+  }
   aside.append(
     element(
       "p",

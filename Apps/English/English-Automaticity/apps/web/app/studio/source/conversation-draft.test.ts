@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   readConversationDraft,
+  readConversationDraftVersions,
   saveConversationDraft,
   conversationDraftKey,
 } from "./conversation-draft";
@@ -101,4 +102,25 @@ test("restoration returns only text/review state, never recording evidence or co
     }),
   );
   expect(readConversationDraft("en", "topic", store)).toBeNull();
+});
+
+test("two stale tabs retain conflicting drafts and restore without losing current text",()=>{
+ const store=storage(),topic="conflict";
+ expect(saveConversationDraft("en",topic,"First",false,store,{expected:null})).toBe(true);
+ expect(saveConversationDraft("en",topic,"Second",false,store,{expected:null})).toBe(true);
+ expect(readConversationDraftVersions("en",topic,store)).toEqual([{transcript:"First",reviewRequired:false}]);
+ expect(saveConversationDraft("en",topic,"First",true,store,{expected:{transcript:"Second",reviewRequired:false},preserveCurrent:true})).toBe(true);
+ expect(readConversationDraft("en",topic,store)).toEqual({transcript:"First",reviewRequired:true});
+ expect(readConversationDraftVersions("en",topic,store).map(v=>v.transcript)).toEqual(["First","Second"]);
+});
+test("same-tab typing does not create obsolete per-keystroke conflicts",()=>{
+ const store=storage(),topic="same";
+ saveConversationDraft("en",topic,"A",false,store,{expected:null});
+ saveConversationDraft("en",topic,"AB",false,store,{expected:{transcript:"A",reviewRequired:false}});
+ expect(readConversationDraftVersions("en",topic,store)).toEqual([]);
+});
+test("malformed archived versions are never overwritten",()=>{
+ const store=storage(),key=conversationDraftKey("en","broken");
+ const raw=JSON.stringify({version:1,language:"en",topicId:"broken",transcript:"Original",reviewRequired:false,conflictVersions:[null]});
+ store.values.set(key,raw);expect(saveConversationDraft("en","broken","New",false,store,{expected:null})).toBe(false);expect(store.values.get(key)).toBe(raw);
 });

@@ -54,6 +54,42 @@ function allowed(key: string, lang: Language) {
 function assert(ok: unknown): asserts ok {
   if (!ok) throw Error("invalid_progress");
 }
+type StudioVersion = { transcript: string; reviewRequired: boolean };
+type StudioDraft = StudioVersion & {
+  version: 1;
+  language: Language;
+  topicId: string;
+  conflictVersions?: StudioVersion[];
+};
+const studioKey = (key: string, lang: Language) =>
+  key.startsWith(prefix(lang) + "studio-draft:");
+const validStudioVersion = (value: unknown): value is StudioVersion =>
+  isRecord(value) &&
+  Object.keys(value).length === 2 &&
+  typeof value.transcript === "string" &&
+  typeof value.reviewRequired === "boolean";
+const sameStudioVersion = (a: StudioVersion, b: StudioVersion) =>
+  a.transcript === b.transcript && a.reviewRequired === b.reviewRequired;
+function mergeStudioArchives(
+  selected: string,
+  other: string,
+  preserveOtherActive = false,
+) {
+  const left = JSON.parse(selected) as StudioDraft,
+    right = JSON.parse(other) as StudioDraft;
+  const versions = [...(left.conflictVersions ?? [])];
+  for (const version of [
+    ...(right.conflictVersions ?? []),
+    ...(preserveOtherActive && !sameStudioVersion(left, right)
+      ? [{ transcript: right.transcript, reviewRequired: right.reviewRequired }]
+      : []),
+  ]) {
+    if (!versions.some((v) => sameStudioVersion(v, version)))
+      versions.push(version);
+  }
+  if (versions.length === (left.conflictVersions?.length ?? 0)) return selected;
+  return JSON.stringify({ ...left, conflictVersions: versions });
+}
 function clean(key: string, value: string, lang: Language) {
   const name = key.slice(prefix(lang).length);
   if (key === prefix(lang) + "level") {
@@ -79,10 +115,22 @@ function clean(key: string, value: string, lang: Language) {
     return item;
   });
   assert(isRecord(data) || Array.isArray(data));
-  if (key.startsWith(prefix(lang) + "studio-draft:")) {
+  if (studioKey(key, lang)) {
     assert(
       isRecord(data) &&
-        Object.keys(data).length === 5 &&
+        Object.keys(data).every((field) =>
+          [
+            "version",
+            "language",
+            "topicId",
+            "transcript",
+            "reviewRequired",
+            "conflictVersions",
+          ].includes(field),
+        ) &&
+        (data.conflictVersions === undefined ||
+          (Array.isArray(data.conflictVersions) &&
+            data.conflictVersions.every(validStudioVersion))) &&
         data.version === 1 &&
         data.language === lang &&
         typeof data.topicId === "string" &&
@@ -844,6 +892,15 @@ export async function planChanges(
       ) {
         if (a && b) throw Error("immutable_event");
         next = a ?? b;
+      } else if (
+        a !== undefined &&
+        b !== undefined &&
+        studioKey(k, lang) &&
+        sameStudioVersion(JSON.parse(a), JSON.parse(b))
+      ) {
+        // Both devices have the same active draft; independent archived versions
+        // are compatible and can be merged without replacing the active text.
+        next = mergeStudioArchives(a, b);
       } else if (a !== undefined && b !== undefined && k === lab(lang)) {
         const merged = mergeLab(a, b, lang);
         if (
@@ -887,10 +944,17 @@ export async function planChanges(
             ),
             loadCoach({ getItem: () => prior }, lang)!,
           );
-        if (noRemoteChange && !losesHistory) next = a;
+        const losesStudioHistory =
+          studioKey(k, lang) &&
+          prior !== undefined &&
+          (noRemoteChange ? a : b) === undefined &&
+          ((JSON.parse(prior) as StudioDraft).conflictVersions?.length ?? 0) >
+            0;
+        if (noRemoteChange && !losesHistory && !losesStudioHistory) next = a;
         else if (
           noLocalChange &&
           !losesHistory &&
+          !losesStudioHistory &&
           !(a && protectedChoice(k, lang, a, b ?? "", remote, local))
         )
           next = b;
@@ -902,6 +966,26 @@ export async function planChanges(
         } else if (choice) next = choice === "remote" ? b : a;
         else conflicts.push(k);
       }
+    }
+    if (
+      next !== undefined &&
+      a !== undefined &&
+      b !== undefined &&
+      studioKey(k, lang) &&
+      !conflicts.includes(k)
+    ) {
+      // Even if only one active draft changed, retain archives from both sides.
+      // An explicit choice between divergent active drafts also archives the
+      // unchosen wording rather than making it inaccessible to the learner.
+      const bothChanged =
+        !!choice &&
+        (old === undefined ||
+          ((await checksum(a)) !== old && (await checksum(b)) !== old));
+      next = mergeStudioArchives(
+        mergeStudioArchives(next, a, bothChanged),
+        b,
+        bothChanged,
+      );
     }
     if (next !== undefined) rows.set(k, next);
   }

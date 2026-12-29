@@ -371,6 +371,43 @@ export default function Home() {
               onCancelMicrophoneRequest={recorder.cancelMicrophoneRequest}
             />
 
+            {recorder.draftVersions.length > 0 && (
+              <details data-studio-draft-recovery lang="de" dir="ltr">
+                <summary>
+                  Andere gespeicherte Entwürfe ({recorder.draftVersions.length})
+                </summary>
+                <p>
+                  Ein anderer Tab hat dieses Thema bearbeitet. Beide Versionen
+                  bleiben gespeichert. Markiere einen Text zum Kopieren oder
+                  stelle ihn wieder her.
+                </p>
+                {recorder.draftVersions.map((draft, index) => (
+                  <section key={index}>
+                    <label>
+                      Entwurf {index + 1}
+                      <textarea
+                        readOnly
+                        value={draft.transcript}
+                        aria-label={`Gespeicherter Entwurf ${index + 1}`}
+                        onFocus={(event) => event.currentTarget.select()}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      disabled={
+                        recordingBusy ||
+                        recorder.evaluating ||
+                        recorder.hasAudioBlob
+                      }
+                      onClick={() => recorder.restoreDraft(draft)}
+                    >
+                      Entwurf {index + 1} wiederherstellen
+                    </button>
+                  </section>
+                ))}
+              </details>
+            )}
+
             <ConversationFollowupCard
               key={selected.id}
               language="de"

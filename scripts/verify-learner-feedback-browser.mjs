@@ -80,17 +80,27 @@ try {
     });
     await new Promise((done) => server.listen(0, "127.0.0.1", done));
     const base = `http://127.0.0.1:${server.address().port}`;
+    const studentBase = process.argv[language === "en" ? 2 : 3] ?? base;
+    assert.equal(new URL(studentBase).hostname, "127.0.0.1");
+    const pack = JSON.parse(await readFile(resolve(publicRoot, `learning-core/curriculum-${language}.json`), "utf8"));
+    const task = pack.units.flatMap(unit => unit.tasks.filter(task => !unit.retiredTasks?.some(retired => retired.taskId === task.id))).find(task => task.modality === "writing" && task.answerPolicy === "closed" && task.stage === "retrieve");
+    assert.ok(task, "A current closed writing task is required");
     const answer = async (page, text) => {
-      await page.goto(`${base}/practice`, { waitUntil: "networkidle" });
+      // Explicitly choose the language used by the expected labels and a
+      // current closed task (the default route and default Persian UI can change).
+      await page.addInitScript(lang => localStorage.setItem(lang === "en" ? "english-explanation-language" : "deutsch-automaticity:explanation-language", lang), language);
+      await page.goto(`${studentBase}/practice?task=${encodeURIComponent(task.id)}`, { waitUntil: "networkidle" });
       await page.locator("#practice-response").fill(text);
       await page.getByRole("button", { name: t.check }).first().click();
-      await page.getByRole("button", { name: t.repair }).first().waitFor();
+      await page.locator("[data-repair-action]").first().waitFor();
       await page.waitForLoadState("networkidle");
     };
     try {
       // 1. Without the service, the panel stays hidden and nothing is sent.
-      const off = await browser.newContext();
+      const off = await browser.newContext({ serviceWorkers: "block" });
       const offPage = await off.newPage();
+      await offPage.route("**/*", route => new URL(route.request().url()).origin === studentBase && ["GET","HEAD"].includes(route.request().method()) ? route.continue() : route.abort());
+      await offPage.route("**/api/learner-feedback**", route => route.fulfill({ json: { available: false } }));
       const offPosts = [];
       offPage.on(
         "request",
@@ -112,12 +122,14 @@ try {
       await off.close();
 
       // 2. With the service: exact preview, fresh consent, receipt, status, withdrawal.
-      const context = await browser.newContext();
+      const context = await browser.newContext({ serviceWorkers: "block" });
       const page = await context.newPage();
       const posted = [];
       const deleted = [];
+      await page.route("**/*", route => new URL(route.request().url()).origin === studentBase && ["GET","HEAD"].includes(route.request().method()) ? route.continue() : route.abort());
       await page.route("**/api/learner-feedback**", async (route) => {
         const request = route.request();
+        console.log(language, "mock learner-feedback", request.method(), new URL(request.url()).pathname);
         const url = new URL(request.url());
         if (request.method() === "POST") {
           posted.push(JSON.parse(request.postData()));
@@ -144,7 +156,9 @@ try {
       });
       const text = "A synthetic answer for review.";
       await answer(page, text);
-      await page.getByText(t.summary, { exact: true }).first().click();
+      // The feedback panel is inside the existing Lesson notes disclosure.
+      await page.locator("details.lesson-notes:not([open]) > summary").first().click();
+      await page.locator("details.learner-feedback:not([hidden]) > summary").first().click({timeout:10000});
       const send = page.getByRole("button", { name: t.send });
       await send.waitFor();
       assert.equal(await send.isDisabled(), true, "no category and no consent");
@@ -195,7 +209,8 @@ try {
       );
       assert.equal(receipts[0].id, 42);
 
-      await page.reload({ waitUntil: "networkidle" });
+      // Receipts are now shown in Saved responses rather than on every task.
+      await page.goto(`${studentBase}/practice?review=1`, { waitUntil: "networkidle" });
       const list = page.locator("#learner-feedback-receipts");
       await list.evaluate((node) => {
         for (
@@ -218,9 +233,16 @@ try {
       assert.match(deleted[0], /id=42&token=s{43}/);
       await context.close();
 
+      // Actual app smoke test is learner-only; staff review requires a separate authenticated fixture.
+      if (process.argv.length >= 4) {
+        results.push({ language, status: "pass", scope: "learner consent, send, receipt, status, withdrawal (mocked service)" });
+        console.log(`${language}: learner feedback lifecycle passed`);
+        continue;
+      }
       // 3. The owner's review page shows learner text literally and records a decision.
-      const review = await browser.newContext();
+      const review = await browser.newContext({ serviceWorkers: "block" });
       const reviewPage = await review.newPage();
+      await reviewPage.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
       const decisions = [];
       await reviewPage.route(
         "**/api/learner-feedback/review",

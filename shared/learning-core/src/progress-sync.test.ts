@@ -1775,3 +1775,179 @@ for (const language of ["en", "de"] as const) {
     expect(db.getItem(key)).toBeNull();
   });
 }
+
+for (const language of ["en", "de"] as const) {
+  const key = `automaticity:v2:${language}:studio-draft:qa`;
+  const version = (transcript: string, reviewRequired = false) => ({
+    transcript,
+    reviewRequired,
+  });
+  const row = (active: string, archives: ReturnType<typeof version>[] = []) =>
+    JSON.stringify({
+      version: 1,
+      language,
+      topicId: "qa",
+      ...version(active),
+      ...(archives.length ? { conflictVersions: archives } : {}),
+    });
+  test(`${language}: studio recovery archive is portable but arbitrary fields are rejected`, () => {
+    const db = store();
+    const original = row("active", [version("other", true)]);
+    db.setItem(key, original);
+    expect(
+      readRows([...collectProgress(db, language)], language).get(key),
+    ).toBe(original);
+    const invalid = JSON.parse(original);
+    invalid.conflictVersions[0].audioData = "unexpected";
+    expect(() =>
+      readRows([[key, JSON.stringify(invalid)]], language),
+    ).toThrow();
+  });
+  test(`${language}: same active studio draft combines both archives`, async () => {
+    const local = new Map([[key, row("active", [version("left")])]]),
+      remote = new Map([[key, row("active", [version("right", true)])]]);
+    const result = await planChanges(local, remote, {}, language);
+    expect(result.conflicts).toEqual([]);
+    expect(JSON.parse(result.rows.get(key)!).conflictVersions).toEqual([
+      version("left"),
+      version("right", true),
+    ]);
+  });
+  test(`${language}: a one-sided studio edit keeps archive from the unchanged device`, async () => {
+    const local = new Map([
+        [key, row("active before", [version("original conflict")])],
+      ]),
+      remote = new Map([[key, row("active after")]]);
+    const result = await planChanges(
+      local,
+      remote,
+      await hashes(local),
+      language,
+    );
+    expect(result.conflicts).toEqual([]);
+    const doc = JSON.parse(result.rows.get(key)!);
+    expect(doc.transcript).toBe("active after");
+    expect(doc.conflictVersions).toEqual([version("original conflict")]);
+  });
+  test(`${language}: divergent studio drafts need a decision and both remain recoverable after it`, async () => {
+    const local = new Map([
+        [key, row("local text", [version("local archive")])],
+      ]),
+      remote = new Map([
+        [key, row("remote text", [version("remote archive")])],
+      ]);
+    expect(
+      (await planChanges(local, remote, {}, language)).conflicts,
+    ).toContain(key);
+    for (const choice of ["local", "remote"] as const) {
+      const r = await planChanges(local, remote, {}, language, choice);
+      const doc = JSON.parse(r.rows.get(key)!);
+      expect(doc.transcript).toBe(choice + " text");
+      expect(doc.conflictVersions.map((v) => v.transcript)).toContain(
+        choice === "local" ? "remote text" : "local text",
+      );
+      expect(doc.conflictVersions.map((v) => v.transcript)).toContain(
+        "local archive",
+      );
+      expect(doc.conflictVersions.map((v) => v.transcript)).toContain(
+        "remote archive",
+      );
+    }
+  });
+  test(`${language}: disappearing studio row with archived text requires review in both directions`, async () => {
+    const existing = new Map([[key, row("active", [version("archive")])]]),
+      missing = new Map<string, string>(),
+      base = await hashes(existing);
+    expect(
+      (await planChanges(existing, missing, base, language)).conflicts,
+    ).toContain(key);
+    expect(
+      (await planChanges(missing, existing, base, language)).conflicts,
+    ).toContain(key);
+  });
+}
+
+for (const language of ["en", "de"] as const) {
+  test(`${language}: encrypted paired devices preserve and recover both Studio archive branches`, async () => {
+    const key = `automaticity:v2:${language}:studio-draft:qa`;
+    const v = (transcript: string, reviewRequired = false) => ({
+      transcript,
+      reviewRequired,
+    });
+    const doc = (active: string, conflictVersions: ReturnType<typeof v>[]) =>
+      JSON.stringify({
+        version: 1,
+        language,
+        topicId: "qa",
+        ...v(active),
+        conflictVersions,
+      });
+    let rev = 0,
+      payload = "",
+      token = "";
+    const device = () => {
+      const db = store();
+      const client = createProgressSync(language, {
+        db,
+        path: () => "/studio?resume=qa",
+        editing: () => false,
+        refresh: () => {},
+        send: async (secret, body) => {
+          if (body.action === "create") {
+            token = secret;
+            payload = body.payload;
+            rev++;
+          }
+          expect(secret).toBe(token);
+          if (body.action === "write") {
+            expect(body.etag).toBe(String(rev));
+            payload = body.payload;
+            rev++;
+          }
+          return { etag: String(rev), payload };
+        },
+      });
+      return { db, client };
+    };
+    const first = device(),
+      second = device();
+    first.db.setItem(key, doc("original", [v("first saved alternate", true)]));
+    await first.client.create();
+    expect(first.client.state().status).toBe("ready");
+    await second.client.join(first.client.code());
+    expect(second.db.getItem(key)).toBe(first.db.getItem(key));
+    first.db.setItem(
+      key,
+      doc("original", [
+        v("first saved alternate", true),
+        v("left independent"),
+      ]),
+    );
+    second.db.setItem(
+      key,
+      doc("original", [
+        v("first saved alternate", true),
+        v("right independent"),
+      ]),
+    );
+    await second.client.sync();
+    await first.client.sync();
+    await second.client.sync();
+    expect(first.client.state().status).toBe("ready");
+    expect(second.client.state().status).toBe("ready");
+    for (const device of [first, second]) {
+      const items = JSON.parse(device.db.getItem(key)!).conflictVersions;
+      expect(items.map((x) => x.transcript).sort()).toEqual([
+        "first saved alternate",
+        "left independent",
+        "right independent",
+      ]);
+    }
+    for (const text of [
+      "first saved alternate",
+      "left independent",
+      "right independent",
+    ])
+      expect(payload).not.toContain(text);
+  });
+}

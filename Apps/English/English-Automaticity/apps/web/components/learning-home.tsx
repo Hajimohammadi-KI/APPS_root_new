@@ -274,10 +274,12 @@ export function LearningHome({
   // A configured coach is today's default only when no paused exercise, draft or due repair takes precedence.
   const [coach, setCoach] = useState<"start" | "resume" | null>(null);
   useEffect(() => {
+    let observedDay: string | null = null;
     function refresh() {
       try {
-        const profile = loadCoach(localStorage, language);
         const day = practiceDay(new Date().toISOString());
+        observedDay = day;
+        const profile = loadCoach(localStorage, language);
         if (
           !profile ||
           profile.started > day ||
@@ -305,8 +307,18 @@ export function LearningHome({
       "automaticity:progress-restored",
     ];
     events.forEach((name) => window.addEventListener(name, refresh));
-    return () =>
+    // The dashboard refreshes its calendar every minute. Keep the primary
+    // coach action on that same local day even in a tab left open overnight.
+    const tick = () => {
+      if (practiceDay(new Date().toISOString()) !== observedDay) refresh();
+    };
+    const timer = window.setInterval(tick, 60_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
       events.forEach((name) => window.removeEventListener(name, refresh));
+      document.removeEventListener("visibilitychange", tick);
+      window.clearInterval(timer);
+    };
   }, [language]);
   const guide = guidance[support];
   const direction = support === "fa" ? "rtl" : "ltr";

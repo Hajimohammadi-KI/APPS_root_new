@@ -18,6 +18,9 @@ import {
 import { saveConversationSession } from "./conversation-storage";
 import {
   readConversationDraft,
+  readConversationDraftVersions,
+  conversationDraftKey,
+  type ConversationDraft,
   saveConversationDraft,
 } from "./conversation-draft";
 import {
@@ -113,6 +116,8 @@ export function useStudioRecorder({
   const transcriptionWorkerRef = useRef<Worker | null>(null);
   const transcriptionTimerRef = useRef<number | null>(null);
   const draftScopeRef = useRef({ language, topicId: selected.id });
+  const draftBaselineRef = useRef<ConversationDraft | null>(null);
+  const [draftVersions, setDraftVersions] = useState<ConversationDraft[]>([]);
 
   const wordCount = countWords(transcript);
   const wordsPerMinute =
@@ -367,6 +372,10 @@ export function useStudioRecorder({
     } catch {
       /* storage can be blocked */
     }
+    draftBaselineRef.current = draft;
+    setDraftVersions(
+      readConversationDraftVersions(language, selected.id, window.localStorage),
+    );
     if (!draft) return;
     manualRevisionRef.current += 1;
     if (draft.reviewRequired) {
@@ -378,7 +387,26 @@ export function useStudioRecorder({
     }
   }, [language, selected.id, resetSession]);
 
-  function persistTranscriptDraft(value: string, reviewRequired = false) {
+  useEffect(() => {
+    const refresh = (event: StorageEvent) => {
+      if (event.key === conversationDraftKey(language, selected.id))
+        setDraftVersions(
+          readConversationDraftVersions(
+            language,
+            selected.id,
+            window.localStorage,
+          ),
+        );
+    };
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, [language, selected.id]);
+
+  function persistTranscriptDraft(
+    value: string,
+    reviewRequired = false,
+    preserveCurrent = false,
+  ) {
     const scope = draftScopeRef.current;
     let saved = false;
     try {
@@ -388,7 +416,18 @@ export function useStudioRecorder({
         value,
         reviewRequired,
         window.localStorage,
+        { expected: draftBaselineRef.current, preserveCurrent },
       );
+      if (saved) {
+        draftBaselineRef.current = { transcript: value, reviewRequired };
+        setDraftVersions(
+          readConversationDraftVersions(
+            scope.language,
+            scope.topicId,
+            window.localStorage,
+          ),
+        );
+      }
     } catch {
       /* storage can be blocked */
     }
@@ -396,8 +435,19 @@ export function useStudioRecorder({
       setMessage(
         "Your draft could not be saved on this device. Keep this tab open and copy your text before leaving.",
       );
+    return saved;
   }
 
+  function restoreDraftVersion(version: ConversationDraft) {
+    if (audioBlobRef.current || recordingState !== "idle" || starting) return;
+    if (!persistTranscriptDraft(version.transcript, true, true)) return;
+    resetSession();
+    setDraftTranscript(version.transcript);
+    setDraftPending(true);
+    setMessage(
+      "Previous text restored. Review and confirm it before requesting feedback; your other versions remain available.",
+    );
+  }
   function editTranscript(value: string) {
     persistTranscriptDraft(value, draftPending);
     manualRevisionRef.current += 1;
@@ -460,7 +510,9 @@ export function useStudioRecorder({
 
   async function startRecording({
     keepBaseline = false,
-  }: { keepBaseline?: boolean } = {}) {
+  }: {
+    keepBaseline?: boolean;
+  } = {}) {
     if (startBusyRef.current || recordingState !== "idle") return;
     startBusyRef.current = true;
     setStarting(true);
@@ -787,6 +839,8 @@ export function useStudioRecorder({
     transcript,
     displayTranscript: draftPending ? draftTranscript : transcript,
     draftPending,
+    draftVersions,
+    restoreDraftVersion,
     transcriptReviewRequired,
     transcriptionStatus,
     interimTranscript,

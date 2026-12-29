@@ -56,6 +56,7 @@ export function ErrorsScreen() {
 	const [checks, setChecks] = React.useState([false, false]);
 	const [evaluation, setEvaluation] = React.useState<Evaluation | null>(null);
 	const [loading, setLoading] = React.useState(false);
+	const meaningfulRepair = (repair.match(/\p{L}/gu) || []).length >= 2;
 	const errors = state.errors
 		.filter((error) => filter === "all" || error.repairStatus !== "fixed")
 		.toSorted((a, b) => b.occurrenceCount - a.occurrenceCount);
@@ -264,8 +265,9 @@ export function ErrorsScreen() {
 								</div>
 								<div className="mt-3 flex flex-wrap gap-2">
 									<Button
-										disabled={loading}
+										disabled={loading || !meaningfulRepair}
 										onClick={async () => {
+											if (!meaningfulRepair) return;
 											const grammar =
 												grammarUnits.find(
 													(unit) => unit.title === selected.grammarTitle,

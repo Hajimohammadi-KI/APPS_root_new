@@ -85,7 +85,11 @@ function writeReceipts(
   rows: LearnerFeedbackReceipt[],
 ): boolean {
   try {
-    localStorage.setItem(receiptsKey(language), JSON.stringify(rows));
+    const key = receiptsKey(language),
+      bytes = JSON.stringify(rows);
+    localStorage.setItem(key, bytes);
+    if (localStorage.getItem(key) !== bytes) return false;
+    window.dispatchEvent(new Event("automaticity:learner-feedback-receipts"));
     return true;
   } catch {
     return false;

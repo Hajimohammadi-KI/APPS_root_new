@@ -399,6 +399,42 @@ export default function Home() {
 							}
 						/>
 
+						{recorder.draftVersions.length > 0 && (
+							<details
+								className="rounded-xl border p-4"
+								data-studio-draft-recovery
+							>
+								<summary>
+									Recover previous draft versions (
+									{recorder.draftVersions.length}) · بازیابی نسخه‌های قبلی
+								</summary>
+								<p>
+									These texts were retained when another tab changed the draft.
+									Copy a version or restore it for review.
+								</p>
+								{recorder.draftVersions.map((version, index) => (
+									<div className="my-2 rounded border p-3" key={index}>
+										<pre className="whitespace-pre-wrap break-words" dir="auto">
+											{version.transcript || "(Empty draft)"}
+										</pre>
+										<button
+											type="button"
+											className="rounded border px-3 py-2"
+											disabled={recordingBusy || recorder.hasAudioBlob}
+											onClick={() => recorder.restoreDraftVersion(version)}
+										>
+											Restore version {index + 1}
+										</button>
+									</div>
+								))}
+								{recorder.hasAudioBlob && (
+									<p>
+										Copy the text above, or finish and save your current
+										recording before restoring a draft.
+									</p>
+								)}
+							</details>
+						)}
 						<PronunciationPanel
 							audioBlob={recorder.audioBlob}
 							audioUrl={recorder.audioUrl}

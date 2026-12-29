@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   readConversationDraft,
+  readConversationDraftVersions,
   saveConversationDraft,
   conversationDraftKey,
 } from "./conversation-draft";
@@ -101,4 +102,75 @@ test("restoration returns only text/review state, never recording evidence or co
     }),
   );
   expect(readConversationDraft("en", "topic", store)).toBeNull();
+});
+
+test("two same-topic stale drafts preserve both alternatives and a deliberate restore", () => {
+  const store = storage();
+  const first = readConversationDraft("de", "topic", store);
+  const second = readConversationDraft("de", "topic", store);
+  expect(
+    saveConversationDraft("de", "topic", "Erster Entwurf", false, store, {
+      expected: first,
+    }),
+  ).toBe(true);
+  expect(
+    saveConversationDraft("de", "topic", "Zweiter Entwurf", false, store, {
+      expected: second,
+    }),
+  ).toBe(true);
+  expect(readConversationDraft("de", "topic", store)?.transcript).toBe(
+    "Zweiter Entwurf",
+  );
+  expect(readConversationDraftVersions("de", "topic", store)).toContainEqual({
+    transcript: "Erster Entwurf",
+    reviewRequired: false,
+  });
+  expect(
+    saveConversationDraft("de", "topic", "Erster Entwurf", false, store, {
+      preserveCurrent: true,
+    }),
+  ).toBe(true);
+  expect(readConversationDraft("de", "topic", store)?.transcript).toBe(
+    "Erster Entwurf",
+  );
+  expect(readConversationDraftVersions("de", "topic", store)).toContainEqual({
+    transcript: "Zweiter Entwurf",
+    reviewRequired: false,
+  });
+});
+
+test("same-tab editing does not create recovery copies; archived review state is retained", () => {
+  const store = storage();
+  saveConversationDraft("de", "topic", "Ein", true, store, { expected: null });
+  const baseline = readConversationDraft("de", "topic", store);
+  saveConversationDraft("de", "topic", "Ein Satz", true, store, {
+    expected: baseline,
+  });
+  expect(readConversationDraftVersions("de", "topic", store)).toEqual([]);
+  saveConversationDraft("de", "topic", "Anderer Satz", false, store, {
+    expected: null,
+  });
+  expect(readConversationDraftVersions("de", "topic", store)).toEqual([
+    { transcript: "Ein Satz", reviewRequired: true },
+  ]);
+});
+
+test("malformed conflict history is not overwritten", () => {
+  const store = storage(),
+    key = conversationDraftKey("de", "topic");
+  const raw = JSON.stringify({
+    version: 1,
+    language: "de",
+    topicId: "topic",
+    transcript: "safe",
+    reviewRequired: false,
+    conflictVersions: [{ transcript: "lost" }],
+  });
+  store.setItem(key, raw);
+  expect(
+    saveConversationDraft("de", "topic", "new", false, store, {
+      expected: null,
+    }),
+  ).toBe(false);
+  expect(store.getItem(key)).toBe(raw);
 });

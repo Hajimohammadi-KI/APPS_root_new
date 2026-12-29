@@ -213,6 +213,55 @@ function append(
   if (existing === null) store.setItem(key, raw);
   if (store.getItem(key) !== raw) throw Error("Placement history not saved");
 }
+// Ein Abschluss nach einer teilweisen Speicherung braucht eine stabile
+// Identitaet. Der lokale Beleg enthaelt nur die bereits gespeicherten
+// Auswahlindizes und die Versuch-ID, keine freien Texte.
+const completionKey = (language: Language) =>
+  `automaticity:v2:${language}:placement-finalization`;
+type CompletionReceipt = { version: 1; previous: string; at: string; id: string };
+function readCompletionReceipt(store: LocalStore, language: Language) {
+  const raw = store.getItem(completionKey(language));
+  if (raw === null) return null;
+  const value: unknown = JSON.parse(raw);
+  if (!isRecord(value) || Object.keys(value).length !== 4 ||
+      value.version !== 1 || typeof value.previous !== "string" ||
+      typeof value.at !== "string" || !Number.isFinite(Date.parse(value.at)) ||
+      new Date(value.at).toISOString() !== value.at ||
+      typeof value.id !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(value.id))
+    throw Error("Invalid placement completion receipt");
+  return { raw, value: value as unknown as CompletionReceipt };
+}
+function clearCompletionReceipt(store: LocalStore, language: Language, raw: string) {
+  // Der Ergebnisdatensatz ist bereits gespeichert. Eine fehlgeschlagene
+  // Bereinigung darf einen erfolgreichen Abschluss nicht als Fehler melden.
+  try {
+    if (store.getItem(completionKey(language)) === raw)
+      store.removeItem(completionKey(language));
+  } catch { /* Beleg bleibt fuer den naechsten Zugriff erhalten. */ }
+}
+export function recoverPlacementCompletion(store: LocalStore, language: Language): PlacementState | null {
+  const current = readPlacement(store, language);
+  const receipt = readCompletionReceipt(store, language);
+  if (!receipt || !current.pending) return null;
+  if (receipt.value.previous !== JSON.stringify(current)) return null;
+  const archiveKey = placementAttemptPrefix(language) + receipt.value.id;
+  const archive = store.getItem(archiveKey);
+  if (archive === null) return null;
+  const attempt = parsePlacementAttempt(archiveKey, archive, language);
+  const {pending} = current;
+  // Nur exakt diese Runde und genau ihre naechste Antwort wiederherstellen.
+  if (attempt.completedAt !== receipt.value.at ||
+      attempt.round.variant !== pending.variant ||
+      attempt.round.method !== pending.method ||
+      attempt.round.answers.length !== pending.answers.length + 1 ||
+      pending.answers.some((answer, i) => answer !== attempt.round.answers[i]))
+    throw Error("Placement completion receipt mismatch");
+  const next: PlacementState = { version: 1, language, completed: attempt.round };
+  savePlacement(store, current, next);
+  clearCompletionReceipt(store, language, receipt.raw);
+  return next;
+}
 export function savePlacementWithHistory(
   store: LocalStore,
   previous: PlacementState,
@@ -226,6 +275,10 @@ export function savePlacementWithHistory(
     throw Error("Placement changed");
   // Validate the full new state before appending any record.
   readPlacement({ getItem: () => JSON.stringify(next) }, language);
+  const recovered = recoverPlacementCompletion(store, language);
+  if (recovered) return recovered;
+  const oldReceipt = readCompletionReceipt(store, language);
+  let receiptRaw: string | null = oldReceipt?.raw ?? null;
   if (previous.completed) {
     const old = readPlacementHistory(store, language).attempts;
     if (
@@ -250,10 +303,27 @@ export function savePlacementWithHistory(
       !previous.completed ||
       roundBytes(previous.completed) !== roundBytes(next.completed))
   ) {
-    const identity = options ?? {
+    let identity = options ?? {
       at: new Date().toISOString(),
       id: crypto.randomUUID(),
     };
+    if (!options && previous.pending) {
+      // Vor dem Archivieren sichern; auch nach Reload wird derselbe
+      // Versuch fortgesetzt und nicht als zweite Historienzeile gespeichert.
+      const prior = oldReceipt?.value;
+      if (prior?.previous === JSON.stringify(previous)) {
+        identity = { at: prior.at, id: prior.id };
+      } else {
+        const receipt: CompletionReceipt = {
+          version: 1, previous: JSON.stringify(previous), ...identity,
+        };
+        receiptRaw = JSON.stringify(receipt);
+        const key = completionKey(language);
+        store.setItem(key, receiptRaw);
+        if (store.getItem(key) !== receiptRaw)
+          throw Error("Placement completion receipt not saved");
+      }
+    }
     append(
       store,
       makeAttempt(language, next.completed, identity.at, identity.id),
@@ -262,4 +332,6 @@ export function savePlacementWithHistory(
   // Write verified archive before replacing the current result. The history
   // survives even if storage fills before the current-state write succeeds.
   savePlacement(store, previous, next);
+  if (receiptRaw) clearCompletionReceipt(store, language, receiptRaw);
+  return next;
 }

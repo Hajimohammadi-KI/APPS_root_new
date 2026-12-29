@@ -10,6 +10,7 @@ import {
   placementStep,
   readPlacement,
   savePlacementWithHistory,
+  recoverPlacementCompletion,
   readPlacementHistory,
   placementAttemptPrefix,
   type PlacementAttempt,
@@ -72,6 +73,7 @@ const words = {
     failed:
       "Your answer was not saved. The test has not advanced. Try saving again or pause and reopen it.",
     conflict: "Another tab advanced the test. Your previous selection was not counted. The saved question is now open; choose an answer again.",
+    recovered: "Your previously recorded final result was recovered. It is listed only once in your history.",
   },
   de: {
     title: "Adaptiver Einstufungscheck",
@@ -122,6 +124,7 @@ const words = {
     failed:
       "Deine Antwort wurde nicht gespeichert. Der Test ist nicht weitergegangen. Versuche es erneut oder öffne den Test nach einer Pause wieder.",
     conflict: "Ein anderer Tab hat den Test fortgesetzt. Deine vorherige Auswahl wurde nicht gewertet. Die gespeicherte Frage ist jetzt geöffnet; wähle erneut eine Antwort.",
+    recovered: "Dein bereits archiviertes Ergebnis wurde wiederhergestellt. Es erscheint nur einmal im Verlauf.",
   },
   fa: {
     title: "آزمون تطبیقی تعیین سطح",
@@ -167,6 +170,7 @@ const words = {
     failed:
       "پاسخ ذخیره نشد و آزمون جلو نرفت. دوباره تلاش کن یا آزمون را ببند و باز کن.",
     conflict: "آزمون در زبانهٔ دیگری جلو رفته است. انتخاب قبلی تو ثبت نشد. سؤال ذخیره‌شده باز شده؛ دوباره پاسخ را انتخاب کن.",
+    recovered: "نتیجهٔ نهایی که قبلاً ثبت شده بود بازیابی شد و فقط یک بار در تاریخچه دیده می‌شود.",
   },
 } as const;
 
@@ -675,6 +679,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
   const [support, setSupport] = useState<SupportLanguage>(language);
   const [failed, setFailed] = useState(false);
   const [conflict, setConflict] = useState(false);
+  const [recovered, setRecovered] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [history, setHistory] = useState<{
@@ -702,6 +707,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
         setState(current);
         setPick(undefined);
         setConflict(false);
+        setRecovered(false);
         setFailed(false);
       } catch {
         setFailed(true);
@@ -777,6 +783,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
       setState(current);
       setHistory(readPlacementHistory(localStorage, language, current.completed));
       setConflict(true);
+      setRecovered(false);
       setFailed(false);
       if (focus) focusQuestion();
       else setPick(undefined);
@@ -787,10 +794,12 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
         synchronize(current);
         return;
       }
-      savePlacementWithHistory(localStorage, state, value);
-      setState(value);
-      setHistory(readPlacementHistory(localStorage, language, value.completed));
+      const restored = recoverPlacementCompletion(localStorage, language);
+      const persisted = restored ?? savePlacementWithHistory(localStorage, state, value);
+      setState(persisted);
+      setHistory(readPlacementHistory(localStorage, language, persisted.completed));
       setConflict(false);
+      setRecovered(Boolean(restored));
       setFailed(false);
       if (focus) focusQuestion();
     };
@@ -809,6 +818,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
         }
       } catch { /* Beschaedigte Daten unveraendert lassen. */ }
       setConflict(false);
+      setRecovered(false);
       setFailed(true);
     } finally {
       savingRef.current = false;
@@ -831,10 +841,39 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
     };
     void write({ ...state, pending });
   }
+  async function recoverOnOpen() {
+    // Nach einem Reload den schon archivierten Abschluss unter demselben
+    // Speicherlock wiederherstellen, statt die letzte Frage neu zu bewerten.
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    const recover = () => {
+      const current = recoverPlacementCompletion(localStorage, language);
+      if (!current) return;
+      setState(current);
+      setHistory(readPlacementHistory(localStorage, language, current.completed));
+      setConflict(false);
+      setRecovered(true);
+      setFailed(false);
+      focusQuestion();
+    };
+    try {
+      if (navigator.locks?.request) {
+        await navigator.locks.request(placementKey(language), recover);
+      } else recover();
+    } catch { setFailed(true); }
+    finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
   function open() {
     setView("test");
     if (!question && !result) start();
-    else focusQuestion();
+    else {
+      focusQuestion();
+      if (question) void recoverOnOpen();
+    }
     dialog.current?.showModal();
   }
   function openPanel(panel: "history" | "survey") {
@@ -937,6 +976,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
         </header>
         {failed ? <p role="status" data-placement-save-failed="">{t.failed}</p> : null}
         {conflict ? <p role="status" data-placement-conflict="">{t.conflict}</p> : null}
+        {recovered ? <p role="status" data-placement-recovered="">{t.recovered}</p> : null}
         {failed && view === "test" && !question && !result ? (
           <button type="button" disabled={saving} onClick={start}>{t.start}</button>
         ) : null}

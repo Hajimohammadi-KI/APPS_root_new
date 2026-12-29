@@ -1,8 +1,9 @@
 {
   "publishedAt": "2026-12-29T12:16:00.202Z",
   "version": "27.4.71",
-  "webRelease": "2026.12.29.12",
+  "webRelease": "2026.12.29.13",
   "changes": [
+    "Recover an already archived placement result after a final save interruption without duplicate history entries.",
     "Placement checks no longer advance after failed saves; concurrent tabs resume the last saved question.",
     "Clearer conditional and ambiguous-subject guidance; additional case and subject–verb agreement repairs.",
     "Protect ambiguous sentence meanings and improve contextual grammar, age expressions and spelling feedback.",

@@ -1,8 +1,9 @@
 {
   "publishedAt": "2026-12-29T12:16:00.202Z",
   "version": "27.4.71",
-  "webRelease": "2026.12.29.15",
+  "webRelease": "2026.12.29.16",
   "changes": [
+    "Private support inbox with text or screenshot, ticket receipt, reply and withdrawal, plus metadata-only owner notifications.",
     "Safer placement recovery and concurrent saves; preserve review dates and quotation boundaries; protect PDF handoff and request limits.",
     "Use the hosted PDF Studio on public deployments, improve heading hierarchy, and clarify/correct additional grammar contexts.",
     "Recover an already archived placement result after a final save interruption without duplicate history entries.",

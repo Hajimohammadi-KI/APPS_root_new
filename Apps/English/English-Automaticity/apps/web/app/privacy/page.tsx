@@ -133,12 +133,13 @@ export default function PrivacyPage() {
 
           <section className="legal-card">
             <h2>Questions and deletion requests</h2>
+            <p>When private support is enabled, you may explicitly send a message or screenshot (or both), category, version and same-site page path. Your report and any reply are stored in the app’s private Vercel Blob inbox; only the owner can review them. No learning profile, unrelated answers or recordings are attached. A secret tracking code is stored in this browser; you can check replies or withdraw your report under My reports and replies. The active report is deleted on withdrawal or owner deletion. An optional notification service can read only report ID, category, time and status. Hosting request and security logs may be handled separately. Do not send sensitive information.</p>
             <p>
               Because this version does not create server-side learning
               accounts, local learning data is controlled from the device.
               {contact
                 ? ` For questions or feedback, write to ${contact}. Feedback reaches us as an ordinary email with your address and message; it is used only to reply and to improve the apps, and is deleted on request.`
-                : " You can download a local feedback report from Support. It contains only the text you enter, the category, app name and release. Nothing is submitted. Delete the file from your downloads separately."}
+                : " You can download a local feedback report from Support: selected text and optional screenshot, category, app name and release. The local download sends nothing. Delete downloaded files separately."}
             </p>
             <Link href={contact ? "/support#contact" : "/support#local-report"}>
               {contact

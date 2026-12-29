@@ -133,11 +133,12 @@ export default function PrivacyPage() {
           }
           title="Fragen und Support"
         >
+          <p>Bei aktiviertem privatem Support kannst du eine Nachricht oder einen Screenshot (oder beides), Kategorie, Version und eigenen Seitenpfad ausdrücklich senden. Der Bericht und die Antwort werden im privaten Vercel-Blob-Postfach der App gespeichert; nur das Besitzerkonto kann sie prüfen. Kein Lernprofil, andere Antworten oder Aufnahmen werden angehängt. Eine geheime Quittung bleibt im Browser; unter Meine Berichte und Antworten kannst du den Status prüfen oder zurückziehen. Beim Rückzug oder Löschen durch den Besitzer wird der aktive Bericht entfernt. Der optionale Benachrichtigungsdienst erhält nur Vorgangsnummer, Kategorie, Zeit und Status. Hosting- und Sicherheitsprotokolle können separat verarbeitet werden. Keine sensiblen Angaben senden.</p>
           Weil diese Version keine serverseitigen Lernkonten erstellt, werden
           lokale Lerndaten direkt auf deinem Gerät verwaltet.
           {contact
             ? ` Für Fragen oder Feedback schreibe an ${contact}. Feedback erreicht uns als gewöhnliche E-Mail mit deiner Adresse und Nachricht; es wird nur zum Antworten und zur Verbesserung der Apps genutzt und auf Wunsch gelöscht.`
-            : " Unter Hilfe kannst du einen Bericht als Textdatei speichern. Die Datei enthält nur deinen eingegebenen Text, die Kategorie, die App und ihre Version. Es wird nichts gesendet. Lösche die Datei bei Bedarf separat aus deinen Downloads."}
+            : " Unter Hilfe kannst du ausgewählten Text oder optionalen Screenshot, Kategorie, App und Version lokal speichern. Dabei wird nichts gesendet. Lösche die Datei bei Bedarf separat aus deinen Downloads."}
         </SectionBox>
       </div>
     </main>

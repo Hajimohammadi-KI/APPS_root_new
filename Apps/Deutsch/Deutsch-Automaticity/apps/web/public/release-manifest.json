@@ -1,8 +1,9 @@
 {
   "publishedAt": "2026-12-29T12:16:00.21Z",
   "version": "20.9.69",
-  "webRelease": "2026.12.29.15",
+  "webRelease": "2026.12.29.16",
   "changes": [
+    "Privates Support-Postfach mit Text oder Screenshot, Quittung, Antwort und Rückzug; Benachrichtigung nur mit Metadaten.",
     "Sichere Wiederherstellung und parallele Speicherung des Einstufungstests; korrekte Wiederholtermine und Zitatgrenzen; sichere PDF-Übergabe, Auswertungsanfragen und Ratenlimits.",
     "Gehostetes PDF Studio statt Localhost, korrekte Ueberschriftenstruktur und weitere kontextbezogene Grammatikhilfen.",
     "Bereits archiviertes Einstufungsergebnis nach Speicherunterbrechung ohne doppelte Verlaufseintraege wiederherstellen.",

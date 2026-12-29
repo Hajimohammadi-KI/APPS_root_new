@@ -3,10 +3,11 @@ export const FEEDBACK_EMAIL = "";
 
 export const FEEDBACK_MESSAGE_LIMIT = 1500;
 
-export type FeedbackCategory = "bug" | "content" | "idea" | "other";
+export type FeedbackCategory = "bug" | "content" | "question" | "idea" | "other";
 export const FEEDBACK_CATEGORIES: readonly FeedbackCategory[] = [
   "bug",
   "content",
+  "question",
   "idea",
   "other",
 ];
@@ -16,6 +17,7 @@ const labels = {
     app: "English Automaticity",
     bug: "Bug report",
     content: "Content problem",
+    question: "Support question",
     idea: "Idea or wish",
     other: "Other feedback",
     category: "Category",
@@ -27,6 +29,7 @@ const labels = {
     app: "DeutschFlow",
     bug: "Fehler melden",
     content: "Inhaltsproblem",
+    question: "Supportfrage",
     idea: "Idee oder Wunsch",
     other: "Sonstiges Feedback",
     category: "Kategorie",
@@ -116,3 +119,5 @@ export function feedbackEmail(
   const href = `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   return { ok: true, href, address, subject, body };
 }
+
+export { makeFeedbackZip, prepareFeedbackScreenshot, feedbackReportWithAttachment, screenshotInputAllowed, SCREENSHOT_INPUT_LIMIT, SCREENSHOT_OUTPUT_LIMIT } from "./feedback-attachment";

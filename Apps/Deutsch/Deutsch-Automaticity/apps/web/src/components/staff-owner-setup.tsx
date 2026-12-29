@@ -8,18 +8,19 @@ import { useState, type FormEvent } from "react";
  * ارتباط: /api/staff-setup کلید خصوصی و خالی‌بودن مخزن مشترک را سمت سرور کنترل می‌کند.
  * وضعیت‌های React موقتی‌اند؛ رمز و کلید در localStorage، گزارش یا URL نوشته نمی‌شوند.
  */
-export function StaffOwnerSetup({ language }: { language: "en" | "de" }) {
+export function StaffOwnerSetup({ language, migratingLegacy = false }: { language: "en" | "de"; migratingLegacy?: boolean }) {
   const t = (en: string, de: string) => (language === "en" ? en : de);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [setupKey, setSetupKey] = useState("");
   const [pending, setPending] = useState(false);
+  const [legacyConsent, setLegacyConsent] = useState(false);
   const [message, setMessage] = useState("");
   /** ورودی رویداد فرم است؛ خروجی Promise<void>. فقط پس از تأیید رمز، درخواست راه‌اندازی می‌فرستد. */
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || (migratingLegacy && !legacyConsent)) return;
     // از ساخت حساب با رمز تایپ‌شدهٔ اشتباه جلوگیری می‌کنیم؛ اعتبارسنجی امنیتی سرور نیز مستقل باقی است.
     if (password !== confirmation) {
       setMessage(
@@ -96,6 +97,7 @@ export function StaffOwnerSetup({ language }: { language: "en" | "de" }) {
         style={{ display: "grid", gap: 16, maxWidth: 520 }}
       >
         <fieldset disabled={pending} style={{ display: "contents" }}>
+          {migratingLegacy && <label><input type="checkbox" required checked={legacyConsent} onChange={(event) => setLegacyConsent(event.target.checked)} /> {t("I understand that the old shared role passwords will no longer work after setup.", "Ich verstehe, dass die früheren gemeinsamen Rollen-Passwörter nach der Einrichtung nicht mehr funktionieren.")}</label>}
           <label>
             {t("Your email", "Eigene E-Mail-Adresse")}
             <input

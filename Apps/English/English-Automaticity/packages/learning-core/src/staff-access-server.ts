@@ -311,6 +311,7 @@ export function requiredStaffRoles(path: string): readonly StaffRole[] | null {
       "/learning-core/feedback-review.html",
       "/api/learner-feedback/review",
       "/api/staff-accounts",
+      "/api/support-inbox/review",
     ].includes(decoded)
   )
     return ["developer"];
@@ -342,7 +343,9 @@ export async function protectStaffRequest(
   }
   const ownerPath =
     canonicalPath(url.pathname)?.startsWith("/staff/developer/accounts") ||
-    canonicalPath(url.pathname) === "/api/staff-accounts";
+    canonicalPath(url.pathname) === "/api/staff-accounts" ||
+    canonicalPath(url.pathname) === "/api/support-inbox/review" ||
+    canonicalPath(url.pathname)?.startsWith("/staff/developer/support-inbox");
   if (
     session &&
     roles.includes(session.role) &&
@@ -485,7 +488,6 @@ export async function staffSessionResponse(
           : {}),
         setupAvailable:
           !state &&
-          !availableLegacyRoles.length &&
           !!config.setupSecret &&
           config.setupSecret.length >= 32,
       });

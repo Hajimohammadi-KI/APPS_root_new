@@ -370,6 +370,7 @@ export function StaffPortal({ language }: { language: Language }) {
             ) : null}
             {message ? <p role="alert">{message}</p> : null}
           </form>
+          {legacy && access.setupAvailable ? <details className="mt-4"><summary>{t("Create your private owner account", "Privates Eigentümerkonto erstellen")}</summary><p>{t("Creating the owner account replaces the old shared role passwords. The owner can create individual staff accounts afterward. Only do this if you manage the app.", "Das Eigentümerkonto ersetzt die alten gemeinsamen Rollen-Passwörter. Danach können einzelne Teamkonten angelegt werden. Nur als Betreiber fortfahren.")}</p><StaffOwnerSetup language={language} migratingLegacy /></details> : null}
         </>
       ) : (
         <>
@@ -487,6 +488,9 @@ export function StaffPortal({ language }: { language: Language }) {
                     {t("Review user reports", "Nutzerrückmeldungen prüfen")}
                   </a>
                 </li>
+                {access.isOwner ? (
+                  <li><a href="/staff/developer/support-inbox">{t("Private support inbox", "Privates Support-Postfach")}</a></li>
+                ) : null}
                 {access.isOwner ? (
                   <li>
                     <a href="/staff/developer/accounts">

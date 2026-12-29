@@ -1,8 +1,9 @@
 {
   "publishedAt": "2026-12-29T12:16:00.21Z",
   "version": "20.9.69",
-  "webRelease": "2026.12.29.10",
+  "webRelease": "2026.12.29.11",
   "changes": [
+    "Konkrete Stil- und Bedeutungsvarianten; weitere Kasus- und Kongruenzkorrekturen.",
     "Mehrdeutige Satzlesarten werden geschützt; Verbklammer, finale Nebensätze und kontextgebundene Schreibfehler werden vorsichtig korrigiert.",
     "Die fokussierte Überschrift der Sprechübung bleibt unter der festen Kopfzeile sichtbar.",
     "Beim Beginn und Abschluss einer Sprechübung gilt auch direkt nach Mitternacht das tatsächliche lokale Datum.",

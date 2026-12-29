@@ -665,18 +665,23 @@ function germanChoice(s: string, n: Note) {
   // A feminine first noun is compatible with nominative and accusative.
   // Before a plural predicate, an animate plural after it may be the subject.
   // Never infer the semantic roles from word position or rewrite the verb.
-  if (
-    /^Die (?:Entscheidung|Maßnahme|Regelung|Änderung|Regel)(?:, die [^,;:]{3,110},)? betreffen (?:viele|mehrere|zahlreiche|einige) (?:Familien|Menschen|Personen|Betriebe|Unternehmen|Kunden|Mitarbeiter|Studierende)[.!?]?$/u.test(
-      s,
-    )
-  )
+  // Beide Lesarten am konkreten Satz zeigen, ohne die Rollen festzulegen.
+  const affects =
+    /^(Die (?:(?:neue|alte|geplante|aktuelle|vorgeschlagene|beschlossene) )?(?:Entscheidung|Maßnahme|Regelung|Änderung|Regel)(?:, die [^,;:]{3,110},)?) betreffen ((?:viele|mehrere|zahlreiche|einige) (?:Familien|Menschen|Personen|Betriebe|Unternehmen|Kunden|Mitarbeiter|Studierende))([.!?]?)$/u.exec(s);
+  if (affects) {
+    const head = affects[1]!, group = affects[2]!, punctuation = affects[3]!;
+    const mark = punctuation || ".";
+    const singular = head + " betrifft " + group + mark;
+    const plural = group[0]!.toUpperCase() + group.slice(1) + " betreffen " +
+      head[0]!.toLowerCase() + head.slice(1).replace(/,$/u, "") + mark;
     return n(
       "clarify",
-      "Die Entscheidung betrifft viele Familien. · Viele Familien betreffen die Entscheidung.",
-      "فاعل کدام است؟ اگر تصمیم بر خانواده‌ها اثر می‌گذارد، betrifft درست است. اگر Familien فاعل باشد، betreffen درست است. ترتیب کلمات به‌تنهایی فاعل را مشخص نمی‌کند؛ معنی موردنظرت را بررسی کن.",
-      "Which noun is the subject? If the decision affects the families, use betrifft. If the families are the subject, betreffen is correct. German word order alone does not determine the subject; check your intended meaning.",
-      "Was ist das Subjekt? Wirkt die Entscheidung auf die Familien, lautet das Verb betrifft. Sind die Familien das Subjekt, lautet es betreffen. Die Wortstellung allein bestimmt das Subjekt nicht; prüfe deine beabsichtigte Bedeutung.",
+      singular + " · " + plural,
+      "فاعل کدام است؟ اگر تصمیم یا مقررات بر افراد اثر می‌گذارد، betrifft درست است. اگر گروه افراد فاعل است، betreffen درست است. هر دو احتمال را با معنی موردنظرت مقایسه کن.",
+      "Which noun is the subject? If the decision or rule affects the group, use betrifft. If the group is the subject, betreffen is correct. Compare both readings with your intended meaning.",
+      "Was ist das Subjekt? Wirkt die Entscheidung oder Regelung auf die Gruppe, lautet das Verb betrifft. Ist die Gruppe das Subjekt, lautet es betreffen. Vergleiche beide Lesarten mit deiner beabsichtigten Bedeutung.",
     );
+  }
   const number = askNumber(s, "de", n);
   if (number) return number;
   const manner = mannerExample(s);
@@ -779,14 +784,17 @@ function conditionOrder(s: string, n: Note) {
         "Your word order is correct and sounds literary or emphatic. In neutral German the verb comes right after the comma.",
         "Deine Wortstellung ist richtig und klingt gehoben oder betont. Im neutralen Stil steht das Verb direkt nach dem Komma.",
       );
-    if (hypotheticalOrder(sentence))
+    if (hypotheticalOrder(sentence)) {
+      // Neutrale V2-Variante aus demselben Satz, nicht aus einem fremden Beispiel.
+      const neutral = /^((?:Wenn|Falls) [^,;:]+, )((?:ich|du|er|sie|es|wir|ihr|man|Sie)) (\p{Ll}+)( [^,;:]+)$/u.exec(sentence);
       return n(
         "style",
-        "Wenn ich Zeit hätte, würde ich dich besuchen.",
+        neutral ? neutral[1]! + neutral[3]! + " " + neutral[2]! + neutral[4]! : "Wenn ich Zeit hätte, würde ich dich besuchen.",
         "این ترتیب در گفتار و متن ادبی دیده می‌شود. در آلمانی معمولی، بعد از بخش wenn اول فعل می‌آید و بعد فاعل.",
         "This order occurs in speech and in literary texts. In neutral German the verb comes right after the wenn clause, before its subject.",
         "Diese Stellung kommt beim Sprechen und in literarischen Texten vor. Im neutralen Stil steht nach dem wenn-Satz zuerst das Verb und dann das Subjekt.",
       );
+    }
     if (spokenCondition(sentence))
       return n(
         "style",

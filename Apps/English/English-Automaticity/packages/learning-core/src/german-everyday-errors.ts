@@ -1019,6 +1019,33 @@ const rules: readonly Rule[] = [
       put("v", verb === "sein" ? "sind" : verb, "deNounVerbNumber");
     },
   ],
+  // Im eindeutigen Perfekt-Rahmen regiert helfen den Dativ, auch bei N-Deklination.
+  [
+    rx(
+      "^(?:ich|du|er|sie|wir|ihr|man|der (?:Lehrer|Mann|Arzt|Chef|Nachbar)|die (?:Lehrerin|Frau|Ärztin|Chefin|Nachbarin)) (?:habe|hast|hat|haben|habt) (?<d>den|einen) (?<n>Student|Junge|Kollege|Kunde|Patient|Mann|Lehrer|Arzt|Chef|Nachbar)(?: (?:gestern|heute|oft|schon|wirklich|nicht|sehr|auch|dabei))* geholfen" + stop,
+    ),
+    (m, put) => {
+      const noun = m.groups.n!;
+      if (!/^\p{Lu}/u.test(noun)) return;
+      put("d", m.groups.d === "den" ? "dem" : "einem", "deDativeVerb");
+      const inflected = nounIn(noun, "m", "dat");
+      if (inflected !== noun) put("n", inflected, "deDativeVerb");
+    },
+  ],
+  // Anrufen verlangt ein Akkusativobjekt; kein Eingriff in andere Dativrahmen.
+  [
+    rx(
+      "^(?<s>ich|du|er|sie|wir|ihr|man) (?:habe|hast|hat|haben|habt) (?<p>mir|dir|ihm|ihnen)(?: (?:gestern|heute|oft|schon|wirklich|nicht|auch|noch|wieder|früher))* angerufen" + stop,
+    ),
+    (m, put) => {
+      const p = m.groups.p!.toLowerCase();
+      if ((m.groups.s!.toLowerCase() === "ich" && p === "mir") ||
+          (m.groups.s!.toLowerCase() === "du" && p === "dir")) return;
+      if (m.groups.p === "Ihnen") return; // Formelle Anrede nicht stillschweigend umdeuten.
+      const target = { mir: "mich", dir: "dich", ihm: "ihn", ihnen: "sie" }[p as "mir" | "dir" | "ihm" | "ihnen"]!;
+      put("p", target, "deAccusativePronoun");
+    },
+  ],
   // Er hat mich geholfen. Das gefällt mich. Wie geht es dich?
   [
     rx(

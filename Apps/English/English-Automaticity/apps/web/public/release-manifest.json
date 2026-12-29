@@ -1,8 +1,9 @@
 {
   "publishedAt": "2026-12-29T12:16:00.202Z",
   "version": "27.4.71",
-  "webRelease": "2026.12.29.10",
+  "webRelease": "2026.12.29.11",
   "changes": [
+    "Clearer conditional and ambiguous-subject guidance; additional case and subject–verb agreement repairs.",
     "Protect ambiguous sentence meanings and improve contextual grammar, age expressions and spelling feedback.",
     "Focused speaking-practice headings stay visible below the fixed navigation bar.",
     "Oral practice now uses the actual local date at start and completion, even immediately after midnight.",

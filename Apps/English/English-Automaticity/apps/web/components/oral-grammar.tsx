@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { practiceDay } from "@automaticity/learning-core/automaticity";
 import { oralPatterns, type OralLanguage } from "./oral-grammar-bank";
 import {
   beginOralSession,
@@ -304,11 +305,14 @@ export function OralGrammar({
         focus();
         return;
       }
-      if (lastCompleted(current, choice)?.completedDay === day) return;
+      // Das Datum erst unter der Schreibsperre lesen: der Tageswechsel kann
+      // zwischen dem letzten UI-Refresh und dem Klick liegen.
+      const savedDay = practiceDay(new Date().toISOString());
+      if (lastCompleted(current, choice)?.completedDay === savedDay) return;
       const next = beginOralSession(
         language,
         choice,
-        day,
+        savedDay,
         crypto.randomUUID(),
         current,
       );
@@ -583,7 +587,8 @@ export function OralGrammar({
                       s,
                       stage.spoken ? accuracy : null,
                       stage.spoken ? ease : null,
-                      day,
+                      // Auch die letzte Antwort kann kurz nach Mitternacht erfolgen.
+                      practiceDay(new Date().toISOString()),
                       all,
                     ),
                   )

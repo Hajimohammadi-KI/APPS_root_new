@@ -7,6 +7,7 @@ import {
   staffSessionResponse,
   protectStaffRequest,
   staffAccountsResponse,
+  staffPasswordResponse,
   staffSetupResponse,
   type StaffConfig,
 } from "./staff-access-server";
@@ -719,4 +720,63 @@ test("first-owner setup needs the private key and cannot reopen registration", a
       await staffSessionResponse(request("/api/staff-session"), config, now)
     ).json(),
   ).toMatchObject({ configured: true, setupAvailable: false });
+});
+
+// Lehrkräfte ändern ausschließlich das eigene Passwort. Die anderen Konten
+// und ihre Sitzungen bleiben unangetastet; ein alter eigener Token verfällt.
+test("individual password change is private, scoped, and revokes old sessions", async () => {
+  const { owner, teacher, memory, config } = await fixture();
+  const teacherCookie = "language-staff-session=" + createStaffSession(teacher, config, now);
+  const ownerCookie = "language-staff-session=" + createStaffSession(owner, config, now);
+  const at = now + 1000;
+  const path = "/api/staff-password";
+  const next = "new-teacher-secret-from-private-form";
+  const body = { currentPassword: password, newPassword: next };
+  expect(requiredStaffRoles(path)).toEqual(["teacher", "developer"]);
+  expect(await protectStaffRequest(request(path, body, teacherCookie), config, at)).toBeNull();
+  expect((await staffPasswordResponse(request(path, body), config, at)).status).toBe(401);
+  expect((await staffPasswordResponse(request(path, body, teacherCookie, "https://evil.test"), config, at)).status).toBe(403);
+  expect((await staffPasswordResponse(request(path, {...body, id: owner.id}, teacherCookie), config, at)).status).toBe(400);
+  expect((await staffPasswordResponse(request(path, {...body, role: "developer"}, teacherCookie), config, at)).status).toBe(400);
+  expect((await staffPasswordResponse(request(path, {...body, currentPassword: next}, teacherCookie), config, at)).status).toBe(401);
+  expect((await staffPasswordResponse(request(path, {...body, newPassword: password}, teacherCookie), config, at)).status).toBe(400);
+  expect((await staffPasswordResponse(request(path, {...body, newPassword: "short"}, teacherCookie), config, at)).status).toBe(400);
+  expect(memory.value()!.accounts).toEqual([owner, teacher]);
+  const result = await staffPasswordResponse(request(path, body, teacherCookie), config, at);
+  expect(result.status).toBe(200);
+  expect(await result.json()).toEqual({changed: true});
+  expect(result.headers.get("set-cookie")).toContain("HttpOnly");
+  const freshCookie = result.headers.get("set-cookie")!.split(";")[0]!;
+  expect(await readStaffSession(teacherCookie.split("=")[1], config, at)).toBeNull();
+  expect((await readStaffSession(freshCookie.split("=")[1], config, at))?.role).toBe("teacher");
+  expect((await readStaffSession(ownerCookie.split("=")[1], config, at))?.isOwner).toBe(true);
+  expect(memory.value()!.accounts[0]).toEqual(owner);
+  expect(memory.value()!.accounts[1]?.passwordHash).not.toContain(next);
+  expect(memory.value()!.accounts[1]?.version).toBe(teacher.version+1);
+  expect((await staffAccountsResponse(request("/api/staff-accounts",undefined,freshCookie),config,at)).status).toBe(403);
+  const list = await staffAccountsResponse(request("/api/staff-accounts",undefined,ownerCookie),config,at);
+  const listing = await list.text();
+  expect(list.status).toBe(200);
+  expect(listing).toContain(teacher.email);
+  expect(listing).not.toContain("passwordHash");
+  expect(listing).not.toContain(next);
+  expect((await staffSessionResponse(request("/api/staff-session",{email:teacher.email,password}),config,at)).status).toBe(401);
+  expect((await staffSessionResponse(request("/api/staff-session",{email:teacher.email,password:next}),config,at)).status).toBe(200);
+});
+
+test("shared legacy sign-in cannot change a personal account password", async () => {
+  const config: StaffConfig = { sessionSecret: secret, store: memoryStore().store, teacherPassword: password };
+  const cookie = "language-staff-session=" + createStaffSession("teacher", config, now);
+  const result = await staffPasswordResponse(request("/api/staff-password", {currentPassword: password, newPassword: "another-private-password"}, cookie), config, now);
+  expect(result.status).toBe(403);
+});
+
+test("owner may also change their own private password without losing their role", async () => {
+  const { owner, teacher, memory, config } = await fixture();
+  const cookie = "language-staff-session=" + createStaffSession(owner,config,now);
+  const result = await staffPasswordResponse(request("/api/staff-password",{currentPassword:password,newPassword:"owner-private-new-password"},cookie),config,now+1000);
+  expect(result.status).toBe(200);
+  expect(memory.value()!.accounts[0]?.isOwner).toBe(true);
+  expect(memory.value()!.accounts[0]?.role).toBe("developer");
+  expect(memory.value()!.accounts[1]).toEqual(teacher);
 });

@@ -289,6 +289,7 @@ export function requiredStaffRoles(path: string): readonly StaffRole[] | null {
   const decoded = canonicalPath(path);
   if (decoded === null) return ["developer"];
   if (decoded === "/staff") return null;
+  if (decoded === "/api/staff-password") return both;
   if (/^\/staff\/developer(?:\/|$)/u.test(decoded)) return ["developer"];
   if (
     /^\/staff\//u.test(decoded) ||
@@ -727,6 +728,51 @@ export async function staffAccountsResponse(
         ? issueCookie(request, changed, config, now)
         : undefined,
     );
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+// Eigenes Passwort ändern: niemals eine fremde Konto-ID, Rolle oder E-Mail aus
+// dem Request übernehmen. Die Kontoidentität stammt nur aus der Sitzung.
+export async function staffPasswordResponse(
+  request: Request,
+  config: StaffConfig = staffConfigFromEnvironment(),
+  now = Date.now(),
+): Promise<Response> {
+  if (!sameOrigin(request)) return json({ error: "same_origin_required" }, 403);
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (throttled(request, now)) return json({ error: "try_later" }, 429);
+  try {
+    const state = await loadState(config);
+    const session = sessionFromState(sessionCookie(request), state, config, now);
+    if (!session) return json({ error: "staff_access_required" }, 401);
+    if (!state) return json({ error: "individual_account_required" }, 403);
+    const data = await readBody(request);
+    if (
+      Object.keys(data).some((key) => key !== "currentPassword" && key !== "newPassword") ||
+      typeof data.currentPassword !== "string" ||
+      typeof data.newPassword !== "string"
+    ) return json({ error: "invalid_request" }, 400);
+    const account = state.document.accounts.find((entry) => entry.id === session.id);
+    if (!account || !account.active) return json({ error: "staff_access_required" }, 401);
+    if (!(await verifyStaffPassword(data.currentPassword, account.passwordHash)))
+      return json({ error: "invalid_credentials" }, 401);
+    if (data.newPassword === data.currentPassword)
+      return json({ error: "password_unchanged" }, 400);
+    const changed: StaffAccount = {
+      ...account,
+      passwordHash: await hashStaffPassword(data.newPassword),
+      version: account.version + 1,
+      updatedAt: now,
+    };
+    // CAS verhindert, dass eine gleichzeitige Sperrung oder Rollenänderung
+    // überschrieben wird. Andere alte Sitzungen verlieren ihre Gültigkeit.
+    await config.store!.write({
+      schemaVersion: 1,
+      accounts: state.document.accounts.map((entry) => entry.id === account.id ? changed : entry),
+    }, state.etag);
+    return json({ changed: true }, 200, issueCookie(request, changed, config, now));
   } catch (error) {
     return failure(error);
   }

@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-30T09:46:41.025Z",
-  "version": "27.4.73",
-  "webRelease": "2026.12.30.18",
+  "publishedAt": "2026-12-30T11:34:53.733Z",
+  "version": "27.4.74",
+  "webRelease": "2026.12.30.19",
   "changes": [
+    "Personal password change for individual staff accounts, owner account overview and status management. No password or hash is returned in account listings.",
     "Show private owner setup only when server permits initial migration from legacy staff passwords.",
     "Recover support receipts across reloads and tabs; clear withdrawn codes explicitly, fix small-screen contact form and Settings landmark, and keep paused representative tasks unassessed. Preserve grammar-topic search and exact target-token evidence; keep online assessment off unless explicitly configured.",
     "Private support inbox with text or screenshot, ticket receipt, reply and withdrawal, plus metadata-only owner notifications.",

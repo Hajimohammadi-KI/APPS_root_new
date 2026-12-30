@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-30T09:46:41.026Z",
-  "version": "20.9.71",
-  "webRelease": "2026.12.30.18",
+  "publishedAt": "2026-12-30T11:34:53.756Z",
+  "version": "20.9.72",
+  "webRelease": "2026.12.30.19",
   "changes": [
+    "Personal password change for individual staff accounts, owner account overview and status management. No password or hash is returned in account listings.",
     "Privates Eigentümerkonto bei serverseitig erlaubter Migration alter Rollen-Passwörter anzeigen.",
     "Support-Quittungen nach Neuladen und zwischen Tabs sichern, zurückgezogene Quittungen gezielt entfernen; pausierte repräsentative Aufgaben bleiben unbewertet. Lokale unbewertete Hinweise bei Ausfall der Online-Auswertung; doppelte Hauptbereiche in Hilfe und Datenschutz entfernt.",
     "Privates Support-Postfach mit Text oder Screenshot, Quittung, Antwort und Rückzug; Benachrichtigung nur mit Metadaten.",

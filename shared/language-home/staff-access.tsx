@@ -381,6 +381,7 @@ export function StaffPortal({ language }: { language: Language }) {
                 ? t("Developer", "Entwicklung")
                 : t("Teacher", "Lehrkraft"))}
           </p>
+          {access.email ? <StaffOwnPasswordForm language={language} /> : null}
           <section>
             <h2>{t("Teacher menu", "Menü für Lehrkräfte")}</h2>
             <ul>
@@ -562,5 +563,67 @@ export function StaffWorkspaceBar() {
       </button>
       {logoutError ? <span role="alert">{logoutError}</span> : null}
     </nav>
+  );
+}
+
+// Jede Lehrkraft und jeder Entwickler kann das eigene Passwort privat ändern.
+// Das Formular sendet weder eine fremde Konto-ID noch eine Rollenänderung.
+export function StaffOwnPasswordForm({ language }: { language: Language }) {
+  const t = (en: string, de: string) => language === "en" ? en : de;
+  const [current, setCurrent] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    if (password !== confirmation || password === current) {
+      setMessage(t("Choose a different password and make sure both entries match.", "Wähle ein anderes Passwort und bestätige es korrekt."));
+      return;
+    }
+    setPending(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/staff-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: current, newPassword: password }),
+      });
+      if (!response.ok) {
+        setMessage(response.status === 401
+          ? t("Your current password or session is invalid. Sign in again if needed.", "Das aktuelle Passwort oder die Sitzung ist ungültig. Bei Bedarf erneut anmelden.")
+          : response.status === 429
+          ? t("Too many attempts. Try again later.", "Zu viele Versuche. Bitte später erneut versuchen.")
+          : t("The password could not be changed. Please reload and try again.", "Das Passwort konnte nicht geändert werden. Bitte neu laden und erneut versuchen."));
+        return;
+      }
+      setCurrent(""); setPassword(""); setConfirmation("");
+      setMessage(t("Your password was changed. Other existing sessions have expired.", "Dein Passwort wurde geändert. Andere bisherige Sitzungen sind abgelaufen."));
+      window.dispatchEvent(new Event("focus"));
+    } catch {
+      setMessage(t("Could not connect. Try again.", "Keine Verbindung. Bitte erneut versuchen."));
+    } finally { setPending(false); }
+  }
+  return (
+    <details lang={language} dir="ltr">
+      <summary>{t("Change my private password", "Mein privates Passwort ändern")}</summary>
+      <p>{t("If the owner gave you a temporary password, choose your own now. Neither the owner nor other staff can view it.", "Falls du ein vorläufiges Passwort vom Eigentümer erhalten hast, wähle jetzt dein eigenes. Weder der Eigentümer noch andere Mitarbeitende können es einsehen.")}</p>
+      <form onSubmit={submit} style={{ display: "grid", gap: 12, maxWidth: 480 }}>
+        <fieldset disabled={pending} style={{ display: "contents" }}>
+          <label>{t("Current password", "Aktuelles Passwort")}
+            <input name="currentPassword" type="password" autoComplete="current-password" maxLength={128} required value={current} onChange={(e) => setCurrent(e.target.value)} />
+          </label>
+          <label>{t("New password (12–128 characters)", "Neues Passwort (12–128 Zeichen)")}
+            <input name="newPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          <label>{t("Confirm new password", "Neues Passwort bestätigen")}
+            <input name="confirmation" type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmation} onChange={(e) => setConfirmation(e.target.value)} />
+          </label>
+          <button type="submit" disabled={pending}>{t("Change password", "Passwort ändern")}</button>
+        </fieldset>
+        {message ? <p role="status">{message}</p> : null}
+      </form>
+    </details>
   );
 }

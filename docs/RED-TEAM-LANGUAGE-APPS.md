@@ -77,3 +77,14 @@ RQ1/RQ2: [reproduzierbarer Vergleich](language-apps-redteam-research-2026-12-30.
 - Alle N01–N09 im Kandidaten korrigiert, E08 früher live verifiziert. Workflowstatus bleibt manuell unabhängig; keine Daten aus echten Lernerkonten. Erst nach Freigabe und finalem Live-Hashvergleich beider Domains als veröffentlicht markieren.
 
 - Abschliessende getrennte lokale Kernlaeufe: EN 15.016/15.016 und DE 15.016/15.016; Webtests 278/278 und 189/189. Root-Suite 853/853 (384.785 Assertions). Keine fehlgeschlagenen Tests in diesen Laeufen. Die zwei Builds und alle drei CI-Jobs waren bereits erfolgreich. Freigabe steht noch aus.
+
+## Produktionsfreigabe .23 und Abschluss des Live-Nachweises (30.12.2026)
+
+- Freigabe beider Apps durch die Eigentümerin, 16:54 Uhr MEZ. Beide ursprünglichen Produktionsdeployments READY (EN `dpl_9PHVvoPoFvhHQ8gYSFRTFvueKtzj`, DE `dpl_UvMVpHknfytpU38akeCSuGaTwQrk`).
+- 840 Grammatikprüfungen in isolierten Chromium/WebKit-Profilen (390 + 210 + 240), 12 Überschriften, 4 PDF-/Notebook-Links, 20 Dateihashes, 8 öffentliche Seiten und 6 anonyme Zugriffssperren erfolgreich; ausschließlich GET/HEAD und synthetische Sätze. Keine echten Lernerdaten angefasst.
+- Aktualisierte Roadmap und Freigabenachweis: Git-Commit `8d623e45f40032df573a5cd7bc4d29eee05300af`, 43/43 Tests. Abschließende Neuveröffentlichung derselben Release-ID: EN `dpl_7bphTd7sjoZpgUPpXUxAmKnqFDfj`, DE `dpl_8ocrVmBjrJv6x53rAw7ey3KWXNCW`, beide READY und kanonischen Domains zugeordnet.
+- **Live-Nachweis bestätigt**: `node scripts/verify-live-release-proof.mjs` meldete PASS für beide kanonischen Domains; Release-Marker und öffentliches Verbesserungsdokument bytegenau passend:
+  - EN SHA-256 `32155c9fa2843c679ad29e7439eea694c9421dd1ea478b2da704a6cb5f455a4c`
+  - DE SHA-256 `2650b153ad2a3d796fb0d9f37748281fbc55e85bdf8675007eb87a41acb6f97e`
+- Nach dem abschließenden Deployment erneut 20/20 Dateihashes, 8/8 öffentliche Routen, 6/6 Zugriffssperren und beide Release-Marker erfolgreich. Owner-Setup weiter verfügbar, Support-Postfach weiterhin inaktiv.
+- N01–N09 im veröffentlichten Build technisch korrigiert (11 direkte Reparaturen, 2 kontextgerechte Hinweise); das Panel umfasst 29 Befunde. Individuelle manuelle Review-Status bleiben getrennt. Keine Aussage über 99 % unbekannter Fehler, CEFR-Validität oder Lernwirksamkeit.

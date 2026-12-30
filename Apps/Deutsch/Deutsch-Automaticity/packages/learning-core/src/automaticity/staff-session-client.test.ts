@@ -130,7 +130,7 @@ test("verified server metadata determines account ownership and first setup avai
   });
 });
 
-test("the server's legacy roles reach the login form without granting ownership", async () => {
+test("the server's legacy roles permit setup only when server allows migration, without granting ownership", async () => {
   setup({ role: null });
   put("fetch", async () =>
     Response.json({
@@ -151,8 +151,23 @@ test("the server's legacy roles reach the login form without granting ownership"
   expect(values[0]).toMatchObject({
     role: null,
     configured: true,
-    setupAvailable: false,
+    setupAvailable: true,
     legacyRoles: ["teacher", "developer"],
     isOwner: false,
   });
+});
+
+test("owner setup is hidden after account creation or when a role is signed in", async () => {
+  const cases=[
+    {role:null,configured:true,setupAvailable:true,legacyRoles:[]},
+    {role:"developer",configured:true,setupAvailable:true,legacyRoles:["developer"]},
+    {role:null,configured:true,setupAvailable:false,legacyRoles:["teacher","developer"]},
+  ];
+  for(const value of cases){
+    setup({role:null});
+    put("fetch",async()=>Response.json(value));
+    const received: Array<{setupAvailable:boolean}>=[];
+    stop=watchStaffSession("/staff",data=>received.push(data),()=>{});
+    await settle();expect(received[0]?.setupAvailable).toBe(false);stop();stop=undefined;
+  }
 });

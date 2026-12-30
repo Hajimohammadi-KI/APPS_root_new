@@ -13,9 +13,10 @@ function setup(store = new Map()) {
       this.handlers[type] = handler;
     },
   });
+  const events=new Map();
   const answer = makeInput(),
     intent = makeInput(),
-    window = {};
+    window = {addEventListener:(type,fn)=>events.set(type,fn)};
   let errors = 0;
   vm.runInNewContext(source, {
     window,
@@ -30,7 +31,7 @@ function setup(store = new Map()) {
     intent,
     onError: () => errors++,
   });
-  return { drafts, answer, intent, store, errors: () => errors };
+  return { drafts, answer, intent, store, errors: () => errors, refresh:key=>events.get("storage")?.({key}) };
 }
 test("question changes and reload retain original text and help use separately", () => {
   const a = setup();
@@ -132,4 +133,22 @@ test("legacy upgrade: both versions editing the same field preserves candidate",
   expect(
     JSON.parse(store.get(key + ":merged")).conflictVersions[0].answer,
   ).toBe("candidate answer");
+});
+
+// Zwei bereits gespeicherte lokale Antworten dürfen bei der nächsten
+// Storage-Benachrichtigung nicht zu derselben Antwort werden.
+test("same question in two tabs preserves the local answer and archives both versions",()=>{
+ const a=setup(),key="automaticity:v2:de:grammar-draft:"+encodeURIComponent("A1:shared")+":merged";
+ const b=setup(a.store);
+ a.drafts.load("A1:shared");b.drafts.load("A1:shared");
+ a.answer.value="Antwort aus Tab A.";a.answer.handlers.input();
+ b.answer.value="Antwort aus Tab B.";b.answer.handlers.input();
+ a.refresh(key);b.refresh(key);
+ expect(a.answer.value).toBe("Antwort aus Tab A.");
+ expect(b.answer.value).toBe("Antwort aus Tab B.");
+ const stored=JSON.parse(a.store.get(key));
+ expect(stored.answer).toBe("Antwort aus Tab B.");
+ expect(stored.conflictVersions.some(v=>v.answer==="Antwort aus Tab A.")).toBe(true);
+ const c=setup(a.store);c.drafts.load("A1:shared");
+ expect(c.answer.value).toBe("Antwort aus Tab B.");
 });

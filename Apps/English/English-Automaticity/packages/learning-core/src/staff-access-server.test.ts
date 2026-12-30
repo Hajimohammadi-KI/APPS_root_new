@@ -780,3 +780,54 @@ test("owner may also change their own private password without losing their role
   expect(memory.value()!.accounts[0]?.role).toBe("developer");
   expect(memory.value()!.accounts[1]).toEqual(teacher);
 });
+
+// Ein vorläufiges Passwort darf keinen normalen Zugriff ermöglichen.
+// Die Rollen bleiben getrennt, bis die betroffene Person selbst ändert.
+test("new and reset staff accounts require a private replacement before protected access", async () => {
+  const { owner, teacher, memory, config } = await fixture();
+  const ownerCookie = "language-staff-session=" + createStaffSession(owner, config, now);
+  const oldTeacherCookie = "language-staff-session=" + createStaffSession(teacher, config, now);
+  const at = now + 1000;
+  const temporary = "temporary-password-for-synthetic-test";
+  const personal = "teacher-private-password-after-change";
+  const create = await staffAccountsResponse(request("/api/staff-accounts", {
+    action:"create", email:"new-developer@example.test", role:"developer", password:temporary, currentPassword:password
+  },ownerCookie),config,at);
+  expect(create.status).toBe(200);
+  const listing = await create.json();
+  expect(listing.accounts.find((x:any)=>x.email==="new-developer@example.test")?.passwordChangeRequired).toBe(true);
+  expect(JSON.stringify(listing)).not.toContain(temporary);
+  expect(JSON.stringify(listing)).not.toContain("passwordHash");
+  const reset = await staffAccountsResponse(request("/api/staff-accounts", {
+    action:"update", id:teacher.id, password:temporary, currentPassword:password
+  },ownerCookie),config,at);
+  expect(reset.status).toBe(200);
+  expect(await readStaffSession(oldTeacherCookie.split("=")[1],config,at)).toBeNull();
+  const logins = [["teacher",teacher.email,"/staff/practice"],["developer","new-developer@example.test","/roadmap.html"]] as const;
+  for(const [role,email,destination] of logins){
+    const login = await staffSessionResponse(request("/api/staff-session",{email,password:temporary,returnTo:destination}),config,at);
+    expect(login.status).toBe(200);
+    expect(await login.json()).toMatchObject({role,redirectTo:"/staff",passwordChangeRequired:true});
+    const cookie=login.headers.get("set-cookie")!.split(";")[0]!;
+    expect(await readStaffSession(cookie.split("=")[1],config,at)).toBeNull();
+    expect(await (await staffSessionResponse(request("/api/staff-session",undefined,cookie),config,at)).json()).toMatchObject({role,passwordChangeRequired:true});
+    for(const path of ["/staff/progress","/teacher","/lehrkraft","/staff/developer/accounts","/roadmap.html","/api/staff-accounts","/api/support-inbox/review","/learning-core/content-review.html"]){
+      expect(await protectStaffRequest(request(path,undefined,cookie),config,at)).not.toBeNull();
+    }
+    const changeBody={currentPassword:temporary,newPassword:personal};
+    expect(await protectStaffRequest(request("/api/staff-password",changeBody,cookie),config,at)).toBeNull();
+    const wrong=await staffPasswordResponse(request("/api/staff-password",{...changeBody,currentPassword:personal},cookie),config,at);
+    expect(wrong.status).toBe(401);
+    const changed=await staffPasswordResponse(request("/api/staff-password",changeBody,cookie),config,at);
+    expect(changed.status).toBe(200);
+    const nextCookie=changed.headers.get("set-cookie")!.split(";")[0]!;
+    expect(await readStaffSession(cookie.split("=")[1],config,at)).toBeNull();
+    expect((await readStaffSession(nextCookie.split("=")[1],config,at))?.role).toBe(role);
+    expect(await protectStaffRequest(request(destination,undefined,nextCookie),config,at)).toBeNull();
+    expect((await protectStaffRequest(request("/staff/developer/accounts",undefined,nextCookie),config,at))?.status).toBe(307);
+    expect((await staffSessionResponse(request("/api/staff-session",{email,password:temporary}),config,at)).status).toBe(401);
+    const record=memory.value()!.accounts.find(x=>x.email===email)!;
+    expect(!!record.passwordChangeRequired).toBe(false);
+  }
+  expect((await readStaffSession(ownerCookie.split("=")[1],config,at))?.isOwner).toBe(true);
+});

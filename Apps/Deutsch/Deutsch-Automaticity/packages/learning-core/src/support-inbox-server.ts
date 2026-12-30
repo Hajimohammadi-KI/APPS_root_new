@@ -2,6 +2,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { get, put, del, list, head } from "@vercel/blob";
 import { resolveProgressEtag } from "./progress-server";
+import { capacityCoordinator, type CapacityResult } from "./support-capacity";
 import { protectStaffRequest, staffConfigFromEnvironment } from "./staff-access-server";
 
 type Lang = "en" | "de";
@@ -10,7 +11,7 @@ type Status = "new" | "in_progress" | "resolved";
 type Attachment = { mime: "image/png" | "image/jpeg"; base64: string };
 type Ticket = {
   id: string; lang: Lang; category: Category; page: string; release: string;
-  message: string; attachment?: Attachment; tokenHash: string;
+  message: string; attachment?: Attachment; tokenHash: string; capacityReservation?: string;
   status: Status; reply: string; createdAt: string; updatedAt: string;
 };
 type Item = { ticket: Ticket; etag: string };
@@ -21,6 +22,9 @@ export interface SupportStore {
   write(path: string, ticket: Ticket, etag: string | null): Promise<string>;
   remove(path: string, etag: string): Promise<void>;
   list(prefix: string, limit: number, cursor?: string): Promise<{ paths: string[]; cursor?: string }>;
+  reserveCapacity?(lang: Lang, id: string): Promise<CapacityResult>;
+  releaseCapacity?(lang: Lang, id: string, reservation: string): Promise<boolean>;
+  capacityUsage?(lang: Lang): Promise<number | null>;
 }
 type Options = {
   store?: SupportStore | null;
@@ -154,7 +158,40 @@ export async function readSupportSummary(stream: ReadableStream<Uint8Array>): Pr
 function defaultStore(): SupportStore | null {
   const token = process.env.BLOB_READ_WRITE_TOKEN;
   if (!token) return null;
+  // Separater privater Schlüssel, damit Listen/Benachrichtigungen weiterhin
+  // ausschließlich die eigentlichen Berichte enthalten.
+  const ledgerPath=(lang:Lang)=>"language-support/inbox-capacity-v1/"+lang+".json";
+  const coordinator=capacityCoordinator({
+    async read(lang) {
+      const path=ledgerPath(lang);
+      const result=await get(path,{access:"private",token,useCache:false});
+      if(!result)return null;
+      if(result.statusCode!==200||!result.stream)throw Error("capacity_storage");
+      const data:unknown=JSON.parse(await bounded(result.stream,32_768));
+      if(!isObject(data)||data.schemaVersion!==1||!Array.isArray(data.entries)||data.entries.length>maxTickets||
+        !data.entries.every(e=>isObject(e)&&keys(e,["id","reservation"])&&validId(e.id)&&(e.reservation==="legacy"||validId(e.reservation)))||
+        new Set(data.entries.map(e=>e.id)).size!==data.entries.length)throw Error("capacity_invalid");
+      const transfer=result.blob.etag;
+      const metadata=transfer.startsWith("W/")?await head(path,{token}):null;
+      return {entries:data.entries as {id:string;reservation:string}[],etag:resolveProgressEtag(transfer,metadata?.etag)};
+    },
+    async write(lang,entries,etag){
+      await put(ledgerPath(lang),JSON.stringify({schemaVersion:1,entries}),{
+        access:"private",token,addRandomSuffix:false,contentType:"application/json",cacheControlMaxAge:0,
+        ...(etag===null?{allowOverwrite:false}:{allowOverwrite:true,ifMatch:etag})
+      });
+    },
+    async inventory(lang){
+      const result=await list({token,prefix:prefix(lang),limit:maxTickets});
+      const ids=result.blobs.map(b=>b.pathname.slice(prefix(lang).length,-5));
+      if(result.blobs.some(b=>!b.pathname.startsWith(prefix(lang))||!b.pathname.endsWith(".json"))||!ids.every(validId)||new Set(ids).size!==ids.length)throw Error("capacity_invalid_inventory");
+      return {ids,complete:!result.hasMore};
+    },
+  },maxTickets);
   return {
+    reserveCapacity:coordinator.reserve,
+    releaseCapacity:coordinator.release,
+    capacityUsage:coordinator.usage,
     async read(path) {
       const result = await get(path, { access: "private", token, useCache: false });
       if (!result) return null;
@@ -216,7 +253,7 @@ function receipt(ticket: Ticket) {
   return { id: ticket.id, status: ticket.status, reply: ticket.reply, createdAt: ticket.createdAt, updatedAt: ticket.updatedAt };
 }
 function detail(item: Item) {
-  const { tokenHash: _, ...safe } = item.ticket;
+  const { tokenHash: _, capacityReservation: _reservation, ...safe } = item.ticket;
   return { ...safe, etag: item.etag };
 }
 function createFields(v: Record<string, unknown>, lang: Lang, now: Date): Ticket | null {
@@ -242,8 +279,8 @@ async function receptionReady(options:Options): Promise<boolean> {
   try {const state=await staffConfigFromEnvironment().store?.read();return !!state?.document.accounts.some(account=>account.isOwner&&account.active&&account.role==="developer");} catch {return false;}
 }
 
-// Lokaler Schreibschutz fuer die Kapazitaetspruefung. Andere Serverless-
-// Instanzen sind nicht atomar gekoppelt; die Inventargrenze bleibt best effort.
+// Nur für injizierte Testadapter ohne Ledger. Der Produktionsadapter nutzt
+// atomare Kapazitätsreservierungen über alle Serverless-Instanzen.
 const capacityCheckActive = new Set<Lang>();
 
 export async function supportInboxResponse(request: Request, lang: Lang, options: Options = {}): Promise<Response> {
@@ -269,11 +306,24 @@ export async function supportInboxResponse(request: Request, lang: Lang, options
       const path = pathFor(lang, ticket.id);
       const old = await store.read(path);
       if (old) return sameCreate(old.ticket, ticket) ? respond({ id: ticket.id, token: v.token, status: old.ticket.status }) : error("conflict", 409);
-      if (capacityCheckActive.has(lang)) return error("storage", 503);
-      capacityCheckActive.add(lang);
+      const localCapacity = !store.reserveCapacity;
+      if (localCapacity && capacityCheckActive.has(lang)) return error("storage", 503);
+      if (localCapacity) capacityCheckActive.add(lang);
       try {
-      const inventory = await store.list(prefix(lang), maxTickets);
-      if (inventory.paths.length >= maxTickets || inventory.cursor) return error("inbox_full", 503);
+      if(store.reserveCapacity){
+        const result=await store.reserveCapacity(lang,ticket.id);
+        if(result.status!=="reserved"){
+          if(result.status==="pending"){
+            const previous=await store.read(path);
+            if(previous) return sameCreate(previous.ticket,ticket)?respond({id:ticket.id,token:v.token,status:previous.ticket.status}):error("conflict",409);
+          }
+          return error(result.status==="full"?"inbox_full":"storage",503);
+        }
+        ticket.capacityReservation=result.reservation;
+      } else {
+        const inventory = await store.list(prefix(lang), maxTickets);
+        if (inventory.paths.length >= maxTickets || inventory.cursor) return error("inbox_full", 503);
+      }
       try { await store.write(path, ticket, null); }
       catch {
         const previous = await store.read(path);
@@ -283,14 +333,19 @@ export async function supportInboxResponse(request: Request, lang: Lang, options
       // Nur nach erfolgreicher Speicherung, ohne Text, Token, Screenshot oder IP.
       try { (options.notify ?? (m => console.info("language-support-report-received-v1", JSON.stringify(m))))({ id: ticket.id, lang, category: ticket.category }); } catch { /* Benachrichtigung ist optional. */ }
       return respond({ id: ticket.id, token: v.token, status: ticket.status }, 201);
-      } finally { capacityCheckActive.delete(lang); }
+      } finally { if(localCapacity)capacityCheckActive.delete(lang); }
     }
     if (!["status","withdraw"].includes(v.action) || !keys(v, ["action","id","token"]) || !validId(v.id) || !validToken(v.token)) return error("invalid");
     const path = pathFor(lang, v.id), item = await store.read(path);
     if (!item || !matches(item.ticket, v.token)) return error("not_found", 404);
-    if (v.action === "withdraw") { await store.remove(path, item.etag); return respond({ withdrawn: true }); }
+    if (v.action === "withdraw") { await store.remove(path, item.etag); await releaseAfterDelete(store,lang,item.ticket); return respond({ withdrawn: true }); }
     return respond(receipt(item.ticket));
   } catch { return error("storage", 503); }
+}
+// Das Löschen des Berichts ist endgültig; ein fehlgeschlagener Ledger-
+// Abgleich darf nie eine weitere Reservierung ohne Nachweis freigeben.
+async function releaseAfterDelete(store:SupportStore,lang:Lang,ticket:Ticket){
+  try{await store.releaseCapacity?.(lang,ticket.id,ticket.capacityReservation??"legacy");}catch{/* Platz konservativ belegt lassen. */}
 }
 // Begrenzter, rein metadatenbasierter Bestands-Snapshot fuer den Besitzer.
 // Bei mehr als fuenf Seiten oder wiederholtem Cursor nur Untergrenze anzeigen.
@@ -309,7 +364,9 @@ async function supportCapacity(store: SupportStore, lang: Lang) {
     cursors.add(batch.cursor); cursor = batch.cursor;
   }
   const count = ids.size;
-  return { count, limit: maxTickets, warning: count >= 160, full: count >= maxTickets, complete };
+  const reserved=await store.capacityUsage?.(lang);
+  const occupied=Math.max(count,reserved??0);
+  return { count, limit: maxTickets, warning: occupied >= 160, full: occupied >= maxTickets, complete, ...(reserved!=null?{reserved}: {}) };
 }
 
 export async function supportInboxReviewResponse(request: Request, lang: Lang, options: Options = {}): Promise<Response> {
@@ -351,7 +408,7 @@ export async function supportInboxReviewResponse(request: Request, lang: Lang, o
     if (!item) return error("not_found", 404);
     if (v.action === "detail") return respond(detail(item));
     if (typeof v.etag !== "string" || v.etag !== item.etag) return error("conflict", 409);
-    if (v.action === "delete") { await store.remove(path, item.etag); return respond({ deleted: true }); }
+    if (v.action === "delete") { await store.remove(path, item.etag); await releaseAfterDelete(store,lang,item.ticket); return respond({ deleted: true }); }
     if (!statuses.includes(v.status as string) || !textField(v.reply, 1500)) return error("invalid");
     const ticket: Ticket = { ...item.ticket, status: v.status as Status, reply: v.reply.trim(), updatedAt: (options.now ?? (() => new Date()))().toISOString() };
     const etag = await store.write(path, ticket, item.etag);

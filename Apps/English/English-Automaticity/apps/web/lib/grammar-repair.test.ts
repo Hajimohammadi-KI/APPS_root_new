@@ -120,7 +120,17 @@ function page(
       ],
     ],
   };
+  // Der Grammar Lab speichert jetzt auch die aktuelle Aufgabe in der URL.
+  // Das Browser-Testdouble muss URL und History realistisch abbilden.
+  const location = { href: "https://app.test/grammar" };
+  const history = {
+    replaceState(_state: unknown, _title: string, url: URL | string) {
+      location.href = new URL(url, location.href).href;
+    },
+  };
   const context: Record<string, unknown> = {
+    URL, location, history,
+    navigator: { locks: { request: async (_key: string, operation: () => unknown) => operation() } },
     document: { createElement: () => new Element() },
     $: get,
     $$: () => [],
@@ -137,7 +147,8 @@ function page(
     exerciseCount: () => 1,
     curriculum: { A1: ["Be"] },
     completedSet: completed,
-    saveProgress: () => {},
+    // Die produktive saveProgress-Funktion erhält die neue Abschluss-ID.
+    saveProgress: async (newCompletion?: string) => { if(newCompletion) completed.add(newCompletion); },
     renderCurriculum: () => {},
     dailyContext: null,
     Date,

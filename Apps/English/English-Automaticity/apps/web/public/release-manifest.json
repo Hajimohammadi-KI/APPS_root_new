@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-30T11:34:53.733Z",
-  "version": "27.4.74",
-  "webRelease": "2026.12.30.19",
+  "publishedAt": "2026-12-30T12:27:48.825Z",
+  "version": "27.4.75",
+  "webRelease": "2026.12.30.20",
   "changes": [
+    "Require private replacement of temporary staff passwords before staff access; narrow German dative repair and ambiguity prompts; atomic support capacity reservations; clarify rejected owner activation key.",
     "Personal password change for individual staff accounts, owner account overview and status management. No password or hash is returned in account listings.",
     "Show private owner setup only when server permits initial migration from legacy staff passwords.",
     "Recover support receipts across reloads and tabs; clear withdrawn codes explicitly, fix small-screen contact form and Settings landmark, and keep paused representative tasks unassessed. Preserve grammar-topic search and exact target-token evidence; keep online assessment off unless explicitly configured.",
@@ -50,5 +51,6 @@
     "Compare spelling changes with the full draft. Check agreement, verb forms and comparisons without changing your original.",
     "Review contractions, verb forms, comparisons and spelling together in your own writing. Suggestions stay ungraded.",
     "Review several suggestions together in a longer sentence. Offline checks now cover more verb forms, articles and clause boundaries."
-  ]
+  ],
+  "desktopVersion": "27.4.69"
 }

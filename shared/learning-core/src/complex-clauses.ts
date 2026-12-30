@@ -234,7 +234,40 @@ const dativeNote = {
   fa: "مفعول این فعل داتیو است. اینجا حرف تعریف یا ضمیر ملکی را برای اسم مذکر مفرد به شکل داتیو بنویس.",
 };
 const dative = (word: string) => word.slice(0, -1) + "m";
+// Bei einer eindeutigen Singularform korrigieren wir Artikel und n-Deklination
+// gemeinsam. "den Kollegen" kann korrekt Plural sein; "den Kollege" bleibt
+// eine Frage nach der Anzahl statt einer erzwungenen Bedeutungsänderung.
+const weakHelpForms: Record<string, string> = {
+  Kollege: "Kollegen", Student: "Studenten", Kunde: "Kunden",
+  Patient: "Patienten", Junge: "Jungen", Experte: "Experten", Zeuge: "Zeugen",
+};
+const weakHelpArticle: Record<string, string> = {
+  der: "dem", dem: "dem", ein: "einem", einen: "einem", einem: "einem",
+  mein: "meinem", meinen: "meinem", meinem: "meinem",
+  dein: "deinem", deinen: "deinem", deinem: "deinem",
+};
+const fixWeakHelp = (phrase: string) => {
+  const [article, noun] = phrase.split(" ");
+  return weakHelpArticle[article!] + " " + weakHelpForms[noun!];
+};
+const weakHelpNote = {
+  en: "Helfen requires the dative. This masculine weak noun needs -n or -en in the dative singular as well as a matching article.",
+  de: "Helfen verlangt den Dativ. Bei diesem schwachen maskulinen Nomen müssen Dativartikel und die Endung -n bzw. -en zusammenpassen.",
+  fa: "فعل helfen مفعول داتیو می‌خواهد. در اسم مذکر ضعیف، علاوه بر آرتیکل داتیو، پسوند n یا en هم لازم است.",
+};
 const german: Construction[] = [
+  {
+    ruleId: "weakHelpRecipientPresent",
+    pattern: /^(?:Ich helfe|Du hilfst|Er hilft|Sie hilft|Wir helfen|Ihr helft|Sie helfen) (?:heute |gerade |schon )?((?:der|dem|ein|einen|einem|mein|meinen|meinem|dein|deinen|deinem) (?:Kollege|Student|Kunde|Patient|Junge|Experte|Zeuge))(?=[.!?]?$)/dgu,
+    replace: fixWeakHelp,
+    note: weakHelpNote,
+  },
+  {
+    ruleId: "weakHelpRecipientPerfect",
+    pattern: /^(?:Ich habe|Du hast|Er hat|Sie hat|Wir haben|Ihr habt|Sie haben) (?:gestern |heute |schon |damals |kürzlich )?((?:der|dem|ein|einen|einem|mein|meinen|meinem|dein|deinen|deinem) (?:Kollege|Student|Kunde|Patient|Junge|Experte|Zeuge))(?= geholfen[.!?]?$)/dgu,
+    replace: fixWeakHelp,
+    note: weakHelpNote,
+  },
   // Masculine nominative "der" identifies the matrix subject. An
   // accusative "den" starts its relative clause. Do not infer this from
   // ambiguous "die" or "das", where a fronted object may look identical.

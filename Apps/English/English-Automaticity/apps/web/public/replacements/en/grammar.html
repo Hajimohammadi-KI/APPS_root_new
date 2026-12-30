@@ -2051,10 +2051,9 @@
             localStorage.setItem(progressKey,bytes);
             if(localStorage.getItem(progressKey)!==bytes)throw Error("Progress write not retained");
           };
-          // Serialize same-origin edits across tabs where supported. Older
-          // browsers still reread the stored record immediately before saving.
-          if (navigator.locks?.request) await navigator.locks.request(progressKey, apply);
-          else apply();
+          // Auch ohne Web Locks serialisiert der gemeinsame IndexedDB-Mutex.
+          // Ohne beide APIs bleibt der nicht gespeicherte Entwurf erhalten.
+          await window.AutomaticityText.withLearningWriteLock(progressKey, apply);
         };
         const topicCompleted = (level, topic) =>
           Array.from({ length: exerciseCount(level, topic) }, (_, index) =>
@@ -2613,8 +2612,7 @@
             if (localStorage.getItem(key) !== bytes) throw Error("Answer write not retained");
           };
           try {
-            if (navigator.locks?.request) await navigator.locks.request(key, apply);
-            else apply();
+            await window.AutomaticityText.withLearningWriteLock(key, apply);
             return stillCurrent();
           } catch {
             if (stillCurrent()) {

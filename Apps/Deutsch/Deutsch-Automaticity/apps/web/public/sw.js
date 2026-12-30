@@ -3,7 +3,7 @@
 // Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
 // Refresh the device report layout without clearing saved learner observations.
 // Refresh English and German review forms without touching learner choices.
-const CACHE = "deutschflow-web-2026.12.30.19";
+const CACHE = "deutschflow-web-2026.12.30.20";
 // Every Next.js document needs its own build assets.
 const APP_PAGES = [
   "/",

@@ -222,6 +222,8 @@ test("turning online feedback off while status loads prevents sending the senten
 });
 test("both target languages send an explicit authorized request and retain rich tutor feedback", async () => {
   for (const language of ["de", "en"]) {
+    // Sprachabhängige Antwort und Korrektur müssen dieselbe Aussage tragen.
+    const response = language === "de" ? request.response : "I has participated.";
     const evaluation = {
       verdict: "needs_revision",
       targetUsed: true,
@@ -235,9 +237,9 @@ test("both target languages send an explicit authorized request and retain rich 
       errors: [
         {
           category: "Auxiliary",
-          original: "bin",
-          correction: "habe",
-          explanation: "Perfekt with haben",
+          original: language === "de" ? "bin" : "has",
+          correction: language === "de" ? "habe" : "have",
+          explanation: language === "de" ? "Perfekt with haben" : "I takes have",
         },
       ],
       translationFa: "من شرکت کرده‌ام.",
@@ -253,13 +255,13 @@ test("both target languages send an explicit authorized request and retain rich 
         },
       ],
     );
-    const result = await tutor.request({ ...request, language }, true);
+    const result = await tutor.request({ ...request, language, response }, true);
     expect(result.ok).toBe(true);
     expect(result.evaluation.translationFa).toBe(evaluation.translationFa);
     const sent = JSON.parse(calls[1].options.body);
     expect(sent.consent).toBe(true);
     expect(sent.targetLanguage).toBe(language);
-    expect(sent.learnerInput).toBe(request.response);
+    expect(sent.learnerInput).toBe(response);
   }
 });
 test("malformed and contradictory AI outputs never become a valid correction", async () => {

@@ -41,7 +41,7 @@ class CancelledError extends Error {}
 export function staffAccountMetadata(account: StaffAccount) {
   const { id, email, role, isOwner, active, version, createdAt, updatedAt } =
     account;
-  return { id, email, role, isOwner, active, version, createdAt, updatedAt };
+  return { id, email, role, isOwner, active, version, createdAt, updatedAt, ...(account.passwordChangeRequired ? { passwordChangeRequired: true } : {}) };
 }
 
 /**
@@ -94,7 +94,7 @@ export async function runStaffAdminCommand(
     if (accounts.some((account) => account.email === email))
       throw new StaffAdminError("email_in_use");
     changed = await createStaffAccount(
-      { email, password: command.password, role: command.role },
+      { email, password: command.password, role: command.role, passwordChangeRequired: true },
       now,
     );
     accounts.push(changed);
@@ -112,6 +112,7 @@ export async function runStaffAdminCommand(
       target.email = email;
     } else if (command.action === "password") {
       target.passwordHash = await hashStaffPassword(command.password);
+      if (!target.isOwner) target.passwordChangeRequired = true;
     } else {
       // حتی مالک دیگر هم نمی‌تواند حساب مالک را غیرفعال کند؛ راه مدیریت نباید بسته شود.
       if (target.isOwner || target.id === actor.id)

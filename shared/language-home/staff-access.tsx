@@ -26,6 +26,7 @@ type Access = {
   configured: boolean;
   email: string | null;
   isOwner: boolean;
+  passwordChangeRequired: boolean;
   setupAvailable: boolean;
   legacyRoles: readonly StaffRole[];
 };
@@ -37,6 +38,7 @@ const emptyAccess: Access = {
   configured: true,
   email: null,
   isOwner: false,
+  passwordChangeRequired: false,
   setupAvailable: false,
   legacyRoles: [],
 };
@@ -78,7 +80,7 @@ export function StaffAccessProvider({
     return watchStaffSession(
       pathname,
       (data) => {
-        if (data.role) document.documentElement.dataset.staffRole = data.role;
+        if (data.role && !data.passwordChangeRequired) document.documentElement.dataset.staffRole = data.role;
         else document.documentElement.removeAttribute("data-staff-role");
         setVerifiedPath(pathname);
         setAccess({
@@ -88,6 +90,7 @@ export function StaffAccessProvider({
           configured: data.configured,
           email: data.email,
           isOwner: data.isOwner,
+          passwordChangeRequired: data.passwordChangeRequired === true,
           setupAvailable: data.setupAvailable,
           legacyRoles: data.legacyRoles ?? [],
         });
@@ -129,7 +132,7 @@ export function StaffRouteGuard({ children }: { children: ReactNode }) {
   const t = (en: string, de: string) => (access.language === "en" ? en : de);
   if (pathname === "/staff" || pathname === "/staff/") return children;
   if (
-    access.active &&
+    access.active && !access.passwordChangeRequired &&
     (!pathname?.startsWith("/staff/developer") || access.role === "developer")
   )
     return children;
@@ -165,7 +168,7 @@ export function StaffOnly({
   roles?: readonly StaffRole[];
 }) {
   const access = useStaffAccess();
-  return access.active && access.role && (!roles || roles.includes(access.role))
+  return access.active && !access.passwordChangeRequired && access.role && (!roles || roles.includes(access.role))
     ? children
     : null;
 }
@@ -372,6 +375,12 @@ export function StaffPortal({ language }: { language: Language }) {
           </form>
           {legacy && access.setupAvailable ? <details className="mt-4"><summary>{t("Create your private owner account", "Privates Eigentümerkonto erstellen")}</summary><p>{t("Creating the owner account replaces the old shared role passwords. The owner can create individual staff accounts afterward. Only do this if you manage the app.", "Das Eigentümerkonto ersetzt die alten gemeinsamen Rollen-Passwörter. Danach können einzelne Teamkonten angelegt werden. Nur als Betreiber fortfahren.")}</p><StaffOwnerSetup language={language} migratingLegacy /></details> : null}
         </>
+      ) : access.passwordChangeRequired ? (
+        <section>
+          <h2>{t("Choose your own password before continuing", "Wähle vor dem Fortfahren dein eigenes Passwort")}</h2>
+          <p>{t("Your temporary password does not grant access to teaching or development tools. Replace it now.", "Das vorläufige Passwort erlaubt keinen Zugriff auf Lehrkraft- oder Entwicklungsfunktionen. Ersetze es jetzt.")}</p>
+          <StaffOwnPasswordForm language={language} requiredChange />
+        </section>
       ) : (
         <>
           <p>
@@ -568,7 +577,7 @@ export function StaffWorkspaceBar() {
 
 // Jede Lehrkraft und jeder Entwickler kann das eigene Passwort privat ändern.
 // Das Formular sendet weder eine fremde Konto-ID noch eine Rollenänderung.
-export function StaffOwnPasswordForm({ language }: { language: Language }) {
+export function StaffOwnPasswordForm({ language, requiredChange = false }: { language: Language; requiredChange?: boolean }) {
   const t = (en: string, de: string) => language === "en" ? en : de;
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
@@ -606,7 +615,7 @@ export function StaffOwnPasswordForm({ language }: { language: Language }) {
     } finally { setPending(false); }
   }
   return (
-    <details lang={language} dir="ltr">
+    <details lang={language} dir="ltr" open={requiredChange || undefined}>
       <summary>{t("Change my private password", "Mein privates Passwort ändern")}</summary>
       <p>{t("If the owner gave you a temporary password, choose your own now. Neither the owner nor other staff can view it.", "Falls du ein vorläufiges Passwort vom Eigentümer erhalten hast, wähle jetzt dein eigenes. Weder der Eigentümer noch andere Mitarbeitende können es einsehen.")}</p>
       <form onSubmit={submit} style={{ display: "grid", gap: 12, maxWidth: 480 }}>

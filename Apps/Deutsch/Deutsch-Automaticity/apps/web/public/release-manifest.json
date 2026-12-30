@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-30T11:34:53.756Z",
-  "version": "20.9.72",
-  "webRelease": "2026.12.30.19",
+  "publishedAt": "2026-12-30T12:27:48.827Z",
+  "version": "20.9.73",
+  "webRelease": "2026.12.30.20",
   "changes": [
+    "Require private replacement of temporary staff passwords before staff access; narrow German dative repair and ambiguity prompts; atomic support capacity reservations; clarify rejected owner activation key.",
     "Personal password change for individual staff accounts, owner account overview and status management. No password or hash is returned in account listings.",
     "Privates Eigentümerkonto bei serverseitig erlaubter Migration alter Rollen-Passwörter anzeigen.",
     "Support-Quittungen nach Neuladen und zwischen Tabs sichern, zurückgezogene Quittungen gezielt entfernen; pausierte repräsentative Aufgaben bleiben unbewertet. Lokale unbewertete Hinweise bei Ausfall der Online-Auswertung; doppelte Hauptbereiche in Hilfe und Datenschutz entfernt.",
@@ -50,5 +51,6 @@
     "Übe Relativsätze, Kommas und die passenden Verbformen. Dein eigener Text bleibt erhalten.",
     "Die Seitenleiste und die Rückmeldung zum Schreiben wurden in der lokalen Vorschau geprüft.",
     "Die Offline-Prüfung erkennt mehr Fehler in längeren Sätzen. Hinweise zu Nebensätzen, Artikeln und Kommas lassen sich zusammen prüfen."
-  ]
+  ],
+  "desktopVersion": "20.9.67"
 }

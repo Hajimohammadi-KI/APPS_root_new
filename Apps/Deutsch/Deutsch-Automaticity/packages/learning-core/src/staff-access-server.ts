@@ -34,6 +34,7 @@ export interface StaffSession {
   isOwner: boolean;
   version: number;
   expiresAt: number;
+  passwordChangeRequired?: boolean;
 }
 const cookieName = "language-staff-session";
 const lifetime = 8 * 60 * 60;
@@ -233,6 +234,7 @@ function sessionFromState(
           isOwner: account.isOwner,
           version: account.version,
           expiresAt: fields.expires,
+          ...(account.passwordChangeRequired ? { passwordChangeRequired: true } : {}),
         }
       : null;
   } catch {
@@ -244,8 +246,11 @@ export async function readStaffSession(
   value: string | null | undefined,
   config: StaffConfig,
   now = Date.now(),
+  allowPasswordChangeOnly = false,
 ): Promise<StaffSession | null> {
-  return sessionFromState(value, await loadState(config), config, now);
+  const session = sessionFromState(value, await loadState(config), config, now);
+  // Ein Startpasswort autorisiert keinen Zugriff auf geschützte Inhalte.
+  return session?.passwordChangeRequired && !allowPasswordChangeOnly ? null : session;
 }
 /** فقط کوکی HttpOnly نشست استخراج می‌شود؛ هیچ انتخاب یا دادهٔ زبان‌آموز خوانده یا نوشته نمی‌شود. */
 function sessionCookie(request: Request): string | null {
@@ -337,7 +342,7 @@ export async function protectStaffRequest(
   let session: StaffSession | null = null;
   if (sessionCookie(request)) {
     try {
-      session = await readStaffSession(sessionCookie(request), config, now);
+      session = await readStaffSession(sessionCookie(request), config, now, canonicalPath(url.pathname) === "/api/staff-password");
     } catch {
       return json({ error: "storage_unavailable" }, 503);
     }
@@ -438,6 +443,7 @@ function accountMetadata(account: StaffAccount) {
     role: account.role,
     isOwner: account.isOwner,
     active: account.active,
+    ...(account.passwordChangeRequired ? { passwordChangeRequired: true } : {}),
     createdAt: account.createdAt,
     updatedAt: account.updatedAt,
   };
@@ -483,6 +489,7 @@ export async function staffSessionResponse(
         email: session?.email ?? null,
         isOwner: session?.isOwner ?? false,
         expiresAt: session?.expiresAt ?? null,
+        ...(session?.passwordChangeRequired ? { passwordChangeRequired: true } : {}),
         configured: !!state || availableLegacyRoles.length > 0,
         ...(availableLegacyRoles.length
           ? { legacyRoles: availableLegacyRoles }
@@ -546,6 +553,7 @@ export async function staffSessionResponse(
       return json({ error: "invalid_credentials" }, 401);
     let redirectTo = "/staff";
     if (
+      !account.passwordChangeRequired &&
       typeof data.returnTo === "string" &&
       data.returnTo.startsWith("/") &&
       !data.returnTo.startsWith("//")
@@ -567,6 +575,7 @@ export async function staffSessionResponse(
         role: account.role,
         email: account.email,
         isOwner: account.isOwner,
+        ...(account.passwordChangeRequired ? { passwordChangeRequired: true } : {}),
         redirectTo,
       },
       200,
@@ -668,7 +677,7 @@ export async function staffAccountsResponse(
       )
         return json({ error: "invalid_request" }, 400);
       changed = await createStaffAccount(
-        { email: data.email, password: data.password, role: data.role },
+        { email: data.email, password: data.password, role: data.role, passwordChangeRequired: true },
         now,
       );
       if (accounts.some((account) => account.email === changed.email))
@@ -710,6 +719,7 @@ export async function staffAccountsResponse(
         if (typeof data.password !== "string")
           return json({ error: "invalid_password" }, 400);
         changed.passwordHash = await hashStaffPassword(data.password);
+        if (!changed.isOwner) changed.passwordChangeRequired = true;
       }
       if (
         accounts.some(
@@ -763,6 +773,7 @@ export async function staffPasswordResponse(
     const changed: StaffAccount = {
       ...account,
       passwordHash: await hashStaffPassword(data.newPassword),
+      passwordChangeRequired: false,
       version: account.version + 1,
       updatedAt: now,
     };

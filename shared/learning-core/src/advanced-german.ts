@@ -893,6 +893,20 @@ export function germanReadingQuestion(
   support: "fa" | "en" | "de",
 ) {
   if (text.length > 2400) return;
+  // Ein schwaches Nomen nach "den" kann als fehlerhafter Singular oder
+  // fehlerhafter Dativ Plural gemeint sein. Keine Anzahl erraten.
+  const weakHelpNumber =
+    /^(?:Ich helfe|Du hilfst|Er hilft|Sie hilft|Wir helfen|Ihr helft|Sie helfen) (?:heute |gerade |schon )?den (Kollege|Student|Kunde|Patient|Junge|Experte|Zeuge)[.!?]?$/u.exec(text) ??
+    /^(?:Ich habe|Du hast|Er hat|Sie hat|Wir haben|Ihr habt|Sie haben) (?:gestern |heute |schon |damals |kürzlich )?den (Kollege|Student|Kunde|Patient|Junge|Experte|Zeuge) geholfen[.!?]?$/u.exec(text);
+  if (weakHelpNumber) {
+    const noun=weakHelpNumber[1]!;
+    const changed=noun+(/e$/u.test(noun)?"n":"en");
+    return {
+      en: "Do you mean one person or several? Helping takes the dative: dem "+changed+" (one), den "+changed+" (several).",
+      de: "Meinst du eine Person oder mehrere? Helfen verlangt den Dativ: dem "+changed+" (eine Person), den "+changed+" (mehrere).",
+      fa: "منظورت یک نفر است یا چند نفر؟ فعل helfen داتیو می‌خواهد: dem "+changed+" (یک نفر)، den "+changed+" (چند نفر).",
+    }[support];
+  }
   // Article and noun point to different numbers. Teach the certain case
   // separately without silently deciding how many things the writer meant.
   const mixedProblem =

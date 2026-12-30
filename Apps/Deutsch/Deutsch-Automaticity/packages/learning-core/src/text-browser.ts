@@ -1,3 +1,4 @@
+import { withPlacementLock } from "./automaticity/placement-lock";
 import { personalAI } from "./personal-ai";
 import { compatibleGrammarEdit } from "./grammar-graph";
 import { compatibleTutorEdits } from "./writing-conflicts";
@@ -17,6 +18,8 @@ Object.defineProperty(globalThis, "AutomaticityText", {
   writable: false,
   value: Object.freeze({
     personalAI,
+    // Web Locks oder gemeinsamer IndexedDB-Mutex; nie ungeschützt schreiben.
+    withLearningWriteLock: withPlacementLock,
     // The standalone Grammar Labs must apply the same meaning checks as the API.
     compatibleGrammarEdit,
     compatibleTutorEdits,

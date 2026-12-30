@@ -11,6 +11,7 @@ export interface StaffAccountSummary {
   role: "teacher" | "developer";
   isOwner: boolean;
   active: boolean;
+  passwordChangeRequired?: boolean;
 }
 type Action = "create" | "update" | "disable";
 /**
@@ -357,8 +358,8 @@ export function StaffAccountsScreen({ language }: { language: Language }) {
       </h1>
       <p>
         {t(
-          "You manage each account's email, role and status. Set a temporary password for a new account or reset; each person changes it privately in the staff menu. Existing passwords cannot be displayed.",
-          "Hier verwaltest du E-Mail, Rolle und Status. Lege zur Einrichtung oder zum Zurücksetzen ein vorläufiges Passwort fest; jede Person ändert es privat im Personalmenü. Vorhandene Passwörter können nicht angezeigt werden.",
+          "You manage each account's email, role and status. Set a temporary password for a new account or reset; the person must change it privately before using staff tools. Existing passwords cannot be displayed.",
+          "Hier verwaltest du E-Mail, Rolle und Status. Lege zur Einrichtung oder zum Zurücksetzen ein vorläufiges Passwort fest; die Person muss es vor der Nutzung der geschützten Funktionen privat ändern. Vorhandene Passwörter können nicht angezeigt werden.",
         )}
       </p>
       {message ? (
@@ -376,7 +377,7 @@ export function StaffAccountsScreen({ language }: { language: Language }) {
             <tbody>{accounts.map((account) => <tr key={account.id}>
               <td>{account.email}</td>
               <td>{account.isOwner ? t("Owner + developer", "Eigentümer + Entwicklung") : account.role === "teacher" ? t("Teacher", "Lehrkraft") : t("Developer", "Entwicklung")}</td>
-              <td>{account.active ? t("Active", "Aktiv") : t("Inactive", "Inaktiv")}</td>
+              <td>{!account.active ? t("Inactive", "Inaktiv") : account.passwordChangeRequired ? t("Password change required", "Passwortänderung erforderlich") : t("Active", "Aktiv")}</td>
             </tr>)}</tbody>
           </table>
         </div>

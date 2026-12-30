@@ -10,6 +10,8 @@ export interface StaffAccount {
   active: boolean;
   version: number;
   passwordHash: string;
+  // Bei einem durch den Eigentümer vergebenen Startpasswort ist nur die eigene Änderung erlaubt.
+  passwordChangeRequired?: boolean;
   createdAt: number;
   updatedAt: number;
 }
@@ -116,13 +118,14 @@ export async function createStaffAccount(
     password: string;
     role: StaffRole;
     isOwner?: boolean;
+    passwordChangeRequired?: boolean;
   },
   now = Date.now(),
 ): Promise<StaffAccount> {
   const email = normalizeStaffEmail(input.email);
   if (
     (input.role !== "teacher" && input.role !== "developer") ||
-    (input.isOwner && input.role !== "developer")
+    (input.isOwner && (input.role !== "developer" || input.passwordChangeRequired))
   )
     throw new StaffAccountValidationError("invalid_role");
   return {
@@ -133,6 +136,7 @@ export async function createStaffAccount(
     active: true,
     version: 1,
     passwordHash: await hashStaffPassword(input.password),
+    ...(input.passwordChangeRequired ? { passwordChangeRequired: true } : {}),
     createdAt: now,
     updatedAt: now,
   };
@@ -167,6 +171,8 @@ export function validateStaffAccountDocument(
       (account.role !== "teacher" && account.role !== "developer") ||
       typeof account.isOwner !== "boolean" ||
       (account.isOwner && account.role !== "developer") ||
+      (account.passwordChangeRequired !== undefined && typeof account.passwordChangeRequired !== "boolean") ||
+      (account.isOwner && account.passwordChangeRequired === true) ||
       typeof account.active !== "boolean" ||
       !Number.isSafeInteger(account.version) ||
       (account.version as number) < 1 ||
@@ -188,6 +194,7 @@ export function validateStaffAccountDocument(
       active: account.active,
       version: account.version as number,
       passwordHash: account.passwordHash,
+      ...(account.passwordChangeRequired === true ? { passwordChangeRequired: true } : {}),
       createdAt: account.createdAt,
       updatedAt: account.updatedAt,
     };

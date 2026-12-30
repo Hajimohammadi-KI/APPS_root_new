@@ -68,10 +68,19 @@ test("R04: both language icons share a book but have distinct silhouettes", () =
 });
 
 test("R04: guide links use the high contrast teal and static destinations avoid framework prefetch", () => {
-  const guide = source(english + "features/components/support-usage-guide.tsx");
+  const wrapper = source(english + "features/components/support-usage-guide.tsx");
+  expect(wrapper).toContain("AppHelpGuide");
+  // Der tatsächliche gemeinsame Help-Renderer enthält die sichtbaren Links.
+  const guide = source("shared/language-home/app-help-guide.tsx");
   expect(guide).not.toContain("text-[#007f83]");
-  expect(guide).toContain("text-[var(--learner-teal)]");
+  expect(guide).toContain("text-[#00676b]");
+  const luminance = (hex) => {
+    const rgb = hex.match(/../gu).map(x=>parseInt(x,16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
+    return 0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2];
+  };
+  expect(1.05/(luminance("00676b")+0.05)).toBeGreaterThan(4.5);
   expect(guide).not.toContain('from "next/link"');
+  expect(guide).toContain("<a href=");
   expect(
     source(english + "features/components/install-app-control.tsx"),
   ).toContain('installed ? "Installed" : "Install"');

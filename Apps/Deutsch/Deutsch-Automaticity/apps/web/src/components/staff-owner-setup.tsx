@@ -43,7 +43,12 @@ export function StaffOwnerSetup({ language, migratingLegacy = false }: { languag
       // پاسخ ناموفق، فرم را حفظ می‌کند تا مالک خطا را اصلاح کند؛ متن خام خطای سرور نمایش داده نمی‌شود.
       if (!response.ok) {
         setMessage(
-          response.status === 409
+          response.status === 401
+            ? t(
+                "The private activation key was not accepted. Use the activation key from the private setup file, not your personal password. The owner account has not been created.",
+                "Der private Aktivierungsschlüssel wurde nicht akzeptiert. Verwende den Schlüssel aus der privaten Einrichtungsdatei, nicht dein persönliches Passwort. Das Eigentümerkonto wurde nicht erstellt.",
+              )
+            : response.status === 409
             ? t(
                 "An owner account already exists. Sign in instead.",
                 "Ein Eigentümerkonto besteht bereits. Bitte anmelden.",

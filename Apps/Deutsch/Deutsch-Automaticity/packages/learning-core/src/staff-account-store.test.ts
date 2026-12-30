@@ -99,3 +99,13 @@ test("stored documents reject duplicate emails and missing active owner", async 
     }),
   ).toThrow();
 });
+
+test("password-change gate is backward-compatible and cannot lock out the owner", async () => {
+  const owner = await createStaffAccount({email:"owner@example.test",password:"synthetic-private-password",role:"developer",isOwner:true});
+  const teacher = await createStaffAccount({email:"teacher@example.test",password:"synthetic-temporary-password",role:"teacher",passwordChangeRequired:true});
+  const document=validateStaffAccountDocument({schemaVersion:1,accounts:[owner,teacher]});
+  expect(document.accounts[0]?.passwordChangeRequired).toBeUndefined();
+  expect(document.accounts[1]?.passwordChangeRequired).toBe(true);
+  expect(()=>validateStaffAccountDocument({schemaVersion:1,accounts:[{...owner,passwordChangeRequired:true},teacher]})).toThrow();
+  expect(()=>validateStaffAccountDocument({schemaVersion:1,accounts:[owner,{...teacher,passwordChangeRequired:"yes"}]})).toThrow();
+});

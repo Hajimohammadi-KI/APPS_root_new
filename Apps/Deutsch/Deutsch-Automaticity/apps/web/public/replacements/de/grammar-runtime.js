@@ -524,9 +524,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       if (localStorage.getItem(key) !== bytes)
         throw new Error("Grammar error notebook write not retained");
     };
-    if (typeof navigator !== "undefined" && navigator.locks?.request)
-      await navigator.locks.request(key, persist);
-    else persist();
+    await window.AutomaticityText.withLearningWriteLock(key, persist);
   };
   // Match a German article and a singular predicate, not the English
   // demonstrative "these". This evidence only permits a local preview.
@@ -817,9 +815,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       if (localStorage.getItem(productionKey) !== bytes)
         throw new Error("Response history write not retained");
     };
-    if (typeof navigator !== "undefined" && navigator.locks?.request)
-      await navigator.locks.request(productionKey, persist);
-    else persist();
+    await window.AutomaticityText.withLearningWriteLock(productionKey, persist);
   };
   const tutorContext = (unit, exercise, learnerIntentFa, answer) => ({
     language: "de",
@@ -1252,9 +1248,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       progress = latest;
     };
     try {
-      if (typeof navigator !== "undefined" && navigator.locks?.request)
-        await navigator.locks.request(progressKey, persist);
-      else persist();
+      await window.AutomaticityText.withLearningWriteLock(progressKey, persist);
     } catch {
       if (!stillCurrent()) return null;
       const feedback = $("#feedback");

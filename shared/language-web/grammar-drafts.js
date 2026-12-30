@@ -16,6 +16,8 @@ window.createGrammarDrafts = ({
   let known = empty();
   let assisted = false;
   let readable = true;
+  // Eine bereits lokal bearbeitete Antwort bleibt im geöffneten Tab sichtbar.
+  const owned = new Set();
 
   const validate = (draft) => {
     if (
@@ -40,7 +42,9 @@ window.createGrammarDrafts = ({
     const history = Array.isArray(draft.conflictVersions)
       ? draft.conflictVersions
       : [];
-    return [...history, snapshot(earlier)];
+    const version = snapshot(earlier);
+    if(history.some(item=>item&&item.answer===version.answer&&item.intent===version.intent&&item.assisted===version.assisted))return history;
+    return [...history, version];
   };
   const read = () => {
     const legacy = readStored(legacyKey);
@@ -83,7 +87,14 @@ window.createGrammarDrafts = ({
         throw new Error("Draft write failed");
     }
   };
-  const display = (draft) => {
+  const display = (draft, protectOwned = false) => {
+    // Fremde Änderungen an unbearbeiteten Feldern bleiben synchronisiert,
+    // lokal getippte Felder werden dagegen nicht stillschweigend ersetzt.
+    if(protectOwned) draft = {
+      ...draft,
+      ...(owned.has("answer") ? {answer:answer.value}:{}),
+      ...(intent&&owned.has("intent") ? {intent:intent.value}:{}),
+    };
     const changed =
       answer.value !== draft.answer ||
       (intent && intent.value !== draft.intent);
@@ -99,8 +110,10 @@ window.createGrammarDrafts = ({
       if (!readable) throw new Error("Unreadable original draft");
       const { draft: current, conflict: legacyConflict } = read();
       const patch = {};
-      if (answer.value !== known.answer) patch.answer = answer.value;
-      if (intent && intent.value !== known.intent) patch.intent = intent.value;
+      if (answer.value !== known.answer) owned.add("answer");
+      if (intent && intent.value !== known.intent) owned.add("intent");
+      if (owned.has("answer") && answer.value!==current.answer) patch.answer = answer.value;
+      if (intent && owned.has("intent") && intent.value!==current.intent) patch.intent = intent.value;
       const divergent = Object.keys(patch).some(
         (field) =>
           current[field] !== known[field] && current[field] !== patch[field],
@@ -134,9 +147,16 @@ window.createGrammarDrafts = ({
       )
         return;
       const { draft, update, conflict } = read();
-      if (update) persist(draft);
-      display(draft);
-      if (conflict) onConflict?.();
+      const localConflict=(owned.has("answer")&&answer.value!==draft.answer)||
+        (intent&&owned.has("intent")&&intent.value!==draft.intent);
+      let result=draft;
+      if(localConflict){
+        const versions=preserve(draft,{answer:answer.value,intent:intent?.value??known.intent,assisted});
+        if(versions!==draft.conflictVersions)result={...draft,conflictVersions:versions};
+      }
+      if(update||result!==draft)persist(result);
+      display(result,true);
+      if(conflict||localConflict&&result!==draft)onConflict?.();
     } catch {
       onError();
     }
@@ -154,6 +174,7 @@ window.createGrammarDrafts = ({
       // encodeURIComponent never emits a literal colon, so this suffix
       // cannot collide with another question's original draft identity.
       key = legacyKey + ":merged";
+      owned.clear();
       assisted = false;
       readable = true;
       known = empty();

@@ -156,3 +156,18 @@ test("owner capacity snapshot counts only valid distinct IDs; unauthorized reque
   }
   expect(fullReads).toBe(0);
 });
+
+// Der Produktionspfad reserviert atomar vor dem Schreiben; die interne
+// Reservierungs-ID erscheint weder in der Quittung noch in der Eigentümeransicht.
+test("reserved capacity is released only after confirmed authenticated deletion",async()=>{
+ const m=mock();const reserve="13ee534a-1300-4bdb-bc21-3f93bd689a99";
+ const active=new Map<string,string>();
+ m.opts.store.reserveCapacity=async(_lang,id)=>{ if(active.has(id))return {status:"pending"};active.set(id,reserve);return {status:"reserved",reservation:reserve}; };
+ m.opts.store.releaseCapacity=async(_lang,id,generation)=>{expect(m.values.size).toBe(0);expect(generation).toBe(reserve);active.delete(id);return true;};
+ m.opts.store.capacityUsage=async()=>active.size;
+ const created=await supportInboxResponse(req(create),"en",m.opts);expect(created.status).toBe(201);
+ expect(await created.text()).not.toContain(reserve);
+ const detail=await supportInboxReviewResponse(req({action:"detail",id},true),"en",m.opts);
+ expect(detail.status).toBe(200);expect(await detail.text()).not.toContain(reserve);
+ const withdrawn=await supportInboxResponse(req({action:"withdraw",id,token}),"en",m.opts);expect(withdrawn.status).toBe(200);expect(active.size).toBe(0);
+});

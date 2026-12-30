@@ -53,3 +53,14 @@ Status aller E01–E20: **Kandidat korrigiert, Produktionsprüfung ausstehend**.
 Integration: 853 Root-Tests, beide lokalen Builds, 234 gezielte Grammatik-Browserprüfungen und 240 weitere Grammatik-Kontrollen, 12 Überschriften, 4 PDF-/Notebook-Links, ohne Fehler. Linux-CI, [Lauf 52771613314](https://github.com/Hajimohammadi-KI/APPS_root_new/actions/runs/52771613314): alle drei Jobs erfolgreich, einschließlich 14.730 gemeinsamer Kerntests, TypeScript, Lint, beider Builds. Testumfang enthält Wiederholungen und ist keine Schätzung realer Fehlerquote.
 
 RQ1/RQ2: [reproduzierbarer Vergleich](language-apps-redteam-research-2026-12-30.md) und Skript `scripts/compare-redteam-grammar-bundles.mjs`: 17/17 ausgewählte vorher nicht vollständig korrigierte Sätze repariert, 4/27 falsche Änderungen gesunder Kontrollen auf 0/27 reduziert, 2/2 deutsche Mehrdeutigkeiten geklärt. Gezielt ausgewählte Entwicklungsregressionen, keine unabhängige Validierung.
+
+## Produktionsfreigabe .22 und Abschluss des Live-Nachweises (30.12.2026)
+
+- Freigabe beider Apps durch die Eigentümerin, 15:49 Uhr MEZ. Beide ursprünglichen Produktionsdeployments READY (EN `dpl_EW5PgZv3f4kfm1fqQEYJm6PnUKFx`, DE `dpl_Amm3m5g93nPbMhDhjeAwU44TgDVZ`).
+- 474 Grammatikprüfungen in isolierten Chromium/WebKit-Profilen, 12 Überschriften, 4 PDF-/Notebook-Links, 20 Dateihashes, 8 öffentliche Seiten und 6 anonyme Zugriffssperren erfolgreich; ausschließlich GET/HEAD und synthetische Sätze. Keine echten Lernerdaten angefasst.
+- Aktualisierte Roadmap und Freigabenachweis: Git-Commit `cc0056ed17e7da466daf225b8aad88d2b6b1abf1`, 43/43 Tests. Abschließende Neuveröffentlichung derselben Release-ID: EN `dpl_CXqAdedAsEmtX5VMaBLUPTTZRubF`, DE `dpl_2M8zd1kexCQnEzZMEJWYEiUY24ZH`, beide READY und kanonischen Domains zugeordnet.
+- **E08 live verifiziert**: `node scripts/verify-live-release-proof.mjs` meldete PASS für beide kanonischen Domains; Release-Marker und öffentliches Verbesserungsdokument bytegenau passend:
+  - EN SHA-256 `80e8a32d4e424770d4479c99e415694413b4ca263dd5d1d487a4aa673271fdae`
+  - DE SHA-256 `5db1d63c2dcae3581542c931560fed0e8d29c8622b1612b340e4f647ca31614a`
+- Nach dem abschließenden Deployment erneut 20/20 Dateihashes, 8/8 öffentliche Routen, 6/6 Zugriffssperren und beide Release-Marker erfolgreich. Owner-Setup weiter verfügbar, Support-Postfach weiterhin inaktiv.
+- E01–E20 sind im veröffentlichten Build technisch korrigiert; E08 ist zusätzlich exakt live nachgewiesen. Individuelle manuelle Review-Status im Owner-Panel bleiben getrennt. Keine Aussage über 99 % unbekannter Fehler, CEFR-Validität oder Lernwirksamkeit.

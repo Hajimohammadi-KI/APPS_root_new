@@ -68,3 +68,10 @@ RQ1/RQ2: [reproduzierbarer Vergleich](language-apps-redteam-research-2026-12-30.
 ## Neue offene Befunde nach .22
 
 [Nachprüfung .22: N01–N09](language-apps-redteam-followup-2026-12-30.22.md): 9 neue Fehlerpakete, 13 gezielte Auffälligkeiten, 56/56 korrekte Kontrollen unverändert. Noch nicht korrigiert oder veröffentlicht; keine Regression der abgeschlossenen E01–E20 behauptet.
+## Nachweis Kandidat .23 – N01–N09
+
+- Runtime-Commit `e85630be119d38a71725df72694b35c40dca408f` in GitHub bestätigt, noch nicht veröffentlicht. [Linux CI 52778496069](https://github.com/Hajimohammadi-KI/APPS_root_new/actions/runs/52778496069): drei Jobs erfolgreich, 15.016 gemeinsame Kerntests je Lauf, TypeScript, Lint, beide Builds.
+- 153 neue EN- und 132 neue DE-Fokustests, 128 ergänzende Tests mit aktualisierter V2-Klassifikation, sechs Owner-API-Tests. Der erste vollständige lokale Kernlauf 15.016/15.016; zweiter lokaler Kernlauf und zusätzliche Root-Suite separat.
+- Reproduzierbarer Entwicklungsvergleich 37/50 → 50/50 (26 EN und 24 DE, zwei DE-Ergebnisse als sprachlich richtige, kontextgerechte Hinweise); 56/56 Kontrollen unverändert, drei Hilfesprachen; Referenzmethoden Koyama et al. (2025) und Wang et al. (2026) in RQ-Dokumentation. Keine allgemeine Genauigkeit oder Lernwirksamkeit.
+- Zwei lokale Builds; 390 gezielte Grammatikprüfungen, 210 Kontextprüfungen, 240 umfassende Grammatikprüfungen, 12 Überschriften, 4 Notebook-/PDF-Links, 2 synthetische Offline-Cache-Upgrades. Vier Panel-Prüfungen mit 29 Befunden, vier anonyme GET-Routenprüfungen (2 Redirects, 2 API-401).
+- Alle N01–N09 im Kandidaten korrigiert, E08 früher live verifiziert. Workflowstatus bleibt manuell unabhängig; keine Daten aus echten Lernerkonten. Erst nach Freigabe und finalem Live-Hashvergleich beider Domains als veröffentlicht markieren.

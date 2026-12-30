@@ -5,13 +5,19 @@ name: Language apps
 
 on:
   push:
-    branches: [main]
+    branches: [main, "codex/expand-language-coaching-20261113"]
     paths:
       - "Apps/English/English-Automaticity/**"
       - "Apps/Deutsch/Deutsch-Automaticity/**"
       - "shared/**"
       - "docs/language-apps-roadmap.json"
       - "scripts/language-apps-roadmap.mjs"
+      - "scripts/language-apps-roadmap.test.mjs"
+      - "scripts/language-static-accessibility.test.mjs"
+      - "scripts/sync-staff-workspace.mjs"
+      - "scripts/sync-language-home.ts"
+      - "scripts/sync-language-web.mjs"
+      - "scripts/language-web-sync.test.mjs"
       - ".github/workflows/language-apps.yml"
   pull_request:
     paths:
@@ -20,6 +26,12 @@ on:
       - "shared/**"
       - "docs/language-apps-roadmap.json"
       - "scripts/language-apps-roadmap.mjs"
+      - "scripts/language-apps-roadmap.test.mjs"
+      - "scripts/language-static-accessibility.test.mjs"
+      - "scripts/sync-staff-workspace.mjs"
+      - "scripts/sync-language-home.ts"
+      - "scripts/sync-language-web.mjs"
+      - "scripts/language-web-sync.test.mjs"
       - ".github/workflows/language-apps.yml"
   workflow_dispatch:
 
@@ -44,6 +56,12 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
       - run: bun scripts/language-apps-roadmap.mjs --check
+      # Vor dem App-Build muessen Marker, Manifest und Service Worker stimmen.
+      - run: bun scripts/language-apps-roadmap.mjs --check --app=en
+      - run: bun scripts/language-apps-roadmap.mjs --check --app=de
+      - run: bun test scripts/language-apps-roadmap.test.mjs scripts/language-static-accessibility.test.mjs scripts/language-web-sync.test.mjs
+      - run: bun scripts/sync-language-web.mjs --check
+      - run: bun scripts/sync-staff-workspace.mjs --check
       # Both apps carry a copy of shared/learning-core (R93).
       - run: bun shared/learning-core/sync-workspaces.mjs --check
       # Gemeinsame React-Ansichten bleiben ebenfalls synchron (A23).

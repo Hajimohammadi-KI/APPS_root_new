@@ -37,6 +37,7 @@ import {
 } from "./studio-helpers";
 import { type ModeCard, TopicOptions } from "./studio-topic-options";
 import { useStudioRecorder } from "./use-studio-recorder";
+import { LocalStudioAdvice } from "./studio-local-advice";
 
 const language: StudioLanguage = "de";
 const path = "Komplettes Deutsch";
@@ -371,6 +372,10 @@ export default function Home() {
               onCancelMicrophoneRequest={recorder.cancelMicrophoneRequest}
             />
 
+            {recorder.localAdvice?.response === recorder.transcript.trim() &&
+              !recorder.evaluation && (
+                <LocalStudioAdvice advice={recorder.localAdvice} />
+              )}
             {recorder.draftVersions.length > 0 && (
               <details data-studio-draft-recovery lang="de" dir="ltr">
                 <summary>

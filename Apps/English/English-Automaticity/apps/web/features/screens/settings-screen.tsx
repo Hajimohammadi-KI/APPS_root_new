@@ -372,7 +372,7 @@ export function SettingsScreen() {
   }
 
   return (
-    <div className="page-stack settings-screen">
+    <main className="page-stack settings-screen">
       <PageHeading
         actions={
           <Button asChild variant="outline">
@@ -862,7 +862,7 @@ export function SettingsScreen() {
         onExport={() => exportData(true)}
         onConfirm={confirmBackup}
       />
-    </div>
+    </main>
   );
 }
 

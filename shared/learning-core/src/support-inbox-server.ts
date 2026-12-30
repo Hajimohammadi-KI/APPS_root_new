@@ -195,7 +195,8 @@ function defaultLimit(request: Request, action: string): boolean {
   // Kein IP-Wert wird gespeichert oder ausgegeben; nur lokale gehashte Zaehler.
   const ip = request.headers.get("x-vercel-forwarded-for") ?? request.headers.get("x-real-ip") ?? "unknown";
   const perIp = hash(action + ":" + ip), global = "global:" + action;
-  if (rates.size > 4000) return false;
+  const needed = [perIp, global].filter(key => !rates.has(key)).length;
+  if (rates.size + needed > 4000) return false;
   const cap = action === "create" ? 6 : 120, globalCap = action === "create" ? 60 : 1000;
   for (const [key, max] of [[perIp, cap], [global, globalCap]] as const) {
     const entry = rates.get(key);
@@ -241,15 +242,24 @@ async function receptionReady(options:Options): Promise<boolean> {
   try {const state=await staffConfigFromEnvironment().store?.read();return !!state?.document.accounts.some(account=>account.isOwner&&account.active&&account.role==="developer");} catch {return false;}
 }
 
+// Lokaler Schreibschutz fuer die Kapazitaetspruefung. Andere Serverless-
+// Instanzen sind nicht atomar gekoppelt; die Inventargrenze bleibt best effort.
+const capacityCheckActive = new Set<Lang>();
+
 export async function supportInboxResponse(request: Request, lang: Lang, options: Options = {}): Promise<Response> {
   const store = options.store === undefined ? defaultStore() : options.store;
-  if (request.method === "GET") return respond({ available: !!store && await receptionReady(options) });
+  const limit = options.limit ?? defaultLimit;
+  if (request.method === "GET") {
+    if (!limit(request, "availability")) return respond({ available: false }, 429);
+    return respond({ available: !!store && await receptionReady(options) });
+  }
   if (request.method !== "POST") return error("method", 405);
   if (!sameOrigin(request)) return error("origin", 403);
   if (!store) return error("unavailable", 503);
+  // Auch ungueltige oder grosse Anfragen muessen das Lesebudget verbrauchen.
+  if (!limit(request, "request")) return error("rate_limit", 429);
   const v = await body(request);
   if (!v || typeof v.action !== "string") return error("invalid");
-  const limit = options.limit ?? defaultLimit;
   if (!limit(request, v.action === "create" ? "create" : "learner")) return error("rate_limit", 429);
   try {
     if (v.action === "create") {
@@ -259,6 +269,9 @@ export async function supportInboxResponse(request: Request, lang: Lang, options
       const path = pathFor(lang, ticket.id);
       const old = await store.read(path);
       if (old) return sameCreate(old.ticket, ticket) ? respond({ id: ticket.id, token: v.token, status: old.ticket.status }) : error("conflict", 409);
+      if (capacityCheckActive.has(lang)) return error("storage", 503);
+      capacityCheckActive.add(lang);
+      try {
       const inventory = await store.list(prefix(lang), maxTickets);
       if (inventory.paths.length >= maxTickets || inventory.cursor) return error("inbox_full", 503);
       try { await store.write(path, ticket, null); }
@@ -270,6 +283,7 @@ export async function supportInboxResponse(request: Request, lang: Lang, options
       // Nur nach erfolgreicher Speicherung, ohne Text, Token, Screenshot oder IP.
       try { (options.notify ?? (m => console.info("language-support-report-received-v1", JSON.stringify(m))))({ id: ticket.id, lang, category: ticket.category }); } catch { /* Benachrichtigung ist optional. */ }
       return respond({ id: ticket.id, token: v.token, status: ticket.status }, 201);
+      } finally { capacityCheckActive.delete(lang); }
     }
     if (!["status","withdraw"].includes(v.action) || !keys(v, ["action","id","token"]) || !validId(v.id) || !validToken(v.token)) return error("invalid");
     const path = pathFor(lang, v.id), item = await store.read(path);
@@ -278,27 +292,58 @@ export async function supportInboxResponse(request: Request, lang: Lang, options
     return respond(receipt(item.ticket));
   } catch { return error("storage", 503); }
 }
+// Begrenzter, rein metadatenbasierter Bestands-Snapshot fuer den Besitzer.
+// Bei mehr als fuenf Seiten oder wiederholtem Cursor nur Untergrenze anzeigen.
+async function supportCapacity(store: SupportStore, lang: Lang) {
+  const ids = new Set<string>(), cursors = new Set<string>();
+  let cursor: string | undefined, complete = false;
+  for (let page = 0; page < 5; page++) {
+    const batch = await store.list(prefix(lang), maxTickets, cursor);
+    for (const path of batch.paths.slice(0, maxTickets)) {
+      if (!path.startsWith(prefix(lang)) || !path.endsWith(".json")) continue;
+      const id = path.slice(prefix(lang).length, -5);
+      if (validId(id)) ids.add(id);
+    }
+    if (!batch.cursor) { complete = batch.paths.length <= maxTickets; break; }
+    if (cursors.has(batch.cursor)) break;
+    cursors.add(batch.cursor); cursor = batch.cursor;
+  }
+  const count = ids.size;
+  return { count, limit: maxTickets, warning: count >= 160, full: count >= maxTickets, complete };
+}
+
 export async function supportInboxReviewResponse(request: Request, lang: Lang, options: Options = {}): Promise<Response> {
   // Rollenpruefung vor jedem Speicherzugriff; nur das Besitzerkonto ist berechtigt.
   if (new URL(request.url).pathname !== "/api/support-inbox/review") return error("not_found", 404);
-  const denied = await (options.authorize ?? (r => protectStaffRequest(r, staffConfigFromEnvironment())))(request);
+  let denied: Response | null;
+  try { denied = await (options.authorize ?? (r => protectStaffRequest(r, staffConfigFromEnvironment())))(request); }
+  catch { return error("unavailable", 503); }
   if (denied) return denied;
+  if (!(options.limit ?? defaultLimit)(request, "review")) return error("rate_limit", 429);
   const store = options.store === undefined ? defaultStore() : options.store;
   if (!store) return error("unavailable", 503);
   if (request.method !== "GET" && request.method !== "POST") return error("method", 405);
   if (request.method === "POST" && !sameOrigin(request)) return error("origin", 403);
   try {
     if (request.method === "GET") {
-      const cursor = new URL(request.url).searchParams.get("cursor") ?? undefined;
-      if (cursor && (cursor.length > 1024 || /[^A-Za-z0-9_+=/.-]/.test(cursor))) return error("invalid");
+      const params = new URL(request.url).searchParams;
+      const cursor = params.get("cursor") ?? undefined;
+      if ([...params.keys()].some(key => key !== "cursor") || params.getAll("cursor").length > 1 ||
+          (cursor && (cursor.length > 1024 || /[^A-Za-z0-9_+=/.-]/.test(cursor)))) return error("invalid");
       const batch = await store.list(prefix(lang), 20, cursor);
       const items = [];
-      for (const path of batch.paths) {
-        if (!path.startsWith(prefix(lang)) || !validId(path.slice(prefix(lang).length, -5))) continue;
+      for (const path of batch.paths.slice(0, 20)) {
+        if (!path.startsWith(prefix(lang)) || !path.endsWith(".json") || !validId(path.slice(prefix(lang).length, -5))) continue;
         const summary = store.readSummary ? await store.readSummary(path) : await store.read(path).then(item=>item?summaryOf(item.ticket):null);
-        if (summary) items.push(summary);
+        if (summary) {
+          const id = path.slice(prefix(lang).length, -5);
+          if (summary.id !== id || !categories.includes(summary.category) || !statuses.includes(summary.status) ||
+              typeof summary.createdAt !== "string" || !Number.isFinite(Date.parse(summary.createdAt))) return error("storage", 503);
+          items.push({ id, category: summary.category, createdAt: summary.createdAt, status: summary.status });
+        }
       }
-      return respond({ items, cursor: batch.cursor });
+      const capacity = cursor ? undefined : await supportCapacity(store, lang);
+      return respond({ items, cursor: batch.cursor, ...(capacity ? { capacity } : {}) });
     }
     const v = await body(request);
     if (!v || !keys(v, ["action","id","status","reply","etag"]) || !["detail","update","delete"].includes(v.action as string) || !validId(v.id)) return error("invalid");

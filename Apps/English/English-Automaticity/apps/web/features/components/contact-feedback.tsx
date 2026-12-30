@@ -173,7 +173,7 @@ export function ContactFeedback({
         چیزی ارسال نمی‌کند. مشخصات شخصی، رمز یا کلید API را ننویس.
       </p>
       <form
-        className="mt-4 grid gap-4"
+        className="contact-report-form mt-4 grid min-w-0 gap-4"
         onSubmit={(event) => {
           event.preventDefault();
           void download();

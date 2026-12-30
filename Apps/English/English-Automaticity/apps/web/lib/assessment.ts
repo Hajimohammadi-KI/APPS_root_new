@@ -3,7 +3,11 @@ import {
   resolveWritingEdits,
   writingIssues,
 } from "@automaticity/learning-core/writing-rules";
-import { detectTextLanguage } from "@automaticity/learning-core/text";
+import {
+  detectTextLanguage,
+  normalizeText,
+  tokenizeText,
+} from "@automaticity/learning-core/text";
 import type { ErrorClass, Settings } from "@/features/store/app-store";
 import { wordCount } from "@/lib/utils";
 
@@ -849,6 +853,28 @@ function targetSignals(grammar: EvaluationOptions["grammar"]): RegExp[] {
     );
 }
 
+// Ein konfiguriertes Ziel ist eine Folge vollständiger Token, kein Teilwort
+// oder regulärer Ausdruck. Satzzeichen bleiben beim Schreiben relevant.
+function hasTargetPhrase(source: string, phrase: string): boolean {
+  const normalized = normalizeText(phrase);
+  const needle = tokenizeText(normalized);
+  if (
+    !needle.length ||
+    needle.map((token) => token.text).join("") !==
+      normalized.replace(/\s/gu, "")
+  )
+    return false;
+  const haystack = tokenizeText(normalizeText(source));
+  const key = (token: { normalized: string; kind: string }) =>
+    `${token.kind}:${token.normalized.toLocaleLowerCase("en")}`;
+  return haystack.some((_, start) =>
+    needle.every(
+      (token, offset) =>
+        haystack[start + offset] &&
+        key(haystack[start + offset]!) === key(token),
+    ),
+  );
+}
 export async function evaluateResponse(
   text: string,
   options: EvaluationOptions,
@@ -875,6 +901,7 @@ export async function evaluateResponse(
       body: JSON.stringify({
         text,
         language: settings.englishVariant === "en-GB" ? "en-GB" : "en-US",
+        consent: true,
       }),
       signal: controller.signal,
     });
@@ -910,14 +937,12 @@ export async function evaluateResponse(
   const unresolved = resolution.unresolved || unavailable;
   correction = { ...correction, ...resolution };
 
-  const signals =
-    options.patterns && options.patterns.length > 0
-      ? options.patterns.map(
-          (pattern) =>
-            new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"),
-        )
-      : targetSignals(options.grammar);
-  const targetUses = signals.filter((signal) => signal.test(text)).length;
+  const targetUses = options.patterns?.length
+    ? options.patterns.filter((pattern) => hasTargetPhrase(text, pattern))
+        .length
+    : targetSignals(options.grammar).filter((signal) =>
+        signal.test(normalizeText(text)),
+      ).length;
   const required = options.requiredTargetUses ?? 1;
   const words = wordCount(text);
   const sentences =

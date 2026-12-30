@@ -81,3 +81,78 @@ test("storage failure never creates marker", async () => {
  test("Die private Liste liest nur die begrenzte Metadatenzeile",async()=>{const summary={id,category:"bug",createdAt:"2026-12-29T00:00:00.000Z",status:"new"};const e=new TextEncoder();let pulls=0;let canceled=false;const stream=new ReadableStream<Uint8Array>({pull(c){pulls++;if(pulls===1)c.enqueue(e.encode(JSON.stringify(summary)+"\n"));else c.enqueue(e.encode("synthetic-large-payload"));},cancel(){canceled=true;}},{highWaterMark:0});expect(await readSupportSummary(stream)).toEqual(summary);expect(pulls).toBe(1);expect(canceled).toBe(true);});
 
  test("Empfang aus: bestehende Quittung bleibt lesbar und widerrufbar",async()=>{const m=mock();await supportInboxResponse(req(create),"en",m.opts);const opts={...m.opts,enabled:false};expect((await supportInboxResponse(req(create),"en",opts)).status).toBe(503);expect((await supportInboxResponse(req({action:"status",id,token}),"en",opts)).status).toBe(200);expect((await supportInboxResponse(req({action:"withdraw",id,token}),"en",opts)).status).toBe(200);expect(m.values.size).toBe(0);});
+
+test("availability and request admission are bounded before storage/body processing", async () => {
+  const m = mock(); const actions: string[] = [];
+  const opts = { ...m.opts, limit: (_r: Request, action: string) => { actions.push(action); return false; } };
+  expect((await supportInboxResponse(req(), "en", opts)).status).toBe(429);
+  const r = req(create);
+  expect((await supportInboxResponse(r, "en", opts)).status).toBe(429);
+  expect(r.bodyUsed).toBe(false);
+  expect(actions).toEqual(["availability", "request"]);
+  expect(m.values.size).toBe(0);
+});
+
+test("capacity inspection and write do not race in one instance", async () => {
+  const m = mock();
+  let unblock!: () => void, entered!: () => void;
+  const waiting = new Promise<void>(r => { unblock = r; });
+  const firstInList = new Promise<void>(r => { entered = r; });
+  m.opts.store.list = async () => {
+    entered(); await waiting;
+    return { paths: Array.from({length: 199}, (_, i) => "synthetic-" + i) };
+  };
+  const first = supportInboxResponse(req(create), "en", m.opts);
+  await firstInList;
+  try {
+    const second = await supportInboxResponse(req({...create, id:"13ee534a-1300-4bdb-bc21-3f93bd689a82"}), "en", m.opts);
+    expect(second.status).toBe(503);
+  } finally { unblock(); }
+  expect((await first).status).toBe(201);
+  expect(m.values.size).toBe(1);
+  m.opts.store.list = async () => ({paths:Array.from({length:200}, (_, i) => "synthetic-" + i)});
+  expect((await supportInboxResponse(req({...create, id:"13ee534a-1300-4bdb-bc21-3f93bd689a82"}), "en", m.opts)).status).toBe(503);
+  expect(m.values.size).toBe(1);
+});
+
+test("review metadata stays projected and malformed list paths are ignored", async () => {
+  const m = mock();
+  const prefix = "language-support/inbox-v1/en/";
+  const summary = {id, category:"bug" as const, status:"new" as const, createdAt:"2026-12-29T22:00:00Z"};
+  let reads = 0;
+  m.opts.store.list = async () => ({paths:[prefix+id+".json",prefix+id+".oops"]});
+  m.opts.store.readSummary = async () => {
+    reads++;
+    return {...summary, message:"hidden synthetic text", tokenHash:"hidden synthetic hash"};
+  };
+  const response = await supportInboxReviewResponse(req(undefined,true),"en",m.opts);
+  expect(await response.json()).toEqual({items:[summary],capacity:{count:1,limit:200,warning:false,full:false,complete:true}});
+  expect(reads).toBe(1);
+  const invalid = new Request("https://example.test/api/support-inbox/review?cursor=a&cursor=b");
+  expect((await supportInboxReviewResponse(invalid,"en",m.opts)).status).toBe(400);
+  expect((await supportInboxReviewResponse(req(undefined,true),"en", {...m.opts, authorize:async()=>{throw Error("synthetic private failure");}})).status).toBe(503);
+});
+
+test("owner capacity snapshot counts only valid distinct IDs; unauthorized request never lists", async () => {
+  const m = mock();
+  let lists=0, fullReads=0;
+  const prefix="language-support/inbox-v1/en/";
+  const ids=Array.from({length:200}, (_,i)=>"13ee534a-1300-4bdb-bc21-"+i.toString(16).padStart(12,"0"));
+  let total=160;
+  m.opts.store.list=async (p,limit,cursor)=>{
+    lists++;
+    expect(p).toEqual(prefix);
+    if(limit===20) return {paths:[]};
+    if(cursor==="end") return {paths:[prefix+ids[199]+".json",prefix+"invalid.json"]};
+    return {paths:[...ids.slice(0,Math.min(total,199)).map(id=>prefix+id+".json"),prefix+"invalid.json"],...(total===200?{cursor:"end"}:{})};
+  };
+  m.opts.store.read=async()=>{ fullReads++; throw Error("not permitted"); };
+  const denied=await supportInboxReviewResponse(req(undefined,true),"en",{...m.opts,authorize:async()=>new Response(null,{status:401})});
+  expect(denied.status).toBe(401); expect(lists).toBe(0);
+  for (const count of [160,200]){
+    total=count;
+    const value=await (await supportInboxReviewResponse(req(undefined,true),"en",m.opts)).json();
+    expect(value).toEqual({items:[],capacity:{count,limit:200,warning:true,full:count===200,complete:true}});
+  }
+  expect(fullReads).toBe(0);
+});

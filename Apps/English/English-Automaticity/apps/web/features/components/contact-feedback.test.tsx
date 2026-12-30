@@ -14,6 +14,8 @@ test("the contact form names its fields, limit and address", () => {
     }),
   );
   expect(html).toContain('id="contact"');
+  // Die CSS-Korrektur muss auf das lokale Formular begrenzt bleiben.
+  expect(html).toContain("contact-report-form");
   // The fragment target must announce the heading without giving the
   // textarea focus or opening the keyboard on a touch device.
   expect(html).toMatch(/<h2[^>]*id="contact-title"[^>]*tabindex="-1"/iu);

@@ -174,3 +174,23 @@ summary {
   color: #172b4d;
 }
 
+
+/* Native Dateiauswahl darf das einspaltige Formular nicht verbreitern. */
+.legal-contact .contact-report-form,
+.legal-contact .contact-report-form > .grid {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.legal-contact .contact-report-form input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.legal-contact .contact-report-form button {
+  max-width: 100%;
+  height: auto;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}

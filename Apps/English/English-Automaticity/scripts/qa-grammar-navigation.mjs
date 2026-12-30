@@ -67,6 +67,16 @@ try {
   await run("corrupt answer history is never overwritten",async p=>{
    await p.addInitScript(()=>localStorage.setItem("english-automaticity:grammar-open-responses:v1","[null]"));await p.goto(base+"/grammar");await p.locator("#answerInput").fill("I agree.");await p.locator("#checkBtn").click();await p.locator("#feedback.bad").waitFor({state:"visible",timeout:5000});assert.equal(await p.locator("#nextBtn").isEnabled(),false);assert.equal(await p.evaluate(()=>localStorage.getItem("english-automaticity:grammar-open-responses:v1")),"[null]");
   });
+    await run("catalog search survives another tab completing a task", async (a, context) => {
+      const b = await context.newPage();
+      await Promise.all([a.goto(base+"/grammar"),b.goto(base+"/grammar")]);
+      await a.locator("#catalogToggle").click();
+      await a.locator("#topicSearch").fill("present perfect");
+      const snapshot=()=>a.evaluate(()=>({query:document.querySelector("#topicSearch").value,shown:[...document.querySelectorAll(".topic")].filter(x=>!x.hidden).length,live:document.querySelector("#topicSearchStatus").textContent}));
+      const before=await snapshot(); assert.equal(before.shown,4);
+      await b.locator("#answerInput").fill("I agree.");await b.locator("#checkBtn").click();await b.waitForFunction(()=>!document.querySelector("#nextBtn").disabled);await a.waitForTimeout(300);
+      assert.deepEqual(await snapshot(),before);
+    },390);
   await browser.close();
  }
 } finally {await new Promise(r=>server.close(r));}

@@ -19,7 +19,8 @@ export const metadata: Metadata = {
 export default function SupportPage() {
   const contact = feedbackAddress();
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10 sm:px-8">
+    // AppShell stellt bereits das main-Landmark mit Sprunglink bereit.
+    <div className="mx-auto max-w-5xl px-6 py-10 sm:px-8">
       <div className="mb-8">
         <Link className="text-sm text-primary hover:underline" href="/">
           ← Zurück zur Lern-App
@@ -74,6 +75,6 @@ export default function SupportPage() {
           Online-Auswertungen benötigen einen separat eingerichteten Dienst.
         </SectionBox>
       </div>
-    </main>
+    </div>
   );
 }

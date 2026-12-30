@@ -2325,6 +2325,7 @@
 
         const renderCurriculum = () => {
           const levelList = $("#levelList");
+          const expanded = new Set($$(".level[open]").map(level => level.dataset.level));
           levelList.innerHTML = Object.entries(curriculum)
             .map(([level, topics]) => {
               const done = levelCompleted(level);
@@ -2333,7 +2334,7 @@
                 0,
               );
               const className = level.toLowerCase();
-              return `<details class="level" data-level="${level}" ${level === progress.activeLevel ? "open" : ""}>
+              return `<details class="level" data-level="${level}" ${level === progress.activeLevel || expanded.has(level) ? "open" : ""}>
             <summary><span class="level-tag ${className}">${level}</span><span>•</span><span class="level-summary-copy"><span>CEFR grammar path</span><span class="level-progress">${done} of ${total} exercises completed</span></span></summary>
             <div class="level-progress-bar" aria-hidden="true"><span style="width:${total ? (done / total) * 100 : 0}%"></span></div>
             <div class="topic-list">${topics
@@ -2355,6 +2356,8 @@
           $("#curriculumCount").textContent =
             `${topicTotal} CEFR-aligned units · ${exerciseTotal} tracked exercises`;
           bindTopics();
+          // Speicheränderungen und abgeschlossene Übungen dürfen die aktuelle Suche nicht zurücksetzen.
+          if ($("#topicSearch").value.trim()) $("#topicSearch").dispatchEvent(new Event("input"));
         };
 
         const bindTopics = () =>

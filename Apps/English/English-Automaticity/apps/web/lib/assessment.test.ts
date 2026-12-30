@@ -1043,3 +1043,45 @@ describe("lesson output caller integrity", () => {
     expect(html).not.toContain("This task remains locked");
   });
 });
+
+describe("R96 configured target phrases use canonical whole tokens", () => {
+  const settings = {
+    ...normalizeAppState(null).settings,
+    onlineFeedback: false,
+  };
+  const check = (text: string, pattern: string) =>
+    evaluateResponse(
+      text,
+      { grammar: modalGrammar, patterns: [pattern], minWords: 3 },
+      settings,
+    );
+  test("a target substring inside another word does not count", async () => {
+    const r = await check("I enjoy candy every day.", "can");
+    expect(r.targetUses).toBe(0);
+    expect(r.pass).toBe(false);
+  });
+  test("typographic apostrophe matches the configured contraction", async () => {
+    const r = await check("I don\u2019t like this movie.", "don\u0027t");
+    expect(r.targetUses).toBe(1);
+  });
+  test("nonbreaking whitespace matches the same phrase without modifying original text", async () => {
+    const text = "I can\u00a0explain the result.";
+    const r = await check(text, "can explain");
+    expect(r.targetUses).toBe(1);
+    expect(r.original).toBe(text);
+  });
+  test("normal whole-word target remains usable", async () => {
+    const r = await check("I can explain the result.", "can");
+    expect(r.targetUses).toBe(1);
+  });
+  test("a phrase cannot jump across a sentence boundary", async () => {
+    const r = await check("I can. Explain the result later.", "can explain");
+    expect(r.targetUses).toBe(0);
+  });
+  test("NFC composed and decomposed target letters compare without rewriting input", async () => {
+    const text = "I prefer cafe\u0301 coffee today.";
+    const r = await check(text, "caf\u00e9");
+    expect(r.targetUses).toBe(1);
+    expect(r.original).toBe(text);
+  });
+});

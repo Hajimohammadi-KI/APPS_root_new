@@ -64,3 +64,7 @@ RQ1/RQ2: [reproduzierbarer Vergleich](language-apps-redteam-research-2026-12-30.
   - DE SHA-256 `5db1d63c2dcae3581542c931560fed0e8d29c8622b1612b340e4f647ca31614a`
 - Nach dem abschließenden Deployment erneut 20/20 Dateihashes, 8/8 öffentliche Routen, 6/6 Zugriffssperren und beide Release-Marker erfolgreich. Owner-Setup weiter verfügbar, Support-Postfach weiterhin inaktiv.
 - E01–E20 sind im veröffentlichten Build technisch korrigiert; E08 ist zusätzlich exakt live nachgewiesen. Individuelle manuelle Review-Status im Owner-Panel bleiben getrennt. Keine Aussage über 99 % unbekannter Fehler, CEFR-Validität oder Lernwirksamkeit.
+
+## Neue offene Befunde nach .22
+
+[Nachprüfung .22: N01–N09](language-apps-redteam-followup-2026-12-30.22.md): 9 neue Fehlerpakete, 13 gezielte Auffälligkeiten, 56/56 korrekte Kontrollen unverändert. Noch nicht korrigiert oder veröffentlicht; keine Regression der abgeschlossenen E01–E20 behauptet.

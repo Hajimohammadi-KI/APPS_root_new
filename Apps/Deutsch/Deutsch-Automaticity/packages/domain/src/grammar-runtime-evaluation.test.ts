@@ -58,6 +58,7 @@ function grammarPage(
     skipRecoveryWrite?: boolean;
     skipHistoryWrite?: boolean;
     lockRequest?: (name: string, callback: () => void) => Promise<void>;
+    noLock?: boolean;
     sharedStorage?: Map<string, string>;
     title?: string;
     search?: string;
@@ -167,9 +168,18 @@ function grammarPage(
       location: { search: options.search ?? "" },
       dispatchEvent: (_event: Event) => true,
     },
-    navigator: options.lockRequest
-      ? { locks: { request: options.lockRequest } }
-      : undefined,
+    // Das reale Speichern verlangt Web Locks oder IndexedDB. Normale
+    // Testseiten simulieren den Browser-Lock; ohne beide APIs wird separat geprueft.
+    navigator: options.noLock
+      ? undefined
+      : {
+          locks: {
+            request:
+              options.lockRequest ??
+              ((_name: string, callback: () => void) =>
+                Promise.resolve().then(callback)),
+          },
+        },
     Event,
     AbortSignal,
     URLSearchParams,
@@ -755,6 +765,14 @@ describe("grammar progress across tabs", () => {
 describe("grammar response persistence", () => {
   const history = "deutsch-automaticity:grammar-open-responses:v1";
   const progress = "deutsch-automaticity:grammar-progress:v3";
+  it("does not grant credit or overwrite the draft without Web Locks and IndexedDB", async () => {
+    const tab = grammarPage("Ich bin müde.", { noLock: true });
+    await tab.answer("Ich bin müde.");
+    expect(tab.storage.has(history)).toBe(false);
+    expect(tab.storage.has(progress)).toBe(false);
+    expect(tab.input.value).toBe("Ich bin müde.");
+    expect(tab.feedback.className).toContain("bad");
+  });
   it("does not grant credit when the browser silently drops the response write", async () => {
     const tab = grammarPage("Ich bin müde.", { skipHistoryWrite: true });
     await tab.answer("Ich bin müde.");

@@ -29,6 +29,7 @@ const controls = [
   "Er gibt den Kindern ein Buch.",
   "Sie schenkt den Mädchen ein Foto.",
   "Sie schenkt die Mädchen ein Foto.",
+  "Sie schenkt der mädchen ein Foto.",
   "Ich habe den Mann gestern gesehen.",
   "Ich habe den Mann laufen sehen.",
   "Ich habe den Mann tanzen sehen.",

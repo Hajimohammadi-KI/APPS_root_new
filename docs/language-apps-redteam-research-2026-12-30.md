@@ -41,3 +41,7 @@ RQ1–2: Engineering-Regression mit vorab eingefrorenem, selbst erstelltem und u
 - Council of Europe. CEFR Companion Volume (2020) und Handbuch zur Verknüpfung von Prüfungen. https://www.coe.int/en/web/common-european-framework-reference-languages/introduction-and-context ; https://rm.coe.int/1680667a2a
 
 **ارجاع مستمر:** برای هر تصمیم مبتنی بر مقاله، شناسهٔ S و DOI یا پیوند رسمی ثبت شود؛ استنباط خودمان جدا از یافتهٔ پژوهش. برای باگ‌های نرم‌افزاری، شاهد بازتولید و تست رگرسیون لازم است.
+
+## RQ1/RQ2: erster reproduzierbarer Entwicklungsvergleich
+
+Ausführung: node scripts/compare-redteam-grammar-bundles.mjs 2a7a365b. Gleiche 46 bewusst aus dem Red-Team-Entwicklungsset ausgewählte Sätze pro Version; je drei Hilfesprachen (138 Aufrufe/Version, keine unabhängigen Wiederholungen). Englisch: vollständig korrigierte positive Fälle 0/11 → 11/11; falsche Änderungen auf korrekten Kontrollen 2/16 → 0/16. Deutsch: 0/6 → 6/6; falsche Änderungen 2/11 → 0/11; angemessene Klärung mehrdeutiger Fälle 0/2 → 2/2. Dieses gezielt problematische Set ist nicht repräsentativ. Sentence-level exact-match precision/recall/F0.5 nur für diese Auswahl; keine Aussage über reale Lernertexte oder alle Grammatikfehler. Methodenbezug S1, S2, S3; kein Einsatz externer Modelle.

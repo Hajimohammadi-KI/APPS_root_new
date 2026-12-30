@@ -1204,8 +1204,8 @@ const rules: readonly Rule[] = [
       // Mädchen hat im Singular und Plural dieselbe Form. Nur das
       // bestimmte Neutrum ist hier ein eindeutiger Singularhinweis.
       if (
-        m.groups.n.toLowerCase() === "mädchen" &&
-        m.groups.d.toLowerCase() !== "das"
+        m.groups.n?.toLowerCase() === "mädchen" &&
+        m.groups.d?.toLowerCase() !== "das"
       )
         return;
       put("d", "dem", "deTwoObjects");

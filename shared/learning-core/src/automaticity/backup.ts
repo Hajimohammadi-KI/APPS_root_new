@@ -5,6 +5,7 @@ import {
 } from "./placement-history";
 import { isRecord, validDate, validHash, type Language } from "./contracts";
 import { ownsStorageKey, type LocalStore } from "./storage";
+import { supportReceiptKey } from "../support-receipts";
 
 type EncodedValue =
   | null
@@ -647,6 +648,7 @@ export async function deleteCompleteLearnerData(
       };
     });
   const keys: string[] = [];
+  const receiptKey = supportReceiptKey(language);
   for (let i = 0; i < persistence.storage.length; i++) {
     const key = persistence.storage.key(i);
     // These optional device-only notes stay out of exports and sync, but erasure
@@ -656,7 +658,11 @@ export async function deleteCompleteLearnerData(
       (ownsStorageKey(key, language) ||
         key.startsWith("coach-transfer:v1:" + language + ":") ||
         // Device checks must be erasable without making them portable evidence.
-        key.startsWith("device-check:v1:" + language + ":"))
+        key.startsWith("device-check:v1:" + language + ":") ||
+        // Lokale Quittung samt Zufallssalz ausdrücklich löschen, aber niemals
+        // in Sicherungen aufnehmen oder einen Serverbericht löschen.
+        key === receiptKey ||
+        key === receiptKey + ":salt")
     )
       keys.push(key);
   }

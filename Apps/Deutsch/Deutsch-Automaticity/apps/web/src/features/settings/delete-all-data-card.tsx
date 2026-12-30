@@ -86,8 +86,10 @@ export function DeleteAllDataCard({
           Entfernt Fortschritt, Antworten, Aufnahmen und Einstellungen dieser
           App von diesem Gerät. Dieses Gerät wird getrennt. Lösche die
           synchronisierte Kopie bei Bedarf zuerst im Bereich „Synchronisierung“.
-          Ziehe gesendete Kommentare vorher zurück: Ihre Quittung wird
-          mitgelöscht.
+          Ziehe gesendete Berichte vorher zurück. Nur ihre Quittungen werden auf
+          diesem Gerät gelöscht, nicht die Berichte im privaten Postfach. Ohne
+          Quittung kannst du sie möglicherweise nicht mehr abrufen oder
+          zurückziehen. Schließe vor dem Löschen die anderen App-Tabs.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">

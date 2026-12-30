@@ -14,7 +14,11 @@ import type { LocalStore } from "./storage";
 export const placementAttemptPrefix = (language: Language) =>
   `automaticity:v2:${language}:placement-attempt:`;
 const scoringVersion = (round: PlacementRound) =>
-  round.method === "extended-v1" ? "extended-v1-2026-12-29" : "short-v1";
+  round.method === "extended-v2"
+    ? "extended-v2-2026-12-30"
+    : round.method === "extended-v1"
+      ? "extended-v1-2026-12-29"
+      : "short-v1";
 const roundBytes = (round: PlacementRound) =>
   JSON.stringify([round.variant, round.method ?? null, round.answers]);
 const legacyId = (round: PlacementRound) =>
@@ -71,12 +75,14 @@ export function parsePlacementAttempt(
       (k) => !["variant", "method", "answers"].includes(k),
     ) ||
     (round.variant !== 0 && round.variant !== 1) ||
-    (round.method !== undefined && round.method !== "extended-v1") ||
+    (round.method !== undefined &&
+      round.method !== "extended-v1" &&
+      round.method !== "extended-v2") ||
     !Array.isArray(round.answers) ||
     round.answers.some((x) => x !== null && x !== 0 && x !== 1 && x !== 2)
   )
     throw Error("Invalid placement history round");
-  const extended = round.method === "extended-v1";
+  const extended = round.method !== undefined;
   if (
     round.answers.length < (extended ? 24 : 3) ||
     round.answers.length > (extended ? 36 : 5)
@@ -89,9 +95,7 @@ export function parsePlacementAttempt(
         value.scoringVersion !== "legacy-unknown"
       : !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(
           value.id,
-        ) ||
-        value.scoringVersion !==
-          (extended ? "extended-v1-2026-12-29" : "short-v1")
+        ) || value.scoringVersion !== scoringVersion(savedRound)
   )
     throw Error("Invalid placement history revision");
   const summary = value.summary;

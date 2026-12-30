@@ -83,8 +83,11 @@ export function DeleteAllDataCard({
         <CardDescription>
           Removes your progress, answers, recordings, and settings of this app
           from this device. This disconnects this device. To delete the synced
-          copy, erase it in Sync before clearing local data. Withdraw any
-          comment you sent first: its receipt is deleted too.
+          copy, erase it in Sync before clearing local data. Withdraw sent reports
+          before deleting local data. This removes their
+          tracking codes from this device, not reports from the private inbox.
+          Without the codes, you may no longer be able to check or withdraw
+          those reports. Close other app tabs before deleting.
         </CardDescription>
       </CardHeader>
       <CardContent className="settings-section">

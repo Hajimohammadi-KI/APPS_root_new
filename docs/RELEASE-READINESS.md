@@ -102,6 +102,8 @@ output with the following command.
 
     node scripts/verify-improvements.mjs https://english-grammar-automaticity-pwa.vercel.app https://deutschflow-grammar.vercel.app
 
+Before closing the release, run `node scripts/verify-live-release-proof.mjs`. The gate compares the final public proof projection and marker bytes on both canonical domains with the committed files. A matching version with an older proof count fails. No credentials or learner data are involved. A second same-version proof-only deployment is required after final verification; do not close publication until both hashes match.
+
 Only append another history line if it will be included in another deployment.
 This keeps the hosted copy current.
 

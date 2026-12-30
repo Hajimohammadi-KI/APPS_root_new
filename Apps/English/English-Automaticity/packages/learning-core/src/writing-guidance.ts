@@ -688,6 +688,22 @@ function germanChoice(s: string, n: Note) {
       "This country name has no article here. Use nach and the country name for the destination.",
       "Dieser Ländername steht hier ohne Artikel. Für das Reiseziel genügt nach und der Ländername.",
     );
+  // Mitarbeiter kann Singular oder Plural sein; den Numerus nicht
+  // erraten, sondern die beiden Dativformen anhand des Satzes erklären.
+  const employeeRecipient =
+    /^((?:Der Chef|Die Chefin|Der Lehrer|Die Lehrerin|Ich|Du|Er|Sie|Wir) (?:erkläre|erklärst|erklärt|erklären)) den Mitarbeiter (die (?:neue |alte )?Regel)([.!?]?)$/u.exec(
+      s,
+    );
+  if (employeeRecipient) {
+    const [, head, object, end = ""] = employeeRecipient;
+    return n(
+      "clarify",
+      `${head} dem Mitarbeiter ${object}${end} – ${head} den Mitarbeitern ${object}${end}`,
+      "منظورت یک کارمند است یا چند کارمند؟ برای گیرنده از حالت داتیو استفاده کن: dem Mitarbeiter برای مفرد و den Mitarbeitern برای جمع.",
+      "Do you mean one employee or several? The recipient takes the dative: dem Mitarbeiter for one, den Mitarbeitern for several.",
+      "Meinst du einen Mitarbeiter oder mehrere? Der Empfänger steht im Dativ: dem Mitarbeiter im Singular, den Mitarbeitern im Plural.",
+    );
+  }
   // Den Lehrer kann ein fehlerhafter Singular oder ein Plural ohne -n sein.
   // Den Numerus nicht raten; beide Dativformen zeigen.
   if (/^(?:Ich|Wir|Er|Sie) (?:danke|danken|dankt) den Lehrer[.!]?$/u.test(s))

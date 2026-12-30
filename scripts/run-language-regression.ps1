@@ -1,6 +1,6 @@
-﻿param(
-  [string]$Release = "2026.12.30.21",
-  [string]$PreviousRelease = "2026.12.30.19",
+param(
+  [string]$Release = "2026.12.30.22",
+  [string]$PreviousRelease = "2026.12.30.21",
   [switch]$Build,
   [string]$EnglishUrl,
   [string]$GermanUrl,
@@ -25,10 +25,10 @@ function Run-Check([string]$Name,[string]$Directory,[string]$Command,[string[]]$
     # Bun schreibt Statusmeldungen auf stderr. Nur sein Exitcode entscheidet.
     $ErrorActionPreference = 'Continue'
     $PSNativeCommandUseErrorActionPreference = $false
-    $Executable=Get-Command $Command -CommandType Application -ErrorAction Stop
-    $LASTEXITCODE=1
+    $Executable=Get-Command $Command -CommandType Application -ErrorAction Stop | Select-Object -First 1
+    $global:LASTEXITCODE=1
     & $Executable.Source @Arguments *> $Log
-    $Code=$LASTEXITCODE
+    $Code=$global:LASTEXITCODE
   } catch {
     $_ | Out-File -LiteralPath $Log -Append
     $Code=1
@@ -40,6 +40,8 @@ function Run-Check([string]$Name,[string]$Directory,[string]$Command,[string[]]$
   Write-Host "$Name exit=$Code"
 }
 Run-Check 'core-parity' $Root 'node' @('shared/learning-core/sync-workspaces.mjs','--check')
+Run-Check 'teacher-audio-parity' $Root 'node' @('scripts/sync-teacher-audio.mjs','--check')
+Run-Check 'teacher-audio-unit' $Root 'bun' @('test','shared/language-home/teacher-audio-lifecycle.test.ts')
 Run-Check 'staff-parity' $Root 'node' @('scripts/sync-staff-workspace.mjs','--check')
 Run-Check 'home-parity' $Root 'bun' @('scripts/sync-language-home.ts','--check')
 Run-Check 'web-parity' $Root 'node' @('scripts/sync-language-web.mjs','--check')

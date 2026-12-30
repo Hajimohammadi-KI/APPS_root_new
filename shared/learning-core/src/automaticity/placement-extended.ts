@@ -4,10 +4,15 @@ import {
   placementLevels,
   type PlacementItem,
 } from "./placement-bank";
-import { extendedBank, type PlacementDomain } from "./placement-extended-bank";
+import {
+  extendedBank,
+  type PlacementDomain,
+  type ExtendedMethod,
+} from "./placement-extended-bank";
 
 type Choice = number | null;
 export interface ExtendedRound {
+  method?: ExtendedMethod;
   variant: 0 | 1;
   answers: readonly Choice[];
 }
@@ -102,7 +107,7 @@ export function replayExtended(language: Language, round: ExtendedRound) {
     round.answers.length > 36
   )
     throw Error("Invalid extended placement round");
-  const bank = extendedBank(language);
+  const bank = extendedBank(language, round.method);
   const rows: Trial[] = [];
   for (const pick of round.answers) {
     const item = next(bank, round.variant, rows);

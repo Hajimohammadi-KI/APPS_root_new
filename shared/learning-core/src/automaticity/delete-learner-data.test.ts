@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
 import {
   databaseNames,
+  captureCompleteBackup,
   deleteCompleteLearnerData,
   keysRemovedByRestore,
 } from "./backup";
 import { ownsStorageKey, type LocalStore } from "./storage";
 import { collectProgress } from "../progress-state";
+import { supportReceiptKey } from "../support-receipts";
 
 const memoryStorage = (
   entries: [string, string][],
@@ -158,6 +160,60 @@ for (const language of ["en", "de"] as const) {
         language,
       );
       expect(storage.keys()).toEqual([other]);
+    },
+  );
+}
+
+// Red Team E20: Quittung und Salz nur bei expliziter lokaler Löschung entfernen.
+// Kein Token und keine Antwort gelangen in Fortschrittssynchronisierung/Backup.
+for (const language of ["en", "de"] as const) {
+  test(
+    language +
+      " local erasure removes support tracking codes but never exports them",
+    async () => {
+      const key = supportReceiptKey(language);
+      const other = supportReceiptKey(language === "en" ? "de" : "en");
+      const sample = JSON.stringify([
+        {
+          id: "11111111-1111-4111-8111-111111111111",
+          token: "A".repeat(43),
+          status: "resolved",
+          reply: "synthetische Antwort",
+        },
+      ]);
+      const storage = memoryStorage([
+        [key, sample],
+        [key + ":salt", "B".repeat(43)],
+        [other, sample],
+        [other + ":salt", "C".repeat(43)],
+        ["automaticity:v2:" + language + ":level", "B1"],
+      ]);
+      const { factory } = fakeIndexedDB();
+      // Alle vier Datenbanken sind leer; kein echter Datenbankzugriff erfolgt.
+      (factory as any).open = () => {
+        const req: any = {
+          result: { version: 1, objectStoreNames: [], close() {} },
+        };
+        queueMicrotask(() => req.onsuccess());
+        return req;
+      };
+      expect(ownsStorageKey(key, language)).toBeFalse();
+      expect(ownsStorageKey(key + ":salt", language)).toBeFalse();
+      expect(collectProgress(storage, language).has(key)).toBeFalse();
+      expect(collectProgress(storage, language).has(key + ":salt")).toBeFalse();
+      const backup = await captureCompleteBackup(
+        { storage, indexedDB: factory },
+        language,
+      );
+      expect(backup.localStorage).toEqual([
+        ["automaticity:v2:" + language + ":level", "B1"],
+      ]);
+      expect(JSON.stringify(backup)).not.toContain("synthetische Antwort");
+      await deleteCompleteLearnerData(
+        { storage, indexedDB: factory },
+        language,
+      );
+      expect(storage.keys()).toEqual([other, other + ":salt"]);
     },
   );
 }

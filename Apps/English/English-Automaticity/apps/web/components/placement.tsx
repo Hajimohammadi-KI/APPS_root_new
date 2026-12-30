@@ -856,7 +856,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
   function start() {
     const pending: PlacementRound = {
       variant: state.completed?.variant === 0 ? 1 : 0,
-      method: "extended-v1",
+      method: "extended-v2",
       answers: [],
     };
     void write({ ...state, pending });
@@ -1092,7 +1092,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
               {result.focus.topic}
             </p>
             <p data-placement-level-estimate="">
-              {state.completed?.method !== "extended-v1" ? (
+              {state.completed?.method === undefined ? (
                 t.legacy
               ) : result.estimatedLevel ? (
                 <>
@@ -1238,7 +1238,7 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
               ))}
             </details>
             <button type="button" data-placement-retry="" onClick={start}>
-              {state.completed?.method === "extended-v1" ? t.again : t.full}
+              {state.completed?.method !== undefined ? t.again : t.full}
             </button>
           </div>
         ) : null}

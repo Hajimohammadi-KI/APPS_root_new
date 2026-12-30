@@ -268,13 +268,23 @@ const rules: readonly Rule[] = [
   // Ich habe das nicht verstehen.
   [
     rx(
-      `^(?:(?:ich|du|er|sie|wir|ihr|man|${own} ${person}|${name}) (?:habe|hast|hat|haben|habt)|(?:gestern|heute|dann|am \\p{L}+) (?:habe|hast|hat|haben|habt) (?:ich|du|er|sie|wir|ihr|man)) (?<o>[^.!?,;:]*?)\\b(?<v>verstehen|studieren|kaufen|schreiben|machen|lernen|arbeiten|kochen|spielen|besuchen|bezahlen|telefonieren|finden|trinken|sprechen|treffen|essen|lesen|schlafen|bestellen|suchen|fragen|sagen|feiern|putzen|reparieren|erzählen|erklären|antworten)(?=\\s*(?:$|[.!?]|, (?:warum|wie|dass|wo|was|wann|wer)\\b))`,
+      `^(?:(?:ich|du|er|sie|wir|ihr|man|${own} ${person}|${name}) (?:habe|hast|hat|haben|habt)|(?:gestern|heute|dann|am \\p{L}+) (?:habe|hast|hat|haben|habt) (?:ich|du|er|sie|wir|ihr|man)) (?<o>[^.!?,;:]*?)\\b(?<v>verstehen|studieren|kaufen|schreiben|machen|lernen|arbeiten|kochen|spielen|besuchen|bezahlen|telefonieren|finden|trinken|sprechen|treffen|essen|lesen|sehen|schlafen|bestellen|suchen|fragen|sagen|feiern|putzen|reparieren|erzählen|erklären|antworten)(?=\\s*(?:$|[.!?]|, (?:warum|wie|dass|wo|was|wann|wer)\\b))`,
     ),
     (m, put) => {
       const { o, v } = m.groups as { o: string; v: string };
       if (/^\p{Lu}/u.test(v)) return;
       if (
         /\b(?:zu|um|Lust|Zeit|Angst|Idee|Recht|Pflicht|gut|leicht|Plan|Problem|nichts|etwas|viel|gehen|kommen|lassen|sehen|hören|helfen|lernen|wollen|müssen|können|sollen|dürfen|und|oder)\b/iu.test(
+          o,
+        )
+      )
+        return;
+      // Bei sehen ist der Ersatzinfinitiv üblich: „den Mann tanzen
+      // sehen“. Nur eine einfache Objektgruppe mit Zeitangabe belegt
+      // das fehlende Partizip; unbekannte Verben bleiben unangetastet.
+      if (
+        v === "sehen" &&
+        !/^(?:(?:gestern|heute|schon|eben|gerade|dort|hier|noch|nicht|nie) ){0,3}(?:den|die|das|einen|eine|ein|meinen|meine|mein) (?:\p{Ll}+en )?\p{Lu}\p{Ll}+(?: (?:gestern|heute|schon|eben|gerade|dort|hier|noch|nicht|nie)){0,3} $/u.test(
           o,
         )
       )
@@ -1184,6 +1194,23 @@ const rules: readonly Rule[] = [
     ),
     (m, put) => put("p", "mir", "deReflexiveDative"),
   ],
+  // Ein eindeutig bezeichneter Empfänger braucht Dativ. Das zweite
+  // Akkusativobjekt muss erkennbar sein; ohne Gegenstand keine Änderung.
+  [
+    rx(
+      `^(?:ich|du|er|sie|wir|man) (?:gebe|gibst|gibt|geben|gab|gaben|schenke|schenkst|schenkt|schenken|schicke|schickt|schicken|zeige|zeigst|zeigt|zeigen) (?<d>der|das) (?<n>Kind|Mädchen)(?= (?:ein|eine|einen|das|die|den) (?:\\p{Ll}+ )?${thing}\\b)`,
+    ),
+    (m, put) => {
+      // Mädchen hat im Singular und Plural dieselbe Form. Nur das
+      // bestimmte Neutrum ist hier ein eindeutiger Singularhinweis.
+      if (
+        m.groups.n.toLowerCase() === "mädchen" &&
+        m.groups.d.toLowerCase() !== "das"
+      )
+        return;
+      put("d", "dem", "deTwoObjects");
+    },
+  ],
   // Ich gebe meine Mutter ein Geschenk.
   [
     rx(
@@ -1220,6 +1247,18 @@ const rules: readonly Rule[] = [
         return;
       // "Ich warte auf dem Hügel": a place, unless it is something to wait for
       if (/^wart/iu.test(m[0]) && !personWord(n!) && !awaited.test(n!)) return;
+      // Auch Fest und Reise bezeichnen einen Ort oder Zeitraum.
+      // Bei „sich auf dem Fest über etwas freuen“ ist auf eine freie
+      // Ortsangabe; den Dativ nicht in die Erwartung eines Fests umdeuten.
+      if (
+        p === "auf" &&
+        /^freu/iu.test(m[0]) &&
+        (/^(?:Fest|Reise|Konzert|Ausflug|Veranstaltung|Treffen)$/u.test(n!) ||
+          /\büber (?:den|die|das|einen|eine|ein|jeden|jede|jedes|seine|ihre|meine)\b/u.test(
+            s.slice(m.index + m[0].length),
+          ))
+      )
+        return;
       if (spot.test(n!) || /\b(?:vorbei|entlang|zusammen)\b/u.test(s)) return;
       // auf der Suche warten, an der Uni: only a singular thing or person
       const forms = nounForms(n!).filter((f) => f.cases.has("dat"));

@@ -531,6 +531,13 @@ export function StaffPortal({ language }: { language: Language }) {
                 </li>
                 {access.isOwner ? (
                   <li>
+                    <a href="/staff/developer/red-team">
+                      {t("Private Red Team / QA", "Privates Red Team / QS")}
+                    </a>
+                  </li>
+                ) : null}
+                {access.isOwner ? (
+                  <li>
                     <a href="/staff/developer/support-inbox">
                       {t("Private support inbox", "Privates Support-Postfach")}
                     </a>

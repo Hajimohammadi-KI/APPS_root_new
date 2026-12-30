@@ -15,6 +15,20 @@ const cases={
   ["My aunt likes dogs and she has three.",null],
   ["I was child when my uncle die.","I was a child when my uncle died."],
   ["I was a child when my uncle died.",null],
+  ["My neighbours enjoys gardening and I has a balcony.","My neighbours enjoy gardening and I have a balcony."],
+  ["Most of my colleagues has lunch at noon.","Most of my colleagues have lunch at noon."],
+  ["There were much people in the hall.","There were many people in the hall."],
+  ["I bought two furniture from the shop.","I bought two pieces of furniture from the shop."],
+  ["The student like me struggles with math.",null],
+  ["When I arrived she has left.","When I arrived, she had left."],
+  ["I don't know how long has he been living here.","I don't know how long he has been living here."],
+  ["The person who live next door is friendly.","The person who lives next door is friendly."],
+  ["The books that he reads is interesting.","The books that he reads are interesting."],
+  ["If I will see him, I will tell him.","If I see him, I will tell him."],
+  ["She is as tall like her brother.","She is as tall as her brother."],
+  ["This is the most easiest question.","This is the easiest question."],
+  ["If you will come with me, I will help you.",null],
+  ["I bought two furniture items from the shop.",null],
  ],
  de:[
   ["Die Klausuren sollen morgen gesitzt werden.",null,["abgelegt","geschrieben"]],
@@ -27,6 +41,14 @@ const cases={
   ["Ich habe ein interessantes Theme auf meiner Website installiert.",null],
   ["Ich habe der Student geholfen.","Ich habe dem Studenten geholfen."],
   ["Ich habe dem Studenten geholfen.",null],
+  ["Ich helfe einem alte Mann.","Ich helfe einem alten Mann."],
+  ["Der Chef erklärt den Mitarbeiter die neue Regel.",null,null,true],
+  ["Ich freue mich auf dem Fest über den Kuchen.",null],
+  ["Ich habe den Mann gestern sehen.","Ich habe den Mann gestern gesehen."],
+  ["Er gibt der Kind ein Buch.","Er gibt dem Kind ein Buch."],
+  ["Ich habe den Mann laufen sehen.",null],
+  ["Wir freuen uns auf dem Fest über die Musik.",null],
+  ["Der Chef erklärt den Mitarbeitern die neue Regel.",null],
  ],
 };
 let total=0;
@@ -51,10 +73,10 @@ for(const [kind,browserType,options] of [["chromium",chromium,{channel:"msedge"}
     await page.waitForFunction(()=>typeof window.AutomaticityText?.buildCorrectionFeedback==="function");
     const result=await page.evaluate(({lang,rows})=>{
      let checked=0;const failures=[];
-     for(const [response,wanted,hints] of rows)for(const supportLanguage of ["en","de","fa"]){
+     for(const [response,wanted,hints,clarify] of rows)for(const supportLanguage of ["en","de","fa"]){
       const x=window.AutomaticityText.buildCorrectionFeedback({language:lang,response,openWriting:true,verdict:"not_assessed",supportLanguage});
       checked++;
-      if(x.correction!==wanted||x.response!==response||x.verdict!=="not_assessed"||(hints&&(!hints.every(h=>x.draftHint?.includes(h))||x.points.length!==0)))failures.push({response,wanted,supportLanguage,actual:x.correction,hint:x.draftHint});
+      if(x.correction!==wanted||x.response!==response||x.verdict!=="not_assessed"||(clarify&&x.usageNote?.kind!=="clarify")||(hints&&(!hints.every(h=>x.draftHint?.includes(h))||x.points.length!==0)))failures.push({response,wanted,supportLanguage,actual:x.correction,hint:x.draftHint});
      }
      return {checked,failures};
     },{lang,rows:cases[lang]});
@@ -63,4 +85,4 @@ for(const [kind,browserType,options] of [["chromium",chromium,{channel:"msedge"}
   }
  }finally{await browser.close()}
 }
-assert.equal(total,102);console.log("PASS",total,"/102 grammar regression checks");
+assert.equal(total,6*(cases.en.length+cases.de.length));console.log("PASS",total,"grammar regression checks");

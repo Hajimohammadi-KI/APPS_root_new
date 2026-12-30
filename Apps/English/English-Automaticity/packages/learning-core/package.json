@@ -30,6 +30,8 @@
     "./feedback": "./src/feedback.ts",
     "./staff-server": "./src/staff-access-server.ts",
     "./support-inbox-server": "./src/support-inbox-server.ts",
+    "./red-team-server": "./src/red-team-server.ts",
+    "./red-team-registry": "./src/red-team-registry.ts",
     "./support-receipts": "./src/support-receipts.ts",
     "./writing-pilot-server": "./src/writing-pilot-server.ts",
     "./writing-pilot": "./src/writing-pilot-contract.ts",

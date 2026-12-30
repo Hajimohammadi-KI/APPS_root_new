@@ -718,11 +718,21 @@ export function germanCaseErrors(s: string): CaseEdit[] {
       lastGroup = { end: n, kase, id };
     if (!kase) continue;
     if (shared.some((r) => r.kase === kase)) {
-      // im wirklichem Leben: only the adjective is wrong.
-      if (joined && shared.every((r) => r.gender !== "p"))
+      // Dativartikel und Nomen können stimmen, obwohl das flektierte
+      // Adjektiv falsch ist. Nur eindeutige Dativobjekte (ein Adjektiv)
+      // korrigieren; erweiterte Attribute nicht umdeuten.
+      if (
+        (joined ||
+          (id === "deDativeVerb" && adjectives.length === 1 && n === to)) &&
+        shared.every((r) => r.gender !== "p")
+      )
         for (const a of adjectives) {
           const written = cutEnding(a.w) + "en";
-          if (/em$/u.test(a.w) && knownAdjective(a.w))
+          if (
+            written !== a.w &&
+            (joined ? /em$/u.test(a.w) : /e[nmrs]?$/u.test(a.w)) &&
+            knownAdjective(a.w)
+          )
             found.push([a.at, a.at + a.w.length, written, "deAdjectiveEnding"]);
         }
       continue;

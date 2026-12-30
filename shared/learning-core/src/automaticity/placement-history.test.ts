@@ -37,8 +37,12 @@ function memory(initial: [string, string][] = []) {
     },
   };
 }
-function completed(language: Language, variant: 0 | 1): PlacementRound {
-  let round: PlacementRound = { variant, method: "extended-v1", answers: [] };
+function completed(
+  language: Language,
+  variant: 0 | 1,
+  method: "extended-v1" | "extended-v2" = "extended-v1",
+): PlacementRound {
+  let round: PlacementRound = { variant, method, answers: [] };
   let item = placementStep(language, round);
   while (item) {
     round = { ...round, answers: [...round.answers, item.correct] };
@@ -387,4 +391,57 @@ for (const language of ["en", "de"] as const) {
     expect(() => recoverPlacementCompletion(db, language)).toThrow("Ambiguous");
     expect([...db.data]).toEqual(before);
   });
+}
+
+for (const lang of ["en", "de"] as const) {
+  test(
+    lang +
+      ": old pending attempts resume; new attempts persist their own bank version",
+    () => {
+      const db = memory();
+      const empty = readPlacement(db, lang);
+      const old = completed(lang, 0);
+      const pending = {
+        ...empty,
+        pending: { ...old, answers: old.answers.slice(0, -1) },
+      };
+      savePlacement(db, empty, pending);
+      expect(readPlacement(db, lang)).toEqual(pending);
+      expect(placementStep(lang, pending.pending)?.correct).toBe(
+        old.answers.at(-1)!,
+      );
+      const oldState = { ...empty, completed: old };
+      savePlacementWithHistory(db, pending, oldState, { at: at1, id: id1 });
+      const oldKey = placementAttemptPrefix(lang) + id1;
+      const originalBytes = db.getItem(oldKey);
+      const revised = completed(lang, 0, "extended-v2");
+      const revisedState = { ...empty, completed: revised };
+      savePlacementWithHistory(db, oldState, revisedState, {
+        at: at2,
+        id: id2,
+      });
+      const attempts = readPlacementHistory(db, lang, revised).attempts;
+      expect(attempts.map((row) => row.scoringVersion)).toEqual([
+        "extended-v2-2026-12-30",
+        "extended-v1-2026-12-29",
+      ]);
+      expect(attempts.map((row) => row.round.method)).toEqual([
+        "extended-v2",
+        "extended-v1",
+      ]);
+      expect(db.getItem(oldKey)).toBe(originalBytes);
+      expect(readPlacement(db, lang)).toEqual(revisedState);
+      const forged = {
+        ...attempts[0]!,
+        scoringVersion: "extended-v1-2026-12-29",
+      };
+      expect(() =>
+        parsePlacementAttempt(
+          placementAttemptPrefix(lang) + id2,
+          JSON.stringify(forged),
+          lang,
+        ),
+      ).toThrow("Invalid placement history revision");
+    },
+  );
 }

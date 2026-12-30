@@ -8,11 +8,12 @@ import {
 } from "./placement-bank";
 import type { LocalStore } from "./storage";
 import { replayExtended, extendedResult } from "./placement-extended";
+import type { ExtendedMethod } from "./placement-extended-bank";
 
 type Choice = number | null;
 export interface PlacementRound {
   variant: 0 | 1;
-  method?: "extended-v1";
+  method?: ExtendedMethod;
   answers: readonly Choice[];
 }
 export interface PlacementState {
@@ -77,12 +78,12 @@ function replay(language: Language, round: PlacementRound) {
   return { rows, step: nextItem(language, round.variant, rows) };
 }
 export function placementStep(language: Language, round: PlacementRound) {
-  return round.method === "extended-v1"
+  return round.method !== undefined
     ? replayExtended(language, round).step
     : replay(language, round).step;
 }
 export function placementResult(language: Language, round: PlacementRound) {
-  if (round.method === "extended-v1") return extendedResult(language, round);
+  if (round.method !== undefined) return extendedResult(language, round);
   const { rows, step } = replay(language, round);
   if (step) return null;
   const hits = rows.filter((r) => r.hit);
@@ -195,7 +196,9 @@ function checkPlacement(value: unknown, language: Language): PlacementState {
           field !== "answers" && field !== "variant" && field !== "method",
       ) ||
       !Array.isArray(round.answers) ||
-      (round.method !== undefined && round.method !== "extended-v1") ||
+      (round.method !== undefined &&
+        round.method !== "extended-v1" &&
+        round.method !== "extended-v2") ||
       (round.variant !== 0 && round.variant !== 1)
     )
       throw Error("Invalid placement data");
@@ -203,9 +206,7 @@ function checkPlacement(value: unknown, language: Language): PlacementState {
       placementStep(language, {
         variant: round.variant,
         answers: round.answers,
-        ...(round.method === "extended-v1"
-          ? { method: "extended-v1" as const }
-          : {}),
+        ...(round.method !== undefined ? { method: round.method } : {}),
       }) === null;
     if (done !== (key === "completed")) throw Error("Invalid placement status");
   }
@@ -246,10 +247,7 @@ export function initialPlacement(
     const result = placementResult(language, completed);
     // Even a perfect recognition round needs a level-appropriate production baseline.
     // Preserve the concrete task and the suggested practice range independently.
-    if (
-      !result ||
-      (completed.method === "extended-v1" && !result.estimatedLevel)
-    )
+    if (!result || (completed.method !== undefined && !result.estimatedLevel))
       return undefined;
     const letter = result.band?.[0];
     const band: "A" | "B" | "C" | null =

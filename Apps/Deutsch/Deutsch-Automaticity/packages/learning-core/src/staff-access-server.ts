@@ -322,6 +322,7 @@ export function requiredStaffRoles(path: string): readonly StaffRole[] | null {
       "/api/learner-feedback/review",
       "/api/staff-accounts",
       "/api/support-inbox/review",
+      "/api/red-team",
     ].includes(decoded)
   )
     return ["developer"];
@@ -335,6 +336,26 @@ function json(body: unknown, status = 200, cookie?: string): Response {
   });
 }
 /** مسیرهای حرفه‌ای را پیش از رندر محافظت می‌کند؛ حتی نقش توسعه‌دهنده برای مدیریت حساب بدون مالکیت کافی نیست. */
+// Eigentümerbereiche werden sowohl beim Login-Ziel als auch beim direkten Zugriff geprüft.
+function requiresOwner(path: string): boolean {
+  const canonical = canonicalPath(path);
+  if (!canonical) return false;
+  return (
+    [
+      "/api/staff-accounts",
+      "/api/support-inbox/review",
+      "/api/red-team",
+    ].includes(canonical) ||
+    [
+      "/staff/developer/accounts",
+      "/staff/developer/support-inbox",
+      "/staff/developer/red-team",
+    ].some(
+      (prefix) => canonical === prefix || canonical.startsWith(prefix + "/"),
+    )
+  );
+}
+
 export async function protectStaffRequest(
   request: Request,
   config: StaffConfig,
@@ -356,11 +377,7 @@ export async function protectStaffRequest(
       return json({ error: "storage_unavailable" }, 503);
     }
   }
-  const ownerPath =
-    canonicalPath(url.pathname)?.startsWith("/staff/developer/accounts") ||
-    canonicalPath(url.pathname) === "/api/staff-accounts" ||
-    canonicalPath(url.pathname) === "/api/support-inbox/review" ||
-    canonicalPath(url.pathname)?.startsWith("/staff/developer/support-inbox");
+  const ownerPath = requiresOwner(url.pathname);
   if (
     session &&
     roles.includes(session.role) &&
@@ -531,10 +548,7 @@ export async function staffSessionResponse(
         if (
           target.origin === publicOrigin(request) &&
           roles?.includes(data.role) &&
-          !canonicalPath(target.pathname)?.startsWith(
-            "/staff/developer/accounts",
-          ) &&
-          canonicalPath(target.pathname) !== "/api/staff-accounts"
+          !requiresOwner(target.pathname)
         )
           redirectTo = target.pathname + target.search;
       }
@@ -572,10 +586,7 @@ export async function staffSessionResponse(
       if (
         target.origin === publicOrigin(request) &&
         roles?.includes(account.role) &&
-        (!canonicalPath(target.pathname)?.startsWith(
-          "/staff/developer/accounts",
-        ) ||
-          account.isOwner)
+        (!requiresOwner(target.pathname) || account.isOwner)
       )
         redirectTo = target.pathname + target.search;
     }

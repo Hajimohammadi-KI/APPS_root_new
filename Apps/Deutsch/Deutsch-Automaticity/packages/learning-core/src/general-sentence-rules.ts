@@ -242,6 +242,17 @@ function english(sentence: string, at: number, add: Add, numbered: boolean) {
       const word = m[2]!;
       const before = sentence.slice(0, m.index);
       const after = sentence.slice(m.index! + m[0].length);
+      // "The student like me struggles": like kann hier eine Praeposition
+      // sein. Das folgende finite Praedikat darf nicht verdoppelt werden.
+      if (
+        singular &&
+        word === "like" &&
+        hasFiniteVerb(after) &&
+        /^ (?:me|you|him|her|us|them|mine|yours|his|hers|ours|theirs|the|my|your|our|their|other|many|every|all|[A-Z][a-z]+)\b/u.test(
+          after,
+        )
+      )
+        continue;
       if (/\b(?:or|nor|did|do|does) $/iu.test(before)) continue;
       // "Tom and he go" and "I think my wife and he go" share one verb. Only a
       // repeated pronoun opens a clause of its own: She has a car and she ...

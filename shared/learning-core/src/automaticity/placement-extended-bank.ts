@@ -635,8 +635,80 @@ const authored: Record<Language, readonly LevelRows[]> = {
     ],
   ],
 };
-export function extendedBank(language: Language): readonly ExtendedItem[] {
-  return placementLevels.flatMap((_, rank) => {
+export type ExtendedMethod = "extended-v1" | "extended-v2";
+
+// Die erste Bank bleibt unverändert: Gespeicherte Antworten sind Optionsindizes.
+// Neue Tests verwenden eindeutig formulierte Fragen, ohne alte Versuche neu zu bewerten.
+function revisedItem(language: Language, item: ExtendedItem): ExtendedItem {
+  if (language === "de") {
+    if (
+      item.prompt ===
+      "Im Museum ist der Eintritt dienstags frei. An anderen Tagen bezahlen Studierende 4 Euro. Was kostet der Besuch am Mittwoch?"
+    )
+      return {
+        ...item,
+        prompt:
+          "Im Museum ist der Eintritt dienstags frei. An anderen Tagen bezahlen Studierende 4 Euro. Was bezahlt eine Studentin am Mittwoch?",
+      };
+    if (
+      item.prompt ===
+      "Welches Verb ergänzt die feste Wendung? Der Vorschlag ___ auf einhellige Ablehnung."
+    )
+      return {
+        ...item,
+        // C2: komplexe Verbstellung in einem irrealen Passiv-Nebensatz.
+        // Der Lernpfad verwendet weiterhin einen passenden C2-Anker, keinen identischen Test.
+        ...placementBank.de[11]!,
+        domain: "grammar",
+        prompt:
+          "Der Vorschlag wäre auf weniger Widerstand gestoßen, wenn er früher ___.",
+        options: [
+          "bekannt gegeben wäre worden",
+          "bekannt gegeben worden wäre",
+          "wäre bekannt gegeben worden",
+        ],
+        correct: 1,
+        why: "Im irrealen wenn-Satz im Passiv steht das finite Hilfsverb wäre am Ende, nach dem Partizip und worden.",
+        whyFa:
+          "در جملهٔ شرطی غیرواقعی مجهول، فعل صرف‌شدهٔ wäre پس از صفت مفعولی و worden در پایان قرار می‌گیرد.",
+      };
+  } else {
+    if (
+      item.prompt ===
+      "She was nervous about the talk, but her colleague ___ her."
+    )
+      return {
+        ...item,
+        prompt:
+          "She was nervous about the talk, but her colleague ___ her by saying, ‘You can do this; I believe in you.’",
+      };
+    if (
+      item.prompt ===
+      "The proposal would ___ the need for repeated manual checks."
+    )
+      return {
+        ...item,
+        prompt:
+          "The automated proposal would make repeated manual checks completely unnecessary. It would ___ the need for them.",
+      };
+    if (
+      item.prompt ===
+      "The report did not explicitly accuse anyone, but its wording was ___."
+    )
+      return {
+        ...item,
+        prompt:
+          "The report deliberately used subtle hints to make readers suspect wrongdoing, without directly accusing anyone. Its wording was ___.",
+      };
+  }
+  return item;
+}
+
+export function extendedBank(
+  language: Language,
+  method: ExtendedMethod = "extended-v1",
+): readonly ExtendedItem[] {
+  const bank = placementLevels.flatMap((_, rank) => {
     const originals = placementBank[language].slice(rank * 2, rank * 2 + 2);
     return [
       ...originals.map((item) => ({ ...item, domain: "grammar" as const })),
@@ -658,4 +730,7 @@ export function extendedBank(language: Language): readonly ExtendedItem[] {
       }),
     ];
   });
+  return method === "extended-v2"
+    ? bank.map((item) => revisedItem(language, item))
+    : bank;
 }

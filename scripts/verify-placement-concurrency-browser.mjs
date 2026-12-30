@@ -26,6 +26,7 @@ for(const type of [chromium,webkit]){
    await expect(f(b,"question")).toHaveText(await f(a,"question").innerText());
    await expect(f(b,"next")).toBeDisabled();
    assert.deepEqual((await read(b)).pending.answers,[0]);
+   assert.equal((await read(b)).pending.method,"extended-v2");
    // Der alte Klick wird verworfen; ab der gespeicherten Frage ist Schreiben wieder moeglich.
    await pick(b,2);await f(b,"next").click();
    await expect.poll(async()=>(await read(b)).pending.answers).toEqual([0,2]);

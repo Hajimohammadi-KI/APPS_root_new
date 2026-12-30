@@ -255,6 +255,142 @@ const topicAhead =
   /^ (?:(?:the|a|an|your|this|that|these|those|my|his|her|their|our) )?(?:(?:new|other|many|modern|old|foreign|different|local|good|free|online|English|German|French) ){0,2}(?:music|sports?|art|history|sciences?|languages?|politics|books?|films?|movies|jobs?|positions?|courses?|topics?|subjects?|projects?|offers?|computers?|games?|cars?|football|cooking|dancing|fashion|technology|medicine|nature|animals?|cultures?|literature|maths?|mathematics|physics|chemistry|biology|economics|photography|painting|flat|apartment|house|(?:it|this|that|them|him|her|you|me|us)(?=\s*(?:$|[.,;!?]))|learning|working|studying|buying|reading|doing|becoming)(?!\p{L}|['’-])/iu;
 
 const rules: readonly Rule[] = [
+  // Red-Team: nur abgegrenzte Subjekte, bei denen Numerus und Verbrolle eindeutig sind.
+  [
+    rx(
+      String.raw`^(?:(?:my|your|our|their|his|her|these|those|the) (?:neighbours|neighbors|colleagues|friends|parents|children|students|teachers|siblings|brothers|sisters)|(?:most|many|both|all|several) of (?:my|your|our|their|his|her|the|these|those) (?:neighbours|neighbors|colleagues|friends|parents|children|students|teachers|siblings|brothers|sisters)) (?<v>has|is|was|enjoys|likes|loves|wants|needs|knows|lives|works|studies|plays|speaks)\b`,
+    ),
+    (m, put, sentence) => {
+      const verb = m.groups.v!.toLowerCase();
+      const after = sentence.slice(m.index + m[0].length);
+      // Keine nominellen Zusammensetzungen oder offenen Zeitentscheidungen aendern.
+      if (
+        !/^ (?:a|an|the|my|your|our|their|his|her|some|at|in|on|with|for|to|here|there|near|very|really|always|usually|often|gardening|reading|swimming|cooking|football|lunch|dinner|English|German|music|home|together)\b/iu.test(
+          after,
+        )
+      )
+        return;
+      const fixed = (
+        {
+          has: "have",
+          is: "are",
+          was: "were",
+          enjoys: "enjoy",
+          likes: "like",
+          loves: "love",
+          wants: "want",
+          needs: "need",
+          knows: "know",
+          lives: "live",
+          works: "work",
+          studies: "study",
+          plays: "play",
+          speaks: "speak",
+        } as Record<string, string>
+      )[verb];
+      if (fixed) put("v", fixed, "enFarSubject");
+    },
+  ],
+  [
+    rx(
+      String.raw`\b(?:bought|buy|purchased|purchase|ordered|order|own|owns|owned|need|needs) (?:two|three|four|five|six|seven|eight|nine|ten|[2-9]|[1-9]\d+) (?<n>furniture|equipment|luggage)\b(?=\s*(?:$|[.,;!?])| (?:from|for|at|in|on|with|yesterday|today|last|this)\b)`,
+    ),
+    (_, put) => put("n", "pieces of " + _.groups.n!, "enMassPieces"),
+  ],
+  [
+    rx(
+      String.raw`^(?:the|a|an|my|your|his|her|our|their) (?:person|man|woman|boy|girl|student|teacher|doctor|friend|neighbour|neighbor|colleague) who (?<v>live|work|teach|study|play|speak|want|need|enjoy|love|know|have)\b(?= (?:next door|in|at|near|with|here|there|to|a|an|the|my|his|her|English|German|music|football)\b)`,
+    ),
+    (m, put) => put("v", thirdOf(m.groups.v!), "enRelativeVerb"),
+  ],
+  [
+    rx(
+      String.raw`^(?:the|a|an|my|your|his|her|our|their) (?:people|students|teachers|doctors|friends|neighbours|neighbors|colleagues|children) who (?<v>lives|works|teaches|studies|plays|speaks|wants|needs|enjoys|loves|knows|has)\b(?= (?:next door|in|at|near|with|here|there|to|a|an|the|my|his|her|English|German|music|football)\b)`,
+    ),
+    (m, put) => {
+      const verb = m.groups.v!;
+      const fix =
+        (
+          { has: "have", teaches: "teach", studies: "study" } as Record<
+            string,
+            string
+          >
+        )[verb] ?? verb.slice(0, -1);
+      put("v", fix, "enRelativeVerb");
+    },
+  ],
+  [
+    rx(
+      String.raw`^(?:the|these|those|my|your|our|their|his|her) (?:books|reports|letters|articles|papers|documents|stories|films|movies|pictures|photos) (?:that|which) (?:I|you|he|she|we|they) (?:read|reads|wrote|writes|bought|buys|saw|sees|made|makes|sent|sends|published|publishes)(?: yesterday| last week)? (?<v>is|was|has) (?=(?:interesting|important|useful|new|old|good|bad|long|short|available|missing|beautiful|expensive|very|already|been|to be)\b)`,
+    ),
+    (m, put) =>
+      put(
+        "v",
+        ({ is: "are", was: "were", has: "have" } as Record<string, string>)[
+          m.groups.v!.toLowerCase()
+        ]!,
+        "enFarSubject",
+      ),
+  ],
+  [
+    // Der Zeitpunkt im when-Satz ist abgeschlossen; ein bereits beendetes
+    // Ereignis im Hauptsatz behaelt die vollendete Zeitform.
+    rx(
+      String.raw`^when (?:I|you|he|she|we|they) (?:arrived|returned|came|got home|woke up|reached (?:home|the (?:office|station|airport))),? (?:I|you|he|she|we|they) (?<v>have|has) (?=(?:already |just )?(?:left|gone|departed|finished|fallen asleep|started|closed)\b)`,
+    ),
+    (m, put, sentence) => {
+      // Ein ausdruecklicher Bezug zur Gegenwart oder ein nachfolgendes Objekt
+      // kann eine andere Zeitperspektive festlegen (z.B. "left three messages").
+      if (
+        /\b(?:since|so far|by now|up to now|today|ever since)\b/iu.test(
+          sentence,
+        )
+      )
+        return;
+      if (
+        !/^(?:(?:already|just) )?(?:left|gone|departed|finished|fallen asleep|started|closed)(?:\s*[.!?]?$| (?:for|before|by)\b)/iu.test(
+          sentence.slice(m.index + m[0].length),
+        )
+      )
+        return;
+      put("v", "had", "enPastReference");
+    },
+  ],
+  [
+    // Keine will-Entscheidung bei Bitten, Bereitschaft oder indirekten Fragen.
+    rx(
+      String.raw`^if (?<s>I|you|he|she|we|they) (?<v>will (?:see|meet|find|arrive|reach|receive|discover|notice|hear))\b[^,;!?]{0,80}, (?:I|you|he|she|we|they) will\b`,
+    ),
+    (m, put) => {
+      const verb = m.groups.v!.slice(5);
+      put(
+        "v",
+        /^(?:he|she)$/iu.test(m.groups.s!) ? thirdOf(verb) : verb,
+        "enFirstConditional",
+      );
+    },
+  ],
+  [
+    // Bei indirekten Fragen mit eindeutigem Einleitungsverb bleibt das Hilfsverb
+    // erhalten; nur die Reihenfolge von Subjekt und Hilfsverb wechselt.
+    rx(
+      String.raw`\b(?:I (?:do not|don['’]t) know|I wonder|I (?:cannot|can['’]t) remember|(?:can|could) you tell me|(?:do|did) you know|she asked me|he asked me) (?:how long|how often|how much|where|when|why|what) (?<x>(?<a>has|have|had|is|are|was|were|can|could|will|would|should|may|might) (?<s>I|you|he|she|we|they|it)) (?=(?:be|been|being|going|living|working|studying|waiting|doing|staying|coming|leaving|finished|left|gone|[a-z]+ing)\b)`,
+    ),
+    (m, put) => put("x", m.groups.s! + " " + m.groups.a!, "enEmbeddedOrder"),
+  ],
+  [
+    rx(
+      String.raw`\bthe (?<x>most (?:easiest|hardest|biggest|smallest|tallest|shortest|longest|fastest|slowest|cheapest|youngest|oldest|richest|poorest|best|worst)) (?=(?:question|task|problem|solution|answer|person|student|player|runner|way|method|book|film|car|option|choice|house|building|day|trip|part|example|exam|test)\b)`,
+    ),
+    (m, put) => put("x", m.groups.x!.slice(5), "enDoubleSuperlative"),
+  ],
+
+  [
+    rx(
+      String.raw`\b(?:is|are|am|was|were|looks?|seems?) (?:not )?as (?:tall|short|old|young|fast|slow|strong|weak|big|small|good|bad|beautiful|expensive|interesting|important|difficult) (?<t>like) (?=(?:me|him|her|us|them|mine|yours|theirs|(?:my|your|his|her|our|their) [a-z]+)\b)`,
+    ),
+    (_, put) => put("t", "as", "enAsAs"),
+  ],
   // --- Articles -----------------------------------------------------------
   [
     rx(
@@ -411,7 +547,7 @@ const rules: readonly Rule[] = [
   ],
   [
     rx(
-      `\\b(?:have|has|had|don['’]t have|doesn['’]t have|haven['’]t got|know|need|see|buy|bought|make|made|with|there are|are there|there aren['’]t) (?<m>much) (?<n>people|friends|books|cars|students|children|things|problems|shops|tourists|questions|mistakes|words|countries|languages|animals|houses|games|films|movies|clothes|places)\\b(?!['’])`,
+      `\\b(?:have|has|had|don['’]t have|doesn['’]t have|haven['’]t got|know|need|see|buy|bought|make|made|with|there are|there were|are there|were there|there weren['’]t|there aren['’]t) (?<m>much) (?<n>people|friends|books|cars|students|children|things|problems|shops|tourists|questions|mistakes|words|countries|languages|animals|houses|games|films|movies|clothes|places)\\b(?!['’])`,
     ),
     (m, put) => put("m", "many", "enMany"),
   ],

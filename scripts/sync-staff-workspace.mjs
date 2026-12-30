@@ -10,6 +10,7 @@ for (const destination of [
     "staff-method-notes.tsx",
     "staff-owner-setup.tsx",
     "staff-accounts.tsx",
+    "red-team-panel.tsx",
   ]) {
     const source = await readFile(resolve(root, "shared/language-home", name));
     const target = resolve(root, destination, name);

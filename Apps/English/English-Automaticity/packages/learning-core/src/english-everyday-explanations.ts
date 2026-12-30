@@ -18,6 +18,72 @@ const entry = (
 });
 
 const entries = {
+  enMassPieces: entry(
+    [
+      "برای شمارش اسم غیرقابل‌شمارش از pieces of استفاده کن.",
+      "Use pieces of to count individual items of an uncountable noun.",
+      "Verwende pieces of, um einzelne Gegenstände eines nicht zählbaren Nomens zu zählen.",
+    ],
+    "We bought two pieces of furniture.",
+    [
+      "دو تکه اثاثیه را توصیف کن.",
+      "Describe buying two pieces of furniture.",
+      "Beschreibe den Kauf von zwei Möbelstücken.",
+    ],
+  ),
+  enPastReference: entry(
+    [
+      "برای کاری که پیش از یک زمان مشخص در گذشته تمام شده است از had استفاده کن.",
+      "Use the past perfect for an event completed before the past reference point.",
+      "Für ein vor dem Bezugspunkt in der Vergangenheit abgeschlossenes Ereignis steht das Past Perfect.",
+    ],
+    "When I arrived, she had already left.",
+    [
+      "دو رویداد گذشته را به ترتیب بیان کن.",
+      "Describe two past events in chronological order.",
+      "Beschreibe zwei vergangene Ereignisse in zeitlicher Reihenfolge.",
+    ],
+  ),
+  enFirstConditional: entry(
+    [
+      "برای یک شرط عادی آینده، بعد از if زمان حال ساده می‌آید.",
+      "For an ordinary future condition, use the present simple in the if-clause.",
+      "Bei einer gewöhnlichen zukünftigen Bedingung steht im if-Satz das Simple Present.",
+    ],
+    "If I see him, I will tell him.",
+    [
+      "یک شرط واقعی درباره فردا بنویس.",
+      "Write a real condition about tomorrow.",
+      "Schreibe eine reale Bedingung über morgen.",
+    ],
+  ),
+  enEmbeddedOrder: entry(
+    [
+      "در سؤال غیرمستقیم، فاعل را پیش از فعل کمکی قرار بده.",
+      "Use statement word order in an embedded question: subject before auxiliary.",
+      "In der indirekten Frage steht das Subjekt vor dem Hilfsverb.",
+    ],
+    "I wonder how long she has been waiting.",
+    [
+      "یک سؤال غیرمستقیم با how long بساز.",
+      "Write an indirect question with how long.",
+      "Bilde eine indirekte Frage mit how long.",
+    ],
+  ),
+  enDoubleSuperlative: entry(
+    [
+      "صفت عالی را به تنهایی بعد از the به کار ببر؛ most را اضافه نکن.",
+      "Use a superlative in -est (or best/worst) without a second most.",
+      "Verwende einen Superlativ mit -est (oder best/worst) ohne zusätzliches most.",
+    ],
+    "This is the easiest task.",
+    [
+      "ساده‌ترین تمرین را توصیف کن.",
+      "Describe the easiest task.",
+      "Beschreibe die einfachste Aufgabe.",
+    ],
+  ),
+
   enAgeNoun: entry(
     [
       "وقتی سن پیش از اسم می‌آید، year مفرد است، خط تیره می‌گیرد و یک نفر a یا an لازم دارد: {to}.",
@@ -645,8 +711,8 @@ const entries = {
   enAsAs: entry(
     [
       "برای برابری as … as می‌آید، نه than.",
-      "To say that two things are equal, use as … as, not than.",
-      "Für Gleichheit steht as … as, nicht than.",
+      "To say that two things are equal, use as … as, not than or like.",
+      "Für Gleichheit steht as … as, nicht than oder like.",
     ],
     "He is as tall as his father.",
     [

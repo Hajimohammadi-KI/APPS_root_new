@@ -3,7 +3,7 @@
 // Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
 // Refresh the device report layout without clearing saved learner observations.
 // Refresh English and German review forms without touching learner choices.
-const CACHE = "deutschflow-web-2026.12.30.21";
+const CACHE = "deutschflow-web-2026.12.30.22";
 // Every Next.js document needs its own build assets.
 const APP_PAGES = [
   "/",
@@ -125,60 +125,95 @@ async function fetchPublicFile(path) {
   return { href: url.href, response, type };
 }
 
-// Reject an incomplete update so the active worker keeps its usable cache.
+// Neue Installationen und Reparaturen müssen zu genau diesem Release gehören.
 async function installApp(restore = false) {
-  // Stage missing files in memory while checking the release at both ends.
-  // Existing lesson files and all saved answers survive a failed download.
-  if (restore) await requireCurrentRelease();
+  await requireCurrentRelease();
+  const existed = await caches.has(CACHE);
+  const oldCache = restore ? await caches.open(CACHE) : null;
+  const stageName = CACHE + "-install-stage";
+  // Staging hat einen eigenen Cache. Ein alter aktiver Worker erhält niemals
+  // eine teilweise heruntergeladene neue Installation.
+  if (!restore) await caches.delete(stageName);
+  const stage = restore ? null : await caches.open(stageName);
   const recovered = new Map();
-  const cache = await caches.open(CACHE);
-  const pages = new Map();
   const chunks = new Set();
   async function collectChunks(path, response) {
     const assets = pageAssets(await response.text());
-    if (!assets.some((asset) => new URL(asset).pathname.endsWith(".js"))) {
+    if (!assets.some((asset) => new URL(asset).pathname.endsWith(".js")))
       throw new Error(`Missing scripts for ${path}`);
-    }
     for (const asset of assets) chunks.add(asset);
   }
   async function prepare(path) {
-    // Reuse cached documents for their exact chunk names. Never rewrite a
-    // healthy entry or store the user's personal queries as installation URLs.
-    if (restore) {
-      const stored = await cache.match(path);
+    if (oldCache) {
+      const stored = await oldCache.match(path);
       if (stored) {
         if (APP_PAGES.includes(path)) await collectChunks(path, stored);
         return;
       }
     }
     const { href, response, type } = await fetchPublicFile(path);
-    if (type !== "text/html") {
-      if (restore) recovered.set(href, response);
-      else await cache.put(href, response);
-      return;
-    }
-    if (APP_PAGES.includes(path)) await collectChunks(path, response.clone());
-    pages.set(href, response);
+    if (type === "text/html" && APP_PAGES.includes(path))
+      await collectChunks(path, response.clone());
+    if (stage) await stage.put(href, response);
+    else recovered.set(href, response);
   }
-  await Promise.all(CORE.map(prepare));
-  await Promise.all([...chunks].map(prepare));
-  // A concurrent online visit can fill a gap while the download runs.
-  async function save([href, file]) {
-    if (!restore || !(await cache.match(href))) await cache.put(href, file);
+  // Auch bei einem fehlgeschlagenen Download alle laufenden Schreibvorgänge
+  // abwarten, bevor der getrennte Staging-Cache entfernt wird.
+  async function prepareAll(paths) {
+    const results = await Promise.allSettled(paths.map(prepare));
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed) throw failed.reason;
   }
-  if (restore) {
+  let target;
+  const written = [];
+  try {
+    await prepareAll(CORE);
+    await prepareAll([...chunks]);
+    if (stage && !(await lessonCacheReady(stageName)))
+      throw new Error("Incomplete installation stage");
     await requireCurrentRelease();
-    await Promise.all([...recovered].map(save));
+
+    // Erst nach vollständigem Download und Release-Prüfung veröffentlichen.
+    // Bei einer Reparatur bleiben bereits vorhandene Dateien unverändert.
+    target = oldCache ?? (await caches.open(CACHE));
+    const stagedKeys = stage
+      ? (await stage.keys()).map((request) => request.url)
+      : [...recovered.keys()];
+    for (const href of stagedKeys) {
+      const before = await target.match(href);
+      if (restore && before) continue;
+      const response = stage ? await stage.match(href) : recovered.get(href);
+      if (!response) throw new Error("Missing staged asset");
+      await target.put(href, response);
+      written.push({ href, before });
+    }
+    if (!(await lessonCacheReady())) throw new Error("Incomplete installation");
+    // Ein Deployment kann auch während der Übernahme wechseln; erst danach
+    // ist der install-Event erfolgreich und der neue Worker aktivierbar.
+    await requireCurrentRelease();
+  } catch (error) {
+    if (target) {
+      if (!existed) {
+        // Nur den neu angelegten Release-Cache entfernen, nie den Altcache.
+        await caches.delete(CACHE);
+      } else {
+        for (const { href, before } of written.reverse()) {
+          if (before) await target.put(href, before);
+          else await target.delete(href);
+        }
+      }
+    }
+    throw error;
+  } finally {
+    if (stage) await caches.delete(stageName);
   }
-  // An installed page is only usable after its scripts and styles are stored.
-  await Promise.all([...pages].map(save));
 }
 
 // Ask only the controlling worker about its own release. An installation
 // event, an old cache or an online response cannot confirm offline files.
-async function lessonCacheReady() {
-  if (!(await caches.has(CACHE))) return false;
-  const cache = await caches.open(CACHE);
+async function lessonCacheReady(cacheName = CACHE) {
+  if (!(await caches.has(cacheName))) return false;
+  const cache = await caches.open(cacheName);
   const files = new Set((await cache.keys()).map((request) => request.url));
   if (
     !CORE.every((path) => files.has(new URL(path, self.location.origin).href))
@@ -220,6 +255,7 @@ async function requireCurrentRelease() {
 // Coalesce simultaneous requests from multiple tabs. The worker chooses its
 // own allowlist, never a URL supplied by the page. No learner storage is used.
 let restoration;
+let installing = false;
 async function restoreLessonFiles() {
   if (!restoration) {
     restoration = installApp(true)
@@ -254,7 +290,11 @@ self.addEventListener("message", (event) => {
   }
   if (event.data?.type !== "LESSON_CACHE_STATUS") return;
   event.waitUntil(
-    lessonCacheReady().then(
+    // Während der Übernahme ist die Release-Prüfung noch nicht bestätigt.
+    (installing || restoration
+      ? Promise.resolve(false)
+      : lessonCacheReady()
+    ).then(
       (complete) => reply.postMessage(complete ? "ready" : "missing"),
       () => reply.postMessage("unavailable"),
     ),
@@ -262,7 +302,12 @@ self.addEventListener("message", (event) => {
 });
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(installApp());
+  installing = true;
+  event.waitUntil(
+    installApp().finally(() => {
+      installing = false;
+    }),
+  );
   self.skipWaiting();
 });
 
@@ -314,6 +359,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname === "/writing" ||
     // These optional checks require fresh data, even in an installed app.
     url.pathname === "/release-manifest.json" ||
+    url.pathname === "/web-release.json" ||
     /^\/learning-core\/scheduler-pilot-(?:en|de)\.json$/u.test(url.pathname) ||
     url.pathname.startsWith("/local-transcription/models/") ||
     url.pathname.startsWith("/local-transcription/wasm/") ||
@@ -326,8 +372,9 @@ self.addEventListener("fetch", (event) => {
       .then((response) => {
         if (
           response.ok &&
-          // A newer page must only replace the installed shell with its own chunks.
-          !APP_PAGES.includes(url.pathname) &&
+          // Auch die statischen Grammatikseiten und ihre Skripte gehören zum
+          // installierten Release und dürfen online nicht überschrieben werden.
+          !CORE.some((path) => path.split("?")[0] === url.pathname) &&
           !/private|no-store/iu.test(
             response.headers.get("cache-control") ?? "",
           ) &&

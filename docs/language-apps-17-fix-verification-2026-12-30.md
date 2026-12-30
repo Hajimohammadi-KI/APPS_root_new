@@ -24,3 +24,7 @@ Stand: 30.12.2026. Beide öffentlich erreichbaren Sites laufen noch auf 2026.12.
 
 ## Offene Tore
 Private Besitzerkonten, Produktions-Blob, echte Benachrichtigung und Retention erst nach sicherer Konfiguration und synthetischer Ende-zu-Ende-Prüfung; keine realen Berichte für QA verwenden. Strikte verteilte Kapazitätsreservierung bleibt offen. Wissenschaftliche Lücken (u. a. R56/R59/R60/R61/R64/R65/R71/R98/R99/R100/R101) benötigen unabhängige Lehrkräfte, unveröffentlichte Lernendenstichproben mit freiwilliger Zustimmung, tatsächliche Geräte und Nachtests. Siehe *language-roadmap-scientific-gates-2026-12-30.md*. Nicht als „alle Fehler behoben“ oder „99% Genauigkeit“ ausgeben.
+
+## Online-Nachweis
+
+Beide kanonischen Domains zeigen 2026.12.30.17. 14/14 ausgelieferte Dateihashes stimmen mit dem freigegebenen Staging überein; 6 öffentliche Seiten HTTP 200; 8 Gast-Zugriffskontrollen bestanden; 8 optionale lokale Worker-/Modellpfade HTTP 404. (Damit ist der im ungefilterten lokalen Checkout nicht anwendbare Ausschluss-Test für diese Pfade auf den echten Domains bestätigt.) EN 6/6 Support-Reflow und Settings-Landmark, DE 18/18 Main-/H1-/Sprunglink-Verfahren; 2/2 S01/S02 direkt auf den veröffentlichten Browseroberflächen mit vollständig abgefangenen, synthetischen Netzwerkanfragen. Kein echter Bericht wurde gesendet. Aufnahme bleibt deaktiviert; EN-Onlinebewertung nicht konfiguriert. Besitzer-Setup in beiden Apps verfügbar, alte Rollenpasswörter noch aktiv. Bericht in Git nachgeführt; keine separate Bericht-Neuveröffentlichung ohne Freigabe.

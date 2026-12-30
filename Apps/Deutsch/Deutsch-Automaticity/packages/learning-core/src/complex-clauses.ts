@@ -238,13 +238,26 @@ const dative = (word: string) => word.slice(0, -1) + "m";
 // gemeinsam. "den Kollegen" kann korrekt Plural sein; "den Kollege" bleibt
 // eine Frage nach der Anzahl statt einer erzwungenen Bedeutungsänderung.
 const weakHelpForms: Record<string, string> = {
-  Kollege: "Kollegen", Student: "Studenten", Kunde: "Kunden",
-  Patient: "Patienten", Junge: "Jungen", Experte: "Experten", Zeuge: "Zeugen",
+  Kollege: "Kollegen",
+  Student: "Studenten",
+  Kunde: "Kunden",
+  Patient: "Patienten",
+  Junge: "Jungen",
+  Experte: "Experten",
+  Zeuge: "Zeugen",
 };
 const weakHelpArticle: Record<string, string> = {
-  der: "dem", dem: "dem", ein: "einem", einen: "einem", einem: "einem",
-  mein: "meinem", meinen: "meinem", meinem: "meinem",
-  dein: "deinem", deinen: "deinem", deinem: "deinem",
+  der: "dem",
+  dem: "dem",
+  ein: "einem",
+  einen: "einem",
+  einem: "einem",
+  mein: "meinem",
+  meinen: "meinem",
+  meinem: "meinem",
+  dein: "deinem",
+  deinen: "deinem",
+  deinem: "deinem",
 };
 const fixWeakHelp = (phrase: string) => {
   const [article, noun] = phrase.split(" ");
@@ -258,13 +271,15 @@ const weakHelpNote = {
 const german: Construction[] = [
   {
     ruleId: "weakHelpRecipientPresent",
-    pattern: /^(?:Ich helfe|Du hilfst|Er hilft|Sie hilft|Wir helfen|Ihr helft|Sie helfen) (?:heute |gerade |schon )?((?:der|dem|ein|einen|einem|mein|meinen|meinem|dein|deinen|deinem) (?:Kollege|Student|Kunde|Patient|Junge|Experte|Zeuge))(?=[.!?]?$)/dgu,
+    pattern:
+      /^(?:Ich helfe|Du hilfst|Er hilft|Sie hilft|Wir helfen|Ihr helft|Sie helfen) (?:heute |gerade |schon )?((?:der|dem|ein|einen|einem|mein|meinen|meinem|dein|deinen|deinem) (?:Kollege|Student|Kunde|Patient|Junge|Experte|Zeuge))(?=[.!?]?$)/dgu,
     replace: fixWeakHelp,
     note: weakHelpNote,
   },
   {
     ruleId: "weakHelpRecipientPerfect",
-    pattern: /^(?:Ich habe|Du hast|Er hat|Sie hat|Wir haben|Ihr habt|Sie haben) (?:gestern |heute |schon |damals |kürzlich )?((?:der|dem|ein|einen|einem|mein|meinen|meinem|dein|deinen|deinem) (?:Kollege|Student|Kunde|Patient|Junge|Experte|Zeuge))(?= geholfen[.!?]?$)/dgu,
+    pattern:
+      /^(?:Ich habe|Du hast|Er hat|Sie hat|Wir haben|Ihr habt|Sie haben) (?:gestern |heute |schon |damals |kürzlich )?((?:der|dem|ein|einen|einem|mein|meinen|meinem|dein|deinen|deinem) (?:Kollege|Student|Kunde|Patient|Junge|Experte|Zeuge))(?= geholfen[.!?]?$)/dgu,
     replace: fixWeakHelp,
     note: weakHelpNote,
   },

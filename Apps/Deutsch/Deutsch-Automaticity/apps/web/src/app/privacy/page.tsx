@@ -134,7 +134,25 @@ export default function PrivacyPage() {
           }
           title="Fragen und Support"
         >
-          <p>Bei aktiviertem privatem Support kannst du eine Nachricht oder einen Screenshot (oder beides), Kategorie, Version und eigenen Seitenpfad ausdrücklich senden. Der Bericht und die Antwort werden im privaten Vercel-Blob-Postfach der App gespeichert; nur das Besitzerkonto kann sie prüfen. Kein Lernprofil, andere Antworten oder Aufnahmen werden angehängt. Eine geheime Quittung, der Status und ein mit einem Browser-Zufallswert gesalzener Fingerabdruck bleiben im Browser, um doppelte Meldungen zu verhindern. Der Fingerabdruck enthält nicht den Originaltext oder das Bild; Seitenpfad und Version bleiben für eine Wiederholung erhalten. Unter Meine Berichte und Antworten kannst du den Status prüfen, den Bericht zurückziehen und zurückgezogene Quittungen ausdrücklich entfernen, ohne aktive Quittungen zu löschen. Beim Rückzug oder Löschen durch den Besitzer wird der aktive Bericht entfernt. Der optionale Benachrichtigungsdienst erhält nur Vorgangsnummer, Kategorie, Zeit und Status. Hosting- und Sicherheitsprotokolle können separat verarbeitet werden. Keine sensiblen Angaben senden.</p>
+          <p>
+            Bei aktiviertem privatem Support kannst du eine Nachricht oder einen
+            Screenshot (oder beides), Kategorie, Version und eigenen Seitenpfad
+            ausdrücklich senden. Der Bericht und die Antwort werden im privaten
+            Vercel-Blob-Postfach der App gespeichert; nur das Besitzerkonto kann
+            sie prüfen. Kein Lernprofil, andere Antworten oder Aufnahmen werden
+            angehängt. Eine geheime Quittung, der Status und ein mit einem
+            Browser-Zufallswert gesalzener Fingerabdruck bleiben im Browser, um
+            doppelte Meldungen zu verhindern. Der Fingerabdruck enthält nicht
+            den Originaltext oder das Bild; Seitenpfad und Version bleiben für
+            eine Wiederholung erhalten. Unter Meine Berichte und Antworten
+            kannst du den Status prüfen, den Bericht zurückziehen und
+            zurückgezogene Quittungen ausdrücklich entfernen, ohne aktive
+            Quittungen zu löschen. Beim Rückzug oder Löschen durch den Besitzer
+            wird der aktive Bericht entfernt. Der optionale
+            Benachrichtigungsdienst erhält nur Vorgangsnummer, Kategorie, Zeit
+            und Status. Hosting- und Sicherheitsprotokolle können separat
+            verarbeitet werden. Keine sensiblen Angaben senden.
+          </p>
           Weil diese Version keine serverseitigen Lernkonten erstellt, werden
           lokale Lerndaten direkt auf deinem Gerät verwaltet.
           {contact

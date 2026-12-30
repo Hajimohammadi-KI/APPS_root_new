@@ -336,7 +336,8 @@ export const oralPatterns: Record<
       title: "Adjektivendungen im Dativ",
       titleFa: "پایانهٔ صفت در داتیو",
       cue: "Nach dem bestimmten oder einem possessiven Artikel steht das attributive Adjektiv im Dativ auf -en.",
-      cueFa: "در داتیو بعد از آرتیکل معین یا ملکی، صفت وابسته پسوند en می‌گیرد.",
+      cueFa:
+        "در داتیو بعد از آرتیکل معین یا ملکی، صفت وابسته پسوند en می‌گیرد.",
       prompts: [
         {
           prompt:

@@ -59,6 +59,9 @@ jobs:
       # Vor dem App-Build muessen Marker, Manifest und Service Worker stimmen.
       - run: bun scripts/language-apps-roadmap.mjs --check --app=en
       - run: bun scripts/language-apps-roadmap.mjs --check --app=de
+      # Der Root-Test verwendet die ignore-Bibliothek des DeutschFlow-Workspaces.
+      - run: bun install --frozen-lockfile
+        working-directory: Apps/Deutsch/Deutsch-Automaticity
       - run: bun test scripts/language-apps-roadmap.test.mjs scripts/language-static-accessibility.test.mjs scripts/language-web-sync.test.mjs
       - run: bun scripts/sync-language-web.mjs --check
       - run: bun scripts/sync-staff-workspace.mjs --check

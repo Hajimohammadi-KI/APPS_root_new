@@ -80,8 +80,17 @@ for (const scope of REPRESENTATIVE_SCOPES)
     // Eine gemeldete Aufgabe muss unabhängig von Stufe und Modalität ruhen.
     test("R100 paused representative variants never issue automatic judgments", () => {
       for (const task of tasks) {
-        const scene = scope.scenarios[task.stage === "vary" || task.stage === "retain" ? 1 : 0];
-        const paused = assessControlledTask(attempt(task, scene.example), task, at, "paused", { paused: true });
+        const scene =
+          scope.scenarios[
+            task.stage === "vary" || task.stage === "retain" ? 1 : 0
+          ];
+        const paused = assessControlledTask(
+          attempt(task, scene.example),
+          task,
+          at,
+          "paused",
+          { paused: true },
+        );
         expect(paused.verdict).toBe("not_assessed");
         expect(paused.uncertainty).toBe(true);
         expect(paused.correction).toBeNull();

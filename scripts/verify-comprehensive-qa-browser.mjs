@@ -10,7 +10,7 @@ assert.equal(bases.length,2);
 const publicBases=["https://english-grammar-automaticity-pwa.vercel.app","https://deutschflow-grammar.vercel.app"];
 assert.ok(bases.every(b=>new URL(b).hostname==="127.0.0.1")||JSON.stringify(bases)===JSON.stringify(publicBases));
 const source=readFileSync("shared/learning-core/src/full-audit-grammar-20261229.test.ts","utf8");
-const cases=JSON.parse(source.match(/const cases=(\[[\s\S]*?\]) as const;/u)[1]);
+const cases=JSON.parse(source.match(/const cases\s*=\s*(\[[\s\S]*?\])\s+as const;/u)[1].replace(/,(\s*\])/gu,"$1"));
 assert.equal(cases.length,40);
 let headings=0,grammar=0;
 for(const type of [chromium,webkit]){

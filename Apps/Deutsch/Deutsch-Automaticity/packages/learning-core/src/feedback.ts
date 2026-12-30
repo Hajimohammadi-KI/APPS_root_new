@@ -3,7 +3,8 @@ export const FEEDBACK_EMAIL = "";
 
 export const FEEDBACK_MESSAGE_LIMIT = 1500;
 
-export type FeedbackCategory = "bug" | "content" | "question" | "idea" | "other";
+export type FeedbackCategory =
+  "bug" | "content" | "question" | "idea" | "other";
 export const FEEDBACK_CATEGORIES: readonly FeedbackCategory[] = [
   "bug",
   "content",
@@ -120,4 +121,11 @@ export function feedbackEmail(
   return { ok: true, href, address, subject, body };
 }
 
-export { makeFeedbackZip, prepareFeedbackScreenshot, feedbackReportWithAttachment, screenshotInputAllowed, SCREENSHOT_INPUT_LIMIT, SCREENSHOT_OUTPUT_LIMIT } from "./feedback-attachment";
+export {
+  makeFeedbackZip,
+  prepareFeedbackScreenshot,
+  feedbackReportWithAttachment,
+  screenshotInputAllowed,
+  SCREENSHOT_INPUT_LIMIT,
+  SCREENSHOT_OUTPUT_LIMIT,
+} from "./feedback-attachment";

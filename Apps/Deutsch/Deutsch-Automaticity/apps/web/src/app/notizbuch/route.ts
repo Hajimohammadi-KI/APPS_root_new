@@ -1,4 +1,9 @@
-import { pdfReaderTarget, pdfReaderAppOrigin, copyPdfHandoff, safePdfReturn } from "../../lib/pdf-reader-target";
+import {
+  pdfReaderTarget,
+  pdfReaderAppOrigin,
+  copyPdfHandoff,
+  safePdfReturn,
+} from "../../lib/pdf-reader-target";
 
 export function GET(request: Request) {
   const incoming = new URL(request.url);
@@ -12,6 +17,10 @@ export function GET(request: Request) {
   target.searchParams.set("returnLabel", "Zurück zu DeutschFlow");
   return new Response(null, {
     status: 307,
-    headers: { Location: target.href, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+    headers: {
+      Location: target.href,
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+    },
   });
 }

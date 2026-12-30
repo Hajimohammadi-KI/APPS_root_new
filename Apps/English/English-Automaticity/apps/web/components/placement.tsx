@@ -73,8 +73,10 @@ const words = {
     answer: "Answer",
     failed:
       "Your answer was not saved. The test has not advanced. Try saving again or pause and reopen it.",
-    conflict: "Another tab advanced the test. Your previous selection was not counted. The saved question is now open; choose an answer again.",
-    recovered: "Your previously recorded final result was recovered. It is listed only once in your history.",
+    conflict:
+      "Another tab advanced the test. Your previous selection was not counted. The saved question is now open; choose an answer again.",
+    recovered:
+      "Your previously recorded final result was recovered. It is listed only once in your history.",
   },
   de: {
     title: "Adaptiver Einstufungscheck",
@@ -124,8 +126,10 @@ const words = {
     answer: "Lösung",
     failed:
       "Deine Antwort wurde nicht gespeichert. Der Test ist nicht weitergegangen. Versuche es erneut oder öffne den Test nach einer Pause wieder.",
-    conflict: "Ein anderer Tab hat den Test fortgesetzt. Deine vorherige Auswahl wurde nicht gewertet. Die gespeicherte Frage ist jetzt geöffnet; wähle erneut eine Antwort.",
-    recovered: "Dein bereits archiviertes Ergebnis wurde wiederhergestellt. Es erscheint nur einmal im Verlauf.",
+    conflict:
+      "Ein anderer Tab hat den Test fortgesetzt. Deine vorherige Auswahl wurde nicht gewertet. Die gespeicherte Frage ist jetzt geöffnet; wähle erneut eine Antwort.",
+    recovered:
+      "Dein bereits archiviertes Ergebnis wurde wiederhergestellt. Es erscheint nur einmal im Verlauf.",
   },
   fa: {
     title: "آزمون تطبیقی تعیین سطح",
@@ -170,8 +174,10 @@ const words = {
     answer: "پاسخ درست",
     failed:
       "پاسخ ذخیره نشد و آزمون جلو نرفت. دوباره تلاش کن یا آزمون را ببند و باز کن.",
-    conflict: "آزمون در زبانهٔ دیگری جلو رفته است. انتخاب قبلی تو ثبت نشد. سؤال ذخیره‌شده باز شده؛ دوباره پاسخ را انتخاب کن.",
-    recovered: "نتیجهٔ نهایی که قبلاً ثبت شده بود بازیابی شد و فقط یک بار در تاریخچه دیده می‌شود.",
+    conflict:
+      "آزمون در زبانهٔ دیگری جلو رفته است. انتخاب قبلی تو ثبت نشد. سؤال ذخیره‌شده باز شده؛ دوباره پاسخ را انتخاب کن.",
+    recovered:
+      "نتیجهٔ نهایی که قبلاً ثبت شده بود بازیابی شد و فقط یک بار در تاریخچه دیده می‌شود.",
   },
 } as const;
 
@@ -467,14 +473,24 @@ function LearningSurvey({
     const bytes = localStorage.getItem(key);
     if (bytes === null) return {};
     const raw = JSON.parse(bytes);
-    if (raw?.version !== 1 || raw.language !== language || !raw.answers ||
-      typeof raw.answers !== "object" || Array.isArray(raw.answers)) {
+    if (
+      raw?.version !== 1 ||
+      raw.language !== language ||
+      !raw.answers ||
+      typeof raw.answers !== "object" ||
+      Array.isArray(raw.answers)
+    ) {
       throw Error("Unreadable learning survey");
     }
     const valid: SurveyAnswers = {};
     for (const [field, value] of Object.entries(raw.answers)) {
-      if (!Object.hasOwn(surveyOptions, field) || typeof value !== "string" ||
-        !(surveyOptions[field as SurveyField] as readonly string[]).includes(value)) {
+      if (
+        !Object.hasOwn(surveyOptions, field) ||
+        typeof value !== "string" ||
+        !(surveyOptions[field as SurveyField] as readonly string[]).includes(
+          value,
+        )
+      ) {
         throw Error("Unreadable learning survey answer");
       }
       valid[field as SurveyField] = value;
@@ -780,7 +796,9 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
     setSaving(true);
     function synchronize(current: PlacementState) {
       setState(current);
-      setHistory(readPlacementHistory(localStorage, language, current.completed));
+      setHistory(
+        readPlacementHistory(localStorage, language, current.completed),
+      );
       setConflict(true);
       setRecovered(false);
       setFailed(false);
@@ -794,9 +812,12 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
         return;
       }
       const restored = recoverPlacementCompletion(localStorage, language);
-      const persisted = restored ?? savePlacementWithHistory(localStorage, state, value);
+      const persisted =
+        restored ?? savePlacementWithHistory(localStorage, state, value);
       setState(persisted);
-      setHistory(readPlacementHistory(localStorage, language, persisted.completed));
+      setHistory(
+        readPlacementHistory(localStorage, language, persisted.completed),
+      );
       setConflict(false);
       setRecovered(Boolean(restored));
       setFailed(false);
@@ -813,7 +834,9 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
           synchronize(current);
           return;
         }
-      } catch { /* Beschaedigte Daten unveraendert lassen. */ }
+      } catch {
+        /* Beschaedigte Daten unveraendert lassen. */
+      }
       setConflict(false);
       setRecovered(false);
       setFailed(true);
@@ -848,7 +871,9 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
       const current = recoverPlacementCompletion(localStorage, language);
       if (!current) return;
       setState(current);
-      setHistory(readPlacementHistory(localStorage, language, current.completed));
+      setHistory(
+        readPlacementHistory(localStorage, language, current.completed),
+      );
       setConflict(false);
       setRecovered(true);
       setFailed(false);
@@ -856,8 +881,9 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
     };
     try {
       await withPlacementLock(placementKey(language), recover);
-    } catch { setFailed(true); }
-    finally {
+    } catch {
+      setFailed(true);
+    } finally {
       savingRef.current = false;
       setSaving(false);
     }
@@ -969,11 +995,25 @@ export function QuickPlacement({ language }: Readonly<{ language: Language }>) {
             {view === "test" && question ? t.pause : t.close}
           </button>
         </header>
-        {failed ? <p role="status" data-placement-save-failed="">{t.failed}</p> : null}
-        {conflict ? <p role="status" data-placement-conflict="">{t.conflict}</p> : null}
-        {recovered ? <p role="status" data-placement-recovered="">{t.recovered}</p> : null}
+        {failed ? (
+          <p role="status" data-placement-save-failed="">
+            {t.failed}
+          </p>
+        ) : null}
+        {conflict ? (
+          <p role="status" data-placement-conflict="">
+            {t.conflict}
+          </p>
+        ) : null}
+        {recovered ? (
+          <p role="status" data-placement-recovered="">
+            {t.recovered}
+          </p>
+        ) : null}
         {failed && view === "test" && !question && !result ? (
-          <button type="button" disabled={saving} onClick={start}>{t.start}</button>
+          <button type="button" disabled={saving} onClick={start}>
+            {t.start}
+          </button>
         ) : null}
         {view === "history" ? (
           <PlacementHistory {...history} support={support} />

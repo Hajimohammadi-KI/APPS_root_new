@@ -77,7 +77,17 @@ export function StaffAccountForm({
           currentPassword,
           ...(action !== "create" ? { id } : {}),
           ...(action !== "disable"
-            ? { email, role, ...(action === "update" && selected && !selected.isOwner && active !== selected.active ? { active } : {}), ...(password ? { password } : {}) }
+            ? {
+                email,
+                role,
+                ...(action === "update" &&
+                selected &&
+                !selected.isOwner &&
+                active !== selected.active
+                  ? { active }
+                  : {}),
+                ...(password ? { password } : {}),
+              }
             : {}),
         }),
       });
@@ -157,7 +167,10 @@ export function StaffAccountForm({
               {t("Create account", "Konto erstellen")}
             </option>
             <option value="update">
-              {t("Edit account or reset password", "Konto bearbeiten oder Passwort zurücksetzen")}
+              {t(
+                "Edit account or reset password",
+                "Konto bearbeiten oder Passwort zurücksetzen",
+              )}
             </option>
             <option value="disable">
               {t("Deactivate account", "Konto deaktivieren")}
@@ -222,8 +235,15 @@ export function StaffAccountForm({
             </label>
             {action === "update" && selected && !selected.isOwner ? (
               <label>
-                <input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} />
-                {t("Account active (can sign in)", "Konto aktiv (Anmeldung möglich)")}
+                <input
+                  type="checkbox"
+                  checked={active}
+                  onChange={(event) => setActive(event.target.checked)}
+                />
+                {t(
+                  "Account active (can sign in)",
+                  "Konto aktiv (Anmeldung möglich)",
+                )}
               </label>
             ) : null}
             <label>
@@ -366,26 +386,49 @@ export function StaffAccountsScreen({ language }: { language: Language }) {
         <p role="alert">{message}</p>
       ) : (
         <>
-        <div style={{ overflowX: "auto" }}>
-          <table>
-            <caption>{t("Staff account overview", "Übersicht der Personalkonten")}</caption>
-            <thead><tr>
-              <th scope="col">{t("Email", "E-Mail")}</th>
-              <th scope="col">{t("Role", "Rolle")}</th>
-              <th scope="col">{t("Status", "Status")}</th>
-            </tr></thead>
-            <tbody>{accounts.map((account) => <tr key={account.id}>
-              <td>{account.email}</td>
-              <td>{account.isOwner ? t("Owner + developer", "Eigentümer + Entwicklung") : account.role === "teacher" ? t("Teacher", "Lehrkraft") : t("Developer", "Entwicklung")}</td>
-              <td>{!account.active ? t("Inactive", "Inaktiv") : account.passwordChangeRequired ? t("Password change required", "Passwortänderung erforderlich") : t("Active", "Aktiv")}</td>
-            </tr>)}</tbody>
-          </table>
-        </div>
-        <StaffAccountForm
-          language={language}
-          accounts={accounts}
-          onSaved={() => setRevision((value) => value + 1)}
-        />
+          <div style={{ overflowX: "auto" }}>
+            <table>
+              <caption>
+                {t("Staff account overview", "Übersicht der Personalkonten")}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t("Email", "E-Mail")}</th>
+                  <th scope="col">{t("Role", "Rolle")}</th>
+                  <th scope="col">{t("Status", "Status")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {accounts.map((account) => (
+                  <tr key={account.id}>
+                    <td>{account.email}</td>
+                    <td>
+                      {account.isOwner
+                        ? t("Owner + developer", "Eigentümer + Entwicklung")
+                        : account.role === "teacher"
+                          ? t("Teacher", "Lehrkraft")
+                          : t("Developer", "Entwicklung")}
+                    </td>
+                    <td>
+                      {!account.active
+                        ? t("Inactive", "Inaktiv")
+                        : account.passwordChangeRequired
+                          ? t(
+                              "Password change required",
+                              "Passwortänderung erforderlich",
+                            )
+                          : t("Active", "Aktiv")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <StaffAccountForm
+            language={language}
+            accounts={accounts}
+            onSaved={() => setRevision((value) => value + 1)}
+          />
         </>
       )}
       <details>

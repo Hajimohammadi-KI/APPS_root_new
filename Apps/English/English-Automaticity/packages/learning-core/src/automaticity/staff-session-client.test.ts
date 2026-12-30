@@ -158,28 +158,61 @@ test("the server's legacy roles permit setup only when server allows migration, 
 });
 
 test("owner setup is hidden after account creation or when a role is signed in", async () => {
-  const cases=[
-    {role:null,configured:true,setupAvailable:true,legacyRoles:[]},
-    {role:"developer",configured:true,setupAvailable:true,legacyRoles:["developer"]},
-    {role:null,configured:true,setupAvailable:false,legacyRoles:["teacher","developer"]},
+  const cases = [
+    { role: null, configured: true, setupAvailable: true, legacyRoles: [] },
+    {
+      role: "developer",
+      configured: true,
+      setupAvailable: true,
+      legacyRoles: ["developer"],
+    },
+    {
+      role: null,
+      configured: true,
+      setupAvailable: false,
+      legacyRoles: ["teacher", "developer"],
+    },
   ];
-  for(const value of cases){
-    setup({role:null});
-    put("fetch",async()=>Response.json(value));
-    const received: Array<{setupAvailable:boolean}>=[];
-    stop=watchStaffSession("/staff",data=>received.push(data),()=>{});
-    await settle();expect(received[0]?.setupAvailable).toBe(false);stop();stop=undefined;
+  for (const value of cases) {
+    setup({ role: null });
+    put("fetch", async () => Response.json(value));
+    const received: Array<{ setupAvailable: boolean }> = [];
+    stop = watchStaffSession(
+      "/staff",
+      (data) => received.push(data),
+      () => {},
+    );
+    await settle();
+    expect(received[0]?.setupAvailable).toBe(false);
+    stop();
+    stop = undefined;
   }
 });
 test("temporary credential shows the password-change gate only on the portal", async () => {
-  setup({role:"teacher",configured:true,email:"teacher@example.test",passwordChangeRequired:true});
-  const verified: unknown[]=[];
-  stop=watchStaffSession("/staff",data=>verified.push(data),()=>{});
+  setup({
+    role: "teacher",
+    configured: true,
+    email: "teacher@example.test",
+    passwordChangeRequired: true,
+  });
+  const verified: unknown[] = [];
+  stop = watchStaffSession(
+    "/staff",
+    (data) => verified.push(data),
+    () => {},
+  );
   await settle();
-  expect(verified[0]).toMatchObject({role:"teacher",passwordChangeRequired:true});
+  expect(verified[0]).toMatchObject({
+    role: "teacher",
+    passwordChangeRequired: true,
+  });
   stop();
-  const invalid:string[]=[];
-  stop=watchStaffSession("/staff/progress",()=>{},reason=>invalid.push(reason));
+  const invalid: string[] = [];
+  stop = watchStaffSession(
+    "/staff/progress",
+    () => {},
+    (reason) => invalid.push(reason),
+  );
   await settle();
   expect(invalid).toContain("expired");
 });

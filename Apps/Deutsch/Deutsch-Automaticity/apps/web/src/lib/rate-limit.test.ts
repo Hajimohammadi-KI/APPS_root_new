@@ -52,5 +52,7 @@ test("new client keys cannot exceed capacity or evict live counters", () => {
   expect(rejected?.status).toBe(429);
   expect(Number(rejected?.headers.get("Retry-After"))).toBeGreaterThan(0);
   expect(rateLimit(from(makeKey(0)), once, now + 2)?.status).toBe(429);
-  expect(rateLimit(from(makeKey(10_000)), once, now + rule.windowMs)).toBeNull();
+  expect(
+    rateLimit(from(makeKey(10_000)), once, now + rule.windowMs),
+  ).toBeNull();
 });

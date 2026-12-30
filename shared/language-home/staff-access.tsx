@@ -80,7 +80,8 @@ export function StaffAccessProvider({
     return watchStaffSession(
       pathname,
       (data) => {
-        if (data.role && !data.passwordChangeRequired) document.documentElement.dataset.staffRole = data.role;
+        if (data.role && !data.passwordChangeRequired)
+          document.documentElement.dataset.staffRole = data.role;
         else document.documentElement.removeAttribute("data-staff-role");
         setVerifiedPath(pathname);
         setAccess({
@@ -132,7 +133,8 @@ export function StaffRouteGuard({ children }: { children: ReactNode }) {
   const t = (en: string, de: string) => (access.language === "en" ? en : de);
   if (pathname === "/staff" || pathname === "/staff/") return children;
   if (
-    access.active && !access.passwordChangeRequired &&
+    access.active &&
+    !access.passwordChangeRequired &&
     (!pathname?.startsWith("/staff/developer") || access.role === "developer")
   )
     return children;
@@ -168,7 +170,10 @@ export function StaffOnly({
   roles?: readonly StaffRole[];
 }) {
   const access = useStaffAccess();
-  return access.active && !access.passwordChangeRequired && access.role && (!roles || roles.includes(access.role))
+  return access.active &&
+    !access.passwordChangeRequired &&
+    access.role &&
+    (!roles || roles.includes(access.role))
     ? children
     : null;
 }
@@ -373,12 +378,38 @@ export function StaffPortal({ language }: { language: Language }) {
             ) : null}
             {message ? <p role="alert">{message}</p> : null}
           </form>
-          {legacy && access.setupAvailable ? <details className="mt-4"><summary>{t("Create your private owner account", "Privates Eigentümerkonto erstellen")}</summary><p>{t("Creating the owner account replaces the old shared role passwords. The owner can create individual staff accounts afterward. Only do this if you manage the app.", "Das Eigentümerkonto ersetzt die alten gemeinsamen Rollen-Passwörter. Danach können einzelne Teamkonten angelegt werden. Nur als Betreiber fortfahren.")}</p><StaffOwnerSetup language={language} migratingLegacy /></details> : null}
+          {legacy && access.setupAvailable ? (
+            <details className="mt-4">
+              <summary>
+                {t(
+                  "Create your private owner account",
+                  "Privates Eigentümerkonto erstellen",
+                )}
+              </summary>
+              <p>
+                {t(
+                  "Creating the owner account replaces the old shared role passwords. The owner can create individual staff accounts afterward. Only do this if you manage the app.",
+                  "Das Eigentümerkonto ersetzt die alten gemeinsamen Rollen-Passwörter. Danach können einzelne Teamkonten angelegt werden. Nur als Betreiber fortfahren.",
+                )}
+              </p>
+              <StaffOwnerSetup language={language} migratingLegacy />
+            </details>
+          ) : null}
         </>
       ) : access.passwordChangeRequired ? (
         <section>
-          <h2>{t("Choose your own password before continuing", "Wähle vor dem Fortfahren dein eigenes Passwort")}</h2>
-          <p>{t("Your temporary password does not grant access to teaching or development tools. Replace it now.", "Das vorläufige Passwort erlaubt keinen Zugriff auf Lehrkraft- oder Entwicklungsfunktionen. Ersetze es jetzt.")}</p>
+          <h2>
+            {t(
+              "Choose your own password before continuing",
+              "Wähle vor dem Fortfahren dein eigenes Passwort",
+            )}
+          </h2>
+          <p>
+            {t(
+              "Your temporary password does not grant access to teaching or development tools. Replace it now.",
+              "Das vorläufige Passwort erlaubt keinen Zugriff auf Lehrkraft- oder Entwicklungsfunktionen. Ersetze es jetzt.",
+            )}
+          </p>
           <StaffOwnPasswordForm language={language} requiredChange />
         </section>
       ) : (
@@ -499,7 +530,11 @@ export function StaffPortal({ language }: { language: Language }) {
                   </a>
                 </li>
                 {access.isOwner ? (
-                  <li><a href="/staff/developer/support-inbox">{t("Private support inbox", "Privates Support-Postfach")}</a></li>
+                  <li>
+                    <a href="/staff/developer/support-inbox">
+                      {t("Private support inbox", "Privates Support-Postfach")}
+                    </a>
+                  </li>
                 ) : null}
                 {access.isOwner ? (
                   <li>
@@ -577,8 +612,14 @@ export function StaffWorkspaceBar() {
 
 // Jede Lehrkraft und jeder Entwickler kann das eigene Passwort privat ändern.
 // Das Formular sendet weder eine fremde Konto-ID noch eine Rollenänderung.
-export function StaffOwnPasswordForm({ language, requiredChange = false }: { language: Language; requiredChange?: boolean }) {
-  const t = (en: string, de: string) => language === "en" ? en : de;
+export function StaffOwnPasswordForm({
+  language,
+  requiredChange = false,
+}: {
+  language: Language;
+  requiredChange?: boolean;
+}) {
+  const t = (en: string, de: string) => (language === "en" ? en : de);
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -588,7 +629,12 @@ export function StaffOwnPasswordForm({ language, requiredChange = false }: { lan
     event.preventDefault();
     if (pending) return;
     if (password !== confirmation || password === current) {
-      setMessage(t("Choose a different password and make sure both entries match.", "Wähle ein anderes Passwort und bestätige es korrekt."));
+      setMessage(
+        t(
+          "Choose a different password and make sure both entries match.",
+          "Wähle ein anderes Passwort und bestätige es korrekt.",
+        ),
+      );
       return;
     }
     setPending(true);
@@ -597,39 +643,111 @@ export function StaffOwnPasswordForm({ language, requiredChange = false }: { lan
       const response = await fetch("/api/staff-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currentPassword: current, newPassword: password }),
+        body: JSON.stringify({
+          currentPassword: current,
+          newPassword: password,
+        }),
       });
       if (!response.ok) {
-        setMessage(response.status === 401
-          ? t("Your current password or session is invalid. Sign in again if needed.", "Das aktuelle Passwort oder die Sitzung ist ungültig. Bei Bedarf erneut anmelden.")
-          : response.status === 429
-          ? t("Too many attempts. Try again later.", "Zu viele Versuche. Bitte später erneut versuchen.")
-          : t("The password could not be changed. Please reload and try again.", "Das Passwort konnte nicht geändert werden. Bitte neu laden und erneut versuchen."));
+        setMessage(
+          response.status === 401
+            ? t(
+                "Your current password or session is invalid. Sign in again if needed.",
+                "Das aktuelle Passwort oder die Sitzung ist ungültig. Bei Bedarf erneut anmelden.",
+              )
+            : response.status === 429
+              ? t(
+                  "Too many attempts. Try again later.",
+                  "Zu viele Versuche. Bitte später erneut versuchen.",
+                )
+              : t(
+                  "The password could not be changed. Please reload and try again.",
+                  "Das Passwort konnte nicht geändert werden. Bitte neu laden und erneut versuchen.",
+                ),
+        );
         return;
       }
-      setCurrent(""); setPassword(""); setConfirmation("");
-      setMessage(t("Your password was changed. Other existing sessions have expired.", "Dein Passwort wurde geändert. Andere bisherige Sitzungen sind abgelaufen."));
+      setCurrent("");
+      setPassword("");
+      setConfirmation("");
+      setMessage(
+        t(
+          "Your password was changed. Other existing sessions have expired.",
+          "Dein Passwort wurde geändert. Andere bisherige Sitzungen sind abgelaufen.",
+        ),
+      );
       window.dispatchEvent(new Event("focus"));
     } catch {
-      setMessage(t("Could not connect. Try again.", "Keine Verbindung. Bitte erneut versuchen."));
-    } finally { setPending(false); }
+      setMessage(
+        t(
+          "Could not connect. Try again.",
+          "Keine Verbindung. Bitte erneut versuchen.",
+        ),
+      );
+    } finally {
+      setPending(false);
+    }
   }
   return (
     <details lang={language} dir="ltr" open={requiredChange || undefined}>
-      <summary>{t("Change my private password", "Mein privates Passwort ändern")}</summary>
-      <p>{t("If the owner gave you a temporary password, choose your own now. Neither the owner nor other staff can view it.", "Falls du ein vorläufiges Passwort vom Eigentümer erhalten hast, wähle jetzt dein eigenes. Weder der Eigentümer noch andere Mitarbeitende können es einsehen.")}</p>
-      <form onSubmit={submit} style={{ display: "grid", gap: 12, maxWidth: 480 }}>
+      <summary>
+        {t("Change my private password", "Mein privates Passwort ändern")}
+      </summary>
+      <p>
+        {t(
+          "If the owner gave you a temporary password, choose your own now. Neither the owner nor other staff can view it.",
+          "Falls du ein vorläufiges Passwort vom Eigentümer erhalten hast, wähle jetzt dein eigenes. Weder der Eigentümer noch andere Mitarbeitende können es einsehen.",
+        )}
+      </p>
+      <form
+        onSubmit={submit}
+        style={{ display: "grid", gap: 12, maxWidth: 480 }}
+      >
         <fieldset disabled={pending} style={{ display: "contents" }}>
-          <label>{t("Current password", "Aktuelles Passwort")}
-            <input name="currentPassword" type="password" autoComplete="current-password" maxLength={128} required value={current} onChange={(e) => setCurrent(e.target.value)} />
+          <label>
+            {t("Current password", "Aktuelles Passwort")}
+            <input
+              name="currentPassword"
+              type="password"
+              autoComplete="current-password"
+              maxLength={128}
+              required
+              value={current}
+              onChange={(e) => setCurrent(e.target.value)}
+            />
           </label>
-          <label>{t("New password (12–128 characters)", "Neues Passwort (12–128 Zeichen)")}
-            <input name="newPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <label>
+            {t(
+              "New password (12–128 characters)",
+              "Neues Passwort (12–128 Zeichen)",
+            )}
+            <input
+              name="newPassword"
+              type="password"
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={128}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </label>
-          <label>{t("Confirm new password", "Neues Passwort bestätigen")}
-            <input name="confirmation" type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmation} onChange={(e) => setConfirmation(e.target.value)} />
+          <label>
+            {t("Confirm new password", "Neues Passwort bestätigen")}
+            <input
+              name="confirmation"
+              type="password"
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={128}
+              required
+              value={confirmation}
+              onChange={(e) => setConfirmation(e.target.value)}
+            />
           </label>
-          <button type="submit" disabled={pending}>{t("Change password", "Passwort ändern")}</button>
+          <button type="submit" disabled={pending}>
+            {t("Change password", "Passwort ändern")}
+          </button>
         </fieldset>
         {message ? <p role="status">{message}</p> : null}
       </form>

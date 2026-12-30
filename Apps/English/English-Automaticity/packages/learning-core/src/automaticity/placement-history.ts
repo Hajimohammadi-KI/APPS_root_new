@@ -220,15 +220,27 @@ const completionKey = (language: Language) =>
   `automaticity:v2:${language}:placement-finalization`;
 export const placementQuarantinePrefix = (language: Language) =>
   completionKey(language) + ":quarantine:";
-type CompletionReceipt = { version: 1; previous: string; at: string; id: string };
+type CompletionReceipt = {
+  version: 1;
+  previous: string;
+  at: string;
+  id: string;
+};
 function parseCompletionReceipt(raw: string) {
   const value: unknown = JSON.parse(raw);
-  if (!isRecord(value) || Object.keys(value).length !== 4 ||
-      value.version !== 1 || typeof value.previous !== "string" ||
-      typeof value.at !== "string" || !Number.isFinite(Date.parse(value.at)) ||
-      new Date(value.at).toISOString() !== value.at ||
-      typeof value.id !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(value.id))
+  if (
+    !isRecord(value) ||
+    Object.keys(value).length !== 4 ||
+    value.version !== 1 ||
+    typeof value.previous !== "string" ||
+    typeof value.at !== "string" ||
+    !Number.isFinite(Date.parse(value.at)) ||
+    new Date(value.at).toISOString() !== value.at ||
+    typeof value.id !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(
+      value.id,
+    )
+  )
     throw Error("Invalid placement completion receipt");
   return { raw, value: value as unknown as CompletionReceipt };
 }
@@ -237,15 +249,23 @@ function parseCompletionReceipt(raw: string) {
 function readCompletionReceipt(store: LocalStore, language: Language) {
   const raw = store.getItem(completionKey(language));
   if (raw === null) return null;
-  try { return parseCompletionReceipt(raw); }
-  catch {
+  try {
+    return parseCompletionReceipt(raw);
+  } catch {
     const current = readPlacement(store, language);
     const history = readPlacementHistory(store, language);
     const pending = current.pending;
-    if (history.invalid || (pending && history.attempts.some(({ round }) =>
-      round.variant === pending.variant && round.method === pending.method &&
-      round.answers.length === pending.answers.length + 1 &&
-      pending.answers.every((answer, i) => answer === round.answers[i]))))
+    if (
+      history.invalid ||
+      (pending &&
+        history.attempts.some(
+          ({ round }) =>
+            round.variant === pending.variant &&
+            round.method === pending.method &&
+            round.answers.length === pending.answers.length + 1 &&
+            pending.answers.every((answer, i) => answer === round.answers[i]),
+        ))
+    )
       throw Error("Ambiguous damaged placement completion receipt");
     const prefix = placementQuarantinePrefix(language);
     let backup: string | null = null;
@@ -258,12 +278,15 @@ function readCompletionReceipt(store: LocalStore, language: Language) {
     }
     if (!backup) {
       backup = prefix + crypto.randomUUID();
-      if (store.getItem(backup) !== null) throw Error("Placement quarantine collision");
+      if (store.getItem(backup) !== null)
+        throw Error("Placement quarantine collision");
       store.setItem(backup, raw);
     }
-    if (store.getItem(backup) !== raw ||
-        store.getItem(completionKey(language)) !== raw ||
-        JSON.stringify(readPlacement(store, language)) !== JSON.stringify(current))
+    if (
+      store.getItem(backup) !== raw ||
+      store.getItem(completionKey(language)) !== raw ||
+      JSON.stringify(readPlacement(store, language)) !== JSON.stringify(current)
+    )
       throw Error("Placement quarantine not verified");
     store.removeItem(completionKey(language));
     if (store.getItem(completionKey(language)) !== null)
@@ -271,15 +294,24 @@ function readCompletionReceipt(store: LocalStore, language: Language) {
     return null;
   }
 }
-function clearCompletionReceipt(store: LocalStore, language: Language, raw: string) {
+function clearCompletionReceipt(
+  store: LocalStore,
+  language: Language,
+  raw: string,
+) {
   // Der Ergebnisdatensatz ist bereits gespeichert. Eine fehlgeschlagene
   // Bereinigung darf einen erfolgreichen Abschluss nicht als Fehler melden.
   try {
     if (store.getItem(completionKey(language)) === raw)
       store.removeItem(completionKey(language));
-  } catch { /* Beleg bleibt fuer den naechsten Zugriff erhalten. */ }
+  } catch {
+    /* Beleg bleibt fuer den naechsten Zugriff erhalten. */
+  }
 }
-export function recoverPlacementCompletion(store: LocalStore, language: Language): PlacementState | null {
+export function recoverPlacementCompletion(
+  store: LocalStore,
+  language: Language,
+): PlacementState | null {
   const current = readPlacement(store, language);
   const receipt = readCompletionReceipt(store, language);
   if (!receipt || !current.pending) return null;
@@ -288,15 +320,21 @@ export function recoverPlacementCompletion(store: LocalStore, language: Language
   const archive = store.getItem(archiveKey);
   if (archive === null) return null;
   const attempt = parsePlacementAttempt(archiveKey, archive, language);
-  const {pending} = current;
+  const { pending } = current;
   // Nur exakt diese Runde und genau ihre naechste Antwort wiederherstellen.
-  if (attempt.completedAt !== receipt.value.at ||
-      attempt.round.variant !== pending.variant ||
-      attempt.round.method !== pending.method ||
-      attempt.round.answers.length !== pending.answers.length + 1 ||
-      pending.answers.some((answer, i) => answer !== attempt.round.answers[i]))
+  if (
+    attempt.completedAt !== receipt.value.at ||
+    attempt.round.variant !== pending.variant ||
+    attempt.round.method !== pending.method ||
+    attempt.round.answers.length !== pending.answers.length + 1 ||
+    pending.answers.some((answer, i) => answer !== attempt.round.answers[i])
+  )
     throw Error("Placement completion receipt mismatch");
-  const next: PlacementState = { version: 1, language, completed: attempt.round };
+  const next: PlacementState = {
+    version: 1,
+    language,
+    completed: attempt.round,
+  };
   savePlacement(store, current, next);
   clearCompletionReceipt(store, language, receipt.raw);
   return next;
@@ -354,7 +392,9 @@ export function savePlacementWithHistory(
         identity = { at: prior.at, id: prior.id };
       } else {
         const receipt: CompletionReceipt = {
-          version: 1, previous: JSON.stringify(previous), ...identity,
+          version: 1,
+          previous: JSON.stringify(previous),
+          ...identity,
         };
         receiptRaw = JSON.stringify(receipt);
         const key = completionKey(language);

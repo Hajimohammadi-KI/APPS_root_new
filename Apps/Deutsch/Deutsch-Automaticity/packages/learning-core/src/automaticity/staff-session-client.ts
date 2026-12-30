@@ -104,7 +104,11 @@ export function watchStaffSession(
         (candidate) => offeredLegacyRoles.includes(candidate),
       );
       if (controller.signal.aborted) return;
-      if (role && (!staffRoleAllowed(path, role) || (path !== "/staff" && data.passwordChangeRequired === true))) {
+      if (
+        role &&
+        (!staffRoleAllowed(path, role) ||
+          (path !== "/staff" && data.passwordChangeRequired === true))
+      ) {
         revoke("expired");
         return;
       }
@@ -113,9 +117,14 @@ export function watchStaffSession(
         configured: data.configured === true,
         email: role && typeof data.email === "string" ? data.email : null,
         isOwner: role === "developer" && data.isOwner === true,
-        ...(role && data.passwordChangeRequired === true ? { passwordChangeRequired: true } : {}),
+        ...(role && data.passwordChangeRequired === true
+          ? { passwordChangeRequired: true }
+          : {}),
         // Nur die serverseitig freigegebene Ersteinrichtung anzeigen; auch bei alten Rollen-Passwörtern.
-        setupAvailable: !role && data.setupAvailable === true && (data.configured !== true || legacyRoles.length > 0),
+        setupAvailable:
+          !role &&
+          data.setupAvailable === true &&
+          (data.configured !== true || legacyRoles.length > 0),
         ...(legacyRoles.length ? { legacyRoles } : {}),
       });
       clearTimeout(timer);

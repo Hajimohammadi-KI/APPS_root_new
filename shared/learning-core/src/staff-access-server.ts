@@ -234,7 +234,9 @@ function sessionFromState(
           isOwner: account.isOwner,
           version: account.version,
           expiresAt: fields.expires,
-          ...(account.passwordChangeRequired ? { passwordChangeRequired: true } : {}),
+          ...(account.passwordChangeRequired
+            ? { passwordChangeRequired: true }
+            : {}),
         }
       : null;
   } catch {
@@ -250,7 +252,9 @@ export async function readStaffSession(
 ): Promise<StaffSession | null> {
   const session = sessionFromState(value, await loadState(config), config, now);
   // Ein Startpasswort autorisiert keinen Zugriff auf geschützte Inhalte.
-  return session?.passwordChangeRequired && !allowPasswordChangeOnly ? null : session;
+  return session?.passwordChangeRequired && !allowPasswordChangeOnly
+    ? null
+    : session;
 }
 /** فقط کوکی HttpOnly نشست استخراج می‌شود؛ هیچ انتخاب یا دادهٔ زبان‌آموز خوانده یا نوشته نمی‌شود. */
 function sessionCookie(request: Request): string | null {
@@ -342,7 +346,12 @@ export async function protectStaffRequest(
   let session: StaffSession | null = null;
   if (sessionCookie(request)) {
     try {
-      session = await readStaffSession(sessionCookie(request), config, now, canonicalPath(url.pathname) === "/api/staff-password");
+      session = await readStaffSession(
+        sessionCookie(request),
+        config,
+        now,
+        canonicalPath(url.pathname) === "/api/staff-password",
+      );
     } catch {
       return json({ error: "storage_unavailable" }, 503);
     }
@@ -489,15 +498,15 @@ export async function staffSessionResponse(
         email: session?.email ?? null,
         isOwner: session?.isOwner ?? false,
         expiresAt: session?.expiresAt ?? null,
-        ...(session?.passwordChangeRequired ? { passwordChangeRequired: true } : {}),
+        ...(session?.passwordChangeRequired
+          ? { passwordChangeRequired: true }
+          : {}),
         configured: !!state || availableLegacyRoles.length > 0,
         ...(availableLegacyRoles.length
           ? { legacyRoles: availableLegacyRoles }
           : {}),
         setupAvailable:
-          !state &&
-          !!config.setupSecret &&
-          config.setupSecret.length >= 32,
+          !state && !!config.setupSecret && config.setupSecret.length >= 32,
       });
     }
     const data = await readBody(request);
@@ -575,7 +584,9 @@ export async function staffSessionResponse(
         role: account.role,
         email: account.email,
         isOwner: account.isOwner,
-        ...(account.passwordChangeRequired ? { passwordChangeRequired: true } : {}),
+        ...(account.passwordChangeRequired
+          ? { passwordChangeRequired: true }
+          : {}),
         redirectTo,
       },
       200,
@@ -677,7 +688,12 @@ export async function staffAccountsResponse(
       )
         return json({ error: "invalid_request" }, 400);
       changed = await createStaffAccount(
-        { email: data.email, password: data.password, role: data.role, passwordChangeRequired: true },
+        {
+          email: data.email,
+          password: data.password,
+          role: data.role,
+          passwordChangeRequired: true,
+        },
         now,
       );
       if (accounts.some((account) => account.email === changed.email))
@@ -751,22 +767,36 @@ export async function staffPasswordResponse(
   now = Date.now(),
 ): Promise<Response> {
   if (!sameOrigin(request)) return json({ error: "same_origin_required" }, 403);
-  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (request.method !== "POST")
+    return json({ error: "method_not_allowed" }, 405);
   if (throttled(request, now)) return json({ error: "try_later" }, 429);
   try {
     const state = await loadState(config);
-    const session = sessionFromState(sessionCookie(request), state, config, now);
+    const session = sessionFromState(
+      sessionCookie(request),
+      state,
+      config,
+      now,
+    );
     if (!session) return json({ error: "staff_access_required" }, 401);
     if (!state) return json({ error: "individual_account_required" }, 403);
     const data = await readBody(request);
     if (
-      Object.keys(data).some((key) => key !== "currentPassword" && key !== "newPassword") ||
+      Object.keys(data).some(
+        (key) => key !== "currentPassword" && key !== "newPassword",
+      ) ||
       typeof data.currentPassword !== "string" ||
       typeof data.newPassword !== "string"
-    ) return json({ error: "invalid_request" }, 400);
-    const account = state.document.accounts.find((entry) => entry.id === session.id);
-    if (!account || !account.active) return json({ error: "staff_access_required" }, 401);
-    if (!(await verifyStaffPassword(data.currentPassword, account.passwordHash)))
+    )
+      return json({ error: "invalid_request" }, 400);
+    const account = state.document.accounts.find(
+      (entry) => entry.id === session.id,
+    );
+    if (!account || !account.active)
+      return json({ error: "staff_access_required" }, 401);
+    if (
+      !(await verifyStaffPassword(data.currentPassword, account.passwordHash))
+    )
       return json({ error: "invalid_credentials" }, 401);
     if (data.newPassword === data.currentPassword)
       return json({ error: "password_unchanged" }, 400);
@@ -779,11 +809,20 @@ export async function staffPasswordResponse(
     };
     // CAS verhindert, dass eine gleichzeitige Sperrung oder Rollenänderung
     // überschrieben wird. Andere alte Sitzungen verlieren ihre Gültigkeit.
-    await config.store!.write({
-      schemaVersion: 1,
-      accounts: state.document.accounts.map((entry) => entry.id === account.id ? changed : entry),
-    }, state.etag);
-    return json({ changed: true }, 200, issueCookie(request, changed, config, now));
+    await config.store!.write(
+      {
+        schemaVersion: 1,
+        accounts: state.document.accounts.map((entry) =>
+          entry.id === account.id ? changed : entry,
+        ),
+      },
+      state.etag,
+    );
+    return json(
+      { changed: true },
+      200,
+      issueCookie(request, changed, config, now),
+    );
   } catch (error) {
     return failure(error);
   }

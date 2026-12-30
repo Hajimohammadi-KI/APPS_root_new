@@ -19,7 +19,10 @@ export interface RateLimitRule {
 export function clientKey(request: Request) {
   const forwarded = request.headers.get("x-forwarded-for");
   const first = forwarded?.split(",")[0]?.trim();
-  return (first || request.headers.get("x-real-ip")?.trim() || "local").slice(0, 128);
+  return (first || request.headers.get("x-real-ip")?.trim() || "local").slice(
+    0,
+    128,
+  );
 }
 
 // Bei Kapazitaetsgrenze nur abgelaufene Fenster entfernen; aktive

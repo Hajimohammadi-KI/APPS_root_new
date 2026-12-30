@@ -125,7 +125,8 @@ export async function createStaffAccount(
   const email = normalizeStaffEmail(input.email);
   if (
     (input.role !== "teacher" && input.role !== "developer") ||
-    (input.isOwner && (input.role !== "developer" || input.passwordChangeRequired))
+    (input.isOwner &&
+      (input.role !== "developer" || input.passwordChangeRequired))
   )
     throw new StaffAccountValidationError("invalid_role");
   return {
@@ -171,7 +172,8 @@ export function validateStaffAccountDocument(
       (account.role !== "teacher" && account.role !== "developer") ||
       typeof account.isOwner !== "boolean" ||
       (account.isOwner && account.role !== "developer") ||
-      (account.passwordChangeRequired !== undefined && typeof account.passwordChangeRequired !== "boolean") ||
+      (account.passwordChangeRequired !== undefined &&
+        typeof account.passwordChangeRequired !== "boolean") ||
       (account.isOwner && account.passwordChangeRequired === true) ||
       typeof account.active !== "boolean" ||
       !Number.isSafeInteger(account.version) ||
@@ -194,7 +196,9 @@ export function validateStaffAccountDocument(
       active: account.active,
       version: account.version as number,
       passwordHash: account.passwordHash,
-      ...(account.passwordChangeRequired === true ? { passwordChangeRequired: true } : {}),
+      ...(account.passwordChangeRequired === true
+        ? { passwordChangeRequired: true }
+        : {}),
       createdAt: account.createdAt,
       updatedAt: account.updatedAt,
     };

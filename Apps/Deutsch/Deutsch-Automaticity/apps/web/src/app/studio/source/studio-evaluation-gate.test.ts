@@ -1,7 +1,11 @@
 import { expect, test } from "bun:test";
 import { StudioEvaluationGate } from "./studio-evaluation-gate";
 
-for (const reason of ["editor change", "topic reset", "permission withdrawal"]) {
+for (const reason of [
+  "editor change",
+  "topic reset",
+  "permission withdrawal",
+]) {
   test(reason + " cancels the exact old evaluation but permits another", () => {
     const gate = new StudioEvaluationGate();
     const old = gate.start();

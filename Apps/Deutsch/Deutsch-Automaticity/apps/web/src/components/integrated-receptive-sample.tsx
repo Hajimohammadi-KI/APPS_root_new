@@ -111,11 +111,9 @@ export function IntegratedReceptiveSample({
       >
         <p className="text-sm leading-6 text-muted-foreground">{scope}</p>
         <fieldset className="flex min-w-0 flex-wrap gap-2 border-0 p-0">
-          <legend className="sr-only">{label(
-            "مهارت تمرین",
-            "Practice skill",
-            "Übungsfertigkeit",
-          )}</legend>
+          <legend className="sr-only">
+            {label("مهارت تمرین", "Practice skill", "Übungsfertigkeit")}
+          </legend>
           <button
             type="button"
             aria-pressed={mode === "reading"}

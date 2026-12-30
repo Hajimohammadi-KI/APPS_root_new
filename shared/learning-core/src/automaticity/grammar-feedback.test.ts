@@ -148,18 +148,23 @@ test("disputed transcript checks return an ungraded failure without provider adv
 });
 
 test("grammar rate limiter caps novel keys without evicting active windows", () => {
-  let at=1000;
-  const limiter=createGrammarRateLimiter({limit:1,windowMs:2000,maxClients:2,now:()=>at});
+  let at = 1000;
+  const limiter = createGrammarRateLimiter({
+    limit: 1,
+    windowMs: 2000,
+    maxClients: 2,
+    now: () => at,
+  });
   expect(limiter.take("first")).toBe(0);
-  at=1100;
+  at = 1100;
   expect(limiter.take("second")).toBe(0);
   expect(limiter.take("third")).toBe(2);
   expect(limiter.take("first")).toBe(2);
-  at=3000;
+  at = 3000;
   // Only the first window expired: second still has its original limit.
   expect(limiter.take("third")).toBe(0);
   expect(limiter.take("second")).toBe(1);
   expect(limiter.take("fourth")).toBe(1);
-  at=3100;
+  at = 3100;
   expect(limiter.take("fourth")).toBe(0);
 });

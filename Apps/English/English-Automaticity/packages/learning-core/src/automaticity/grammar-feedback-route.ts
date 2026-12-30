@@ -29,7 +29,8 @@ export function createGrammarRateLimiter({
 } = {}): GrammarRateLimiter {
   const windows = new Map<string, { start: number; count: number }>();
   let earliestExpiry = Infinity;
-  const capacity = Number.isSafeInteger(maxClients) && maxClients > 0 ? maxClients : 10_000;
+  const capacity =
+    Number.isSafeInteger(maxClients) && maxClients > 0 ? maxClients : 10_000;
   return {
     take(client) {
       const at = now();
@@ -47,8 +48,10 @@ export function createGrammarRateLimiter({
       const existing = windows.get(client);
       if (!existing && windows.size >= capacity)
         return Math.max(1, Math.ceil((earliestExpiry - at) / 1000));
-      const window = existing && at < existing.start + windowMs
-        ? existing : { start: at, count: 0 };
+      const window =
+        existing && at < existing.start + windowMs
+          ? existing
+          : { start: at, count: 0 };
       if (window.count >= limit)
         return Math.max(1, Math.ceil((window.start + windowMs - at) / 1000));
       window.count += 1;

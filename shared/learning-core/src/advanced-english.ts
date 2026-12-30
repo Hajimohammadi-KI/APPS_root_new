@@ -1017,24 +1017,61 @@ function linkedHeads(sentence: string, offer: Offer) {
   // Der Relativsatz ist abgeschlossen; sein Verb darf nicht mit dem Hauptverb
   // verwechselt werden. Nur kurze, eindeutig abgeschlossene Satzrahmen.
   const headed =
-    /^(?:The|These|Those|My|Our) (woman|man|child|teacher|student|friend|neighbour|neighbor|worker|children|people|teachers|students|friends|neighbours|neighbors|workers) (?:who|that) (live|lives|work|works|study|studies|stay|stays) (?:upstairs|downstairs|nearby|abroad|next door|here|there|at home|on campus) (play|plays|work|works|sing|sings|study|studies|wait|waits|smile|smiles) (?=(?:loudly|quietly|hard|every day|often|patiently|the piano|the guitar)(?:[.!?]?$))/du.exec(sentence);
+    /^(?:The|These|Those|My|Our) (woman|man|child|teacher|student|friend|neighbour|neighbor|worker|children|people|teachers|students|friends|neighbours|neighbors|workers) (?:who|that) (live|lives|work|works|study|studies|stay|stays) (?:upstairs|downstairs|nearby|abroad|next door|here|there|at home|on campus) (play|plays|work|works|sing|sings|study|studies|wait|waits|smile|smiles) (?=(?:loudly|quietly|hard|every day|often|patiently|the piano|the guitar)(?:[.!?]?$))/du.exec(
+      sentence,
+    );
   if (headed) {
-    const plural = /^(?:children|people|teachers|students|friends|neighbours|neighbors|workers)$/u.test(headed[1]!);
+    const plural =
+      /^(?:children|people|teachers|students|friends|neighbours|neighbors|workers)$/u.test(
+        headed[1]!,
+      );
     if (!plural && /^(?:These|Those) /.test(sentence)) return;
-    const forms: Record<string, string> = { play: "plays", work: "works", sing: "sings", study: "studies", wait: "waits", smile: "smiles" };
-    const relative: Record<string, string> = { live: "lives", work: "works", study: "studies", stay: "stays" };
-    for (const [index, pairs] of [[2, relative], [3, forms]] as const) {
-      const base = Object.keys(pairs).find(key => key === headed[index] || pairs[key] === headed[index]);
+    const forms: Record<string, string> = {
+      play: "plays",
+      work: "works",
+      sing: "sings",
+      study: "studies",
+      wait: "waits",
+      smile: "smiles",
+    };
+    const relative: Record<string, string> = {
+      live: "lives",
+      work: "works",
+      study: "studies",
+      stay: "stays",
+    };
+    for (const [index, pairs] of [
+      [2, relative],
+      [3, forms],
+    ] as const) {
+      const base = Object.keys(pairs).find(
+        (key) => key === headed[index] || pairs[key] === headed[index],
+      );
       if (!base) continue;
       const correct = plural ? base : pairs[base];
-      if (correct && correct !== headed[index]) offer("enHead", headed.indices![index]![0], headed[index]!, correct, headed[1]);
+      if (correct && correct !== headed[index])
+        offer(
+          "enHead",
+          headed.indices![index]![0],
+          headed[index]!,
+          correct,
+          headed[1],
+        );
     }
   }
   // With leitet eine Begleitangabe ein, kein koordiniertes Subjekt.
   const accompanied =
-    /^(?:The|A|My|Our) (woman|man|child|teacher|student|friend|worker|mother|father) with (?:two|three|four|five|several|many) (?:children|friends|students|dogs|colleagues|workers) (are|were) (?:waiting|standing|sitting|walking|talking|working|travelling|traveling)(?:[.!?]?$)/du.exec(sentence);
+    /^(?:The|A|My|Our) (woman|man|child|teacher|student|friend|worker|mother|father) with (?:two|three|four|five|several|many) (?:children|friends|students|dogs|colleagues|workers) (are|were) (?:waiting|standing|sitting|walking|talking|working|travelling|traveling)(?:[.!?]?$)/du.exec(
+      sentence,
+    );
   if (accompanied)
-    offer("enHead", accompanied.indices![2]![0], accompanied[2]!, accompanied[2] === "are" ? "is" : "was", accompanied[1]);
+    offer(
+      "enHead",
+      accompanied.indices![2]![0],
+      accompanied[2]!,
+      accompanied[2] === "are" ? "is" : "was",
+      accompanied[1],
+    );
   // A short, finished relative clause can intervene between a plural
   // subject and its own verb. Require a clear boundary before is/was/has.
   // A location can end with an intervening singular noun. License the

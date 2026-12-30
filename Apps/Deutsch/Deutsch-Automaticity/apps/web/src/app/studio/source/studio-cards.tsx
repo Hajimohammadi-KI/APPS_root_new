@@ -52,9 +52,13 @@ export function DailyContextBar({
       className="daily-context-bar"
       aria-label="Navigation des heutigen Trainings"
     >
-      <button type="button" onClick={onPrevious}>← Zurück</button>
+      <button type="button" onClick={onPrevious}>
+        ← Zurück
+      </button>
       <strong>Heutige Sprechübung · Aktivität {activity}</strong>
-      <button type="button" onClick={onReturn}>Zum heutigen Training</button>
+      <button type="button" onClick={onReturn}>
+        Zum heutigen Training
+      </button>
     </section>
   );
 }
@@ -100,7 +104,8 @@ export function StepPicker({
         aria-label={persian ? "گام‌های تمرین" : "Übungsschritte"}
       >
         {labels.map((step, index) => (
-          <button type="button"
+          <button
+            type="button"
             key={step}
             onClick={() => onSelect(index)}
             aria-current={active === index ? "step" : undefined}
@@ -582,7 +587,8 @@ export function RecordCard({
           <button type="button" onClick={onReplay} disabled={!audioUrl}>
             ♧ {persian ? "پخش ضبط" : "Abspielen"}
           </button>
-          <button type="button"
+          <button
+            type="button"
             onClick={onRecord}
             disabled={requestingMicrophone || recordingState !== "idle"}
           >
@@ -601,7 +607,8 @@ export function RecordCard({
                   : "Mikrofonanfrage abbrechen"}
             </button>
           )}
-          <button type="button"
+          <button
+            type="button"
             onClick={onPauseOrResume}
             disabled={recordingState === "idle"}
           >
@@ -614,10 +621,15 @@ export function RecordCard({
                 ? "Fortsetzen"
                 : "Pause"}
           </button>
-          <button type="button" onClick={onStop} disabled={recordingState === "idle"}>
+          <button
+            type="button"
+            onClick={onStop}
+            disabled={recordingState === "idle"}
+          >
             ■ {persian ? "توقف ضبط" : "Stoppen"}
           </button>
-          <button type="button"
+          <button
+            type="button"
             className="primary"
             disabled={
               evaluating ||
@@ -699,8 +711,12 @@ export function DailyCompleteDialog({
         <button type="button" className="primary" onClick={onReturn}>
           OK · Zum heutigen Training
         </button>
-        <button type="button" onClick={onPractiseAgain}>Noch einmal üben</button>
-        <button type="button" onClick={onReviewMistakes}>Meine Fehler ansehen</button>
+        <button type="button" onClick={onPractiseAgain}>
+          Noch einmal üben
+        </button>
+        <button type="button" onClick={onReviewMistakes}>
+          Meine Fehler ansehen
+        </button>
       </section>
     </div>
   );

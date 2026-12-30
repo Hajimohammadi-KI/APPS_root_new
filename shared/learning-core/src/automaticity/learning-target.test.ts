@@ -333,7 +333,8 @@ describe("90 percent learning target", () => {
     // Frühere zusätzliche Versuche verschieben diese Fälligkeit nicht.
     expect(state.progress[0]?.nextReviewAt).toBe("2026-09-28T10:00:00.000Z");
     expect(
-      selectNextLearningTask(pack, state, "2026-09-27T12:00:00Z", "A1", unit.id)?.unit.id,
+      selectNextLearningTask(pack, state, "2026-09-27T12:00:00Z", "A1", unit.id)
+        ?.unit.id,
     ).toBe(other.id);
     expect(
       selectNextLearningTask(pack, state, "2026-09-28T12:00:00Z", "A1", unit.id)

@@ -196,123 +196,195 @@ for (const lang of ["en", "de"] as const) {
 for (const language of ["en", "de"] as const) {
   const receiptKey = `automaticity:v2:${language}:placement-finalization`;
   function prepare() {
-    const db = memory(), empty = readPlacement(db, language);
+    const db = memory(),
+      empty = readPlacement(db, language);
     const round = completed(language, 0);
-    const pending = { ...empty, pending: { ...round, answers: round.answers.slice(0,-1) } };
+    const pending = {
+      ...empty,
+      pending: { ...round, answers: round.answers.slice(0, -1) },
+    };
     const next = { ...empty, completed: round };
     savePlacement(db, empty, pending);
-    return {db, pending, next};
+    return { db, pending, next };
   }
-  test(language + ": final archive survives state failure, same retry recovers once", () => {
-    const {db,pending,next}=prepare();
-    const failing = {...db,setItem(k:string,v:string) {
-      if(k===placementKey(language)) throw Error("quota");
-      db.setItem(k,v);
-    }};
-    expect(()=>savePlacementWithHistory(failing,pending,next)).toThrow("quota");
-    expect(readPlacement(db,language)).toEqual(pending);
-    const history=readPlacementHistory(db,language).attempts;
-    expect(history).toHaveLength(1);
-    expect(db.getItem(receiptKey)).not.toBeNull();
-    expect(()=>recoverPlacementCompletion(failing,language)).toThrow("quota");
-    expect(readPlacementHistory(db,language).attempts).toEqual(history);
-    expect(savePlacementWithHistory(db,pending,next)).toEqual(next);
-    expect(db.getItem(receiptKey)).toBeNull();
-    expect(readPlacementHistory(db,language).attempts).toEqual(history);
-    // Ein tatsaechlich neuer Versuch mit denselben Antworten bleibt eigenstaendig.
-    const retake = {...next,pending:pending.pending};
-    savePlacementWithHistory(db,next,retake);
-    savePlacementWithHistory(db,retake,next);
-    expect(readPlacementHistory(db,language).attempts).toHaveLength(2);
-  });
-  test(language + ": reopen recovers final answer without a new submission", () => {
-    const {db,pending,next}=prepare();
-    const failing={...db,setItem(k:string,v:string) {
-      if(k===placementKey(language)) throw Error("quota");
-      db.setItem(k,v);
-    }};
-    expect(()=>savePlacementWithHistory(failing,pending,next)).toThrow("quota");
-    const history=readPlacementHistory(db,language).attempts;
-    const reopened=memory([...db.data]);
-    expect(recoverPlacementCompletion(reopened,language)).toEqual(next);
-    expect(readPlacement(reopened,language)).toEqual(next);
-    expect(recoverPlacementCompletion(reopened,language)).toBeNull();
-    expect(readPlacementHistory(reopened,language).attempts).toEqual(history);
-    expect(reopened.getItem(receiptKey)).toBeNull();
-  });
-  test(language + ": failed archive write reuses receipt after reopening", () => {
-    const {db,pending,next}=prepare();
-    const refusing={...db,setItem(k:string,v:string) {
-      if(k.startsWith(placementAttemptPrefix(language))) throw Error("quota");
-      db.setItem(k,v);
-    }};
-    expect(()=>savePlacementWithHistory(refusing,pending,next)).toThrow("quota");
-    expect(readPlacementHistory(db,language).attempts).toHaveLength(0);
-    const identity=JSON.parse(db.getItem(receiptKey)!);
-    const reopened=memory([...db.data]);
-    expect(recoverPlacementCompletion(reopened,language)).toBeNull();
-    savePlacementWithHistory(reopened,pending,next);
-    expect(readPlacementHistory(reopened,language).attempts[0]?.id).toBe(identity.id);
-    expect(reopened.getItem(receiptKey)).toBeNull();
-    expect(readPlacementHistory(reopened,language).attempts).toHaveLength(1);
-  });
-  test(language + ": corrupt receipt is quarantined without losing answers", () => {
-    const {db,pending,next}=prepare();
-    db.setItem(receiptKey,"broken");
-    expect(recoverPlacementCompletion(db,language)).toBeNull();
-    expect(db.getItem(receiptKey)).toBeNull();
-    const copies=[...db.data].filter(([key])=>key.startsWith(receiptKey+":quarantine:"));
-    expect(copies.map(([,raw])=>raw)).toEqual(["broken"]);
-    expect(readPlacement(db,language)).toEqual(pending);
-    expect(savePlacementWithHistory(db,pending,next)).toEqual(next);
-    expect(readPlacementHistory(db,language).attempts).toHaveLength(1);
-    expect(db.getItem(copies[0]![0])).toBe("broken");
-    expect(keysRemovedByRestore([copies[0]![0]], [])).toEqual([]);
-  });
-  test(language + ": corrupt receipt and matching archive remain untouched", () => {
-    const {db,pending,next}=prepare();
-    const failing={...db,setItem(k:string,v:string) {
-      if(k===placementKey(language)) throw Error("quota");
-      db.setItem(k,v);
-    }};
-    expect(()=>savePlacementWithHistory(failing,pending,next)).toThrow("quota");
-    db.setItem(receiptKey,"broken");
-    const before=[...db.data];
-    expect(()=>recoverPlacementCompletion(db,language)).toThrow("Ambiguous");
-    expect([...db.data]).toEqual(before);
-  });
-  test(language + ": failed quarantine write preserves original receipt and pending state", () => {
-    const {db,pending}=prepare();
-    db.setItem(receiptKey,"broken");
-    const failing={...db,setItem(k:string,v:string) {
-      if(k.startsWith(receiptKey+":quarantine:")) throw Error("quota");
-      db.setItem(k,v);
-    }};
-    expect(()=>recoverPlacementCompletion(failing,language)).toThrow("quota");
-    expect(db.getItem(receiptKey)).toBe("broken");
-    expect(readPlacement(db,language)).toEqual(pending);
-  });
-  test(language + ": interrupted quarantine cleanup reuses the saved copy", () => {
-    const {db,pending,next}=prepare();
-    db.setItem(receiptKey,"broken");
-    const failing={...db,removeItem(k:string) {
-      if(k===receiptKey) throw Error("interrupted");
-      db.removeItem(k);
-    }};
-    expect(()=>recoverPlacementCompletion(failing,language)).toThrow("interrupted");
-    expect(db.getItem(receiptKey)).toBe("broken");
-    const reopened=memory([...db.data]);
-    expect(recoverPlacementCompletion(reopened,language)).toBeNull();
-    expect([...reopened.data].filter(([key])=>key.startsWith(receiptKey+":quarantine:"))).toHaveLength(1);
-    expect(savePlacementWithHistory(reopened,pending,next)).toEqual(next);
-    expect(readPlacementHistory(reopened,language).attempts).toHaveLength(1);
-  });
+  test(
+    language +
+      ": final archive survives state failure, same retry recovers once",
+    () => {
+      const { db, pending, next } = prepare();
+      const failing = {
+        ...db,
+        setItem(k: string, v: string) {
+          if (k === placementKey(language)) throw Error("quota");
+          db.setItem(k, v);
+        },
+      };
+      expect(() => savePlacementWithHistory(failing, pending, next)).toThrow(
+        "quota",
+      );
+      expect(readPlacement(db, language)).toEqual(pending);
+      const history = readPlacementHistory(db, language).attempts;
+      expect(history).toHaveLength(1);
+      expect(db.getItem(receiptKey)).not.toBeNull();
+      expect(() => recoverPlacementCompletion(failing, language)).toThrow(
+        "quota",
+      );
+      expect(readPlacementHistory(db, language).attempts).toEqual(history);
+      expect(savePlacementWithHistory(db, pending, next)).toEqual(next);
+      expect(db.getItem(receiptKey)).toBeNull();
+      expect(readPlacementHistory(db, language).attempts).toEqual(history);
+      // Ein tatsaechlich neuer Versuch mit denselben Antworten bleibt eigenstaendig.
+      const retake = { ...next, pending: pending.pending };
+      savePlacementWithHistory(db, next, retake);
+      savePlacementWithHistory(db, retake, next);
+      expect(readPlacementHistory(db, language).attempts).toHaveLength(2);
+    },
+  );
+  test(
+    language + ": reopen recovers final answer without a new submission",
+    () => {
+      const { db, pending, next } = prepare();
+      const failing = {
+        ...db,
+        setItem(k: string, v: string) {
+          if (k === placementKey(language)) throw Error("quota");
+          db.setItem(k, v);
+        },
+      };
+      expect(() => savePlacementWithHistory(failing, pending, next)).toThrow(
+        "quota",
+      );
+      const history = readPlacementHistory(db, language).attempts;
+      const reopened = memory([...db.data]);
+      expect(recoverPlacementCompletion(reopened, language)).toEqual(next);
+      expect(readPlacement(reopened, language)).toEqual(next);
+      expect(recoverPlacementCompletion(reopened, language)).toBeNull();
+      expect(readPlacementHistory(reopened, language).attempts).toEqual(
+        history,
+      );
+      expect(reopened.getItem(receiptKey)).toBeNull();
+    },
+  );
+  test(
+    language + ": failed archive write reuses receipt after reopening",
+    () => {
+      const { db, pending, next } = prepare();
+      const refusing = {
+        ...db,
+        setItem(k: string, v: string) {
+          if (k.startsWith(placementAttemptPrefix(language)))
+            throw Error("quota");
+          db.setItem(k, v);
+        },
+      };
+      expect(() => savePlacementWithHistory(refusing, pending, next)).toThrow(
+        "quota",
+      );
+      expect(readPlacementHistory(db, language).attempts).toHaveLength(0);
+      const identity = JSON.parse(db.getItem(receiptKey)!);
+      const reopened = memory([...db.data]);
+      expect(recoverPlacementCompletion(reopened, language)).toBeNull();
+      savePlacementWithHistory(reopened, pending, next);
+      expect(readPlacementHistory(reopened, language).attempts[0]?.id).toBe(
+        identity.id,
+      );
+      expect(reopened.getItem(receiptKey)).toBeNull();
+      expect(readPlacementHistory(reopened, language).attempts).toHaveLength(1);
+    },
+  );
+  test(
+    language + ": corrupt receipt is quarantined without losing answers",
+    () => {
+      const { db, pending, next } = prepare();
+      db.setItem(receiptKey, "broken");
+      expect(recoverPlacementCompletion(db, language)).toBeNull();
+      expect(db.getItem(receiptKey)).toBeNull();
+      const copies = [...db.data].filter(([key]) =>
+        key.startsWith(receiptKey + ":quarantine:"),
+      );
+      expect(copies.map(([, raw]) => raw)).toEqual(["broken"]);
+      expect(readPlacement(db, language)).toEqual(pending);
+      expect(savePlacementWithHistory(db, pending, next)).toEqual(next);
+      expect(readPlacementHistory(db, language).attempts).toHaveLength(1);
+      expect(db.getItem(copies[0]![0])).toBe("broken");
+      expect(keysRemovedByRestore([copies[0]![0]], [])).toEqual([]);
+    },
+  );
+  test(
+    language + ": corrupt receipt and matching archive remain untouched",
+    () => {
+      const { db, pending, next } = prepare();
+      const failing = {
+        ...db,
+        setItem(k: string, v: string) {
+          if (k === placementKey(language)) throw Error("quota");
+          db.setItem(k, v);
+        },
+      };
+      expect(() => savePlacementWithHistory(failing, pending, next)).toThrow(
+        "quota",
+      );
+      db.setItem(receiptKey, "broken");
+      const before = [...db.data];
+      expect(() => recoverPlacementCompletion(db, language)).toThrow(
+        "Ambiguous",
+      );
+      expect([...db.data]).toEqual(before);
+    },
+  );
+  test(
+    language +
+      ": failed quarantine write preserves original receipt and pending state",
+    () => {
+      const { db, pending } = prepare();
+      db.setItem(receiptKey, "broken");
+      const failing = {
+        ...db,
+        setItem(k: string, v: string) {
+          if (k.startsWith(receiptKey + ":quarantine:")) throw Error("quota");
+          db.setItem(k, v);
+        },
+      };
+      expect(() => recoverPlacementCompletion(failing, language)).toThrow(
+        "quota",
+      );
+      expect(db.getItem(receiptKey)).toBe("broken");
+      expect(readPlacement(db, language)).toEqual(pending);
+    },
+  );
+  test(
+    language + ": interrupted quarantine cleanup reuses the saved copy",
+    () => {
+      const { db, pending, next } = prepare();
+      db.setItem(receiptKey, "broken");
+      const failing = {
+        ...db,
+        removeItem(k: string) {
+          if (k === receiptKey) throw Error("interrupted");
+          db.removeItem(k);
+        },
+      };
+      expect(() => recoverPlacementCompletion(failing, language)).toThrow(
+        "interrupted",
+      );
+      expect(db.getItem(receiptKey)).toBe("broken");
+      const reopened = memory([...db.data]);
+      expect(recoverPlacementCompletion(reopened, language)).toBeNull();
+      expect(
+        [...reopened.data].filter(([key]) =>
+          key.startsWith(receiptKey + ":quarantine:"),
+        ),
+      ).toHaveLength(1);
+      expect(savePlacementWithHistory(reopened, pending, next)).toEqual(next);
+      expect(readPlacementHistory(reopened, language).attempts).toHaveLength(1);
+    },
+  );
   test(language + ": unreadable archive prevents automatic quarantine", () => {
-    const {db}=prepare();
-    db.setItem(receiptKey,"broken");
-    db.setItem(placementAttemptPrefix(language)+id1,"broken history");
-    const before=[...db.data];
-    expect(()=>recoverPlacementCompletion(db,language)).toThrow("Ambiguous");
+    const { db } = prepare();
+    db.setItem(receiptKey, "broken");
+    db.setItem(placementAttemptPrefix(language) + id1, "broken history");
+    const before = [...db.data];
+    expect(() => recoverPlacementCompletion(db, language)).toThrow("Ambiguous");
     expect([...db.data]).toEqual(before);
   });
 }

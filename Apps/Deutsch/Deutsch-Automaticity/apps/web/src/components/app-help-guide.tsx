@@ -87,7 +87,15 @@ export function AppHelpGuide({ target }: Readonly<{ target: Target }>) {
         data-help-languages
       >
         {/* Sprachwechsel innerhalb der zweisprachigen Beschriftung markieren. */}
-        <legend className="sr-only"><span lang={target} dir="ltr">{selectLabel}</span>{" / "}<span lang="fa" dir="rtl">زبان راهنما</span></legend>
+        <legend className="sr-only">
+          <span lang={target} dir="ltr">
+            {selectLabel}
+          </span>
+          {" / "}
+          <span lang="fa" dir="rtl">
+            زبان راهنما
+          </span>
+        </legend>
         {([target, "fa"] as const).map((locale) => (
           <button
             type="button"

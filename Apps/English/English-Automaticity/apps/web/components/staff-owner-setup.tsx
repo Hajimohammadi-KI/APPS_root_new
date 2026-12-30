@@ -8,7 +8,13 @@ import { useState, type FormEvent } from "react";
  * ارتباط: /api/staff-setup کلید خصوصی و خالی‌بودن مخزن مشترک را سمت سرور کنترل می‌کند.
  * وضعیت‌های React موقتی‌اند؛ رمز و کلید در localStorage، گزارش یا URL نوشته نمی‌شوند.
  */
-export function StaffOwnerSetup({ language, migratingLegacy = false }: { language: "en" | "de"; migratingLegacy?: boolean }) {
+export function StaffOwnerSetup({
+  language,
+  migratingLegacy = false,
+}: {
+  language: "en" | "de";
+  migratingLegacy?: boolean;
+}) {
   const t = (en: string, de: string) => (language === "en" ? en : de);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -49,24 +55,24 @@ export function StaffOwnerSetup({ language, migratingLegacy = false }: { languag
                 "Der private Aktivierungsschlüssel wurde nicht akzeptiert. Verwende den Schlüssel aus der privaten Einrichtungsdatei, nicht dein persönliches Passwort. Das Eigentümerkonto wurde nicht erstellt.",
               )
             : response.status === 409
-            ? t(
-                "An owner account already exists. Sign in instead.",
-                "Ein Eigentümerkonto besteht bereits. Bitte anmelden.",
-              )
-            : response.status === 429
               ? t(
-                  "Too many attempts. Please try again in a minute.",
-                  "Zu viele Versuche. Bitte in einer Minute erneut versuchen.",
+                  "An owner account already exists. Sign in instead.",
+                  "Ein Eigentümerkonto besteht bereits. Bitte anmelden.",
                 )
-              : response.status === 503
+              : response.status === 429
                 ? t(
-                    "Account storage is unavailable. Please try again later.",
-                    "Der Kontospeicher ist nicht erreichbar. Bitte später erneut versuchen.",
+                    "Too many attempts. Please try again in a minute.",
+                    "Zu viele Versuche. Bitte in einer Minute erneut versuchen.",
                   )
-                : t(
-                    "Setup failed. Check the activation key, email and password requirements.",
-                    "Einrichtung fehlgeschlagen. Aktivierungsschlüssel, E-Mail und Passwortvorgaben prüfen.",
-                  ),
+                : response.status === 503
+                  ? t(
+                      "Account storage is unavailable. Please try again later.",
+                      "Der Kontospeicher ist nicht erreichbar. Bitte später erneut versuchen.",
+                    )
+                  : t(
+                      "Setup failed. Check the activation key, email and password requirements.",
+                      "Einrichtung fehlgeschlagen. Aktivierungsschlüssel, E-Mail und Passwortvorgaben prüfen.",
+                    ),
         );
         return;
       }
@@ -102,7 +108,20 @@ export function StaffOwnerSetup({ language, migratingLegacy = false }: { languag
         style={{ display: "grid", gap: 16, maxWidth: 520 }}
       >
         <fieldset disabled={pending} style={{ display: "contents" }}>
-          {migratingLegacy && <label><input type="checkbox" required checked={legacyConsent} onChange={(event) => setLegacyConsent(event.target.checked)} /> {t("I understand that the old shared role passwords will no longer work after setup.", "Ich verstehe, dass die früheren gemeinsamen Rollen-Passwörter nach der Einrichtung nicht mehr funktionieren.")}</label>}
+          {migratingLegacy && (
+            <label>
+              <input
+                type="checkbox"
+                required
+                checked={legacyConsent}
+                onChange={(event) => setLegacyConsent(event.target.checked)}
+              />{" "}
+              {t(
+                "I understand that the old shared role passwords will no longer work after setup.",
+                "Ich verstehe, dass die früheren gemeinsamen Rollen-Passwörter nach der Einrichtung nicht mehr funktionieren.",
+              )}
+            </label>
+          )}
           <label>
             {t("Your email", "Eigene E-Mail-Adresse")}
             <input

@@ -35,9 +35,7 @@
   },
   "overrides": [
     {
-      "includes": [
-        "apps/web/src/**"
-      ],
+      "includes": ["apps/web/src/**"],
       "linter": {
         "rules": {
           "a11y": {

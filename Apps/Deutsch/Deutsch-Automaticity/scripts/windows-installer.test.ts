@@ -49,7 +49,12 @@ describe("Windows installation roadmap", () => {
   test("uses one desktop release version and distinguishes the web release", () => {
     const readVersion = (file: string) =>
       JSON.parse(readFileSync(resolve(projectRoot, file), "utf8")).version;
-    const webManifest=JSON.parse(readFileSync(resolve(projectRoot,"apps/web/public/release-manifest.json"),"utf8"));
+    const webManifest = JSON.parse(
+      readFileSync(
+        resolve(projectRoot, "apps/web/public/release-manifest.json"),
+        "utf8",
+      ),
+    );
     // Web-Patches dürfen keinen neuen Windows-Installer vortäuschen.
     expect(webManifest.desktopVersion).toBe(desktopPackage.version);
     expect(webManifest.webRelease).toMatch(/^\d{4}\.\d{2}\.\d{2}\.\d+$/u);

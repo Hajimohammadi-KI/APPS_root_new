@@ -649,7 +649,6 @@ describe("review spacing for content that still awaits review", () => {
   });
 });
 
-
 describe("A09 review spacing for reviewed content", () => {
   const day = (n: number) => new Date(Date.UTC(2026, 8, n, 10)).toISOString();
   const answer = (id: string, n: number, pass = true) => {
@@ -662,7 +661,11 @@ describe("A09 review spacing for reviewed content", () => {
     return [row, verdict] as const;
   };
   const due = (...events: (readonly AutomaticityEvent[])[]) => {
-    const result = reduceAutomaticityEvents(events.flat(), "en", "2026-12-01T00:00:00.000Z");
+    const result = reduceAutomaticityEvents(
+      events.flat(),
+      "en",
+      "2026-12-01T00:00:00.000Z",
+    );
     expect(result.rejected).toEqual([]);
     return result.progress[0]!;
   };
@@ -685,7 +688,9 @@ describe("A09 review spacing for reviewed content", () => {
     expect(due(...planned, assisted).nextReviewAt).toBe(day(5));
     const early = [answer("c", 3), answer("d", 4)];
     expect(due(...planned, ...early).nextReviewAt).toBe(day(5));
-    expect(due(...planned, ...early, answer("e", 5)).nextReviewAt).toBe(day(12));
+    expect(due(...planned, ...early, answer("e", 5)).nextReviewAt).toBe(
+      day(12),
+    );
   });
   test("a confirmed error resets the reviewed schedule to tomorrow", () => {
     const earlyError = answer("err", 4, false);

@@ -14,6 +14,7 @@ on:
       - "scripts/language-apps-roadmap.mjs"
       - "scripts/language-apps-roadmap.test.mjs"
       - "scripts/language-static-accessibility.test.mjs"
+      - "scripts/language-feedback-assets.test.mjs"
       - "scripts/sync-staff-workspace.mjs"
       - "scripts/sync-teacher-audio.mjs"
       - "scripts/verify-live-release-proof*.mjs"
@@ -31,6 +32,7 @@ on:
       - "scripts/language-apps-roadmap.mjs"
       - "scripts/language-apps-roadmap.test.mjs"
       - "scripts/language-static-accessibility.test.mjs"
+      - "scripts/language-feedback-assets.test.mjs"
       - "scripts/sync-staff-workspace.mjs"
       - "scripts/sync-teacher-audio.mjs"
       - "scripts/verify-live-release-proof*.mjs"
@@ -68,7 +70,7 @@ jobs:
       # Der Root-Test verwendet die ignore-Bibliothek des DeutschFlow-Workspaces.
       - run: bun install --frozen-lockfile
         working-directory: Apps/Deutsch/Deutsch-Automaticity
-      - run: bun test scripts/language-apps-roadmap.test.mjs scripts/language-static-accessibility.test.mjs scripts/language-web-sync.test.mjs scripts/verify-live-release-proof.test.mjs scripts/redteam-pwa-install.test.ts shared/language-home/teacher-audio-lifecycle.test.ts
+      - run: bun test scripts/language-apps-roadmap.test.mjs scripts/language-static-accessibility.test.mjs scripts/language-web-sync.test.mjs scripts/language-feedback-assets.test.mjs scripts/verify-live-release-proof.test.mjs scripts/redteam-pwa-install.test.ts shared/language-home/teacher-audio-lifecycle.test.ts
       - run: node scripts/sync-teacher-audio.mjs --check
       - run: bun scripts/sync-language-web.mjs --check
       - run: bun scripts/sync-staff-workspace.mjs --check

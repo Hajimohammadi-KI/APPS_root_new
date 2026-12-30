@@ -71,10 +71,15 @@ for (const app of [
   async function install(overrides = new Map(), cached = []) {
     const listeners = new Map();
     const pending = [];
-    const key = (url) => url.slice(origin.length);
+    const key = (url) => new URL(url, origin).href.slice(origin.length);
+    const marker = JSON.parse(readFileSync(new URL(`../Apps/${app}/apps/web/public/web-release.json`, import.meta.url), "utf8"));
+    const current = (de ? "deutschflow-web-" : "english-automaticity-web-") + marker.release;
+    const staging = current + "-install-stage";
+    const stores = new Map();
     async function fetchAsset(request) {
       const file = key(request);
       if (overrides.has(file)) return overrides.get(file);
+      if (file === "/web-release.json") return Response.json(marker);
       const html =
         '<link href="/_next/static/css/coach.css?b=1&amp;v=2" rel="stylesheet"><script src="' +
         chunkFor(file) +
@@ -94,9 +99,6 @@ for (const app of [
         },
       });
     }
-    async function put(req) {
-      cached.push(key(req));
-    }
     const source = readFileSync(
       new URL(`../Apps/${app}/apps/web/public/sw.js`, import.meta.url),
       "utf8",
@@ -115,14 +117,36 @@ for (const app of [
         skipWaiting() {},
       },
       caches: {
-        open: async () => ({
-          put,
-        }),
+        has: async name => stores.has(name),
+        delete: async name => stores.delete(name),
+        open: async (name) => {
+          if (!stores.has(name)) stores.set(name, new Map());
+          const entries = stores.get(name);
+          return {
+            keys: async () => [...entries.keys()].map(path => ({url: new URL(path, origin).href})),
+            match: async req => entries.get(key(req))?.clone(),
+            delete: async req => entries.delete(key(req)),
+            put: async (req, response) => {
+              if (name === current && cached.length === 0) {
+                // Erst der vollstaendige Staging-Cache darf aktiviert werden.
+                const prepared = stores.get(staging);
+                for (const page of pages) {
+                  expect(prepared.has(page)).toBe(true);
+                  expect(prepared.has(chunkFor(page))).toBe(true);
+                }
+              }
+              entries.set(key(req), response.clone());
+              if (name === current) cached.push(key(req));
+            },
+          };
+        },
       },
     });
     listeners.get("install")({ waitUntil: (promise) => pending.push(promise) });
     expect(pending.length).toBeGreaterThan(0);
     await Promise.all(pending);
+    expect(stores.has(staging)).toBe(false);
+    expect(stores.has(current)).toBe(true);
     return cached;
   }
   test(`${app}: PWA installation caches the shared text dependency before offline grammar practice`, async () => {
@@ -158,11 +182,9 @@ for (const app of [
     ).toEqual(
       ["/_next/static/css/coach.css?b=1&v=2", ...pages.map(chunkFor)].sort(),
     );
-    const lastChunk = Math.max(
-      ...pages.map((path) => cached.indexOf(chunkFor(path))),
-    );
-    for (const path of pages)
-      expect(cached.indexOf(path)).toBeGreaterThan(lastChunk);
+    // Die Reihenfolge im Zielcache ist unerheblich, weil der vollstaendige
+    // Staging-Cache vor der Promotion in der Fixture geprueft wird.
+    for (const path of pages) expect(cached).toContain(path);
     for (const path of [
       ...pages,
       de ? "/heute" : "/daily",

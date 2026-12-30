@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 const { chromium, webkit, expect } = createRequire(resolve("Apps/English/English-Automaticity/package.json"))("@playwright/test");
 const base = new URL(process.argv[2]).origin;
 const mock = process.argv.includes("--mock-public-css");
-assert.ok(mock ? base === "https://english-grammar-automaticity-pwa.vercel.app" : new URL(base).hostname === "127.0.0.1");
+assert.ok(mock ? base === "https://english-automaticity-learn.vercel.app" : new URL(base).hostname === "127.0.0.1");
 const css = await readFile("Apps/English/English-Automaticity/apps/web/app/styles/01-legal-pages.css", "utf8");
 const patch = css.slice(css.indexOf("/* Native Dateiauswahl"));
 assert.ok(patch.startsWith("/* Native Dateiauswahl"));

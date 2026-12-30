@@ -673,7 +673,7 @@ function privateReview(data) {
   if (!areas.length) return "";
   return `<section class="qa" id="quality" lang="fa" dir="rtl"><h2>ده معیار نقد و نتیجهٔ اصلاحات</h2>
  <p>این نمره‌ها برآورد اولیه از ۱۰ هستند. با انتشار قابلیت‌ها نمرهٔ جدیدی محاسبه نمی‌شود. تیک فقط برای اصلاحی است که در هر دو برنامه بررسی شده است.</p>
- <p class="qa-sites">${["de", "en"].map((l) => `<a href="${l === "de" ? "https://deutschflow-grammar.vercel.app/" : "https://english-grammar-automaticity-pwa.vercel.app/"}improvements.html">نمای عمومی ${l === "de" ? "آلمانی" : "انگلیسی"}</a>`).join(" ")}</p>
+ <p class="qa-sites">${["de", "en"].map((l) => `<a href="${l === "de" ? "https://deutsch-automaticity-learn.vercel.app/" : "https://english-automaticity-learn.vercel.app/"}improvements.html">نمای عمومی ${l === "de" ? "آلمانی" : "انگلیسی"}</a>`).join(" ")}</p>
  ${areas
    .map(
      (

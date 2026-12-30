@@ -8,7 +8,7 @@ assert.ok(stageArg && ["en","de"].includes(language) && /^\d{4}\.\d{2}\.\d{2}\.\
 const root=process.cwd(), stage=await fs.realpath(stageArg);
 const folder=language==="en"?"English/English-Automaticity":"Deutsch/Deutsch-Automaticity";
 const prefix="Apps/"+folder+"/";
-const expectedProject=language==="en"?"english-grammar-automaticity-pwa":"deutschflow-grammar";
+const expectedProject=language==="en"?"english-automaticity-learn":"deutsch-automaticity-learn";
 const config=JSON.parse(await fs.readFile(path.join(stage,".vercel/project.json"),"utf8"));
 assert.equal(config.projectName,expectedProject);
 // Vercel CLI speichert manche Projektverknüpfungen ohne settings.

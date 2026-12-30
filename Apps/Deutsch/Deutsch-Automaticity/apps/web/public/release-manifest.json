@@ -3,6 +3,7 @@
   "version": "20.9.76",
   "webRelease": "2026.12.30.24",
   "changes": [
+    "Lernfortschritt mit einer privaten Sicherung übertragen. Alte Codes auf der bisherigen Seite verwenden und neue Geräte auf der neuen Seite verbinden.",
     "Verbposition und Kommas bei Einschüben korrigieren. Themenlinks und Niveaus im Gesprächsstudio berücksichtigen.",
     "Neue Red-Team-Grammatikfälle korrigieren; neun neue Befunde und separate Statusverwaltung.",
     "Kontextbezogene Grammatik und Einstufungsfragen verbessern; Einstufungsnachweise versionieren; lokale Löschung, Audiolebenszyklus und Offline-Updates absichern.",

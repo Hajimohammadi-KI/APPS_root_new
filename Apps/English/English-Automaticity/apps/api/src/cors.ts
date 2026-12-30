@@ -11,7 +11,7 @@ export const DEFAULT_CORS_ORIGINS = [
   "http://localhost:3201",
   "http://127.0.0.1:3000",
   "http://localhost:3000",
-  "https://english-grammar-automaticity-pwa.vercel.app",
+  "https://english-automaticity-learn.vercel.app",
 ];
 
 /** رشتهٔ تنظیمات را به فهرست مبدأ مجاز CORS تبدیل می‌کند؛ در نبود مقدار قابل‌استفاده کپی پیش‌فرض برمی‌گردد و دامنه‌ای حدس زده نمی‌شود. ورودی‌ها: configured. */

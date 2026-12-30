@@ -1,5 +1,11 @@
 "use client";
 import { ProgressSync } from "@/components/progress-sync";
+import {
+  backupImportError,
+  focusBackupAction,
+  reloadAfterRestore,
+  restoredInThisTab,
+} from "@/components/backup-download";
 import { PersonalKey } from "@/features/settings/personal-key";
 import { personalAI } from "@automaticity/learning-core/personal-ai";
 import { LearningSupport } from "@/components/learning-support";
@@ -114,6 +120,10 @@ export function SettingsScreen() {
 
   React.useEffect(() => {
     setInstalled(isStandalone());
+    if (restoredInThisTab())
+      setImportStatus(
+        "Backup imported. Check your progress before starting sync on this site.",
+      );
     // This browser-only capability must be detected after hydration.
     setFolderPickerSupported(supportsBackupDirectoryPicker());
     enforceMeasurementRetention(window.localStorage, new Date().toISOString());
@@ -132,19 +142,7 @@ export function SettingsScreen() {
   // Hydration inserts local settings above the export controls on narrow screens.
   const backupReady = reminder !== null;
   React.useEffect(() => {
-    if (!backupReady || window.location.hash !== "#backup") return;
-    const frame = window.requestAnimationFrame(() => {
-      const button = document.getElementById("backup");
-      if (
-        !button ||
-        (document.activeElement !== document.body &&
-          document.activeElement !== button)
-      )
-        return;
-      button.focus({ preventScroll: true });
-      button.scrollIntoView({ block: "center" });
-    });
-    return () => window.cancelAnimationFrame(frame);
+    if (backupReady) return focusBackupAction();
   }, [backupReady]);
 
   function noteBackup() {
@@ -350,7 +348,8 @@ export function SettingsScreen() {
           ])
         : await validateCompleteBackup(parsed, "en");
       const message =
-        "Close other app tabs before restoring. Replace local learning data with this backup? A recovery copy protects against interruption. The file stays on this device.";
+        `English backup from ${new Date(backup.createdAt).toLocaleString("en")}\n\n` +
+        "Save any work on this site first and close other app tabs. If sync is on, changes may reach your other devices. Replace local learning data with this backup?";
       const legacyNote = legacy
         ? " This older backup contains no recordings. Existing recordings on this device will be kept."
         : "";
@@ -359,13 +358,9 @@ export function SettingsScreen() {
         return;
       }
       await restoreCompleteBackup(persistence, backup, "en");
-      window.location.reload();
+      reloadAfterRestore();
     } catch (error) {
-      setImportStatus(
-        error instanceof Error
-          ? error.message
-          : "Restore failed. Reopen the app to recover an interrupted restore.",
-      );
+      setImportStatus(backupImportError(error, "en"));
     } finally {
       input.value = "";
     }
@@ -783,6 +778,7 @@ export function SettingsScreen() {
               </Button>
             ) : null}
             <Button
+              id="import-backup"
               onClick={() => importInputRef.current?.click()}
               variant="outline"
             >

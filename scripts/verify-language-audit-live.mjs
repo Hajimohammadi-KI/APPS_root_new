@@ -18,7 +18,7 @@ const targets = [
     language: "en",
     base:
       process.env.AUDIT_BASE_EN ??
-      "https://english-grammar-automaticity-pwa.vercel.app",
+      "https://english-automaticity-learn.vercel.app",
     app: "Apps/English/English-Automaticity",
     route: "/grammar?topic=" + encodeURIComponent("Verb be: am/is/are"),
     worker: "english-automaticity-web-",
@@ -26,7 +26,7 @@ const targets = [
   },
   {
     language: "de",
-    base: process.env.AUDIT_BASE_DE ?? "https://deutschflow-grammar.vercel.app",
+    base: process.env.AUDIT_BASE_DE ?? "https://deutsch-automaticity-learn.vercel.app",
     app: "Apps/Deutsch/Deutsch-Automaticity",
     route: "/grammatik?unit=0&exercise=0",
     worker: "deutschflow-web-",

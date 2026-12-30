@@ -12,8 +12,8 @@ assert(!(online && baseline), "Baseline is only captured from local builds.");
 const output = resolve(root, "artifacts", baseline ? "worksheet-baseline" : online ? "worksheet-online" : "worksheet-local");
 await mkdir(output, { recursive: true });
 const apps = [
-  { id: "en", base: online ? "https://english-grammar-automaticity-pwa.vercel.app" : "http://127.0.0.1:3202", routes: ["/", "/practice", "/grammar", "/daily", "/studio", "/settings", "/?screen=progress", "/resources"] },
-  { id: "de", base: online ? "https://deutschflow-grammar.vercel.app" : "http://127.0.0.1:3210", routes: ["/", "/practice", "/grammatik", "/heute", "/studio", "/einstellungen", "/fortschritt", "/ressourcen"] },
+  { id: "en", base: online ? "https://english-automaticity-learn.vercel.app" : "http://127.0.0.1:3202", routes: ["/", "/practice", "/grammar", "/daily", "/studio", "/settings", "/?screen=progress", "/resources"] },
+  { id: "de", base: online ? "https://deutsch-automaticity-learn.vercel.app" : "http://127.0.0.1:3210", routes: ["/", "/practice", "/grammatik", "/heute", "/studio", "/einstellungen", "/fortschritt", "/ressourcen"] },
 ];
 const report = { scope: "Isolated browser contexts; no existing learner profile or data is accessed.", online, baseline, pages: [], interactions: [] };
 const browser = await chromium.launch({ channel: "msedge", headless: true, timeout: 30_000 });

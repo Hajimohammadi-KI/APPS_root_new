@@ -12,7 +12,7 @@ describe("daily calendar reminder", () => {
     expect(calendar).toContain("RRULE:FREQ=DAILY");
     expect(calendar).toContain("TRIGGER:PT0M");
     expect(calendar.replace(/\r\n /g, "")).toContain(
-      "URL:https://deutschflow-grammar.vercel.app/heute",
+      "URL:https://deutsch-automaticity-learn.vercel.app/heute",
     );
     expect(calendar).not.toContain("Europe/Berlin");
     expect(calendar).not.toContain("PROFILE");
@@ -27,7 +27,7 @@ describe("daily calendar reminder", () => {
     });
     expect(calendar).toContain("DTSTART:20261107T081500");
     expect(calendar.replace(/\r\n /g, "")).toContain(
-      "URL:https://english-grammar-automaticity-pwa.vercel.app/daily",
+      "URL:https://english-automaticity-learn.vercel.app/daily",
     );
     expect(() =>
       buildDailyReminderCalendar({

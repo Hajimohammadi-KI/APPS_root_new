@@ -28,7 +28,7 @@ let total = 0,
   passed = 0;
 try {
   for (const [name, engine, options] of [
-    ["chromium", chromium, { channel: "msedge" }],
+    ["chromium", chromium, process.env.PLAYWRIGHT_CHROMIUM_CHANNEL === "chromium-headless-shell" ? {} : { channel: "msedge" }],
     ["webkit", webkit, {}],
   ]) {
     const browser = await engine.launch(options);

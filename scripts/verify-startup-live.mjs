@@ -11,13 +11,13 @@ const { chromium, expect } = createRequire(
 const targets = [
   {
     language: "en",
-    url: "https://english-grammar-automaticity-pwa.vercel.app",
+    url: "https://english-automaticity-learn.vercel.app",
     app: "Apps/English/English-Automaticity",
     routes: ["grammar", "daily"],
   },
   {
     language: "de",
-    url: "https://deutschflow-grammar.vercel.app",
+    url: "https://deutsch-automaticity-learn.vercel.app",
     app: "Apps/Deutsch/Deutsch-Automaticity",
     routes: ["grammatik", "heute"],
   },

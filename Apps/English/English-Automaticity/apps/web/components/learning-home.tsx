@@ -836,7 +836,11 @@ export function LearningHome({
                 ? "Geräte und Lernhilfen"
                 : "Devices and learning tools"}
           </h2>
-          <ProgressSync language={language} support={support} />
+          <ProgressSync
+            language={language}
+            support={support}
+            layoutReady={ready}
+          />
           {/* A Safari visit to #install must resume the same lesson or coach as Home. */}
           <DeviceGuide
             language={language}

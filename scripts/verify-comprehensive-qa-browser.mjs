@@ -7,7 +7,7 @@ const {chromium,webkit,expect}=createRequire(resolve("Apps/English/English-Autom
 const bases=process.argv.slice(2,4);
 const release=process.argv[4]??"2026.12.29.14";
 assert.equal(bases.length,2);
-const publicBases=["https://english-grammar-automaticity-pwa.vercel.app","https://deutschflow-grammar.vercel.app"];
+const publicBases=["https://english-automaticity-learn.vercel.app","https://deutsch-automaticity-learn.vercel.app"];
 assert.ok(bases.every(b=>new URL(b).hostname==="127.0.0.1")||JSON.stringify(bases)===JSON.stringify(publicBases));
 const source=readFileSync("shared/learning-core/src/full-audit-grammar-20261229.test.ts","utf8");
 const cases=JSON.parse(source.match(/const cases\s*=\s*(\[[\s\S]*?\])\s+as const;/u)[1].replace(/,(\s*\])/gu,"$1"));

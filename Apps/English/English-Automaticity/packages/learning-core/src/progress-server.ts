@@ -165,8 +165,8 @@ async function parseAction(request: Request): Promise<Action | null> {
 }
 
 const domains = {
-  en: "https://english-grammar-automaticity-pwa.vercel.app",
-  de: "https://deutschflow-grammar.vercel.app",
+  en: "https://english-automaticity-learn.vercel.app",
+  de: "https://deutsch-automaticity-learn.vercel.app",
 };
 function allowedOrigin(request: Request, language: Language) {
   const url = new URL(request.url);

@@ -75,6 +75,48 @@
 .progress-sync .sync-warning {
   font-weight: 600;
 }
+.progress-sync .sync-recovery {
+  padding-inline: 14px;
+  border: 1px solid #b6dcd5;
+  border-radius: 12px;
+  background: #fff;
+}
+.progress-sync .sync-recovery button,
+.progress-sync .sync-recovery a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+  color: #075248;
+}
+.progress-sync .sync-recovery button {
+  width: 100%;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: start;
+  padding-block: 8px;
+  scroll-margin-block-start: 6rem;
+  cursor: pointer;
+}
+.progress-sync .sync-recovery a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.progress-sync .sync-recovery svg {
+  flex: none;
+  width: 18px;
+}
+.progress-sync .sync-recovery [aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.progress-sync .sync-recovery ol {
+  padding-inline-start: 1.4em;
+  padding-bottom: 14px;
+  list-style: decimal;
+}
+.progress-sync .sync-recovery li + li {
+  margin-block-start: 8px;
+}
 .progress-sync .sync-choice {
   display: grid;
   gap: 12px;

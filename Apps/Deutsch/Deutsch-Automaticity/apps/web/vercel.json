@@ -3,6 +3,16 @@
   "buildCommand": "NODE_PATH=$PWD/node_modules bun run build",
   "installCommand": "cd ../.. && bun install --frozen-lockfile",
   "framework": "nextjs",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        { "type": "host", "value": "deutschflow-learn-pearl.vercel.app" }
+      ],
+      "destination": "https://deutsch-automaticity-learn.vercel.app/:path*",
+      "permanent": true
+    }
+  ],
   "bunVersion": "1.x",
   "env": {
     "VERCEL_PREVIEW_FEEDBACK_ENABLED": "0",

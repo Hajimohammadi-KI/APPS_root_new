@@ -1,11 +1,13 @@
-// Eigene Satzpaare. Nur isolierte Profile und lokale GET/HEAD-Zugriffe.
+// Eigene Satzpaare. Nur isolierte Profile und lesende GET/HEAD-Zugriffe.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 const { chromium, webkit, expect } = createRequire(resolve("Apps/English/English-Automaticity/package.json"))("@playwright/test");
 const bases=process.argv.slice(2);
 assert.equal(bases.length,2);
-for(const base of bases) assert.equal(new URL(base).hostname,"127.0.0.1");
+const live = ["https://english-automaticity-learn.vercel.app", "https://deutsch-automaticity-learn.vercel.app"];
+if (!bases.every(base => new URL(base).hostname === "127.0.0.1"))
+  assert.deepEqual(bases, live);
 const cases={
  en:[
   ["She is more tall than wide.",null],

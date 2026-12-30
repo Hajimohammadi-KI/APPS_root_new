@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 const { chromium, webkit, expect } = createRequire(resolve("Apps/English/English-Automaticity/package.json"))("@playwright/test");
 const base = new URL(process.argv[2]).origin;
-assert.ok(new URL(base).hostname === "127.0.0.1" || base === "https://deutschflow-grammar.vercel.app");
+assert.ok(new URL(base).hostname === "127.0.0.1" || base === "https://deutsch-automaticity-learn.vercel.app");
 for (const type of [chromium, webkit]) {
   const browser = await type.launch(type === chromium ? { channel: "msedge" } : {});
   try {

@@ -2,6 +2,7 @@
 // Only static reads reach the apps. Each language gets a fresh in-memory store.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const { chromium, webkit, devices, expect } = createRequire(
@@ -151,6 +152,62 @@ async function run(lang, origin, desktop, tablet) {
     await join.locator("[data-sync-input]").fill(code);
     await join.locator("[data-sync-join]").click();
     await ready(second);
+    // A site move must work even when the only starting point is a code.
+    // Keep the source online copy, then import into a separate browser profile.
+    const settings = lang === "en" ? "/settings" : "/einstellungen";
+    await go(second, settings + "#backup");
+    const [download] = await Promise.all([
+      second.waitForEvent("download"),
+      second.locator("#backup").click(),
+    ]);
+    const file = await download.path();
+    const backup = await readFile(file, "utf8");
+    assert(!backup.includes(code), "The private sync code must not migrate");
+    assert(backup.includes(unfinished), "Backup lost the synced draft");
+    const clean = await device(desktop, "Pixel 7");
+    await go(clean, "/#recover-progress");
+    const guide = clean.locator("#recovery-steps");
+    await expect(guide).toBeVisible();
+    await expect(clean.locator("#recover-progress")).toBeFocused();
+    await expect(guide.locator("a").first()).toBeInViewport();
+    await expect(clean.locator("#recover-progress")).toBeInViewport({
+      ratio: 1,
+    });
+    await guide.locator('a[href$="#import-backup"]').click();
+    await expect(clean.locator("#import-backup")).toBeFocused();
+    const chooseFile = async () => {
+      const [picker] = await Promise.all([
+        clean.waitForEvent("filechooser"),
+        clean.locator("#import-backup").click(),
+      ]);
+      await picker.setFiles({
+        name: "test-backup.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(backup),
+      });
+    };
+    clean.once("dialog", (dialog) => dialog.dismiss());
+    await chooseFile();
+    await expect(
+      clean.getByText(/Restore cancelled|Wiederherstellung abgebrochen/),
+    ).toBeVisible();
+    assert.equal(await coach(clean), null);
+    clean.once("dialog", (dialog) => dialog.accept());
+    await chooseFile();
+    await expect(
+      clean.getByText(/Backup imported|Sicherung importiert/),
+    ).toBeVisible({ timeout });
+    assert.deepEqual(await coach(clean), start);
+    await expect(clean.locator("[data-progress-sync]")).toHaveAttribute(
+      "data-connected",
+      "false",
+    );
+    await go(clean, "/coach");
+    await expect(clean.locator("[data-response]")).toHaveValue(unfinished);
+    await clean.close();
+    await go(second, "/");
+    await ready(second);
+    await openPanel(second);
     await resume(second);
     await expect(second.locator("[data-response]")).toHaveValue(unfinished);
     await second.locator("[data-response]").fill("");

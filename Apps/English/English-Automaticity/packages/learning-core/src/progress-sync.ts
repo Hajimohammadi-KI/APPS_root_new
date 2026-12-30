@@ -885,8 +885,8 @@ function endpoint(language: Language) {
   const port = language === "en" ? "3202" : "3210";
   const remote =
     language === "en"
-      ? "https://english-grammar-automaticity-pwa.vercel.app"
-      : "https://deutschflow-grammar.vercel.app";
+      ? "https://english-automaticity-learn.vercel.app"
+      : "https://deutsch-automaticity-learn.vercel.app";
   return (
     (navigator.userAgent.includes(desktop) &&
     location.origin === "http://127.0.0.1:" + port

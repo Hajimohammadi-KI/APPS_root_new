@@ -642,8 +642,8 @@ async function messageLink(browser, base, i) {
     assert.equal(
       await page.evaluate(() => window.copiedURL),
       i
-        ? "https://deutschflow-grammar.vercel.app/"
-        : "https://english-grammar-automaticity-pwa.vercel.app/",
+        ? "https://deutsch-automaticity-learn.vercel.app/"
+        : "https://english-automaticity-learn.vercel.app/",
     );
     await copy.tap();
     await expect(guide.locator(".device-direct [role=status]")).toContainText(

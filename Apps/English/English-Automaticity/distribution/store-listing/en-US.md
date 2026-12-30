@@ -35,9 +35,9 @@ internet connection.
 
 ## Public URLs
 
-- Product: https://english-grammar-automaticity-pwa.vercel.app
-- Privacy: https://english-grammar-automaticity-pwa.vercel.app/privacy
-- Support: https://english-grammar-automaticity-pwa.vercel.app/support
+- Product: https://english-automaticity-learn.vercel.app
+- Privacy: https://english-automaticity-learn.vercel.app/privacy
+- Support: https://english-automaticity-learn.vercel.app/support
 
 ## Submission placeholders
 

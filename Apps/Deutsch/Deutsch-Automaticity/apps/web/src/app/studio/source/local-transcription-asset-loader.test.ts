@@ -6,7 +6,7 @@ import {
 } from "./local-transcription-asset-loader";
 
 test("local speech assets reject remote URLs, redirects, unknown files and corrupted bytes", async () => {
-  const origin = "https://deutschflow-grammar.vercel.app";
+  const origin = "https://deutsch-automaticity-learn.vercel.app";
   const path =
     "/local-transcription/models/onnx-community/whisper-base/config.json";
   expect(localTranscriptionAssetFor(path, origin).asset.bytes).toBe(2243);
@@ -31,7 +31,7 @@ test("local speech assets reject remote URLs, redirects, unknown files and corru
 });
 
 test("pinned asset reads report actual bytes without weakening integrity checks", async () => {
-  const origin = "https://deutschflow-grammar.vercel.app";
+  const origin = "https://deutsch-automaticity-learn.vercel.app";
   const path =
     "/local-transcription/models/onnx-community/whisper-base/config.json";
   const bytes = readFileSync(

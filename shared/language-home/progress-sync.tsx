@@ -32,7 +32,7 @@ const copy = {
     setup: "Start once here. When connected, choose Show my code.",
     other: "2 · Other device",
     enter:
-      "Already have a code? Enter it here in the same language app. Each language needs its own code.",
+      "Use a code created on this site for this language. For an older code, open the recovery guide above.",
     verify: "3 · Check both devices",
     verifyNote:
       "Wait for Connected and check the last sync time on both devices before resuming.",
@@ -125,7 +125,7 @@ const copy = {
       "Nur einmal hier starten. Nach dem Verbinden auf „Meinen Code anzeigen“ tippen.",
     other: "2 · Weiteres Gerät",
     enter:
-      "Schon einen Code? Hier in derselben Sprach-App eingeben. Jede Sprache hat ihren eigenen Code.",
+      "Hier gilt ein Code von dieser Seite für diese Sprache. Für einen älteren Code nutze die Anleitung oben.",
     verify: "3 · Beide Geräte prüfen",
     verifyNote:
       "Vor dem Weiterüben auf beiden Geräten auf „Verbunden“ warten und den letzten Abgleich prüfen.",
@@ -198,6 +198,43 @@ const copy = {
 };
 
 type Language = keyof typeof copy;
+const previousSite = {
+  en: "https://english-grammar-automaticity-pwa.vercel.app",
+  de: "https://deutschflow-grammar.vercel.app",
+};
+
+const recovery = {
+  en: {
+    title: "Recover progress from the previous website",
+    connect: "Open the previous English app",
+    find: "Use your original browser. If your progress is missing, enter the old 32-character code there and choose “Connect with code”. Wait for “Connected” and check your answers.",
+    export: "Open the previous backup screen",
+    save: "When you see your work, choose “Export data”. Keep the JSON file private. If the copy is missing, check your other devices or a backup you saved earlier.",
+    import: "Import a backup here",
+    finish:
+      "Save any work on this site first. Import the English file, check your progress, then start sync here for a new code. Keep the original until you have checked the transfer.",
+  },
+  de: {
+    title: "Lernstand von der bisherigen Website übernehmen",
+    connect: "Bisherige Deutsch-App öffnen",
+    find: "Nutze den bisherigen Browser. Fehlt dein Lernstand, gib dort deinen alten 32-stelligen Code ein und wähle „Mit Code verbinden“. Warte auf „Verbunden“ und prüfe deine Antworten.",
+    export: "Bisherige Datensicherung öffnen",
+    save: "Wenn du deine Antworten siehst, wähle „Lerndaten exportieren“. Bewahre die JSON-Datei privat auf. Fehlt die Kopie, prüfe andere Geräte und ältere Sicherungen.",
+    import: "Sicherung hier importieren",
+    finish:
+      "Sichere zuerst neue Antworten auf dieser Seite. Importiere die deutsche Datei und prüfe den Lernstand. Starte dann hier den Abgleich für einen neuen Code. Behalte das Original, bis alles stimmt.",
+  },
+  fa: {
+    title: "بازیابی پیشرفت از سایت قبلی",
+    connect: "باز کردن برنامهٔ قبلی",
+    find: "از مرورگر قبلی استفاده کن. اگر پیشرفتت را نمی‌بینی، کد ۳۲ نویسه‌ای همان زبان را آنجا وارد کن و اتصال با کد را بزن. پس از اتصال، پاسخ‌هایت را بررسی کن.",
+    export: "گرفتن پشتیبان از سایت قبلی",
+    save: "وقتی پاسخ‌هایت را دیدی، از داده‌ها خروجی بگیر و فایل JSON را خصوصی نگه دار. اگر نسخه‌ای پیدا نشد، دستگاه‌های دیگر و پشتیبان‌های قبلی را بررسی کن.",
+    import: "وارد کردن پشتیبان در این سایت",
+    finish:
+      "اول از کارهای تازه‌ات در این سایت پشتیبان بگیر. فایل همان زبان را وارد کن و نتیجه را بررسی کن. سپس برای گرفتن کد تازه، همگام‌سازی را اینجا شروع کن. نسخهٔ قبلی را نگه دار.",
+  },
+};
 type Decision = keyof typeof copy.en.confirm;
 type Client = ReturnType<typeof progressSync>;
 
@@ -211,9 +248,18 @@ const initial: SyncState = {
 export function ProgressSync({
   language,
   support,
-}: Readonly<{ language: Language; support?: "de" | "en" | "fa" }>) {
+  layoutReady = true,
+}: Readonly<{
+  language: Language;
+  support?: "de" | "en" | "fa";
+  layoutReady?: boolean;
+}>) {
   const fa = support === "fa";
   const t = copy[language];
+  const steps = recovery[fa ? "fa" : language];
+  const settings = language === "en" ? "/settings" : "/einstellungen";
+  const [recovering, setRecovering] = useState(false);
+  const recoveryButton = useRef<HTMLButtonElement>(null);
   const wrongAction = fa
     ? "برای اتصال، دکمهٔ زیر کد را بزن. برای شروع جداگانه ابتدا کد را پاک کن."
     : t.wrongAction;
@@ -238,12 +284,19 @@ export function ProgressSync({
   useEffect(() => {
     // A same-page shortcut must open the panel after hydration as well as on arrival.
     const revealPanel = () => {
-      if (window.location?.hash !== "#progress-sync") return;
+      const recover = window.location?.hash === "#recover-progress";
+      if (!recover && window.location?.hash !== "#progress-sync") return;
       const panel = document.querySelector<HTMLDetailsElement>(
         "#progress-sync details",
       );
       if (panel) {
         panel.open = true;
+        if (recover && recoveryButton.current) {
+          setRecovering(true);
+          recoveryButton.current.focus({ preventScroll: true });
+          recoveryButton.current.scrollIntoView({ block: "start" });
+          return;
+        }
         panel
           .querySelector<HTMLElement>("summary")
           ?.focus({ preventScroll: true });
@@ -280,7 +333,35 @@ export function ProgressSync({
     };
   }, [language, conceal]);
 
+  // The home summary can shrink by several hundred pixels when local data
+  // arrives. Align the deep link after that render, only while it has focus.
+  useEffect(() => {
+    if (!layoutReady) return;
+    const target = window.location.hash;
+    if (
+      target !== "#progress-sync" &&
+      !(target === "#recover-progress" && recovering)
+    )
+      return;
+    const panel = document.getElementById("progress-sync");
+    const focus =
+      target === "#recover-progress"
+        ? recoveryButton.current
+        : panel?.querySelector("summary");
+    if (!focus || document.activeElement !== focus) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (document.activeElement === focus && window.location.hash === target) {
+        const anchor = target === "#recover-progress" ? focus : panel;
+        anchor?.scrollIntoView({ block: "start", behavior: "instant" });
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [layoutReady, recovering]);
+
   const { connected, status, lastSync, resume } = view;
+  useEffect(() => {
+    if (status === "missing" && !connected) setRecovering(true);
+  }, [status, connected]);
   const busy = status === "busy" || status === "unsupported";
   const conflict = status === "conflict";
   const active =
@@ -402,6 +483,53 @@ export function ProgressSync({
           </p>
           {status === "missing" && <p>{t.missing}</p>}
           {status === "invalid" && <p>{t.invalid}</p>}
+          <div
+            className="sync-recovery"
+            lang={fa ? "fa" : language}
+            dir={fa ? "rtl" : "ltr"}
+          >
+            <button
+              id="recover-progress"
+              ref={recoveryButton}
+              type="button"
+              aria-controls="recovery-steps"
+              aria-expanded={recovering}
+              onClick={() => setRecovering((open) => !open)}
+            >
+              {steps.title}
+              <ChevronDown aria-hidden="true" />
+            </button>
+            <ol id="recovery-steps" hidden={!recovering}>
+              <li>
+                <a
+                  href={`${previousSite[language]}/#progress-sync`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={conceal}
+                >
+                  {steps.connect}
+                </a>
+                <p>{steps.find}</p>
+              </li>
+              <li>
+                <a
+                  href={`${previousSite[language]}${settings}#backup`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={conceal}
+                >
+                  {steps.export}
+                </a>
+                <p>{steps.save}</p>
+              </li>
+              <li>
+                <a href={`${settings}#import-backup`} onClick={conceal}>
+                  {steps.import}
+                </a>
+                <p>{steps.finish}</p>
+              </li>
+            </ol>
+          </div>
           {!connected ? (
             <>
               <div className="sync-step" data-sync-step="source">
@@ -431,7 +559,7 @@ export function ProgressSync({
                 </strong>
                 <p lang={fa ? "fa" : language} dir={fa ? "rtl" : "ltr"}>
                   {fa
-                    ? "اگر کد داری، آن را در همین برنامه وارد کن. کد آلمانی و انگلیسی جداست."
+                    ? "کد همین سایت و همین زبان را وارد کن. برای کد قدیمی، راهنمای بازیابی بالا را باز کن."
                     : t.enter}
                 </p>
                 <div className="sync-row">

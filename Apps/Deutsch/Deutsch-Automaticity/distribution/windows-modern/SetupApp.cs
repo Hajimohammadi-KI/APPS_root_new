@@ -74,8 +74,8 @@ namespace ModernLanguageSetup
         internal static string RecoveryMessage(Exception exception)
         {
             string help = IsGerman
-                ? "https://deutschflow-grammar.vercel.app/#install"
-                : "https://english-grammar-automaticity-pwa.vercel.app/#install";
+                ? "https://deutsch-automaticity-learn.vercel.app/#install"
+                : "https://english-automaticity-learn.vercel.app/#install";
             string guidance = exception is TimeoutException
                 ? "نصب انجام شد. اگر پنجره باز نشد، برنامه را از منوی شروع ویندوز باز کنید."
                 : "برنامه را ببندید و فضای آزاد را بررسی کنید. اگر فایل ناقص است، فایل نصب کامل را دوباره دانلود کنید. پوشهٔ یادگیری را پاک نکنید.";

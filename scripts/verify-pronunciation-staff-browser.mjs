@@ -11,7 +11,7 @@ const require = createRequire(
 );
 const { chromium, expect } = require("@playwright/test");
 const base = (
-  process.argv[2] ?? "https://english-grammar-automaticity-pwa.vercel.app"
+  process.argv[2] ?? "https://english-automaticity-learn.vercel.app"
 ).replace(/\/$/, "");
 const wav = resolve(process.argv[3] ?? "");
 const credentialsPath =

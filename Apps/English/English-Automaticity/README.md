@@ -50,7 +50,7 @@ at `https://research-pdf-studio.vercel.app/` instead.
 
 ## Free Vercel deployment
 
-The Vercel project `english-grammar-automaticity-pwa` builds `apps/web` with
+The Vercel project `english-automaticity-learn` builds `apps/web` with
 `apps/web/vercel.json` (root directory `apps/web`, install from the project
 root). The `vercel.json` at the project root serves the same purpose when the
 project folder itself is the repository root.

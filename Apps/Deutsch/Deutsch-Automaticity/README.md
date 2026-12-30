@@ -70,7 +70,7 @@ screen, and mobile assets are kept as full copies under `packages/learning-core`
 `apps/web/src/components`, and `apps/web/public/device-access`; the Windows
 installer helpers are under `distribution/windows-release`. Local Vercel links
 (`.vercel/`) and `node_modules/` are machine-specific and are not part of the
-hand-over. The Vercel project `deutschflow-grammar` builds `apps/web` with
+hand-over. The Vercel project `deutsch-automaticity-learn` builds `apps/web` with
 `apps/web/vercel.json`.
 
 Only `bun run parity:check` needs the English project; it reads

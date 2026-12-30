@@ -5,7 +5,7 @@
 - Projektordner: dieser Ordner (`Apps/Deutsch/Deutsch-Automaticity` im gemeinsamen Checkout)
 - Web: `http://127.0.0.1:3210`
 - API: `http://127.0.0.1:4210/api/v1`
-- Produktion: `https://deutschflow-grammar.vercel.app/`
+- Produktion: `https://deutsch-automaticity-learn.vercel.app/`
 - Status: aktive deutsche Entwicklungs- und Prüfversion
 
 Der Projektordner ist eigenständig: Kopieren genügt, um die App zu

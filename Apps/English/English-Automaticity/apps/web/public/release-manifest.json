@@ -3,6 +3,7 @@
   "version": "27.4.78",
   "webRelease": "2026.12.30.24",
   "changes": [
+    "Move saved progress with a private backup. Use the original site for old sync codes and the new site for future sync.",
     "Preserve comparisons between qualities in writing feedback. Limit daily conversation credit to the selected speaking steps.",
     "Correct newly identified complement and agreement cases; add nine Red Team findings with independent status tracking.",
     "Improve contextual grammar and placement questions; version placement evidence; protect local deletion, recorder lifecycle and offline update integrity.",

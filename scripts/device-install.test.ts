@@ -181,8 +181,8 @@ for (const [lang, web, manifest] of [
       ) as string[];
       const url =
         lang === "en"
-          ? "https://english-grammar-automaticity-pwa.vercel.app/"
-          : "https://deutschflow-grammar.vercel.app/";
+          ? "https://english-automaticity-learn.vercel.app/"
+          : "https://deutsch-automaticity-learn.vercel.app/";
       for (const html of [home, support]) {
         // The shell mounts its hidden install dialog before the visible page.
         expect((dialog + html).match(/id="install"/g)).toHaveLength(1);

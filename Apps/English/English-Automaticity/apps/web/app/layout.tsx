@@ -20,7 +20,7 @@ import {
 export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_APP_URL ??
-      "https://english-grammar-automaticity-pwa.vercel.app",
+      "https://english-automaticity-learn.vercel.app",
   ),
   applicationName: "English Automaticity",
   description:

@@ -5,7 +5,7 @@ describe("API CORS allowlist", () => {
   test("defaults to local hosts plus the canonical production origin only", () => {
     const origins = allowedOrigins(undefined);
     expect(origins).toEqual(DEFAULT_CORS_ORIGINS);
-    expect(origins).toContain("https://english-grammar-automaticity-pwa.vercel.app");
+    expect(origins).toContain("https://english-automaticity-learn.vercel.app");
     expect(origins.every((origin) => typeof origin === "string")).toBe(true);
   });
 

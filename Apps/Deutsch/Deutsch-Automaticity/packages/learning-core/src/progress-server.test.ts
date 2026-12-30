@@ -6,8 +6,8 @@ import {
   resolveProgressEtag,
 } from "./progress-server";
 
-const en = "https://english-grammar-automaticity-pwa.vercel.app";
-const de = "https://deutschflow-grammar.vercel.app";
+const en = "https://english-automaticity-learn.vercel.app";
+const de = "https://deutsch-automaticity-learn.vercel.app";
 const auth = Buffer.alloc(32, 99).toString("base64url");
 const cipher = Buffer.alloc(80, 14).toString("base64url");
 const second = Buffer.alloc(80, 19).toString("base64url");
@@ -137,6 +137,8 @@ describe("private progress route", () => {
       expect(post.status).toBe(404);
       expect(post.headers.get("access-control-allow-origin")).toBe(origin);
       for (const bad of [
+        "https://english-grammar-automaticity-pwa.vercel.app",
+        "https://deutschflow-grammar.vercel.app",
         host + ".example.org",
         "null",
         host === en ? de : en,

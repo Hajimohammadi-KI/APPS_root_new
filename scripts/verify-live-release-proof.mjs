@@ -6,8 +6,8 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const targets = [
-  ["en", "https://english-grammar-automaticity-pwa.vercel.app", "Apps/English/English-Automaticity/apps/web/public"],
-  ["de", "https://deutschflow-grammar.vercel.app", "Apps/Deutsch/Deutsch-Automaticity/apps/web/public"],
+  ["en", "https://english-automaticity-learn.vercel.app", "Apps/English/English-Automaticity/apps/web/public"],
+  ["de", "https://deutsch-automaticity-learn.vercel.app", "Apps/Deutsch/Deutsch-Automaticity/apps/web/public"],
 ];
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 

@@ -77,8 +77,8 @@ test("nested language workspaces publish Next output at their Vercel project roo
 
 test("public smoke checks use the canonical production aliases", () => {
   const canonicalAliases = new Map([
-    ["english", "https://english-grammar-automaticity-pwa.vercel.app/"],
-    ["german", "https://deutschflow-grammar.vercel.app/"],
+    ["english", "https://english-automaticity-learn.vercel.app/"],
+    ["german", "https://deutsch-automaticity-learn.vercel.app/"],
     ["pdf", "https://research-pdf-studio.vercel.app/"],
   ]);
 
@@ -86,4 +86,14 @@ test("public smoke checks use the canonical production aliases", () => {
     const publicUrls = target.publicChecks.map((check) => check.url);
     assert.ok(publicUrls.includes(canonicalAliases.get(target.id)), `${target.id} canonical alias drifted`);
   }
+});
+
+test("the extra German alias keeps progress on a single origin", async () => {
+  const german = manifest.targets.find((target) => target.id === "german");
+  const { redirects } = await readJson(german.deployment.configFile);
+  assert.ok(redirects?.some((rule) =>
+    rule.source === "/:path*" &&
+    rule.destination === german.publicChecks[0].url + ":path*" &&
+    rule.has?.some((condition) =>
+      condition.type === "host" && condition.value === "deutschflow-learn-pearl.vercel.app")));
 });

@@ -117,7 +117,7 @@ const fixture = () => ({
     {
       id: "en",
       name: "English",
-      url: "https://english-grammar-automaticity-pwa.vercel.app/",
+      url: "https://english-automaticity-learn.vercel.app/",
       publication: "Tested",
     },
   ],

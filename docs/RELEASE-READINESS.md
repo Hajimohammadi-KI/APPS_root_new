@@ -1,8 +1,19 @@
 # Release readiness
 
-How a language app change reaches its canonical URL. The two production URLs
-never change: https://english-grammar-automaticity-pwa.vercel.app/ and
-https://deutschflow-grammar.vercel.app/.
+The two production sites on the new team are
+https://english-automaticity-learn.vercel.app/ and
+https://deutsch-automaticity-learn.vercel.app/.
+
+## Moving an existing learner profile
+
+The new sites have separate browser storage and private sync stores. The
+recovery links at `/#recover-progress` open the correct original site for
+each language. Use the original browser when available. If only a pairing
+code is available, connect on the original site and check the restored work.
+Keep the original copy and export a complete JSON backup. Import it in
+the new site's settings and check progress before starting a new pairing.
+Do not share codes or backups. Sync excludes recordings and API keys.
+The original services and their data are outside the new team's control.
 
 ## 1. Stamp the release and finalize the roadmap
 
@@ -68,10 +79,10 @@ from the repository root with the project chosen through the environment
 the root docs and scripts folders so remote builds can run the guard):
 
 ```powershell
-$env:VERCEL_ORG_ID = "team_otdThuqNbScnhrkeeLKWmoAq"
-$env:VERCEL_PROJECT_ID = "prj_aZq86djXxrAiJIBxYgkuuB8QfpFu"   # english-grammar-automaticity-pwa
+$env:VERCEL_ORG_ID = "team_v7bqivzwPGa73rCS5u93hOaN"
+$env:VERCEL_PROJECT_ID = "prj_69NUlo6A7V57OhdcVIRsd4nAEyIu"   # english-automaticity-learn
 bun x vercel deploy --prod --yes
-$env:VERCEL_PROJECT_ID = "prj_HSS6qoLFIE52MzTl06B105rdKTXK"   # deutschflow-grammar
+$env:VERCEL_PROJECT_ID = "prj_jzw316t8gRgFRQhd1I6ZpMWtj4XP"   # deutsch-automaticity-learn
 bun x vercel deploy --prod --yes
 ```
 
@@ -100,7 +111,7 @@ updated roadmap. Verify both markers and hosted roadmap pages again.
 Check anonymous access to both `/improvements.html` pages against the local
 output with the following command.
 
-    node scripts/verify-improvements.mjs https://english-grammar-automaticity-pwa.vercel.app https://deutschflow-grammar.vercel.app
+    node scripts/verify-improvements.mjs https://english-automaticity-learn.vercel.app https://deutsch-automaticity-learn.vercel.app
 
 Before closing the release, run `node scripts/verify-live-release-proof.mjs`. The gate compares the final public proof projection and marker bytes on both canonical domains with the committed files. A matching version with an older proof count fails. No credentials or learner data are involved. A second same-version proof-only deployment is required after final verification; do not close publication until both hashes match.
 
@@ -316,14 +327,14 @@ menus are separate and absent from learner navigation. Developer access also
 includes teacher tools. Server route protection covers direct URLs and private
 review APIs; these responses bypass service-worker and browser caching.
 
-Set `LANGUAGE_TEACHER_PASSWORD`, `LANGUAGE_DEVELOPER_PASSWORD` (at least 12
-characters each), and `LANGUAGE_STAFF_SESSION_SECRET` (at least 32 characters)
-as sensitive Production variables in both existing Vercel projects. Keep values
-out of source, logs and browser storage. The owner's local credentials are in
-ignored `artifacts/private/language-staff-login.txt`; this folder is excluded
-from deployments. Rotating a role password or the signing secret invalidates
-existing sessions after redeployment. Sessions expire after eight hours; logout
-also closes access in other open staff tabs.
+Each project uses its own private Blob store for staff accounts and encrypted
+progress. Configure separate random `LANGUAGE_STAFF_SESSION_SECRET` and
+`LANGUAGE_STAFF_SETUP_SECRET` values (at least 32 characters each) as sensitive
+Production variables. For a fresh store, the owner activates their account
+at `/staff` using that site's setup key. The key no longer works once an
+account document exists. Keep keys out of source, logs and browser storage.
+Rotating the signing secret invalidates existing sessions after redeployment.
+Sessions expire after eight hours and logout closes access in other tabs.
 
 Run `node scripts/verify-staff-workspace-browser.mjs <EnglishURL> <GermanURL>`
 with the ignored local credential JSON available. Fetch protected `/roadmap.html`

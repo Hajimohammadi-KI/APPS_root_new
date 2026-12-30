@@ -8,8 +8,8 @@ not built, tested, or deployed by any tool in this repository.
 
 | Product | Folder | Local ports | Vercel project | Canonical URL |
 | --- | --- | --- | --- | --- |
-| English Automaticity | `Apps/English/English-Automaticity` | web 3202, API 4201 | `english-grammar-automaticity-pwa` (root directory `Apps/English/English-Automaticity/apps/web`) | https://english-grammar-automaticity-pwa.vercel.app/ |
-| DeutschFlow (Deutsch Automaticity) | `Apps/Deutsch/Deutsch-Automaticity` | web 3210, API 4210 | `deutschflow-grammar` (root directory `Apps/Deutsch/Deutsch-Automaticity/apps/web`) | https://deutschflow-grammar.vercel.app/ |
+| English Automaticity | `Apps/English/English-Automaticity` | web 3202, API 4201 | `english-automaticity-learn` (root directory `Apps/English/English-Automaticity/apps/web`) | https://english-automaticity-learn.vercel.app/ |
+| DeutschFlow (Deutsch Automaticity) | `Apps/Deutsch/Deutsch-Automaticity` | web 3210, API 4210 | `deutsch-automaticity-learn` (root directory `Apps/Deutsch/Deutsch-Automaticity/apps/web`) | https://deutsch-automaticity-learn.vercel.app/ |
 | Research PDF Studio | `Apps/Apps-For-Integeration/Reader-PDF-App` | 4332 | `research-pdf-studio-old` | https://research-pdf-studio.vercel.app/ |
 | Settings | `Apps/Apps-For-Integeration/Einstellungen-APP` | 4323 | none (local only) | none |
 | Starter | `Apps/Starter-App` | launcher | none | none |

@@ -12,8 +12,8 @@ const { chromium, webkit, devices, expect } = createRequire(
 const bases = process.argv.slice(2);
 assert.equal(bases.length, 2, "Supply the English and German origins");
 const urls = [
-  "https://english-grammar-automaticity-pwa.vercel.app/",
-  "https://deutschflow-grammar.vercel.app/",
+  "https://english-automaticity-learn.vercel.app/",
+  "https://deutsch-automaticity-learn.vercel.app/",
 ];
 const failures = [];
 async function test(browser, i, profile, expected) {

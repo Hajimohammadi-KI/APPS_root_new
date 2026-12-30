@@ -78,6 +78,25 @@ test("R66: one first sentence, no duplicate start link, and no loss of routes or
     missing,
     quietPause,
   ] = JSON.parse(rendered.stdout.toString()) as string[];
+  // Old codes belong to a separate private store. Hand off to the matching
+  // original app without adding a code, a draft, or any referral parameters.
+  for (const [html, previous, settings] of [
+    [english, "english-grammar-automaticity-pwa.vercel.app", "/settings"],
+    [german, "deutschflow-grammar.vercel.app", "/einstellungen"],
+  ] as const) {
+    const links = Array.from(html.matchAll(/<a\b[^>]+>/g), (match) => match[0]);
+    const source = links.filter((tag) => tag.includes(previous));
+    expect(source).toHaveLength(2);
+    for (const [i, path] of [
+      "/#progress-sync",
+      settings + "#backup",
+    ].entries()) {
+      expect(source[i]).toContain(`href="https://${previous}${path}"`);
+      expect(source[i]).toContain('rel="noopener noreferrer"');
+    }
+    expect(html).toContain('id="recover-progress"');
+    expect(html).toContain(`href="${settings}#import-backup"`);
+  }
   for (const html of [english, german]) {
     expect(html.match(/href="\/practice\?task=begin"/g)).toHaveLength(1);
     expect(html).toContain('href="/coach"');
@@ -218,3 +237,36 @@ for (const [lang, web] of [
     },
   );
 }
+
+test("R14: imports explain damaged and wrong-language files without echoing private input", async () => {
+  const { backupImportError } =
+    await import("../shared/language-home/backup-download");
+  const invalid = new SyntaxError("Unexpected token in PRIVATE-ANSWER");
+  for (const language of ["en", "de"] as const) {
+    const message = backupImportError(invalid, language);
+    expect(message).not.toContain("PRIVATE-ANSWER");
+    expect(message).toContain("JSON");
+    expect(
+      backupImportError(
+        new Error("Backup checksum mismatch; nothing was restored."),
+        language,
+      ),
+    ).toContain(language === "de" ? "beschädigt" : "damaged");
+    expect(
+      backupImportError(
+        new Error("This is not a compatible backup for this language."),
+        language,
+      ),
+    ).toContain(language === "de" ? "Deutsch" : "English");
+    expect(
+      backupImportError(
+        new Error(
+          "Restore was interrupted. The recovery copy is saved; reopen this page to recover.",
+        ),
+        language,
+      ),
+    ).toContain(
+      language === "de" ? "Wiederherstellungskopie" : "recovery copy",
+    );
+  }
+});

@@ -607,8 +607,8 @@ export function DeviceGuide({
         : null;
   const url =
     language === "en"
-      ? "https://english-grammar-automaticity-pwa.vercel.app/"
-      : "https://deutschflow-grammar.vercel.app/";
+      ? "https://english-automaticity-learn.vercel.app/"
+      : "https://deutsch-automaticity-learn.vercel.app/";
   // Copy only the canonical site, never the current location, a private sync
   // code or any clipboard contents. Embedded browsers can deny clipboard access.
   async function copyAddress() {

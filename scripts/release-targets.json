@@ -14,7 +14,7 @@
       },
       "deployment": {
         "provider": "vercel",
-        "projectName": "english-grammar-automaticity-pwa",
+        "projectName": "english-automaticity-learn",
         "rootDirectory": "Apps/English/English-Automaticity/apps/web",
         "configFile": "Apps/English/English-Automaticity/apps/web/vercel.json"
       },
@@ -45,7 +45,7 @@
       "publicAccess": "public",
       "publicChecks": [
         {
-          "url": "https://english-grammar-automaticity-pwa.vercel.app/",
+          "url": "https://english-automaticity-learn.vercel.app/",
           "kind": "html",
           "includes": [
             "English Automaticity"
@@ -66,7 +66,7 @@
       },
       "deployment": {
         "provider": "vercel",
-        "projectName": "deutschflow-grammar",
+        "projectName": "deutsch-automaticity-learn",
         "rootDirectory": "Apps/Deutsch/Deutsch-Automaticity/apps/web",
         "configFile": "Apps/Deutsch/Deutsch-Automaticity/apps/web/vercel.json"
       },
@@ -97,7 +97,7 @@
       "publicAccess": "public",
       "publicChecks": [
         {
-          "url": "https://deutschflow-grammar.vercel.app/",
+          "url": "https://deutsch-automaticity-learn.vercel.app/",
           "kind": "html",
           "includes": [
             "DeutschFlow"

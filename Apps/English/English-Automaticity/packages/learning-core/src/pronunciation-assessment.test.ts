@@ -15,8 +15,8 @@ test("R36 public student origins have no experimental phoneme control", () => {
     expect(localSoundPreview(host)).toBe(true);
   for (const host of [
     "",
-    "english-grammar-automaticity-pwa.vercel.app",
-    "deutschflow-grammar.vercel.app",
+    "english-automaticity-learn.vercel.app",
+    "deutsch-automaticity-learn.vercel.app",
     "school.example",
     "localhost.example",
   ])

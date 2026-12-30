@@ -1,7 +1,13 @@
 "use client";
 import { ProgressSync } from "@/components/progress-sync";
 import { DeviceGuide } from "@/components/device-guide";
-import { requestBackupDownload } from "@/components/backup-download";
+import {
+  backupImportError,
+  focusBackupAction,
+  reloadAfterRestore,
+  requestBackupDownload,
+  restoredInThisTab,
+} from "@/components/backup-download";
 
 import { PersonalKey } from "@/features/settings/personal-key";
 import { personalAI } from "@automaticity/learning-core/personal-ai";
@@ -87,8 +93,6 @@ export function SettingsScreen() {
     useLearnerState();
   useEffect(() => {
     if (!hydrated) return;
-    if (window.location.hash === "#backup")
-      document.getElementById("backup")?.focus();
     const guide = document.getElementById("installationsschritte");
     if (
       !installed &&
@@ -118,6 +122,10 @@ export function SettingsScreen() {
 
   useEffect(() => {
     if (!hydrated) return;
+    if (restoredInThisTab())
+      setImportStatus(
+        "Sicherung importiert. Prüfe deinen Lernstand, bevor du hier den Abgleich startest.",
+      );
     enforceMeasurementRetention(window.localStorage, new Date().toISOString());
     setMeasurementConsent(readMeasurementConsent(window.localStorage));
     setMeasurementBaseline(readMeasurementBaseline(window.localStorage));
@@ -129,6 +137,7 @@ export function SettingsScreen() {
       ),
     );
     void persistentStorageStatus().then(setPersistence);
+    return focusBackupAction();
   }, [hydrated]);
 
   async function keepStorage() {
@@ -312,7 +321,8 @@ export function SettingsScreen() {
           ])
         : await validateCompleteBackup(parsed, "de");
       const message =
-        "Schließe vor der Wiederherstellung andere App-Tabs. Lokale Lerndaten durch diese Sicherung ersetzen? Eine Wiederherstellungskopie schützt bei Unterbrechungen. Die Datei bleibt auf diesem Gerät.";
+        `Deutsch-Sicherung vom ${new Date(backup.createdAt).toLocaleString("de-DE")}\n\n` +
+        "Sichere zuerst neue Antworten auf dieser Seite und schließe andere App-Tabs. Bei aktivem Abgleich können Änderungen andere Geräte erreichen. Lokale Lerndaten durch diese Sicherung ersetzen?";
       const legacyNote = legacy
         ? " Diese ältere Sicherung enthält keine Aufnahmen. Vorhandene Aufnahmen auf diesem Gerät bleiben erhalten."
         : "";
@@ -323,13 +333,9 @@ export function SettingsScreen() {
         return;
       }
       await restoreCompleteBackup(persistence, backup, "de");
-      window.location.reload();
+      reloadAfterRestore();
     } catch (error) {
-      setImportStatus(
-        error instanceof Error
-          ? error.message
-          : "Wiederherstellung fehlgeschlagen. Öffne die App erneut, um eine unterbrochene Wiederherstellung zurückzusetzen.",
-      );
+      setImportStatus(backupImportError(error, "de"));
     } finally {
       input.value = "";
     }
@@ -671,6 +677,7 @@ export function SettingsScreen() {
               Lerndaten exportieren
             </Button>
             <Button
+              id="import-backup"
               onClick={() => importInputRef.current?.click()}
               variant="outline"
             >

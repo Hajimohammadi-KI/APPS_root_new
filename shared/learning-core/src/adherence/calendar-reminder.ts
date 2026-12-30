@@ -1,8 +1,8 @@
 import type { Language } from "../automaticity/contracts";
 
 const REMINDER_URL: Record<Language, string> = {
-  en: "https://english-grammar-automaticity-pwa.vercel.app/daily",
-  de: "https://deutschflow-grammar.vercel.app/heute",
+  en: "https://english-automaticity-learn.vercel.app/daily",
+  de: "https://deutsch-automaticity-learn.vercel.app/heute",
 };
 
 function calendarDate(date: Date): string {

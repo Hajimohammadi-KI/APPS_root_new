@@ -19,3 +19,7 @@
 **Methodenbezug** (keine Implementierung eines fremden Modells): S1 Koyama et al. (2025) – gezielte Minimalpaar-Kontrollen https://doi.org/10.18653/v1/2025.acl-long.1026; S2 Wang et al. (2026) – Kontextvarianten https://doi.org/10.18653/v1/2026.findings-acl.195. Die Beispiele stammen aus diesem Audit, nicht aus den Publikationen. Die korrekte Bewertung in realen Lernkontexten, CEFR-Validierung und unabhängige Lehrkräfte-Ratings bleiben gesonderte Forschungsfragen.
 
 **Offene nicht als Fehler nachgewiesene Punkte:** Owner-Setup noch erforderlich; private Inbox/Benachrichtigung inaktiv. Reale Geräte, barrierefreie Hilfstechnologien, geräteübergreifende Synchronisation, echte Lernereingaben und psychometrische Validierung sind noch zu prüfen. Keine Veröffentlichung oder Änderung an den Anwendungen in dieser Nachprüfung.
+
+## Kandidat .23 – Nachweis der Behebung
+
+N01–N09 lokal korrigiert (noch nicht veröffentlicht). 153 EN- und 132 DE-Fokustests, 6 Owner-API-Tests und 4 Browser-Panel-Prüfungen mit 29 Befunden. Fester Entwicklungsvergleich via scripts/compare-redteam-followup-bundles.mjs: EN 22/26 → 26/26, DE 15/24 → 24/24 (zwei kontextgerechte Hinweise statt erzwungener Umschreibung); 56/56 korrekte Kontrollen in beiden Versionen erhalten. Jede Entscheidung in drei Hilfesprachen kontrolliert. Das Set wurde zur Fehlerfindung eingesetzt, daher keine unabhängige Leistungs- oder Wirksamkeitsmessung. N08 historische Gegenwartslesart explizit klären; N09 V2 als grammatischen Hinweis mit richtigem Beispiel kennzeichnen.

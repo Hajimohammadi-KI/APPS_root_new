@@ -55,7 +55,8 @@ function validateDocument(v: unknown): StatusDocument {
     !record(v.statuses) ||
     Object.keys(v.statuses).length > 200 ||
     !Object.entries(v.statuses).every(
-      ([id, status]) => /^E[0-9]{2,5}$/u.test(id) && validStatus(status),
+      ([id, status]) =>
+        redTeamIssues.some((issue) => issue.id === id) && validStatus(status),
     )
   )
     throw Error("invalid_storage");

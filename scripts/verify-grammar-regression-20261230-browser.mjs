@@ -8,6 +8,14 @@ assert.equal(bases.length,2);
 for(const base of bases) assert.equal(new URL(base).hostname,"127.0.0.1");
 const cases={
  en:[
+  ["He prevented me to leave.","He prevented me from leaving."],
+  ["All the students has finished.","All the students have finished."],
+  ["The two boxes is heavy.","The two boxes are heavy."],
+  ["He insisted to pay for dinner.","He insisted on paying for dinner."],
+  ["He prevented me from leaving.",null],
+  ["All the students have finished.",null],
+  ["The two boxes are heavy.",null],
+  ["He insisted on paying for dinner.",null],
   ["Yesterday they welcame the visitors.","Yesterday they welcomed the visitors."],
   ["Yesterday they welcomed the visitors.",null],
   ["Tomorrow we welcome the guests.",null],
@@ -31,6 +39,24 @@ const cases={
   ["I bought two furniture items from the shop.",null],
  ],
  de:[
+  ["Das ist der Mann, den mir geholfen hat.","Das ist der Mann, der mir geholfen hat."],
+  ["Sie hilft den alte Frau.","Sie hilft der alten Frau."],
+  ["Wenn ich mehr Zeit hätte, ich würde reisen.",null,null,false,"grammar",["Wenn ich mehr Zeit hätte, würde ich reisen."]],
+  ["Weil ich gestern den Bus verpassen habe, kam ich zu spät.","Weil ich gestern den Bus verpasst habe, kam ich zu spät."],
+  ["Er hat es mir versprocht.","Er hat es mir versprochen."],
+  ["Sie gab der kleinen Kind einen Stift.","Sie gab dem kleinen Kind einen Stift."],
+  ["Das ist die Frau, der gestern angekommen ist.","Das ist die Frau, die gestern angekommen ist."],
+  ["Die Leute, die gestern kommt, sind müde.",null,null,false,"clarify",["gestern kamen","gestern kommen"]],
+  ["Ich freue mich auf deinen nett Besuch.","Ich freue mich auf deinen netten Besuch."],
+  ["Das ist der Mann, der mir geholfen hat.",null],
+  ["Sie hilft der alten Frau.",null],
+  ["Wenn ich mehr Zeit hätte, würde ich reisen.",null],
+  ["Weil ich gestern den Bus verpasst habe, kam ich zu spät.",null],
+  ["Er hat es mir versprochen.",null],
+  ["Sie gab dem kleinen Kind einen Stift.",null],
+  ["Das ist die Frau, die gestern angekommen ist.",null],
+  ["Die Leute, die gestern kamen, sind müde.",null],
+  ["Ich freue mich auf deinen netten Besuch.",null],
   ["Die Klausuren sollen morgen gesitzt werden.",null,["abgelegt","geschrieben"]],
   ["In der Prüfung habe ich lange gesitzt.","In der Prüfung habe ich lange gesessen."],
   ["Die Prüfung wurde geschrieben.",null],
@@ -73,10 +99,10 @@ for(const [kind,browserType,options] of [["chromium",chromium,{channel:"msedge"}
     await page.waitForFunction(()=>typeof window.AutomaticityText?.buildCorrectionFeedback==="function");
     const result=await page.evaluate(({lang,rows})=>{
      let checked=0;const failures=[];
-     for(const [response,wanted,hints,clarify] of rows)for(const supportLanguage of ["en","de","fa"]){
+     for(const [response,wanted,hints,clarify,noteKind,noteExamples] of rows)for(const supportLanguage of ["en","de","fa"]){
       const x=window.AutomaticityText.buildCorrectionFeedback({language:lang,response,openWriting:true,verdict:"not_assessed",supportLanguage});
       checked++;
-      if(x.correction!==wanted||x.response!==response||x.verdict!=="not_assessed"||(clarify&&x.usageNote?.kind!=="clarify")||(hints&&(!hints.every(h=>x.draftHint?.includes(h))||x.points.length!==0)))failures.push({response,wanted,supportLanguage,actual:x.correction,hint:x.draftHint});
+      if(x.correction!==wanted||x.response!==response||x.verdict!=="not_assessed"||(clarify&&x.usageNote?.kind!=="clarify")||(noteKind&&(x.usageNote?.kind!==noteKind||!noteExamples?.every(example=>x.usageNote?.example?.includes(example))))||(hints&&(!hints.every(h=>x.draftHint?.includes(h))||x.points.length!==0)))failures.push({response,wanted,supportLanguage,actual:x.correction,hint:x.draftHint});
      }
      return {checked,failures};
     },{lang,rows:cases[lang]});

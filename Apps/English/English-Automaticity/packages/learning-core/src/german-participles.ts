@@ -65,6 +65,8 @@ for (const verb of regular.split(" ")) {
   put(right.slice(0, -1), right, true);
 }
 for (const right of bare.split(" ")) put("ge" + right, right, false);
+// Untrennbares starkes Verb: dieses Partizip erhält kein zusätzliches ge-.
+put("versprocht", "versprochen", false);
 
 const prefix =
   /^(?:zurück|zusammen|vorbei|weiter|wieder|kennen|teil|fern|fest|los|weg|auf|aus|ein|mit|nach|vor|her|hin|ab|an|zu|um)(?=ge)/u;

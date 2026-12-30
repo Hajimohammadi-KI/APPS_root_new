@@ -1185,6 +1185,20 @@ export function germanAgreementReview(
           const index = normalized.indexOf(token);
           const original = piece[index]!;
           handled.add(original.start);
+          // Gestern kann eine Rückschau oder historisches Präsens
+          // markieren. Bei unklarer Zeitlesart beide Formen erläutern.
+          if (
+            id === "finiteAgreement" &&
+            relativeHead &&
+            piece[1]?.value === "gestern" &&
+            index === 2 &&
+            token.value === "kommt" &&
+            replacement === "kommen" &&
+            /^Die (?:Leute|Kinder|Männer|Frauen|Eltern|Schüler|Studenten|Mitarbeiter)$/u.test(
+              pieces[0]!.map((w) => w.value).join(" "),
+            )
+          )
+            return;
           // "Die Blumen hat, wie immer, Tom gekauft": a remark stands between
           // the verb and its subject.
           if (

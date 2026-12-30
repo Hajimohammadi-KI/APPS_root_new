@@ -79,14 +79,14 @@ const notes = [
   [
     "Wenn ich das gewusst hätte, ich hätte dich früher angeruft.",
     "Wenn ich das gewusst hätte, ich hätte dich früher angerufen.",
-    "style",
+    "grammar",
     "Wenn ich das gewusst hätte, hätte ich dich früher angerufen.",
     "اگر این را می‌دانستم زودتر به تو تلفن می‌کردم.",
   ],
   [
     "Wenn du Zeit hättest, du könntest mir helfen.",
     null,
-    "style",
+    "grammar",
     "Wenn du Zeit hättest, könntest du mir helfen.",
     "",
   ],

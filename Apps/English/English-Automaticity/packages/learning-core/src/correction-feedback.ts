@@ -796,11 +796,13 @@ export function renderCorrectionFeedback(
   const noteTitle =
     note?.kind === "style"
       ? labels.style
-      : note?.kind === "meaning"
-        ? tr("تفاوت معنی", "Compare meanings", "Bedeutungen vergleichen")
-        : note?.kind === "clarify"
-          ? tr("منظورت چیست؟", "What did you mean?", "Was meinst du?")
-          : tr("یک نمونه برای تمرین", "Practice example", "Übungsbeispiel");
+      : note?.kind === "grammar"
+        ? tr("راهنمای گرامر", "Grammar guidance", "Grammatikhilfe")
+        : note?.kind === "meaning"
+          ? tr("تفاوت معنی", "Compare meanings", "Bedeutungen vergleichen")
+          : note?.kind === "clarify"
+            ? tr("منظورت چیست؟", "What did you mean?", "Was meinst du?")
+            : tr("یک نمونه برای تمرین", "Practice example", "Übungsbeispiel");
   const usage = note
     ? '<aside class="meaning-review" data-usage-note="' +
       escape(note.kind) +

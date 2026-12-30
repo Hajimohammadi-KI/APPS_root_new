@@ -184,7 +184,7 @@ describe("literary word order is not an error", () => {
       expect(review("de", text).usageNote, text).toBeUndefined();
   });
 
-  test("an unclear case gets an optional style note, never a correction", () => {
+  test("an unclear case gets an optional style or grammar note, never a correction", () => {
     const cases = [
       "Sollte die Nachfrage sinken, wir würden den Preis anpassen.",
       "Hätte ich mehr Zeit, ich würde jeden Tag kochen.",
@@ -196,7 +196,13 @@ describe("literary word order is not an error", () => {
     untouched("de", cases);
     for (const text of cases) {
       const note = review("de", text).usageNote;
-      expect(note?.kind, text).toBe("style");
+      // Irreale wenn-Sätze erläutern nun die grammatische V2-Regel;
+      // literarische und gesprochene Anschlüsse bleiben Stilhinweise.
+      expect(note?.kind, text).toBe(
+        /^(?:Wenn ich du wäre|Wenn wir das gewusst hätten)/u.test(text)
+          ? "grammar"
+          : "style",
+      );
       expect(note?.message, text).not.toMatch(
         /wrong|incorrect|error|mistake/iu,
       );

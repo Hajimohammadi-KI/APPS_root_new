@@ -15,7 +15,7 @@ import {
 // explainable example. No example is used by grading or the answer key.
 type Support = "fa" | "en" | "de";
 export interface UsageNote {
-  readonly kind: "meaning" | "style" | "example" | "clarify";
+  readonly kind: "meaning" | "style" | "example" | "clarify" | "grammar";
   readonly message: string;
   readonly example: string;
 }
@@ -704,6 +704,21 @@ function germanChoice(s: string, n: Note) {
       "Meinst du einen Mitarbeiter oder mehrere? Der Empfänger steht im Dativ: dem Mitarbeiter im Singular, den Mitarbeitern im Plural.",
     );
   }
+  // Die Kongruenz ist eindeutig, die Zeitlesart jedoch nicht.
+  const temporalRelative =
+    /^(Die (?:Leute|Kinder|Männer|Frauen|Eltern|Schüler|Studenten|Mitarbeiter), die gestern )kommt(, [^.!?]+[.!?]?)$/u.exec(
+      s,
+    );
+  if (temporalRelative) {
+    const [, head, tail] = temporalRelative;
+    return n(
+      "clarify",
+      `${head}kamen${tail} – ${head}kommen${tail}`,
+      "برای روایت گذشته معمولاً از kamen استفاده کن. اگر عمداً از حال تاریخی استفاده می‌کنی، kommen درست است. فاعل جمع است.",
+      "For an ordinary retrospective account use kamen (past). If you deliberately use the historical present, kommen is possible. The subject is plural.",
+      "In einem gewöhnlichen Rückblick steht kamen (Präteritum). Verwendest du bewusst das historische Präsens, ist kommen möglich. Das Subjekt steht im Plural.",
+    );
+  }
   // Den Lehrer kann ein fehlerhafter Singular oder ein Plural ohne -n sein.
   // Den Numerus nicht raten; beide Dativformen zeigen.
   if (/^(?:Ich|Wir|Er|Sie) (?:danke|danken|dankt) den Lehrer[.!]?$/u.test(s))
@@ -853,13 +868,13 @@ function conditionOrder(s: string, n: Note) {
           sentence,
         );
       return n(
-        "style",
+        "grammar",
         neutral
           ? neutral[1]! + neutral[3]! + " " + neutral[2]! + neutral[4]!
           : "Wenn ich Zeit hätte, würde ich dich besuchen.",
-        "این ترتیب در گفتار و متن ادبی دیده می‌شود. در آلمانی معمولی، بعد از بخش wenn اول فعل می‌آید و بعد فاعل.",
-        "This order occurs in speech and in literary texts. In neutral German the verb comes right after the wenn clause, before its subject.",
-        "Diese Stellung kommt beim Sprechen und in literarischen Texten vor. Im neutralen Stil steht nach dem wenn-Satz zuerst das Verb und dann das Subjekt.",
+        "در زبان نوشتاری معیار، جملهٔ وابستهٔ wenn جایگاه اول را می‌گیرد؛ پس فعل صرف‌شده باید بلافاصله بعد از آن و پیش از فاعل بیاید. در گفتار جمله‌های جداشده می‌توانند ترتیب دیگری داشته باشند.",
+        "In standard written German the dependent wenn clause occupies the first position, so the finite verb must come directly after it, before the subject. In speech, detached clauses can have another order.",
+        "Im standardsprachlichen Schriftdeutsch besetzt der wenn-Satz das Vorfeld. Deshalb steht das finite Verb direkt danach vor dem Subjekt (Verbzweitstellung). In gesprochener Sprache sind abgesetzte Sätze möglich.",
       );
     }
     if (spokenCondition(sentence))

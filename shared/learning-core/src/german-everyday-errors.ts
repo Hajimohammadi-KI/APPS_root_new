@@ -292,6 +292,14 @@ const rules: readonly Rule[] = [
       put("v", participleOf(v), "dePerfectParticiple");
     },
   ],
+  // Im Nebensatz steht das Partizip vor dem gebeugten Hilfsverb.
+  // Nur eine klar abgegrenzte Objektgruppe, kein Ersatzinfinitiv.
+  [
+    rx(
+      "(?:^|, )(?:weil|dass|obwohl|nachdem|wenn) (?:ich|du|er|sie|wir|ihr|man) (?:(?:gestern|heute|schon|eben|gerade|dort|hier|noch|nicht|nie) ){0,3}(?:den|die|das|einen|eine|ein|meinen|meine|mein) (?:\\p{Ll}+en )?\\p{Lu}\\p{Ll}+ (?:(?:gestern|heute|schon|eben|gerade|dort|hier|noch|nicht|nie) ){0,3}(?<v>verpassen) (?:habe|hast|hat|haben|habt|hatte|hatten)(?=\\s*(?:$|[,.!?]))",
+    ),
+    (_, put) => put("v", "verpasst", "dePerfectParticiple"),
+  ],
   // aufgestehen
   [
     rx(
@@ -1211,6 +1219,25 @@ const rules: readonly Rule[] = [
       put("d", "dem", "deTwoObjects");
     },
   ],
+  // Zwei Gegenstände unterscheiden: Kind hat einen eindeutigen
+  // Singular; der Artikel und die Endung des Adjektivs müssen zusammenpassen.
+  [
+    rx(
+      `^(?:ich|du|er|sie|wir|man) (?:gebe|gibst|gibt|geben|gab|gaben|schenke|schenkst|schenkt|schenken|schicke|schickt|schicken|zeige|zeigst|zeigt|zeigen) (?<d>der|das|dem) (?<j>(?:klein|jung|alt|nett|freundlich)(?:e[nmrs]?)?) Kind(?= (?:ein|eine|einen|das|die|den) (?:\\p{Ll}+ )?(?:Stift|Kugelschreiber|${thing})\\b)`,
+    ),
+    (m, put) => {
+      // Die Endung wird im selben Bearbeitungsschritt ersetzt.
+      const adjective = m.groups.j!;
+      if (!/^\p{Ll}+$/u.test(adjective)) return;
+      if (m.groups.d !== "dem") put("d", "dem", "deTwoObjects");
+      if (!adjective.endsWith("en"))
+        put(
+          "j",
+          adjective.replace(/e[nmrs]?$/u, "") + "en",
+          "deAdjectiveEnding",
+        );
+    },
+  ],
   // Ich gebe meine Mutter ein Geschenk.
   [
     rx(
@@ -1276,6 +1303,20 @@ const rules: readonly Rule[] = [
         );
     },
   ],
+  // Der Possessivartikel mit -en und ein maskulines Singularobjekt
+  // belegen den Akkusativ; ein freies Orts-/Zeitadverbial bleibt unberührt.
+  [
+    rx(
+      "\\bfreu(?:e|st|t|en) (?:ich )?(?:mich|dich|sich|uns) (?:schon |sehr |auch |so ){0,2}auf (?:meinen|deinen|seinen|ihren|unseren|euren) (?<j>nett|kurz|lang|schön|gut|neu|alt|lieb|freundlich|gemeinsam|geplant|erwartet|baldig) (?<n>Besuch|Urlaub|Ausflug|Abend|Sommer|Winter|Geburtstag|Kurs)(?![\\p{L}-])",
+    ),
+    (m, put) => {
+      if (
+        onlyNumber(m.groups.n!) === "one" &&
+        genderOfNoun(m.groups.n!) === "m"
+      )
+        put("j", m.groups.j! + "en", "deAdjectiveEnding");
+    },
+  ],
   // Ich freue mich für das Wochenende.
   [
     rx(
@@ -1329,6 +1370,31 @@ const rules: readonly Rule[] = [
       "\\b(?:bin|bist|ist|sind|war|waren) (?:ich |sie |er |wir )?(?:sehr |so |auch )?stolz (?<p>über|für) (?=(?:mein|dein|sein|ihr|unser)e?n? \\p{Lu}|dich|mich|ihn|uns|euch)",
     ),
     (m, put) => put("p", "auf", "deVerbPreposition"),
+  ],
+  // Das Relativpronomen ist Subjekt, wenn vor dem finiten Hilfsverb
+  // nur ein Kasusobjekt bzw. eine Zeitangabe steht. Die geschlossene
+  // Verbgruppe schließt ein weiteres Subjekt und Objektlesarten aus.
+  [
+    rx(
+      "(?:^|\\b(?:ist|war|sind|waren|kenne|habe) )(?<a>das|der|die|ein|eine|kein|mein|meine|dieses|dieser|diese) (?:\\p{Ll}+(?:e|er|es|en) )?(?<n>\\p{Lu}\\p{Ll}+), (?<r>der|die|das|den|dem|denen) (?:(?:mir|dir|ihm|uns|euch|ihnen|mich|dich|ihn) )?(?:(?:gestern|heute|schon|eben|gerade|dort|hier|noch|nicht|nie) ){0,3}(?:(?:geholfen|gedankt|geantwortet|gesehen|besucht|angerufen|gearbeitet) (?<h>hat|haben)|(?:angekommen|gekommen|gegangen|geblieben|abgereist) (?<b>ist|sind))(?=\\s*(?:$|[,.!?]))",
+    ),
+    (m, put) => {
+      const { n, r, h, b } = m.groups as Record<string, string | undefined>;
+      const number = onlyNumber(n!);
+      const gender =
+        number === "many"
+          ? "p"
+          : number === "one"
+            ? genderOfNoun(n!)
+            : undefined;
+      if (
+        !gender ||
+        (gender === "p") !== /^(?:haben|sind)$/u.test(h ?? b ?? "")
+      )
+        return;
+      const to = { m: "der", f: "die", n: "das", p: "die" }[gender];
+      if (r !== to) put("r", to, "deRelativeForm");
+    },
   ],
   // Das Buch, die ich lese. Der Film, der ich gesehen habe.
   [

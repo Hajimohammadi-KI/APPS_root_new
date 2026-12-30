@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-30T14:27:30.718Z",
-  "version": "20.9.75",
-  "webRelease": "2026.12.30.22",
+  "publishedAt": "2026-12-30T15:11:11.280Z",
+  "version": "20.9.76",
+  "webRelease": "2026.12.30.23",
   "changes": [
+    "Neue Red-Team-Grammatikfälle korrigieren; neun neue Befunde und separate Statusverwaltung.",
     "Kontextbezogene Grammatik und Einstufungsfragen verbessern; Einstufungsnachweise versionieren; lokale Löschung, Audiolebenszyklus und Offline-Updates absichern.",
     "Kontextbezogene Grammatikhinweise verbessern; gueltige Alternativen bewahren; ungueltige Anfragen und widerspruechliche Versionskennungen ablehnen.",
     "Require private replacement of temporary staff passwords before staff access; narrow German dative repair and ambiguity prompts; atomic support capacity reservations; clarify rejected owner activation key.",

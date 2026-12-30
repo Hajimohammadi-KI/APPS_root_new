@@ -1,6 +1,6 @@
 param(
-  [string]$Release = "2026.12.30.22",
-  [string]$PreviousRelease = "2026.12.30.21",
+  [string]$Release = "2026.12.30.23",
+  [string]$PreviousRelease = "2026.12.30.22",
   [switch]$Build,
   [string]$EnglishUrl,
   [string]$GermanUrl,

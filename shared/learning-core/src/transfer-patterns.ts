@@ -476,7 +476,8 @@ export const englishTransfer: Rule[] = [
         : "information",
   ],
   [
-    /\b(?:insist|insisted|insists|insisting) (in)(?= [a-z]{2,}ing (?:our|the|a|an|this|that|my|her|his|their|your|it|all) )/du,
+    // "insisted in writing that ..." ist eine gültige Art-und-Weise-Angabe.
+    /\b(?:insist|insisted|insists|insisting) (in)(?= (?!writing that\b)[a-z]{2,}ing (?:our|the|a|an|this|that|my|her|his|their|your|it|all) )/du,
     "insistOn",
     "Use insist on before an -ing form.",
     () => "on",

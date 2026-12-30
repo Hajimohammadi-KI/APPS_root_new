@@ -15,7 +15,7 @@ import {
   RedTeamConflictError,
   type RedTeamStore,
 } from "./red-team-server";
-import { redTeamIssues } from "./red-team-registry";
+import { redTeamIssues, type RedTeamSnapshot } from "./red-team-registry";
 const now = 1800000000000;
 const origin = "https://app.test";
 const request = (
@@ -131,9 +131,9 @@ test("owner only, guarded page and direct API", async () => {
   }
   expect(writes()).toBe(0);
 });
-test("Red Team registry retains all twenty unique records with likelihood and suggestions", () => {
-  expect(redTeamIssues.length).toBe(20);
-  expect(new Set(redTeamIssues.map((issue) => issue.id)).size).toBe(20);
+test("Red Team registry retains all twenty-nine unique records with likelihood and suggestions", () => {
+  expect(redTeamIssues.length).toBe(29);
+  expect(new Set(redTeamIssues.map((issue) => issue.id)).size).toBe(29);
   for (const issue of redTeamIssues) {
     expect(issue.likelihood).toBeTruthy();
     expect(issue.suggestion).toBeTruthy();
@@ -225,4 +225,34 @@ test("CAS race returns conflict without treating update as saved", async () => {
     { authorize: allow, store: racing },
   );
   expect(result.status).toBe(409);
+});
+
+test("new N namespace persists, unknown N ID rejected", async () => {
+  const { store } = fixtureStore();
+  const options = { store, authorize: allow };
+  const saved = await redTeamResponse(
+    request("/api/red-team", { id: "N01", status: "in_progress", etag: null }),
+    options,
+  );
+  expect(saved.status).toBe(200);
+  const fresh = await redTeamResponse(request(), options);
+  const body = (await fresh.json()) as RedTeamSnapshot;
+  expect(body.items.find((i) => i.id === "N01")?.workflowStatus).toBe(
+    "in_progress",
+  );
+  expect(body.items.find((i) => i.id === "E08")?.evidenceKind).toBe(
+    "live_verified",
+  );
+  expect(
+    (
+      await redTeamResponse(
+        request("/api/red-team", {
+          id: "N99",
+          status: "open",
+          etag: body.etag,
+        }),
+        options,
+      )
+    ).status,
+  ).toBe(400);
 });

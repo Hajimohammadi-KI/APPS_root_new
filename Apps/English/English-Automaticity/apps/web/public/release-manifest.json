@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-30T14:27:30.716Z",
-  "version": "27.4.77",
-  "webRelease": "2026.12.30.22",
+  "publishedAt": "2026-12-30T15:11:11.278Z",
+  "version": "27.4.78",
+  "webRelease": "2026.12.30.23",
   "changes": [
+    "Correct newly identified complement and agreement cases; add nine Red Team findings with independent status tracking.",
     "Improve contextual grammar and placement questions; version placement evidence; protect local deletion, recorder lifecycle and offline update integrity.",
     "Improve contextual grammar feedback; preserve valid alternatives; reject malformed assessment requests and mismatched release identifiers.",
     "Require private replacement of temporary staff passwords before staff access; narrow German dative repair and ambiguity prompts; atomic support capacity reservations; clarify rejected owner activation key.",

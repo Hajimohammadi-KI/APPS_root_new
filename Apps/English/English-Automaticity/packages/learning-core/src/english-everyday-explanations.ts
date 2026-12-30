@@ -18,6 +18,46 @@ const entry = (
 });
 
 const entries = {
+  enInsistGerund: entry(
+    [
+      "بعد از insist on فعل به صورت ing می‌آید.",
+      "Use insist on followed by the -ing form of an action.",
+      "Nach insist on steht die Handlung in der ing-Form.",
+    ],
+    "He insisted on paying for dinner.",
+    [
+      "یک جمله با insist on و فعل ing بساز.",
+      "Write a sentence using insist on and an -ing form.",
+      "Schreibe einen Satz mit insist on und einer ing-Form.",
+    ],
+  ),
+  enPreventGerund: entry(
+    [
+      "ساختار prevent someone from doing something را به‌کار ببر.",
+      "Use prevent someone from doing something.",
+      "Verwende prevent someone from doing something.",
+    ],
+    "The rain prevented us from leaving.",
+    [
+      "بگو چه چیزی مانع رفتن شما شد.",
+      "Say what prevented you from leaving.",
+      "Beschreibe, was dich am Aufbruch hinderte.",
+    ],
+  ),
+  enQuantifiedAgreement: entry(
+    [
+      "با اسم جمع مشخص بعد از all، both یا عدد، فعل نیز جمع است.",
+      "Use a plural verb with a clearly plural count noun after all, both or a number.",
+      "Nach all, both oder einem Zahlwort steht bei einem eindeutig zählbaren Pluralnomen auch das Verb im Plural.",
+    ],
+    "All the students have finished.",
+    [
+      "یک جمله با دو شیء و فعل جمع بنویس.",
+      "Write a sentence about two objects with a plural verb.",
+      "Schreibe einen Satz über zwei Gegenstände mit einem Pluralverb.",
+    ],
+  ),
+
   enMassPieces: entry(
     [
       "برای شمارش اسم غیرقابل‌شمارش از pieces of استفاده کن.",

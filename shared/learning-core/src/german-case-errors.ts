@@ -214,7 +214,18 @@ export function germanCaseErrors(s: string): CaseEdit[] {
     if (/^\p{Ll}+end(?:e[nrsm]?)?$/u.test(after) && !shared.length) continue;
     // "mit diesem verbundene Sprache", "einen medizinische Hilfe …": the
     // adjective begins a new group.
+    // Eindeutiges, abschließendes Personenobjekt eines Dativverbs:
+    // hier dürfen Artikel und Adjektiv zusammen berichtigt werden.
+    const certainDativeGroup =
+      i === from + 2 &&
+      n === to &&
+      number === "one" &&
+      personWord(noun.w) &&
+      adjectives.length === 1 &&
+      /^(?:ich|du|er|sie|wir|man)$/u.test(lower[from]!) &&
+      dativeVerb.test(lower[from + 1]!);
     if (
+      !certainDativeGroup &&
       !shared.length &&
       ((/(?:em|en|er)$/u.test(lower[i]!) &&
         lower[i] !== "der" &&

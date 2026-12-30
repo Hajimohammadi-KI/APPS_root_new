@@ -8,7 +8,7 @@ const root = resolve(import.meta.dirname, "..");
 const require = createRequire(resolve(root, "Apps/English/English-Automaticity/package.json"));
 const { chromium, webkit, expect } = require("@playwright/test");
 const registry = JSON.parse(execFileSync("bun", ["-e", 'import {redTeamIssues} from "./shared/learning-core/src/red-team-registry.ts"; console.log(JSON.stringify(redTeamIssues))'], {cwd:root,encoding:"utf8"}));
-assert.equal(registry.length,20);
+assert.equal(registry.length,29);
 const temp = await mkdtemp(resolve(tmpdir(), "qa-panel-browser-"));
 // Vollständig synthetische Browser-Umgebung; kein echtes Konto, keine Blob-Daten.
 try {
@@ -42,7 +42,7 @@ try {
     await page.goto("https://redteam-fixture.test/");await expect(page.locator("article[data-qa-id]")).toHaveCount(registry.length);
     if(lang==="de"){await expect(page.getByRole("heading",{level:1})).toContainText("Privates Red Team");await page.getByLabel("Sprache der Übersicht").selectOption("en");}
     await expect(page.getByRole("heading",{level:1})).toContainText("Private Red Team");
-    const a=page.locator('[data-qa-id="E01"]'),b=page.locator('[data-qa-id="E02"]');
+    const a=page.locator('[data-qa-id="E01"]'),b=page.locator('[data-qa-id="N01"]');
     await page.getByLabel("Priority").selectOption("P0");await expect(page.locator("article[data-qa-id]")).toHaveCount(registry.filter(i=>i.priority==="P0").length);
     await page.getByLabel("Priority").selectOption("all");await page.getByLabel("Application").selectOption("en");await expect(page.locator("article[data-qa-id]")).toHaveCount(registry.filter(i=>i.app==="en"||i.app==="both").length);
     await page.getByLabel("Application").selectOption("all");
@@ -56,7 +56,7 @@ try {
     await page.getByLabel("Panel language").selectOption("fa");await expect(page.locator('[dir="rtl"][lang="fa"]')).toBeVisible();await expect(a.getByText("پیشنهاد رفع",{exact:true})).toBeVisible();
     await page.getByLabel("زبان پنل").selectOption("en");
     unavailable=true;await page.getByRole("button",{name:"Refresh"}).click();await expect(page.getByRole("status")).toContainText("unavailable");await expect(page.locator("article[data-qa-id]")).toHaveCount(0);
-    await ctx.close();console.log("PASS",name,lang,"20 issues, filters, evidence, preserved drafts, CAS conflict, RTL, deny");
+    await ctx.close();console.log("PASS",name,lang,"29 issues, filters, evidence, preserved drafts, CAS conflict, RTL, deny");
    }finally{await browser.close()}
   }
  }

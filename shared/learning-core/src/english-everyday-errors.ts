@@ -254,7 +254,74 @@ const spanAhead =
 const topicAhead =
   /^ (?:(?:the|a|an|your|this|that|these|those|my|his|her|their|our) )?(?:(?:new|other|many|modern|old|foreign|different|local|good|free|online|English|German|French) ){0,2}(?:music|sports?|art|history|sciences?|languages?|politics|books?|films?|movies|jobs?|positions?|courses?|topics?|subjects?|projects?|offers?|computers?|games?|cars?|football|cooking|dancing|fashion|technology|medicine|nature|animals?|cultures?|literature|maths?|mathematics|physics|chemistry|biology|economics|photography|painting|flat|apartment|house|(?:it|this|that|them|him|her|you|me|us)(?=\s*(?:$|[.,;!?]))|learning|working|studying|buying|reading|doing|becoming)(?!\p{L}|['’-])/iu;
 
+// Geschlossene, eindeutig zählbare Pluralgruppen. Maßeinheiten, Massennomen,
+// Sammelnamen und Titel können dagegen ein singularisches Prädikat zulassen.
+const quantifiedCountHeads = new Set(
+  "students teachers pupils friends neighbours neighbors colleagues children parents brothers sisters workers employees doctors nurses guests visitors customers participants candidates applicants boxes bags books keys letters papers reports documents chairs tables windows doors cars bicycles cups bottles apples oranges houses rooms tickets dogs cats birds".split(
+    " ",
+  ),
+);
+const complementBases =
+  "pay|leave|go|come|stay|return|enter|join|attend|visit|wait|stop|start|begin|run|walk|swim|sit|stand|speak|talk|tell|say|ask|make|take|give|get|put|keep|look|watch|help|finish|complete|write|read|send|bring|buy|sell|drive|travel|study|work|play|meet|see|hear|listen|use|share|sign|accept|refuse|be|have|do|try|call|learn|teach|cancel|check|cover|review|continue|repeat|prepare|submit|deliver|open|close|reach|arrive";
+
 const rules: readonly Rule[] = [
+  [
+    // Präposition und Verbform gemeinsam ändern; niemals "insisted on pay".
+    // "insisted to me that ..." ist eine gültige Adressatenkonstruktion.
+    rx(
+      String.raw`\b(?:insist|insists|insisted|insisting) (?<x>to (?<v>${complementBases}))\b`,
+    ),
+    (m, put) => {
+      const verb = m.groups.v!.toLowerCase();
+      if (!englishReading(verb)?.forms.has("base")) return;
+      put("x", "on " + ingOf(verb), "enInsistGerund");
+    },
+  ],
+  [
+    // Die betroffene Person bleibt unverändert; allow/enable und die britische
+    // Variante ohne from sind andere Konstruktionen und bleiben unberührt.
+    rx(
+      String.raw`\b(?:prevent|prevents|prevented|preventing) (?:me|you|him|her|us|them|(?:the|my|your|his|her|our|their) (?:child|children|student|students|friend|friends|person|people|visitor|visitors|employee|employees|worker|workers|patient|patients)) (?<x>to (?<v>${complementBases}))\b`,
+    ),
+    (m, put) => {
+      const verb = m.groups.v!.toLowerCase();
+      if (!englishReading(verb)?.forms.has("base")) return;
+      put("x", "from " + ingOf(verb), "enPreventGerund");
+    },
+  ],
+  [
+    // Expliziter Quantifikator plus eindeutig pluralisches Nomen. Bei
+    // Maßangaben ("two years is enough") und Eigennamen ist kein Schluss möglich.
+    rx(
+      String.raw`^(?:(?:all|both) (?:(?:the|my|your|our|their|his|her|these|those) )?|(?:(?:the|my|your|our|their|his|her|these|those) )?(?:two|three|four|five|six|seven|eight|nine|ten|[2-9]|[1-9]\d+) )(?<n>[a-z]+) (?<v>has|is|was)\b`,
+    ),
+    (m, put, sentence) => {
+      const noun = m.groups.n!;
+      const verb = m.groups.v!.toLowerCase();
+      if (noun !== noun.toLowerCase() || !quantifiedCountHeads.has(noun))
+        return;
+      const after = sentence.slice(m.index + m[0].length);
+      // Kein Titel oder metasprachlicher Gebrauch, kein zusammengesetztes Maß.
+      if (
+        verb === "has"
+          ? !/^ (?:already |just |not |never |now )?(?:been|finished|completed|arrived|left|gone|started|passed|received|submitted|paid|returned|worked|studied|learned|learnt|a|an|the|some|no|enough)\b/iu.test(
+              after,
+            )
+          : !/^ (?:not |very |really |quite |too |still |already |all |both )*(?:heavy|light|large|small|big|tall|short|long|new|old|young|ready|late|early|here|there|present|absent|available|missing|open|closed|full|empty|tired|happy|sad|hungry|thirsty|working|waiting|finished|broken|damaged|occupied|important|useful|interesting|expensive|cheap|at|in|on|under|near|behind|beside)\b/iu.test(
+              after,
+            )
+      )
+        return;
+      put(
+        "v",
+        ({ has: "have", is: "are", was: "were" } as Record<string, string>)[
+          verb
+        ]!,
+        "enQuantifiedAgreement",
+      );
+    },
+  ],
+
   // Red-Team: nur abgegrenzte Subjekte, bei denen Numerus und Verbrolle eindeutig sind.
   [
     rx(
@@ -1335,6 +1402,10 @@ const rules: readonly Rule[] = [
         const verb = m[0].toLowerCase();
         const rest = " " + s.slice(m.index + m[0].length).trimStart();
         if (spanAhead.test(rest)) return;
+        // Bei insist ist die ganze Komplementgruppe zu prüfen: to kann einen
+        // Adressaten, in/at/by/from eine Art, einen Ort oder Grund einleiten.
+        // Ein isoliertes on ersetzt niemals eine ganze Infinitivkonstruktion.
+        if (g === "on" && /^insist/u.test(verb)) return;
         // to succeed to a title, a post or an estate
         if (
           g === "in" &&

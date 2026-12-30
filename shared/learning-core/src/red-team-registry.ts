@@ -218,7 +218,7 @@ export const redTeamIssues: readonly RedTeamIssue[] = [
     priority: "P2",
     app: "both",
     title: "Veröffentlichte QA-Nachweisdatei ist veraltet",
-    evidenceKind: "candidate_fixed",
+    evidenceKind: "live_verified",
     evidence:
       "Public improvements.html hash differs from proof commit: 145 versus 151 verified, 35 versus 29 open.",
     expected:
@@ -552,6 +552,230 @@ export const redTeamIssues: readonly RedTeamIssue[] = [
       "حذف محلی کامل و هشدار: قبل از پاک کردن رسید، در صورت تمایل گزارش آنلاین را پس بگیر؛ گزارش سرور خودکار حذف نشود.",
     acceptanceFa:
       "با رسید و توکن ساختگی هر دو اپ حذف محلی کامل، دادهٔ زبان دیگر و گزارش سرور محفوظ.",
+  },
+  {
+    id: "N01",
+    priority: "P0",
+    app: "en",
+    title: "Falscher Vorschlag bei insist",
+    titleEn: "Incorrect correction: insist",
+    titleFa: "پیشنهاد غلط insist",
+    evidenceKind: "candidate_fixed",
+    evidence: "He insisted to pay for dinner. → He insisted on pay for dinner.",
+    expected: "He insisted on paying for dinner.",
+    acceptance:
+      "Exact synthetic case(s), correct minimal pairs, ambiguity controls and three help languages; original preserved, no grade.",
+    likelihood:
+      "Reproduced in all three help languages; real occurrence frequency unknown.",
+    suggestion: "Inspect gerund after insist on; preserve valid that-clause.",
+    likelihoodFa:
+      "در هر سه زبان راهنما بازتولید شد؛ فراوانی واقعی نامعلوم است.",
+    suggestionFa: "الگوی insist on + gerund؛ حفظ that-clause.",
+    evidenceFa: "پیشنهاد on pay غلط است.",
+    expectedFa: "He insisted on paying for dinner.",
+    acceptanceFa:
+      "نمونهٔ دقیق، جمله‌های سالم هم‌ساخت، کنترل ابهام و هر سه زبان راهنما؛ حفظ متن و بدون نمره.",
+  },
+  {
+    id: "N02",
+    priority: "P1",
+    app: "en",
+    title: "Verbkomplement prevent",
+    titleEn: "Prevent complement",
+    titleFa: "متمم فعل prevent",
+    evidenceKind: "candidate_fixed",
+    evidence: "He prevented me to leave. – no feedback.",
+    expected: "He prevented me from leaving.",
+    acceptance:
+      "Exact synthetic case(s), correct minimal pairs, ambiguity controls and three help languages; original preserved, no grade.",
+    likelihood:
+      "Reproduced in all three help languages; real occurrence frequency unknown.",
+    suggestion: "Match the complete complement and keep valid alternatives.",
+    likelihoodFa:
+      "در هر سه زبان راهنما بازتولید شد؛ فراوانی واقعی نامعلوم است.",
+    suggestionFa: "متمم کامل prevent from + gerund؛ حفظ جایگزین‌های معتبر.",
+    evidenceFa: "نمونه بدون بازخورد ماند.",
+    expectedFa: "He prevented me from leaving.",
+    acceptanceFa:
+      "نمونهٔ دقیق، جمله‌های سالم هم‌ساخت، کنترل ابهام و هر سه زبان راهنما؛ حفظ متن و بدون نمره.",
+  },
+  {
+    id: "N03",
+    priority: "P1",
+    app: "en",
+    title: "Kongruenz bei Quantoren und Zahlen",
+    titleEn: "Quantifier and numeral agreement",
+    titleFa: "تطابق فعل با کمیت و عدد",
+    evidenceKind: "candidate_fixed",
+    evidence:
+      "All the students has finished. / The two boxes is heavy. – no feedback.",
+    expected: "All the students have finished. / The two boxes are heavy.",
+    acceptance:
+      "Exact synthetic case(s), correct minimal pairs, ambiguity controls and three help languages; original preserved, no grade.",
+    likelihood:
+      "Reproduced in all three help languages; real occurrence frequency unknown.",
+    suggestion:
+      "Identify subject number; preserve singular and plural controls.",
+    likelihoodFa:
+      "در هر سه زبان راهنما بازتولید شد؛ فراوانی واقعی نامعلوم است.",
+    suggestionFa: "تشخیص تعداد فاعل و کنترل جمله‌های سالم.",
+    evidenceFa: "هر دو جمله بدون بازخورد ماندند.",
+    expectedFa: "All the students have finished. / The two boxes are heavy.",
+    acceptanceFa:
+      "نمونهٔ دقیق، جمله‌های سالم هم‌ساخت، کنترل ابهام و هر سه زبان راهنما؛ حفظ متن و بدون نمره.",
+  },
+  {
+    id: "N04",
+    priority: "P1",
+    app: "de",
+    title: "Relativpronomen",
+    titleEn: "Relative pronoun",
+    titleFa: "ضمیر موصولی",
+    evidenceKind: "candidate_fixed",
+    evidence:
+      "Das ist der Mann, den mir geholfen hat. / Das ist die Frau, der gestern angekommen ist. – no feedback.",
+    expected: "… der mir geholfen hat. / … die gestern angekommen ist.",
+    acceptance:
+      "Exact synthetic case(s), correct minimal pairs, ambiguity controls and three help languages; original preserved, no grade.",
+    likelihood:
+      "Reproduced in all three help languages; real occurrence frequency unknown.",
+    suggestion:
+      "Check relativizer gender, number and syntactic role; preserve dative/accusative.",
+    likelihoodFa:
+      "در هر سه زبان راهنما بازتولید شد؛ فراوانی واقعی نامعلوم است.",
+    suggestionFa: "تشخیص جنس، تعداد و نقش نحوی؛ حفاظت از حالت درست.",
+    evidenceFa: "ضمیر موصولی در دو جمله اصلاح نشد.",
+    expectedFa: "… der mir geholfen hat. / … die gestern angekommen ist.",
+    acceptanceFa:
+      "نمونهٔ دقیق، جمله‌های سالم هم‌ساخت، کنترل ابهام و هر سه زبان راهنما؛ حفظ متن و بدون نمره.",
+  },
+  {
+    id: "N05",
+    priority: "P1",
+    app: "de",
+    title: "Dativ-Nominalphrasen",
+    titleEn: "Dative noun phrase",
+    titleFa: "گروه اسمی داتیو",
+    evidenceKind: "candidate_fixed",
+    evidence:
+      "Sie hilft den alte Frau. / Sie gab der kleinen Kind einen Stift. – no feedback.",
+    expected:
+      "Sie hilft der alten Frau. / Sie gab dem kleinen Kind einen Stift.",
+    acceptance:
+      "Exact synthetic case(s), correct minimal pairs, ambiguity controls and three help languages; original preserved, no grade.",
+    likelihood:
+      "Reproduced in all three help languages; real occurrence frequency unknown.",
+    suggestion:
+      "Repair all agreement features together; do not make a partial repair.",
+    likelihoodFa:
+      "در هر سه زبان راهنما بازتولید شد؛ فراوانی واقعی نامعلوم است.",
+    suggestionFa: "اصلاح هم‌زمان ویژگی‌های صرف و جلوگیری از اصلاح ناقص.",
+    evidenceFa: "حرف تعریف و صرف صفت داتیو اصلاح نشد.",
+    expectedFa:
+      "Sie hilft der alten Frau. / Sie gab dem kleinen Kind einen Stift.",
+    acceptanceFa:
+      "نمونهٔ دقیق، جمله‌های سالم هم‌ساخت، کنترل ابهام و هر سه زبان راهنما؛ حفظ متن و بدون نمره.",
+  },
+  {
+    id: "N06",
+    priority: "P1",
+    app: "de",
+    title: "Partizip II",
+    titleEn: "Past participle",
+    titleFa: "Partizip II",
+    evidenceKind: "candidate_fixed",
+    evidence:
+      "Weil ich gestern den Bus verpassen habe, kam ich zu spät. / Er hat es mir versprocht. – no feedback.",
+    expected: "… verpasst habe … / Er hat es mir versprochen.",
+    acceptance:
+      "Exact synthetic case(s), correct minimal pairs, ambiguity controls and three help languages; original preserved, no grade.",
+    likelihood:
+      "Reproduced in all three help languages; real occurrence frequency unknown.",
+    suggestion:
+      "Correct participles in main/subordinate clauses, preserve valid infinitive constructions.",
+    likelihoodFa:
+      "در هر سه زبان راهنما بازتولید شد؛ فراوانی واقعی نامعلوم است.",
+    suggestionFa: "اصلاح Partizip II در جملهٔ اصلی و فرعی؛ حفظ مصدرهای درست.",
+    evidenceFa: "شکل Partizip II اصلاح نشد.",
+    expectedFa: "… verpasst habe … / Er hat es mir versprochen.",
+    acceptanceFa:
+      "نمونهٔ دقیق، جمله‌های سالم هم‌ساخت، کنترل ابهام و هر سه زبان راهنما؛ حفظ متن و بدون نمره.",
+  },
+  {
+    id: "N07",
+    priority: "P1",
+    app: "de",
+    title: "Adjektiv nach Possessivartikel",
+    titleEn: "Adjective after possessive",
+    titleFa: "صفت پس از ضمیر ملکی",
+    evidenceKind: "candidate_fixed",
+    evidence: "Ich freue mich auf deinen nett Besuch. – no feedback.",
+    expected: "Ich freue mich auf deinen netten Besuch.",
+    acceptance:
+      "Exact synthetic case(s), correct minimal pairs, ambiguity controls and three help languages; original preserved, no grade.",
+    likelihood:
+      "Reproduced in all three help languages; real occurrence frequency unknown.",
+    suggestion:
+      "Apply appropriate inflection without changing valid temporal/location readings.",
+    likelihoodFa:
+      "در هر سه زبان راهنما بازتولید شد؛ فراوانی واقعی نامعلوم است.",
+    suggestionFa: "اصلاح صرف صفت با حفظ نقش معنایی و حالت معتبر.",
+    evidenceFa: "صرف صفت پس از ضمیر ملکی اصلاح نشد.",
+    expectedFa: "Ich freue mich auf deinen netten Besuch.",
+    acceptanceFa:
+      "نمونهٔ دقیق، جمله‌های سالم هم‌ساخت، کنترل ابهام و هر سه زبان راهنما؛ حفظ متن و بدون نمره.",
+  },
+  {
+    id: "N08",
+    priority: "P1",
+    app: "de",
+    title: "Zeitbezug im Relativsatz",
+    titleEn: "Relative clause tense context",
+    titleFa: "زمان فعل در جملهٔ موصولی",
+    evidenceKind: "candidate_fixed",
+    evidence:
+      "Die Leute, die gestern kommt, sind müde. → Die Leute, die gestern kommen, sind müde.",
+    expected:
+      "Usual retrospective reading: Die Leute, die gestern kamen, sind müde.",
+    acceptance:
+      "Exact synthetic case(s), correct minimal pairs, ambiguity controls and three help languages; original preserved, no grade.",
+    likelihood:
+      "Reproduced in all three help languages; real occurrence frequency unknown.",
+    suggestion:
+      "Use temporal context; ask if historical present is plausible; never force intent.",
+    likelihoodFa:
+      "در هر سه زبان راهنما بازتولید شد؛ فراوانی واقعی نامعلوم است.",
+    suggestionFa: "در ابهام زمان تاریخی سؤال شود؛ معنی به‌زور تغییر نکند.",
+    evidenceFa: "فقط جمع فعل اصلاح شد و زمان باقی ماند.",
+    expectedFa: "Die Leute, die gestern kamen, sind müde. (خوانش گذشتهٔ عادی)",
+    acceptanceFa:
+      "نمونهٔ دقیق، جمله‌های سالم هم‌ساخت، کنترل ابهام و هر سه زبان راهنما؛ حفظ متن و بدون نمره.",
+  },
+  {
+    id: "N09",
+    priority: "P2",
+    app: "de",
+    title: "V2 als Grammatikhinweis",
+    titleEn: "V2 feedback classification",
+    titleFa: "طبقه‌بندی جایگاه فعل",
+    evidenceKind: "candidate_fixed",
+    evidence:
+      "Wenn ich mehr Zeit hätte, ich würde reisen. – style label; correct example present.",
+    expected:
+      "Wenn ich mehr Zeit hätte, würde ich reisen. Grammar guidance, not mere style.",
+    acceptance:
+      "Exact synthetic case(s), correct minimal pairs, ambiguity controls and three help languages; original preserved, no grade.",
+    likelihood:
+      "Reproduced in all three help languages; real occurrence frequency unknown.",
+    suggestion:
+      "Keep correct example; label clear V2 violation as grammar, preserve ambiguous spoken structures.",
+    likelihoodFa:
+      "در هر سه زبان راهنما بازتولید شد؛ فراوانی واقعی نامعلوم است.",
+    suggestionFa: "مثال درست حفظ و خطای واضح V2 با برچسب گرامر مشخص شود.",
+    evidenceFa: "مثال اصلاحی درست است ولی خطای جایگاه فعل به سبک نسبت داده شد.",
+    expectedFa: "Wenn ich mehr Zeit hätte, würde ich reisen. (گرامر)",
+    acceptanceFa:
+      "نمونهٔ دقیق، جمله‌های سالم هم‌ساخت، کنترل ابهام و هر سه زبان راهنما؛ حفظ متن و بدون نمره.",
   },
 ];
 export type RedTeamItem = RedTeamIssue & { workflowStatus: WorkflowStatus };

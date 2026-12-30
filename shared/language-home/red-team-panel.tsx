@@ -19,7 +19,7 @@ const wording = {
     notice:
       "Manual workflow status is not test evidence. Manual resolution does not mean independently verified.",
     team: "Review roles: English grammar • German grammar • Safety • Release gate",
-    release: "QA baseline: release 2026.12.30.21",
+    release: "QA baseline: release 2026.12.30.21 / .22",
     inbox: "Private learner support inbox",
     back: "Staff workspace",
     language: "Panel language",
@@ -61,7 +61,7 @@ const wording = {
     notice:
       "Der manuelle Bearbeitungsstatus ist kein Testnachweis. Manuell erledigt bedeutet nicht unabhängig verifiziert.",
     team: "Prüfrollen: Englisch-Grammatik • Deutsch-Grammatik • Sicherheit • Freigabeprüfung",
-    release: "QA-Basis: Version 2026.12.30.21",
+    release: "QA-Basis: Version 2026.12.30.21 / .22",
     inbox: "Privates Support-Postfach",
     back: "Personalbereich",
     language: "Sprache der Übersicht",
@@ -103,7 +103,7 @@ const wording = {
     notice:
       "وضعیت دستی کار، مدرک آزمون نیست. رفع‌شده به معنی تأیید مستقل نیست.",
     team: "نقش‌های بررسی: گرامر انگلیسی • گرامر آلمانی • امنیت • کنترل انتشار",
-    release: "نسخهٔ پایهٔ بررسی: 2026.12.30.21",
+    release: "نسخهٔ پایهٔ بررسی: 2026.12.30.21 / .22",
     inbox: "صندوق خصوصی پشتیبانی",
     back: "بخش کارکنان",
     language: "زبان پنل",

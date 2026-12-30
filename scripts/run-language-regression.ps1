@@ -58,7 +58,7 @@ if($Build){
   Run-Check 'build-de' (Join-Path $German 'apps\web') 'bun' @('run','build')
 }
 if($EnglishUrl){
-  foreach($Name in @('verify-staff-onboarding-gate-browser','verify-staff-own-password-browser','verify-grammar-write-lock-browser','verify-support-receipt-recovery-browser','verify-support-reflow-browser','verify-placement-finalization-browser','verify-grammar-context-safety-browser','verify-grammar-context-completion-browser','verify-grammar-regression-20261230-browser','verify-language-route-matrix-browser','verify-placement-concurrency-browser','verify-placement-recovery-browser','verify-progress-sync')){
+  foreach($Name in @('verify-staff-onboarding-gate-browser','verify-staff-own-password-browser','verify-grammar-write-lock-browser','verify-support-receipt-recovery-browser','verify-support-reflow-browser','verify-placement-finalization-browser','verify-grammar-context-safety-browser','verify-grammar-context-completion-browser','verify-grammar-regression-20261230-browser','verify-language-route-matrix-browser','verify-placement-concurrency-browser','verify-placement-recovery-browser','verify-progress-sync','verify-redteam-local-erasure-browser')){
     Run-Check $Name $Root 'node' @("scripts/$Name.mjs",$EnglishUrl,$GermanUrl)
   }
   Run-Check 'german-weak-dative-browser' $Root 'node' @('scripts/verify-german-weak-dative-browser.mjs',$GermanUrl)

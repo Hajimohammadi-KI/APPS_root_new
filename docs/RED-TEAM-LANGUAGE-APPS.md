@@ -34,3 +34,22 @@
 ## Wissenschaftliche Referenzen
 
 [Vergleich der Forschungsfragen und Literatur](language-apps-redteam-research-2026-12-30.md). Die IDs S1–S10 sind methodische Bezüge, keine Belege für eine erfolgreich reparierte Software.
+
+## Nachweis des Release-Kandidaten 2026.12.30.22 (30.12.2026)
+
+Status aller E01–E20: **Kandidat korrigiert, Produktionsprüfung ausstehend**. Ein manueller Owner-Workflowstatus bleibt getrennt vom nachgewiesenen technischen Zustand. E08 darf erst nach finalem Live-Hashvergleich beider Domains geschlossen werden. Owner-Setup und private Inbox sind weiterhin nicht aktiviert.
+
+| Fehlerpaket | Nachweis (synthetische Daten) |
+|---|---|
+| E01, E06, E07 | 19/19 Lifecycle-Tests, 80 Assertions; 2 isolierte Sprachvarianten im Edge-Browser unter StrictMode, inklusive Abbruch vor Mikrofonfreigabe. |
+| E02, E03, E10–E13 | 165/165 gezielte englische Tests; ursprünglicher Lernertext und unbenoteter Zustand erhalten. |
+| E04, E05, E09, E15, E16 | 111/111 gezielte deutsche Tests in drei Hilfesprachen; Mehrdeutigkeit bleibt Rückfrage, keine erzwungene Umdeutung. |
+| E08 | 4/4 Hash- und Markertests; alte Proof-Datei bei gleicher Release-ID wird abgelehnt. Live-Prüfung nach der abschließenden Proof-Veröffentlichung noch offen. |
+| E14 | 41/41 alter und neuer Cache-Tests; 2/2 lokale Browser-Upgrades mit erhaltenem synthetischen IndexedDB-/LocalStorage-Stand und Offline-Lektion. |
+| E17–E19 | Versionierte Fragenbank, v1 bleibt unverändert; 16/16 Browser-Finalisierungen (v1/v2, Retry/Reload), 4/4 Tab-Konfliktprüfungen. |
+| E20 | 4/4 Chromium/WebKit mit tatsächlicher lokaler UI-Löschung; eigene Quittung und Salt gelöscht, andere Sprache erhalten, keine ausgehenden Schreibzugriffe. |
+| Owner-Panel | 4/4 isolierte Chromium/WebKit-Prüfungen; 4 tatsächliche anonyme Routenprüfungen (2 Redirects, 2 API-401). |
+
+Integration: 853 Root-Tests, beide lokalen Builds, 234 gezielte Grammatik-Browserprüfungen und 240 weitere Grammatik-Kontrollen, 12 Überschriften, 4 PDF-/Notebook-Links, ohne Fehler. Linux-CI, [Lauf 52771613314](https://github.com/Hajimohammadi-KI/APPS_root_new/actions/runs/52771613314): alle drei Jobs erfolgreich, einschließlich 14.730 gemeinsamer Kerntests, TypeScript, Lint, beider Builds. Testumfang enthält Wiederholungen und ist keine Schätzung realer Fehlerquote.
+
+RQ1/RQ2: [reproduzierbarer Vergleich](language-apps-redteam-research-2026-12-30.md) und Skript `scripts/compare-redteam-grammar-bundles.mjs`: 17/17 ausgewählte vorher nicht vollständig korrigierte Sätze repariert, 4/27 falsche Änderungen gesunder Kontrollen auf 0/27 reduziert, 2/2 deutsche Mehrdeutigkeiten geklärt. Gezielt ausgewählte Entwicklungsregressionen, keine unabhängige Validierung.

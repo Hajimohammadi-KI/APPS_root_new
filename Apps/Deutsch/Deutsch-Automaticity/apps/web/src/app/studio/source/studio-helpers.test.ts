@@ -107,6 +107,32 @@ describe("studio helpers", () => {
     ).toBe("A2");
   });
 
+  test("resource links open the selected catalog topic without daily credit", () => {
+    for (const [index, topic] of conversationTopics.entries()) {
+      const entry = readStudioEntry("?topic=" + index, origin);
+      expect(entry?.topicId).toBe(topic.id);
+      expect(entry?.activity).toBeNull();
+    }
+    for (const index of [
+      "",
+      "-1",
+      "1.5",
+      "1x",
+      String(conversationTopics.length),
+    ])
+      expect(readStudioEntry("?topic=" + index, origin)).toBeNull();
+  });
+
+  test("a level-only daily link selects a real level without claiming an activity", () => {
+    const entry = readStudioEntry("?from=daily&level=B1", origin);
+    expect(entry?.level).toBe("B1");
+    expect(entry?.activity).toBeNull();
+    expect(readStudioEntry("?from=daily&level=X", origin)).toBeNull();
+    expect(
+      readStudioEntry("?from=daily&activity=7&level=B1", origin),
+    ).toBeNull();
+  });
+
   test("malformed or unsupported studio activity links and plain visits open normally", () => {
     expect(readStudioEntry("?from=daily&activity=abc", origin)).toBeNull();
     expect(readStudioEntry("?from=daily&activity=7", origin)).toBeNull();

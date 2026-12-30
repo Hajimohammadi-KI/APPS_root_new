@@ -3,6 +3,7 @@ import { coachBank } from "../shared/learning-core/src/automaticity/coach-bank";
 import type { CoachAttempt } from "../shared/learning-core/src/automaticity/coach-policy";
 import {
   transferTurn,
+  soundSummary,
   transferDays,
   readMark,
   writeMark,
@@ -212,4 +213,21 @@ test("W32 · transfer notes retain only metadata, reject unreadable notes and se
       "1",
     ),
   ).toThrow();
+});
+
+test("sound summaries exclude missing onset times and preserve a measured zero", () => {
+  const sample = { decodedMs: 2000, activeMs: 600, gaps: 0, onsetMs: null };
+  expect(soundSummary([sample])).toBeNull();
+  expect(
+    soundSummary([
+      sample,
+      { ...sample, onsetMs: 0 },
+      { ...sample, onsetMs: 400 },
+    ]),
+  ).toEqual({
+    count: 2,
+    activeMs: 600,
+    gaps: 0,
+    onsetMs: 200,
+  });
 });

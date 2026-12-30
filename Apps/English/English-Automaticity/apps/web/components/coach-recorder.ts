@@ -44,7 +44,8 @@ export function measureSound(
     let energy = 0;
     if (i < frames) {
       for (let j = i * frame; j < (i + 1) * frame; j++) {
-        const x = samples[j]!;
+        const x = samples[j];
+        if (x === undefined) return null;
         energy += x * x;
       }
       if (!Number.isFinite(energy)) return null;

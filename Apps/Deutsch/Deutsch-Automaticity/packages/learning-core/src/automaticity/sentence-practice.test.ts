@@ -136,21 +136,26 @@ for (const language of ["en", "de"] as const) {
         }
     },
   );
-}
 
-test("a draft with two possible readings must not receive the other lesson's answer", () => {
-  const conflicts: string[] = [];
-  for (const language of ["de", "en"] as const)
-    for (const set of sentenceTopics(language))
-      for (const item of set.items) {
-        const r = buildCorrectionFeedback({
-          language,
-          response: item.other,
-          openWriting: true,
-          verdict: "not_assessed",
-        });
-        if (r.correction && r.correction !== item.correct)
-          conflicts.push(item.other + " → " + r.correction);
-      }
-  expect(conflicts).toEqual([]);
-});
+  for (const [index, set] of sentenceTopics(language).entries())
+    test(
+      language +
+        " topic " +
+        index +
+        ": an ambiguous draft must not receive the other lesson's answer",
+      () => {
+        const conflicts: string[] = [];
+        for (const item of set.items) {
+          const r = buildCorrectionFeedback({
+            language,
+            response: item.other,
+            openWriting: true,
+            verdict: "not_assessed",
+          });
+          if (r.correction && r.correction !== item.correct)
+            conflicts.push(item.other + " → " + r.correction);
+        }
+        expect(conflicts).toEqual([]);
+      },
+    );
+}

@@ -1652,14 +1652,18 @@ const rules: readonly Rule[] = [
   // --- Comparison ---------------------------------------------------------
   [
     rx(
-      `\\b(?<x>more (?<a>${short})) (?=than (?:me|you|him|her|us|them|my|your|his|our|their|the|an?|in|last|yesterday|before|I|it|this|that|other|others|ever|mine|yours|\\p{Lu}\\p{Ll}+)\\b)`,
+      `\\b(?<x>more (?<a>${short})) (?=than (?:me|you|him|her|us|them|my|your|his|our|their|the|an?|in|last|yesterday|before|I|it|this|that|other|others|ever|mine|yours|(?<name>\\p{L}+))\\b)`,
     ),
-    (m, put) =>
+    (m, put) => {
+      // Under /i, Chromium also matches lowercase words against Unicode
+      // uppercase properties. Preserve contrasts like "more tall than wide".
+      if (m.groups.name && !/^\p{Lu}\p{Ll}+$/u.test(m.groups.name)) return;
       put(
         "x",
         comparatives[m.groups.a!.toLowerCase()]![0],
         "enShortComparative",
-      ),
+      );
+    },
   ],
   [
     rx(

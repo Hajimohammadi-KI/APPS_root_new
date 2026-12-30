@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 
 import * as React from "react";
 import { SupportInboxSubmit } from "@/components/support-inbox";
@@ -222,8 +223,7 @@ export function ContactFeedback({
           {processing && <p role="status">Preparing screenshot…</p>}
           {preview && <div className="grid gap-2">
             {/* Lokale Objekt-URL; kein externer Bilddienst. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={preview} alt="Screenshot preview" className="max-h-64 max-w-full rounded-lg object-contain" />
+            <Image unoptimized width={1024} height={768} style={{width:"auto",height:"auto"}} src={preview} alt="Screenshot preview" className="max-h-64 max-w-full rounded-lg object-contain" />
             <Button type="button" variant="outline" onClick={() => {selected.current++; setScreenshot(null); setStatus("");}}>Remove screenshot</Button>
           </div>}
           {address && screenshot && <p className="text-xs">Attach the downloaded ZIP to your email if you include an image.</p>}

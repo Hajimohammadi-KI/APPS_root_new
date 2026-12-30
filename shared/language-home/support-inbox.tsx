@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import {
   feedbackCategoryLabel,
@@ -188,7 +189,8 @@ export function SupportInboxSubmit({
         );
         return;
       }
-      attempt = prepared.receipt;
+      const receipt = prepared.receipt;
+      attempt = receipt;
       // Originaler Seitenpfad und Version bleiben bei einer Wiederholung gleich.
       const result = await request(endpoint, {
         action: "create",
@@ -204,7 +206,7 @@ export function SupportInboxSubmit({
       if (result.id !== attempt.id || !validRemoteState(result.status))
         throw Error("unexpected_receipt");
       const saved = await withSupportReceiptLock(() =>
-        finishSupportAttempt(localStorage, language, attempt!, result.status),
+        finishSupportAttempt(localStorage, language, receipt, result.status),
       );
       setReceipts(saved);
       setConsent(null);
@@ -216,10 +218,11 @@ export function SupportInboxSubmit({
       );
     } catch (error) {
       if (attempt) {
+        const failedAttempt = attempt;
         try {
           setReceipts(
             await withSupportReceiptLock(() =>
-              finishSupportAttempt(localStorage, language, attempt!),
+              finishSupportAttempt(localStorage, language, failedAttempt),
             ),
           );
         } catch {
@@ -279,10 +282,12 @@ export function SupportInboxSubmit({
         token: r.token,
       });
       if (action === "withdraw") {
-        if (result.withdrawn !== true) throw Error("unexpected_receipt");
+        const receipt = withdrawal;
+        if (!receipt || result.withdrawn !== true)
+          throw Error("unexpected_receipt");
         setReceipts(
           await withSupportReceiptLock(() =>
-            finishSupportWithdrawal(localStorage, language, withdrawal!, true),
+            finishSupportWithdrawal(localStorage, language, receipt, true),
           ),
         );
         setConsent(null);
@@ -307,13 +312,14 @@ export function SupportInboxSubmit({
       setConfirmWithdraw(null);
     } catch (error) {
       if (withdrawal) {
+        const failedWithdrawal = withdrawal;
         try {
           setReceipts(
             await withSupportReceiptLock(() =>
               finishSupportWithdrawal(
                 localStorage,
                 language,
-                withdrawal!,
+                failedWithdrawal,
                 false,
               ),
             ),
@@ -747,7 +753,11 @@ export function SupportInboxDashboard({ language }: { language: Lang }) {
           </p>
           {image && (
             <>
-              <img
+              <Image
+                unoptimized
+                width={1024}
+                height={768}
+                style={{ width: "auto", height: "auto" }}
                 alt={t(
                   "Learner-selected screenshot",
                   "Vom Lernenden gewählter Screenshot",

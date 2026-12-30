@@ -1,7 +1,13 @@
+import {
+  buildPrivacySafeMeasurementExport,
+  captureMeasurementBaseline,
+  grantMeasurementConsent,
+  readLearningEvidenceLedger,
+} from "@automaticity/learning-core";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
-test("settings export includes the normalized learning-evidence ledger", async ({
+test("a fresh backup preserves settings without inventing evidence", async ({
   page,
 }) => {
   await page.goto("/einstellungen");
@@ -20,64 +26,60 @@ test("settings export includes the normalized learning-evidence ledger", async (
   expect(downloadPath).not.toBeNull();
 
   const backup = JSON.parse(await readFile(downloadPath!, "utf8")) as {
-    kind?: string;
-    schemaVersion?: string;
-    language?: string;
-    learnerState?: { settings?: { dailyStudyMinutes?: number } };
-    learningEvidence?: {
-      responses?: unknown[];
-      evidence?: unknown[];
-      events?: unknown[];
-    };
+    localStorage: [string, string][];
   };
-
-  expect(backup.kind).toBe("automaticity.learning-data-export");
-  expect(backup.schemaVersion).toBe("1.0.0");
-  expect(backup.language).toBe("de");
-  expect(backup.learnerState?.settings?.dailyStudyMinutes).toBe(15);
-  expect(backup.learningEvidence?.responses).toEqual([]);
-  expect(backup.learningEvidence?.evidence).toEqual([]);
-  expect(backup.learningEvidence?.events).toEqual([]);
+  expect(backup).toMatchObject({
+    kind: "automaticity.complete-backup",
+    version: 2,
+    language: "de",
+  });
+  const data = new Map(backup.localStorage);
+  const learner = JSON.parse(data.get("GrammarAutomaticityV11_de") ?? "{}");
+  expect(learner.settings.dailyStudyMinutes).toBe(15);
+  expect(data.has("automaticity:learning-evidence:v1")).toBe(false);
 });
 
-test("optionale Messung ist eingewilligt, datensparsam, widerrufbar und löschbar", async ({
+test("existing measurement consent can be withdrawn and deleted without exposing staff tools", async ({
   page,
 }) => {
-  await page.goto("/einstellungen");
-  await page.evaluate(() => {
-    window.localStorage.setItem("learner-progress-sentinel", "keep-me");
-  });
-
-  const consent = page.getByRole("checkbox", {
-    name: "Ich willige in die optionale Wirksamkeitsmessung ein",
-  });
-  await consent.check();
-  await expect(
-    page.getByText(
-      "Einwilligung erteilt und Ausgangsmessung vor einer Intervention lokal erfasst.",
-    ),
-  ).toBeVisible();
-
-  const downloadPromise = page.waitForEvent("download");
-  await page
-    .getByRole("button", {
-      name: "Datenschutzsichere Messdaten herunterladen",
-    })
-    .click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("automaticity-messdaten-de.json");
-  const downloadPath = await download.path();
-  expect(downloadPath).not.toBeNull();
-  const contents = await readFile(downloadPath!, "utf8");
-  const measurement = JSON.parse(contents) as {
-    kind?: string;
-    language?: string;
-    consent?: { status?: string; purpose?: string };
-    baseline?: { capturedBeforeIntervention?: boolean };
-    cohortStatistics?: { status?: string; reason?: string };
-    outcomes?: unknown[];
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      values.set(key, value);
+    },
+    removeItem: (key: string) => {
+      values.delete(key);
+    },
   };
-
+  const now = new Date().toISOString();
+  const common = {
+    language: "de" as const,
+    appVersion: "20.8.23",
+    ledger: readLearningEvidenceLedger(storage),
+  };
+  grantMeasurementConsent(storage, {
+    id: "consent-test",
+    participantId: "participant-test",
+    grantedAt: now,
+  });
+  const baseline = captureMeasurementBaseline(storage, {
+    ...common,
+    id: "baseline-test",
+    capturedAt: now,
+    sessionMinutes: 15,
+    interventionFlags: { experimentalScheduling: false, aiIntervention: false },
+  });
+  expect(baseline.status).toBe("captured");
+  const result = buildPrivacySafeMeasurementExport({
+    ...common,
+    storage,
+    exportedAt: now,
+  });
+  expect(result.status).toBe("ready");
+  if (result.status !== "ready") throw new Error("Missing export");
+  const measurement = result.data;
+  const contents = JSON.stringify(measurement);
   expect(measurement.kind).toBe("automaticity.privacy-safe-measurement-export");
   expect(measurement.language).toBe("de");
   expect(measurement.consent).toMatchObject({
@@ -94,15 +96,32 @@ test("optionale Messung ist eingewilligt, datensparsam, widerrufbar und löschba
     /"(?:inputText|correctedText|prompt|transcript|audio|email|hardwareId|freeform|intention)"/i,
   );
 
-  await consent.uncheck();
+  await page.addInitScript((entries) => {
+    for (const [key, value] of entries) localStorage.setItem(key, value);
+    localStorage.setItem("learner-progress-sentinel", "keep-me");
+  }, Array.from(values));
+  await page.goto("/einstellungen");
+  const withdraw = page.getByRole("button", {
+    name: "Zustimmung zurücknehmen",
+  });
+  await expect(withdraw).toBeEnabled();
   await expect(
     page.getByRole("button", {
       name: "Datenschutzsichere Messdaten herunterladen",
     }),
-  ).toBeDisabled();
-
+  ).toHaveCount(0);
+  await withdraw.click();
+  await expect(withdraw).toBeDisabled();
+  expect(
+    await page.evaluate(
+      () =>
+        JSON.parse(
+          localStorage.getItem("automaticity:measurement-consent:v1") ?? "{}",
+        ).status,
+    ),
+  ).toBe("revoked");
   page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Messdaten löschen" }).click();
+  await page.getByRole("button", { name: "Teilnahmedaten löschen" }).click();
   const localState = await page.evaluate(() => ({
     consent: window.localStorage.getItem("automaticity:measurement-consent:v1"),
     baseline: window.localStorage.getItem(
@@ -189,10 +208,18 @@ test("optionale Wenn-dann-Pläne sind tastaturbedienbar, lokal und zeigen standa
     .getByRole("button", { name: "Plan löschen" })
     .first()
     .click();
-  await expect(save).toBeDisabled();
-  await expect(
-    onboarding.getByText("Speichere entweder keinen oder 2–5 aktive Pläne."),
-  ).toBeVisible();
+  // A single active plan is valid. Confirm the deletion survives a reload.
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("adherence-core-v1") ?? "{}")
+            .intentions?.length,
+      ),
+    )
+    .toBe(1);
 
   for (const viewport of [
     { width: 800, height: 1280 },
@@ -200,7 +227,12 @@ test("optionale Wenn-dann-Pläne sind tastaturbedienbar, lokal und zeigen standa
   ]) {
     await page.setViewportSize(viewport);
     await page.reload();
-    await expect(onboarding).toBeVisible();
+    await expect(
+      onboarding.getByRole("group", { name: "Plan 1" }),
+    ).toBeVisible();
+    await expect(onboarding.getByRole("group", { name: "Plan 2" })).toHaveCount(
+      0,
+    );
     expect(
       await page.evaluate(
         () =>

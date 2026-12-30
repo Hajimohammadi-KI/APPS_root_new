@@ -200,22 +200,37 @@ export function returnToPriorContext(returnPath: string) {
 }
 
 export interface DailyEntry {
-  readonly activity: number;
+  readonly activity: number | null;
   readonly returnPath: string;
   readonly level: string | null;
   readonly topicId: string | null;
 }
 
-/** Reads the Daily deep link (`?from=daily`) the studio was opened with, if any. */
+/** Only explicit daily activities can mark a daily step complete. */
 export function readStudioEntry(
   search: string,
   origin = window.location.origin,
 ): DailyEntry | null {
   const params = new URLSearchParams(search);
-  if (params.get("from") !== "daily") return null;
-  const activity = Number(params.get("activity"));
-  if (activity !== 2 && activity !== 3) return null;
+  if (params.get("from") !== "daily") {
+    const index = params.get("topic");
+    if (params.has("resume") || !index || !/^\d+$/u.test(index)) return null;
+    const topic = conversationTopics[Number(index)];
+    return topic
+      ? {
+          activity: null,
+          level: topic.level,
+          topicId: topic.id,
+          returnPath: "/ressourcen",
+        }
+      : null;
+  }
+  const rawActivity = params.get("activity");
+  if (rawActivity !== null && rawActivity !== "2" && rawActivity !== "3")
+    return null;
+  const activity = rawActivity === null ? null : Number(rawActivity);
   const requestedLevel = params.get("level");
+  if (activity === null && !requestedLevel) return null;
   const requestedTopic = params.get("topic")?.toLowerCase();
   const matching =
     conversationTopics.find(
@@ -228,10 +243,11 @@ export function readStudioEntry(
     conversationTopics.find(
       (topic) => !requestedLevel || topic.level === requestedLevel,
     );
+  if (!matching) return null;
   return {
     activity,
     returnPath: safeSameOriginPath(params.get("return"), "/heute", origin),
     level: requestedLevel,
-    topicId: matching?.id ?? null,
+    topicId: matching.id,
   };
 }

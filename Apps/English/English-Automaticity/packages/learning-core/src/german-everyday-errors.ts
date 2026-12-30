@@ -856,11 +856,15 @@ const rules: readonly Rule[] = [
   // An deiner Stelle ich würde warten. Im Sommer wir fahren weg.
   [
     rx(
-      "^(?:an|in|auf|nach|vor|bei|mit|seit|im|am|zum|zur|beim|vom) (?:(?:mein|dein|sein|ihr|unser|dies|ein)(?:em|er|en)|der|dem|den)? ?(?:\\p{Ll}+e[nr] )?\\p{Lu}\\p{Ll}+ (?<x>(?<s>ich|du|er|wir|man) (?<v>\\p{Ll}+))\\b(?!,)",
+      "^(?:an|in|auf|nach|vor|bei|mit|seit|im|am|zum|zur|beim|vom) (?:(?:mein|dein|sein|ihr|unser|dies|ein)(?:em|er|en)|der|dem|den)? ?(?:\\p{Ll}+e[nr] )?(?<noun>\\p{Lu}\\p{Ll}+) (?<x>(?<s>ich|du|er|wir|man) (?<v>\\p{Ll}+))\\b(?!,)",
     ),
     (m, put, s) => {
       const { v, s: who } = m.groups as { v: string; s: string };
       if (
+        // The frame ignores case to accept "Am Abend Ich war ...".
+        // Require an actual capitalized noun: in "Vor dem Essen gehe ich
+        // spazieren", "Essen gehe" is not an adjective followed by a noun.
+        !/^\p{Lu}/u.test(m.groups.noun!) ||
         !verbIs(v, "present", "past", "hypothetical") ||
         /^(?:sein|einen|meine|deine|ihre)$/u.test(v)
       )

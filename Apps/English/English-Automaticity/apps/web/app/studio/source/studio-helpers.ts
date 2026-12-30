@@ -198,7 +198,7 @@ export type StudioEntry =
     }
   | {
       readonly kind: "daily";
-      readonly activity: number;
+      readonly activity: number | null;
       readonly returnPath: string;
       readonly level: string | null;
       readonly topicId: string | null;
@@ -235,7 +235,11 @@ export function readStudioEntry(
     };
   }
   if (params.get("from") !== "daily") return null;
-  const activity = Number(params.get("activity"));
+  // Only these steps in daily.html open the studio. A level link alone
+  // must not mark a grammar or notebook task complete when a session saves.
+  const step = params.get("activity");
+  const activity =
+    step === "2" || step === "3" || step === "6" ? Number(step) : null;
   const requestedLevel = params.get("level");
   const requestedTopic = params.get("topic")?.toLowerCase();
   const matching =
@@ -249,11 +253,12 @@ export function readStudioEntry(
     conversationTopics.find(
       (topic) => !requestedLevel || topic.level === requestedLevel,
     );
+  if (!matching) return null;
   return {
     kind: "daily",
-    activity: Number.isFinite(activity) ? activity : 2,
+    activity,
     returnPath: safeSameOriginPath(params.get("return"), "/daily", origin),
     level: requestedLevel,
-    topicId: matching?.id ?? null,
+    topicId: matching.id,
   };
 }

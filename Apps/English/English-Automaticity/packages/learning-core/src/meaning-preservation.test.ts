@@ -758,22 +758,25 @@ for (const [language, forms] of [
   ],
   ["en", ["can", "could", "will", "would", "must", "should", "may", "might"]],
 ] as const)
-  test(
-    "hold modality in an otherwise valid multi-sentence repair / " + language,
-    () => {
-      const text = (m: string) =>
-        language === "de"
-          ? "Sie " + m + " das Büro verlassen."
-          : "She " + m + " leave the office.";
-      const before =
-        language === "de"
-          ? "Die Ergebnisse ist klar. "
-          : "The results is clear. ";
-      const after =
-        language === "de"
-          ? "Die Ergebnisse sind klar. "
-          : "The results are clear. ";
-      for (const a of forms) {
+  for (const a of forms)
+    test(
+      "hold modality in an otherwise valid multi-sentence repair / " +
+        language +
+        " / " +
+        a,
+      () => {
+        const text = (m: string) =>
+          language === "de"
+            ? "Sie " + m + " das Büro verlassen."
+            : "She " + m + " leave the office.";
+        const before =
+          language === "de"
+            ? "Die Ergebnisse ist klar. "
+            : "The results is clear. ";
+        const after =
+          language === "de"
+            ? "Die Ergebnisse sind klar. "
+            : "The results are clear. ";
         expect(
           compatibleTutorEdits(before + text(a), after + text(a), [], language),
         ).toBeTrue();
@@ -792,9 +795,8 @@ for (const [language, forms] of [
             ),
           ).toBeFalse();
         }
-      }
-    },
-  );
+      },
+    );
 
 // Within a single tense, preserve supported subject agreement and the
 // standard perfect construction even when the verb moves.

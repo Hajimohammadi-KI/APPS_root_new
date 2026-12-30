@@ -27,40 +27,90 @@ describe("studio helpers", () => {
     expect(safeSameOriginPath("/daily?activity=2#top", "/", origin)).toBe(
       "/daily?activity=2#top",
     );
-    expect(safeSameOriginPath("https://evil.example/daily", "/daily", origin)).toBe("/daily");
+    expect(
+      safeSameOriginPath("https://evil.example/daily", "/daily", origin),
+    ).toBe("/daily");
     expect(safeSameOriginPath(null, "/daily", origin)).toBe("/daily");
     expect(safeSameOriginPath("http://[bad", "/daily", origin)).toBe("/daily");
   });
 
   test("only a real LanguageTool payload counts as an evaluation", () => {
     expect(
-      isEvaluationResponse({ original: "a", corrected: "b", provider: "LanguageTool", checkedAt: "now", issues: [] }),
+      isEvaluationResponse({
+        original: "a",
+        corrected: "b",
+        provider: "LanguageTool",
+        checkedAt: "now",
+        issues: [],
+      }),
     ).toBe(true);
-    expect(isEvaluationResponse({ original: "a", corrected: "b", provider: "Other", checkedAt: "now", issues: [] })).toBe(false);
+    expect(
+      isEvaluationResponse({
+        original: "a",
+        corrected: "b",
+        provider: "Other",
+        checkedAt: "now",
+        issues: [],
+      }),
+    ).toBe(false);
     expect(isEvaluationResponse(null)).toBe(false);
   });
 
   test("comparable tokens drop stop words and endings", () => {
-    expect(comparableTokens("Introducing yourself clearly to your classes")).toEqual(["introduc", "yourself", "class"]);
+    expect(
+      comparableTokens("Introducing yourself clearly to your classes"),
+    ).toEqual(["introduc", "yourself", "class"]);
   });
 
   test("daily deep link picks the activity, level, topic and a safe return path", () => {
-    const entry = readStudioEntry("?from=daily&activity=3&level=A2&return=https://evil.example/x", origin);
+    const entry = readStudioEntry(
+      "?from=daily&activity=3&level=A2&return=https://evil.example/x",
+      origin,
+    );
     expect(entry?.kind).toBe("daily");
     if (entry?.kind !== "daily") return;
     expect(entry.activity).toBe(3);
     expect(entry.level).toBe("A2");
     expect(entry.returnPath).toBe("/daily");
-    expect(conversationTopics.find((topic) => topic.id === entry.topicId)?.level).toBe("A2");
+    expect(
+      conversationTopics.find((topic) => topic.id === entry.topicId)?.level,
+    ).toBe("A2");
   });
 
-  test("a non-numeric activity falls back to activity 2", () => {
+  test("only real speaking steps can earn daily credit", () => {
+    for (const activity of ["2", "3", "6"]) {
+      const entry = readStudioEntry(
+        "?from=daily&level=B1&activity=" + activity,
+        origin,
+      );
+      expect(entry?.kind === "daily" && entry.activity).toBe(Number(activity));
+    }
+    for (const suffix of [
+      "",
+      "&activity=",
+      "&activity=1",
+      "&activity=4",
+      "&activity=5",
+      "&activity=7",
+      "&activity=9",
+      "&activity=2.5",
+    ]) {
+      const entry = readStudioEntry("?from=daily&level=B1" + suffix, origin);
+      expect(entry?.kind === "daily" && entry.level).toBe("B1");
+      expect(entry?.kind === "daily" && entry.activity).toBeNull();
+    }
+  });
+
+  test("a malformed activity cannot complete the first speaking step", () => {
     const entry = readStudioEntry("?from=daily&activity=abc", origin);
-    expect(entry?.kind === "daily" && entry.activity).toBe(2);
+    expect(entry?.kind === "daily" && entry.activity).toBeNull();
   });
 
   test("integrated-skills deep link resolves the unit and a matching topic", () => {
-    const entry = readStudioEntry("?source=integrated-skills&unit=a1-introductions&level=A1", origin);
+    const entry = readStudioEntry(
+      "?source=integrated-skills&unit=a1-introductions&level=A1",
+      origin,
+    );
     expect(entry?.kind).toBe("integrated-skills");
     if (entry?.kind !== "integrated-skills") return;
     expect(entry.context).toMatchObject({ level: "A1", number: 1 });
@@ -68,14 +118,18 @@ describe("studio helpers", () => {
   });
 
   test("unknown units and plain visits open the studio normally", () => {
-    expect(readStudioEntry("?source=integrated-skills&unit=nope", origin)).toBeNull();
+    expect(
+      readStudioEntry("?source=integrated-skills&unit=nope", origin),
+    ).toBeNull();
     expect(readStudioEntry("", origin)).toBeNull();
   });
 
   test("the recording is kept only with explicit audio consent", () => {
     const audio = new Blob(["voice"], { type: "audio/webm" });
     expect(studioAudioToStore(audio, false, "a1")).toEqual({ audio: null });
-    expect(studioAudioToStore(new Blob([]), true, "a1")).toEqual({ audio: null });
+    expect(studioAudioToStore(new Blob([]), true, "a1")).toEqual({
+      audio: null,
+    });
     expect(studioAudioToStore(audio, true, "a1")).toEqual({
       audio,
       audioReferenceId: "a1",
@@ -91,7 +145,9 @@ describe("studio helpers", () => {
       category: "Grammar",
     });
     const text = "I is very happy.";
-    expect(issueSegments(text, [issue(2, 2), issue(2, 7), issue(10, 5)])).toEqual([
+    expect(
+      issueSegments(text, [issue(2, 2), issue(2, 7), issue(10, 5)]),
+    ).toEqual([
       { text: "I ", issue: null },
       { text: "is", issue: 0 },
       { text: " very ", issue: null },

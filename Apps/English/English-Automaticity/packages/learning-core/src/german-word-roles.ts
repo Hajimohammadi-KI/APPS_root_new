@@ -538,7 +538,9 @@ export function infinitiveGroup(
   }
   return (
     /(?:en|ern|eln)$/u.test(original) &&
-    /(?:^|\s)(?:das|beim|zum|vom) \p{Lu}[\p{L}-]+ $/iu.test(before) &&
+    /(?:^|\s)(?:[Dd]as|[Bb]eim|[Zz]um|[Vv]om) \p{Lu}[\p{L}-]+ $/u.test(
+      before,
+    ) &&
     predicate.test(after)
   );
 }

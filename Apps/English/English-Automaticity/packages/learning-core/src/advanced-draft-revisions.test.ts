@@ -249,6 +249,10 @@ const examples = {
         "Es wäre denkbar, dass die Maßnahme unbeabsichtigte Folgen hat. Die Maßnahme könnte unbeabsichtigte Folgen haben.",
       ],
       [
+        "Dieser Befund, das muss erwähnt werden bleibt umstritten.",
+        "Dieser Befund, das muss erwähnt werden, bleibt umstritten.",
+      ],
+      [
         "Dieses Ergebnis, das muss betont werden ist vorläufig. Wir müssen jetzt Verantwortung nehmen.",
         "Dieses Ergebnis, das muss betont werden, ist vorläufig. Wir müssen jetzt Verantwortung übernehmen.",
       ],

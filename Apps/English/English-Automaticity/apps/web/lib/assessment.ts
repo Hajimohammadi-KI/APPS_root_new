@@ -868,11 +868,10 @@ function hasTargetPhrase(source: string, phrase: string): boolean {
   const key = (token: { normalized: string; kind: string }) =>
     `${token.kind}:${token.normalized.toLocaleLowerCase("en")}`;
   return haystack.some((_, start) =>
-    needle.every(
-      (token, offset) =>
-        haystack[start + offset] &&
-        key(haystack[start + offset]!) === key(token),
-    ),
+    needle.every((token, offset) => {
+      const candidate = haystack[start + offset];
+      return candidate !== undefined && key(candidate) === key(token);
+    }),
   );
 }
 export async function evaluateResponse(

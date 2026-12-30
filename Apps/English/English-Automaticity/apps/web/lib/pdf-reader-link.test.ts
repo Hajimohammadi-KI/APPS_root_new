@@ -4,6 +4,11 @@ import { GET as openNotebook } from "../app/notebook/route";
 import { GET as openPdfReader } from "../app/pdf-reader/route";
 import { pdfReaderHrefForResource } from "./pdf-reader-link";
 
+function requiredUrl(value: string | null | undefined) {
+  if (!value) throw new Error("Missing reader URL");
+  return new URL(value);
+}
+
 const originalReaderUrl = process.env.NEXT_PUBLIC_PDF_READER_URL;
 
 afterEach(() => {
@@ -20,7 +25,7 @@ describe("shared PDF reader links", () => {
     const response = openNotebook(
       new Request("https://english.example/notebook?activity=5"),
     );
-    const location = new URL(response.headers.get("location") ?? "");
+    const location = requiredUrl(response.headers.get("location") ?? "");
 
     expect(location.origin).toBe("https://research-pdf-studio.vercel.app");
     expect(location.searchParams.get("return")).toBe(
@@ -41,7 +46,7 @@ describe("shared PDF reader links", () => {
       context: "English A1 · Reading",
     });
     expect(href).not.toBeNull();
-    const url = new URL(href ?? "");
+    const url = requiredUrl(href ?? "");
 
     expect(url.origin).toBe("http://127.0.0.1:4332");
     expect(url.pathname).toBe("/");
@@ -70,7 +75,7 @@ describe("shared PDF reader links", () => {
     const response = openPdfReader(
       new Request("https://english.example/pdf-reader?topic=present-perfect"),
     );
-    const location = new URL(response.headers.get("location") ?? "");
+    const location = requiredUrl(response.headers.get("location") ?? "");
 
     expect(response.status).toBe(307);
     expect(location.origin).toBe("https://research-pdf-studio.vercel.app");
@@ -80,12 +85,12 @@ describe("shared PDF reader links", () => {
 });
 
 test("notebook keeps English app context and rejects misleading return destinations", () => {
-  const location = new URL(
+  const location = requiredUrl(
     openNotebook(
       new Request(
         "https://english.example/notebook?return=https%3A%2F%2Fother.example%2F&returnLabel=Other&lang=de&source=foreign",
       ),
-    ).headers.get("location")!,
+    ).headers.get("location"),
   );
   expect(location.searchParams.get("return")).toBe("https://english.example/");
   expect(location.searchParams.get("returnLabel")).toBe(
@@ -95,12 +100,12 @@ test("notebook keeps English app context and rejects misleading return destinati
   expect(location.searchParams.get("source")).toBe("english-notebook");
 });
 test("notebook daily return resolves to the calling app rather than PDF Studio", () => {
-  const location = new URL(
+  const location = requiredUrl(
     openNotebook(
       new Request(
         "https://english.example/notebook?from=daily&return=%2Fdaily&activity=7",
       ),
-    ).headers.get("location")!,
+    ).headers.get("location"),
   );
   expect(location.searchParams.get("return")).toBe(
     "https://english.example/daily",
@@ -110,12 +115,12 @@ test("notebook daily return resolves to the calling app rather than PDF Studio",
 });
 
 test("PDF reader alias rejects foreign return context while preserving document parameters", () => {
-  const location = new URL(
+  const location = requiredUrl(
     openPdfReader(
       new Request(
         "https://english.example/pdf-reader?return=//other.example/path&returnLabel=Other&lang=de&source=foreign&driveId=testDocumentId123&focus=Reading",
       ),
-    ).headers.get("location")!,
+    ).headers.get("location"),
   );
   expect(location.searchParams.get("return")).toBe("https://english.example/");
   expect(location.searchParams.get("returnLabel")).toBe(
@@ -127,12 +132,12 @@ test("PDF reader alias rejects foreign return context while preserving document 
   expect(location.searchParams.get("focus")).toBe("Reading");
 });
 test("PDF reader alias resolves a same-origin relative return and retains URL fragment", () => {
-  const location = new URL(
+  const location = requiredUrl(
     openPdfReader(
       new Request(
         "https://english.example/pdf-reader?return=%2Fdaily%3Flevel%3DB1%23notebook",
       ),
-    ).headers.get("location")!,
+    ).headers.get("location"),
   );
   expect(location.searchParams.get("return")).toBe(
     "https://english.example/daily?level=B1#notebook",
@@ -142,20 +147,20 @@ test("PDF reader alias resolves a same-origin relative return and retains URL fr
 // Fehlende oder lokale Produktionskonfiguration darf keine lokale URL ausgeben.
 test("hosted fallback and explicit local environment", () => {
   delete process.env.NEXT_PUBLIC_PDF_READER_URL;
-  expect(new URL(openNotebook(new Request("http://127.0.0.1:3198/notebook")).headers.get("location")!).origin).toBe("http://127.0.0.1:4332");
+  expect(requiredUrl(openNotebook(new Request("http://127.0.0.1:3198/notebook")).headers.get("location")).origin).toBe("http://127.0.0.1:4332");
   process.env.NEXT_PUBLIC_PDF_READER_URL="http://127.0.0.1:4332/";
-  expect(new URL(openPdfReader(new Request("https://english.example/pdf-reader")).headers.get("location")!).origin).toBe("https://research-pdf-studio.vercel.app");
+  expect(requiredUrl(openPdfReader(new Request("https://english.example/pdf-reader")).headers.get("location")).origin).toBe("https://research-pdf-studio.vercel.app");
   const href=pdfReaderHrefForResource({sourceUrl:"https://drive.google.com/file/d/syntheticDocument123/view",name:"Test.pdf",focus:"Read",context:"A1",appOrigin:"https://english.example"});
-  expect(new URL(href!).origin).toBe("https://research-pdf-studio.vercel.app");
+  expect(requiredUrl(href).origin).toBe("https://research-pdf-studio.vercel.app");
   expect(pdfReaderHrefForResource({sourceUrl:"https://notgoogle.com/file/d/syntheticDocument123/view",name:"Test",focus:"Read",context:"A1"})).toBeNull();
 });
 
 test("local loopback return preserves original validated Host and port", () => {
   delete process.env.NEXT_PUBLIC_PDF_READER_URL;
   const response=openNotebook(new Request("http://localhost:3296/notebook",{headers:{host:"127.0.0.1:3296"}}));
-  expect(new URL(response.headers.get("location")!).searchParams.get("return")).toBe("http://127.0.0.1:3296/");
+  expect(requiredUrl(response.headers.get("location")).searchParams.get("return")).toBe("http://127.0.0.1:3296/");
   const unsafe=openNotebook(new Request("http://localhost:3296/notebook",{headers:{host:"other.example:3296"}}));
-  expect(new URL(unsafe.headers.get("location")!).searchParams.get("return")).toBe("http://localhost:3296/");
+  expect(requiredUrl(unsafe.headers.get("location")).searchParams.get("return")).toBe("http://localhost:3296/");
 });
 
   test("PDF handoff filters credentials and unknown parameters before leaving the app", () => {
@@ -168,7 +173,7 @@ test("local loopback return preserves original validated Host and port", () => {
     });
     for (const handler of [openNotebook, openPdfReader]) {
       const response = handler(new Request("https://english.example/pdf-reader?" + query));
-      const target = new URL(response.headers.get("location")!);
+      const target = requiredUrl(response.headers.get("location"));
       expect(target.searchParams.get("token")).toBeNull();
       expect(target.searchParams.get("sourceUrl")).toBeNull();
       expect(target.searchParams.get("return")).toBe("https://english.example/daily?level=B1");
@@ -189,6 +194,6 @@ test("local loopback return preserves original validated Host and port", () => {
       "https://drive.google.com/file/d/syntheticDocument123/view?resourcekey=SYNTHETIC",
       "https://127.0.0.1/a.pdf",
     ]) expect(href(source)).toBeNull();
-    expect(new URL(href("https://example.test/a.pdf")!).searchParams.get("sourceUrl")).toBe("https://example.test/a.pdf");
-    expect(new URL(href("https://drive.google.com/file/d/syntheticDocument123/view?usp=sharing")!).searchParams.get("driveId")).toBe("syntheticDocument123");
+    expect(requiredUrl(href("https://example.test/a.pdf")).searchParams.get("sourceUrl")).toBe("https://example.test/a.pdf");
+    expect(requiredUrl(href("https://drive.google.com/file/d/syntheticDocument123/view?usp=sharing")).searchParams.get("driveId")).toBe("syntheticDocument123");
   });

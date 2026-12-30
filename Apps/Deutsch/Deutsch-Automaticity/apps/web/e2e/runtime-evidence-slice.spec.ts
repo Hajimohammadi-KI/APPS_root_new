@@ -149,14 +149,16 @@ test("B1 writing reaches the versioned local evidence ledger", async ({
         const ledger = JSON.parse(
           localStorage.getItem("automaticity:learning-evidence:v1") ?? "{}",
         ) as { events?: Array<{ type?: string }> };
-        return ledger.events?.slice(-4).map((event) => event.type);
+        return ledger.events?.map((event) => event.type);
       }),
     )
     .toEqual([
       "learning.response.submitted.v1",
       "learning.evidence.recorded.v1",
-      "learning.delayed-recall.recorded.v1",
-      "learning.novel-transfer.recorded.v1",
+      // Repeating a stored answer immediately supplies neither a prior
+      // response 24 hours earlier nor a new independent task.
+      "learning.response.submitted.v1",
+      "learning.evidence.recorded.v1",
     ]);
 
   await page.goto("/einstellungen");
@@ -165,24 +167,33 @@ test("B1 writing reaches the versioned local evidence ledger", async ({
   const download = await downloadPromise;
   const downloadPath = await download.path();
   expect(downloadPath).not.toBeNull();
-  const exported = JSON.parse(await readFile(downloadPath!, "utf8")) as {
-    learningEvidence?: {
-      contentUnits?: Array<{ version?: string }>;
-      responses?: Array<{ mode?: string }>;
-      events?: Array<{ type?: string }>;
-    };
+  const backup = JSON.parse(await readFile(downloadPath!, "utf8")) as {
+    kind: string;
+    version: number;
+    localStorage: [string, string][];
   };
-  expect(exported.learningEvidence?.contentUnits?.at(-1)?.version).toBe(
-    "20.8.23-b1-runtime",
+  expect(backup).toMatchObject({
+    kind: "automaticity.complete-backup",
+    version: 2,
+  });
+  const ledger = new Map(backup.localStorage).get(
+    "automaticity:learning-evidence:v1",
   );
-  expect(exported.learningEvidence?.responses?.map((row) => row.mode)).toEqual([
+  expect(ledger).toBeDefined();
+  const exported = JSON.parse(ledger!) as {
+    contentUnits?: Array<{ version?: string }>;
+    responses?: Array<{ mode?: string }>;
+    events?: Array<{ type?: string }>;
+  };
+  expect(exported.contentUnits?.at(-1)?.version).toBe("20.8.23-b1-runtime");
+  expect(exported.responses?.map((row) => row.mode)).toEqual([
     "writing",
     "transfer",
   ]);
-  expect(exported.learningEvidence?.events?.map((row) => row.type)).toContain(
+  expect(exported.events?.map((row) => row.type)).not.toContain(
     "learning.delayed-recall.recorded.v1",
   );
-  expect(exported.learningEvidence?.events?.map((row) => row.type)).toContain(
+  expect(exported.events?.map((row) => row.type)).not.toContain(
     "learning.novel-transfer.recorded.v1",
   );
 });
@@ -193,6 +204,7 @@ test("B1 Gesprächsstudio persists audio evidence, reports provider failure, and
   await installSyntheticAudioCapture(page);
   // The learner opted in to keeping recordings; online checks stay off.
   await page.addInitScript(() => {
+    localStorage.setItem("deutsch-automaticity:explanation-language", "de");
     if (!localStorage.getItem("study-suite:learner-profile:v1"))
       localStorage.setItem(
         "study-suite:learner-profile:v1",
@@ -224,9 +236,9 @@ test("B1 Gesprächsstudio persists audio evidence, reports provider failure, and
     });
   });
 
-  await page.goto("/studio?from=daily&level=B1");
+  await page.goto("/studio?from=daily&activity=3&level=B1");
   await expect(page.locator(".coach-topic span")).toContainText("B1");
-  await page.getByRole("button", { name: "Record", exact: true }).click();
+  await page.getByRole("button", { name: "Aufnehmen", exact: true }).click();
   await page.getByRole("button", { name: /Stop/ }).click();
   await page.getByLabel("Dein Transkript").fill(TRANSCRIPT);
   await page.getByRole("button", { name: /Antwort auswerten/ }).click();
@@ -252,7 +264,11 @@ test("B1 Gesprächsstudio persists audio evidence, reports provider failure, and
   await expect(
     page.getByRole("heading", { name: "Prüfe deine Antwort" }),
   ).toBeVisible();
-  await page.locator(".steps button").filter({ hasText: "Replay" }).click();
+  await page.locator(".studio-step-picker summary").click();
+  await page
+    .locator(".steps button")
+    .filter({ hasText: "Wieder anhören" })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Höre deine echte Aufnahme" }),
   ).toBeVisible();
@@ -318,14 +334,14 @@ test("B1 Gesprächsstudio persists audio evidence, reports provider failure, and
     audio: { captured: true, persisted: true },
   });
   expect(saved.evidence).toMatchObject({
-    verification: { status: "verified" },
+    verification: { status: "unverified" },
     automaticityClaim: "insufficient-longitudinal-evidence",
   });
   expect(saved.audioSize).toBeGreaterThan(0);
 
   await page.getByRole("button", { name: "Meine Fehler ansehen" }).click();
   await page.locator(".steps button").filter({ hasText: "Antwort" }).click();
-  await page.getByRole("button", { name: "Record", exact: true }).click();
+  await page.getByRole("button", { name: "Aufnehmen", exact: true }).click();
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -344,7 +360,7 @@ test("B1 Gesprächsstudio persists audio evidence, reports provider failure, and
 
   const keyboardStep = page
     .locator(".steps button")
-    .filter({ hasText: "Hören" });
+    .filter({ hasText: /Hören$/u });
   await keyboardStep.focus();
   await expect(keyboardStep).toBeFocused();
   await page.keyboard.press("Enter");

@@ -330,6 +330,7 @@ function OpenResponse({
   // A pre-upgrade draft answered a different question. Let the learner recover
   // it explicitly and treat reuse as assistance, never a new unaided response.
   if (recover && slot?.draft && source) {
+    const recoveredText = slot.draft.text;
     function resolveDraft(text: string) {
       if (!slot || !source) return;
       try {
@@ -351,10 +352,10 @@ function OpenResponse({
           کپی کن.
         </p>
         <p className="ac-quote" dir="auto">
-          {slot.draft.text}
+          {recoveredText}
         </p>
         <div className="ac-actions">
-          <button type="button" onClick={() => resolveDraft(slot.draft!.text)}>
+          <button type="button" onClick={() => resolveDraft(recoveredText)}>
             {en ? "Reuse this draft" : "Entwurf übernehmen"}
           </button>
           <button type="button" onClick={() => resolveDraft("")}>

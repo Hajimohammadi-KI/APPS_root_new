@@ -431,7 +431,11 @@ export function RedTeamPanel({ language }: { language: "en" | "de" }) {
                     disabled={
                       busy || !draft[i.id] || draft[i.id] === i.workflowStatus
                     }
-                    onClick={() => void save(i.id, draft[i.id]!)}
+                    onClick={() => {
+                      const status = draft[i.id];
+                      if (status && status !== i.workflowStatus)
+                        void save(i.id, status);
+                    }}
                   >
                     {w.save}
                   </button>

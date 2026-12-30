@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 const JOURNAL =
   "Ich lerne, weil ich Zeit habe. Wir gehen, weil es spät ist. Sie wartet, weil er noch arbeitet. Ich bleibe, weil ich müde bin. Er liest, weil das Buch spannend ist. Wir lachen, weil sie lustig ist.";
 
-test("local writing and a failed online review remain unverified in saved evidence", async ({
+test("local writing stays unverified and a failed review creates no new evidence", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -63,24 +63,19 @@ test("local writing and a failed online review remain unverified in saved eviden
     .getByLabel("Richtige Fassung")
     .fill("Ich bleibe, weil ich müde bin.");
   await page.getByRole("button", { name: "Antwort prüfen" }).click();
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const ledger = JSON.parse(
-          localStorage.getItem("automaticity:learning-evidence:v1") ?? "{}",
-        );
-        return {
-          count: ledger.evidence?.length,
-          verification: ledger.evidence?.at(-1)?.verification,
-        };
-      }),
-    )
-    .toEqual({
-      count: 2,
-      verification: {
-        status: "unverified",
-        provider: "offline",
-        reason: "unverified-evaluation",
+  await expect(
+    page.getByText(/Das Wiederholungsintervall bleibt unverändert/),
+  ).toBeVisible();
+  const ledger = await page.evaluate(
+    () =>
+      JSON.parse(
+        localStorage.getItem("automaticity:learning-evidence:v1") ?? "{}",
+      ) as {
+        evidence: { verification: { status: string } }[];
+        responses: { inputText: string }[];
       },
-    });
+  );
+  expect(ledger.evidence).toHaveLength(1);
+  expect(ledger.responses.map((row) => row.inputText)).toEqual([JOURNAL]);
+  expect(ledger.evidence[0]?.verification.status).toBe("unverified");
 });

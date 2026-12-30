@@ -294,7 +294,7 @@ export type Mark = {
 };
 // Keep only bounded numeric summaries. Old notes and unreadable measurements
 // have no timing evidence, and a missing measurement never means zero sound.
-function timing(value: unknown): SoundTiming | null {
+function timing(value: unknown): (SoundTiming & { onsetMs: number }) | null {
   if (!value || typeof value !== "object") return null;
   const { decodedMs, activeMs, onsetMs, gaps } = value as SoundTiming;
   if (
@@ -484,19 +484,23 @@ export function transferDays(
 
 // Compare the median per recording, not the daily total. More attempts alone
 // must not look like a change in the length of one independent response.
-export function soundSummary(samples: readonly SoundTiming[]) {
+export function soundSummary(recordings: readonly SoundTiming[]) {
+  const samples = recordings.map(timing).filter((value) => value !== null);
   if (!samples.length) return null;
   const median = (values: number[]) => {
     const sorted = values.sort((a, b) => a - b);
     const middle = Math.floor(sorted.length / 2);
-    return sorted.length % 2
-      ? sorted[middle]!
-      : (sorted[middle - 1]! + sorted[middle]!) / 2;
+    const upper = sorted[middle];
+    if (upper === undefined) throw new RangeError("Empty timing sample");
+    if (sorted.length % 2) return upper;
+    const lower = sorted[middle - 1];
+    if (lower === undefined) throw new RangeError("Missing lower median");
+    return (lower + upper) / 2;
   };
   return {
     count: samples.length,
     activeMs: median(samples.map((t) => t.activeMs)),
-    onsetMs: median(samples.map((t) => t.onsetMs!)),
+    onsetMs: median(samples.map((t) => t.onsetMs)),
     gaps: median(samples.map((t) => t.gaps)),
   };
 }

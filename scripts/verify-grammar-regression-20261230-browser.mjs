@@ -8,6 +8,10 @@ assert.equal(bases.length,2);
 for(const base of bases) assert.equal(new URL(base).hostname,"127.0.0.1");
 const cases={
  en:[
+  ["She is more tall than wide.",null],
+  ["She is more kind than clever.",null],
+  ["She is more tall than me.","She is taller than me."],
+  ["She is more tall than John.","She is taller than John."],
   ["He prevented me to leave.","He prevented me from leaving."],
   ["All the students has finished.","All the students have finished."],
   ["The two boxes is heavy.","The two boxes are heavy."],
@@ -39,6 +43,11 @@ const cases={
   ["I bought two furniture items from the shop.",null],
  ],
  de:[
+  ["Vor dem Essen gehe ich spazieren.",null],
+  ["Nach dem Essen gehen wir spazieren.",null],
+  ["Nach dem Essen will ich lesen.",null],
+  ["An deiner Stelle ich würde warten.","An deiner Stelle würde ich warten."],
+  ["Dieses Ergebnis, das muss betont werden ist vorläufig.","Dieses Ergebnis, das muss betont werden, ist vorläufig."],
   ["Das ist der Mann, den mir geholfen hat.","Das ist der Mann, der mir geholfen hat."],
   ["Sie hilft den alte Frau.","Sie hilft der alten Frau."],
   ["Wenn ich mehr Zeit hätte, ich würde reisen.",null,null,false,"grammar",["Wenn ich mehr Zeit hätte, würde ich reisen."]],
@@ -78,7 +87,7 @@ const cases={
  ],
 };
 let total=0;
-for(const [kind,browserType,options] of [["chromium",chromium,{channel:"msedge"}],["webkit",webkit,{}]]){
+for(const [kind,browserType,options] of [["chromium",chromium,process.env.PLAYWRIGHT_CHROMIUM_CHANNEL === "chromium-headless-shell" ? {} : {channel:"msedge"}],["webkit",webkit,{}]]){
  const browser=await browserType.launch(options);
  try{
   for(const [index,lang] of ["en","de"].entries()){

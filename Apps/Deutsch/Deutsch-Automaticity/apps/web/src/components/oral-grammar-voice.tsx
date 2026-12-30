@@ -141,7 +141,7 @@ export function OralGrammarVoice({
       <strong>{bi("title")}</strong>
       <p role="status">{bi(available ? state.status : "unsupported")}</p>
       {state.status === "ready" ? (
-        // biome-ignore lint/a11y/useMediaCaption: Eigene freiwillige Aufnahme ohne Transkription; die vollständige Übung bleibt auch ohne Audio nutzbar.
+        // Eigene freiwillige Aufnahme ohne Transkription; die vollständige Übung bleibt auch ohne Audio nutzbar.
         <audio
           ref={setPlayer}
           controls

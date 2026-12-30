@@ -190,6 +190,8 @@ One of the staff is absent.
 We arrived to the sound of music.
 We arrived to the station being closed.
 She is more tall than wide.
+It is more long than wide.
+She is more kind than clever.
 The more students work, the more they learn.
 I insist that the model be tested.
 Were the model wrong, we would know.

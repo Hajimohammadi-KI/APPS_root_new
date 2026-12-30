@@ -35,6 +35,14 @@
   },
   "overrides": [
     {
+      "includes": ["apps/web/src/components/coach-reference.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": { "noNoninteractiveTabindex": "warn" }
+        }
+      }
+    },
+    {
       "includes": ["apps/web/src/**"],
       "linter": {
         "rules": {

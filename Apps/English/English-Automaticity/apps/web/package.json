@@ -7,7 +7,7 @@
     "build": "bun ../../packages/learning-core/src/automaticity/audit-curriculum-cli.ts public/learning-core/curriculum-en.json && bun ../../../../../scripts/language-apps-roadmap.mjs --check --app=en && bun ../../../../../scripts/build-local-transcription.mjs && node ../../node_modules/next/dist/bin/next build --turbopack",
     "start": "node ../../scripts/start-standalone.mjs",
     "typecheck": "node ../../node_modules/typescript/bin/tsc --noEmit",
-    "lint": "node node_modules/@biomejs/biome/bin/biome lint ."
+    "lint": "node node_modules/@biomejs/biome/bin/biome lint . && node node_modules/@biomejs/biome/bin/biome lint --only=a11y public/replacements/en/daily.html public/replacements/en/grammar.html"
   },
   "dependencies": {
     "@automaticity/learning-core": "workspace:*",

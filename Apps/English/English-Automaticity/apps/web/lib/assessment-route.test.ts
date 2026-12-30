@@ -171,3 +171,39 @@ test("cross-origin and oversized streamed requests never reach proofreading", as
   ).toBe(413);
   expect(count).toBe(0);
 });
+
+// Nur eindeutig gekennzeichnete JSON-Anfragen duerfen den Dienst erreichen.
+test("malformed media types and content length never reach provider", async () => {
+  let calls = 0;
+  const fetcher = mock(() => {
+    calls++;
+    return Response.json({ matches: [] });
+  });
+  for (const [headers, status] of [
+    [{ "content-type": "application/jsonx" }, 415],
+    [{ "content-type": "application/json-patch+json" }, 415],
+    [{ "content-type": "application/json", "content-length": "-1" }, 400],
+    [
+      { "content-type": "application/json", "content-length": "not-a-number" },
+      400,
+    ],
+    [{ "content-type": "application/json", "content-length": "0, 10" }, 400],
+  ] as const) {
+    const r = new Request("https://example.invalid/api/assessment", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ text: "A synthetic example.", consent: true }),
+    });
+    expect(
+      (
+        await handleAssessmentRequest(
+          r,
+          endpoint,
+          fetcher,
+          createGrammarRateLimiter(),
+        )
+      ).status,
+    ).toBe(status);
+  }
+  expect(calls).toBe(0);
+});

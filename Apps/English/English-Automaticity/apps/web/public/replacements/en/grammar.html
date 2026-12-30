@@ -1397,7 +1397,7 @@
       <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">
-            <svg class="icon" viewBox="0 0 36 36">
+            <svg aria-hidden="true" focusable="false" class="icon" viewBox="0 0 36 36">
               <circle cx="18" cy="20" r="11" />
               <circle cx="14" cy="18" r="1.2" />
               <circle cx="22" cy="18" r="1.2" />
@@ -1422,7 +1422,7 @@
           role="img"
           aria-label="Friendly purple study mascot beside books and a plant"
         >
-          <svg viewBox="0 0 292 255" xmlns="http://www.w3.org/2000/svg">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 292 255" xmlns="http://www.w3.org/2000/svg">
             <defs>
               <linearGradient id="bodyG" x1="0" y1="0" x2="1" y2="1">
                 <stop stop-color="#8268d8" />
@@ -1490,7 +1490,7 @@
           </svg>
         </div>
       </aside>
-      <button
+      <button type="button"
         class="drawer-scrim"
         id="scrim"
         aria-label="Close navigation"
@@ -1499,17 +1499,17 @@
       <div class="shell">
         <header class="topbar">
           <div class="page-id">
-            <button
+            <button type="button"
               class="ghost-btn mobile-menu"
               id="menuBtn"
               aria-controls="sidebar"
               aria-expanded="false"
               aria-label="Open navigation"
             >
-              <svg class="icon"><use href="#i-menu" /></svg>
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-menu" /></svg>
             </button>
             <div class="page-icon">
-              <svg class="icon"><use href="#i-book" /></svg>
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-book" /></svg>
             </div>
             <div>
               <h2>Grammar Lab</h2>
@@ -1518,26 +1518,26 @@
               </p>
             </div>
           </div>
-          <div class="header-actions" aria-label="Application controls">
+          <section class="header-actions" aria-label="Application controls">
             <div class="pill hide-mobile">
               <span class="status-dot"></span
               ><span class="online-label">Practice on this device</span>
             </div>
-            <button class="pill hide-tablet" id="rulerBtn" aria-pressed="false">
-              <svg class="icon"><use href="#i-sliders" /></svg>Reading ruler
+            <button type="button" class="pill hide-tablet" id="rulerBtn" aria-pressed="false">
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-sliders" /></svg>Reading ruler
             </button>
-            <button class="pill hide-mobile" data-action="help">
-              <svg class="icon"><use href="#i-help" /></svg>Help
+            <button type="button" class="pill hide-mobile" data-action="help">
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-help" /></svg>Help
             </button>
-            <button
+            <button type="button"
               class="primary-btn"
               data-action="install"
               aria-label="Installation guide"
             >
-              <svg class="icon"><use href="#i-download" /></svg
+              <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-download" /></svg
               ><span class="button-text">Installation guide</span>
             </button>
-          </div>
+          </section>
         </header>
 
         <main class="workspace" id="grammar-main" tabindex="-1">
@@ -1559,7 +1559,7 @@
                     id="topicSearch"
                     type="search"
                     placeholder="Search topics..."
-                    autocomplete="off" /><svg class="icon">
+                    autocomplete="off" /><svg aria-hidden="true" focusable="false" class="icon">
                     <use href="#i-search" /></svg
                 ></label>
                 <span
@@ -1584,8 +1584,8 @@
                 ><span>•</span
                 ><h1 id="lessonTitle">Verb be: am/is/are</h1>
               </div>
-              <button class="use-btn" data-action="use-today">
-                <svg
+              <button type="button" class="use-btn" data-action="use-today">
+                <svg aria-hidden="true" focusable="false"
                   class="icon"
                   style="vertical-align: middle; margin-right: 6px"
                 >
@@ -1601,7 +1601,7 @@
               ></div>
               <article class="goal-card">
                 <div class="goal-star">
-                  <svg class="icon"><use href="#i-star" /></svg>
+                  <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-star" /></svg>
                 </div>
                 <div>
                   <p class="eyebrow">Can-do goal</p>
@@ -1622,12 +1622,12 @@
                       Correct the sentence: I am agree.
                     </h3>
                   </div>
-                  <button
+                  <button type="button"
                     class="audio-btn"
                     id="audioBtn"
                     aria-label="Read prompt aloud"
                   >
-                    <svg class="icon"><use href="#i-volume" /></svg>
+                    <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-volume" /></svg>
                   </button>
                 </div>
                 <div id="intentRow" hidden dir="rtl" lang="fa">
@@ -1654,25 +1654,25 @@
                   />
                 </div>
                 <div class="exercise-actions">
-                  <button
+                  <button type="button"
                     class="ghost-btn"
                     id="previousBtn"
                     aria-label="Previous exercise"
                   >
                     ← Previous
                   </button>
-                  <button class="primary-btn" id="checkBtn">
-                    <svg class="icon"><use href="#i-check" /></svg>Check answer
+                  <button type="button" class="primary-btn" id="checkBtn">
+                    <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-check" /></svg>Check answer
                   </button>
-                  <button class="ghost-btn" id="hintBtn">
-                    <svg class="icon"><use href="#i-bulb" /></svg>Hint
+                  <button type="button" class="ghost-btn" id="hintBtn">
+                    <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-bulb" /></svg>Hint
                   </button>
-                  <button class="ghost-btn" id="modelBtn">Show a model</button>
-                  <button class="ghost-btn" id="ownWritingBtn">
+                  <button type="button" class="ghost-btn" id="modelBtn">Show a model</button>
+                  <button type="button" class="ghost-btn" id="ownWritingBtn">
                     تمرین جملهٔ خودم
                   </button>
-                  <button class="ghost-btn" id="nextBtn">
-                    Next task<svg class="icon"><use href="#i-arrow" /></svg>
+                  <button type="button" class="ghost-btn" id="nextBtn">
+                    Next task<svg aria-hidden="true" focusable="false" class="icon"><use href="#i-arrow" /></svg>
                   </button>
                 </div>
                 <div
@@ -1691,8 +1691,8 @@
                       autocomplete="off"
                       placeholder="Revise your sentence"
                     />
-                    <button class="ghost-btn" id="repairBtn">
-                      <svg class="icon"><use href="#i-check" /></svg>Confirm
+                    <button type="button" class="ghost-btn" id="repairBtn">
+                      <svg aria-hidden="true" focusable="false" class="icon"><use href="#i-check" /></svg>Confirm
                       correction
                     </button>
                   </div>
@@ -1876,11 +1876,11 @@
         <div
           style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px"
         >
-          <button class="primary-btn" id="dailyReturnBtn">
+          <button type="button" class="primary-btn" id="dailyReturnBtn">
             OK · Return to Today's Practice</button
-          ><button class="ghost-btn" id="dailyRepeatBtn">
+          ><button type="button" class="ghost-btn" id="dailyRepeatBtn">
             Repeat this exercise</button
-          ><button class="ghost-btn" id="dailyMistakesBtn">
+          ><button type="button" class="ghost-btn" id="dailyMistakesBtn">
             Review my mistakes
           </button>
         </div>
@@ -2339,7 +2339,7 @@
             <div class="topic-list">${topics
               .map((topic) => {
                 const count = topicCompleted(level, topic);
-                return `<button class="topic ${level === progress.activeLevel && topic === progress.activeTopic ? "active" : ""}" data-level="${level}" data-topic="${topic}"><span class="topic-dot"></span><span class="topic-label">${topic}</span><span class="topic-count">${count}/${exerciseCount(level, topic)}</span></button>`;
+                return `<button type="button" class="topic ${level === progress.activeLevel && topic === progress.activeTopic ? "active" : ""}" data-level="${level}" data-topic="${topic}"><span class="topic-dot"></span><span class="topic-label">${topic}</span><span class="topic-count">${count}/${exerciseCount(level, topic)}</span></button>`;
               })
               .join("")}</div></details>`;
             })

@@ -118,6 +118,7 @@ export function TopicOptions({
       <section className="mode-cards" aria-label="Practice mode">
         {modeCards.map(([mode, icon, title, description], index) => (
           <button
+            type="button"
             disabled={disabled}
             key={mode}
             className={`mode ${practiceMode === mode ? "active-mode" : ""}`}

@@ -3,12 +3,17 @@ import { cn } from "@/lib/utils";
 
 export function Label({
   className,
+  htmlFor,
+  children,
   ...props
-}: React.LabelHTMLAttributes<HTMLLabelElement>) {
+}: React.LabelHTMLAttributes<HTMLLabelElement> & { htmlFor: string }) {
   return (
     <label
-      className={cn("text-sm font-bold leading-none", className)}
       {...props}
-    />
+      htmlFor={htmlFor}
+      className={cn("text-sm font-bold leading-none", className)}
+    >
+      {children}
+    </label>
   );
 }

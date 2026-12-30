@@ -69,6 +69,33 @@ for (const right of bare.split(" ")) put("ge" + right, right, false);
 const prefix =
   /^(?:zurück|zusammen|vorbei|weiter|wieder|kennen|teil|fern|fest|los|weg|auf|aus|ein|mit|nach|vor|her|hin|ab|an|zu|um)(?=ge)/u;
 
+// Nur ein erkennbares Prüfungsobjekt oder Passivsubjekt löst die Rückfrage
+// aus. Nach/in einer Prüfung kann man tatsächlich gesessen haben.
+export function examSittingContext(text: string): boolean {
+  const exam =
+    "(?:(?:eine?|die|das|diese?|meine?|deine?|unsere?|seine?|ihre?) )?(?:schriftliche |mündliche )?(?:Prüfung(?:en)?|Klausur(?:en)?|Examen)";
+  const modifier =
+    "(?:(?:heute|gestern|morgen|noch|schon|bereits|unbedingt|bald|erneut|online) )*";
+  const passive = new RegExp(
+    "^(?:" +
+      exam +
+      ") (?:(?:muss|müssen|musste|mussten|soll|sollen|sollte|sollten|kann|können|wird|werden|wurde|wurden) )" +
+      modifier +
+      "gesitzt(?: (?:werden|worden))?[.!?]?$",
+    "iu",
+  );
+  const active = new RegExp(
+    "^(?:ich|du|er|sie|wir|ihr) (?:habe|hast|hat|haben|habt|hatte|hatten) " +
+      modifier +
+      exam +
+      " " +
+      modifier +
+      "gesitzt[.!?]?$",
+    "iu",
+  );
+  return passive.test(text.trim()) || active.test(text.trim());
+}
+
 /**
  * The participle a learner form stands for, or null for any other word. With
  * the words around it, a form of two verbs ("geholen") is read by them.
@@ -78,6 +105,12 @@ export function intendedParticiple(
   before?: string,
   after?: string,
 ) {
+  if (
+    word === "gesitzt" &&
+    before !== undefined &&
+    examSittingContext(before + word + (after ?? ""))
+  )
+    return null;
   const two =
     before === undefined
       ? undefined

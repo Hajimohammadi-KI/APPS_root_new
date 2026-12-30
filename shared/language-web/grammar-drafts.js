@@ -18,6 +18,10 @@ window.createGrammarDrafts = ({
   let readable = true;
   // Eine bereits lokal bearbeitete Antwort bleibt im geöffneten Tab sichtbar.
   const owned = new Set();
+  // Fokus kann vor dem ersten input-Ereignis eintreten. In diesem kurzen
+  // Zeitfenster darf ein fremdes Storage-Ereignis weder Text noch Cursor setzen.
+  const editing = new Set();
+  const protectedField = (field) => owned.has(field) || editing.has(field);
 
   const validate = (draft) => {
     if (
@@ -92,14 +96,15 @@ window.createGrammarDrafts = ({
     // lokal getippte Felder werden dagegen nicht stillschweigend ersetzt.
     if(protectOwned) draft = {
       ...draft,
-      ...(owned.has("answer") ? {answer:answer.value}:{}),
-      ...(intent&&owned.has("intent") ? {intent:intent.value}:{}),
+      ...(protectedField("answer") ? {answer:answer.value}:{}),
+      ...(intent&&protectedField("intent") ? {intent:intent.value}:{}),
     };
     const changed =
       answer.value !== draft.answer ||
       (intent && intent.value !== draft.intent);
-    answer.value = draft.answer;
-    if (intent) intent.value = draft.intent;
+    // Auch eine identische Zuweisung kann die aktuelle Textauswahl aufheben.
+    if (answer.value !== draft.answer) answer.value = draft.answer;
+    if (intent && intent.value !== draft.intent) intent.value = draft.intent;
     assisted ||= draft.assisted;
     known = draft;
     if (changed) onChange?.();
@@ -125,7 +130,7 @@ window.createGrammarDrafts = ({
       };
       if (divergent) draft.conflictVersions = preserve(current, current);
       persist(draft);
-      display(draft);
+      display(draft,true);
       if (divergent || legacyConflict) onConflict?.();
     } catch {
       onError();
@@ -161,8 +166,21 @@ window.createGrammarDrafts = ({
       onError();
     }
   };
-  answer.addEventListener("input", save);
-  intent?.addEventListener("input", save);
+  const watch = (input, field) => {
+    if (!input) return;
+    input.addEventListener("focus", () => editing.add(field));
+    input.addEventListener("blur", () => {
+      editing.delete(field);
+      // Nur ein unveraendertes Feld uebernimmt nach Fokusverlust den neuen Stand.
+      if (!owned.has(field)) refresh();
+    });
+    input.addEventListener("input", () => {
+      owned.add(field);
+      save();
+    });
+  };
+  watch(answer, "answer");
+  watch(intent, "intent");
   window.addEventListener?.("storage", refresh);
   return {
     load(identity) {

@@ -5,8 +5,15 @@ import {
 
 const MAX_JSON_BYTES = 64 * 1024;
 async function boundedJSON(request: Request): Promise<unknown> {
-  const length = Number(request.headers.get("content-length"));
-  if (Number.isFinite(length) && length > MAX_JSON_BYTES)
+  const declaredLength = request.headers.get("content-length");
+  // Mehrdeutige oder negative Laengenangaben nicht als JSON akzeptieren.
+  if (declaredLength !== null && !/^\d+$/.test(declaredLength))
+    throw new Error("Invalid content length");
+  const length = declaredLength === null ? null : Number(declaredLength);
+  if (
+    length !== null &&
+    (!Number.isSafeInteger(length) || length > MAX_JSON_BYTES)
+  )
     throw new RangeError("Request too large");
   if (!request.body) throw new Error("Missing body");
   const reader = request.body.getReader(),
@@ -18,7 +25,7 @@ async function boundedJSON(request: Request): Promise<unknown> {
       if (next.done) break;
       bytes += next.value.byteLength;
       if (bytes > MAX_JSON_BYTES) {
-        await reader.cancel();
+        await reader.cancel().catch(() => undefined);
         throw new RangeError("Request too large");
       }
       chunks.push(next.value);
@@ -62,10 +69,9 @@ export async function handleAssessmentRequest(
       { status: 403, headers },
     );
   if (
-    !request.headers
-      .get("content-type")
-      ?.toLowerCase()
-      .startsWith("application/json")
+    !/^application\/json(?:\s*;|$)/i.test(
+      request.headers.get("content-type") ?? "",
+    )
   )
     return Response.json(
       { error: "Expected a JSON body." },

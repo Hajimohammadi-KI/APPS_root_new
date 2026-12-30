@@ -15,7 +15,14 @@ for(const engine of [chromium,webkit]){
    const a=await ctx.newPage(),b=await ctx.newPage();await Promise.all([a.goto(url),b.goto(url)]);
    for(const p of [a,b]){await expect(p.locator("#answerInput")).toBeVisible();await p.waitForFunction(()=>typeof window.AutomaticityText?.withLearningWriteLock==="function");}
    const [first,second]=lang==="en"?["I am ready for class.","I was ready yesterday."]:["Ich bin heute bereit.","Ich war gestern bereit."];
-   await a.locator("#answerInput").fill(first);await b.locator("#answerInput").fill(second);
+   // Das Storage-Ereignis deterministisch zwischen Fokus und erste Eingabe setzen.
+   await b.locator("#answerInput").focus();
+   await b.evaluate(()=>{window.qaDraftRemoteSeen=false;window.addEventListener("storage",event=>{if(event.key?.includes(":grammar-draft:")&&event.key.endsWith(":merged"))window.qaDraftRemoteSeen=true;});});
+   await a.evaluate(value=>{const input=document.querySelector("#answerInput");input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));},first);
+   await b.waitForFunction(()=>window.qaDraftRemoteSeen);
+   assert.equal(await b.locator("#answerInput").inputValue(),"");
+   await b.locator("#answerInput").fill(second);
+   assert.equal(await b.locator("#answerInput").inputValue(),second);
    for(const p of [a,b])if(await p.locator("#intentInput").isVisible()&&await p.locator("#intentInput").isEnabled())await p.locator("#intentInput").fill("من برای کلاس آماده هستم.");
    // Eine echte laufende Schreibtransaktion hält denselben leeren Mutex.
    await a.evaluate(async key=>{

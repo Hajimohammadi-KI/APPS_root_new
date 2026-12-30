@@ -56,9 +56,9 @@ export function DailyContextBar({
       className="daily-context-bar"
       aria-label="Today's practice navigation"
     >
-      <button onClick={onPrevious}>← Previous</button>
+      <button type="button" onClick={onPrevious}>← Previous</button>
       <strong>Today’s speaking practice · activity {activity}</strong>
-      <button onClick={onReturn}>Return to Today’s Practice</button>
+      <button type="button" onClick={onReturn}>Return to Today’s Practice</button>
     </section>
   );
 }
@@ -72,11 +72,11 @@ export function IntegratedContextBar({
       className="daily-context-bar"
       aria-label="Integrated Skills navigation"
     >
-      <button onClick={onReturn}>← Integrated Skills</button>
+      <button type="button" onClick={onReturn}>← Integrated Skills</button>
       <strong>
         {context.level} · Unit {context.number} · {context.title}
       </strong>
-      <button onClick={onReturn}>Return to lesson</button>
+      <button type="button" onClick={onReturn}>Return to lesson</button>
     </section>
   );
 }
@@ -117,14 +117,16 @@ export function StepPicker({
           : `Step ${active + 1} / ${stepLabels.length}`}{" "}
         · {labels[active]}
       </summary>
-      <div
+      <nav
         className="steps"
         aria-label={persian ? "گام‌های تمرین" : "Practice steps"}
       >
         {labels.map((step, index) => (
           <button
+            type="button"
             key={step}
             onClick={() => onSelect(index)}
+            aria-current={active === index ? "step" : undefined}
             className={active === index ? "active" : ""}
           >
             <b>{index + 1}</b>
@@ -132,7 +134,7 @@ export function StepPicker({
             <span>{step}</span>
           </button>
         ))}
-      </div>
+      </nav>
     </details>
   );
 }
@@ -483,10 +485,11 @@ export function RecordCard({
           />
         )}
         <div className="record-controls">
-          <button onClick={onReplay} disabled={!audioUrl}>
+          <button type="button" onClick={onReplay} disabled={!audioUrl}>
             ♧ Replay
           </button>
           <button
+            type="button"
             onClick={onRecord}
             disabled={starting || recordingState !== "idle"}
           >
@@ -504,15 +507,17 @@ export function RecordCard({
             </button>
           )}
           <button
+            type="button"
             onClick={onPauseOrResume}
             disabled={recordingState === "idle"}
           >
             Ⅱ {recordingState === "paused" ? "Resume" : "Pause"}
           </button>
-          <button onClick={onStop} disabled={recordingState === "idle"}>
+          <button type="button" onClick={onStop} disabled={recordingState === "idle"}>
             ■ Stop
           </button>
           <button
+            type="button"
             className="primary"
             disabled={
               evaluating ||
@@ -609,11 +614,11 @@ export function DailyCompleteDialog({
           Today’s conversation practice is complete.
         </h2>
         <p>Your recording, transcript, corrections, and result were saved.</p>
-        <button className="primary" onClick={onReturn}>
+        <button type="button" className="primary" onClick={onReturn}>
           OK · Return to Today’s Practice
         </button>
-        <button onClick={onPractiseAgain}>Practise again</button>
-        <button onClick={onReviewMistakes}>Review my mistakes</button>
+        <button type="button" onClick={onPractiseAgain}>Practise again</button>
+        <button type="button" onClick={onReviewMistakes}>Review my mistakes</button>
       </section>
     </div>
   );

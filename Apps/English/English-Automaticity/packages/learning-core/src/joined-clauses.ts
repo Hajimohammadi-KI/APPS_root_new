@@ -418,7 +418,10 @@ function english(all: readonly Token[]) {
     if (!main.pronoun && !enHelper.test(verb) && !comma) {
       // The man with the watch and his wife have …
       const forms = englishReading(verb)?.forms;
-      if (!forms?.has("past")) continue;
+      // Bei einem klar erkennbaren Subjektpronomen nach der Konjunktion
+      // kann auch der erste finite Präsenssatz einen eigenen Satz bilden.
+      // Weitere Schranken (z. B. Verben mit Satzobjekt) bleiben bestehen.
+      if (!forms?.has("past") && !next.sure) continue;
     }
     // Do you and your brother …
     if (enHelper.test(left[0]!.w)) continue;

@@ -110,15 +110,12 @@ export function IntegratedReceptiveSample({
         lang={language}
       >
         <p className="text-sm leading-6 text-muted-foreground">{scope}</p>
-        <div
-          className="flex flex-wrap gap-2"
-          role="group"
-          aria-label={label(
+        <fieldset className="flex min-w-0 flex-wrap gap-2 border-0 p-0">
+          <legend className="sr-only">{label(
             "مهارت تمرین",
             "Practice skill",
             "Übungsfertigkeit",
-          )}
-        >
+          )}</legend>
           <button
             type="button"
             aria-pressed={mode === "reading"}
@@ -141,7 +138,7 @@ export function IntegratedReceptiveSample({
           >
             {label("شنیدن", "Listening", "Hören")}
           </button>
-        </div>
+        </fieldset>
         <section
           data-receptive-mode="reading"
           hidden={mode !== "reading"}

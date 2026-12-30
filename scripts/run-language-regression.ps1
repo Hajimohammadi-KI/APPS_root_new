@@ -1,5 +1,5 @@
 ﻿param(
-  [string]$Release = "2026.12.30.20",
+  [string]$Release = "2026.12.30.21",
   [string]$PreviousRelease = "2026.12.30.19",
   [switch]$Build,
   [string]$EnglishUrl,
@@ -22,7 +22,12 @@ function Run-Check([string]$Name,[string]$Directory,[string]$Command,[string[]]$
   $Log=Join-Path $OutputDirectory ($Name+'.txt')
   Push-Location -LiteralPath $Directory
   try {
-    & $Command @Arguments *> $Log
+    # Bun schreibt Statusmeldungen auf stderr. Nur sein Exitcode entscheidet.
+    $ErrorActionPreference = 'Continue'
+    $PSNativeCommandUseErrorActionPreference = $false
+    $Executable=Get-Command $Command -CommandType Application -ErrorAction Stop
+    $LASTEXITCODE=1
+    & $Executable.Source @Arguments *> $Log
     $Code=$LASTEXITCODE
   } catch {
     $_ | Out-File -LiteralPath $Log -Append
@@ -37,6 +42,7 @@ function Run-Check([string]$Name,[string]$Directory,[string]$Command,[string[]]$
 Run-Check 'core-parity' $Root 'node' @('shared/learning-core/sync-workspaces.mjs','--check')
 Run-Check 'staff-parity' $Root 'node' @('scripts/sync-staff-workspace.mjs','--check')
 Run-Check 'home-parity' $Root 'bun' @('scripts/sync-language-home.ts','--check')
+Run-Check 'web-parity' $Root 'node' @('scripts/sync-language-web.mjs','--check')
 Run-Check 'roadmap-parity' $Root 'bun' @('scripts/language-apps-roadmap.mjs','--check')
 Run-Check 'core-en' (Join-Path $English 'packages\learning-core') 'bun' @('test','--isolate','src')
 Run-Check 'core-de' (Join-Path $German 'packages\learning-core') 'bun' @('test','--isolate','src')
@@ -50,7 +56,7 @@ if($Build){
   Run-Check 'build-de' (Join-Path $German 'apps\web') 'bun' @('run','build')
 }
 if($EnglishUrl){
-  foreach($Name in @('verify-staff-onboarding-gate-browser','verify-staff-own-password-browser','verify-grammar-write-lock-browser','verify-support-receipt-recovery-browser','verify-support-reflow-browser','verify-placement-finalization-browser','verify-grammar-context-safety-browser','verify-grammar-context-completion-browser','verify-language-route-matrix-browser','verify-placement-concurrency-browser','verify-placement-recovery-browser','verify-progress-sync')){
+  foreach($Name in @('verify-staff-onboarding-gate-browser','verify-staff-own-password-browser','verify-grammar-write-lock-browser','verify-support-receipt-recovery-browser','verify-support-reflow-browser','verify-placement-finalization-browser','verify-grammar-context-safety-browser','verify-grammar-context-completion-browser','verify-grammar-regression-20261230-browser','verify-language-route-matrix-browser','verify-placement-concurrency-browser','verify-placement-recovery-browser','verify-progress-sync')){
     Run-Check $Name $Root 'node' @("scripts/$Name.mjs",$EnglishUrl,$GermanUrl)
   }
   Run-Check 'german-weak-dative-browser' $Root 'node' @('scripts/verify-german-weak-dative-browser.mjs',$GermanUrl)

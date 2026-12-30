@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { matchesReferenceAnswer } from "@automaticity/learning-core/reference-answer";
 import {
   Award,
@@ -211,6 +211,7 @@ function ErrorRepairCard({ error }: Readonly<{ error: ErrorRecord }>) {
     recordErrorRepairHelp,
     recordErrorRepairHelpClosed,
   } = useLearnerState();
+  const answerId = useId();
   const [answer, setAnswer] = useState("");
   const [message, setMessage] = useState("");
   const [showCorrection, setShowCorrection] = useState(false);
@@ -354,11 +355,12 @@ function ErrorRepairCard({ error }: Readonly<{ error: ErrorRecord }>) {
           ))}
         </ol>
 
-        <label className="grid gap-1.5 text-sm font-medium">
+        <label htmlFor={answerId} className="grid gap-1.5 text-sm font-medium">
           {showCorrection
             ? "Korrekte Fassung mit Hilfe üben"
             : "Korrekte Fassung ohne Vorlage schreiben"}
           <Input
+            id={answerId}
             value={answer}
             onChange={(event) => setAnswer(event.target.value)}
             placeholder="Satz vollständig neu schreiben"

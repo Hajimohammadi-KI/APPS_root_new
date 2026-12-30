@@ -2,7 +2,7 @@
 // against the same sentence. A later comma, tense or case edit cannot
 // silently move the span belonging to another issue.
 import type { Offer } from "./advanced-writing";
-import { intendedParticiple } from "./german-participles";
+import { intendedParticiple, examSittingContext } from "./german-participles";
 import { relativeDas } from "./german-relative-das";
 
 // Indirect questions keep the learner's question word and speaker.
@@ -162,6 +162,9 @@ function correspondence(s: string, add: Offer) {
     /(?:^| )([a-zäöüß]+)(?=$|,| (?:und|aber|oder|weil|obwohl|als|habe|hat|haben|hast|bin|ist|sind|hatte|hatten|war|waren|wurde|wurden|wird|werden)\b)/dgu,
   )) {
     const word = m[1]!;
+    // Keine wörtliche Sitz-Korrektur für Prüfungen: Die Rückfrage im
+    // freien Schreiben entscheidet erst, ob schreiben oder ablegen passt.
+    if (word === "gesitzt" && examSittingContext(s)) continue;
     const listed = Object.hasOwn(verbs, word);
     const form = listed
       ? null

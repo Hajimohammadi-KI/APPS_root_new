@@ -254,7 +254,7 @@ export function PronunciationCoachCard({
             )}
           </p>
           {!busy && (
-            <label>
+            <div>
               {label(
                 "ضبط نخست",
                 "First original recording",
@@ -271,10 +271,10 @@ export function PronunciationCoachCard({
                 )}
                 style={{ maxWidth: "100%" }}
               />
-            </label>
+            </div>
           )}
           {comparable && audioUrl && (
-            <label>
+            <div>
               {label(
                 "ضبط تازه برای همین هدف",
                 "New original recording for this target",
@@ -291,7 +291,7 @@ export function PronunciationCoachCard({
                 )}
                 style={{ maxWidth: "100%" }}
               />
-            </label>
+            </div>
           )}
           <button type="button" onClick={release}>
             {label(

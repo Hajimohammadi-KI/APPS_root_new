@@ -21,6 +21,15 @@ const closing = new RegExp(
   "^(" + subject + ") (\\p{Ll}+)(?![\\p{L}'’])(.*?) (" + time + ")$",
   "iu",
 );
+// Ein abgeschlossener Lebensabschnitt und ein eindeutig punktuelles Ereignis
+// im when-Satz bezeichnen dieselbe Vergangenheit. Keine allgemeine
+// Zeitangleichung in Nebensätzen (z. B. bei wiederkehrenden Ereignissen).
+const lifeEventPattern = new RegExp(
+  "^(?:I|you|he|she|we|they) (?:was|were) (?:a )?(?:child|baby|teenager|young) when " +
+    subject +
+    " (die|arrive|leave|move|retire|start|finish|graduate)(?: [a-z ]{1,35})?$",
+  "diu",
+);
 const habit =
   /\b(?:every|usually|always|often|never|normally|sometimes|now|today|tomorrow|still|nowadays|these days|since|until|than|from)\b/iu;
 const another =
@@ -30,7 +39,7 @@ const holds =
   /^(?:remember|miss|love|like|hate|know|want|need|think|believe|regret|hope|prefer|mean|say|tell|suppose|guess|enjoy)$/u;
 
 const everyday =
-  /^(?:walk|watch|play|work|visit|call|arrive|finish|cook|clean|dance|study|stay|talk|listen|ask|help|open|close|start|stop|wait|wash|travel|move|want|need|like|love|live|try|use|look|learn|answer|order|paint|rain|snow|smile|laugh|cry|jump|climb|invite|turn|plan|shop|drop|enjoy|decide|happen|change|miss|kiss|marry|borrow|carry|collect|deliver|download|fix|join|kick|park|phone|pick|practise|practice|prepare|push|pull|rent|repair|save|share|shout|thank|touch|worry|type|bake|celebrate|chat|check|count|cross|cycle|end|fail|fill|follow|hate|hope|hurry|jog|knock|land|last|lock|notice|pack|pass|post|print|promise|receive|relax|remember|rest|return|sail|seem|ski|smoke|sound|switch|taste|train|wish)$/u;
+  /^(?:walk|watch|play|work|visit|call|arrive|welcome|die|finish|cook|clean|dance|study|stay|talk|listen|ask|help|open|close|start|stop|wait|wash|travel|move|want|need|like|love|live|try|use|look|learn|answer|order|paint|rain|snow|smile|laugh|cry|jump|climb|invite|turn|plan|shop|drop|enjoy|decide|happen|change|miss|kiss|marry|borrow|carry|collect|deliver|download|fix|join|kick|park|phone|pick|practise|practice|prepare|push|pull|rent|repair|save|share|shout|thank|touch|worry|type|bake|celebrate|chat|check|count|cross|cycle|end|fail|fill|follow|hate|hope|hurry|jog|knock|land|last|lock|notice|pack|pass|post|print|promise|receive|relax|remember|rest|return|sail|seem|ski|smoke|sound|switch|taste|train|wish)$/u;
 function pastOf(verb: string) {
   // learned and learnt are both standard. The regular form is easier.
   const both = /^(?:learn|burn|dream|spell|smell|spill|spoil|leap)$/u.test(
@@ -101,6 +110,15 @@ function linkedPast(
     const v = base(m[group]!);
     if (v) offer(m, group, pastOf(v), "linkedPastTime");
   };
+  const lifeEvent = lifeEventPattern.exec(sentence);
+  if (
+    lifeEvent &&
+    !habit.test(sentence) &&
+    !another.test(sentence.slice(lifeEvent.indices![1]![1]))
+  ) {
+    const v = lifeEvent[1]!.toLowerCase();
+    offer(lifeEvent, 1, pastOf(v), "linkedPastTime");
+  }
   // Although introduces a past state; the explicit date modifies the simple
   // main event. A contrast marker may still be awaiting removal.
   const although =

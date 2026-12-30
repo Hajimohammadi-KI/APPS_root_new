@@ -88,3 +88,8 @@ scripts/fixtures/openslr101-011860256.wav -filter -diff -merge -text
 shared/learning-core/browser/human-speech/** -filter -diff -merge -text
 Apps/**/packages/learning-core/browser/human-speech/** -filter -diff -merge -text
 Apps/**/apps/web/public/learning-core/human-speech/** -filter -diff -merge -text
+
+# Der generierte Navigationsindex wird bytegenau geprueft.
+shared/language-web/navigation-config.js text eol=lf
+Apps/English/English-Automaticity/apps/web/public/device-access/navigation-config.js text eol=lf
+Apps/Deutsch/Deutsch-Automaticity/apps/web/public/device-access/navigation-config.js text eol=lf

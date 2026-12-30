@@ -248,7 +248,7 @@ export function AppShell({ screen = "home", children }: AppShellProps) {
   }, [menuOpen, closeMenu]);
 
   const trapMobileMenuFocus = React.useCallback(
-    (event: React.KeyboardEvent<HTMLElement>) => {
+    (event: KeyboardEvent) => {
       if (
         event.key !== "Tab" ||
         !menuOpen ||
@@ -275,6 +275,15 @@ export function AppShell({ screen = "home", children }: AppShellProps) {
     [menuOpen],
   );
 
+  // Die modale Navigation fängt Tab am Dialog selbst ab; die Desktopleiste
+  // bleibt ein normaler ergänzender Bereich ohne Tastaturfalle.
+  React.useEffect(() => {
+    if (!menuOpen) return;
+    const panel = sidebarRef.current;
+    panel?.addEventListener("keydown", trapMobileMenuFocus);
+    return () => panel?.removeEventListener("keydown", trapMobileMenuFocus);
+  }, [menuOpen, trapMobileMenuFocus]);
+
   const navigate = React.useCallback(
     (target: string, params: ScreenParams = {}) => {
       const canonicalTarget = canonicalScreenId(target);
@@ -289,6 +298,45 @@ export function AppShell({ screen = "home", children }: AppShellProps) {
   const persianGuide =
     supportLanguage === "fa" ? persianRouteGuide(currentPath, "en") : null;
 
+  const sidebarContent = (
+    <>
+      <div className="navigation-brand-row">
+        <a
+          className="brand-mark"
+          href="/"
+          aria-label="English Automaticity — home"
+        >
+          <span aria-hidden="true" className="brand-icon" />
+          <span className="brand-copy">
+            <strong>English Automaticity</strong>
+          </span>
+        </a>
+        {menuOpen ? (
+          <Button
+            aria-label="Close navigation"
+            className="navigation-dismiss"
+            onClick={closeMenu}
+            size="icon"
+            type="button"
+            variant="ghost"
+          >
+            <X aria-hidden />
+          </Button>
+        ) : null}
+      </div>
+      <LearningNavigation
+        language="en"
+        current={currentPath}
+        onNavigate={() => setMenuOpen(false)}
+        onPinToggle={
+          screen === "home" && menuOpen
+            ? () => updateHomeMenuPin(true)
+            : undefined
+        }
+      />
+    </>
+  );
+
   return (
     <div className="app-shell" data-screen={screen}>
       <a className="skip-link" href="#main-content">
@@ -296,51 +344,32 @@ export function AppShell({ screen = "home", children }: AppShellProps) {
       </a>
 
       {/* ── Sidebar ─────────────────────────────────────────────────────── */}
-      <aside
-        aria-label={menuOpen ? "English learning navigation" : undefined}
-        aria-modal={menuOpen || undefined}
-        className="app-sidebar"
-        data-open={menuOpen}
-        id="english-menu-panel"
-        onKeyDown={trapMobileMenuFocus}
-        ref={sidebarRef}
-        role={menuOpen ? "dialog" : undefined}
-      >
-        <div className="navigation-brand-row">
-          <a
-            className="brand-mark"
-            href="/"
-            aria-label="English Automaticity — home"
-          >
-            <span aria-hidden="true" className="brand-icon" />
-            <span className="brand-copy">
-              <strong>English Automaticity</strong>
-            </span>
-          </a>
-          {menuOpen ? (
-            <Button
-              aria-label="Close navigation"
-              className="navigation-dismiss"
-              onClick={closeMenu}
-              size="icon"
-              type="button"
-              variant="ghost"
-            >
-              <X aria-hidden />
-            </Button>
-          ) : null}
+      {menuOpen ? (
+        <div
+          aria-label="English learning navigation"
+          aria-modal="true"
+          className="app-sidebar"
+          data-open={true}
+          id="english-menu-panel"
+          ref={(node) => {
+            sidebarRef.current = node;
+          }}
+          role="dialog"
+        >
+          {sidebarContent}
         </div>
-        <LearningNavigation
-          language="en"
-          current={currentPath}
-          onNavigate={() => setMenuOpen(false)}
-          onPinToggle={
-            screen === "home" && menuOpen
-              ? () => updateHomeMenuPin(true)
-              : undefined
-          }
-        />
-      </aside>
+      ) : (
+        <aside
+          className="app-sidebar"
+          data-open={false}
+          id="english-menu-panel"
+          ref={(node) => {
+            sidebarRef.current = node;
+          }}
+        >
+          {sidebarContent}
+        </aside>
+      )}
 
       {menuOpen ? (
         <button

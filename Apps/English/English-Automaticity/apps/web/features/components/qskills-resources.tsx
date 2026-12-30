@@ -182,7 +182,7 @@ export function QSkillsResources({ cefr }: { cefr: CefrLevel }) {
                 </fieldset>
               </div>
             </details>
-            <div className="flex flex-wrap gap-2" aria-label="Available QSkills files">
+            <nav className="flex flex-wrap gap-2" aria-label="Available QSkills files">
               {visibleAssets.map((asset) => {
                 const Icon = icons[asset.kind];
                 return (
@@ -194,7 +194,7 @@ export function QSkillsResources({ cefr }: { cefr: CefrLevel }) {
               })}
               {assets.length > visibleAssets.length ? <Badge variant="secondary">{assets.length - visibleAssets.length} more files in this unit</Badge> : null}
               {!assets.length ? <p className="text-sm text-slate-700">No recognised source file was found for this unit.</p> : null}
-            </div>
+            </nav>
           </>
         ) : null}
       </CardContent>

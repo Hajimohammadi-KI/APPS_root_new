@@ -27,10 +27,23 @@ try {
           name: language === "de" ? "Navigation öffnen" : "Open navigation",
         })
         .click();
-      const panel =
-        language === "de"
-          ? page.getByRole("dialog")
-          : page.locator("aside.app-sidebar[data-open='true']");
+      const panel = page.getByRole("dialog");
+      if (language === "en") {
+        await expect(panel).toBeVisible();
+        await expect(panel).toHaveAttribute("aria-modal", "true");
+        await expect(panel.locator('.learning-navigation [aria-current="page"]')).toBeFocused();
+        const focusable = panel.locator('a[href]:visible, summary:visible, button:not([disabled]):visible, [tabindex]:not([tabindex="-1"]):visible');
+        await focusable.last().focus();
+        await page.keyboard.press("Tab");
+        await expect(focusable.first()).toBeFocused();
+        await page.keyboard.press("Shift+Tab");
+        await expect(focusable.last()).toBeFocused();
+        await page.keyboard.press("Escape");
+        await expect(panel).toHaveCount(0);
+        const trigger = page.getByRole("button", { name: "Open navigation" });
+        await expect(trigger).toBeFocused();
+        await trigger.click();
+      }
       const panelBox = await panel.boundingBox();
       assert.ok(
         panelBox &&

@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-30T12:27:48.827Z",
-  "version": "20.9.73",
-  "webRelease": "2026.12.30.20",
+  "publishedAt": "2026-12-30T13:15:56.513Z",
+  "version": "20.9.74",
+  "webRelease": "2026.12.30.21",
   "changes": [
+    "Kontextbezogene Grammatikhinweise verbessern; gueltige Alternativen bewahren; ungueltige Anfragen und widerspruechliche Versionskennungen ablehnen.",
     "Require private replacement of temporary staff passwords before staff access; narrow German dative repair and ambiguity prompts; atomic support capacity reservations; clarify rejected owner activation key.",
     "Personal password change for individual staff accounts, owner account overview and status management. No password or hash is returned in account listings.",
     "Privates Eigentümerkonto bei serverseitig erlaubter Migration alter Rollen-Passwörter anzeigen.",

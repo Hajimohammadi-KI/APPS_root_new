@@ -918,10 +918,10 @@ export function IntegratedSkillsScreen() {
               value={unitQuery}
             />
           </label>
-          <div
-            aria-label={`${level.cefr} unit multi-select`}
-            className="grid max-h-72 gap-2 overflow-y-auto pr-1 sm:grid-cols-2"
+          <fieldset
+            className="grid min-w-0 max-h-72 gap-2 overflow-y-auto border-0 p-0 pr-1 sm:grid-cols-2"
           >
+            <legend className="sr-only">{`${level.cefr} unit multi-select`}</legend>
             {filteredUnits.map((candidate) => {
               const checked = pendingUnitIds.includes(candidate.id);
               return (
@@ -955,7 +955,7 @@ export function IntegratedSkillsScreen() {
                 No unit matches this search.
               </p>
             ) : null}
-          </div>
+          </fieldset>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               disabled={!pendingUnitIds.length}

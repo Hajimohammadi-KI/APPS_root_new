@@ -152,3 +152,28 @@ test("same question in two tabs preserves the local answer and archives both ver
  const c=setup(a.store);c.drafts.load("A1:shared");
  expect(c.answer.value).toBe("Antwort aus Tab B.");
 });
+
+// Im Browser kann das Storage-Ereignis nach Fokus, aber vor dem ersten
+// Input eintreffen. Der fremde Text darf dabei nicht in die Eingabe geraten.
+test("remote draft cannot replace a focused field before its first input", () => {
+  const a=setup(),b=setup(a.store),key="automaticity:v2:de:grammar-draft:"+encodeURIComponent("A1:focus-race")+":merged";
+  a.drafts.load("A1:focus-race");b.drafts.load("A1:focus-race");
+  b.answer.handlers.focus?.();
+  a.answer.value="Antwort aus A.";a.answer.handlers.input();
+  b.refresh(key);
+  expect(b.answer.value).toBe("");
+  expect(JSON.parse(a.store.get(key)).conflictVersions??[]).toEqual([]);
+  b.answer.value="Antwort aus B.";b.answer.handlers.input();a.refresh(key);
+  expect(a.answer.value).toBe("Antwort aus A.");
+  expect(b.answer.value).toBe("Antwort aus B.");
+  expect(JSON.parse(a.store.get(key)).conflictVersions.some(v=>v.answer==="Antwort aus A.")).toBe(true);
+});
+test("unmodified focus defers remote adoption only until blur", () => {
+  const a=setup(),b=setup(a.store),key="automaticity:v2:de:grammar-draft:"+encodeURIComponent("A1:focus-only")+":merged";
+  a.drafts.load("A1:focus-only");b.drafts.load("A1:focus-only");b.answer.handlers.focus?.();
+  a.answer.value="Neue Antwort.";a.answer.handlers.input();b.refresh(key);
+  expect(b.answer.value).toBe("");
+  b.answer.handlers.blur?.();
+  expect(b.answer.value).toBe("Neue Antwort.");
+  expect(JSON.parse(a.store.get(key)).conflictVersions??[]).toEqual([]);
+});

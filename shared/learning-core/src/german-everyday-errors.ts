@@ -789,6 +789,52 @@ const rules: readonly Rule[] = [
       put("x", `mit ${/ahn$/u.test(n!) ? "der" : "dem"} ${n}`, "deVehicle");
     },
   ],
+  // Ein Vortrag, Referat oder Aufsatz liefert den fachlichen Themenbezug.
+  // Bei grafischen Vorlagen ist Theme hingegen ein gültiges Fachwort.
+  [
+    rx(
+      "\\b(?:ein|kein|mein|dein|sein|ihr|unser|das) inhaltliches (?<x>Theme) für (?:einen|den|meinen|unseren) (?:Vortrag|Aufsatz|Referat)\\b",
+      "du",
+    ),
+    (m, put, s) => {
+      if (
+        /\b(?:Software|Website|Webseite|WordPress|App|Design|Layout|Oberfläche|Editor|Blog|Plugin|Farbschema|installier\p{L}*|aktivier\p{L}*)\b/iu.test(
+          s,
+        )
+      )
+        return;
+      put("x", "Thema", "dePresentationTopic");
+    },
+  ],
+  // Zwei vollständige Aussagesätze; und besetzt nicht das Vorfeld.
+  // Keine Änderung bei gemeinsamer Vorfeldangabe, Fragen oder Nebensätzen.
+  [
+    rx(
+      "^(?:Ich|Du|Er|Sie|Es|Wir|Ihr) (?:habe|hast|hat|haben|habt|bin|bist|ist|sind|seid|hatte|hatten|war|waren) (?:[\\p{L}-]+ ){0,8}(?:gelesen|gegessen|getrunken|gearbeitet|gelernt|gespielt|geschrieben|gesprochen|gegangen|gekommen|geschlafen|gewartet) und (?<x>(?<v>habe|hast|hat|haben|habt|bin|bist|ist|sind|seid|hatte|hatten|war|waren) (?<p>ich|du|er|sie|es|wir|ihr|Sie)) (?:[\\p{L}-]+ ){0,5}(?:gelesen|gegessen|getrunken|gearbeitet|gelernt|gespielt|geschrieben|gesprochen|gegangen|gekommen|geschlafen|gewartet)[.]?$",
+      "du",
+    ),
+    (m, put, s) => {
+      if (
+        /\b(?:weil|dass|ob|wenn|als|obwohl|bevor|nachdem|und|oder)\b/u.test(
+          s.slice(0, m.indices.groups.x![0]).replace(/ und $/u, ""),
+        )
+      )
+        return;
+      const { v, p } = m.groups;
+      const forms: Record<string, RegExp> = {
+        ich: /^(?:habe|bin|hatte|war)$/u,
+        du: /^(?:hast|bist)$/u,
+        er: /^(?:hat|ist|hatte|war)$/u,
+        sie: /^(?:hat|ist|hatte|war|haben|sind|hatten|waren)$/u,
+        es: /^(?:hat|ist|hatte|war)$/u,
+        wir: /^(?:haben|sind|hatten|waren)$/u,
+        ihr: /^(?:habt|seid)$/u,
+        Sie: /^(?:haben|sind|hatten|waren)$/u,
+      };
+      if (!p || !v || !forms[p]?.test(v)) return;
+      put("x", `${p} ${v}`, "deCoordinatedStatement");
+    },
+  ],
   // An deiner Stelle ich würde warten. Im Sommer wir fahren weg.
   [
     rx(
@@ -1023,22 +1069,26 @@ const rules: readonly Rule[] = [
   // bleibt Singular; Dativartikel aendern, Adjektivendung behalten.
   [
     rx(
-      "^(?:ich|du|er|sie|wir|ihr|man) (?:habe|hast|hat|haben|habt) (?<d>den|einen) (?:alten|jungen|kranken|netten|freundlichen|bekannten|neuen) (?:Mann|Arzt|Chef)(?: (?:gestern|heute|oft|schon|wirklich|nicht|auch))* geholfen" + stop,
+      "^(?:ich|du|er|sie|wir|ihr|man) (?:habe|hast|hat|haben|habt) (?<d>den|einen) (?:alten|jungen|kranken|netten|freundlichen|bekannten|neuen) (?:Mann|Arzt|Chef)(?: (?:gestern|heute|oft|schon|wirklich|nicht|auch))* geholfen" +
+        stop,
     ),
-    (m, put) => put("d", m.groups.d === "den" ? "dem" : "einem", "deDativeVerb"),
+    (m, put) =>
+      put("d", m.groups.d === "den" ? "dem" : "einem", "deDativeVerb"),
   ],
   // Im Perfekt von bestehen ist bestand in dieser Objektkonstruktion
   // keine eigenstaendige finite Erzaehlform.
   [
     rx(
-      "^(?:ich|du|er|sie|wir|ihr|man) (?:habe|hast|hat|haben|habt) (?:(?:gestern|heute|schon|endlich|nicht|leider) )*(?:die Prüfung|den Test|das Examen|den Abschluss)(?: (?:gestern|heute|schon|endlich|nicht|leider))* (?<v>bestand)" + stop,
+      "^(?:ich|du|er|sie|wir|ihr|man) (?:habe|hast|hat|haben|habt) (?:(?:gestern|heute|schon|endlich|nicht|leider) )*(?:die Prüfung|den Test|das Examen|den Abschluss)(?: (?:gestern|heute|schon|endlich|nicht|leider))* (?<v>bestand)" +
+        stop,
     ),
     (_, put) => put("v", "bestanden", "dePerfectParticiple"),
   ],
   // Im eindeutigen Perfekt-Rahmen regiert helfen den Dativ, auch bei N-Deklination.
   [
     rx(
-      "^(?:ich|du|er|sie|wir|ihr|man|der (?:Lehrer|Mann|Arzt|Chef|Nachbar)|die (?:Lehrerin|Frau|Ärztin|Chefin|Nachbarin)) (?:habe|hast|hat|haben|habt) (?<d>den|einen) (?<n>Student|Junge|Kollege|Kunde|Patient|Mann|Lehrer|Arzt|Chef|Nachbar)(?: (?:gestern|heute|oft|schon|wirklich|nicht|sehr|auch|dabei))* geholfen" + stop,
+      "^(?:ich|du|er|sie|wir|ihr|man|der (?:Lehrer|Mann|Arzt|Chef|Nachbar)|die (?:Lehrerin|Frau|Ärztin|Chefin|Nachbarin)) (?:habe|hast|hat|haben|habt) (?<d>den|einen) (?<n>Student|Junge|Kollege|Kunde|Patient|Mann|Lehrer|Arzt|Chef|Nachbar)(?: (?:gestern|heute|oft|schon|wirklich|nicht|sehr|auch|dabei))* geholfen" +
+        stop,
     ),
     (m, put) => {
       const noun = m.groups.n!;
@@ -1051,14 +1101,20 @@ const rules: readonly Rule[] = [
   // Anrufen verlangt ein Akkusativobjekt; kein Eingriff in andere Dativrahmen.
   [
     rx(
-      "^(?<s>ich|du|er|sie|wir|ihr|man) (?:habe|hast|hat|haben|habt) (?<p>mir|dir|ihm|ihnen)(?: (?:gestern|heute|oft|schon|wirklich|nicht|auch|noch|wieder|früher))* angerufen" + stop,
+      "^(?<s>ich|du|er|sie|wir|ihr|man) (?:habe|hast|hat|haben|habt) (?<p>mir|dir|ihm|ihnen)(?: (?:gestern|heute|oft|schon|wirklich|nicht|auch|noch|wieder|früher))* angerufen" +
+        stop,
     ),
     (m, put) => {
       const p = m.groups.p!.toLowerCase();
-      if ((m.groups.s!.toLowerCase() === "ich" && p === "mir") ||
-          (m.groups.s!.toLowerCase() === "du" && p === "dir")) return;
+      if (
+        (m.groups.s!.toLowerCase() === "ich" && p === "mir") ||
+        (m.groups.s!.toLowerCase() === "du" && p === "dir")
+      )
+        return;
       if (m.groups.p === "Ihnen") return; // Formelle Anrede nicht stillschweigend umdeuten.
-      const target = { mir: "mich", dir: "dich", ihm: "ihn", ihnen: "sie" }[p as "mir" | "dir" | "ihm" | "ihnen"]!;
+      const target = { mir: "mich", dir: "dich", ihm: "ihn", ihnen: "sie" }[
+        p as "mir" | "dir" | "ihm" | "ihnen"
+      ]!;
       put("p", target, "deAccusativePronoun");
     },
   ],

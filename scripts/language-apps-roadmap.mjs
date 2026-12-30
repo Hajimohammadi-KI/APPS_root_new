@@ -1028,6 +1028,34 @@ async function readSource(root) {
   );
 }
 
+// Beim App-Build muessen Roadmap, Marker, Manifest und Offline-Cache
+// dieselbe Ausgabe bezeichnen. Die Pruefung veraendert keine Dateien.
+async function verifyAppRelease(root, app, release) {
+  const directory = dirname(resolve(root, destinations[app === "en" ? 1 : 2]));
+  const expectedCache = `${app === "en" ? "english-automaticity" : "deutschflow"}-web-${release}`;
+  if (!/^\d{4}\.\d{2}\.\d{2}\.\d+$/.test(release))
+    throw new Error("Invalid roadmap release identifier.");
+  const checks = [
+    ["web-release.json", (content) => {
+      const marker = JSON.parse(content);
+      return marker.release === release && marker.language === app;
+    }],
+    ["release-manifest.json", (content) => JSON.parse(content).webRelease === release],
+    ["sw.js", (content) => {
+      const matches = [...content.matchAll(/^\s*const\s+CACHE\s*=\s*["']([^"']+)["']\s*;/gm)];
+      return matches.length === 1 && matches[0][1] === expectedCache;
+    }],
+  ];
+  for (const [file, matches] of checks) {
+    try {
+      if (matches(await readFile(resolve(directory, file), "utf8"))) continue;
+    } catch (error) {
+      if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
+    }
+    throw new Error(`Release mismatch or missing ${app}/${file}; expected ${release}.`);
+  }
+}
+
 // A root parameter keeps checks testable without changing working directories.
 export async function synchronizeRoadmap({
   root = repositoryRoot,
@@ -1084,6 +1112,7 @@ export async function synchronizeRoadmap({
       throw new Error(
         `Generated roadmap files are stale or missing:\n${stale.map((path) => `- ${path}`).join("\n")}\nFinalize docs/language-apps-roadmap.json, then run bun scripts/language-apps-roadmap.mjs from the repository root before building.`,
       );
+    if (app) await verifyAppRelease(root, app, data.release);
   } else {
     for (const [destination, content] of outputs) {
       const file = resolve(root, destination);

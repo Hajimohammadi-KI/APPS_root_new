@@ -211,10 +211,10 @@ export function StudioFooter({
           {goal}
         </p>
       </div>
-      <button className="save-lite" onClick={onSave}>
+      <button type="button" className="save-lite" onClick={onSave}>
         ▯ Save practice
       </button>
-      <button className="continue" onClick={onContinue}>
+      <button type="button" className="continue" onClick={onContinue}>
         {active === 6
           ? savedId
             ? "Session saved ✓"

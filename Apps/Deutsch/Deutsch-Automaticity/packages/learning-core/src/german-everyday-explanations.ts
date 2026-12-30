@@ -262,6 +262,28 @@ const entries = {
       "Schreibe drei Sätze mit einem Subjekt im Plural und unterstreiche das Verb.",
     ],
   ),
+  dePresentationTopic: entry(
+    "برای موضوع سخنرانی یا نوشته از واژهٔ Thema استفاده می‌شود.",
+    "For the subject matter of a presentation or essay, use the noun Thema.",
+    "Der inhaltliche Gegenstand eines Vortrags oder Aufsatzes heißt Thema.",
+    "Wir suchen ein Thema für unser Referat.",
+    [
+      "یک موضوع برای سخنرانی انتخاب کن و یک جمله بنویس.",
+      "Choose a topic for a presentation and write a sentence.",
+      "Wähle ein Thema für einen Vortrag und schreibe einen Satz.",
+    ],
+  ),
+  deCoordinatedStatement: entry(
+    "در دو جملهٔ خبری مستقل، und جایگاه اول جملهٔ دوم را اشغال نمی‌کند. اگر فاعل را دوباره می‌نویسی و قید آغازین وجود ندارد، ابتدا فاعل و سپس فعل صرف‌شده را بیاور.",
+    "Und does not occupy the first position of the next independent statement. With no fronted phrase, put the repeated subject before the finite verb.",
+    "Und besetzt nicht das Vorfeld des nächsten selbstständigen Aussagesatzes. Ohne vorangestellten Satzteil steht das erneut genannte Subjekt vor dem finiten Verb.",
+    "Ich habe gekocht und ich habe danach gegessen.",
+    [
+      "دو جملهٔ خبری مستقل را با und به هم وصل کن.",
+      "Join two independent statements with und.",
+      "Verbinde zwei selbstständige Aussagesätze mit und.",
+    ],
+  ),
   deVerbSecond: entry(
     "بخش اول جمله جای اول را گرفته است؛ فعل صرف‌شده باید دوم باشد و فاعل پس از آن بیاید.",
     "The first phrase fills the first position. The finite verb comes second and the subject follows it.",

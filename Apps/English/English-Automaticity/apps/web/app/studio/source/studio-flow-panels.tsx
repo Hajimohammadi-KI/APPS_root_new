@@ -34,10 +34,10 @@ export function ListenPanel({
       </div>
       <blockquote>{task}</blockquote>
       <div className="flow-actions">
-        <button disabled={audioDisabled} onClick={onPlay}>
+        <button type="button" disabled={audioDisabled} onClick={onPlay}>
           ▶ Play
         </button>
-        <button className="primary" onClick={onReady}>
+        <button type="button" className="primary" onClick={onReady}>
           {language === "de" ? "Ich bin bereit →" : "I’m ready →"}
         </button>
       </div>
@@ -78,8 +78,8 @@ export function ReplayPanel({
               : "Listen once without reading, then verify the transcript."}
           </p>
           <div className="flow-actions">
-            <button onClick={onRecordAgain}>Record again</button>
-            <button className="primary" onClick={onReview}>
+            <button type="button" onClick={onRecordAgain}>Record again</button>
+            <button type="button" className="primary" onClick={onReview}>
               Review →
             </button>
           </div>
@@ -159,8 +159,8 @@ export function ReviewPanel({
               : "Try again with at least two chunks. This is transcript guidance, not a mastery score."}
           </p>
           <div className="flow-actions">
-            <button onClick={onTryAgain}>Try again</button>
-            <button className="primary" onClick={onCorrections}>
+            <button type="button" onClick={onTryAgain}>Try again</button>
+            <button type="button" className="primary" onClick={onCorrections}>
               Corrections →
             </button>
           </div>
@@ -254,8 +254,8 @@ export function CorrectPanel({
             </p>
           )}
           <div className="flow-actions">
-            <button onClick={onBack}>Back</button>
-            <button className="primary" onClick={onImprove}>
+            <button type="button" onClick={onBack}>Back</button>
+            <button type="button" className="primary" onClick={onImprove}>
               Improve →
             </button>
           </div>
@@ -316,8 +316,8 @@ export function ImprovePanel({
             <p>{pronunciation}</p>
           </div>
           <div className="improve-actions">
-            <button onClick={onHearModel}>▶ Hear model</button>
-            <button className="primary" onClick={onRecordImproved}>
+            <button type="button" onClick={onHearModel}>▶ Hear model</button>
+            <button type="button" className="primary" onClick={onRecordImproved}>
               ♩{" "}
               {language === "de" ? "Neue Aufnahme" : "Record improved attempt"}
             </button>
@@ -397,8 +397,8 @@ export function SavePanel({
         </p>
       </StaffOnly>
       <div className="flow-actions">
-        <button onClick={onBack}>Back</button>
-        <button className="primary" disabled={!canSave} onClick={onSave}>
+        <button type="button" onClick={onBack}>Back</button>
+        <button type="button" className="primary" disabled={!canSave} onClick={onSave}>
           ✓ {savedId ? "Saved" : "Save session"}
         </button>
       </div>

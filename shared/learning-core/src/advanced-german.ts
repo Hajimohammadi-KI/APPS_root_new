@@ -1,3 +1,4 @@
+import { examSittingContext } from "./german-participles";
 // Check case and verbal phrases that depend on a full sentence.
 import { extendedGermanClauses } from "./advanced-german-context";
 import type { Offer } from "./advanced-writing";
@@ -729,7 +730,9 @@ function germanLinks(sentence: string, offer: Offer) {
   if (forward) offer("deForward", forward.indices![1]![0], "auf", "darauf");
   // Ein Akkusativpronomen gehoert zum folgenden zu-Infinitiv.
   const forwardMissingComma =
-    /^(?:Ich|Wir|Du|Er|Sie) freu(?:e|en|st|t) (?:mich|uns|dich|sich) (auf) (?:dich|euch|ihn|sie|uns|mich) (?:wiederzusehen|kennenzulernen|zu besuchen|zu treffen|zu sehen)$/du.exec(sentence);
+    /^(?:Ich|Wir|Du|Er|Sie) freu(?:e|en|st|t) (?:mich|uns|dich|sich) (auf) (?:dich|euch|ihn|sie|uns|mich) (?:wiederzusehen|kennenzulernen|zu besuchen|zu treffen|zu sehen)$/du.exec(
+      sentence,
+    );
   if (forwardMissingComma)
     offer("deForward", forwardMissingComma.indices![1]![0], "auf", "darauf,");
   const visit =
@@ -780,9 +783,18 @@ function germanLinks(sentence: string, offer: Offer) {
 function germanHeads(sentence: string, offer: Offer) {
   // Von markiert die nachgestellte Dativgruppe; sie ist nicht das Subjekt.
   const owner =
-    /^(Die (?:Mutter|Frau|Lehrerin|Schwester)|Der (?:Vater|Mann|Lehrer|Bruder)) von (?:zwei|drei|vier|fünf|mehreren|vielen) (?:Kindern|Schülern|Studierenden|Söhnen|Töchtern|Menschen|Personen|Freunden) (arbeiten|wohnen|lernen|warten|kommen|leben) (?:heute|morgen|jetzt|hier|dort|zu Hause|seit Jahren)$/du.exec(sentence);
+    /^(Die (?:Mutter|Frau|Lehrerin|Schwester)|Der (?:Vater|Mann|Lehrer|Bruder)) von (?:zwei|drei|vier|fünf|mehreren|vielen) (?:Kindern|Schülern|Studierenden|Söhnen|Töchtern|Menschen|Personen|Freunden) (arbeiten|wohnen|lernen|warten|kommen|leben) (?:heute|morgen|jetzt|hier|dort|zu Hause|seit Jahren)$/du.exec(
+      sentence,
+    );
   if (owner)
-    offer("deHead", owner.indices![2]![0], owner[2]!, owner[2]!.slice(0,-2) + (/^(?:arbeit|wart)$/u.test(owner[2]!.slice(0,-2)) ? "et" : "t"), owner[1]);
+    offer(
+      "deHead",
+      owner.indices![2]![0],
+      owner[2]!,
+      owner[2]!.slice(0, -2) +
+        (/^(?:arbeit|wart)$/u.test(owner[2]!.slice(0, -2)) ? "et" : "t"),
+      owner[1],
+    );
 
   const time =
     /\bwie viel (Zeit|Geld|Platz|Raum|Energie|Personal|Material) (?:(?:uns|dir|mir|ihnen|euch|dafür|noch|insgesamt|tatsächlich|wirklich|derzeit) ){0,3}zur Verfügung (stehen)$/du.exec(
@@ -893,18 +905,60 @@ export function germanReadingQuestion(
   support: "fa" | "en" | "de",
 ) {
   if (text.length > 2400) return;
+  // Bei Prüfungen ist die gemeinte Tätigkeit entscheidend: schreiben oder
+  // ablegen. Das Partizip von sitzen ist hier keine sichere Korrektur.
+  if (examSittingContext(text))
+    return {
+      de: "Meinst du das Ablegen einer Prüfung? Dann passt eine Prüfung ablegen (abgelegt). Für eine schriftliche Prüfung ist eine Prüfung schreiben (geschrieben) üblich. Gesessen gehört zu sitzen und bezeichnet hier nicht das Ablegen einer Prüfung.",
+      en: "Do you mean taking an exam? Use eine Prüfung ablegen (abgelegt), or eine Prüfung schreiben (geschrieben) for a written exam. Gesessen is the participle of sitzen, not taking an exam.",
+      fa: "آیا منظورت شرکت در امتحان است؟ در این صورت eine Prüfung ablegen (abgelegt) مناسب است و برای امتحان کتبی eine Prüfung schreiben (geschrieben). واژهٔ gesessen مربوط به نشستن است، نه شرکت در امتحان.",
+    }[support];
+  // Theme ist als Fachwort für eine grafische Gestaltung korrekt. Nur bei
+  // einem unklaren Themenbezug fragen; technische Kontexte bleiben unberührt.
+  if (
+    /\b(?:ein|kein|mein|dein|sein|ihr|unser|das) (?:interessante[s]?|spannende[s]?|wichtige[s]?|relevante[s]?) Theme\b/u.test(
+      text,
+    ) &&
+    !/\b(?:Software|Website|Webseite|WordPress|App|Design|Layout|Oberfläche|Editor|Blog|Plugin|Farbschema|installier\p{L}*|aktivier\p{L}*)\b/iu.test(
+      text,
+    )
+  )
+    return {
+      de: "Meinst du ein Gesprächsthema oder eine grafische Gestaltung? Für einen Inhalt heißt es ein interessantes Thema. Theme kann ein Fachwort für eine grafische Vorlage sein.",
+      en: "Do you mean a discussion topic or a visual design? For a topic, use ein interessantes Thema. Theme can be a technical term for a visual template.",
+      fa: "منظورت موضوع گفتگو است یا قالب ظاهری؟ برای موضوع از ein interessantes Thema استفاده کن. واژهٔ Theme می‌تواند اصطلاح فنی قالب ظاهری باشد.",
+    }[support];
   // Ein schwaches Nomen nach "den" kann als fehlerhafter Singular oder
   // fehlerhafter Dativ Plural gemeint sein. Keine Anzahl erraten.
   const weakHelpNumber =
-    /^(?:Ich helfe|Du hilfst|Er hilft|Sie hilft|Wir helfen|Ihr helft|Sie helfen) (?:heute |gerade |schon )?den (Kollege|Student|Kunde|Patient|Junge|Experte|Zeuge)[.!?]?$/u.exec(text) ??
-    /^(?:Ich habe|Du hast|Er hat|Sie hat|Wir haben|Ihr habt|Sie haben) (?:gestern |heute |schon |damals |kürzlich )?den (Kollege|Student|Kunde|Patient|Junge|Experte|Zeuge) geholfen[.!?]?$/u.exec(text);
+    /^(?:Ich helfe|Du hilfst|Er hilft|Sie hilft|Wir helfen|Ihr helft|Sie helfen) (?:heute |gerade |schon )?den (Kollege|Student|Kunde|Patient|Junge|Experte|Zeuge)[.!?]?$/u.exec(
+      text,
+    ) ??
+    /^(?:Ich habe|Du hast|Er hat|Sie hat|Wir haben|Ihr habt|Sie haben) (?:gestern |heute |schon |damals |kürzlich )?den (Kollege|Student|Kunde|Patient|Junge|Experte|Zeuge) geholfen[.!?]?$/u.exec(
+      text,
+    );
   if (weakHelpNumber) {
-    const noun=weakHelpNumber[1]!;
-    const changed=noun+(/e$/u.test(noun)?"n":"en");
+    const noun = weakHelpNumber[1]!;
+    const changed = noun + (/e$/u.test(noun) ? "n" : "en");
     return {
-      en: "Do you mean one person or several? Helping takes the dative: dem "+changed+" (one), den "+changed+" (several).",
-      de: "Meinst du eine Person oder mehrere? Helfen verlangt den Dativ: dem "+changed+" (eine Person), den "+changed+" (mehrere).",
-      fa: "منظورت یک نفر است یا چند نفر؟ فعل helfen داتیو می‌خواهد: dem "+changed+" (یک نفر)، den "+changed+" (چند نفر).",
+      en:
+        "Do you mean one person or several? Helping takes the dative: dem " +
+        changed +
+        " (one), den " +
+        changed +
+        " (several).",
+      de:
+        "Meinst du eine Person oder mehrere? Helfen verlangt den Dativ: dem " +
+        changed +
+        " (eine Person), den " +
+        changed +
+        " (mehrere).",
+      fa:
+        "منظورت یک نفر است یا چند نفر؟ فعل helfen داتیو می‌خواهد: dem " +
+        changed +
+        " (یک نفر)، den " +
+        changed +
+        " (چند نفر).",
     }[support];
   }
   // Article and noun point to different numbers. Teach the certain case

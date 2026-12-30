@@ -387,7 +387,7 @@ describe("an open reading gets no single correction", () => {
     untouched("en", [
       "Los Mártires is a district of the city.",
       "Could you please correct my family name.",
-      "It was my first trip. Which was the best thing that ever happened to me.",
+      "It was a cold week. Which was the best thing we could have hoped for.",
       "What can I say is you will regret it.",
     ]);
     repaired("en", [

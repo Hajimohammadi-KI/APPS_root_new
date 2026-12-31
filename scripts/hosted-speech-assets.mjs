@@ -24,16 +24,22 @@ export function isolateExperimentalSpeech(web) {
   });
 }
 
+export function isHostedWebCheckout(root, env) {
+  return (
+    env.VERCEL === "1" &&
+    (env.VERCEL_ENV === "preview" || env.VERCEL_ENV === "production") &&
+    /^\/vercel\/(?:build|path\d+)\/Apps\/(?:English\/English|Deutsch\/Deutsch)-Automaticity\/apps\/web$/u.test(
+      root,
+    )
+  );
+}
+
 // A developer can run vercel build locally. Only the provider's disposable
 // checkout may be changed. Elsewhere require the already filtered upload.
 export function prepareHostedSpeech(web, env = process.env) {
   if (!experimentalFiles(web).length) return;
   const root = realpathSync(web);
-  if (
-    /^\/vercel\/path\d+\/Apps\/(English\/English|Deutsch\/Deutsch)-Automaticity\/apps\/web$/u.test(
-      root,
-    )
-  ) {
+  if (isHostedWebCheckout(root, env)) {
     isolateExperimentalSpeech(root);
     return;
   }

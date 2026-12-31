@@ -10,9 +10,44 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
+  isHostedWebCheckout,
   isolateExperimentalSpeech,
   prepareHostedSpeech,
 } from "./hosted-speech-assets.mjs";
+
+for (const language of ["English", "Deutsch"]) {
+  const suffix = `Apps/${language}/${language}-Automaticity/apps/web`;
+  test(`only Vercel's disposable ${language} web checkouts can move files`, () => {
+    for (const VERCEL_ENV of ["preview", "production"]) {
+      const env = { VERCEL: "1", VERCEL_ENV };
+      for (const root of ["/vercel/build", "/vercel/path0", "/vercel/path12"]) {
+        const web = `${root}/${suffix}`;
+        expect(isHostedWebCheckout(web, env)).toBe(true);
+        expect(isHostedWebCheckout(web, {})).toBe(false);
+        expect(
+          isHostedWebCheckout(web, { ...env, VERCEL_ENV: "development" }),
+        ).toBe(false);
+        expect(isHostedWebCheckout(web, { VERCEL_ENV })).toBe(false);
+        expect(isHostedWebCheckout(web + "/public", env)).toBe(false);
+        expect(isHostedWebCheckout("/home/user" + web, env)).toBe(false);
+      }
+      for (const root of [
+        "/tmp",
+        "/vercel/build-backup",
+        "/vercel/path",
+        "/vercel",
+      ]) {
+        expect(isHostedWebCheckout(`${root}/${suffix}`, env)).toBe(false);
+      }
+      expect(
+        isHostedWebCheckout(
+          "/vercel/build/Apps/English/Deutsch-Automaticity/apps/web",
+          env,
+        ),
+      ).toBe(false);
+    }
+  });
+}
 
 // Model a raw Git checkout and a filtered CLI upload without touching real audio.
 for (const filtered of [false, true]) {

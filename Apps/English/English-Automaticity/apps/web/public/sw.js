@@ -1,4 +1,4 @@
-// Offline improvements SHA-256: af5832ab8204e11e584ee2de3278111125357c1f8495b90aea44fcde96d68f3c
+// Offline improvements SHA-256: 4d8b3fbf884f333990b1aa5de79a3f90b3b8344324088938d8697ebc16096d16
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
 // Cache public improvements with the app while keeping the staff archive private.
 // Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.

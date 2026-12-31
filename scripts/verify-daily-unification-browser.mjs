@@ -12,7 +12,11 @@ const { chromium, expect } = require("@playwright/test");
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 
 async function links(page, selector) {
-  return page.locator(selector).evaluateAll((anchors) =>
+  const links = page.locator(selector);
+  // Recovery and hydration can finish after network idle, even on loopback.
+  // Never compare two empty menus from the loading screens.
+  await links.first().waitFor({ state: "attached" });
+  return links.evaluateAll((anchors) =>
     anchors.map((anchor) => {
       const copy = anchor.cloneNode(true);
       copy

@@ -158,11 +158,11 @@ const repairs = {
   ],
 } as const;
 
-test("R100 RED everyday agreement, case and word-order errors get one exact repair", () => {
-  const missed: string[] = [];
-  for (const language of ["en", "de"] as const)
-    for (const [source, expected] of repairs[language])
-      for (const support of ["fa", "en", "de"] as const) {
+for (const language of ["en", "de"] as const) {
+  for (const support of ["fa", "en", "de"] as const) {
+    test(`R100 ${language} agreement, case and word-order repairs with ${support} explanations`, () => {
+      const missed: string[] = [];
+      for (const [source, expected] of repairs[language]) {
         const found = freeWritingHints(source, language, support);
         if (found?.correction !== expected)
           missed.push(`${source} -> ${found?.correction ?? "no advice"}`);
@@ -174,8 +174,10 @@ test("R100 RED everyday agreement, case and word-order errors get one exact repa
         )
           missed.push(`${source} has no Persian explanation`);
       }
-  expect([...new Set(missed)]).toEqual([]);
-});
+      expect([...new Set(missed)]).toEqual([]);
+    });
+  }
+}
 
 // Each of these resembles an error above but has a valid reading.
 const valid = {

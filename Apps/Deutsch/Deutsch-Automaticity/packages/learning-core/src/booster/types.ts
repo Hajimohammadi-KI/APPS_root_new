@@ -108,6 +108,7 @@ export interface BoosterCopy {
   readonly finish: string;
   readonly saved: string;
   readonly notSaved: string;
+  readonly audioNotSaved: string;
   readonly noEvidence: string;
   readonly practiceOnly: string;
   readonly metrics: {

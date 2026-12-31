@@ -68,3 +68,27 @@ test("fallback still checks exact closed answers without ignoring German case or
   await page.locator("#checkBtn").click();
   await expect(page.locator("#feedback")).toHaveClass(/\bgood\b/);
 });
+
+test("fallback displays the active prompt, clears stale feedback and reports no runtime errors", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/grammatik");
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-startup-state",
+    "ready",
+  );
+  await expect(page.locator("#exercisePrompt")).toContainText(
+    "Ich ___ heute müde",
+  );
+  await expect(
+    page.locator('[role="status"][data-grammar-fallback]'),
+  ).toBeVisible();
+  await page.locator("#answerInput").fill("bin");
+  await page.locator("#checkBtn").click();
+  await expect(page.locator("#feedback")).toHaveClass(/\bgood\b/);
+  await page.locator("#answerInput").fill("sind");
+  await expect(page.locator("#feedback")).toBeHidden();
+  expect(errors).toEqual([]);
+});

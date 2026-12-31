@@ -43,7 +43,7 @@ try {
             primary: getComputedStyle(document.documentElement).getPropertyValue("--calm-primary").trim(),
           }));
           assert(measures.scrollWidth <= measures.width + 1, `${app.id} ${route} fits width ${width}`);
-          if (!baseline) assert.equal(measures.primary.toLowerCase(), "#007f83", `${app.id} ${route} uses worksheet teal`);
+          if (!baseline) assert.equal(measures.primary.toLowerCase(), "#00686b", `${app.id} ${route} uses worksheet teal`);
           const file = `${app.id}-${width}-${index}.png`;
           await page.screenshot({ path: resolve(output, file), fullPage: true });
           page.off("pageerror", onError);

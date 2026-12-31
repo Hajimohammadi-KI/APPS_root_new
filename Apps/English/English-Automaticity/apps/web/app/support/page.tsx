@@ -18,7 +18,7 @@ export default function SupportPage() {
   return (
     <main className="legal-page">
       <div className="legal-shell">
-        <Link className="legal-back" href="/">
+        <Link className="legal-back" href="/" prefetch={false}>
           ← Back to learning app
         </Link>
 
@@ -76,7 +76,7 @@ export default function SupportPage() {
               correction supports practice, but intentionally does not unlock a
               verified checkpoint.
             </p>
-            <Link href="/privacy">Read privacy notice →</Link>
+            <Link href="/privacy" prefetch={false}>Read privacy notice →</Link>
           </section>
         </div>
       </div>

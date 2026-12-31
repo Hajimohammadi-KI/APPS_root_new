@@ -1,19 +1,35 @@
+import { signInAsTestStaff } from "./staff";
 import { expect, test } from "@playwright/test";
 
-test("current home and active daily route show one truthful learner state", async ({ page }) => {
+test("current home and active daily route show one truthful learner state", async ({
+  page,
+}) => {
   await page.goto("/");
-  // The React shell and standalone Daily document must share the same LTR contract.
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
-  await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Learner/ })).toBeVisible();
-  await expect(page.getByText("Your chart will begin after your first saved practice.")).toBeVisible();
-  await expect(page.getByText("Local app service ready")).toBeVisible();
-
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Welcome!" }),
+  ).toBeVisible();
+  await expect(page.locator(".lh-settings")).toContainText("Practice level A1");
+  await expect(
+    page.getByText("Saved on this device. Sync is optional."),
+  ).toBeVisible();
+  await expect(page.locator(".lh-primary")).toHaveAttribute(
+    "href",
+    /[?&]level=A1(&|$)/,
+  );
   await page.goto("/daily");
-  await expect(page.getByRole("heading", { name: "Today's 15-minute learning mission" })).toBeVisible();
-  await expect(page.getByText("Verb be: am/is/are · A1")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Seven optional activities" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Verb be: am/is/are · A1", { exact: true }).first(),
+  ).toBeVisible();
   await expect(page.getByText("0 of 7 activities complete")).toBeVisible();
-  await expect(page.getByText("0% verified mastery")).toBeVisible();
-  await expect(page.getByText("Practice on this device")).toBeVisible();
+  await expect(page.locator(".activity")).toHaveCount(7);
+  await expect(
+    page.getByText("Practice on this device", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/[0-9]+% verified mastery/i)).toHaveCount(0);
 });
 
 test("phase-three cards keep their status and CTA inside a narrow desktop layout", async ({
@@ -26,8 +42,10 @@ test("phase-three cards keep their status and CTA inside a narrow desktop layout
   await page.goto("/daily");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
 
-  const escapedControls = await page.locator(".cards.three .activity").evaluateAll(
-    (cards) =>
+  await expect(page.locator(".cards.three .activity")).toHaveCount(3);
+  const escapedControls = await page
+    .locator(".cards.three .activity")
+    .evaluateAll((cards) =>
       cards.flatMap((card) => {
         const cardBox = card.getBoundingClientRect();
         return [...card.querySelectorAll(".tag, .open")].flatMap((control) => {
@@ -39,33 +57,41 @@ test("phase-three cards keep their status and CTA inside a narrow desktop layout
             : [];
         });
       }),
-  );
+    );
 
   expect(escapedControls).toEqual([]);
 });
 
-test("daily navigation headings collapse and reopen only their own group", async ({ page }) => {
+test("daily navigation headings collapse and reopen only their own group", async ({
+  page,
+}) => {
   await page.goto("/daily");
-  const heading = page.getByRole("button", { name: /Grammar and English study/ });
-  const linkedItem = page.getByRole("button", { name: "Grammar Lab" });
-
-  await expect(heading).toHaveAttribute("aria-expanded", "true");
+  const tools = page.locator("nav details").first();
+  const heading = tools.locator("summary");
+  const linkedItem = tools.locator('a[href="/daily"]');
+  const grammar = page.locator('nav a[href="/grammar"]').first();
+  await expect(linkedItem).toBeVisible();
   await heading.click();
-  await expect(heading).toHaveAttribute("aria-expanded", "false");
   await expect(linkedItem).toBeHidden();
+  await expect(grammar).toBeVisible();
   await heading.click();
   await expect(linkedItem).toBeVisible();
+  await expect(grammar).toBeVisible();
 });
 
-test("Integrated Skills uses the canonical app-shell route", async ({ page }) => {
+test("Integrated Skills uses the canonical app-shell route", async ({
+  page,
+}) => {
   await page.goto("/daily");
-  await page.getByRole("button", { name: "Integrated Skills" }).click();
-  await expect(page).toHaveURL(/\/?screen=integrated-skills$/);
+  await page.locator('nav a[href="/integrated-skills"]').first().click();
+  await expect(page).toHaveURL(/\/integrated-skills$/);
 });
 
-test("daily hero starts the first practice with return context", async ({ page }) => {
+test("first activity starts the first practice with return context", async ({
+  page,
+}) => {
   await page.goto("/daily");
-  await page.getByRole("button", { name: "Start today's practice" }).click();
+  await page.locator(".activity .open").first().click();
 
   await expect(page).toHaveURL(/\/grammar\?/);
   const destination = new URL(page.url());
@@ -78,13 +104,21 @@ test("interactive boxes show hover and focus while language blocks keep directio
   page,
 }) => {
   await page.goto("/daily");
-  const menuItem = page.getByRole("button", { name: "Grammar Lab" });
-
-  // Pointer feedback and keyboard focus are paired so hover is never the only cue.
+  const menuItem = page.locator('nav a[href="/grammar"]').first();
+  const background = () =>
+    menuItem.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const initial = await background();
   await menuItem.hover();
-  expect(await menuItem.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");
+  await expect.poll(background).not.toBe(initial);
   await menuItem.focus();
-  expect(await menuItem.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe("none");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(menuItem).toBeFocused();
+  expect(
+    await menuItem.evaluate(
+      (element) => getComputedStyle(element).outlineStyle,
+    ),
+  ).not.toBe("none");
 
   const directions = await page.evaluate(() =>
     Object.fromEntries(
@@ -100,32 +134,49 @@ test("interactive boxes show hover and focus while language blocks keep directio
   expect(directions).toEqual({ en: "ltr", de: "ltr", fa: "rtl", ar: "rtl" });
 });
 
-test("local service failure can be retried without reloading the learner page", async ({ page }) => {
+test("local service failure can be retried without reloading the learner page", async ({
+  page,
+}) => {
   let serviceReady = false;
   await page.route("**/api/health", async (route) => {
     await route.fulfill({
-      body: JSON.stringify(serviceReady ? { status: "ok" } : { error: "offline" }),
+      body: JSON.stringify(
+        serviceReady ? { status: "ok" } : { error: "offline" },
+      ),
       contentType: "application/json",
       status: serviceReady ? 200 : 503,
     });
   });
-  await page.goto("/");
-
+  await page.goto("/staff/developer");
+  await expect(page).toHaveURL(/\/staff\?returnTo=/);
+  await signInAsTestStaff(page, "developer");
+  await page.goto("/staff/developer");
   const retry = page.getByRole("button", { name: "Retry local app service" });
+  await expect(retry).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(retry).toBeVisible();
   serviceReady = true;
   await retry.click();
-  await expect(page.getByRole("button", { name: "Local app service ready" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Local app service ready" }),
+  ).toBeVisible();
 });
 
 test("microphone failure offers a typing recovery action", async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: undefined });
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: undefined,
+    });
   });
   await page.goto("/studio");
   await page.getByRole("button", { name: "Record", exact: true }).click();
 
-  await expect(page.getByRole("button", { name: "Continue by typing" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Continue by typing" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Continue by typing" }).click();
-  await expect(page.getByRole("textbox", { name: "Your transcript" })).toBeFocused();
+  await expect(
+    page.getByRole("textbox", { name: "Your transcript" }),
+  ).toBeFocused();
 });

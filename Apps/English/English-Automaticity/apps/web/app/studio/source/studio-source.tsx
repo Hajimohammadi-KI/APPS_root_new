@@ -88,7 +88,7 @@ export default function Home() {
 	const [showCorrections, setShowCorrections] = useState(true);
 	const [dailyActivity, setDailyActivity] = useState<number | null>(null);
 	const [dailyReturn, setDailyReturn] = useState("/daily");
-	const [dailyComplete, setDailyComplete] = useState(false);
+	const [dailyComplete, setDailyComplete] = useState<{ audioStored: boolean } | null>(null);
 	const [integratedContext, setIntegratedContext] =
 		useState<IntegratedContext | null>(null);
 
@@ -150,7 +150,7 @@ export default function Home() {
 		fallbackTopic;
 	const maxSeconds = practiceMode === "challenge" ? 60 : 120;
 
-	async function finishDailyActivity(evaluation: EvaluationResponse) {
+	async function finishDailyActivity(evaluation: EvaluationResponse, audioStored: boolean) {
 		if (
 			dailyActivity === null ||
 			!englishDailySession.validActivity(dailyActivity)
@@ -172,9 +172,12 @@ export default function Home() {
 					})),
 				],
 			}));
-			setDailyComplete(true);
+			setDailyComplete({ audioStored });
 		} catch {
-			setDailyComplete(false);
+			setDailyComplete(null);
+			recorder.setMessage(
+				"Your response was saved, but daily progress could not be updated. Export a backup before trying again.",
+			);
 		}
 	}
 	const recorder = useStudioRecorder({
@@ -589,14 +592,15 @@ export default function Home() {
 			</main>
 			{dailyComplete && (
 				<DailyCompleteDialog
+					audioStored={dailyComplete.audioStored}
 					onReturn={() => returnToPriorContext(dailyReturn)}
 					onPractiseAgain={() => {
-						setDailyComplete(false);
+						setDailyComplete(null);
 						recorder.resetSession();
 						setActive(0);
 					}}
 					onReviewMistakes={() => {
-						setDailyComplete(false);
+						setDailyComplete(null);
 						setActive(4);
 					}}
 				/>

@@ -32,13 +32,22 @@ function dailyAction(localStorage: ReturnType<typeof storage>) {
   if (!end || endIndex === undefined)
     throw new Error("Daily level change handler missing");
   const notices: string[] = [];
+  const helpers = daily.slice(
+    daily.indexOf("function storageUnavailable()"),
+    daily.indexOf("let detectedLevel"),
+  );
+  expect(helpers).toContain("function saveChoice(");
   runInNewContext(
-    `(function(){${body.slice(0, endIndex + end[0].length)}})()`,
+    `(function(){${helpers}
+${body.slice(0, endIndex + end[0].length)}})()`,
     {
       localStorage,
       levelSelect: { value: "B2" },
       notebookDaily: { dataset: {} },
-      document: { getElementById: () => ({ textContent: "" }) },
+      document: {
+        documentElement: { dataset: {} },
+        getElementById: () => ({ textContent: "" }),
+      },
       dailyTopic: () => "Supplementary B2",
       notify: (message: string) => notices.push(message),
       window: { dispatchEvent: () => {} },
@@ -56,6 +65,7 @@ test("an explicit daily level change updates the shared choice without altering 
     '{"learner":{"selfDeclaredLevel":"A2"}}',
   );
   dailyAction(localStorage);
+  expect(localStorage.getItem("english-cefr-level")).toBe("B2");
   expect(JSON.parse(localStorage.getItem(choiceKey) ?? "null")).toMatchObject({
     version: 1,
     level: "B2",
@@ -180,4 +190,21 @@ test("Grammar Lab use-today preserves unrelated saved reviews", () => {
   expect(saved.reviews[0]).toEqual(original);
   expect(saved.reviews).toHaveLength(2);
   expect(saved.preserved).toBe("profile");
+});
+
+test("a full store while adding a daily review preserves the existing record and stays on the lesson", () => {
+  const localStorage = storage();
+  const key = "grammar-automaticity:v27";
+  const original = '{"reviews":[],"attempts":[{"id":"keep"}]}';
+  localStorage.setItem(key, original);
+  const write = localStorage.setItem;
+  localStorage.setItem = (name, value) => {
+    if (name === key)
+      throw new DOMException("Storage full", "QuotaExceededError");
+    return write(name, value);
+  };
+  const { location, notices } = grammarAction(localStorage);
+  expect(location.href).toBe("");
+  expect(notices[0]).toContain("review could not be saved");
+  expect(localStorage.getItem(key)).toBe(original);
 });

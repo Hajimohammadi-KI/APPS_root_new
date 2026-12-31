@@ -170,7 +170,13 @@ try {
         const guide = testPage.locator("details.studio-persian-task-guide");
         await expect(guide).toBeVisible();
         await expect(guide).not.toHaveAttribute("open", "");
-        await testPage.locator('a[href="#studio-recording"]').click();
+        // The direct recording link is inside the skip option during rehearsal.
+        const skip = testPage.locator("details.rehearsal-skip");
+        await skip.locator("summary").press("Enter");
+        await expect(skip).toHaveAttribute("open", "");
+        const recording = skip.locator('a[href="#studio-recording"]');
+        await expect(recording).toBeVisible();
+        await recording.click();
         await expect(testPage.locator("#studio-recording")).toBeInViewport();
         await testPage.mouse.move(1, 1);
         await testPage.locator("#studio-recording textarea").focus();

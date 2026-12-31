@@ -1,4 +1,5 @@
 import {
+  ADHERENCE_PROFILE_STORAGE_KEY,
   buildDailyReminderCalendar,
   loadProfile,
   replaceImplementationIntentions,
@@ -22,11 +23,23 @@ function chosenTime(
   );
 }
 
-function profileNow(): AdherenceProfileV1 {
-  return loadProfile(localStorage, {
-    now: new Date().toISOString(),
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-  });
+function profileNow(): AdherenceProfileV1 | null {
+  try {
+    // Preserve malformed records. The migration reader uses defaults for
+    // display, but saving those defaults would erase existing reminders.
+    const raw = localStorage.getItem(ADHERENCE_PROFILE_STORAGE_KEY);
+    if (raw !== null) {
+      const current: unknown = JSON.parse(raw);
+      if (!current || typeof current !== "object" || Array.isArray(current))
+        return null;
+    }
+    return loadProfile(localStorage, {
+      now: new Date().toISOString(),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+    });
+  } catch {
+    return null;
+  }
 }
 
 /** The chosen hour is local; calendar import is the reliable closed-app route. */
@@ -94,6 +107,15 @@ export function mountDailyReminder(language: Language): {
   controls.append(label, save, calendar);
   section.append(heading, explanation, controls, status);
   let savedTime: string | null = null;
+  const unavailable = () => {
+    savedTime = null;
+    calendar.disabled = true;
+    status.textContent = t(
+      "Reminder settings could not be read. Existing data was kept.",
+      "Die Erinnerungszeit konnte nicht gelesen werden. Vorhandene Daten bleiben erhalten.",
+      "خواندن یادآوری ممکن نشد. داده‌های قبلی دست‌نخورده ماندند.",
+    );
+  };
   const refresh = () => {
     const hasUnsavedEdit =
       input.value !== "" && input.value !== (savedTime ?? "18:00");
@@ -117,7 +139,13 @@ export function mountDailyReminder(language: Language): {
       "Zum Kalender hinzufügen",
       "افزودن به تقویم",
     );
-    const plan = chosenTime(profileNow());
+    const profile = profileNow();
+    if (!profile) {
+      if (!hasUnsavedEdit) input.value = "18:00";
+      unavailable();
+      return;
+    }
+    const plan = chosenTime(profile);
     savedTime =
       plan?.active && plan.trigger === "time" ? plan.triggerLabel : null;
     if (!hasUnsavedEdit) input.value = savedTime ?? "18:00";
@@ -149,6 +177,10 @@ export function mountDailyReminder(language: Language): {
     }
     const now = new Date().toISOString();
     const profile = profileNow();
+    if (!profile) {
+      unavailable();
+      return;
+    }
     const current = chosenTime(profile);
     if (!current && profile.intentions.length >= 5) {
       status.textContent = t(
@@ -186,6 +218,12 @@ export function mountDailyReminder(language: Language): {
         now,
       );
       saveProfile(localStorage, next);
+      if (
+        localStorage.getItem(ADHERENCE_PROFILE_STORAGE_KEY) !==
+        JSON.stringify(next)
+      ) {
+        throw new Error("Reminder write was not retained");
+      }
       savedTime = time;
       calendar.disabled = false;
       status.textContent = t(

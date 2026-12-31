@@ -40,12 +40,13 @@ try {
         );
         const wrong = task.rejectedAnswers[0].answer;
         await page.locator("#practice-response").fill(wrong);
-        await page
-          .getByRole("button", {
-            name: language === "en" ? "Save and check" : "Speichern und prüfen",
-            exact: true,
-          })
-          .click();
+        const save = page.locator(".task-panel form button[type=submit]");
+        await expect(save).toHaveAccessibleName(
+          language === "en"
+            ? /^(Save and check|ثبت و بررسی)$/u
+            : /^(Speichern und prüfen|ثبت و بررسی)$/u,
+        );
+        await save.click();
         await expect(
           page.locator('[data-feedback-category="grammar"]'),
         ).toBeVisible();
@@ -60,12 +61,11 @@ try {
         await page
           .locator("#practice-response")
           .fill(task.acceptedAnswers.at(-1));
-        await page
-          .getByRole("button", {
-            name: language === "en" ? "Save and check" : "Speichern und prüfen",
-            exact: true,
-          })
-          .click();
+        await save.click();
+        await expect(page.locator(".lesson-result")).toHaveAttribute(
+          "data-result",
+          "accepted",
+        );
         const result = await page.evaluate((lang) => {
           const s = JSON.parse(
             localStorage.getItem(`automaticity:v2:${lang}:session`),
@@ -129,10 +129,23 @@ try {
           await expect(page.locator("#repairInput")).toHaveValue(
             "I is ready for the lesson.",
           );
-          assert.ok(
-            !(await page.locator("#feedback").innerText()).includes(
-              "I am ready for the lesson.",
-            ),
+          // A reviewed error gets the correction table immediately. Only an
+          // unmatched sentence should withhold the model until requested.
+          await expect(
+            page.locator('#feedback [data-correction-section="errors"]'),
+          ).toBeVisible();
+          await expect(
+            page.locator("#feedback .correction-sentence"),
+          ).toHaveText(task.acceptedAnswers[0]);
+          await page
+            .locator("#answerInput")
+            .fill("I was ready for the lesson.");
+          await page.locator("#checkBtn").click();
+          await expect(
+            page.locator('#feedback [data-correction-verdict="not_assessed"]'),
+          ).toBeVisible();
+          await expect(page.locator("#feedback")).not.toContainText(
+            task.acceptedAnswers[0],
           );
           await page.locator("#modelBtn").click();
           await expect(page.locator("#feedback")).toContainText(
@@ -152,12 +165,23 @@ try {
           );
           await page.locator("#answerInput").fill(wrong);
           await page.locator("#checkBtn").click();
-          assert.ok(
-            !(await page.locator("#feedback").innerText()).includes(
-              task.acceptedAnswers[0],
-            ),
-          );
+          await expect(
+            page.locator('#feedback [data-correction-section="errors"]'),
+          ).toBeVisible();
+          await expect(
+            page.locator("#feedback .correction-sentence"),
+          ).toHaveText(task.acceptedAnswers[0]);
           await expect(page.locator("#answerInput")).toHaveValue(wrong);
+          await page
+            .locator("#answerInput")
+            .fill("Ich fahre nach der Arbeit mit dem Zug.");
+          await page.locator("#checkBtn").click();
+          await expect(
+            page.locator('#feedback [data-correction-verdict="not_assessed"]'),
+          ).toBeVisible();
+          await expect(page.locator("#feedback")).not.toContainText(
+            task.acceptedAnswers[0],
+          );
           await page.locator("#showModelBtn").click();
           await expect(page.locator("#feedback")).toContainText(
             task.acceptedAnswers[0],
@@ -179,7 +203,7 @@ try {
           checks: [
             "definite error repaired in a new linked attempt",
             "original answer immutable",
-            "models explicit only",
+            "known errors explained, unmatched answers require an explicit model request",
             "accepted Lab repair uses same checker",
           ],
         });

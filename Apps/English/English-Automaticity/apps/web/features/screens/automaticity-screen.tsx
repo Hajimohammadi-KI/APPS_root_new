@@ -1,5 +1,6 @@
 "use client";
 
+import { recordingStorageAllowed } from "@/lib/learner-profile";
 import * as React from "react";
 import { Play } from "lucide-react";
 import { grammarUnits } from "@grammar/content";
@@ -276,11 +277,37 @@ export function AutomaticityScreen({
     });
   }
 
+  const saving = React.useRef(false);
+  async function saveResponse(save: () => Promise<void>) {
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      await save();
+    } catch {
+      setMessage(
+        "Practice history could not be saved. Keep this page open, copy your response and export a backup before trying again.",
+      );
+    } finally {
+      saving.current = false;
+    }
+  }
+
   async function saveWriting() {
     const analysis = await analyzeLessonOutput(journal, 4);
     const occurredAt = new Date().toISOString();
     setJournalAnalysis(analysis);
     writePlan(`${key}:journal`, journal);
+    appendLearningEvidenceBundleToStorage(
+      window.localStorage,
+      evidenceBundle(analysis, {
+        attemptId: crypto.randomUUID(),
+        occurredAt,
+        // Keep new response records consistent with the task the learner saw.
+        prompt: `Describe an experience using ${topic}. ${writingGoal(topic).instruction}`,
+        mode: "writing",
+        inputText: journal,
+      }),
+    );
     recordAttempt({
       grammarTitle: topic,
       mode: "writing",
@@ -293,17 +320,6 @@ export function AutomaticityScreen({
       passed: analysis.masteryEligible,
       verified: analysis.verified,
     });
-    appendLearningEvidenceBundleToStorage(
-      window.localStorage,
-      evidenceBundle(analysis, {
-        attemptId: crypto.randomUUID(),
-        occurredAt,
-        // Keep new response records consistent with the task the learner saw.
-        prompt: `Describe an experience using ${topic}. ${writingGoal(topic).instruction}`,
-        mode: "writing",
-        inputText: journal,
-      }),
-    );
     addIssuesToErrorWorkshop(analysis, journal);
     writePlan(
       `${key}:writing`,
@@ -405,6 +421,30 @@ export function AutomaticityScreen({
     const analysis = await analyzeLessonOutput(transcript, 2);
     setSpeechAnalysis(analysis);
     writePlan(`${key}:transcript`, transcript);
+    let audioStored = false;
+    if (
+      audio?.size &&
+      (await recordingStorageAllowed(state.settings.saveAudio))
+    ) {
+      try {
+        await putAudio({
+          id: makeId("automaticity-audio"),
+          blob: audio,
+          createdAt: new Date().toISOString(),
+          grammarTitle: topic,
+          topic: `${topic} transfer`,
+          transcript,
+          corrected: analysis.corrected,
+          repetitionStatus: "new",
+        });
+        audioStored = true;
+      } catch {
+        setMessage(
+          "Your recording could not be saved. Keep this page open and copy your transcript before trying again.",
+        );
+        return;
+      }
+    }
     mutate((draft) => {
       draft.sessions.push({
         id: makeId("automaticity-session"),
@@ -439,22 +479,12 @@ export function AutomaticityScreen({
         ? "done"
         : "unassessed",
     );
-    if (state.settings.saveAudio && audio) {
-      await putAudio({
-        id: makeId("automaticity-audio"),
-        blob: audio,
-        createdAt: new Date().toISOString(),
-        grammarTitle: topic,
-        topic: `${topic} transfer`,
-        transcript,
-        corrected: analysis.corrected,
-        repetitionStatus: "new",
-      });
-    }
+
     setMessage(
-      analysis.verified
-        ? "Speaking practice saved locally. The language check assesses the transcript; speaking mastery remains unverified."
-        : "Speaking practice saved locally without verified credit. Transcript assessment is unavailable.",
+      (audioStored ? "Recording saved. " : "No audio was saved. ") +
+        (analysis.verified
+          ? "Your transcript was checked. Speaking mastery remains unverified."
+          : "Transcript assessment is unavailable. This practice has no verified credit."),
     );
   }
 
@@ -543,7 +573,7 @@ export function AutomaticityScreen({
           value={delayedTransfer}
           analysis={delayedTransferAnalysis}
           onChange={setDelayedTransfer}
-          onSave={() => void saveDelayedTransfer()}
+          onSave={() => void saveResponse(saveDelayedTransfer)}
         />
       ) : null}
 
@@ -571,7 +601,7 @@ export function AutomaticityScreen({
           value={journal}
           analysis={journalAnalysis}
           onChange={setJournal}
-          onSave={() => void saveWriting()}
+          onSave={() => void saveResponse(saveWriting)}
         />
       ) : null}
 
@@ -593,7 +623,7 @@ export function AutomaticityScreen({
           onRecord={() => void startRecording()}
           onStop={() => void stopRecording()}
           onTranscript={recorder.editTranscript}
-          onSave={() => void saveSpeaking()}
+          onSave={() => void saveResponse(saveSpeaking)}
         />
       ) : null}
 

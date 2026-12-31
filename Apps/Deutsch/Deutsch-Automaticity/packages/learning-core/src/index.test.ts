@@ -113,6 +113,51 @@ describe("shared automaticity vertical slice", () => {
       "{partially-saved",
     );
   });
+  test("an ignored final write cannot confirm a response or its invalidation", () => {
+    const bundle = buildAttemptVerticalSlice({
+      attemptId: "ignored",
+      occurredAt: "2026-09-05T10:00:00.000Z",
+      language: "en",
+      contentVersion: "1",
+      topic: "Present",
+      mode: "writing",
+      inputText: "I work.",
+      correctedText: "I work.",
+      targetHit: true,
+      accuracyScore: 100,
+      attemptVerified: true,
+      assessedBy: "online",
+      sessionMinutes: 15,
+    });
+    let raw: string | null = null;
+    const storage = {
+      getItem: () => raw,
+      setItem: () => {},
+    };
+    expect(() =>
+      appendLearningEvidenceBundleToStorage(storage, bundle),
+    ).toThrow(/retained/);
+    const saved = appendLearningEvidenceBundleToStorage(
+      {
+        ...storage,
+        setItem: (_key: string, bytes: string) => {
+          raw = bytes;
+        },
+      },
+      bundle,
+    );
+    expect(isEvidenceActive(saved, bundle.evidence.id)).toBe(true);
+    expect(() =>
+      appendEvidenceInvalidationToStorage(storage, {
+        evidenceId: bundle.evidence.id,
+        occurredAt: "2026-09-05T10:01:00.000Z",
+        supersedingResponseId: "retry:response",
+      }),
+    ).toThrow(/retained/);
+    expect(isEvidenceActive(JSON.parse(raw ?? "{}"), bundle.evidence.id)).toBe(
+      true,
+    );
+  });
   test("legacy completion is retained as raw bytes but cannot become qualified mastery", () => {
     const bundle = buildAttemptVerticalSlice({
       attemptId: "old",

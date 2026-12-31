@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-30T21:49:01.396Z",
+  "publishedAt": "2026-12-31T00:23:01.778Z",
   "version": "27.4.78",
-  "webRelease": "2026.12.30.24",
+  "webRelease": "2026.12.31.1",
   "changes": [
+    "Keep recording choices when switching screens, show when a session has no audio, and keep daily practice and grammar usable when storage is unavailable. Improve subject–verb feedback and lesson navigation. Save answers even when the device clock changes. Keep the active conversation question in view after the screen layout changes.",
     "Move saved progress with a private backup. Use the original site for old sync codes and the new site for future sync.",
     "Preserve comparisons between qualities in writing feedback. Limit daily conversation credit to the selected speaking steps.",
     "Correct newly identified complement and agreement cases; add nine Red Team findings with independent status tracking.",

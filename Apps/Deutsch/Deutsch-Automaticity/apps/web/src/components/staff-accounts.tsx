@@ -127,8 +127,8 @@ export function StaffAccountForm({
       setConfirmation("");
       setMessage(
         t(
-          "Saved for both apps. Previous sessions for this account have expired.",
-          "Für beide Apps gespeichert. Frühere Sitzungen dieses Kontos sind abgelaufen.",
+          "Saved for this app. Previous sessions for this account have expired.",
+          "Für diese App gespeichert. Frühere Sitzungen dieses Kontos sind abgelaufen.",
         ),
       );
       onSaved();
@@ -304,7 +304,7 @@ export function StaffAccountForm({
         <button type="submit" disabled={pending}>
           {pending
             ? t("Saving…", "Wird gespeichert…")
-            : t("Save for both apps", "Für beide Apps speichern")}
+            : t("Save for this app", "Für diese App speichern")}
         </button>
       </fieldset>
       {message ? <p role="status">{message}</p> : null}
@@ -440,8 +440,8 @@ export function StaffAccountsScreen({ language }: { language: Language }) {
         </summary>
         <p>
           {t(
-            "Open START-LANGUAGE-STAFF-ADMIN.cmd on the owner's computer. The private tool asks for email and passwords and updates the same accounts. Passwords are never shown or passed as command-line arguments.",
-            "Auf dem Computer des Eigentümers START-LANGUAGE-STAFF-ADMIN.cmd öffnen. Das private Werkzeug fragt E-Mail und Passwörter ab und verwaltet dieselben Konten. Passwörter werden weder angezeigt noch als Befehlszeilenargument übergeben.",
+            "Use START-LANGUAGE-STAFF-ADMIN.cmd on the owner’s computer only if it is configured for this app. The tool asks for your email and password. It hides passwords and never passes them as command-line arguments.",
+            "Verwende START-LANGUAGE-STAFF-ADMIN.cmd auf dem Computer des Eigentümers nur, wenn es für diese App eingerichtet ist. Das Werkzeug fragt nach E-Mail-Adresse und Passwort. Passwörter bleiben verborgen und werden nie als Befehlszeilenargumente übergeben.",
           )}
         </p>
       </details>

@@ -1,5 +1,9 @@
 // Node + Playwright. Isolated synthetic profiles; no real learner data/model training.
 import assert from "node:assert/strict";
+import {
+  prepareReviewBrowser,
+  serveReviewFixture,
+} from "./lib/local-review-browser.mjs";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
@@ -41,19 +45,17 @@ try {
     if (!base) {
       server = createServer(async (req, res) => {
         try {
+          if (serveReviewFixture(req, res)) return;
           const path = new URL(req.url, "http://localhost").pathname;
-          const file =
-            path === "/practice"
-              ? resolve(
-                  root,
-                  `shared/learning-core/browser/practice-${language}.html`,
-                )
-              : resolve(publicRoot, "." + path);
+          const practice = path === "/practice" || path === "/staff/practice";
+          const file = practice
+            ? resolve(
+                root,
+                `shared/learning-core/browser/practice-${language}.html`,
+              )
+            : resolve(publicRoot, "." + path);
           const inside = relative(publicRoot, file);
-          if (
-            path !== "/practice" &&
-            (isAbsolute(inside) || inside.startsWith(".."))
-          )
+          if (!practice && (isAbsolute(inside) || inside.startsWith("..")))
             throw Error("Outside public assets");
           const data = await readFile(file);
           res.setHeader(
@@ -193,11 +195,20 @@ try {
             downloads = [];
           page.setDefaultTimeout(15000);
           page.on("pageerror", (error) => errors.push(error.message));
+          await prepareReviewBrowser(page, base, language, !server);
           page.on("request", (request) => {
             if (request.method() === "POST") posts.push(request.url());
           });
           page.on("download", (download) => downloads.push(download));
           await page.goto(`${base}/practice?task=${task.id}&review=1`, {
+            waitUntil: "networkidle",
+          });
+          // A saved answer can now be archived when its task is replaced.
+          // Both active and archived learner views expose the backup tools.
+          await page.locator("#backup-tools").waitFor({ state: "attached" });
+          await expect(page.locator("#response-review")).toHaveCount(0);
+          await expect(page.locator("#training-contribution")).toHaveCount(0);
+          await page.goto(`${base}/staff/practice?task=${task.id}&review=1`, {
             waitUntil: "networkidle",
           });
           const reviewSummary = page.getByText(

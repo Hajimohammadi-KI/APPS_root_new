@@ -32,12 +32,12 @@ for (const [name, url] of installedApps) {
     // before hovering so the test cannot dispatch its only pointer event early.
     await expect
       .poll(() =>
-        page.evaluate(() =>
-          localStorage.getItem("grammar-automaticity:v27"),
-        ),
+        page.evaluate(() => localStorage.getItem("grammar-automaticity:v27")),
       )
       .not.toBeNull();
 
+    const tools = page.locator("details.app-tools > summary").first();
+    if (await tools.isVisible()) await tools.click();
     const tooltipTargets = page.locator(
       "[data-context-help], [data-persian-tooltip]",
     );
@@ -63,7 +63,9 @@ for (const [name, url] of installedApps) {
     const interactive = tooltipTargets.nth(targetIndex);
     await interactive.hover();
     const tooltip = page
-      .locator('[role="tooltip"][lang="en"]:visible, [role="tooltip"][lang="fa"]:visible')
+      .locator(
+        '[role="tooltip"][lang="en"]:visible, [role="tooltip"][lang="fa"]:visible',
+      )
       .last();
     await expect(tooltip).toBeVisible();
     await expect(tooltip).not.toHaveText("");

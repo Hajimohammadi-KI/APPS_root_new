@@ -18,6 +18,7 @@ import {
 } from "./curriculum";
 import {
   appendAutomaticityEvent,
+  eventPrefix,
   readAutomaticityEvents,
   sessionKey,
 } from "./storage";
@@ -47,6 +48,7 @@ import {
 import { createTransformerClient } from "./transformer-client";
 import { mountRecordingReview } from "./recording-review";
 import { RecordingCapture } from "./recording-capture";
+import { recordingStorageAllowed } from "../recording-choice";
 import { requestMicrophone } from "./microphone-request";
 import { responseExposure } from "./response-exposure";
 import {
@@ -57,6 +59,7 @@ import {
   validateCompleteBackup,
 } from "./backup";
 import {
+  captureResponseTiming,
   readRecording,
   ResponseTimer,
   storeRecording,
@@ -74,6 +77,7 @@ import {
   hasMeaningfulPracticeResponse,
   hasUnfinishedPractice,
   parseSavedPracticeSession,
+  persistPracticeSession,
   practiceResumeNotice,
   preparePracticeSession,
   type PracticeSession as Session,
@@ -137,6 +141,7 @@ import {
 import {
   loadSchedulerPilot,
   mountSchedulerPilotPanel,
+  requestSchedulerPilot,
 } from "./scheduler-pilot-panel";
 import {
   outsidePilotPack,
@@ -518,6 +523,7 @@ export async function mountPractice(
   const persistence = { storage: localStorage, indexedDB };
   await recoverBeforeMount(persistence, language);
   await preserveLegacyStateDurable(persistence, language, now());
+  const schedule = requestSchedulerPilot(language);
   const response = await fetch(`/learning-core/curriculum-${language}.json`);
   if (!response.ok)
     throw new Error(
@@ -534,7 +540,7 @@ export async function mountPractice(
   )
     throw new Error("Invalid curriculum");
   const unitById = new Map(pack.units.map((unit) => [unit.id, unit]));
-  const pilot = await loadSchedulerPilot(pack, localStorage);
+  const pilot = await loadSchedulerPilot(pack, localStorage, schedule);
   const recommendationPack = () =>
     pilot
       ? outsidePilotPack(
@@ -635,7 +641,7 @@ export async function mountPractice(
   const learnerTools = practiceSupport(language, f, () => {
     timer = null;
   });
-  let recording: StoredRecording | null = null;
+  let recording: StoredRecording | { id: null; blob: Blob } | null = null;
   let recorder: MediaRecorder | null = null,
     stream: MediaStream | null = null;
   // The draft and the saved history have different lifetimes. Neither
@@ -648,6 +654,7 @@ export async function mountPractice(
     recordingPending = false;
   let lockRelease: (() => void) | null = null;
   let editing = true;
+  let suspended = false;
   let taskPaused = false;
   let stageOptionsExpanded = false;
   let disposeRecordingReview: (() => void) | null = null;
@@ -755,22 +762,25 @@ export async function mountPractice(
         });
     });
   }
+  let unsavedDraft = false;
   const saveSession = () => {
     assertEditable();
-    const value = JSON.stringify(session);
-    localStorage.setItem(sessionKey(language), value);
-    localStorage.setItem(
-      `${sessionKey(language)}:task:${encodeURIComponent(session.taskId)}`,
-      value,
-    );
-    if (localStorage.getItem(sessionKey(language)) !== value)
-      throw new Error("Draft was not saved");
+    unsavedDraft = true;
+    persistPracticeSession(localStorage, language, session);
+    unsavedDraft = false;
   };
   const clearAudio = () => {
     releaseDraftRecording?.();
     releaseDraftRecording = null;
     recording = null;
   };
+  const attemptKey = (attemptId: string) =>
+    eventPrefix(language) + encodeURIComponent(attemptId);
+  // The resume link is written before the immutable event. A closed tab
+  // between those two writes must reopen an editable draft, never a result.
+  const interruptedSubmission = (saved: Session) =>
+    saved.submittedId !== null &&
+    localStorage.getItem(attemptKey(saved.submittedId)) === null;
   const readSavedSession = (raw: string | null): Session | null => {
     try {
       return parseSavedPracticeSession(raw);
@@ -834,21 +844,20 @@ export async function mountPractice(
         ),
       );
     const changingTask = !!taskPanel.querySelector("#practice-prompt");
-    const prepared = preparePracticeSession(
-      next,
-      readSavedSession(
-        localStorage.getItem(
-          `${sessionKey(language)}:task:${encodeURIComponent(next.id)}`,
-        ),
+    if (unsavedDraft) saveSession();
+    const saved = readSavedSession(
+      localStorage.getItem(
+        `${sessionKey(language)}:task:${encodeURIComponent(next.id)}`,
       ),
-      now(),
-      prior,
     );
+    if (saved && interruptedSubmission(saved)) saved.submittedId = null;
+    const prepared = preparePracticeSession(next, saved, now(), prior);
     busy = true;
     try {
       const restoredRecording = prepared.session.audioId
         ? await readRecording(indexedDB, language, prepared.session.audioId)
         : null;
+      assertEditable();
       if (prepared.session.audioId && !restoredRecording)
         throw new Error(
           t(
@@ -873,6 +882,9 @@ export async function mountPractice(
           JSON.stringify(prepared.archive) !== JSON.stringify(session))
       )
         archiveSession(prepared.archive);
+      // Do not change the active task, recording or draft until both copies
+      // have been verified. The current controls still edit the old question.
+      persistPracticeSession(localStorage, language, prepared.session);
       task = next;
       unit = unitById.get(task.constructionId)!;
       level = unit.level;
@@ -885,7 +897,6 @@ export async function mountPractice(
           ? new ResponseTimer()
           : null;
       timer?.visibility(!document.hidden);
-      saveSession();
       const url = new URL(location.href);
       url.searchParams.set("task", task.id);
       url.searchParams.set("topic", unit.title);
@@ -938,12 +949,15 @@ export async function mountPractice(
       general.taskVersion === contextTask.version
     )
       raw = generalRaw;
-    else preserveSessionBytes(generalRaw, general);
+    else if (editing) preserveSessionBytes(generalRaw, general);
   }
   let resume: Session | null = null;
+  let interrupted = false;
   let advancedFromCompleted = false;
   if (raw) {
     const savedSession = readSavedSession(raw)!;
+    interrupted = interruptedSubmission(savedSession);
+    if (interrupted) savedSession.submittedId = null;
     const savedTask = taskById.get(savedSession.taskId);
     if (savedTask && savedTask.version === savedSession.taskVersion) {
       // A general entry keeps an optional draft in its task storage and
@@ -953,7 +967,7 @@ export async function mountPractice(
         !requestedUnit &&
         !requested.has("review") &&
         !isCheckedTask(savedTask);
-      if (optionalDraft && hasUnfinishedPractice(savedSession))
+      if (editing && optionalDraft && hasUnfinishedPractice(savedSession))
         localStorage.setItem(
           `automaticity:v2:${language}:archived-session:${id()}`,
           raw,
@@ -980,12 +994,12 @@ export async function mountPractice(
         if (session.audioId)
           recording = await readRecording(indexedDB, language, session.audioId);
       } else {
-        if (!optionalDraft && hasUnfinishedPractice(savedSession)) {
+        if (editing && !optionalDraft && hasUnfinishedPractice(savedSession)) {
           preserveSessionBytes(raw, savedSession);
         }
         advancedFromCompleted = !!savedSession.submittedId;
       }
-    } else {
+    } else if (editing) {
       localStorage.setItem(
         `automaticity:v2:${language}:archived-session:${id()}`,
         raw,
@@ -1050,7 +1064,7 @@ export async function mountPractice(
     levelSelect.append(option);
   }
   levelSelect.value = level;
-  levelSelect.onchange = () => {
+  levelSelect.onchange = async () => {
     level = levelSelect.value;
     try {
       saveLearningPathChoice(localStorage, language, { level }, now());
@@ -1063,9 +1077,12 @@ export async function mountPractice(
         recommendationPack(),
       );
       window.dispatchEvent(new Event("automaticity-choice-updated"));
-      if (next) void fresh(next.task, next.previousAttemptId).catch(writeError);
+      if (next) await fresh(next.task, next.previousAttemptId);
       else renderFocus();
+      recordChoice("learner_level_preference");
     } catch (error) {
+      level = unit.level;
+      levelSelect.value = level;
       writeError(error);
     }
   };
@@ -1077,7 +1094,7 @@ export async function mountPractice(
     topicSelect.append(option);
   }
   topicSelect.value = unit.id;
-  topicSelect.onchange = () => {
+  topicSelect.onchange = async () => {
     const selected = unitById.get(topicSelect.value)!;
     try {
       saveLearningPathChoice(
@@ -1087,15 +1104,16 @@ export async function mountPractice(
         now(),
       );
       window.dispatchEvent(new Event("automaticity-choice-updated"));
+      await fresh(
+        activePracticeTasks(selected).find(
+          (row) => row.stage === "retrieve" && row.modality === "writing",
+        ) ?? activePracticeTasks(selected)[0]!,
+      );
+      recordChoice("learner_topic_override");
     } catch (error) {
+      topicSelect.value = unit.id;
       writeError(error);
-      return;
     }
-    void fresh(
-      activePracticeTasks(selected).find(
-        (row) => row.stage === "retrieve" && row.modality === "writing",
-      ) ?? activePracticeTasks(selected)[0]!,
-    ).catch(writeError);
   };
   controls.append(levelSelect, topicSelect);
   const timingLabel = element("label");
@@ -1103,9 +1121,14 @@ export async function mountPractice(
   timingControl.type = "checkbox";
   timingControl.checked = timingEnabled;
   timingControl.onchange = () => {
-    timingEnabled = timingControl.checked;
-    localStorage.setItem(timingKey, timingEnabled ? "on" : "off");
-    timer = null;
+    try {
+      localStorage.setItem(timingKey, timingControl.checked ? "on" : "off");
+      timingEnabled = timingControl.checked;
+      timer = null;
+    } catch (error) {
+      timingControl.checked = timingEnabled;
+      writeError(error);
+    }
   };
   timingLabel.append(
     timingControl,
@@ -1160,13 +1183,6 @@ export async function mountPractice(
       }),
     );
   };
-  topicSelect.addEventListener("change", () =>
-    recordChoice("learner_topic_override"),
-  );
-  levelSelect.addEventListener("change", () =>
-    recordChoice("learner_level_preference"),
-  );
-  if (editing) recordChoice(resume ? "resume" : "daily_selection");
   const focusSection = element("details", undefined, "card practice-options");
   focusSection.id = "practice-options";
   focusSection.open = shouldOpenPracticeOptions(
@@ -1482,9 +1498,24 @@ export async function mountPractice(
           ),
         ),
       );
-    else if (next.task.id === task.id && !session?.submittedId && staffRole)
-      notebookPanel.append(element("p", copy.thisTask));
-    else if (next.task.id !== task.id || session?.submittedId)
+    else if (next.task.id === task.id && !session?.submittedId) {
+      if (staffRole) notebookPanel.append(element("p", copy.thisTask));
+      else
+        notebookPanel.append(
+          button(
+            f(
+              "بازگشت به همین تمرین",
+              "Return to this exercise",
+              "Zurück zu dieser Übung",
+            ),
+            () =>
+              showStep(
+                taskPanel.querySelector(".practice-prompt-heading") ??
+                  taskPanel,
+              ),
+          ),
+        );
+    } else
       notebookPanel.append(
         button(
           (next.previousAttemptId
@@ -3078,6 +3109,7 @@ export async function mountPractice(
           learnerTools.stopAudio();
           const request = new AbortController();
           microphoneRequest = request;
+          const saveRequested = recordingStorageAllowed();
           try {
             try {
               stream = await requestMicrophone(
@@ -3148,30 +3180,51 @@ export async function mountPractice(
                       "Die Aufnahme ist fehlgeschlagen oder enthält kein Audio. Deine vorherige Aufnahme und dein Entwurf bleiben erhalten. Bitte erneut aufnehmen.",
                     ),
                   );
-                const savedRecording = await storeRecording(indexedDB, {
-                  id: id(),
-                  language,
-                  taskId: sourceTaskId,
-                  createdAt: now(),
-                  ...captured,
-                });
+                const savedRecording = (await saveRequested)
+                  ? await storeRecording(
+                      indexedDB,
+                      {
+                        id: id(),
+                        language,
+                        taskId: sourceTaskId,
+                        createdAt: now(),
+                        ...captured,
+                      },
+                      recordingStorageAllowed,
+                    )
+                  : null;
                 if (session !== sourceSession || session.submittedId)
                   throw new Error(
-                    t(
-                      "The task changed. The new recording was saved separately.",
-                      "Die Aufgabe wurde geändert. Die neue Aufnahme wurde separat gespeichert.",
-                    ),
+                    savedRecording
+                      ? t(
+                          "The task changed. The new recording was saved separately.",
+                          "Die Aufgabe wurde geändert. Die neue Aufnahme wurde separat gespeichert.",
+                        )
+                      : t(
+                          "The task changed. The recording was not saved.",
+                          "Die Aufgabe wurde geändert. Die Aufnahme wurde nicht gespeichert.",
+                        ),
                   );
                 const previousAudioId = session.audioId;
-                session.audioId = savedRecording.id;
+                // Re-recording with storage off must not attach an older file
+                // to the new transcript or delete an earlier saved recording.
+                session.audioId = savedRecording?.id ?? null;
                 try {
                   saveSession();
                 } catch (error) {
                   session.audioId = previousAudioId;
                   throw error;
                 }
-                recording = savedRecording;
+                recording = savedRecording ?? { id: null, blob: captured.blob };
                 drawAudio();
+                if (!savedRecording) {
+                  feedback.textContent = f(
+                    "صدا ذخیره نشد. تا وقتی در این تمرین هستی می‌توانی به آن گوش بدهی. متن پاسخ را جداگانه ذخیره کن.",
+                    "Recording not saved. You can listen while this exercise is open. Save your transcript separately.",
+                    "Aufnahme nicht gespeichert. Du kannst sie in dieser Übung anhören. Speichere deinen Text separat.",
+                  );
+                  return;
+                }
                 feedback.textContent = f(
                   "ضبط ذخیره شد. به آن گوش بده و همان چیزی را که گفتی، با اشتباه‌ها، بنویس. تلفظ جداگانه بررسی می‌شود.",
                   "Recording saved. Listen and make sure the transcript matches this recording, including any mistakes. Speech quality needs a separate review.",
@@ -3224,9 +3277,9 @@ export async function mountPractice(
       const voiceNote = element(
         "p",
         f(
-          "صدا روی دستگاه می‌ماند. بدون میکروفون هم می‌توانی متن را تمرین کنی. متن نمرهٔ تلفظ ندارد.",
-          "Audio stays on this device. You can practise with text alone. Text cannot verify pronunciation or fluency.",
-          "Audio bleibt auf diesem Gerät. Du kannst auch nur mit Text üben. Text belegt weder Aussprache noch Sprechfluss.",
+          "فقط اگر ذخیرهٔ صدا را در تنظیمات فعال کنی، صدا روی دستگاه ذخیره می‌شود. بدون میکروفون هم می‌توانی متن را تمرین کنی. متن نمرهٔ تلفظ ندارد.",
+          "Audio is saved on this device only if you enable recordings in Settings. You can practise with text alone. Text cannot verify pronunciation or fluency.",
+          "Audio wird nur auf diesem Gerät gespeichert, wenn du es in den Einstellungen erlaubst. Du kannst auch nur mit Text üben. Text belegt weder Aussprache noch Sprechfluss.",
         ),
         "practice-voice-note",
       );
@@ -3362,8 +3415,14 @@ export async function mountPractice(
         );
         const value = answer.value;
         const closedRule = task.answerPolicy === "closed" ? unit.rule : "";
-        const hash = await sha256(value);
+        // Take both clocks together, before hashing and other async work.
         const capturedAt = now();
+        const timing = captureResponseTiming(
+          session.startedAt,
+          capturedAt,
+          timer?.read(),
+        );
+        const hash = await sha256(value);
         const attempt: AttemptEvent = {
           version: 2,
           type: "attempt",
@@ -3391,38 +3450,47 @@ export async function mountPractice(
             originalTranscriptSha256: null,
             transcriptEdited: false,
           },
-          timing: {
-            startedAt: session.startedAt,
-            ...(timer
-              ? { ...timer.read(), source: "monotonic_visible" as const }
-              : {
-                  activeMs: null,
-                  firstInputMs: null,
-                  source: "unavailable" as const,
-                }),
-          },
+          timing,
           assistance: {
             hintCount: session.hintCount,
             solutionRevealed: session.solutionRevealed,
             exampleSeen: session.exampleSeen,
             selfReportedAssistance: session.selfReportedAssistance,
           },
-          audio: recording
-            ? {
-                id: recording.id,
-                sha256: recording.sha256,
-                bytes: recording.blob.size,
-                durationMs: recording.durationMs,
-                mime: recording.blob.type,
-                persisted: true,
-              }
-            : null,
+          audio:
+            recording?.id && recording.id === session.audioId
+              ? {
+                  id: recording.id,
+                  sha256: recording.sha256,
+                  bytes: recording.blob.size,
+                  durationMs: recording.durationMs,
+                  mime: recording.blob.type,
+                  persisted: true,
+                }
+              : null,
           previousAttemptId: session.previousAttemptId,
         };
-        appendAutomaticityEvent(localStorage, attempt);
+        // Check both resume keys before appending. An interrupted submission
+        // can then be retried without leaving an extra attempt in the ledger.
+        assertEditable();
+        persistPracticeSession(localStorage, language, {
+          ...session,
+          submittedId: attempt.id,
+        });
+        try {
+          appendAutomaticityEvent(localStorage, attempt);
+        } catch (error) {
+          if (
+            localStorage.getItem(attemptKey(attempt.id)) !==
+            JSON.stringify(attempt)
+          ) {
+            saveSession();
+            throw error;
+          }
+        }
         resumeNote.hidden = true;
         session.submittedId = attempt.id;
-        saveSession();
+        unsavedDraft = false;
         const paused = (await pausedTaskIds(language)).has(task.id);
         const assessment = assessControlledTask(attempt, task, now(), id(), {
           paused,
@@ -4217,6 +4285,7 @@ export async function mountPractice(
     if (document.hidden) microphoneRequest?.abort();
   });
   window.addEventListener("storage", (event) => {
+    if (suspended) return;
     if (event.key === dailyPlanKey(language, practiceDay(now()))) {
       // Only a pause change needs a new task view in a read-only tab.
       // Leave the editing tab's unsaved input and recordings alone.
@@ -4236,6 +4305,7 @@ export async function mountPractice(
   window.addEventListener("automaticity:support-language", (event) => {
     const chosen = (event as CustomEvent<{ target?: Language }>).detail;
     if (
+      suspended ||
       chosen?.target !== language ||
       busy ||
       recordingPending ||
@@ -4245,7 +4315,16 @@ export async function mountPractice(
     renderTask();
     if (session.submittedId) renderDailyPlan();
   });
-  window.addEventListener("pagehide", () => {
+  const pendingWork = () =>
+    unsavedDraft || recorder?.state === "recording" || recordingPending || busy;
+  window.addEventListener("pagehide", (event) => {
+    // A cached document can be restored after another tab took the lock.
+    // It must never save its old session on input or history navigation.
+    if (event.persisted) {
+      suspended = true;
+      editing = false;
+      timer = null;
+    }
     disposeRecordingReview?.();
     disposeRecordingReview = null;
     disposeWritingRevision?.();
@@ -4253,16 +4332,54 @@ export async function mountPractice(
     microphoneRequest?.abort();
     stream?.getTracks().forEach((track) => track.stop());
     lockRelease?.();
-    // Both object URLs are scoped to this page, not persisted in the draft.
-    releaseDraftRecording?.();
-    releaseHistoryRecording?.();
+    lockRelease = null;
+    if (!event.persisted) {
+      releaseDraftRecording?.();
+      releaseHistoryRecording?.();
+    }
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (!suspended || !event.persisted) return;
+    // Re-enter through the normal lock and storage checks. A reload would
+    // discard a memory-only take or a response that has not been saved.
+    if (!pendingWork() && recording?.id !== null && navigator.onLine) {
+      location.reload();
+      return;
+    }
+    for (const control of root.querySelectorAll<
+      HTMLButtonElement | HTMLInputElement | HTMLSelectElement
+    >("button, input, select"))
+      control.disabled = true;
+    for (const field of root.querySelectorAll("textarea"))
+      field.readOnly = true;
+    const reload = button(
+      f("بارگیری دوباره", "Reload practice", "Übung neu laden"),
+      () => location.reload(),
+    );
+    reload.dataset.practiceReload = "";
+    errorBox.replaceChildren(
+      f(
+        "این برگه فقط برای خواندن است. پیش از بارگیری دوباره، متن ذخیره‌نشده را کپی کن. صدای ذخیره‌نشده از دست می‌رود.",
+        "This restored tab is read-only. Copy any unsaved text before reloading. Unsaved recordings will be lost.",
+        "Dieser wiederhergestellte Tab ist schreibgeschützt. Kopiere ungespeicherten Text vor dem Neuladen. Ungespeicherte Aufnahmen gehen verloren.",
+      ),
+      " ",
+      reload,
+    );
+    showStep(errorBox);
   });
   window.addEventListener("popstate", () => {
-    if (editing) saveSession();
+    if (suspended) return;
+    try {
+      if (editing) saveSession();
+    } catch (error) {
+      writeError(error);
+      return;
+    }
     location.reload();
   });
   window.addEventListener("beforeunload", (event) => {
-    if (recorder?.state === "recording" || recordingPending || busy) {
+    if (pendingWork()) {
       event.preventDefault();
       event.returnValue = "";
     }
@@ -4288,7 +4405,8 @@ export async function mountPractice(
   } else if (resume) {
     // An explicitly resumed draft becomes the current session again; its
     // task storage stays byte-for-byte unchanged.
-    if (editing)
+    if (editing && interrupted) saveSession();
+    else if (editing && generalRaw !== JSON.stringify(resume))
       localStorage.setItem(sessionKey(language), JSON.stringify(resume));
     renderTask();
     renderProgress();
@@ -4336,6 +4454,14 @@ export async function mountPractice(
     };
     renderTask();
     renderProgress();
+  }
+  if (editing) {
+    try {
+      recordChoice(resume ? "resume" : "daily_selection");
+    } catch (error) {
+      // Recording a recommendation must not prevent opening a saved draft.
+      writeError(error);
+    }
   }
   renderFocus();
   const reviews = element("section", undefined, "card");
@@ -4398,7 +4524,10 @@ export async function mountPractice(
     levelSelect.focus({ preventScroll: true });
   }
   if ("serviceWorker" in navigator)
-    void navigator.serviceWorker.register("/sw.js").catch(() => {
-      /* Practice remains usable; offline readiness is checked separately. */
-    });
+    void Promise.resolve()
+      .then(() => navigator.serviceWorker.register("/sw.js"))
+      .catch(() => {
+        // Keep this lesson active even when the browser denies the getter.
+        document.documentElement.dataset.offlineSetup = "unavailable";
+      });
 }

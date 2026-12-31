@@ -1,21 +1,23 @@
+import { signInAsTestStaff } from "./staff";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-async function openNavigationLink(page: Page, label: string, group: string) {
-  const navigation = page.getByRole("navigation", {
-    name: "Product navigation",
-  });
-  // The group's visible section label (e.g. "Daily Practice") is a plain
-  // paragraph; the expandable trigger button underneath it carries its own
-  // caption text (e.g. "Practice and speak today"). Locate by section
-  // structure instead of the trigger's caption so this stays correct if the
-  // caption copy changes.
-  const section = navigation.locator("section", { hasText: group }).first();
-  const trigger = section.getByRole("button").first();
-  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
-    await trigger.click();
-  }
-  await navigation.getByRole("link", { name: label, exact: true }).click();
+function navigation(page: Page) {
+  return page.getByRole("navigation", { name: "Learning navigation" });
+}
+
+async function tools(page: Page) {
+  const panel = page.locator("details.app-tools").first();
+  if (!(await panel.evaluate((el) => (el as HTMLDetailsElement).open)))
+    await panel.locator("summary").click();
+  return panel;
+}
+
+async function studioOptions(page: Page) {
+  await page
+    .locator("summary")
+    .filter({ hasText: "Topic & practice mode" })
+    .click();
 }
 
 async function expectDailyCardsToContainLongLabels(page: Page) {
@@ -72,58 +74,40 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
-// Confirms the live dashboard (DashboardV2Screen) renders correctly and
-// that the product nav lists only current route names — not the retired
-// "Daily Training" / "Automaticity Mission" labels from the dead
-// dashboard-screen.tsx this test used to (incorrectly) assert against.
 test("loads the focused dashboard and complete product navigation", async ({
   page,
 }) => {
   await expect(
-    page.getByRole("heading", { level: 1, name: "Good morning, Learner" }),
-  ).toBeAttached();
-  await expect(
-    page.getByText("Personal learning dashboard", { exact: true }),
+    page.getByRole("heading", { level: 1, name: "Welcome!" }),
   ).toBeVisible();
-  const courseList = page.locator(".home-v2-course-list");
+  const nav = navigation(page);
+  await expect(nav).toBeVisible();
+  for (const href of [
+    "/",
+    "/practice",
+    "/grammar",
+    "/studio",
+    "/progress",
+    "/settings",
+    "/support",
+    "/privacy",
+  ])
+    await expect(nav.locator('a[href="' + href + '"]')).toBeVisible();
+  await nav.locator("summary").click();
+  for (const href of [
+    "/daily",
+    "/flashcards",
+    "/notebook",
+    "/integrated-skills",
+    "/resources",
+    "/errors",
+    "/library",
+  ])
+    await expect(nav.locator('a[href="' + href + '"]')).toBeVisible();
   await expect(
-    courseList.getByRole("button", { name: /Build Strong Grammar Skills/ }),
-  ).toBeVisible();
-  await expect(
-    courseList.getByRole("button", {
-      name: /Master Everyday Conversations/,
-    }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("navigation", { name: "Product navigation" }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("Automated practice signals", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("Teacher-verified mastery", { exact: true }),
-  ).toBeVisible();
-  const productNavigation = page.getByRole("navigation", {
-    name: "Product navigation",
-  });
-  await expect(
-    productNavigation.getByRole("link", {
-      name: "Today’s Practice",
-      exact: true,
-    }),
-  ).toHaveCount(1);
-  await expect(
-    productNavigation.getByRole("link", {
-      name: "Daily Training",
-      exact: true,
-    }),
+    nav.getByRole("link", { name: /Daily Training|Automaticity Mission/ }),
   ).toHaveCount(0);
-  await expect(
-    productNavigation.getByRole("link", {
-      name: "Automaticity Mission",
-      exact: true,
-    }),
-  ).toHaveCount(0);
+  await tools(page);
   await page.getByRole("button", { name: "Open help" }).click();
   const help = page.getByRole("dialog", {
     name: "How to use English Automaticity",
@@ -144,34 +128,39 @@ test("progress views separate app signals from teacher verification", async ({
   page,
 }) => {
   await page.goto("/?screen=progress");
+  await expect(page).toHaveURL(/\/progress$/);
   await expect(
-    page.getByRole("note").filter({ hasText: "Teacher-verified mastery:" }),
-  ).toContainText("not recorded");
-  await expect(page.getByText(/externally app-checked evidence/)).toBeVisible();
+    page.getByText("These are practice results, not proof of mastery."),
+  ).toBeVisible();
+  await expect(page.getByText(/Teacher-verified mastery:/)).toHaveCount(0);
+  await page
+    .locator("summary")
+    .filter({ hasText: "Additional practice & earlier learning tools" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Supplementary Automaticity Mission" }),
+  ).toBeVisible();
+  await expect(page.getByText("0% complete", { exact: true })).toBeVisible();
 });
 
-// Checks the dashboard presents one explained, state-driven continuation
-// action and that a fresh learner resumes the saved daily-practice plan.
 test("shows one explained next action and continues the learner's plan", async ({
   page,
 }) => {
+  await expect(page.locator(".lh-settings")).toContainText("Practice level A1");
+  const next = page.locator("a.lh-primary");
+  await expect(next).toHaveCount(1);
+  await expect(next).toHaveAttribute(
+    "href",
+    /^\/practice\?task=en\..*&level=A1&from=learning-path/,
+  );
+  const target = new URL((await next.getAttribute("href"))!, page.url());
+  await next.click();
+  await expect(page).toHaveURL(target.href);
   await expect(
-    page.getByText("Current level · A1", { exact: true }),
-  ).toBeVisible();
-
-  const continueButton = page.getByRole("button", {
-    name: "Continue my plan",
-  });
-  await expect(continueButton).toHaveCount(1);
-  await expect(continueButton).toBeVisible();
-  await expect(
-    page.getByText("3 practice steps remain in today’s saved plan."),
-  ).toBeVisible();
-  await continueButton.click();
-
-  await expect(page).toHaveURL(/\/daily$/);
-  await expect(
-    page.getByRole("heading", { name: "Today's 15-minute learning mission" }),
+    page.getByRole("heading", {
+      level: 1,
+      name: "Use grammar in your own words",
+    }),
   ).toBeVisible();
 });
 
@@ -190,30 +179,36 @@ test("daily cards contain long labels at all roadmap widths", async ({
 // covered separately because it is a connected local service on port 4332.
 test("opens every current product surface", async ({ page }) => {
   const surfaces = [
-    ["/", "Good morning, Learner"],
-    ["/daily", "Today's 15-minute learning mission"],
+    ["/", "Welcome!"],
+    ["/daily", "Seven optional activities"],
     ["/studio", "Speaking Studio"],
-    ["/grammar", "Grammar Lab"],
-    ["/?screen=resources", "Online Learning Resources"],
+    ["/grammar", "Verb be: am/is/are"],
+    ["/?screen=resources", "Learning resources"],
     ["/?screen=integrated-skills", "Integrated Skills Path"],
-    ["/?screen=errors", "Error Workshop"],
-    ["/?screen=progress", "Automaticity Mission"],
+    ["/errors", "Error Workshop"],
+    ["/?screen=progress", "Practice progress"],
     ["/?screen=library", "Audio Library"],
     ["/flashcards", "Vocabulary & Flashcards"],
     ["/settings", "Settings"],
-    ["/teacher", "Manage lessons and human audio"],
+    ["/staff", "Teacher and developer workspace"],
   ] as const;
 
   for (const [route, heading] of surfaces) {
     await page.goto(route);
-    await expect(page.getByRole("heading", { name: heading })).toBeAttached();
+    await expect(
+      page.getByRole("heading", { name: heading, level: 1 }),
+    ).toBeVisible();
   }
 });
 
 test("teacher review queue turns saved evidence into a next action", async ({
   page,
 }) => {
-  await page.evaluate(() => {
+  await signInAsTestStaff(page, "teacher");
+  // Seed the destination before it hydrates. The outgoing page may still
+  // be saving its initial state when the staff session is established.
+  await page.addInitScript(() => {
+    if (location.pathname !== "/teacher") return;
     const state = JSON.parse(
       localStorage.getItem("grammar-automaticity:v27") || "{}",
     );
@@ -253,12 +248,13 @@ test("teacher review queue turns saved evidence into a next action", async ({
   ).toBeVisible();
   await expect(
     queueItem.getByRole("link", { name: "Open evidence and act" }),
-  ).toHaveAttribute("href", "/?screen=errors");
+  ).toHaveAttribute("href", "/errors");
 });
 
 test("teacher composes a reviewed local assignment with plain instructions", async ({
   page,
 }) => {
+  await signInAsTestStaff(page, "teacher");
   await page.goto("/teacher");
   await page.getByLabel("CEFR level").first().selectOption("B1");
   await page.getByLabel("Skill").selectOption("speaking");
@@ -295,8 +291,12 @@ test("teacher composes a reviewed local assignment with plain instructions", asy
 test("teacher reviews evidence and prepares one focused repair assignment within ten minutes", async ({
   page,
 }) => {
+  await signInAsTestStaff(page, "teacher");
   const startedAt = Date.now();
-  await page.evaluate(() => {
+  // Seed the destination before it hydrates. The outgoing page may still
+  // be saving its initial state when the staff session is established.
+  await page.addInitScript(() => {
+    if (location.pathname !== "/teacher") return;
     const state = JSON.parse(
       localStorage.getItem("grammar-automaticity:v27") || "{}",
     );
@@ -349,27 +349,30 @@ test("teacher reviews evidence and prepares one focused repair assignment within
 });
 
 // Guards the catalog's actual size (72 speaking topics, 112 authored grammar
-// units with 672 controlled exercises, 43 resources), exercises search +
+// units with 706 tracked exercises, 17 resources), exercises search +
 // deep-link + reload, and
 // confirms the retired "thesis" screen has no surviving nav link.
 test("preserves catalog counts and supports grammar practice", async ({
   page,
 }) => {
-  await openNavigationLink(page, "Conversation Studio", "Daily Practice");
+  await navigation(page).locator('a[href="/studio"]').click();
   await expect(page.getByLabel("Topic").locator("option")).toHaveCount(72);
 
   await page.goto("/grammar");
   await expect(
-    page.getByText("112 CEFR-aligned units · 672 tracked exercises"),
+    page.getByText("112 CEFR-aligned units · 706 tracked exercises"),
   ).toBeVisible();
   // Search narrows the list down to exactly one matching unit...
+  await page.locator("#catalogToggle").click();
+  await expect(page.locator("button.topic")).toHaveCount(112);
+  await expect(page.locator("button.topic").first()).toContainText("0/8");
   await page.getByLabel("Search topics").fill("Verb be: am/is/are");
   await expect(page.locator(".topic:visible")).toHaveCount(1);
   await page.getByRole("button", { name: /Verb be: am\/is\/are/ }).click();
   // ...and opening it updates the URL to a deep link that identifies the
   // exact topic, so it can be reloaded or shared directly.
   await expect(page).toHaveURL(
-    /\/grammar\?topic=Verb(?:\+|%20)be%3A(?:\+|%20)am%2Fis%2Fare#grammar-topic$/,
+    /\/grammar\?topic=Verb(?:\+|%20)be%3A(?:\+|%20)am%2Fis%2Fare&level=A1&exercise=1#grammar-topic$/,
   );
   await expect(page.locator("#grammar-topic")).toBeInViewport();
   // A hard reload from that deep link must land back on the same unit —
@@ -381,13 +384,13 @@ test("preserves catalog counts and supports grammar practice", async ({
       name: "Correct the sentence: I am agree.",
     }),
   ).toBeVisible();
-  await expect(page.getByText("0/6", { exact: true }).first()).toBeVisible();
+  await expect(page.locator("#lessonTitle")).toHaveText("Verb be: am/is/are");
 
   // Answer the first practice item correctly and confirm real feedback.
-  const answer = page.getByPlaceholder("Enter English answer");
+  const answer = page.locator("#answerInput");
   await answer.fill("I agree.");
-  await page.getByRole("button", { name: "Check answer" }).click();
-  await expect(page.getByText("Correct — well recalled.")).toBeVisible();
+  await page.locator("#checkBtn").click();
+  await expect(page.locator("#feedback")).toContainText("Correct stored form");
 
   await page.goto("/?screen=resources");
   await expect(page.getByText("17 resources", { exact: true })).toBeVisible();
@@ -397,7 +400,7 @@ test("preserves catalog counts and supports grammar practice", async ({
   await page.goto("/");
   await expect(
     page
-      .getByRole("navigation", { name: "Product navigation" })
+      .getByRole("navigation", { name: "Learning navigation" })
       .locator('a[href*="screen=thesis"]'),
   ).toHaveCount(0);
 });
@@ -407,80 +410,47 @@ test("preserves catalog counts and supports grammar practice", async ({
 // eat most of a small screen permanently.
 test("is usable through the compact mobile navigation", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const navigation = page.getByRole("navigation", {
-    name: "Product navigation",
-  });
-
+  const nav = navigation(page);
   await expect(
-    page.getByRole("heading", { name: "Select a course" }),
+    page.getByRole("heading", { name: "Welcome!", level: 1 }),
   ).toBeVisible();
-  await expect(
-    page.locator(".home-v2-course-list .home-v2-course"),
-  ).toHaveCount(3);
-  await expect(page.locator(".home-v2-chart-wrap")).toBeVisible();
+  await expect(page.locator(".lh-primary")).toBeVisible();
   await page.screenshot({
     fullPage: true,
     path: "test-results/dashboard-mobile.png",
   });
-
-  await expect(navigation).not.toBeVisible();
+  await expect(nav).not.toBeVisible();
   await page.getByRole("button", { name: "Open navigation" }).click();
-  await expect(navigation).toBeVisible();
+  await expect(nav).toBeVisible();
+  const daily = nav.locator('a[href="/daily"]');
+  if (!(await daily.isVisible())) await nav.locator("summary").click();
   await page.screenshot({
     animations: "disabled",
     path: "test-results/accordion-mobile.png",
   });
-  await navigation.getByRole("link", { name: "Today’s Practice" }).click();
+  await daily.click();
   await expect(
-    page.getByRole("heading", { name: "Today's 15-minute learning mission" }),
+    page.getByRole("heading", { name: "Seven optional activities" }),
   ).toBeVisible();
-  await expect(navigation).not.toBeVisible();
-
-  await page.screenshot({
-    fullPage: true,
-    path: "test-results/daily-mobile.png",
-  });
+  await expect(page).toHaveURL(/\/daily$/);
 });
 
-// Two unrelated things share one test purely because they both live in the
-// sidebar chrome: (1) a nav section's expand/collapse toggle via keyboard,
-// and (2) the "install this app" dialog plus the PWA manifest/service
-// worker it depends on.
 test("provides accordion navigation and cross-platform installation", async ({
   page,
   request,
 }) => {
-  const navigation = page.getByRole("navigation", {
-    name: "Product navigation",
-  });
-  const practiceGroup = navigation
-    .locator("section", { hasText: "Daily Practice" })
-    .first()
-    .getByRole("button")
-    .first();
-
-  // Collapsing the group via Enter removes its links from the accessibility
-  // tree entirely (not just visually hidden)...
-  // Wait for the client store effect so Enter cannot land on pre-hydration
-  // HTML before React has attached this button's keyboard handler.
-  await expect
-    .poll(() =>
-      page.evaluate(() => localStorage.getItem("grammar-automaticity:v27")),
-    )
-    .not.toBeNull();
-  await expect(practiceGroup).toHaveAttribute("aria-expanded", "true");
-  await practiceGroup.focus();
-  await expect(practiceGroup).toBeFocused();
+  const nav = navigation(page);
+  const toggle = nav.locator("summary");
+  const daily = nav.locator('a[href="/daily"]');
+  await expect(daily).toBeHidden();
+  await toggle.focus();
+  await expect(toggle).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(practiceGroup).toHaveAttribute("aria-expanded", "false");
-  await expect(
-    navigation.getByRole("link", { name: "Home", exact: true }),
-  ).not.toBeAttached();
-  // ...and pressing Enter again restores them.
-  await practiceGroup.press("Enter");
-  await expect(
-    navigation.getByRole("link", { name: "Home", exact: true }),
-  ).toBeVisible();
+  await expect(daily).toBeVisible();
+  await toggle.press("Enter");
+  await expect(daily).toBeHidden();
+  await expect(nav.locator('a[href="/"]')).toBeVisible();
+  await tools(page);
 
   // The install dialog must not mention infra the learner never sets up
   // themselves (Slack, Vercel) — it should read as consumer software.
@@ -491,34 +461,26 @@ test("provides accordion navigation and cross-platform installation", async ({
     name: "Install English Automaticity",
   });
   await expect(guide).toBeVisible();
-  await expect(
-    guide.getByText(
-      "Slack, Vercel, paid software, and extra developer tools are not required.",
-      { exact: false },
-    ),
-  ).toBeVisible();
   await expect(guide.locator('a[href*="slack.com"]')).toHaveCount(0);
   await expect(
-    guide.getByRole("heading", {
-      name: "1. Choose backup folder",
-    }),
+    guide.getByRole("heading", { name: "Choose a backup folder (optional)" }),
   ).toBeVisible();
   await expect(
-    guide.getByText(
-      "The operating system chooses the protected install location.",
-      { exact: false },
-    ),
+    guide.getByText(/The operating system chooses the install location/),
   ).toBeVisible();
-  await expect(
-    guide.getByRole("heading", {
-      name: "2. Install on this device",
-    }),
-  ).toBeVisible();
-  await expect(guide.getByRole("heading", { name: "Windows" })).toBeVisible();
-  await expect(guide.getByRole("heading", { name: "Android" })).toBeVisible();
-  await expect(
-    guide.getByRole("heading", { name: "iPhone / iPad" }),
-  ).toBeVisible();
+  const devices = guide.getByRole("combobox", {
+    name: /^(Choose a device|Device)$/,
+  });
+  for (const device of [
+    "Windows PC or tablet",
+    "Android phone or tablet",
+    "iPhone",
+    "iPad",
+    "Mac",
+  ]) {
+    await devices.selectOption({ label: device });
+    await expect(guide.getByRole("listitem").first()).toBeVisible();
+  }
   await page.screenshot({
     animations: "disabled",
     path: "test-results/install-guide-desktop.png",
@@ -529,6 +491,7 @@ test("provides accordion navigation and cross-platform installation", async ({
   // Same dialog, reachable from a differently-labeled trigger at mobile
   // width — confirms both entry points open the same install flow.
   await page.setViewportSize({ width: 390, height: 844 });
+  await tools(page);
   await page
     .getByRole("button", { name: "Install English Automaticity" })
     .press("Enter");
@@ -550,19 +513,28 @@ test("provides accordion navigation and cross-platform installation", async ({
     scope: "/",
     start_url: "/",
   });
-  // One bundled SVG is intentionally declared twice: the browser still gets
-  // distinct "any" and "maskable" roles without depending on missing PNGs.
-  expect(manifest.icons).toHaveLength(2);
-  expect(
-    manifest.icons.every(
-      (icon: { src: string; type: string }) =>
-        icon.src === "/icons/automaticity.svg" && icon.type === "image/svg+xml",
-    ),
-  ).toBeTruthy();
-  expect(
-    manifest.icons.map((icon: { purpose: string }) => icon.purpose),
-  ).toEqual(expect.arrayContaining(["any", "maskable"]));
-  expect(manifest.shortcuts).toHaveLength(3);
+  expect(manifest.theme_color).toBe("#075f54");
+  expect(manifest.icons).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        src: "/icons/automaticity.svg",
+        type: "image/svg+xml",
+      }),
+      expect.objectContaining({
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "any",
+      }),
+      expect.objectContaining({
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
+      }),
+    ]),
+  );
+  for (const icon of manifest.icons)
+    expect((await request.get(icon.src)).ok()).toBe(true);
+  expect(manifest.shortcuts).toHaveLength(4);
 
   // The service worker's cache-version string changing is how a stale
   // installed copy knows to update — and these specific strings confirm it
@@ -570,7 +542,8 @@ test("provides accordion navigation and cross-platform installation", async ({
   const serviceWorkerResponse = await request.get("/sw.js");
   expect(serviceWorkerResponse.ok()).toBeTruthy();
   const serviceWorker = await serviceWorkerResponse.text();
-  expect(serviceWorker).toContain("english-automaticity-v29-local-icon-1");
+  const marker = await (await request.get("/web-release.json")).json();
+  expect(serviceWorker).toContain("english-automaticity-web-" + marker.release);
   expect(serviceWorker).toContain('"/daily"');
   expect(serviceWorker).toContain("SKIP_WAITING");
 });
@@ -601,10 +574,8 @@ test("writes progress backups to the folder selected during setup", async ({
     });
   });
   await page.reload();
-
-  await page
-    .getByRole("button", { name: "Install English Automaticity" })
-    .click();
+  await tools(page);
+  await page.getByRole("button", { name: "Open installation guide" }).click();
   const guide = page.getByRole("dialog", {
     name: "Install English Automaticity",
   });
@@ -617,7 +588,7 @@ test("writes progress backups to the folder selected during setup", async ({
   await page.goto("/settings");
   await page.getByRole("button", { name: "Export data" }).click();
   await expect(
-    page.getByText('Backup saved to "Grammar Backups".', {
+    page.getByText('Complete backup saved to "Grammar Backups".', {
       exact: true,
     }),
   ).toBeVisible();
@@ -632,12 +603,21 @@ test("writes progress backups to the folder selected during setup", async ({
       "grammar-automaticity-v27-backup.json",
     );
     return JSON.parse(await (await handle.getFile()).text()) as {
-      schemaVersion?: string;
-      learnerState?: { version?: number };
+      kind: string;
+      version: number;
+      language: string;
+      localStorage: [string, string][];
     };
   });
-  expect(backup.schemaVersion).toBe("1.0.0");
-  expect(backup.learnerState?.version).toBe(27);
+  expect(backup).toMatchObject({
+    kind: "automaticity.complete-backup",
+    version: 2,
+    language: "en",
+  });
+  const data = new Map(backup.localStorage);
+  expect(JSON.parse(data.get("grammar-automaticity:v27") ?? "{}").version).toBe(
+    27,
+  );
 });
 
 test("explains local backups and restores a validated file with keyboard access", async ({
@@ -688,20 +668,22 @@ test("explains local backups and restores a validated file with keyboard access"
   };
   page.on("dialog", (dialog) => dialog.accept());
   const importButton = page.getByRole("button", { name: "Import a backup" });
+  await expect(importButton).toBeEnabled();
   await importButton.focus();
   await expect(importButton).toBeFocused();
-  const chooserPromise = page.waitForEvent("filechooser");
-  await page.keyboard.press("Enter");
-  const chooser = await chooserPromise;
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    importButton.press("Enter"),
+  ]);
   await chooser.setFiles({
     name: "english-automaticity-backup.json",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(backup)),
   });
 
-  await expect(page.getByRole("status")).toContainText(
-    "restored on this device",
-  );
+  await expect(
+    page.getByRole("status").filter({ hasText: "Backup imported" }),
+  ).toBeVisible();
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -721,20 +703,16 @@ test("deep-links every screen and preserves browser navigation", async ({
   page,
 }) => {
   await page.goto("/grammar");
-  await expect(page).toHaveURL(/\/grammar$/);
+  await expect(page).toHaveURL(/\/grammar(?:\?|$)/);
   // A hard reload on this URL must land on the same screen, not the home
   // screen — proves the route is real, not just client-side navigation state.
   await page.reload();
-  await expect(
-    page.getByRole("heading", { name: "Grammar Lab" }),
-  ).toBeVisible();
+  await expect(page.locator("#lessonTitle")).toBeVisible();
 
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/settings$/);
   await page.goBack();
-  await expect(
-    page.getByRole("heading", { name: "Grammar Lab" }),
-  ).toBeVisible();
+  await expect(page.locator("#lessonTitle")).toBeVisible();
   await page.goForward();
   await expect(
     page.getByRole("heading", { level: 1, name: "Settings" }),
@@ -767,7 +745,7 @@ test("retires the private route and removes its old local data", async ({
   await page.goto("/?screen=thesis");
   await expect(page).toHaveURL(/\/$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Good morning, Learner" }),
+    page.getByRole("heading", { level: 1, name: "Welcome!" }),
   ).toBeVisible();
 
   // The cleanup may not be synchronous with the redirect, so poll instead
@@ -791,7 +769,7 @@ test("persists optional online grammar feedback and keeps repair available", asy
   page,
 }) => {
   await page.goto("/settings");
-  await page.getByLabel(/Allow optional online grammar checks/).check();
+  await page.getByLabel(/Allow online feedback when I request a check/).check();
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -803,7 +781,7 @@ test("persists optional online grammar feedback and keeps repair available", asy
     )
     .toBe(true);
 
-  await page.goto("/?screen=errors");
+  await page.goto("/errors");
   await expect(
     page.getByRole("heading", { level: 1, name: "Error Workshop" }),
   ).toBeVisible();
@@ -908,27 +886,27 @@ test("records a speaking answer and creates a playable local recording", async (
       },
     });
   });
+  await page.evaluate(() =>
+    localStorage.setItem("english-explanation-language", "en"),
+  );
   await page.goto("/studio");
+  await studioOptions(page);
 
   await expect(
     page.getByRole("heading", { level: 1, name: "Speaking Studio" }),
   ).toBeVisible();
   await expect(page.getByLabel("Topic").locator("option")).toHaveCount(72);
-  const chunkBank = page.getByRole("region", {
-    name: "Build your answer with chunks",
-  });
-  await expect(chunkBank).toBeVisible();
+  const chunkBank = page.locator(".spoken-chunk-bank");
+  await chunkBank.locator("summary").click();
+  await expect(
+    chunkBank.getByRole("heading", { name: "Build your answer with chunks" }),
+  ).toBeVisible();
   await expect(chunkBank.locator("li")).toHaveCount(4);
   await expect(chunkBank).toContainText("Let me think.");
   await expect(chunkBank.getByText("0/4 used", { exact: true })).toBeVisible();
   await expect(
-    page
-      .getByRole("navigation", { name: "Main navigation" })
-      .getByRole("button", {
-        name: "Home",
-      }),
+    navigation(page).getByRole("link", { name: "Home", exact: true }),
   ).toBeVisible();
-
   await page.getByRole("button", { name: "Record", exact: true }).click();
   await expect(page.getByLabel("Level")).toBeDisabled();
   await expect(page.getByText("Listening", { exact: true })).toBeVisible();
@@ -952,8 +930,17 @@ test("records a speaking answer and creates a playable local recording", async (
     .getByLabel("Your transcript")
     .fill("This text belongs only to the first attempt.");
   await page.getByRole("button", { name: "Record again" }).click();
-  await expect(page.getByLabel("Your transcript")).toHaveValue("");
   await page.getByRole("button", { name: /Stop/ }).click();
+  // Preserve typed text but never treat it as evidence for another take.
+  await expect(page.getByLabel("Your transcript")).toHaveValue(
+    "This text belongs only to the first attempt.",
+  );
+  await expect(
+    page.getByRole("button", { name: "Confirm transcript for this recording" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Check transcript grammar" }),
+  ).toBeDisabled();
 });
 
 test("keeps long Conversation Studio content inside a compact desktop window", async ({
@@ -964,7 +951,11 @@ test("keeps long Conversation Studio content inside a compact desktop window", a
     if (message.type() === "error") consoleErrors.push(message.text());
   });
   await page.setViewportSize({ width: 1266, height: 813 });
+  await page.evaluate(() =>
+    localStorage.setItem("english-explanation-language", "en"),
+  );
   await page.goto("/studio");
+  await studioOptions(page);
   await page.getByLabel("Category").selectOption({ label: "Law" });
 
   await expect(page.getByLabel("Topic")).toHaveValue(/.+/);
@@ -1021,7 +1012,7 @@ test("keeps long Conversation Studio content inside a compact desktop window", a
     clipped: [],
     overflowingSteps: [],
     filterColumns: 4,
-    workspaceColumns: 1,
+    workspaceColumns: 2,
   });
   expect(consoleErrors).toEqual([]);
   await page.screenshot({

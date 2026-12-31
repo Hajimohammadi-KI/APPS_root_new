@@ -72,6 +72,54 @@ describe("applyCorrections", () => {
     expect(corrected).toBe("She doesn't like it.");
   });
 
+  test("a split contraction can use the corroborated present-tense agreement edit", () => {
+    for (const [text, expected] of [
+      ["She don't work here.", "She doesn't work here."],
+      ["He don’t like it.", "He doesn’t like it."],
+      ["It do not help.", "It does not help."],
+      ["She don't work here anymore.", "She doesn't work here anymore."],
+      ["She don't work here yesterday.", "She don't work here yesterday."],
+      ["They don't work here.", "They don't work here."],
+      ["I said, “She don't work here.”", "I said, “She don't work here.”"],
+    ] as const) {
+      const offset = text.indexOf("do");
+      const alternative = {
+        ...match(offset, 2, "did"),
+        rule: { id: "HE_VERB_AGR" },
+        context: { text, offset, length: 2 },
+        replacements: [{ value: "did" }, { value: "does" }],
+      };
+      expect(applyCorrections(text, [alternative])).toBe(expected);
+      expect(
+        applyCorrections(text, [{ ...alternative, rule: { id: "TEST" } }]),
+      ).toBe(text);
+      expect(
+        applyCorrections(text, [
+          { ...alternative, context: { text: "go", offset: 0, length: 2 } },
+        ]),
+      ).toBe(text);
+    }
+  });
+
+  test("only the corroborated replacement can reach the online assessment preview", async () => {
+    const text = "She don't work here.";
+    upstream({
+      matches: [
+        {
+          ...match(4, 2, "does"),
+          rule: { id: "HE_VERB_AGR" },
+          replacements: [{ value: "does" }, { value: "did" }],
+        },
+      ],
+    });
+    const result = await new AssessmentService().assess({
+      text,
+      language: "en-US",
+    });
+    expect(result.corrected).toBe("She doesn't work here.");
+    expect(result.matches[0]?.replacements).toEqual([{ value: "does" }]);
+  });
+
   test("ignores matches without a suggested replacement", () => {
     const text = "A sentence.";
     expect(

@@ -46,15 +46,19 @@ try {
         await expect(
           page.getByRole("button", { name: "Show support", exact: true }),
         ).toBeVisible();
-        await expect(
-          page.getByText("Hello, my name is Mina.", { exact: false }),
-        ).toHaveCount(0);
+        const material = page
+          .locator("#active-mission p.whitespace-pre-line")
+          .first();
+        const script = page.getByText("Hello, my name is Mina.", {
+          exact: false,
+        });
+        await expect(material).toContainText("Hello, my name is Mina.");
+        await expect(script.filter({ visible: true })).toHaveCount(0);
         await page
           .getByRole("button", { name: "Show support", exact: true })
           .click();
-        await expect(
-          page.getByText("Hello, my name is Mina.", { exact: false }),
-        ).toBeVisible();
+        await expect(material).toBeVisible();
+        await expect(material).toContainText("Hello, my name is Mina.");
         await page.getByText("Unit multi-select", { exact: true }).click();
         await page
           .getByRole("searchbox", { name: "Search units" })
@@ -74,7 +78,11 @@ try {
         await expect(
           page.getByRole("button", { name: "Show support", exact: true }),
         ).toBeVisible();
-        const detail = page.getByRole("region", { name: "Check one detail" });
+        const detail = page
+          .getByRole("region", { name: "Check one detail" })
+          .filter({
+            hasText: "When do Sara and her sibling visit their parents?",
+          });
         await expect(detail).toContainText(
           "When do Sara and her sibling visit their parents?",
         );
@@ -87,9 +95,8 @@ try {
         await page
           .getByRole("button", { name: "Show support", exact: true })
           .click();
-        await expect(
-          page.getByText("My sister Sara lives near me.", { exact: false }),
-        ).toBeVisible();
+        await expect(material).toBeVisible();
+        await expect(material).toContainText("My sister Sara lives near me.");
         await expect(
           page.getByRole("progressbar", { name: /practice stages recorded/ }),
         ).toHaveAttribute("aria-valuenow", "0");
@@ -98,28 +105,27 @@ try {
           .locator(".integrated-navigator")
           .getByRole("button", { name: /^Reading\b/ })
           .click();
-        const reading = page.getByRole("region", { name: "Check one detail" });
+        const reading = page
+          .getByRole("region", { name: "Check one detail" })
+          .filter({ hasText: "When is the family afternoon?" });
         await expect(reading).toContainText("When is the family afternoon?");
         await reading.getByLabel("On Sunday").check();
         await reading.getByRole("button", { name: "Check detail" }).click();
         await expect(reading.getByRole("status")).toContainText("Correct.");
-        await expect(
-          page.getByText("The community centre has a family afternoon", {
-            exact: false,
-          }),
-        ).toBeVisible();
+        await expect(material).toBeVisible();
+        await expect(material).toContainText(
+          "The community centre has a family afternoon",
+        );
       } else {
         await page.goto(`${base}/fertigkeiten`, { waitUntil: "networkidle" });
         const level = page.locator('[data-level="A1"]');
         await level.locator("summary").first().click();
-        const first = level
-          .getByText("نمونهٔ خواندن و شنیدن", { exact: true })
-          .locator("..");
-        const second = level
-          .getByText("نمونهٔ دوم خواندن و شنیدن", { exact: true })
-          .locator("..");
-        await first.locator("summary").first().click();
-        await second.locator("summary").first().click();
+        const firstCard = level.locator('[data-receptive-sample="A1:1"]');
+        const secondCard = level.locator('[data-receptive-sample="A1:2"]');
+        await firstCard.locator(":scope > summary").click();
+        await secondCard.locator(":scope > summary").click();
+        const first = firstCard.locator('[data-receptive-question="A1:1"]');
+        const second = secondCard.locator('[data-receptive-question="A1:2"]');
         await first.getByLabel("Um neun Uhr").check();
         await second.getByLabel("Am Montag").check();
         await expect(first.getByLabel("Um neun Uhr")).toBeChecked();

@@ -1,5 +1,3 @@
-window.GERMAN_GRAMMAR_RUNTIME = true;
-
 (() => {
   "use strict";
 
@@ -11,6 +9,14 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
   const units = Array.isArray(window.GERMAN_GRAMMAR_UNITS)
     ? window.GERMAN_GRAMMAR_UNITS
     : [];
+  if (
+    !units.length ||
+    !window.AutomaticityText?.checkClosedAnswer ||
+    !window.languageGrammarTutor?.render ||
+    !window.languageWriting?.render ||
+    typeof window.createGrammarDrafts !== "function"
+  ) return;
+  window.GERMAN_GRAMMAR_RUNTIME = true;
   const params = new URLSearchParams(window.location.search);
   const progressKey = "deutsch-automaticity:grammar-progress:v3";
   const productionKey = "deutsch-automaticity:grammar-open-responses:v1";
@@ -191,7 +197,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         punctuation:
           "Prüfe die Zeichensetzung: Die Wörter stimmen, aber ein Satzzeichen weicht von der gespeicherten Lösung ab.",
         unmatched:
-          "Ohne Bewertung gespeichert: Deine Antwort weicht von der gespeicherten Lösung ab. Sie kann trotzdem richtig sein; die markierten Stellen zeigen den Unterschied.",
+          "Ohne Bewertung gespeichert: Deine Antwort weicht von der gespeicherten Lösung ab. Sie kann trotzdem richtig sein.",
       },
       rule: "Regel",
       nearlyCorrect:
@@ -253,7 +259,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         punctuation:
           "Check the punctuation: the words match, but a mark differs from the stored answer.",
         unmatched:
-          "Saved without a score: your answer differs from the stored answer. It may still be correct; the marked words show the difference.",
+          "Saved without a score: your answer differs from the stored answer. It may still be correct.",
       },
       rule: "Rule",
       nearlyCorrect: "Almost correct. Only a few parts need correction.",
@@ -312,7 +318,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         punctuation:
           "علامت‌گذاری را بررسی کن: واژه‌ها درست‌اند، اما یک علامت با پاسخ ذخیره‌شده فرق دارد.",
         unmatched:
-          "بدون نمره ذخیره شد: پاسخ تو با پاسخ ذخیره‌شده فرق دارد. ممکن است باز هم درست باشد؛ بخش‌های علامت‌خورده تفاوت را نشان می‌دهند.",
+          "بدون نمره ذخیره شد: پاسخ تو با پاسخ ذخیره‌شده فرق دارد. ممکن است باز هم درست باشد.",
       },
       rule: "قاعده",
       nearlyCorrect:
@@ -451,14 +457,6 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       .map(
         (point) =>
           `<li><strong>${escapeHtml(localizedIssueLabel(point.type || "check"))}:</strong> ${escapeHtml(point.message)}</li>`,
-      )
-      .join("")}</ul>`;
-  const renderFeedbackHtml = (points) =>
-    `<ul class="feedback-points">${points
-      .filter((point) => point?.message || point?.html)
-      .map(
-        (point) =>
-          `<li><strong>${escapeHtml(localizedIssueLabel(point.type || "check"))}:</strong> ${point.html ? `${point.html} ${escapeHtml(point.message || "")}` : escapeHtml(point.message)}</li>`,
       )
       .join("")}</ul>`;
   const localizedMessage = (messages) =>
@@ -637,61 +635,10 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     };
   };
 
-  const localClosedFeedback = (answer, expected) => {
-    const hasLocationCaseError = /\bin meine (straße|strasse)\b/iu.test(answer);
-    const hasSupermarket = /\b(supermarkt|spermarket)\b/iu.test(answer);
-    if (
-      hasLocationCaseError &&
-      /\b(gibt es|es gibt)\b/iu.test(answer) &&
-      hasSupermarket
-    ) {
-      const points = [
-        {
-          type: "case",
-          message: localizedMessage({
-            Deutsch:
-              "In meine Straße ❌ → In meiner Straße ✅. Bei einem festen Ort steht „in“ mit dem Dativ.",
-            English:
-              "In meine Straße ❌ → In meiner Straße ✅. A fixed location uses „in“ with the dative.",
-            فارسی:
-              "In meine Straße ❌ → In meiner Straße ✅. مکان ثابت: in + Dativ.",
-          }),
-        },
-      ];
-      if (
-        /\b(gibt es|es gibt) (ein|eine) (supermarkt|spermarket)\b/iu.test(
-          answer,
-        )
-      ) {
-        points.push({
-          type: "case",
-          message: localizedMessage({
-            Deutsch:
-              "„eine Supermarkt“ ❌ → „einen Supermarkt“ ✅. Supermarkt ist maskulin und steht nach „es gibt“ im Akkusativ.",
-            English:
-              "“eine Supermarkt” ❌ → “einen Supermarkt” ✅. Supermarkt is masculine and takes the accusative after “es gibt”.",
-            فارسی:
-              "«eine Supermarkt» ❌ → «einen Supermarkt» ✅. Supermarkt مذکر است و پس از «es gibt» در Akkusativ می‌آید.",
-          }),
-        });
-      }
-      return {
-        status: "nearly_correct",
-        points: [
-          ...points,
-          {
-            type: "meaning",
-            message: localizedMessage({
-              Deutsch: "Richtig: „gibt es“ und „einen Supermarkt“.",
-              English: "Correct: “gibt es” and “einen Supermarkt”.",
-              فارسی: "بخش‌های درست: «gibt es» و «einen Supermarkt». ",
-            }),
-          },
-        ],
-        corrected: expected,
-      };
-    }
-    if (/\bich sehe der mann\b/iu.test(answer)) {
+  const localClosedFeedback = (answer) => {
+    const supermarket = supermarketFeedback(answer);
+    if (supermarket) return supermarket;
+    if (/\bich sehe der mann(?![\p{L}\p{M}-])/iu.test(answer)) {
       const explanation = localizedMessage({
         Deutsch:
           "„Mann“ ist das direkte Objekt von „sehen“ und steht deshalb im Akkusativ.",
@@ -720,10 +667,10 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
             )}`,
           },
         ],
-        corrected: "Ich sehe den Mann.",
+        corrected: answer.replace(/(\bich sehe )der mann(?![\p{L}\p{M}-])/iu, "$1den Mann"),
       };
     }
-    if (/\bich gebe der mann dem buch\b/iu.test(answer)) {
+    if (/\bich gebe der mann dem buch(?![\p{L}\p{M}-])/iu.test(answer)) {
       return {
         status: "nearly_correct",
         points: [
@@ -748,11 +695,64 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
             }),
           },
         ],
-        corrected: "Ich gebe dem Mann das Buch.",
+        corrected: answer.replace(/(\bich gebe )der mann dem buch(?![\p{L}\p{M}-])/iu, "$1dem Mann das Buch"),
       };
     }
     // Any other answer gets the learning path's verdict (closedAnswerCheck).
     return null;
+  };
+  // Repair only the recognised noun phrase and its adjacent location.
+  // Never replace a learner's location or an unrelated clause with a model.
+  const supermarketFeedback = (answer) => {
+    const noun = /(?<![\p{L}\p{M}-])((?:es\s+gibt|gibt\s+es)\s+)(ein|eine|einen)(\s+)(supermarkt|spermarket)(?![\p{L}\p{M}-])/iu;
+    const match = noun.exec(answer);
+    if (!match) return null;
+    const [, verb, article, gap, shop] = match;
+    const points = [];
+    if (article.toLowerCase() !== "einen") {
+      points.push({
+        type: "case",
+        message: localizedMessage({
+          Deutsch: `„${article}“ → „einen“. Supermarkt ist maskulin und steht nach „es gibt“ im Akkusativ.`,
+          English: `“${article}” → “einen”. Supermarkt is masculine and takes the accusative after “es gibt”.`,
+          فارسی: `«${article}» → «einen». Supermarkt مذکر است و پس از «es gibt» در حالت Akkusativ می‌آید.`,
+        }),
+      });
+    }
+    if (shop !== "Supermarkt") {
+      points.push({
+        type: "spelling",
+        message: localizedMessage({
+          Deutsch: `„${shop}“ → „Supermarkt“.`,
+          English: `“${shop}” → “Supermarkt”.`,
+          فارسی: `املای درست: «${shop}» → «Supermarkt».`,
+        }),
+      });
+    }
+    const repairPlace = (place, prep) => {
+      const phrase = /^im$/iu.test(prep) ? "in der Straße" : "in meiner Straße";
+      const fixed = place[0] === "I" ? "I" + phrase.slice(1) : phrase;
+      points.push({
+        type: "case",
+        message: localizedMessage({
+          Deutsch: `„${place}“ → „${fixed}“. Bei einem festen Ort steht „in“ mit dem Dativ. Straße ist feminin.`,
+          English: `“${place}” → “${fixed}”. For a fixed location, use “in” with the dative. Straße is feminine.`,
+          فارسی: `«${place}» → «${fixed}». برای مکان ثابت از in با Dativ استفاده کن. Straße مؤنث است.`,
+        }),
+      });
+      return fixed;
+    };
+    const before = answer.slice(0, match.index).replace(
+      /(?<![\p{L}\p{M}-])(in\s+meine|im)\s+stra(?:ß|ss)e(?=\s+$)/iu, repairPlace,
+    );
+    const after = answer.slice(match.index + match[0].length).replace(
+      /(?<=^\s+)(in\s+meine|im)\s+stra(?:ß|ss)e(?![\p{L}\p{M}-])/iu, repairPlace,
+    );
+    return points.length ? {
+      status: "nearly_correct",
+      points,
+      corrected: before + verb + "einen" + gap + "Supermarkt" + after,
+    } : null;
   };
   // The learning path's verdict on a closed answer: wrong only when certainly
   // wrong (another offered option, the unchanged sentence, a wrong case);
@@ -837,11 +837,11 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
     );
 
   const localEsGibtFeedback = (answer) => {
-    const normalizedAnswer = normalize(answer);
-    const points = [];
-    if (/\bin meiner stadt viele parks\b/u.test(normalizedAnswer)) {
+    const supermarket = supermarketFeedback(answer);
+    if (supermarket) return supermarket;
+    if (/^\s*in meiner stadt viele parks\s*[.!?]?\s*$/iu.test(answer)) {
       return {
-        corrected: "In meiner Stadt gibt es viele Parks.",
+        corrected: answer.replace(/in meiner stadt viele parks/iu, "In meiner Stadt gibt es viele Parks"),
         points: [
           {
             type: "target_missing",
@@ -858,58 +858,18 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       };
     }
 
-    if (/\bspermarket\b/u.test(normalizedAnswer)) {
-      points.push({
-        type: "spelling",
-        message: localizedMessage({
-          Deutsch: "„Spermarket“ → „Supermarkt“.",
-          English: "“Spermarket” → “Supermarkt”.",
-          فارسی: "املای درست: «Spermarket» → «Supermarkt».",
-        }),
-      });
-    }
-    const supermarketArticle = normalizedAnswer.match(
-      /\bes gibt (ein|eine) (?:supermarkt|spermarket)\b/u,
-    )?.[1];
-    if (supermarketArticle) {
-      points.push({
-        type: "case",
-        message: localizedMessage({
-          Deutsch: `„${supermarketArticle}“ → „einen“: Supermarkt ist maskulin und steht nach „es gibt“ im Akkusativ.`,
-          English: `“${supermarketArticle}” → “einen”: Supermarkt is masculine and takes the accusative after “es gibt”.`,
-          فارسی: `«${supermarketArticle}» → «einen»؛ Supermarkt مذکر است و پس از «es gibt» در حالت Akkusativ می‌آید.`,
-        }),
-      });
-    }
-    if (/\bim strasse\b/u.test(normalizedAnswer)) {
-      points.push({
-        type: "preposition",
-        message: localizedMessage({
-          Deutsch:
-            "„im Strasse“ → „in meiner Straße“ oder „in der Straße“: Straße ist feminin; „im“ bedeutet „in dem“ und passt hier nicht.",
-          English:
-            "“im Strasse” → “in meiner Straße” or “in der Straße”: Straße is feminine; “im” means “in dem” and does not fit here.",
-          فارسی:
-            "شکل درست: «im Strasse» → «in meiner Straße» یا «in der Straße»؛ Straße مؤنث است و «im = in dem» اینجا درست نیست.",
-        }),
-      });
-    }
-    if (!/\b(?:es gibt|gibt es)\b/u.test(normalizedAnswer)) {
-      points.push({
+    if (/\b(?:es\s+gibt|gibt\s+es|es\s+[^.!?]+\s+gibt)\b/iu.test(answer))
+      return null;
+    return {
+      corrected: "",
+      points: [{
         type: "target_missing",
         message: localizedMessage({
           Deutsch: "Verwende die Zielstruktur „es gibt“ in deinem Satz.",
           English: "Use the target structure “es gibt” in your sentence.",
           فارسی: "ساختار هدف «es gibt» را در جمله‌ات به‌کار ببر.",
         }),
-      });
-    }
-    if (!points.length) return null;
-    return {
-      corrected: /\b(?:supermarkt|spermarket)\b/u.test(normalizedAnswer)
-        ? "Es gibt einen Supermarkt in meiner Straße."
-        : "",
-      points,
+      }],
     };
   };
 
@@ -1419,7 +1379,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       const minimum = Math.max(1, metadata?.minimumSentences || 1);
       const preview = window.AutomaticityText.buildCorrectionFeedback({
         language: "de",
-        supportLanguage: "fa",
+        supportLanguage: instructionLanguage(),
         response: answer,
         intendedMeaningFa: learnerIntentFa,
         openWriting: true,
@@ -1450,7 +1410,10 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         (singleWord || (spellingOnly && !uncertainDraft)
           ? preview.spellingChoice ||
             (preview.correction &&
-              preview.points.some((point) => point.category === "املا"))
+              // Local writing and closed-answer hints use different German labels.
+              preview.points.some((point) =>
+                ["املا", "Schreibung", "Rechtschreibung", "Spelling"].includes(point.category),
+              ))
           : (uncertainDraft || !languageFeedback) &&
             (hasHint || countWords(answer) >= 3))
       ) {
@@ -1579,25 +1542,20 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
           : "";
       const localIssue = rejectedExplanation
         ? null
-        : localClosedFeedback(answer, expected);
+        : localClosedFeedback(answer);
       // Only a certain error is called wrong and enters the error patterns.
       const wrong = Boolean(localIssue) || check.verdict === "needs_repair";
       feedback.className = `feedback show${wrong ? " bad" : ""}`;
-      const points = localIssue?.points || [
-        {
-          type: wrong ? "target_grammar" : "check",
-          message:
-            copy.closedVerdict[check.reason] || copy.closedVerdict.unmatched,
-        },
-        ...(rejectedExplanation
-          ? [{ type: "target_grammar", message: rejectedExplanation }]
-          : []),
-      ];
-      const repairFeedback = `<strong>${escapeHtml(copy.feedbackTitle)}</strong>${points.some((point) => point.html) ? renderFeedbackHtml(points) : renderFeedbackPoints(points)}${
-        localIssue ? "" : markedAnswerHtml(answer, check.spans)
-      }<p>${escapeHtml(copy.repairPrompt)}</p>`;
-      const reportMarkup = window.languageGrammarTutor.render({
+      // Only a confirmed submission reaches this branch. Explain the decision
+      // in the learner's support language even without a specific local hint.
+      const notice = wrong
+        ? (check.verdict === "needs_repair" && copy.closedVerdict[check.reason]) ||
+          copy.closedVerdict.rejected
+        : copy.closedVerdict.unmatched;
+      const comparison = !wrong && markedAnswerHtml(answer, check.spans);
+      const report = window.languageGrammarTutor.render({
         language: "de",
+        supportLanguage: instructionLanguage(),
         topic: unit.title,
         rule: unit.rule,
         response: answer,
@@ -1615,8 +1573,20 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         feedback:
           localIssue?.points?.map((point) => point.message).join(" ") ||
           rejectedExplanation ||
-          "",
+          notice,
       });
+      // A difference from the example is not, on its own, an error. Leave
+      // it optional and never mark the learner's saved text as incorrect.
+      const reportMarkup = comparison
+        ? report +
+          '<details class="answer-comparison"><summary>' +
+          escapeHtml(localizedMessage({
+            Deutsch: "Unterschiede zur Beispiellösung anzeigen",
+            English: "Show differences from the example",
+            فارسی: "نمایش تفاوت‌ها با پاسخ نمونه",
+          })) +
+          "</summary>" + comparison + "</details>"
+        : report;
       feedback.innerHTML =
         reportMarkup +
         '<button id="showModelBtn" type="button">' +
@@ -1728,14 +1698,34 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
   };
 
   const setupLearningControls = () => {
-    const selectedTime =
-      localStorage.getItem("deutsch-automaticity:study-time") || "15";
+    const unavailable = () => {
+      document.documentElement.dataset.storageUnavailable = "true";
+      window.dispatchEvent(new Event("language-storage-unavailable"));
+    };
+    const readChoice = (key) => {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        unavailable();
+        return null;
+      }
+    };
+    const saveChoice = (key, value) => {
+      try {
+        localStorage.setItem(key, value);
+        if (localStorage.getItem(key) === value) return;
+      } catch {}
+      unavailable();
+    };
+    const times = [10, 15, 20, 25, 30, 40, 50, 60];
+    const savedTime = Number(readChoice("deutsch-automaticity:study-time"));
+    const selectedTime = times.includes(savedTime) ? String(savedTime) : "15";
     const selectedLanguage =
-      localStorage.getItem("deutsch-automaticity:explanation-language") ||
+      readChoice("deutsch-automaticity:explanation-language") ||
       "فارسی"; // R77: Persian guidance until the learner chooses otherwise
     const renderTime = (value) => {
       $("#timeSummary").textContent = `${value} Minuten`;
-      $("#timeChoices").innerHTML = [10, 15, 20, 25, 30, 40, 50, 60]
+      $("#timeChoices").innerHTML = times
         .map(
           (time) =>
             `<button type="button" class="learning-choice ${String(time) === String(value) ? "active" : ""}" data-time="${time}">${time} Min.</button>`,
@@ -1743,7 +1733,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         .join("");
       $$("[data-time]").forEach((button) =>
         button.addEventListener("click", () => {
-          localStorage.setItem(
+          saveChoice(
             "deutsch-automaticity:study-time",
             button.dataset.time,
           );
@@ -1752,7 +1742,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       );
     };
     const renderLanguage = (value) => {
-      explanationLanguage = languageGuides[value] ? value : "Deutsch";
+      explanationLanguage = Object.hasOwn(languageGuides, value) ? value : "Deutsch";
       const guide = languageGuides[explanationLanguage];
       $("#languageSummary").textContent = explanationLanguage;
       $("#honovrGuide").dir = guide.dir;
@@ -1766,7 +1756,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
         .join("");
       $$("[data-language]").forEach((button) =>
         button.addEventListener("click", () => {
-          localStorage.setItem(
+          saveChoice(
             "deutsch-automaticity:explanation-language",
             button.dataset.language,
           );
@@ -1780,13 +1770,6 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
   };
 
   const setup = () => {
-    if (!units.length) {
-      $("#levelList").innerHTML =
-        '<p role="alert">Der vollständige Grammatikkatalog konnte nicht geladen werden.</p>';
-      $("#unitCount").textContent = "0";
-      return;
-    }
-
     $("#unitCount").textContent = String(units.length);
     const requestedTopic = dailyContext?.topic || params.get("topic") || "";
     const requestedIndex = units.findIndex(
@@ -1816,7 +1799,7 @@ window.GERMAN_GRAMMAR_RUNTIME = true;
       }
     }
 
-    window.createLanguageDrawer($("#sidebar"), $("#menuBtn"), $("#scrim"));
+    window.createLanguageDrawer?.($("#sidebar"), $("#menuBtn"), $("#scrim"));
     // The displayed verdict applies only to the exact submitted text.
     const clearEditedFeedback = () => {
       const feedback = $("#feedback");

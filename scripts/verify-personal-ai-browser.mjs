@@ -24,6 +24,10 @@ try {
     "If it rains tomorrow, we will not cancel our trip.",
     "Wenn es morgen regnet, sagen wir unsere Reise nicht ab.",
   ];
+  const agreement = [
+    "If it rain tomorrow, we will cancel our trip.",
+    "Wenn es morgen regnet, sagt wir unsere Reise ab.",
+  ];
   const good = [
     "If it rains tomorrow, we will cancel our trip.",
     "Wenn es morgen regnet, sagen wir unsere Reise ab.",
@@ -62,19 +66,34 @@ try {
             if (r.method() === "POST") {
               posts++;
               const body = r.postDataJSON();
+              // Try an unsafe change of meaning first, then a constrained
+              // agreement repair that leaves the original facts intact.
+              const unsafe = posts === 1;
+              const category = unsafe ? "meaning" : "grammar";
               const output = {
                 verdict: "needs_revision",
                 complete: true,
                 targetUsed: true,
                 correctedSentence: good[i],
                 translationFa: fa,
-                feedbackPoints: [{ type: "meaning", message: "حذف نفی" }],
-                issueTypes: ["meaning"],
+                feedbackPoints: [
+                  {
+                    type: category,
+                    message: unsafe ? "حذف نفی" : "تطابق فعل با فاعل",
+                  },
+                ],
+                issueTypes: [category],
                 errors: [
                   {
-                    category: "meaning",
-                    original: i ? "nicht" : "not",
-                    correction: "",
+                    category,
+                    original: unsafe
+                      ? i
+                        ? "nicht"
+                        : "not"
+                      : i
+                        ? "sagt"
+                        : "rain",
+                    correction: unsafe ? "" : i ? "sagen" : "rains",
                     kind: "error",
                     explanation: "SYNTHETIC_REVIEW",
                   },
@@ -83,7 +102,7 @@ try {
               if (
                 !body.personalRequest ||
                 !body.consent ||
-                body.learnerInput !== sentences[i] ||
+                body.learnerInput !== (unsafe ? sentences[i] : agreement[i]) ||
                 body.learnerIntentFa !== fa ||
                 body.targetLanguage !== (i ? "de" : "en")
               )
@@ -194,12 +213,25 @@ try {
           assert.equal(posts, 0);
           page.once("dialog", (d) => d.accept());
           await paid.click();
-          await expect(sel("#feedback")).toContainText("Offline stub");
+          await expect(sel("#feedback")).toContainText("دریافت نشد");
+          await expect(sel("#feedback")).not.toContainText("Offline stub");
           assert.equal(posts, 1);
           await expect(sel("#answerInput")).toHaveValue(sentences[i]);
+          await sel("#answerInput").fill(agreement[i]);
+          await sel("#checkBtn").click();
+          await expect(paid).toBeVisible();
+          page.once("dialog", (d) => d.accept());
+          await paid.click();
+          await expect(sel("#feedback")).toContainText("Offline stub");
+          await expect(sel("#feedback")).toContainText("SYNTHETIC_REVIEW");
+          await expect(sel("#answerInput")).toHaveValue(agreement[i]);
+          await expect(
+            sel("#feedback [data-correction-verdict]").last(),
+          ).toHaveAttribute("data-correction-verdict", "not_assessed");
+          assert.equal(posts, 2);
           await measure("feedback");
           await goto(url);
-          await expect(ai).toContainText("۲ بررسی");
+          await expect(ai).toContainText("۱ بررسی");
           await ai.locator("button").first().click();
           await expect(ai.getByRole("status")).toContainText("حالت آفلاین");
           assert(aiCalls.includes("DELETE"));
@@ -207,7 +239,7 @@ try {
           await grammarStep();
           await expect(paid).toHaveCount(0);
           assert.equal(aiCalls.length, disconnected);
-          assert.equal(posts, 1);
+          assert.equal(posts, 2);
           assert.deepEqual(unexpected, []);
           assert.deepEqual(errors, []);
           console.log(

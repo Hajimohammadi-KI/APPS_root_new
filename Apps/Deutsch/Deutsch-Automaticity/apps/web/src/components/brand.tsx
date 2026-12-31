@@ -7,6 +7,7 @@ export function Brand({
   return (
     <Link
       href="/"
+      prefetch={false}
       {...(onNavigate ? { onClick: onNavigate } : {})}
       className="inline-flex items-center gap-3 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       aria-label="DeutschFlow – zur Übersicht"

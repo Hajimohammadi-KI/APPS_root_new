@@ -10,29 +10,59 @@ const require = createRequire(
   ),
 );
 const { chromium, expect } = require("@playwright/test");
-const credentials = JSON.parse(
-  readFileSync(
-    resolve(
-      import.meta.dirname,
-      "../artifacts/private/language-staff-access.json",
-    ),
-    "utf8",
-  ),
-);
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const isolated = process.argv[2] === "--isolated";
+const targets = isolated
+  ? [[process.argv[3], process.env.E2E_BASE_URL]]
+  : [
+      ["en", process.argv[2] ?? "http://127.0.0.1:3202"],
+      ["de", process.argv[3] ?? "http://127.0.0.1:3210"],
+    ];
+if (isolated) {
+  assert.ok(["en", "de"].includes(targets[0][0]));
+  assert.match(targets[0][1], /^http:\/\/127\.0\.0\.1:\d+$/);
+}
+const credentials = isolated
+  ? {
+      teacherPassword: process.env.E2E_TEACHER_PASSWORD,
+      developerPassword: process.env.E2E_DEVELOPER_PASSWORD,
+    }
+  : JSON.parse(
+      readFileSync(
+        resolve(
+          import.meta.dirname,
+          "../artifacts/private/language-staff-access.json",
+        ),
+        "utf8",
+      ),
+    );
+const browser = await chromium.launch({
+  ...(isolated ? {} : { channel: "msedge" }),
+  headless: true,
+});
 const report = [];
 mkdirSync(resolve(import.meta.dirname, "../artifacts/staff-workspace"), {
   recursive: true,
 });
 try {
-  for (const [language, base] of [
-    ["en", process.argv[2] ?? "http://127.0.0.1:3202"],
-    ["de", process.argv[3] ?? "http://127.0.0.1:3210"],
-  ]) {
+  for (const [language, base] of targets) {
     for (const width of [390, 1280]) {
       const context = await browser.newContext({
         viewport: { width, height: 1000 },
       });
+      if (isolated && language === "de") {
+        const api = process.env.E2E_API_URL;
+        assert.match(api, /^http:\/\/127\.0\.0\.1:\d+$/);
+        await context.route(base + "/api/v1/health", async (route) => {
+          const response = await fetch(api + "/api/v1/health", {
+            signal: AbortSignal.timeout(2000),
+          });
+          const health = await response.json();
+          assert.equal(response.status, 200);
+          assert.equal(health.status, "ok");
+          assert.equal(health.service, "grammar-api");
+          await route.fulfill({ json: health });
+        });
+      }
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -182,6 +212,11 @@ try {
         await mirror.goto(`${base}/staff/settings`, {
           waitUntil: "domcontentloaded",
         });
+        await expect(mirror.locator("html")).toHaveAttribute(
+          "data-staff-role",
+          "teacher",
+          { timeout: 20000 },
+        );
         await expect(
           mirror.getByRole("navigation", {
             name:

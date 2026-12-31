@@ -79,7 +79,9 @@ export default function Home() {
   const [showCorrections, setShowCorrections] = useState(true);
   const [dailyActivity, setDailyActivity] = useState<number | null>(null);
   const [dailyReturn, setDailyReturn] = useState("/heute");
-  const [dailyComplete, setDailyComplete] = useState(false);
+  const [dailyComplete, setDailyComplete] = useState<{
+    audioStored: boolean;
+  } | null>(null);
 
   useEffect(() => {
     const entry = readStudioEntry(window.location.search);
@@ -131,7 +133,10 @@ export default function Home() {
     fallbackTopic;
   const maxSeconds = practiceMode === "challenge" ? 60 : 120;
 
-  async function finishDailyActivity(evaluation: EvaluationResponse) {
+  async function finishDailyActivity(
+    evaluation: EvaluationResponse,
+    audioStored: boolean,
+  ) {
     if (dailyActivity === null) return;
     try {
       await germanDailySession.update(localStorage, (current) => ({
@@ -148,7 +153,7 @@ export default function Home() {
           })),
         ],
       }));
-      setDailyComplete(true);
+      setDailyComplete({ audioStored });
     } catch {
       recorder.setMessage(
         "Die Antwort wurde gespeichert, aber der Tagesfortschritt konnte nicht gespeichert werden. Exportiere zuerst eine Sicherung.",
@@ -533,14 +538,15 @@ export default function Home() {
       </div>
       {dailyComplete && (
         <DailyCompleteDialog
+          audioStored={dailyComplete.audioStored}
           onReturn={() => returnToPriorContext(dailyReturn)}
           onPractiseAgain={() => {
-            setDailyComplete(false);
+            setDailyComplete(null);
             recorder.resetSession();
             setActive(0);
           }}
           onReviewMistakes={() => {
-            setDailyComplete(false);
+            setDailyComplete(null);
             setActive(4);
           }}
         />

@@ -119,7 +119,13 @@ export function safeSameOriginPath(
   if (!value) return fallback;
   try {
     const candidate = new URL(value, origin);
-    if (candidate.origin !== origin) return fallback;
+    if (
+      candidate.origin !== origin ||
+      candidate.username ||
+      candidate.password ||
+      candidate.pathname.startsWith("//")
+    )
+      return fallback;
     return `${candidate.pathname}${candidate.search}${candidate.hash}`;
   } catch {
     return fallback;
@@ -140,7 +146,7 @@ export function returnToPriorContext(returnPath: string) {
   // Real browser history preserves the caller's scroll and lesson state and
   // avoids creating a Return/Back loop. A direct-open tab uses the safe path.
   if (referrerMatches && window.history.length > 1) window.history.back();
-  else window.location.assign(safePath);
+  else window.location.replace(safePath);
 }
 
 export function currentSessionMinutes(): DailySessionMinutes {

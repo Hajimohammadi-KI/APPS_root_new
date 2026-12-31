@@ -14,6 +14,21 @@ const config = JSON.parse(
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const problems = [];
 
+async function renderedHeader(page) {
+  // DOMContentLoaded can precede recovery of the saved profile. Start the
+  // one-second interaction checks only once a real header has been laid out.
+  const header = page.locator(
+    "header.app-topbar, header.german-app-topbar, header.topbar, header.standalone-learning-header",
+  );
+  await expect(header).toHaveCount(1);
+  await expect(header).toBeVisible();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  });
+  return header;
+}
+
 try {
   for (const [language, base] of [
     ["en", process.argv[2] ?? "http://127.0.0.1:3202"],
@@ -35,7 +50,11 @@ try {
             { href: "/automatik", label: "Automatik" },
             { href: "/themen", target: "/studio", label: "Gespräche" },
             { href: "/klassik", target: "/", label: "Start" },
-            { href: "/deutsch-mit-marija", target: "/ressourcen", label: "Wörter & Materialien" },
+            {
+              href: "/deutsch-mit-marija",
+              target: "/ressourcen",
+              label: "Wörter & Materialien",
+            },
           ]
         : []),
       { href: "/offline", label: "Offline" },
@@ -48,13 +67,10 @@ try {
           waitUntil: "domcontentloaded",
           timeout: 10000,
         });
-        const header = page.locator(
-          "header.app-topbar, header.german-app-topbar, header.topbar, header.standalone-learning-header",
-        );
-        await expect(header).toHaveCount(1);
-        await expect(header).toBeVisible();
+        const header = await renderedHeader(page);
         // Alte Lesezeichen landen bewusst auf der kanonischen Seite.
-        if (route.target) assert.equal(new URL(page.url()).pathname, route.target);
+        if (route.target)
+          assert.equal(new URL(page.url()).pathname, route.target);
         const title = (await header.textContent()) ?? "";
         assert.ok(
           title.includes(route.label),
@@ -92,6 +108,7 @@ try {
     page.setDefaultTimeout(1000);
     try {
       await page.goto(base, { waitUntil: "domcontentloaded", timeout: 10000 });
+      await renderedHeader(page);
       await page.evaluate(() =>
         localStorage.setItem("learner-sentinel", "keep"),
       );
@@ -121,6 +138,7 @@ try {
         `${base}${language === "de" ? "/fortschritt" : "/progress"}`,
         { waitUntil: "domcontentloaded", timeout: 10000 },
       );
+      await renderedHeader(page);
       await expect(page.locator("[data-pinned-home-navigation]")).toHaveCount(
         0,
       );
@@ -149,10 +167,7 @@ try {
           waitUntil: "domcontentloaded",
           timeout: 10000,
         });
-        const header = wide.locator(
-          "header.app-topbar, header.german-app-topbar, header.topbar, header.standalone-learning-header",
-        );
-        await expect(header).toBeVisible();
+        const header = await renderedHeader(wide);
         const box = await header.boundingBox();
         assert.ok(
           box && box.height >= 60 && box.height <= 80,
@@ -185,9 +200,7 @@ try {
           waitUntil: "domcontentloaded",
           timeout: 10000,
         });
-        const header = responsive.locator(
-          "header.app-topbar, header.german-app-topbar",
-        );
+        const header = await renderedHeader(responsive);
         const sizing = await header.evaluate((element) => ({
           width: element.clientWidth,
           scrollWidth: element.scrollWidth,

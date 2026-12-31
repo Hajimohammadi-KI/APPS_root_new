@@ -56,9 +56,13 @@ export function DailyContextBar({
       className="daily-context-bar"
       aria-label="Today's practice navigation"
     >
-      <button type="button" onClick={onPrevious}>← Previous</button>
+      <button type="button" onClick={onPrevious}>
+        ← Previous
+      </button>
       <strong>Today’s speaking practice · activity {activity}</strong>
-      <button type="button" onClick={onReturn}>Return to Today’s Practice</button>
+      <button type="button" onClick={onReturn}>
+        Return to Today’s Practice
+      </button>
     </section>
   );
 }
@@ -72,11 +76,15 @@ export function IntegratedContextBar({
       className="daily-context-bar"
       aria-label="Integrated Skills navigation"
     >
-      <button type="button" onClick={onReturn}>← Integrated Skills</button>
+      <button type="button" onClick={onReturn}>
+        ← Integrated Skills
+      </button>
       <strong>
         {context.level} · Unit {context.number} · {context.title}
       </strong>
-      <button type="button" onClick={onReturn}>Return to lesson</button>
+      <button type="button" onClick={onReturn}>
+        Return to lesson
+      </button>
     </section>
   );
 }
@@ -513,7 +521,11 @@ export function RecordCard({
           >
             Ⅱ {recordingState === "paused" ? "Resume" : "Pause"}
           </button>
-          <button type="button" onClick={onStop} disabled={recordingState === "idle"}>
+          <button
+            type="button"
+            onClick={onStop}
+            disabled={recordingState === "idle"}
+          >
             ■ Stop
           </button>
           <button
@@ -594,10 +606,12 @@ export function RecordCard({
 }
 
 export function DailyCompleteDialog({
+  audioStored,
   onReturn,
   onPractiseAgain,
   onReviewMistakes,
 }: Readonly<{
+  audioStored: boolean;
   onReturn: () => void;
   onPractiseAgain: () => void;
   onReviewMistakes: () => void;
@@ -613,12 +627,20 @@ export function DailyCompleteDialog({
         <h2 id="daily-complete-title">
           Today’s conversation practice is complete.
         </h2>
-        <p>Your recording, transcript, corrections, and result were saved.</p>
+        <p>
+          {audioStored
+            ? "Your recording, transcript, corrections, and result were saved."
+            : "Your transcript, corrections and result were saved. Your recording was not saved."}
+        </p>
         <button type="button" className="primary" onClick={onReturn}>
           OK · Return to Today’s Practice
         </button>
-        <button type="button" onClick={onPractiseAgain}>Practise again</button>
-        <button type="button" onClick={onReviewMistakes}>Review my mistakes</button>
+        <button type="button" onClick={onPractiseAgain}>
+          Practise again
+        </button>
+        <button type="button" onClick={onReviewMistakes}>
+          Review my mistakes
+        </button>
       </section>
     </div>
   );

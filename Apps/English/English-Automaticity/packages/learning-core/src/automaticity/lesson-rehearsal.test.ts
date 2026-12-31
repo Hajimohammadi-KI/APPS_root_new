@@ -253,14 +253,18 @@ for (const language of ["en", "de"] as const) {
   // if a new rule ever flags the grammar that this very lesson is teaching.
   test(
     language +
-      " independent examples are distinguishable, reusable and ungraded in all help languages",
+      " independent examples are distinct and localized in all help languages",
     () => {
       const examples = new Map<string, string>();
+      // Every task uses the same reference draft for each help language.
+      const reports = (["fa", "en", "de"] as const).map((help) => ({
+        help,
+        report: check(help),
+      }));
       for (const task of current) {
         const questions = new Set<string>();
-        for (const help of ["fa", "en", "de"] as const) {
-          const report = check(help),
-            cue = lessonRehearsal(task, report)!;
+        for (const { help, report } of reports) {
+          const cue = lessonRehearsal(task, report)!;
           expect(cue.question.endsWith(help === "fa" ? "؟" : "?")).toBe(true);
           expect(/\p{Script=Arabic}/u.test(cue.question)).toBe(help === "fa");
           expect(cue.question.length).toBeLessThan(116);
@@ -282,18 +286,33 @@ for (const language of ["en", "de"] as const) {
           if (!examples.has(task.constructionId))
             examples.set(task.constructionId, plain);
           expect(examples.get(task.constructionId)).toBe(plain);
-          const inspection = check(help, plain);
-          expect(inspection.response).toBe(plain);
-          expect(inspection.verdict).toBe("not_assessed");
-          expect(inspection.selfReview).toBe(true);
-          expect(inspection.correction).toBeNull();
-          expect(inspection.points).toHaveLength(0);
         }
         expect(questions.size).toBe(3);
       }
       expect(new Set(examples.values()).size).toBe(examples.size);
     },
   );
+
+  // Each lesson has a separate case so one slow CPU cannot turn a full
+  // curriculum pass into a single timed-out test. The cross-lesson test
+  // above also checks every task uses the same example for that lesson.
+  const lessons = new Map(current.map((task) => [task.constructionId, task]));
+  for (const [id, task] of lessons) {
+    test(id + " example is reusable and ungraded in all help languages", () => {
+      const plain = lessonRehearsal(task, check("en"))!.example.replaceAll(
+        "*",
+        "",
+      );
+      for (const help of ["fa", "en", "de"] as const) {
+        const inspection = check(help, plain);
+        expect(inspection.response).toBe(plain);
+        expect(inspection.verdict).toBe("not_assessed");
+        expect(inspection.selfReview).toBe(true);
+        expect(inspection.correction).toBeNull();
+        expect(inspection.points).toHaveLength(0);
+      }
+    });
+  }
 }
 // Keep markup inert and ensure the renderer's optional argument cannot
 // turn a malformed template or a suggested correction into a new lesson.

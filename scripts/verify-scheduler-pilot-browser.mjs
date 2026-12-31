@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import {
+  prepareReviewBrowser,
+  serveReviewFixture,
+} from "./lib/local-review-browser.mjs";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
@@ -11,6 +15,11 @@ const root = resolve(import.meta.dirname, ".."),
   { chromium, expect } = require("@playwright/test"),
   hash = (value) => createHash("sha256").update(value).digest("hex"),
   installed = process.argv.includes("--installed");
+async function openComparison(page) {
+  await page.locator("#practice-response").waitFor();
+  await page.locator("#backup-tools > summary").click();
+  await page.locator("#scheduler-pilot > summary").click();
+}
 const folder = resolve(
   root,
   `artifacts/scheduler-pilot-browser/${new Date().toISOString().replace(/[:.]/g, "-")}`,
@@ -165,9 +174,10 @@ try {
         targets,
       };
     const server = createServer(async (req, res) => {
+      if (serveReviewFixture(req, res)) return;
       const path = new URL(req.url, "http://localhost").pathname;
       const file =
-        path === "/practice"
+        path === "/practice" || path === "/staff/practice"
           ? resolve(
               root,
               `shared/learning-core/browser/practice-${language}.html`,
@@ -210,6 +220,12 @@ try {
         report.cases.push(row);
         page.on("pageerror", (error) => errors.push(error.message));
         try {
+          if (scenario === "disabled") {
+            await page.goto(base + "/practice");
+            await page.locator("#practice-response").waitFor();
+            await expect(page.locator("#scheduler-pilot")).toHaveCount(0);
+          }
+          await prepareReviewBrowser(page, base, language, installed);
           const actual = await context.request.get(
             `${base}/learning-core/scheduler-pilot-${language}.json`,
           );
@@ -267,9 +283,8 @@ try {
           await page.clock.install({
             time: new Date("2026-09-06T12:00:00.000Z"),
           });
-          await page.goto(base + "/practice");
-          await page.locator("#practice-response").waitFor();
-          await page.locator("#scheduler-pilot > summary").click();
+          await page.goto(base + "/staff/practice");
+          await openComparison(page);
           if (scenario !== "enrol-deliver-withdraw") {
             await expect(page.locator("#scheduler-pilot-consent")).toHaveCount(
               0,
@@ -306,8 +321,7 @@ try {
             }, language);
             await page.clock.setFixedTime(new Date("2026-09-09T12:00:00.000Z"));
             await page.reload();
-            await page.locator("#practice-response").waitFor();
-            await page.locator("#scheduler-pilot > summary").click();
+            await openComparison(page);
             await expect(
               page.locator('[data-pilot-state="waiting"]'),
             ).toHaveCount(1);
@@ -316,8 +330,7 @@ try {
             );
             await page.clock.setFixedTime(new Date("2026-09-11T12:00:00.000Z"));
             await page.reload();
-            await page.locator("#practice-response").waitFor();
-            await page.locator("#scheduler-pilot > summary").click();
+            await openComparison(page);
             await expect(page.locator('[data-pilot-state="due"]')).toHaveCount(
               2,
             );

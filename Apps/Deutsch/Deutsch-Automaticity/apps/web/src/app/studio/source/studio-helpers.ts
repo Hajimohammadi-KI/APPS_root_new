@@ -196,7 +196,7 @@ export function returnToPriorContext(returnPath: string) {
   // Use real history when possible so the learner returns to the exact daily
   // context without creating a second entry; direct links keep a safe fallback.
   if (referrerMatches && window.history.length > 1) window.history.back();
-  else window.location.assign(safePath);
+  else window.location.replace(safePath);
 }
 
 export interface DailyEntry {

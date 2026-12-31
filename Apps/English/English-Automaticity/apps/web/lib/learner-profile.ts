@@ -241,15 +241,19 @@ export function createLearnerProfile(allowOnlineAI = true): LearnerProfile {
 }
 
 /** Persist a deliberate toggle before any debounced export or navigation can occur. */
-export function writeOnlineFeedbackChoice(
-  allowOnlineAI: boolean,
+function writePrivacyChoice(
+  choice: { allowOnlineAI: boolean } | { storeAudio: boolean },
   storage?: Pick<Storage, "getItem" | "setItem">,
 ): boolean {
   try {
     const target = storage ?? localStorage;
     const raw = target.getItem(PROFILE_STORAGE_KEY);
     const current: unknown =
-      raw === null ? createLearnerProfile(allowOnlineAI) : JSON.parse(raw);
+      raw === null
+        ? createLearnerProfile(
+            "allowOnlineAI" in choice && choice.allowOnlineAI,
+          )
+        : JSON.parse(raw);
     if (
       !isRecord(current) ||
       (current.privacy !== undefined && !isRecord(current.privacy))
@@ -259,11 +263,58 @@ export function writeOnlineFeedbackChoice(
     const privacy = isRecord(current.privacy) ? current.privacy : {};
     target.setItem(
       PROFILE_STORAGE_KEY,
-      JSON.stringify({ ...current, privacy: { ...privacy, allowOnlineAI } }),
+      JSON.stringify({ ...current, privacy: { ...privacy, ...choice } }),
     );
     return true;
   } catch {
     // The original record remains intact when it cannot be read or written.
+    return false;
+  }
+}
+
+export function writeOnlineFeedbackChoice(
+  allowOnlineAI: boolean,
+  storage?: Pick<Storage, "getItem" | "setItem">,
+): boolean {
+  return writePrivacyChoice({ allowOnlineAI }, storage);
+}
+
+export function writeRecordingChoice(
+  storeAudio: boolean,
+  storage?: Pick<Storage, "getItem" | "setItem">,
+): boolean {
+  return writePrivacyChoice({ storeAudio }, storage);
+}
+
+// A request may finish after another tab has turned recording storage off.
+export async function recordingStorageAllowed(
+  requested: boolean,
+  storage?: Pick<Storage, "getItem">,
+): Promise<boolean> {
+  if (!requested) return false;
+  try {
+    if (!storage && typeof window !== "undefined" && window.learnerProfile) {
+      // The other desktop app can change this shared choice at any time.
+      const current = await window.learnerProfile.read();
+      return (
+        isRecord(current) &&
+        isRecord(current.privacy) &&
+        current.privacy.storeAudio === true
+      );
+    }
+    const raw = (storage ?? localStorage).getItem(PROFILE_STORAGE_KEY);
+    return raw !== null && JSON.parse(raw)?.privacy?.storeAudio === true;
+  } catch {
+    return false;
+  }
+}
+
+export async function persistRecordingChoice(storeAudio: boolean) {
+  if (!window.learnerProfile) return writeRecordingChoice(storeAudio);
+  try {
+    await window.learnerProfile.merge({ privacy: { storeAudio } });
+    return true;
+  } catch {
     return false;
   }
 }

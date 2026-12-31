@@ -45,7 +45,7 @@
 <script src="/device-access/mobile-drawer.js"></script>
 <script src="/device-access/german-daily-session.js"></script>
 <link rel="stylesheet" href="/device-access/writing.css">
-<script defer blocking="render" src="/device-access/learning-path.js"></script><link rel="stylesheet" href="/device-access/page-chrome.css"><script defer blocking="render" src="/device-access/navigation-config.js"></script><script defer blocking="render" src="/device-access/page-chrome.js"></script><link rel="stylesheet" href="/device-access/calm-theme.css"><link rel="stylesheet" href="/device-access/explanation-language.css"><link rel="stylesheet" href="/device-access/worksheet.css"><script defer src="/learning-core/support-language.js"></script></head>
+<script defer blocking="render" src="/device-access/learning-path.js"></script><link rel="stylesheet" href="/device-access/page-chrome.css"><script defer blocking="render" src="/device-access/navigation-config.js"></script><script defer blocking="render" src="/device-access/page-chrome.js" onerror="const root=document.documentElement;const reveal=()=>{root.dataset.startupState='ready'};if(root.dataset.startupContent==='ready')reveal();else window.addEventListener('language-workspace-ready',reveal,{once:true})"></script><link rel="stylesheet" href="/device-access/calm-theme.css"><link rel="stylesheet" href="/device-access/explanation-language.css"><link rel="stylesheet" href="/device-access/worksheet.css"><script defer src="/learning-core/support-language.js"></script></head>
 <body class="language-workspace daily-workspace">
 <section data-startup-status aria-labelledby="startup-heading"><h2 id="startup-heading">Dein nächster Schritt</h2><p data-startup-message role="status">Deine empfohlene Übung wird vorbereitet. Beginne hier, sobald sie bereit ist.</p><p data-startup-persian lang="fa" dir="rtl">تمرین پیشنهادی برای شما در حال آماده‌شدن است.</p><a href="/practice">Übungen direkt öffnen</a></section>
 
@@ -87,7 +87,7 @@
   const toast=document.getElementById('toast');let timer;
   function notify(text){toast.textContent=text;toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),2200)}
   document.querySelectorAll('.action').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();notify(el.dataset.action)}));
-  window.createLanguageDrawer(document.getElementById('side'), document.getElementById('menu'));
+  window.createLanguageDrawer?.(document.getElementById('side'), document.getElementById('menu'));
 </script>
 <script>
 
@@ -100,7 +100,29 @@ const durationPlans={
   45:{minutes:[6,6,9,6,6,6,6],units:[3,3,3,3,3,3,3]}
 };
 const readDailySession=()=>{try{return globalThis.GermanDailySession.read(localStorage)}catch{return {completedActivities:[],mistakes:[]}}};
-const readLearnerState=()=>{try{return JSON.parse(localStorage.getItem(learnerStateKey)||localStorage.getItem('german-automaticity:v20')||localStorage.getItem('grammar-automaticity:de')||'{}')}catch{return {}}};
+const storageUnavailable = () => {
+  document.documentElement.dataset.storageUnavailable = 'true';
+  window.dispatchEvent(new Event('language-storage-unavailable'));
+};
+const savedChoice = key => {
+  try { return localStorage.getItem(key); }
+  catch { storageUnavailable(); return null; }
+};
+const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const readLearnerState = () => {
+  try {
+    const raw = localStorage.getItem(learnerStateKey) ??
+      localStorage.getItem('german-automaticity:v20') ??
+      localStorage.getItem('grammar-automaticity:de');
+    const state = raw === null ? {} : JSON.parse(raw);
+    if (!isRecord(state) || (state.settings !== undefined && !isRecord(state.settings)))
+      throw new Error('Unreadable learner record');
+    return state;
+  } catch {
+    storageUnavailable();
+    return null;
+  }
+};
 const shadowFlagEnabled=()=>new URLSearchParams(location.search).get('adherence-shadow')==='1';
 const daysSince=(value)=>{const time=Date.parse(value||'');return Number.isFinite(time)?Math.max(0,Math.floor((Date.now()-time)/86400000)):365};
 function refreshAdherenceShadow(minutes){
@@ -119,13 +141,13 @@ const grammarTopicByLevel={A1:'Personalpronomen und sein',A2:'Perfekt mit haben'
 const launchContext = new URLSearchParams(location.search);
 const requestedDailyLevel = launchContext.get('from') === 'grammar' && Object.hasOwn(focusByLevel,launchContext.get('level')) ? launchContext.get('level') : null;
 const requestedDailyTopic = requestedDailyLevel ? launchContext.get('topic') : null;
-const currentLevel=()=>{const state=readLearnerState();const selected=requestedDailyLevel||state?.learningLevel||state?.learner?.selfDeclaredLevel||localStorage.getItem('german-cefr-level');return Object.hasOwn(focusByLevel,selected)?selected:'A1'};
+const currentLevel=()=>{const state=readLearnerState() || {};const selected=requestedDailyLevel||state?.learningLevel||state?.learner?.selfDeclaredLevel||savedChoice('german-cefr-level');return Object.hasOwn(focusByLevel,selected)?selected:'A1'};
 document.getElementById('mission-focus').textContent = `Zusätzlicher Tagesplan · ${requestedDailyTopic||focusByLevel[currentLevel()]||focusByLevel.A1} · ${currentLevel()}`;
 const notebookDaily=document.querySelector('[data-notebook-daily]');notebookDaily.dataset.level=currentLevel();
 let selectedDuration=15;
 let boosterController=null;
 const applyDailyDuration=(minutes,persist=false)=>{
-  selectedDuration=durationPlans[minutes]?minutes:15;
+  selectedDuration=Object.hasOwn(durationPlans,minutes)?Number(minutes):15;
   const plan=durationPlans[selectedDuration];
   document.querySelectorAll('.time').forEach(button=>{
     const active=Number(button.dataset.min)===selectedDuration;
@@ -142,15 +164,23 @@ const applyDailyDuration=(minutes,persist=false)=>{
     card.dataset.units=String(unitsForActivity);
     card.querySelector('.Minuten').textContent=`${minutesForActivity} min · ${unitsForActivity} ${unitsForActivity===1?'Einheit':'Einheiten'}`;
   });
-  if(persist){
-    localStorage.setItem(dailyDurationKey,String(selectedDuration));
-    const state=readLearnerState();
-    localStorage.setItem(learnerStateKey,JSON.stringify({...state,settings:{...(state.settings||{}),dailyStudyMinutes:selectedDuration}}));
-    notify(`${selectedDuration}-Minuten-Plan gespeichert`);
+  if (persist) {
+    try {
+      const state = readLearnerState();
+      if (!state || state.version > 1) throw new Error('Cannot update this learner record');
+      const updated = JSON.stringify({...state, settings: {...state.settings, dailyStudyMinutes: selectedDuration}});
+      localStorage.setItem(learnerStateKey, updated);
+      if (localStorage.getItem(learnerStateKey) !== updated) throw new Error('Learner settings were not retained');
+      localStorage.setItem(dailyDurationKey, String(selectedDuration));
+      if (localStorage.getItem(dailyDurationKey) !== String(selectedDuration)) throw new Error('Plan was not retained');
+      notify(`${selectedDuration}-Minuten-Plan gespeichert`);
+    } catch {
+      storageUnavailable();
+    }
   }
   boosterController?.refresh(boosterContext(selectedDuration));
 };
-const storedDuration=Number(localStorage.getItem(dailyDurationKey)||readLearnerState()?.settings?.dailyStudyMinutes||15);
+const storedDuration=Number(savedChoice(dailyDurationKey)||readLearnerState()?.settings?.dailyStudyMinutes||15);
 applyDailyDuration(storedDuration);
 document.querySelectorAll('.time').forEach(button=>button.addEventListener('click',()=>{applyDailyDuration(Number(button.dataset.min),true);refreshAdherenceShadow(Number(button.dataset.min))}));
 const refreshDailyProgress=()=>{const session=readDailySession(),completed=new Set(session.completedActivities||[]),cards=[...document.querySelectorAll('.activity')];cards.forEach((card,index)=>{const done=completed.has(index+1);card.classList.toggle('done',done);const tag=card.querySelector('.tag');if(done){tag.textContent='Abgeschlossen';tag.className='tag green';}card.querySelector('.bar span').style.width=done?'100%':'0'})};

@@ -71,7 +71,7 @@ test("installed-only verifies real active coverage without inventing human appro
   expect(report.evaluatorApprovedCells).toBe(0);
   expect(report.fullCurriculumRelease).toBe("not_qualified");
 });
-test("expanded scope matches all active tasks but cannot substitute for real approvals", async () => {
+test("expanded scope matches all active tasks but cannot substitute for real approvals", () => {
   const full = run();
   expect(full.exitCode).toBe(0);
   const report = JSON.parse(full.stdout);
@@ -81,14 +81,18 @@ test("expanded scope matches all active tasks but cannot substitute for real app
   expect(report.expandedGrammarScope.missingTaskCells).toBe(0);
   expect(report.expandedGrammarScope.qualifiedReleaseCells).toBe(0);
   expect(report.totalUnqualifiedRequiredCells).toBe(coverage.cells.length);
-  for (const args of [["--release"], ["--installed-only", "--release"]]) {
+});
+// Each mode scans both full catalogs in its own process. Test the outcomes
+// independently so a failure names the precise command that caused it.
+for (const args of [["--release"], ["--installed-only", "--release"]]) {
+  test(`coverage ${args.join(" ")} still requires real approvals`, () => {
     const result = run(...args);
     expect(result.exitCode).toBe(2);
     expect(JSON.parse(result.stdout).fullCurriculumRelease).toBe(
       "not_qualified",
     );
-  }
-});
+  });
+}
 test("no scope is invented for partial checkouts", async () => {
   const fixture = join(temp, "partial");
   for (const file of [
@@ -117,9 +121,15 @@ test("no scope is invented for partial checkouts", async () => {
     expect(report.totalUnqualifiedRequiredCells).toBeNull();
   }
 });
-test.each(["version", "tasks", "orphan", "duplicate", "review"])(
-  "installed mode rejects %s coverage corruption",
-  async (kind) => {
+const coverageDefects = {
+  version: /Stale coverage version/u,
+  tasks: /Missing or stale tasks/u,
+  orphan: /orphan cells/u,
+  duplicate: /Missing\/duplicate coverage cell|Duplicate/u,
+  review: /claims review absent/u,
+};
+for (const [kind, message] of Object.entries(coverageDefects)) {
+  async function corruptedCopy(mode: "cli" | "library") {
     const changed = structuredClone(coverage);
     if (kind === "version") changed.cells[0]!.contentVersion = "stale";
     if (kind === "tasks") changed.cells[0]!.taskIds = [];
@@ -131,19 +141,24 @@ test.each(["version", "tasks", "orphan", "duplicate", "review"])(
     if (kind === "duplicate")
       changed.cells.push(structuredClone(changed.cells[0]!));
     if (kind === "review") changed.cells[0]!.humanReview = "complete";
-    const path = join(temp, `${kind}.json`);
+    const path = join(temp, `${mode}-${kind}.json`);
     await writeFile(path, JSON.stringify(changed));
+    return path;
+  }
+  test(`installed CLI rejects ${kind} coverage corruption`, async () => {
+    const path = await corruptedCopy("cli");
     const result = run("--installed-only", `--coverage=${path}`);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).not.toContain("ENOENT");
-    expect(result.stderr).toMatch(
-      /Stale coverage|Missing or stale|orphan cells|Duplicate|claims review absent|Missing\/duplicate/u,
-    );
+    expect(result.stderr).toMatch(message);
+  });
+  test(`installed library rejects ${kind} coverage corruption`, async () => {
+    const path = await corruptedCopy("library");
     await expect(
       auditInstalledCoverage(root, { installedOnly: true, coveragePath: path }),
-    ).rejects.toThrow();
-  },
-);
+    ).rejects.toThrow(message);
+  });
+}
 test("partial or complete corrupt scope sources are errors even in installed-only mode", async () => {
   const fixture = join(temp, "scope-fixture");
   expect(await missingGrammarScopeFiles(fixture)).toEqual([
@@ -181,21 +196,19 @@ test("direct installed audit reports its limited scope and never enables full re
   expect(result.report.reviewedCells).toBe(0);
   expect(result.report.evaluatorApprovedCells).toBe(0);
 });
-test("malformed coverage and invalid review ledger never fall back to unavailable", async () => {
-  const malformed = join(temp, "malformed.json");
-  await writeFile(malformed, "{");
-  const invalidLedger = join(temp, "ledger.json");
-  await writeFile(
-    invalidLedger,
+for (const [name, bytes] of [
+  ["coverage", "{"],
+  [
+    "reviews",
     JSON.stringify({ schemaVersion: 1, reviews: [{ id: "forged" }] }),
-  );
-  for (const flag of [
-    `--coverage=${malformed}`,
-    `--reviews=${invalidLedger}`,
-  ]) {
-    const result = run("--installed-only", flag);
+  ],
+] as const) {
+  test(`invalid ${name} input never falls back to unavailable`, async () => {
+    const file = join(temp, `invalid-${name}.json`);
+    await writeFile(file, bytes);
+    const result = run("--installed-only", `--${name}=${file}`);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).not.toContain("ENOENT");
     expect(result.stdout).not.toContain('"structuralCoverage": "verified"');
-  }
-});
+  });
+}

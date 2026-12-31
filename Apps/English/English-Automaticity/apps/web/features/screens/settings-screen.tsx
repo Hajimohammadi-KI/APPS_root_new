@@ -97,7 +97,7 @@ const MEASUREMENT_APP_VERSION = "27.3.13";
 const MEASUREMENT_FILE_NAME = "automaticity-measurement-en.json";
 
 export function SettingsScreen() {
-  const { state, mutate, setOnlineFeedback } = useAppStore();
+  const { state, mutate, setOnlineFeedback, setRecordingChoice } = useAppStore();
   const { settings } = state;
   const [installed, setInstalled] = React.useState(false);
   const [awaitingFile, setAwaitingFile] = React.useState(false);
@@ -687,11 +687,7 @@ export function SettingsScreen() {
             <label className="settings-toggle">
               <input
                 checked={settings.saveAudio}
-                onChange={(event) =>
-                  mutate((draft) => {
-                    draft.settings.saveAudio = event.target.checked;
-                  })
-                }
+                onChange={(event) => setRecordingChoice(event.currentTarget.checked)}
                 type="checkbox"
               />
               <span>

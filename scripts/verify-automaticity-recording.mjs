@@ -7,13 +7,35 @@ const root = resolve(import.meta.dirname, ".."),
     resolve(root, "Apps/English/English-Automaticity/package.json"),
   );
 const { chromium, expect } = require("@playwright/test");
+const origins = ["en", "de"].map((_, index) => {
+  const url = new URL(
+    process.argv[2 + index] ?? `http://127.0.0.1:${index ? 3210 : 3202}`,
+  );
+  assert.equal(url.hostname, "127.0.0.1");
+  return url.origin;
+});
+const recordingCount = (page, language) =>
+  page.evaluate(async (language) => {
+    const name = "automaticity-v2-" + language;
+    if (!(await indexedDB.databases()).some((db) => db.name === name)) return 0;
+    return new Promise((resolve, reject) => {
+      const read = indexedDB.open(name);
+      read.onerror = () => reject(read.error);
+      read.onsuccess = () => {
+        const db = read.result;
+        const count = db.transaction("audio").objectStore("audio").count();
+        count.onsuccess = () => resolve(count.result);
+        count.onerror = () => reject(count.error);
+        db.close();
+      };
+    });
+  }, language);
 const output = resolve(
   root,
   `artifacts/automaticity-recording/${new Date().toISOString().replace(/[:.]/g, "-")}`,
 );
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
-  channel: "msedge",
   headless: true,
   args: [
     "--use-fake-device-for-media-stream",
@@ -38,17 +60,36 @@ try {
     const row = { language, status: "running" };
     report.cases.push(row);
     try {
-      await page.goto(
-        `http://127.0.0.1:${language === "en" ? 3202 : 3210}/practice`,
-        { waitUntil: "domcontentloaded" },
-      );
+      const en = language === "en";
+      const base = origins[en ? 0 : 1];
+      await context.addInitScript((lang) => {
+        const key =
+          lang === "en"
+            ? "english-explanation-language"
+            : "deutsch-automaticity:explanation-language";
+        if (localStorage.getItem(key) === null) localStorage.setItem(key, lang);
+      }, language);
+      await page.goto(base + "/practice", { waitUntil: "domcontentloaded" });
       await page.locator("#practice-response").waitFor();
+      await page.locator(".lesson-notes:not([open]) > summary").click();
+      await page.locator(".practice-optional details > summary").click();
       await page
-        .getByRole("button", {
-          name: language === "en" ? "Speak" : "Sprechen",
-          exact: true,
-        })
+        .locator('.practice-optional a[href*=".speaking"]')
+        .first()
         .click();
+      const start = page.getByRole("button", {
+        name: en
+          ? /^(Start recording|Record again)$/
+          : /^(Aufnahme starten|Erneut aufnehmen)$/,
+      });
+      const stop = page.getByRole("button", {
+        name: en ? "Stop recording" : "Aufnahme beenden",
+        exact: true,
+      });
+      await start.waitFor();
+      const options = page.locator("#practice-options");
+      if (!(await options.evaluate((node) => node.open)))
+        await options.locator("summary").first().click();
       await page
         .locator("#practice-response")
         .fill("Synthetic retained transcript draft");
@@ -80,6 +121,64 @@ try {
       await expect(page.locator("#practice-response")).toHaveValue(
         "Synthetic retained transcript draft",
       );
+      const settings = await context.newPage();
+      await settings.goto(base + (en ? "/settings" : "/einstellungen"));
+      const choice = settings.getByRole("checkbox", {
+        name: en ? /Save my recordings/ : /Eigene Aufnahmen lokal speichern/,
+      });
+      await expect(choice).not.toBeChecked();
+      const choose = async (value) => {
+        await choice.setChecked(value);
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () =>
+                JSON.parse(
+                  localStorage.getItem("study-suite:learner-profile:v1"),
+                )?.privacy?.storeAudio,
+            ),
+          )
+          .toBe(value);
+      };
+      for (const revoke of [false, true]) {
+        if (revoke) await choose(true);
+        await start.click();
+        await stop.waitFor();
+        if (revoke) await choose(false);
+        await page.waitForTimeout(800);
+        await stop.click();
+        await expect(start).toBeEnabled();
+        await expect(page.locator(".task-panel audio")).toHaveCount(1);
+        assert.equal(
+          await recordingCount(page, language),
+          0,
+          revoke ? "Storage revoked while recording" : "Storage off by default",
+        );
+        await expect(
+          page.getByText(
+            en ? /not saved.*listen/i : /nicht gespeichert.*anhören/i,
+          ),
+        ).toBeVisible();
+        await expect(page.locator("#practice-response")).toHaveValue(
+          "Synthetic retained transcript draft",
+        );
+      }
+      const clip = page.locator(".task-panel audio");
+      await clip.evaluate((element) => element.play());
+      await expect
+        .poll(() => clip.evaluate((element) => element.currentTime))
+        .toBeGreaterThan(0);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await start.waitFor();
+      await expect(clip).toHaveCount(0);
+      await expect(page.locator("#practice-response")).toHaveValue(
+        "Synthetic retained transcript draft",
+      );
+      if (!(await options.evaluate((node) => node.open)))
+        await options.locator("summary").first().click();
+      row.privatePlaybackWithoutStorage = true;
+      await choose(true);
+      await settings.close();
       await page.evaluate(() => {
         const native = navigator.mediaDevices.getUserMedia.bind(
           navigator.mediaDevices,
@@ -92,12 +191,7 @@ try {
           return native(...args);
         };
       });
-      await page
-        .getByRole("button", {
-          name: language === "en" ? "Start recording" : "Aufnahme starten",
-          exact: true,
-        })
-        .click();
+      await start.click();
       await page.waitForFunction(
         () => typeof window.releaseSyntheticPermission === "function",
       );
@@ -170,7 +264,7 @@ try {
         .evaluate((audio) => audio.pause());
       await page
         .getByRole("button", {
-          name: language === "en" ? "Save and check" : "Speichern und prüfen",
+          name: en ? "Save response" : "Antwort speichern",
           exact: true,
         })
         .focus();
@@ -199,6 +293,7 @@ try {
         };
       }, language);
       assert.equal(row.evidence.audio.persisted, true);
+      assert.equal(await recordingCount(page, language), 1);
       assert(row.evidence.audio.bytes > 0);
       assert(row.evidence.audio.durationMs >= 500);
       assert.equal(row.evidence.verdict, "not_assessed");
@@ -209,7 +304,7 @@ try {
       assert.equal(row.evidence.response.originalTranscriptSha256, null);
       assert.equal(row.evidence.scopeApproved, false);
       await page.addScriptTag({
-        url: `http://127.0.0.1:${language === "en" ? 3202 : 3210}/learning-core/automaticity-v2.js`,
+        url: base + "/learning-core/automaticity-v2.js",
       });
       const valid = await page.evaluate(
         async ({ language, id, sha256 }) => {

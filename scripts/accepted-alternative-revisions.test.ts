@@ -163,12 +163,12 @@ for (const language of ["en", "de"] as const)
     const snapshot = JSON.stringify(source);
     const output = reviseAcceptedAlternatives(source);
     expect(JSON.stringify(source)).toBe(snapshot);
+    // Index the revised catalog once, keeping a check for duplicate task IDs.
+    const revised = output.units.flatMap((unit) => unit.tasks);
+    const byId = new Map(revised.map((task) => [task.id, task] as const));
+    expect(byId.size).toBe(revised.length);
     for (const task of source.units.flatMap((unit) => unit.tasks))
-      expect(
-        output.units
-          .flatMap((unit) => unit.tasks)
-          .find((row) => row.id === task.id),
-      ).toEqual(task);
+      expect(byId.get(task.id)).toEqual(task);
     expect(validateCurriculum(output)).toEqual([]);
     expect(reviseAcceptedAlternatives(output)).toEqual(output);
   });

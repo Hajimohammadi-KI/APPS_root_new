@@ -1,5 +1,6 @@
 "use client";
 import { syncLegacyPracticeInBrowser } from "@automaticity/learning-core/automaticity";
+import { usePathname } from "next/navigation";
 
 import {
   createContext,
@@ -48,6 +49,7 @@ import {
 import {
   emptyEvidenceSummary,
   mergeLearnerProfile,
+  persistRecordingChoice,
   readLearnerProfile,
   reconcileOnlineFeedbackChoice,
   writeOnlineFeedbackChoice,
@@ -220,32 +222,36 @@ export function LearnerStateProvider({
     return () => window.clearTimeout(timer);
   }, []);
 
+  const incomingState = useRef<typeof state | null>(null);
+  const savedState = useRef<typeof state | null>(null);
+  const onHelp = usePathname() === "/support";
   useLayoutEffect(() => {
-    if (hydrated) {
+    if (!hydrated || incomingState.current === state) return;
+    if (savedState.current !== state) {
       // An unreadable previous value must be verified in recovery before
       // saving; future app data must be snapshotted before normalization.
-      if (
-        writeStoredState(
-          localStorage,
-          LEGACY_STORAGE_KEY,
-          state,
-          STORAGE_RECOVERY_NAMESPACE,
-          LEARNER_STATE_VERSION,
-        )
-      ) {
-        void syncLegacyPracticeInBrowser("de").catch((error) =>
-          window.dispatchEvent(
-            new CustomEvent("automaticity-sync-error", {
-              detail: String(error),
-            }),
-          ),
-        );
-        setPersistenceProblem(false);
-      } else {
-        setPersistenceProblem(true);
-      }
+      const saved = writeStoredState(
+        localStorage,
+        LEGACY_STORAGE_KEY,
+        state,
+        STORAGE_RECOVERY_NAMESPACE,
+        LEARNER_STATE_VERSION,
+      );
+      setPersistenceProblem(!saved);
+      if (!saved) return;
+      savedState.current = state;
     }
-  }, [hydrated, state]);
+    // Keep saving preferences on Help. Resume history import on return
+    // without replacing a newer value written by another tab.
+    if (!onHelp)
+      void syncLegacyPracticeInBrowser("de").catch((error) =>
+        window.dispatchEvent(
+          new CustomEvent("automaticity-sync-error", {
+            detail: String(error),
+          }),
+        ),
+      );
+  }, [hydrated, state, onHelp]);
 
   useEffect(() => {
     // Browsers grant persistent storage more readily after a user gesture,
@@ -338,7 +344,7 @@ export function LearnerStateProvider({
         privacy: {
           shareAcrossApps: state.learner.shareAcrossApps,
           allowOnlineAI: state.learner.allowOnlineAI,
-          storeAudio: state.settings.saveAudio,
+          // Recording choices are stored immediately, never from a delayed snapshot.
           includeEvidenceInExport: state.learner.includeEvidenceInExport,
         },
         ...(state.learner.shareAcrossApps
@@ -417,21 +423,37 @@ export function LearnerStateProvider({
 
   useEffect(() => {
     function syncFromAnotherTab(event: StorageEvent) {
-      if (event.key !== LEGACY_STORAGE_KEY || !event.newValue) {
-        return;
-      }
+      if (event.key !== LEGACY_STORAGE_KEY || !event.newValue) return;
       try {
-        setState(normalizeLearnerState(JSON.parse(event.newValue)));
+        // Read the latest value. Multiple storage events may already be queued.
+        const raw = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (raw !== event.newValue) return;
+        const value = JSON.parse(raw);
+        if (
+          !value ||
+          typeof value !== "object" ||
+          Array.isArray(value) ||
+          !value.settings
+        )
+          return;
+        const next = normalizeLearnerState(value);
+        mutationVersion.current += 1;
+        incomingState.current = next;
+        setState(next);
       } catch {
-        // Ignore malformed state written by another tab.
+        // Never replace a working in-memory session with unreadable data.
       }
     }
-
     window.addEventListener("storage", syncFromAnotherTab);
     return () => window.removeEventListener("storage", syncFromAnotherTab);
   }, []);
 
   const updateSettings = useCallback((settings: Partial<LearnerSettings>) => {
+    if (typeof settings.saveAudio === "boolean") {
+      void persistRecordingChoice(settings.saveAudio).then((saved) => {
+        if (!saved) setProfilePersistenceProblem(true);
+      });
+    }
     mutationVersion.current += 1;
     setState((current) => ({
       ...current,

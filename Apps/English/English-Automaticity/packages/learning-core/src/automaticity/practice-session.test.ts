@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   hasMeaningfulPracticeResponse,
   parseSavedPracticeSession,
+  persistPracticeSession,
   preparePracticeSession,
   practiceResumeNotice,
   shouldResumeSavedPractice,
@@ -26,6 +27,56 @@ const saved: PracticeSession = {
 };
 
 describe("practice session continuity", () => {
+  for (const language of ["en", "de"] as const) {
+    const key = "automaticity:v2:" + language + ":session";
+    const perTask = key + ":task:" + encodeURIComponent(task.id);
+    for (const failure of ["quota", "ignored", "concurrent"] as const) {
+      test(`${language} restores the previous resume entry after a ${failure} task write`, () => {
+        const data = new Map([
+          [key, "previous session"],
+          [perTask, "saved draft"],
+        ]);
+        let failing = true;
+        const storage = {
+          getItem: (k: string) => data.get(k) ?? null,
+          removeItem: (k: string) => data.delete(k),
+          setItem(k: string, value: string) {
+            if (failing && k === perTask) {
+              if (failure === "ignored") return;
+              if (failure === "concurrent") data.set(key, "newer session");
+              throw new DOMException("Full", "QuotaExceededError");
+            }
+            data.set(k, value);
+          },
+        };
+        expect(() =>
+          persistPracticeSession(storage, language, saved),
+        ).toThrow();
+        expect(data.get(key)).toBe(
+          failure === "concurrent" ? "newer session" : "previous session",
+        );
+        expect(data.get(perTask)).toBe("saved draft");
+        failing = false;
+        persistPracticeSession(storage, language, saved);
+        expect(data.get(perTask)).toBe(JSON.stringify(saved));
+        expect(data.get(key)).toBe(data.get(perTask));
+      });
+    }
+
+    test(`${language} a failed first draft leaves no phantom resume entry`, () => {
+      const data = new Map<string, string>();
+      const storage = {
+        getItem: (k: string) => data.get(k) ?? null,
+        removeItem: (k: string) => data.delete(k),
+        setItem(k: string, value: string) {
+          if (k === key) data.set(k, value);
+        },
+      };
+      expect(() => persistPracticeSession(storage, language, saved)).toThrow();
+      expect(data.size).toBe(0);
+    });
+  }
+
   test("rejects invisible and punctuation-only answers without blocking language-specific text", () => {
     for (const invalid of [
       "",

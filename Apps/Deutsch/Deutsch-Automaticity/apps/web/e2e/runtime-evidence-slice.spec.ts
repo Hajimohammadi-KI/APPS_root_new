@@ -198,181 +198,204 @@ test("B1 writing reaches the versioned local evidence ledger", async ({
   );
 });
 
-test("B1 Gesprächsstudio persists audio evidence, reports provider failure, and invalidates a re-record", async ({
-  page,
-}) => {
-  await installSyntheticAudioCapture(page);
-  // The learner opted in to keeping recordings; online checks stay off.
-  await page.addInitScript(() => {
-    localStorage.setItem("deutsch-automaticity:explanation-language", "de");
-    if (!localStorage.getItem("study-suite:learner-profile:v1"))
-      localStorage.setItem(
-        "study-suite:learner-profile:v1",
-        JSON.stringify({ privacy: { storeAudio: true, allowOnlineAI: false } }),
-      );
-  });
-  let providerAvailable = false;
-  const sent: unknown[] = [];
-  await page.route("**/api/conversation/evaluate", async (route) => {
-    sent.push(route.request().postDataJSON());
-    if (!providerAvailable) {
+for (const keepAudio of [true, false]) {
+  test(`B1 Studio saves ${keepAudio ? "with" : "without"} audio, reports provider failure and invalidates a re-record`, async ({
+    page,
+  }) => {
+    await installSyntheticAudioCapture(page);
+    // Local audio and online transcript checking are independent choices.
+    await page.addInitScript((storeAudio) => {
+      localStorage.setItem("deutsch-automaticity:explanation-language", "de");
+      if (!localStorage.getItem("study-suite:learner-profile:v1"))
+        localStorage.setItem(
+          "study-suite:learner-profile:v1",
+          JSON.stringify({ privacy: { storeAudio, allowOnlineAI: false } }),
+        );
+    }, keepAudio);
+    let providerAvailable = false;
+    const sent: unknown[] = [];
+    await page.route("**/api/conversation/evaluate", async (route) => {
+      sent.push(route.request().postDataJSON());
+      if (!providerAvailable) {
+        await route.fulfill({
+          status: 502,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "LanguageTool unavailable in test" }),
+        });
+        return;
+      }
       await route.fulfill({
-        status: 502,
+        status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ error: "LanguageTool unavailable in test" }),
+        body: JSON.stringify({
+          original: TRANSCRIPT,
+          corrected: TRANSCRIPT,
+          provider: "LanguageTool",
+          checkedAt: "2026-08-21T21:00:00.000Z",
+          issues: [],
+        }),
       });
-      return;
-    }
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        original: TRANSCRIPT,
-        corrected: TRANSCRIPT,
-        provider: "LanguageTool",
-        checkedAt: "2026-08-21T21:00:00.000Z",
-        issues: [],
-      }),
     });
-  });
 
-  await page.goto("/studio?from=daily&activity=3&level=B1");
-  await expect(page.locator(".coach-topic span")).toContainText("B1");
-  await page.getByRole("button", { name: "Aufnehmen", exact: true }).click();
-  await page.getByRole("button", { name: /Stop/ }).click();
-  await page.getByLabel("Dein Transkript").fill(TRANSCRIPT);
-  await page.getByRole("button", { name: /Antwort auswerten/ }).click();
-  await expect(page.getByText(/daher wurde nichts gesendet/)).toBeVisible();
-  expect(sent).toEqual([]);
-  await page
-    .getByRole("button", { name: "Online-Prüfung erlauben und auswerten" })
-    .click();
-  await expect(
-    page.getByText(/LanguageTool ist nicht erreichbar/),
-  ).toBeVisible();
-  expect(sent).toEqual([
-    { text: TRANSCRIPT, language: "de", variant: "de-DE", consent: true },
-  ]);
-  expect(
-    await page.evaluate(() =>
-      localStorage.getItem("automaticity:learning-evidence:v1"),
-    ),
-  ).toBeNull();
+    await page.goto("/studio?from=daily&activity=3&level=B1");
+    await expect(page.locator(".coach-topic span")).toContainText("B1");
+    await page.getByRole("button", { name: "Aufnehmen", exact: true }).click();
+    await page.getByRole("button", { name: /Stop/ }).click();
+    await page.getByLabel("Dein Transkript").fill(TRANSCRIPT);
+    await page.getByRole("button", { name: /Antwort auswerten/ }).click();
+    await expect(page.getByText(/daher wurde nichts gesendet/)).toBeVisible();
+    expect(sent).toEqual([]);
+    await page
+      .getByRole("button", { name: "Online-Prüfung erlauben und auswerten" })
+      .click();
+    await expect(
+      page.getByText(/LanguageTool ist nicht erreichbar/),
+    ).toBeVisible();
+    expect(sent).toEqual([
+      { text: TRANSCRIPT, language: "de", variant: "de-DE", consent: true },
+    ]);
+    expect(
+      await page.evaluate(() =>
+        localStorage.getItem("automaticity:learning-evidence:v1"),
+      ),
+    ).toBeNull();
 
-  providerAvailable = true;
-  await page.getByRole("button", { name: /Antwort auswerten/ }).click();
-  await expect(
-    page.getByRole("heading", { name: "Prüfe deine Antwort" }),
-  ).toBeVisible();
-  await page.locator(".studio-step-picker summary").click();
-  await page
-    .locator(".steps button")
-    .filter({ hasText: "Wieder anhören" })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Höre deine echte Aufnahme" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Review →", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Corrections →", exact: true })
-    .click();
-  await expect(
-    page.getByText("LanguageTool hat keine Textfehler erkannt."),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Improve →", exact: true }).click();
-  await expect(page.getByText("Ehrliche Grenze")).toBeVisible();
-  await page.locator(".steps button").filter({ hasText: "Speichern" }).click();
-  await page
-    .getByRole("button", { name: "✓ Save session", exact: true })
-    .click();
-  await expect(page.getByRole("status")).toHaveText(
-    "Sitzung wurde auf diesem Gerät gespeichert.",
-  );
+    providerAvailable = true;
+    await page.getByRole("button", { name: /Antwort auswerten/ }).click();
+    await expect(
+      page.getByRole("heading", { name: "Prüfe deine Antwort" }),
+    ).toBeVisible();
+    await page.locator(".studio-step-picker summary").click();
+    await page
+      .locator(".steps button")
+      .filter({ hasText: "Wieder anhören" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Höre deine echte Aufnahme" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Review →", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Corrections →", exact: true })
+      .click();
+    await expect(
+      page.getByText("LanguageTool hat keine Textfehler erkannt."),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Improve →", exact: true }).click();
+    await expect(page.getByText("Ehrliche Grenze")).toBeVisible();
+    await page
+      .locator(".steps button")
+      .filter({ hasText: "Speichern" })
+      .click();
+    await page
+      .getByRole("button", { name: "✓ Save session", exact: true })
+      .click();
+    await expect(page.getByRole("status")).toHaveText(
+      keepAudio
+        ? "Sitzung wurde auf diesem Gerät gespeichert."
+        : /Sitzung ohne Aufnahme auf diesem Gerät gespeichert/,
+    );
+    await expect(page.getByRole("dialog")).toContainText(
+      keepAudio
+        ? "Aufnahme, Transkript"
+        : "Die Aufnahme wurde nicht gespeichert.",
+    );
 
-  const saved = await page.evaluate(async () => {
-    const ledger = JSON.parse(
-      localStorage.getItem("automaticity:learning-evidence:v1") ?? "{}",
-    ) as {
-      contentUnits: Array<{ cefrLevel?: string; version: string }>;
-      responses: Array<{
-        mode: string;
-        audio: { captured: boolean; persisted: boolean; referenceId?: string };
-      }>;
-      evidence: Array<{
-        id: string;
-        verification: { status: string };
-        automaticityClaim: string;
-      }>;
-    };
-    const audioSize = await new Promise<number>((resolve, reject) => {
-      const request = indexedDB.open("conversation-studio", 1);
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const database = request.result;
-        const transaction = database.transaction("sessions", "readonly");
-        const all = transaction.objectStore("sessions").getAll();
-        all.onerror = () => reject(all.error);
-        all.onsuccess = () => {
-          const rows = all.result as Array<{ audio?: Blob }>;
-          resolve(rows.at(-1)?.audio?.size ?? 0);
-          database.close();
+    const saved = await page.evaluate(async () => {
+      const ledger = JSON.parse(
+        localStorage.getItem("automaticity:learning-evidence:v1") ?? "{}",
+      ) as {
+        contentUnits: Array<{ cefrLevel?: string; version: string }>;
+        responses: Array<{
+          mode: string;
+          audio: {
+            captured: boolean;
+            persisted: boolean;
+            referenceId?: string;
+          };
+        }>;
+        evidence: Array<{
+          id: string;
+          verification: { status: string };
+          automaticityClaim: string;
+        }>;
+      };
+      const audioSize = await new Promise<number>((resolve, reject) => {
+        const request = indexedDB.open("conversation-studio", 1);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const database = request.result;
+          const transaction = database.transaction("sessions", "readonly");
+          const all = transaction.objectStore("sessions").getAll();
+          all.onerror = () => reject(all.error);
+          all.onsuccess = () => {
+            const rows = all.result as Array<{ audio?: Blob }>;
+            resolve(rows.at(-1)?.audio?.size ?? 0);
+            database.close();
+          };
         };
+      });
+      return {
+        level: ledger.contentUnits.at(-1)?.cefrLevel,
+        version: ledger.contentUnits.at(-1)?.version,
+        response: ledger.responses.at(-1),
+        evidence: ledger.evidence.at(-1),
+        audioSize,
       };
     });
-    return {
-      level: ledger.contentUnits.at(-1)?.cefrLevel,
-      version: ledger.contentUnits.at(-1)?.version,
-      response: ledger.responses.at(-1),
-      evidence: ledger.evidence.at(-1),
-      audioSize,
-    };
-  });
-  expect(saved.level).toBe("B1");
-  expect(saved.version).toBe("20.8.23-b1-runtime");
-  expect(saved.response).toMatchObject({
-    mode: "speaking",
-    audio: { captured: true, persisted: true },
-  });
-  expect(saved.evidence).toMatchObject({
-    verification: { status: "unverified" },
-    automaticityClaim: "insufficient-longitudinal-evidence",
-  });
-  expect(saved.audioSize).toBeGreaterThan(0);
+    expect(saved.level).toBe("B1");
+    expect(saved.version).toBe("20.8.23-b1-runtime");
+    expect(saved.response).toMatchObject({
+      mode: "speaking",
+      audio: { captured: true, persisted: keepAudio },
+    });
+    expect(saved.evidence).toMatchObject({
+      verification: { status: "unverified" },
+      automaticityClaim: "insufficient-longitudinal-evidence",
+    });
+    if (keepAudio) expect(saved.audioSize).toBeGreaterThan(0);
+    else {
+      expect(saved.audioSize).toBe(0);
+      expect(saved.response?.audio).not.toHaveProperty("referenceId");
+    }
 
-  await page.getByRole("button", { name: "Meine Fehler ansehen" }).click();
-  await page.locator(".steps button").filter({ hasText: "Antwort" }).click();
-  await page.getByRole("button", { name: "Aufnehmen", exact: true }).click();
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const ledger = JSON.parse(
-          localStorage.getItem("automaticity:learning-evidence:v1") ?? "{}",
-        ) as {
-          events?: Array<{ type?: string; payload?: { evidenceId?: string } }>;
-        };
-        return ledger.events?.find(
-          (event) => event.type === "learning.evidence.invalidated.v1",
-        )?.payload?.evidenceId;
-      }),
-    )
-    .toBe(saved.evidence?.id);
-  await page.getByRole("button", { name: /Stop/ }).click();
+    await page.getByRole("button", { name: "Meine Fehler ansehen" }).click();
+    await page.locator(".steps button").filter({ hasText: "Antwort" }).click();
+    await page.getByRole("button", { name: "Aufnehmen", exact: true }).click();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const ledger = JSON.parse(
+            localStorage.getItem("automaticity:learning-evidence:v1") ?? "{}",
+          ) as {
+            events?: Array<{
+              type?: string;
+              payload?: { evidenceId?: string };
+            }>;
+          };
+          return ledger.events?.find(
+            (event) => event.type === "learning.evidence.invalidated.v1",
+          )?.payload?.evidenceId;
+        }),
+      )
+      .toBe(saved.evidence?.id);
+    await page.getByRole("button", { name: /Stop/ }).click();
 
-  const keyboardStep = page
-    .locator(".steps button")
-    .filter({ hasText: /Hören$/u });
-  await keyboardStep.focus();
-  await expect(keyboardStep).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(
-    page.getByRole("heading", { name: "Höre die Aufgabe" }),
-  ).toBeVisible();
+    const keyboardStep = page
+      .locator(".steps button")
+      .filter({ hasText: /Hören$/u });
+    await keyboardStep.focus();
+    await expect(keyboardStep).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("heading", { name: "Höre die Aufgabe" }),
+    ).toBeVisible();
 
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 320, height: 800 });
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth + 1,
-    ),
-  ).toBe(false);
-});
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 320, height: 800 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1,
+      ),
+    ).toBe(false);
+  });
+}

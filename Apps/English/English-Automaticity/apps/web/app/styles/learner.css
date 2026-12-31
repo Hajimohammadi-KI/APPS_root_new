@@ -693,7 +693,12 @@ html
     0 16px 42px #163c421c !important;
   z-index: 55;
 }
-html body header .learner-actions .guide-panel-title {
+html
+  body
+  header
+  .learner-actions
+  [data-persian-route-guide]
+  .guide-panel-title {
   display: block;
   color: var(--learner-teal);
   margin-bottom: 6px;
@@ -2852,8 +2857,8 @@ html[data-learning-aids~="text"]
 
 /* Keep the subject, prompt and primary action together on narrow screens. */
 @media (max-width: 640px) {
-  /* While help is open, keep the heading in the layout. Otherwise moving
-     focus to the close button moves it out from under the pointer. */
+  /* Keep the question's height stable between pointer down and release.
+     The heading stays accessible and its focus ring surrounds the prompt. */
   html
     body.language-workspace
     #practice-root:has(form[data-short-answer])
@@ -2865,7 +2870,7 @@ html[data-learning-aids~="text"]
     .task-panel:has(form[data-short-answer]):not(
       :has(.practice-close-reference:not([hidden]))
     )
-    .practice-prompt-heading:not(:focus) {
+    .practice-prompt-heading {
     position: absolute !important;
     width: 1px !important;
     height: 1px !important;
@@ -2873,6 +2878,17 @@ html[data-learning-aids~="text"]
     clip-path: inset(50%);
     margin: -1px !important;
     padding: 0 !important;
+  }
+  html
+    body.language-workspace
+    #practice-root
+    .task-panel:has(form[data-short-answer]):not(
+      :has(.practice-close-reference:not([hidden]))
+    )
+    .practice-prompt-heading:focus-visible
+    + #practice-prompt {
+    outline: 3px solid var(--learner-focus);
+    outline-offset: 3px;
   }
   html
     body.language-workspace

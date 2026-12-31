@@ -75,7 +75,7 @@ function ApiServiceDiagnostics({ baseUrl }: { baseUrl: string }) {
         status === "offline" ? "Retry local app service" : statusCopy[status]
       }
       aria-live="polite"
-      className="hidden min-h-9 items-center gap-2 rounded-full border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 sm:inline-flex"
+      className="inline-flex min-h-11 max-w-full items-center gap-2 whitespace-normal text-start rounded-full border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800"
       disabled={status === "checking" || status === "device"}
       onClick={() => {
         // Retry without reloading the page, which protects an unsaved learner answer.

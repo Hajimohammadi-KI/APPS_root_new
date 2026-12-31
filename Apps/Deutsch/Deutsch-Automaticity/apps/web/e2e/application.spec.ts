@@ -1,4 +1,46 @@
-import { expect, test } from "@playwright/test";
+import { signInAsTestStaff } from "./staff";
+import { expect, test, type Page } from "@playwright/test";
+
+test("review and automaticity load without script policy violations", async ({
+  page,
+}) => {
+  const violations: string[] = [];
+  page.on("console", (message) => {
+    if (message.text().startsWith("Blocked script:"))
+      violations.push(message.text());
+  });
+  await page.addInitScript(() => {
+    window.addEventListener("securitypolicyviolation", (event) => {
+      if (event.effectiveDirective.startsWith("script-src"))
+        console.error("Blocked script:", event.blockedURI);
+    });
+  });
+  for (const route of ["/automatik", "/wiederholungen"]) {
+    await page.goto(route, { waitUntil: "networkidle" });
+    await expect(page.getByRole("main").first()).toBeVisible();
+    expect(violations, route).toEqual([]);
+  }
+});
+
+async function support(page: Page, language: "fa" | "de" | "en") {
+  const select = page.locator("[data-support-language-select]");
+  if (!(await select.isVisible()))
+    await page
+      .locator("details[data-support-language-guide] > summary")
+      .click();
+  await select.selectOption(language);
+  await expect(select).toHaveValue(language);
+}
+
+async function studioOptions(page: Page) {
+  await page
+    .locator("summary")
+    .filter({ hasText: "Thema & Übungsart" })
+    .click();
+  await expect(
+    page.getByRole("combobox", { name: "Thema", exact: true }),
+  ).toBeVisible();
+}
 
 async function expectDailyCardsToContainLongLabels(
   page: import("@playwright/test").Page,
@@ -105,44 +147,32 @@ test("dashboard exposes the automaticity journey, full inventory, and live state
   await page.goto("/");
 
   await expect(
-    page.getByRole("heading", { name: "Willkommen, Lernende" }),
+    page.getByRole("heading", { level: 1, name: "Willkommen!" }),
   ).toBeVisible();
-  await expect(page.getByText("Persönliches Lern-Dashboard")).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Leistungsdiagramm" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Lernweg auswählen" }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("Automatische Übungssignale", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("Durch Lehrkraft bestätigte Beherrschung", { exact: true }),
-  ).toBeVisible();
-  // A fresh learner gets exactly one explained continuation action; saved
-  // reviews or completed daily work can change its destination later.
-  const continuePlan = page.getByRole("link", {
-    name: "Meinen Plan fortsetzen",
-  });
-  await expect(continuePlan).toHaveCount(1);
-  await expect(
-    page.getByText("3 Schritte sind im heute gespeicherten Plan noch offen."),
-  ).toBeVisible();
-  await expect(continuePlan).toHaveAttribute("href", "/heute");
-  await expect(
-    page.getByRole("button", {
-      name: /App installieren|App ist installiert/,
-    }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: /Starke Grammatik aufbauen/i }),
-  ).toHaveAttribute("href", "/grammatik");
-  await expect(
-    page.getByRole("link", { name: /Alltagsgespräche sicher meistern/i }),
-  ).toHaveAttribute("href", "/studio");
-
+  await expect(page.locator(".lh-settings")).toContainText("Übungsniveau A1");
+  const next = page.locator("a.lh-primary");
+  await expect(next).toHaveCount(1);
+  await expect(next).toHaveAttribute(
+    "href",
+    /^\/practice\?task=de\..*&level=A1&from=learning-path/,
+  );
+  const nav = page.getByRole("navigation", { name: "Lernnavigation" });
+  for (const path of [
+    "/",
+    "/grammatik",
+    "/practice",
+    "/studio",
+    "/fortschritt",
+    "/einstellungen",
+    "/support",
+  ])
+    await expect(nav.locator('a[href="' + path + '"]')).toBeVisible();
+  await expect(page.locator(".lh-install")).toBeVisible();
   await page.goto("/fortschritt");
+  await page
+    .locator("summary")
+    .filter({ hasText: "Was bedeuten diese Ergebnisse?" })
+    .click();
   await expect(page.getByText(/Automatische Übungssignale:/)).toBeVisible();
   await expect(
     page
@@ -167,6 +197,7 @@ test("grammar lab exposes all 144 CEFR units and working search", async ({
     await expect(group.locator("button.topic")).toHaveCount(24);
   }
 
+  await page.locator("#catalogToggle").click();
   await page.locator("#topicSearch").fill("Modalität und Evidentialität");
   const advancedTopic = page.getByRole("button", {
     name: /Modalität und Evidentialität/,
@@ -189,11 +220,11 @@ test("grammar lab separates exact recall from honest multilingual open productio
   await expect(page.locator("#lessonTitle")).toHaveText(
     "es gibt mit Akkusativ",
   );
+  await support(page, "de");
   await expect(page.locator("#exerciseEyebrow")).toContainText(
     "Geschlossene Übung",
   );
-  await page.getByText("Erklärungssprache (HONOVR)").click();
-  await page.locator('[data-language="فارسی"]').click();
+  await support(page, "fa");
   await expect(page.locator("#exercisePrompt")).toHaveText(
     "این جمله را به آلمانی بنویس: در خیابان من یک سوپرمارکت وجود دارد.",
   );
@@ -206,22 +237,21 @@ test("grammar lab separates exact recall from honest multilingual open productio
     .locator("#answerInput")
     .fill("Es gibt ein Supermarkt in meiner Straße.");
   await page.locator("#checkBtn").click();
-  await expect(page.locator("#feedback li")).toHaveCount(1);
+  await expect(page.locator("#feedback tbody tr")).toHaveCount(1);
   await expect(page.locator("#feedback")).toContainText("«ein» → «einen»");
   await expect(page.locator("#feedback")).toContainText(
     "Es gibt einen Supermarkt in meiner Straße.",
   );
 
-  await page.locator('[data-language="Deutsch"]').click();
-  await page.getByText("Erklärungssprache (HONOVR)").click();
+  await support(page, "de");
   await page.locator("#answerInput").fill("Es gibt eine Spermarket im Strasse");
   await page.locator("#checkBtn").click();
-  await expect(page.locator("#feedback li")).toHaveCount(3);
+  await expect(page.locator("#feedback tbody tr")).toHaveCount(3);
   await expect(page.locator("#feedback")).toContainText(
     "„Spermarket“ → „Supermarkt“",
   );
   await expect(page.locator("#feedback")).toContainText("einen Supermarkt");
-  await expect(page.locator("#feedback")).toContainText("in meiner Straße");
+  await expect(page.locator("#feedback")).toContainText("in der Straße");
 
   await page
     .locator("#answerInput")
@@ -254,11 +284,15 @@ test("grammar lab separates exact recall from honest multilingual open productio
     .locator("#intentInput")
     .fill("در شهر من پارک‌های زیادی وجود دارد.");
   await page.locator("#checkBtn").click();
-  await expect(page.locator("#feedback")).toContainText("Selbstcheck");
   await expect(page.locator("#feedback")).toContainText(
-    "nicht mit dem Modellsatz verglichen",
+    "Kostenlos auf diesem Gerät geprüft",
   );
-  await expect(page.locator("#feedback li")).toHaveCount(4);
+  await expect(
+    page.locator("#feedback [data-correction-verdict]"),
+  ).toHaveAttribute("data-correction-verdict", "not_assessed");
+  await expect(page.locator("#feedback")).toContainText(
+    "In meiner Stadt gibt es viele Parks.",
+  );
 
   await page
     .locator("#answerInput")
@@ -266,8 +300,7 @@ test("grammar lab separates exact recall from honest multilingual open productio
   await page.locator("#checkBtn").click();
   await expect(page.locator("#feedback")).toContainText("einen Supermarkt");
 
-  await page.getByText("Erklärungssprache (HONOVR)").click();
-  await page.locator('[data-language="English"]').click();
+  await support(page, "en");
   await expect(page.locator("#exercisePrompt")).toContainText(
     "Write exactly one complete sentence in German",
   );
@@ -276,7 +309,7 @@ test("grammar lab separates exact recall from honest multilingual open productio
     "Keep your answer in German",
   );
 
-  await page.locator('[data-language="فارسی"]').click();
+  await support(page, "fa");
   await expect(page.locator("#exercisePrompt")).toContainText("به آلمانی");
   await expect(page.locator("#answerInput")).toHaveAttribute(
     "placeholder",
@@ -294,11 +327,22 @@ test("approved connected AI evaluates a different valid open answer instead of a
       JSON.stringify({ learner: { allowOnlineAI: true } }),
     );
   });
+  let connected = false;
   await page.route("**/api/ai", async (route) => {
+    if (route.request().method() === "PUT") {
+      connected = true;
+      return route.fulfill({
+        json: {
+          proof: "a".repeat(64),
+          remaining: 3,
+          expires: Date.now() + 60_000,
+        },
+      });
+    }
     if (route.request().method() === "GET") {
       await route.fulfill({
         contentType: "application/json",
-        body: JSON.stringify({ connected: true }),
+        body: JSON.stringify({ connected, remaining: connected ? 3 : 0 }),
       });
       return;
     }
@@ -329,6 +373,16 @@ test("approved connected AI evaluates a different valid open answer instead of a
   });
 
   await page.goto("/grammatik?topic=es%20gibt%20mit%20Akkusativ");
+  await page.evaluate(async () => {
+    const client = (
+      window as unknown as {
+        AutomaticityText: {
+          personalAI: { connect: (key: string) => Promise<unknown> };
+        };
+      }
+    ).AutomaticityText.personalAI;
+    await client.connect("sk-" + "fixture-only-".repeat(2));
+  });
   for (let index = 0; index < 4; index += 1) {
     await page.locator("#nextBtn").click();
   }
@@ -340,7 +394,20 @@ test("approved connected AI evaluates a different valid open answer instead of a
     .fill("In meiner Stadt gibt es viele Parks.");
   await page.locator("#checkBtn").click();
 
-  await expect(page.locator("#feedback")).toContainText("نه نمرهٔ تأییدشده");
+  const personal = page.locator("#feedback [data-personal-check]");
+  await expect(personal).toBeVisible();
+  expect(evaluationRequest).toBeUndefined();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await personal.click();
+  expect(evaluationRequest).toBeUndefined();
+  page.once("dialog", (dialog) => dialog.accept());
+  await personal.click();
+  await expect(page.locator("#feedback")).toContainText("Test AI · test-model");
+  expect(evaluationRequest?.personalRequest).toBe(true);
+  expect(evaluationRequest?.consent).toBe(true);
+  await expect(
+    page.locator("#feedback [data-correction-verdict]").last(),
+  ).toHaveAttribute("data-correction-verdict", "not_assessed");
   await expect(page.locator("#feedback")).not.toHaveClass(/\bgood\b/u);
   await expect(page.locator("#feedback")).toContainText(
     "The target is used correctly in your own sentence.",
@@ -357,6 +424,7 @@ test("grammar catalog stays usable on a narrow mobile screen", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/grammatik");
 
+  await page.locator("#catalogToggle").click();
   await expect(page.locator("#levelList")).toBeVisible();
   await expect(page.locator("#levelList details.level")).toHaveCount(6);
   const dimensions = await page.locator("body").evaluate((body) => ({
@@ -394,6 +462,12 @@ test("integrated skills applies a searchable multi-select without a long catalog
 test("studio supports topic selection, sessions, and minimum-word gate", async ({
   page,
 }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "deutsch-automaticity:explanation-language",
+      "Deutsch",
+    ),
+  );
   await page.goto("/studio?topic=12");
 
   // The shared application shell owns navigation and route controls. The
@@ -406,28 +480,36 @@ test("studio supports topic selection, sessions, and minimum-word gate", async (
   await expect(
     page.getByRole("heading", { name: "Gesprächsstudio", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByLabel("Thema")).toBeVisible();
-  await page.getByLabel("Dein Transkript").fill("Zu kurz");
-  const evaluateButton = page.getByRole("button", {
-    name: "Antwort auswerten",
-  });
+  await studioOptions(page);
+  await page.locator("textarea[data-no-context-help]").first().fill("Zu kurz");
+  const evaluateButton = page
+    .locator("button.primary")
+    .filter({ hasText: "Antwort auswerten" })
+    .first();
   await expect(evaluateButton).toBeEnabled();
   await evaluateButton.click();
   await expect(page.getByText(/2\/12 Wörter/)).toBeVisible();
 
-  await page.getByLabel("Thema").selectOption({ index: 1 });
-  await expect(page.getByLabel("Dein Transkript")).toHaveValue("");
-  await expect(
-    page.getByText(
-      "Thema geändert. Die vorige Antwort wurde verworfen; es wird keine alte Bewertung übernommen.",
-    ),
-  ).toBeVisible();
+  const topics = page.getByRole("combobox", { name: "Thema", exact: true });
+  const original = await topics.inputValue();
+  await topics.selectOption({ index: 1 });
+  const transcript = page.locator("textarea[data-no-context-help]").first();
+  await expect(transcript).toHaveValue("");
+  await expect(page.getByText(/2\/12 Wörter/)).toBeHidden();
+  await topics.selectOption(original);
+  await expect(transcript).toHaveValue("Zu kurz");
 });
 
 test("studio controls stay reachable on a narrow mobile screen", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "deutsch-automaticity:explanation-language",
+      "Deutsch",
+    ),
+  );
   await page.goto("/studio?topic=12");
 
   const dimensions = await page.locator("body").evaluate((body) => ({
@@ -436,10 +518,11 @@ test("studio controls stay reachable on a narrow mobile screen", async ({
   }));
   expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
 
-  await page.getByLabel("Dein Transkript").fill("Zu kurz");
-  const evaluateButton = page.getByRole("button", {
-    name: "Antwort auswerten",
-  });
+  await page.locator("textarea[data-no-context-help]").first().fill("Zu kurz");
+  const evaluateButton = page
+    .locator("button.primary")
+    .filter({ hasText: "Antwort auswerten" })
+    .first();
   await evaluateButton.scrollIntoViewIfNeeded();
   await evaluateButton.click();
   await expect(page.getByText(/2\/12 Wörter/)).toBeVisible();
@@ -468,7 +551,7 @@ test("resources remain complete and the old topic route opens the studio", async
   await expect(
     page.getByRole("heading", { name: "Gesprächsstudio" }),
   ).toBeVisible();
-  await expect(page.getByLabel("Thema")).toBeVisible();
+  await studioOptions(page);
 });
 
 test("private course routes redirect to learner-facing practice", async ({
@@ -518,20 +601,30 @@ test("settings explain installation on every supported device family", async ({
     page.getByRole("heading", { name: "Auf deinem Gerät installieren" }),
   ).toBeVisible();
   await page.getByText("Installationsschritte für alle Geräte").click();
-  await expect(page.getByRole("heading", { name: "Windows" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Android" })).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "iPhone & iPad" }),
-  ).toBeVisible();
+  const devices = page.getByRole("combobox", {
+    name: /^(Gerät auswählen|Gerät)$/,
+  });
+  for (const device of [
+    "Windows-PC oder -Tablet",
+    "Android · Handy/Tablet",
+    "iPhone",
+    "iPad",
+    "Mac",
+  ]) {
+    await devices.selectOption({ label: device });
+    const instructions = page
+      .locator("details")
+      .filter({ has: devices })
+      .last();
+    await expect(instructions.getByRole("listitem").first()).toBeVisible();
+    if (device === "iPhone" || device === "iPad")
+      await expect(instructions).toContainText(/Safari/);
+  }
   await expect(
     page
-      .getByRole("button", {
-        name: /App installieren|Windows-App installieren|Android-App installieren|App ist installiert/,
-      })
+      .getByRole("button", { name: /App installieren|App ist installiert/ })
       .first(),
   ).toBeVisible();
-  await expect(page.getByText(/Safari öffnen/)).toBeVisible();
-  await expect(page.getByText(/Im Browser „App installieren“/)).toBeVisible();
 });
 
 test("retired classic route returns to the supported dashboard", async ({
@@ -571,7 +664,7 @@ test("production PWA installs its worker and reloads offline", async ({
     id: "/",
     scope: "/",
     display: "standalone",
-    theme_color: "#38bdf8",
+    theme_color: "#075f54",
   });
   expect(manifest.icons?.some((icon) => icon.purpose === "maskable")).toBe(
     true,
@@ -591,7 +684,7 @@ test("production PWA installs its worker and reloads offline", async ({
   await context.setOffline(true);
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(
-    page.getByRole("heading", { name: "Willkommen, Lernende" }),
+    page.getByRole("heading", { name: "Willkommen!" }),
   ).toBeVisible();
   await context.setOffline(false);
 });
@@ -602,12 +695,19 @@ test("mobile navigation opens and changes route", async ({ page }) => {
 
   await page.getByRole("button", { name: "Navigation öffnen" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("link", { name: "Heutiges Training" }).click();
+  const daily = page.getByRole("link", { name: "Tagesaktivitäten" });
+  if (!(await daily.isVisible()))
+    await page
+      .locator("summary:visible")
+      .filter({ hasText: "Alle Lernwerkzeuge" })
+      .first()
+      .click();
+  await daily.click();
 
   await expect(page).toHaveURL(/\/heute$/);
   await expect(
     page.getByRole("heading", {
-      name: "Deine heutige 15-Minuten-Lernmission",
+      name: "Sieben zusätzliche Übungen",
     }),
   ).toBeVisible();
   for (const duration of [15, 30, 45]) {
@@ -623,9 +723,7 @@ test("daily path scales and persists the workload", async ({ page }) => {
   await expect(page.locator(".activity")).toHaveCount(7);
   await page.getByRole("button", { name: /^45/ }).click();
   await expect(
-    page.getByRole("heading", {
-      name: "Deine heutige 45-Minuten-Lernmission",
-    }),
+    page.getByText("Etwa 45 Minuten", { exact: true }).first(),
   ).toBeVisible();
   const workload = await page.locator(".activity").evaluateAll((cards) => ({
     minutes: cards.reduce(
@@ -641,9 +739,7 @@ test("daily path scales and persists the workload", async ({ page }) => {
 
   await page.reload();
   await expect(
-    page.getByRole("heading", {
-      name: "Deine heutige 45-Minuten-Lernmission",
-    }),
+    page.getByText("Etwa 45 Minuten", { exact: true }).first(),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /^45/ })).toHaveAttribute(
     "aria-pressed",
@@ -662,6 +758,8 @@ test("daily path scales and persists the workload", async ({ page }) => {
 test("teacher review queue turns saved evidence into a next action", async ({
   page,
 }) => {
+  await page.goto("/");
+  await signInAsTestStaff(page, "teacher");
   await page.addInitScript(() => {
     localStorage.setItem(
       "GrammarAutomaticityV11_de",
@@ -713,6 +811,8 @@ test("teacher review queue turns saved evidence into a next action", async ({
 test("teacher composes a reviewed local assignment with plain instructions", async ({
   page,
 }) => {
+  await page.goto("/");
+  await signInAsTestStaff(page, "teacher");
   await page.goto("/lehrkraft");
   await page.getByLabel("GER-Niveau").first().selectOption("B1");
   await page.getByLabel("Fertigkeit").selectOption("speaking");
@@ -751,6 +851,8 @@ test("teacher composes a reviewed local assignment with plain instructions", asy
 test("teacher reviews evidence and prepares one focused repair assignment within ten minutes", async ({
   page,
 }) => {
+  await page.goto("/");
+  await signInAsTestStaff(page, "teacher");
   const startedAt = Date.now();
   await page.addInitScript(() => {
     localStorage.setItem(
@@ -859,18 +961,22 @@ test("settings explain local backups and restore a validated file with keyboard 
   const importButton = page.getByRole("button", {
     name: "Sicherung importieren",
   });
+  await expect(importButton).toBeEnabled();
   await importButton.focus();
   await expect(importButton).toBeFocused();
-  const chooserPromise = page.waitForEvent("filechooser");
-  await page.keyboard.press("Enter");
-  const chooser = await chooserPromise;
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    importButton.press("Enter"),
+  ]);
   await chooser.setFiles({
     name: "deutsch-automaticity-sicherung.json",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(backup)),
   });
 
-  await expect(page.getByRole("status")).toContainText("wiederhergestellt");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Sicherung importiert" }),
+  ).toBeVisible();
   await expect
     .poll(() =>
       page.evaluate(() => {

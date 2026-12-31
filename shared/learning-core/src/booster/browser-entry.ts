@@ -7,6 +7,9 @@ import {
   scoreBoosterAttempt,
 } from "./booster";
 import { BOOSTER_COPY } from "./copy";
+import { requestMicrophone } from "../automaticity/microphone-request";
+import { recordingStorageAllowed } from "../recording-choice";
+export { readAudioStorageConsent } from "../recording-choice";
 import type {
   BoosterAttemptResultV1,
   BoosterCopy,
@@ -16,7 +19,6 @@ import type {
 
 const AUDIO_DATABASE = "automaticity-booster-audio-v1";
 const AUDIO_STORE = "recordings";
-const LEARNER_PROFILE_KEY = "study-suite:learner-profile:v1";
 
 export interface BrowserBoosterContext {
   readonly targetStructureId: string;
@@ -69,29 +71,6 @@ export function countValidatedStructureUses(
     }, 0);
 }
 
-/** The learner profile's storeAudio flag is the single, opt-in audio storage consent. */
-export function readAudioStorageConsent(
-  storage: Pick<Storage, "getItem">,
-): boolean {
-  try {
-    const profile: unknown = JSON.parse(
-      storage.getItem(LEARNER_PROFILE_KEY) ?? "null",
-    );
-    const privacy =
-      typeof profile === "object" && profile !== null && "privacy" in profile
-        ? profile.privacy
-        : null;
-    return (
-      typeof privacy === "object" &&
-      privacy !== null &&
-      "storeAudio" in privacy &&
-      privacy.storeAudio === true
-    );
-  } catch {
-    return false;
-  }
-}
-
 function saveAudio(attemptId: string, audio: Blob): Promise<boolean> {
   if (!("indexedDB" in globalThis) || audio.size === 0) {
     return Promise.resolve(false);
@@ -105,23 +84,25 @@ function saveAudio(attemptId: string, audio: Blob): Promise<boolean> {
       }
     };
     request.onerror = () => resolve(false);
-    request.onsuccess = () => {
+    request.onsuccess = async () => {
       const database = request.result;
-      const transaction = database.transaction(AUDIO_STORE, "readwrite");
-      transaction.objectStore(AUDIO_STORE).put({
-        attemptId,
-        audio,
-        mimeType: audio.type,
-        savedAt: new Date().toISOString(),
-      });
-      transaction.oncomplete = () => {
-        database.close();
-        resolve(true);
-      };
-      transaction.onerror = () => {
-        database.close();
+      try {
+        // A refusal skips audio without invalidating the saved text metrics.
+        if (!(await recordingStorageAllowed())) return resolve(true);
+        const transaction = database.transaction(AUDIO_STORE, "readwrite");
+        transaction.objectStore(AUDIO_STORE).put({
+          attemptId,
+          audio,
+          mimeType: audio.type,
+          savedAt: new Date().toISOString(),
+        });
+        transaction.oncomplete = () => resolve(true);
+        transaction.onabort = transaction.onerror = () => resolve(false);
+      } catch {
         resolve(false);
-      };
+      } finally {
+        database.close();
+      }
     };
   });
 }
@@ -181,7 +162,7 @@ function renderMetrics(
     grid.append(metric);
   }
   const summary = document.createElement("p");
-  summary.textContent = `${copy.saved} Composite ${result.metrics.composite.toFixed(2)} / 1.00.`;
+  summary.textContent = `Composite ${result.metrics.composite.toFixed(2)} / 1.00.`;
   const boundary = document.createElement("p");
   boundary.className = "boundary";
   boundary.textContent = copy.practiceOnly;
@@ -193,7 +174,16 @@ export function mountForcedOutputBooster(
 ): BrowserBoosterController {
   const requested =
     new URLSearchParams(location.search).get("mode") === "booster";
-  const enabled = isBoosterModeEnabled(readBoosterFeatureFlags(localStorage));
+  // Access to the storage object itself can throw in private browsing.
+  // Read only for an explicitly requested booster. Default to inactive.
+  let enabled = false;
+  if (requested) {
+    try {
+      enabled = isBoosterModeEnabled(readBoosterFeatureFlags(localStorage));
+    } catch {
+      enabled = false;
+    }
+  }
   const active = requested && enabled;
   if (!active) {
     config.root.hidden = true;
@@ -262,6 +252,8 @@ export function mountForcedOutputBooster(
   let completedAt: Date | null = null;
   let audioBytes = 0;
   let audioBlob: Blob | null = null;
+  let saveRequested = Promise.resolve(false);
+  let capture: AbortController | null = null;
   let mediaRecorder: MediaRecorder | null = null;
   let mediaStream: MediaStream | null = null;
   let audioContext: AudioContext | null = null;
@@ -282,6 +274,12 @@ export function mountForcedOutputBooster(
   const submitButton = query<HTMLButtonElement>("[data-action=submit]");
 
   function cleanRecording(): void {
+    capture?.abort();
+    capture = null;
+    recordButton.disabled = false;
+    recordButton.dataset.recording = "false";
+    recordButton.textContent = "●";
+    recordButton.setAttribute("aria-label", copy.startRecording);
     window.clearInterval(countdownTimer);
     window.clearTimeout(automaticStopTimer);
     cancelAnimationFrame(animationFrame);
@@ -311,9 +309,6 @@ export function mountForcedOutputBooster(
     nextButton.hidden = true;
     submitButton.disabled = false;
     status.textContent = "";
-    recordButton.dataset.recording = "false";
-    recordButton.textContent = "●";
-    recordButton.setAttribute("aria-label", copy.startRecording);
     query<HTMLElement>(".record-meta b").textContent = "0:00";
     query<HTMLElement>(".record-meta span").textContent = copy.startRecording;
     setMode("speaking");
@@ -366,11 +361,9 @@ export function mountForcedOutputBooster(
     const stopped = new Promise<void>((resolve) => {
       recorder.addEventListener("stop", () => resolve(), { once: true });
     });
+    recordButton.disabled = true;
     recorder.stop();
     completedAt = new Date();
-    recordButton.dataset.recording = "false";
-    recordButton.textContent = "●";
-    recordButton.setAttribute("aria-label", copy.startRecording);
     query<HTMLElement>(".record-meta span").textContent = copy.recordingReady;
     window.clearInterval(countdownTimer);
     window.clearTimeout(automaticStopTimer);
@@ -390,20 +383,38 @@ export function mountForcedOutputBooster(
       setMode("typing");
       return;
     }
+    const request = new AbortController();
+    capture = request;
+    recordButton.disabled = true;
+    const permission = recordingStorageAllowed();
     try {
       const chunks: BlobPart[] = [];
-      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaRecorder = new MediaRecorder(mediaStream);
+      const source = await requestMicrophone(
+        () => navigator.mediaDevices.getUserMedia({ audio: true }),
+        { signal: request.signal },
+      );
+      if (request.signal.aborted) {
+        source.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      mediaStream = source;
+      const recorder = new MediaRecorder(source);
+      mediaRecorder = recorder;
       startedAt = new Date();
       firstProductionAt = null;
       completedAt = null;
       elapsedSeconds = 0;
-      mediaRecorder.addEventListener("dataavailable", (event) => {
+      recorder.addEventListener("dataavailable", (event) => {
         if (event.data.size > 0) chunks.push(event.data);
       });
-      mediaRecorder.addEventListener("stop", () => {
+      recorder.addEventListener("error", () => {
+        if (!request.signal.aborted) setMode("typing");
+      });
+      recorder.addEventListener("stop", () => {
+        if (request.signal.aborted) return;
+        saveRequested = permission;
         audioBlob = new Blob(chunks, {
-          type: mediaRecorder?.mimeType || "audio/webm",
+          type: recorder.mimeType || "audio/webm",
         });
         audioBytes = audioBlob.size;
         if (audioUrl) URL.revokeObjectURL(audioUrl);
@@ -432,7 +443,8 @@ export function mountForcedOutputBooster(
           animationFrame = requestAnimationFrame(detectVoice);
         }
       };
-      mediaRecorder.start(250);
+      recorder.start(250);
+      recordButton.disabled = false;
       detectVoice();
       recordButton.dataset.recording = "true";
       recordButton.textContent = "■";
@@ -447,13 +459,15 @@ export function mountForcedOutputBooster(
         plan.rounds[roundIndex]!.durationSeconds * 1_000,
       );
     } catch {
-      cleanRecording();
-      status.textContent = copy.microphoneUnavailable;
+      if (request.signal.aborted) return;
       setMode("typing");
+      status.textContent = copy.microphoneUnavailable;
     }
   }
 
   async function submit(): Promise<void> {
+    if (recordButton.disabled || submitButton.disabled) return;
+    submitButton.disabled = true;
     if (mediaRecorder?.state === "recording") await stopRecording();
     const responseText = textarea.value.trim();
     completedAt ??= new Date();
@@ -482,6 +496,7 @@ export function mountForcedOutputBooster(
       productionCount: countCompleteProductions(responseText),
     });
     let saved = false;
+    let audioSaved = true;
     try {
       saveBoosterAttempt(localStorage, result);
       saved = true;
@@ -489,21 +504,28 @@ export function mountForcedOutputBooster(
       saved = false;
     }
     if (
+      saved &&
       result.speakingEvidence &&
       audioBlob &&
-      readAudioStorageConsent(localStorage)
+      (await saveRequested)
     ) {
-      saved = (await saveAudio(attemptId, audioBlob)) && saved;
+      try {
+        audioSaved = await saveAudio(attemptId, audioBlob);
+      } catch {
+        audioSaved = false;
+      }
     }
     renderMetrics(resultBox, result, copy);
     status.textContent =
       result.status === "no-evidence"
         ? copy.noEvidence
-        : saved
-          ? copy.saved
-          : copy.notSaved;
-    submitButton.disabled = true;
-    nextButton.hidden = false;
+        : !saved
+          ? copy.notSaved
+          : audioSaved
+            ? copy.saved
+            : copy.audioNotSaved;
+    submitButton.disabled = saved && audioSaved;
+    nextButton.hidden = !submitButton.disabled;
   }
 
   for (const button of shadow.querySelectorAll<HTMLButtonElement>(
@@ -534,6 +556,7 @@ export function mountForcedOutputBooster(
   );
 
   renderRound();
+  window.addEventListener("pagehide", cleanRecording);
   config.onActiveChange?.(true);
   return {
     active: true,
@@ -554,6 +577,7 @@ export function mountForcedOutputBooster(
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      window.removeEventListener("pagehide", cleanRecording);
       cleanRecording();
       if (audioUrl) URL.revokeObjectURL(audioUrl);
       shadow.replaceChildren();

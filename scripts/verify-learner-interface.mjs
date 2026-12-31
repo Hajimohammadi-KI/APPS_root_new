@@ -55,7 +55,9 @@ async function check(language, base, width) {
     };
     await page.goto(origin);
     const start = page.locator(".lh-primary[href*=task]");
-    await expect(start).toBeVisible();
+    // The accessible starter is ready while the full catalog is still downloading.
+    await expect(page.locator(".lh-primary")).toBeVisible();
+    await expect(start).toBeVisible({ timeout: 20000 });
     if (mobile) {
       const trigger = page.getByRole("button", {
         name: language === "en" ? "Open navigation" : "Navigation öffnen",

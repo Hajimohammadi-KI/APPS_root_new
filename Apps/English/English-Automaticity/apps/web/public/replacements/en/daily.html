@@ -1333,7 +1333,7 @@
     <script defer blocking="render" src="/device-access/learning-path.js"></script>
     <link rel="stylesheet" href="/device-access/page-chrome.css" />
     <script defer blocking="render" src="/device-access/navigation-config.js"></script>
-    <script defer blocking="render" src="/device-access/page-chrome.js"></script>
+    <script defer blocking="render" src="/device-access/page-chrome.js" onerror="const root=document.documentElement;const reveal=()=>{root.dataset.startupState='ready'};if(root.dataset.startupContent==='ready')reveal();else window.addEventListener('language-workspace-ready',reveal,{once:true})"></script>
     <link rel="stylesheet" href="/device-access/calm-theme.css" />
     <link rel="stylesheet" href="/device-access/explanation-language.css" />
     <link rel="stylesheet" href="/device-access/worksheet.css" />
@@ -1695,6 +1695,26 @@
         C1: "Advanced clause control",
         C2: "Nuanced register and style",
       };
+      function storageUnavailable() {
+        document.documentElement.dataset.storageUnavailable = "true";
+        window.dispatchEvent(new Event("language-storage-unavailable"));
+      }
+      function readChoice(key) {
+        try {
+          return localStorage.getItem(key);
+        } catch {
+          storageUnavailable();
+          return null;
+        }
+      }
+      function saveChoice(key, value) {
+        try {
+          localStorage.setItem(key, value);
+          if (localStorage.getItem(key) === value) return true;
+        } catch {}
+        storageUnavailable();
+        return false;
+      }
       let detectedLevel = "A1";
       const launchContext = new URLSearchParams(location.search);
       const requestedDailyLevel =
@@ -1714,7 +1734,7 @@
           localStorage.getItem("grammar-automaticity:v27") || "{}",
         );
         const level = state?.learner?.selfDeclaredLevel || "A1";
-        detectedLevel = level;
+        detectedLevel = Object.hasOwn(focusByLevel, level) ? level : "A1";
         document.getElementById("mission-focus").textContent =
           `${focusByLevel[level] || focusByLevel.A1} · ${level}`;
       } catch {}
@@ -1752,8 +1772,10 @@
         "Review",
       ];
       let boosterController = null;
+      let sessionMinutes = 15;
       function applyPlan(value) {
-        const selected = plans[value] ? Number(value) : 15;
+        const selected = Object.hasOwn(plans, value) ? Number(value) : 15;
+        sessionMinutes = selected;
         document
           .querySelectorAll("#time-choices .choice")
           .forEach((x) =>
@@ -1770,15 +1792,15 @@
           "Seven optional activities";
         document.querySelector(".meta span:last-child").textContent =
           `About ${selected} minutes`;
-        localStorage.setItem("english-daily-minutes", String(selected));
         boosterController?.refresh(boosterContext(selected));
       }
-      applyPlan(localStorage.getItem("english-daily-minutes") || "15");
+      applyPlan(readChoice("english-daily-minutes") || "15");
       document.querySelectorAll("#time-choices .choice").forEach((el) =>
         el.addEventListener("click", () => {
           applyPlan(el.dataset.min);
           refreshAdherenceShadow(Number(el.dataset.min));
-          notify(`${el.dataset.min}-minute target selected`);
+          if (saveChoice("english-daily-minutes", String(sessionMinutes)))
+            notify(`${sessionMinutes}-minute target selected`);
         }),
       );
       const l1Text = {
@@ -1819,8 +1841,9 @@
           `<details class="scaffold"><summary>Guidance before the English task</summary><div class="scaffold-copy"><p class="l1-guide"></p><p class="l1-step1"></p><p class="l1-step2"></p><p class="target-language"><b>English task:</b> ${targetPrompts[index]}</p></div></details>`,
         );
       });
+      let explanation = "fa";
       function applyLanguage(code) {
-        const selected = l1Text[code] ? code : "en",
+        const selected = Object.hasOwn(l1Text, code) ? code : "fa",
           copy = l1Text[selected],
           rtl = selected === "fa";
         document
@@ -1837,23 +1860,23 @@
           box.querySelector(".l1-step2").textContent = copy.step2;
           box.querySelector(".target-language").setAttribute("dir", "ltr");
         });
-        localStorage.setItem("english-explanation-language", selected);
+        explanation = selected;
       }
       document
         .querySelectorAll("#language-choices .choice")
         .forEach((button) =>
-          button.addEventListener("click", () =>
-            applyLanguage(button.dataset.language),
-          ),
+          button.addEventListener("click", () => {
+            applyLanguage(button.dataset.language);
+            saveChoice("english-explanation-language", explanation);
+          }),
         );
       applyLanguage(
-        localStorage.getItem("english-explanation-language") || "fa",
+        readChoice("english-explanation-language") || "fa",
       );
       const levelSelect = document.getElementById("cefr-level");
-      const savedLevel =
-        requestedDailyLevel ||
-        localStorage.getItem("english-cefr-level") ||
-        detectedLevel;
+      const savedChoice = readChoice("english-cefr-level");
+      const savedLevel = requestedDailyLevel ||
+        (Object.hasOwn(focusByLevel, savedChoice) ? savedChoice : detectedLevel);
       levelSelect.value = savedLevel;
       document.getElementById("level-summary").textContent = savedLevel;
       document.getElementById("mission-focus").textContent =
@@ -1898,7 +1921,7 @@
           );
           return;
         }
-        localStorage.setItem("english-cefr-level", levelSelect.value);
+        saveChoice("english-cefr-level", levelSelect.value);
         window.dispatchEvent(new Event("automaticity-choice-updated"));
         notebookDaily.dataset.level = levelSelect.value;
         document.getElementById("level-summary").textContent =
@@ -1928,8 +1951,7 @@
         },
       };
       function updateLevelSupport() {
-        const code =
-            localStorage.getItem("english-explanation-language") || "fa",
+        const code = explanation,
           level = levelSelect.value,
           band = ["A1", "A2"].includes(level)
             ? "basic"
@@ -1954,7 +1976,7 @@
         .forEach((button) =>
           button.addEventListener("click", updateLevelSupport),
         );
-      window.createLanguageDrawer(
+      window.createLanguageDrawer?.(
         document.getElementById("side"),
         document.getElementById("menu"),
       );
@@ -2046,7 +2068,7 @@
       };
       refreshDailyProgress();
       refreshAdherenceShadow(
-        Number(localStorage.getItem("english-daily-minutes") || "15"),
+        sessionMinutes,
       );
       window.addEventListener("pageshow", refreshDailyProgress);
       window.addEventListener("focus", refreshDailyProgress);
@@ -2110,7 +2132,7 @@
         ],
       };
       function boosterContext(value) {
-        const selected = plans[value] ? Number(value) : 15,
+        const selected = Object.hasOwn(plans, value) ? Number(value) : 15,
           level = levelSelect.value || detectedLevel,
           target = focusByLevel[level] || focusByLevel.A1;
         return {
@@ -2127,7 +2149,7 @@
           root: document.getElementById("forced-output-booster"),
           language: "en",
           ...boosterContext(
-            Number(localStorage.getItem("english-daily-minutes") || "15"),
+            sessionMinutes,
           ),
           onActiveChange(active) {
             document.querySelectorAll(".phase,.tip").forEach((element) => {

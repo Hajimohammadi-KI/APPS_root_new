@@ -67,19 +67,22 @@ try {
               );
               await expect(
                 page.getByRole("heading", { name: unit.title, exact: true }),
-              ).toBeVisible();
+              ).toBeVisible({ timeout: 20000 });
               const text = unit[`${skill}Text`];
               const material = page
                 .locator("#active-mission p")
                 .filter({ hasText: text.slice(0, 50) })
                 .first();
-              if (skill === "listening") await expect(material).toBeHidden();
-              const show = page.getByRole("button", {
-                name: "Show support",
-                exact: true,
-              });
-              if (skill === "listening") await show.click();
-              else if (await show.isVisible()) await show.click();
+              await expect(material).toBeAttached({ timeout: 20000 });
+              if (skill === "listening") {
+                await expect(material).toBeHidden();
+                await page
+                  .getByRole("button", {
+                    name: "Show support",
+                    exact: true,
+                  })
+                  .click();
+              }
               await expect(material).toBeVisible();
               await expect(material).toHaveText(text);
               await expect(
@@ -107,10 +110,17 @@ try {
                 `[data-receptive-sample="${level}:${index + 1}"]`,
               );
               await card.locator(":scope > summary").click();
+              const reading = card.locator('[data-receptive-mode="reading"]');
+              const listening = card.locator(
+                '[data-receptive-mode="listening"]',
+              );
+              const questions = "[data-receptive-question] fieldset:visible";
+              await expect(reading).toBeVisible();
+              await expect(listening).toBeHidden();
               await expect(
-                card.getByText(sample.passage, { exact: true }).first(),
+                reading.getByText(sample.passage, { exact: true }).first(),
               ).toHaveText(sample.passage);
-              await expect(card.locator("fieldset:visible")).toHaveCount(
+              await expect(reading.locator(questions)).toHaveCount(
                 1 + (sample.additionalChecks?.length ?? 0),
               );
               const modeButton = card.getByRole("button", {
@@ -118,14 +128,15 @@ try {
                 exact: true,
               });
               await modeButton.click();
+              await expect(reading).toBeHidden();
+              await expect(listening).toBeVisible();
               const spoken = sample.listeningPassage ?? sample.passage;
-              await expect(
-                card
-                  .locator('[data-receptive-mode="listening"]')
-                  .getByText(spoken, { exact: true })
-                  .first(),
-              ).toBeHidden();
-              await expect(card.locator("fieldset:visible")).toHaveCount(
+              const transcript = listening
+                .getByText(spoken, { exact: true })
+                .first();
+              await expect(transcript).toBeAttached();
+              await expect(transcript).toBeHidden();
+              await expect(listening.locator(questions)).toHaveCount(
                 sample.listeningChecks?.length ??
                   1 + (sample.additionalChecks?.length ?? 0),
               );

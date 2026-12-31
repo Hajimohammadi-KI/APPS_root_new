@@ -59,8 +59,14 @@ if (
   window.isSecureContext &&
   window.location.protocol === "https:"
 ) {
-  void navigator.serviceWorker
-    .register("/sw.js", { scope: "/", updateViaCache: "none" })
+  // The getter itself can throw when browser policy blocks offline storage.
+  void Promise.resolve()
+    .then(() =>
+      navigator.serviceWorker.register("/sw.js", {
+        scope: "/",
+        updateViaCache: "none",
+      }),
+    )
     .catch(() => {
       // Leave the online lesson and its locally saved progress usable.
       document.documentElement.dataset.offlineSetup = "unavailable";
@@ -71,6 +77,25 @@ if (
    their handlers and stored state survive. */
 document.addEventListener("DOMContentLoaded", () => {
   const en = document.documentElement.lang !== "de";
+  // Static lessons may start before this deferred script has loaded.
+  // Keep the warning visible even after transient notifications disappear.
+  const showStorageWarning = () => {
+    if (document.querySelector("[data-storage-warning]")) return;
+    const target = document.querySelector("main");
+    if (!target) return;
+    const warning = document.createElement("p");
+    warning.dataset.storageWarning = "";
+    warning.setAttribute("role", "alert");
+    warning.style.cssText =
+      "grid-column:1/-1;margin:8px 0;padding:12px 16px;border:1px solid #bf8d35;border-radius:12px;background:#fff6dc;color:#603f06;line-height:1.55;overflow-wrap:anywhere";
+    warning.textContent = en
+      ? "This browser could not read or save your practice data. Keep this tab open and export a backup before changing storage settings."
+      : "Deine Übungsdaten konnten nicht gelesen oder gespeichert werden. Lass diesen Tab offen und exportiere eine Sicherung, bevor du die Speichereinstellungen änderst.";
+    target.prepend(warning);
+  };
+  window.addEventListener("language-storage-unavailable", showStorageWarning);
+  if (document.documentElement.dataset.storageUnavailable === "true")
+    showStorageWarning();
   try {
     if (localStorage.getItem(`study-pair:secret:v1:${en ? "en" : "de"}`)) {
       const bridge = document.createElement("script");
@@ -78,7 +103,7 @@ document.addEventListener("DOMContentLoaded", () => {
       document.head.appendChild(bridge);
     }
   } catch {
-    // Storage can be disabled. Keep the lesson available without pairing.
+    showStorageWarning();
   }
   // Static practice, grammar and day plans share the same reading choices as the app.
   const key = en ? "grammar-automaticity:v27" : "GrammarAutomaticityV11_de";

@@ -53,6 +53,32 @@ const request = {
   response: "Ich bin teilgenommen.",
   intendedMeaningFa: "من شرکت کرده‌ام.",
 };
+test("the grammar report respects the selected explanation language on both sites", () => {
+  for (const [language, saved, explicit, expected] of [
+    ["de", "Deutsch", undefined, "de"],
+    ["de", "English", undefined, "en"],
+    ["en", "de", undefined, "de"],
+    ["en", "en", undefined, "en"],
+    ["en", "fa", "Deutsch", "de"],
+    ["de", "Deutsch", "فارسی", "fa"],
+    ["de", "Deutsch", "en", "en"],
+    ["en", "invalid", undefined, "fa"],
+  ]) {
+    const key =
+      language === "en"
+        ? "english-explanation-language"
+        : "deutsch-automaticity:explanation-language";
+    const { tutor, window } = setup([[key, saved]]);
+    let seen;
+    window.AutomaticityText.buildCorrectionFeedback = (input) => {
+      seen = input;
+      return buildCorrectionFeedback(input);
+    };
+    tutor.render({ ...request, language, supportLanguage: explicit });
+    expect(seen.supportLanguage).toBe(expected);
+  }
+});
+
 test("a grammatical rewrite cannot replace the speaker or reverse the meaning in the browser", async () => {
   for (const [language, response, altered, fragment, replacement] of [
     [
@@ -223,7 +249,8 @@ test("turning online feedback off while status loads prevents sending the senten
 test("both target languages send an explicit authorized request and retain rich tutor feedback", async () => {
   for (const language of ["de", "en"]) {
     // Sprachabhängige Antwort und Korrektur müssen dieselbe Aussage tragen.
-    const response = language === "de" ? request.response : "I has participated.";
+    const response =
+      language === "de" ? request.response : "I has participated.";
     const evaluation = {
       verdict: "needs_revision",
       targetUsed: true,
@@ -239,7 +266,8 @@ test("both target languages send an explicit authorized request and retain rich 
           category: "Auxiliary",
           original: language === "de" ? "bin" : "has",
           correction: language === "de" ? "habe" : "have",
-          explanation: language === "de" ? "Perfekt with haben" : "I takes have",
+          explanation:
+            language === "de" ? "Perfekt with haben" : "I takes have",
         },
       ],
       translationFa: "من شرکت کرده‌ام.",
@@ -255,7 +283,10 @@ test("both target languages send an explicit authorized request and retain rich 
         },
       ],
     );
-    const result = await tutor.request({ ...request, language, response }, true);
+    const result = await tutor.request(
+      { ...request, language, response },
+      true,
+    );
     expect(result.ok).toBe(true);
     expect(result.evaluation.translationFa).toBe(evaluation.translationFa);
     const sent = JSON.parse(calls[1].options.body);
@@ -480,4 +511,42 @@ test("offline comparison prompts preserve uncertainty and separate meaning from 
     }
   }
   expect(calls).toHaveLength(0);
+});
+
+test("verified positive feedback stays readable, escaped and ungraded in each support language", async () => {
+  for (const supportLanguage of ["fa", "de", "en"]) {
+    const context = {
+      ...request,
+      supportLanguage,
+      response: "Ich habe teilgenommen.",
+    };
+    const evaluation = {
+      verdict: "correct",
+      complete: true,
+      targetUsed: true,
+      issueTypes: [],
+      correctedGerman: context.response,
+      feedbackPoints: [
+        {
+          type: "target_grammar",
+          message: "Good use of <haben> with this verb.",
+        },
+      ],
+    };
+    const { tutor, calls } = setup(
+      [],
+      [{ connected: true }, { text: JSON.stringify(evaluation) }],
+    );
+    const result = await tutor.request(context, true);
+    expect(result.ok).toBe(true);
+    const html = tutor.render(context, result);
+    expect(html).toContain('data-correction-verdict="not_assessed"');
+    expect(html.replace(/<\/?bdi\b[^>]*>/gu, "")).toContain(
+      "Good use of &lt;haben&gt; with this verb.",
+    );
+    expect(html).not.toContain("<haben>");
+    expect(JSON.parse(calls.at(-1).options.body).language).toBe(
+      { fa: "فارسی", de: "Deutsch", en: "English" }[supportLanguage],
+    );
+  }
 });

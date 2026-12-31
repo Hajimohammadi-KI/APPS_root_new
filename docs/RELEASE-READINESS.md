@@ -66,6 +66,34 @@ bun run build
 bun run verify
 ```
 
+After both builds, run `node scripts/verify-language-end-to-end.mjs` from the
+repository root with Playwright Chromium installed. Use `--only=en` or
+`--only=de` to check a single build. The runner uses temporary copies, loopback
+ports, disposable staff credentials, an empty staff store and a local
+LanguageTool response. It exercises the real session endpoints, backup,
+recording, offline and recovery flows without using learner accounts.
+Use `node scripts/verify-language-end-to-end.mjs --handoff` to check the
+teacher guide. It verifies the guest restriction before signing in to each
+local app with a temporary teacher password.
+
+Run `node scripts/verify-language-end-to-end.mjs --staff-workspace` to check
+role-specific access, logout, offline caching and learner draft retention.
+Run `node scripts/verify-language-end-to-end.mjs --staff-accounts` to check
+owner activation, separate account stores, sign-in and password rotation.
+The runner gives each server its own in-memory test store and temporary
+credentials. Neither test requires a real activation file or storage token.
+
+With the fresh web builds running on 127.0.0.1 ports 3202 and 3210, run
+the following from the repository root. The first two checks use Chromium's
+synthetic microphone. The sync check pairs isolated Chromium and WebKit
+profiles with an in-memory store and checks recovery after a permission change.
+
+```powershell
+node scripts/verify-automaticity-recording.mjs
+node scripts/verify-booster-recording-browser.mjs
+node scripts/verify-progress-sync.mjs http://127.0.0.1:3202 http://127.0.0.1:3210
+```
+
 Run `bun test scripts/language-apps-roadmap.test.mjs` from the repository root
 when changing the generator, build guard, or upload rules. Any subsequent
 roadmap JSON change requires regeneration and another check before deployment.
@@ -336,8 +364,7 @@ account document exists. Keep keys out of source, logs and browser storage.
 Rotating the signing secret invalidates existing sessions after redeployment.
 Sessions expire after eight hours and logout closes access in other tabs.
 
-Run `node scripts/verify-staff-workspace-browser.mjs <EnglishURL> <GermanURL>`
-with the ignored local credential JSON available. Fetch protected `/roadmap.html`
-with a developer session for the final byte comparison in section 4. Teacher
+Use the isolated staff checks in section 2 before deploying. Fetch protected
+`/roadmap.html` with a developer session for the final byte comparison in section 4. Teacher
 credentials cannot open the roadmap, benchmark diagnostics or developer review
 tools. Learner progress, drafts and explicit saved choices stay unchanged.

@@ -14,7 +14,17 @@ import { parseLanguageToolResponse } from "./assessment.contract";
 // workspace's ESM TypeScript via a static require in both API launch modes.
 const {
   resolveWritingEdits,
+  writingIssues,
 }: {
+  writingIssues: (
+    source: string,
+    language: "en",
+  ) => readonly {
+    start: number;
+    end: number;
+    replacement: string | null;
+    ruleId: string;
+  }[];
   resolveWritingEdits: (
     text: string,
     edits: readonly {
@@ -39,7 +49,47 @@ export function applyCorrections(
     .corrected;
 }
 
-function reviewMatches(text: string, matches: LanguageToolMatch[]) {
+function reviewMatches(text: string, providerMatches: LanguageToolMatch[]) {
+  // LanguageTool may address just “do” in “don't” and offer both “does”
+  // and “did”. Keep the submitted tense only if our sentence-level rule
+  // independently found exactly the same edit. All ambiguity, context and
+  // overlap guards below still apply, including stale provider offsets.
+  let presentEdits: Set<number> | undefined;
+  const matches = providerMatches.map((match) => {
+    const { offset, length, replacements } = match;
+    if (
+      match.rule?.id !== "HE_VERB_AGR" ||
+      length !== 2 ||
+      text.slice(offset, offset + 2) !== "do" ||
+      replacements.length !== 2 ||
+      !replacements.some((item) => item.value === "does") ||
+      !replacements.some((item) => item.value === "did")
+    )
+      return match;
+    if (!presentEdits) {
+      presentEdits = new Set<number>();
+      if (
+        !/\b(?:yesterday|last|ago|earlier|previously|formerly|then|when|was|were|had|did|(?:18|19|20)\d\d)\b/iu.test(
+          text,
+        )
+      ) {
+        for (const issue of writingIssues(text, "en")) {
+          if (
+            issue.ruleId === "EN_DO_AGREEMENT" &&
+            issue.replacement ===
+              "does" + text.slice(issue.start + 2, issue.end)
+          )
+            presentEdits.add(issue.start);
+        }
+      }
+    }
+    return presentEdits.has(offset)
+      ? {
+          ...match,
+          replacements: replacements.filter((item) => item.value === "does"),
+        }
+      : match;
+  });
   // Keep the original match indices so a suppressed edit cannot leak
   // through an API consumer displaying the diagnostic instead of the preview.
   const active = matches.flatMap((m, i) => (m.replacements.length ? [i] : []));

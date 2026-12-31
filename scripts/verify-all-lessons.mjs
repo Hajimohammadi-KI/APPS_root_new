@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
+import { availableParallelism } from "node:os";
 import { resolve } from "node:path";
 const root = resolve(import.meta.dirname, "..");
 const { chromium } = createRequire(
@@ -76,7 +77,11 @@ try {
       levels: {},
     };
     let cursor = 0;
-    const workers = full ? 6 : 2;
+    // Each cold start parses the complete curriculum. Leave a core for the
+    // web server on small machines and keep all three viewport sizes.
+    const workers = full
+      ? Math.min(6, Math.max(3, availableParallelism() - 1))
+      : 2;
     await Promise.all(
       Array.from({ length: workers }, async (_, worker) => {
         const ctx = await browser.newContext({
@@ -112,7 +117,7 @@ try {
               const check = await page.evaluate(
                 async ({ task, sample, hasNext, lang }) => {
                   const one = (sel) => document.querySelector(sel);
-                  const waitFor = async (fn) => {
+                  const waitFor = async (fn, timeout = 6500) => {
                     if (fn()) return;
                     await new Promise((ok, fail) => {
                       const watcher = new MutationObserver(() => {
@@ -125,7 +130,7 @@ try {
                       const timer = setTimeout(() => {
                         watcher.disconnect();
                         fail(Error("Missing " + String(fn).slice(0, 110)));
-                      }, 6500);
+                      }, timeout);
                       watcher.observe(document.body, {
                         subtree: true,
                         attributes: true,
@@ -137,7 +142,7 @@ try {
                   const verify = (condition, why) => {
                     if (!condition) throw Error(why);
                   };
-                  await waitFor(() => answer() && !answer().disabled);
+                  await waitFor(() => answer() && !answer().disabled, 20000);
                   const prompt = one("#practice-prompt");
                   verify(
                     prompt?.textContent.trim() &&
@@ -337,7 +342,7 @@ try {
                 );
             } catch (e) {
               errors.push([task.id, e.message.slice(0, 170)]);
-              if (errors.length < 4) console.error(errors.at(-1));
+              console.error(errors.at(-1));
             }
           }
         } finally {

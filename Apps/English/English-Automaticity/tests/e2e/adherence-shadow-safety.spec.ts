@@ -100,7 +100,10 @@ test("adherence shadow stays invisible, reversible, and isolated from learner da
 
   await page.locator("#time-choices [data-min='30']").click();
   await expect(
-    page.getByRole("heading", { name: "Today's 30-minute learning mission" }),
+    page.getByRole("heading", { level: 1, name: "Seven optional activities" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("About 30 minutes", { exact: true }),
   ).toBeVisible();
   expect(
     await page.evaluate(

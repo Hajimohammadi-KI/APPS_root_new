@@ -27,9 +27,33 @@ try {
       });
       const page = await context.newPage();
       const errors = [];
-      await page.route("**/*", route=>new URL(route.request().url()).origin===new URL(base).origin && ["GET","HEAD"].includes(route.request().method()) ? route.continue() : route.abort());
-      await page.addInitScript(lang => localStorage.setItem(lang === "en" ? "english-explanation-language" : "deutsch-automaticity:explanation-language", lang), language);
-      const openNotes = async () => { const summary=page.locator("details.lesson-notes:not([open]) > summary").first(); if(await summary.count()) await summary.click(); };
+      await page.route("**/*", (route) =>
+        new URL(route.request().url()).origin === new URL(base).origin &&
+        ["GET", "HEAD"].includes(route.request().method())
+          ? route.continue()
+          : route.abort(),
+      );
+      await page.addInitScript(
+        (lang) =>
+          localStorage.setItem(
+            lang === "en"
+              ? "english-explanation-language"
+              : "deutsch-automaticity:explanation-language",
+            lang,
+          ),
+        language,
+      );
+      const openNotes = async () => {
+        // The lesson attaches its notes after loading the local curriculum.
+        // An early count of zero does not mean they are already expanded.
+        const notes = page.locator("details.lesson-notes").first();
+        const summary = notes.locator(":scope > summary");
+        await summary.waitFor({ state: "visible" });
+        if (!(await notes.evaluate((details) => details.open))) {
+          await summary.click();
+        }
+        await expect(notes).toHaveJSProperty("open", true);
+      };
       page.on("pageerror", (error) => errors.push(error.message));
       try {
         for (const unit of units) {

@@ -8,7 +8,7 @@ const require=createRequire(resolve(root,"Apps/English/English-Automaticity/pack
 const {chromium,expect}=require("@playwright/test");
 const output=resolve(root,`artifacts/installed-automaticity-browser/${new Date().toISOString().replace(/[:.]/g,"-")}`);
 await mkdir(output,{recursive:true});
-const browser=await chromium.launch({channel:"msedge",headless:true});
+const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHROMIUM_CHANNEL||"msedge",headless:true});
 const report={createdAt:new Date().toISOString(),scope:"HTTP runtime identified per case; isolated browser profiles with synthetic state and audio, never the normal Electron profile",cases:[]};
 try {
   for(const language of ["en","de"]){
@@ -33,14 +33,15 @@ try {
       row.routes=[];
       for(const route of language==="en"?["/daily","/grammar"]:["/heute","/grammatik"]){
         await page.goto(base+route,{waitUntil:"domcontentloaded"});
-        await expect(page.locator('a[href="/practice"]').first()).toBeVisible();row.routes.push(route);
+        await expect(page.locator('a[href="/practice"]:visible').first()).toBeVisible();row.routes.push(route);
       }
-      await page.goto(base+"/practice",{waitUntil:"domcontentloaded"});
+      await page.locator('a[href="/practice"]:visible').first().click();
+      await page.waitForURL(base+"/practice",{waitUntil:"domcontentloaded"});
       await page.locator("#practice-response").waitFor();
       await page.locator("#practice-response").fill("Synthetic installed-runtime draft");
       await page.reload();await expect(page.locator("#practice-response")).toHaveValue("Synthetic installed-runtime draft");
       row.checkpoint="service-worker-ready";
-      await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+      await page.waitForFunction(()=>navigator.serviceWorker?.controller,null,{timeout:60000});
       row.checkpoint="service-worker-controller";
       row.workerBeforeControl=await page.evaluate(async()=>({controller:navigator.serviceWorker.controller?.scriptURL,registrations:(await navigator.serviceWorker.getRegistrations()).map(r=>({scope:r.scope,active:r.active?.state,installing:r.installing?.state,waiting:r.waiting?.state}))}));
       row.checkpoint="service-worker-cache";
@@ -51,9 +52,15 @@ try {
       // ready promises an active registration. Verify control on the actual offline navigation.
       await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
       await expect(page.locator("#practice-response")).toHaveValue("Synthetic installed-runtime draft");
-      await page.getByRole("button",{name:language==="en"?"Produce":"Produzieren",exact:true}).click();
-      await page.locator("#practice-response").fill("Synthetic offline original response");
-      await page.getByRole("button",{name:language==="en"?"Save and check":"Speichern und prüfen",exact:true}).click();
+      // Use the cached production task, including its previously unseen URL.
+      // Open writing is saved for feedback and must not earn a checked grade.
+      const taskId=await page.evaluate(async lang=>{
+        const pack=await (await fetch("/learning-core/curriculum-"+lang+".json")).json();
+        return pack.units.find(unit=>unit.id===lang+".c.001").learningCycle.steps.find(step=>step.stage==="produce").taskId;
+      },language);
+      await page.goto(base+"/practice?task="+encodeURIComponent(taskId));
+      await page.locator("#practice-response").fill(language==="en"?"Today I am at home and my friends are at school.":"Heute bin ich zu Hause und meine Freunde sind in der Schule.");
+      await page.locator(".task-panel form button[type=submit]").click();
       row.checkpoint="offline-assessment";
       await page.waitForFunction(language=>Object.keys(localStorage).filter(key=>key.startsWith(`automaticity:v2:${language}:event:`)).some(key=>{const event=JSON.parse(localStorage.getItem(key));return event.type==="assessment"&&event.verdict==="not_assessed";}),language);
       row.offlineDraftAndUnassessedSave=true;
@@ -62,9 +69,9 @@ try {
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await page.screenshot({path:resolve(output,`${language}-practice-mobile.png`),fullPage:true});
       await page.setViewportSize({width:1365,height:1000});
-      await page.goto(base+(language==="en"?"/?screen=settings":"/einstellungen"),{waitUntil:"domcontentloaded"});
+      await page.goto(base+(language==="en"?"/settings#backup":"/einstellungen#backup"),{waitUntil:"domcontentloaded"});
       const exportButton=page.getByRole("button",{name:language==="en"?"Export data":"Lerndaten exportieren",exact:true});
-      await expect(exportButton).toBeVisible();
+      await expect(exportButton).toBeEnabled({timeout:20000});
       await page.addScriptTag({url:base+"/learning-core/automaticity-v2.js"});
       const savedDailyPlan=await page.evaluate(language=>{
         const core=window.AutomaticityV2,plan={...core.loadDailyPlan(localStorage,language,new Date().toISOString()).plan,responseGoal:8,paused:true};
@@ -86,10 +93,22 @@ try {
       const corrupted=structuredClone(backup);corrupted.sha256="0".repeat(64);
       let dialogs=0;page.on("dialog",async dialog=>{dialogs++;await dialog.accept();});
       await fileInput.setInputFiles({name:"corrupt.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(corrupted))});
-      await expect(page.getByRole("status").filter({hasText:/checksum/i})).toBeVisible();assert.equal(dialogs,0);
+      await expect(page.getByText(language==="en"?"This backup is damaged":"Die Sicherung ist beschädigt",{exact:false})).toBeVisible();assert.equal(dialogs,0);
       assert.equal(await page.evaluate(marker=>localStorage.getItem(marker),marker),"Preserve synthetic unfinished answer");
       await page.evaluate(marker=>localStorage.setItem(marker,"Changed synthetic draft"),marker);
       await page.evaluate(key=>localStorage.setItem(key,"Changed synthetic plan"),savedDailyPlan.key);
+      // Change one sample of the synthetic clip. Reading back the original
+      // without changing it first could pass even if the importer skipped audio.
+      const changedHash=await page.evaluate(async lang=>{
+        const api=window.AutomaticityV2;
+        const original=await api.readRecording(indexedDB,lang,"installed-synthetic-audio");
+        const bytes=new Uint8Array(await original.blob.arrayBuffer());
+        bytes[bytes.length-1]^=1;
+        await api.storeRecording(indexedDB,{...original,blob:new Blob([bytes],{type:original.blob.type})});
+        const changed=await api.readRecording(indexedDB,lang,original.id);
+        return api.sha256(await changed.blob.arrayBuffer());
+      },language);
+      assert.notEqual(changedHash,audioHash);
       const navigation=page.waitForEvent("domcontentloaded");await fileInput.setInputFiles(file);await navigation;
       await expect(exportButton).toBeVisible();assert.equal(dialogs,1);
       assert.equal(await page.evaluate(marker=>localStorage.getItem(marker),marker),"Preserve synthetic unfinished answer");

@@ -41,8 +41,14 @@ try {
     window.webkitSpeechRecognition = FakeRecognition;
   });
   await page.goto(base + "/studio", { waitUntil: "networkidle" });
-  const transcript = page.getByRole("textbox", { name: "Dein Transkript" });
-  await page.getByRole("button", { name: "Record", exact: true }).click();
+  const transcript = page.getByRole("textbox", {
+    name: /Dein Transkript|متن گفتار/,
+  });
+  const card = page.locator("#studio-recording");
+  const consent = card.locator("[data-browser-speech-consent]");
+  await expect(consent).not.toBeChecked();
+  await consent.check();
+  await card.getByRole("button", { name: /Aufnehmen|شروع ضبط/ }).click();
   await expect
     .poll(() => page.evaluate(() => window.__recognitionRuns.length))
     .toBe(1);
@@ -53,8 +59,8 @@ try {
     }),
   );
   await expect(transcript).toHaveValue(/Hallo/);
-  await page.getByRole("button", { name: "Pause" }).click();
-  await page.getByRole("button", { name: "Resume" }).click();
+  await card.getByRole("button", { name: /Pause|مکث/ }).click();
+  await card.getByRole("button", { name: /Fortsetzen|ادامهٔ ضبط/ }).click();
   await expect
     .poll(() => page.evaluate(() => window.__recognitionRuns.length))
     .toBe(2);
@@ -90,7 +96,7 @@ try {
     }),
   );
   await expect(transcript).toHaveValue("Mein eigener Text");
-  await page.getByRole("button", { name: "Stop" }).click();
+  await card.getByRole("button", { name: /Stoppen|توقف ضبط/ }).click();
   assert.deepEqual(pageErrors, []);
   console.log(
     "PASS German Studio pause/resume keeps one word once and real repetition twice",

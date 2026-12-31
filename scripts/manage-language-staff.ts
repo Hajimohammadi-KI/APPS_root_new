@@ -292,14 +292,14 @@ async function main() {
     "Private staff account manager · English Automaticity and DeutschFlow",
   );
   console.log(
-    "Both apps use these accounts. Passwords are stored only as server-side hashes.",
+    "Changes apply to the configured account store. Passwords are stored only as server-side hashes.",
   );
   for (;;) {
     const snapshot = await store.read();
     if (!snapshot) {
       // توکن خصوصی همین رایانه فقط در نبود همهٔ حساب‌ها اجازهٔ راه‌اندازی نخست را می‌دهد.
       console.log(
-        "No owner account exists. Create the initial owner for both apps.",
+        "No owner account exists. Create the initial owner for this store.",
       );
       const email = await textInput("Owner email: ");
       const password = await newPassword();
@@ -309,7 +309,7 @@ async function main() {
         password,
       });
       console.log(
-        "Owner account created. Use this email and password at either app's /staff page.",
+        "Owner account created. Sign in at /staff on the site using this store.",
       );
       continue;
     }
@@ -376,7 +376,7 @@ async function main() {
     // تابع فرمان دوباره سند را می‌خواند؛ انتخاب منو مجوز عبور از احراز هویت نیست.
     const result = await runStaffAdminCommand(store, command, credentials);
     console.log(
-      `Saved ${result.email}. Changes apply to both apps; existing sessions for this account must sign in again.`,
+      `Saved ${result.email}. Existing sessions for this account must sign in again on this site.`,
     );
   }
 }

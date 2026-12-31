@@ -1,4 +1,5 @@
-import { isRecord } from "./contracts";
+import { isRecord, type Language } from "./contracts";
+import { sessionKey, type LocalStore } from "./storage";
 
 export interface PracticeSession {
   version: 2;
@@ -15,6 +16,33 @@ export interface PracticeSession {
   previousAttemptId: string | null;
   submittedId: string | null;
   audioId: string | null;
+}
+
+/** A failed task switch must not leave the resume entry on the new question. */
+export function persistPracticeSession(
+  storage: Pick<LocalStore, "getItem" | "setItem" | "removeItem">,
+  language: Language,
+  session: PracticeSession,
+): void {
+  const key = sessionKey(language);
+  const taskKey = `${key}:task:${encodeURIComponent(session.taskId)}`;
+  const bytes = JSON.stringify(session);
+  const previous = storage.getItem(key);
+  if (previous !== bytes) storage.setItem(key, bytes);
+  if (storage.getItem(key) !== bytes) throw new Error("Draft was not saved");
+  try {
+    if (storage.getItem(taskKey) !== bytes) storage.setItem(taskKey, bytes);
+    if (storage.getItem(taskKey) !== bytes)
+      throw new Error("Draft was not saved");
+  } catch (error) {
+    // localStorage has no multi-key transaction. Only undo our own write,
+    // never a more recent change received from another tab.
+    if (previous !== bytes && storage.getItem(key) === bytes) {
+      if (previous === null) storage.removeItem(key);
+      else storage.setItem(key, previous);
+    }
+    throw error;
+  }
 }
 
 type SessionState = Pick<PracticeSession, "draft" | "submittedId" | "audioId"> &

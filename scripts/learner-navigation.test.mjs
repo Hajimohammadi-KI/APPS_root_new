@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 
 const source = (name) =>
   readFileSync(new URL("../" + name, import.meta.url), "utf8");
@@ -68,20 +69,69 @@ test("R04: both language icons share a book but have distinct silhouettes", () =
 });
 
 test("R04: guide links use the high contrast teal and static destinations avoid framework prefetch", () => {
-  const wrapper = source(english + "features/components/support-usage-guide.tsx");
+  const wrapper = source(
+    english + "features/components/support-usage-guide.tsx",
+  );
   expect(wrapper).toContain("AppHelpGuide");
   // Der tatsächliche gemeinsame Help-Renderer enthält die sichtbaren Links.
   const guide = source("shared/language-home/app-help-guide.tsx");
   expect(guide).not.toContain("text-[#007f83]");
   expect(guide).toContain("text-[#00676b]");
   const luminance = (hex) => {
-    const rgb = hex.match(/../gu).map(x=>parseInt(x,16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
-    return 0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2];
+    const rgb = hex
+      .match(/../gu)
+      .map((x) => parseInt(x, 16) / 255)
+      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
   };
-  expect(1.05/(luminance("00676b")+0.05)).toBeGreaterThan(4.5);
+  expect(1.05 / (luminance("00676b") + 0.05)).toBeGreaterThan(4.5);
   expect(guide).not.toContain('from "next/link"');
   expect(guide).toContain("<a href=");
   expect(
     source(english + "features/components/install-app-control.tsx"),
   ).toContain('installed ? "Installed" : "Install"');
+});
+
+test("returning from the studio keeps the original lesson without creating a Back loop", () => {
+  for (const app of [english, german]) {
+    const helpers = source(app + "app/studio/source/studio-helpers.ts");
+    const start = helpers.indexOf("export function safeSameOriginPath(");
+    const end = helpers.indexOf(
+      "\n}",
+      helpers.indexOf("export function returnToPriorContext("),
+    );
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const functions = new Bun.Transpiler({ loader: "ts" }).transformSync(
+      helpers.slice(start, end + 2).replaceAll("export function", "function"),
+    );
+    const run = runInNewContext(functions + "\nreturnToPriorContext", {
+      URL,
+      window: {
+        location: {
+          origin: "https://practice.example",
+          replace: (path) => actions.push(["replace", path]),
+          assign: (path) => actions.push(["push", path]),
+        },
+        history: { length: 2, back: () => actions.push(["back"]) },
+      },
+      document: {
+        get referrer() {
+          return previous;
+        },
+      },
+    });
+    let previous = "https://practice.example/daily";
+    const actions = [];
+    run("/daily");
+    previous = "";
+    run("/practice?level=A1#lesson");
+    previous = "https://practice.example/studio";
+    run("/integrated-skills");
+    expect(actions).toEqual([
+      ["back"],
+      ["replace", "/practice?level=A1#lesson"],
+      ["replace", "/integrated-skills"],
+    ]);
+  }
 });

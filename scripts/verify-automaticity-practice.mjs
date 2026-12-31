@@ -3,6 +3,10 @@ import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import {
+  prepareReviewBrowser,
+  serveReviewFixture,
+} from "./lib/local-review-browser.mjs";
 const root = resolve(import.meta.dirname, "..");
 const require = createRequire(
   resolve(root, "Apps/English/English-Automaticity/package.json"),
@@ -43,9 +47,10 @@ await mkdir(output, { recursive: true });
 let language = "en";
 const server = createServer(async (req, res) => {
   try {
+    if (serveReviewFixture(req, res)) return;
     const path = new URL(req.url, "http://localhost").pathname;
     let file;
-    if (path === "/practice")
+    if (path === "/practice" || path === "/staff/practice")
       file = resolve(
         root,
         `shared/learning-core/browser/practice-${language}.html`,
@@ -111,6 +116,9 @@ try {
     const row = { language, status: "running" };
     report.cases.push(row);
     try {
+      // This scenario includes a teacher review, the timing preference
+      // and the native learner controls. Use the private worksheet shell.
+      await prepareReviewBrowser(page, base, language, installed);
       const pack = JSON.parse(
         await readFile(
           resolve(
@@ -140,7 +148,7 @@ try {
           task.partition === "practice",
       );
       assert.ok(produce && !checked(produce));
-      await page.goto(`${base}/practice`);
+      await page.goto(`${base}/staff/practice`);
       await page.locator("#practice-response").waitFor();
       await page.waitForURL(/[?&]task=/u);
       await disclose(
@@ -209,8 +217,8 @@ try {
         .getByRole("button", {
           name:
             language === "en"
-              ? "Try again as a repair"
-              : "Als Korrektur erneut versuchen",
+              ? "Try this task again"
+              : "Diese Aufgabe erneut versuchen",
           exact: true,
         })
         .click();
@@ -250,13 +258,17 @@ try {
         "Optional writing and speaking",
         "Optional schreiben und sprechen",
       );
-      await page
-        .getByRole("link", {
-          name:
-            language === "en" ? "Produce · Write" : "Produzieren · Schreiben",
-          exact: true,
-        })
-        .click();
+      // Some units have multiple writing prompts at this stage. Check the
+      // accessible label and follow the specific task intended by the test.
+      const produceLink = page.locator(
+        `.practice-optional a[href*="task=${encodeURIComponent(produce.id)}&"]`,
+      );
+      await expect(produceLink).toHaveAccessibleName(
+        language === "en"
+          ? /^Produce · Write(?: · task \d+)?$/
+          : /^Produzieren · Schreiben(?: · Aufgabe \d+)?$/,
+      );
+      await produceLink.click();
       await page.waitForURL(
         (url) => url.searchParams.get("task") === produce.id,
       );
@@ -478,11 +490,10 @@ try {
         "Draft B survives navigation",
       );
       await options();
-      await page.getByText("راهنمای فارسی", { exact: true }).click();
-      assert.equal(
-        await page.locator('p[lang="fa"]').getAttribute("dir"),
-        "rtl",
-      );
+      const guide = page.locator('#practice-options details[lang="fa"]');
+      await guide.getByText("راهنمای فارسی", { exact: true }).click();
+      await expect(guide).toHaveAttribute("dir", "rtl");
+      await expect(guide.locator("ol > li").first()).toBeVisible();
       await page
         .getByLabel(
           language === "en"

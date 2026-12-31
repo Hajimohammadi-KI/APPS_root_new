@@ -1,4 +1,4 @@
-import { test, expect } from "bun:test";
+import { describe, test, expect } from "bun:test";
 import {
   buildCorrectionFeedback,
   renderCorrectionFeedback,
@@ -1833,7 +1833,7 @@ test("W29 respect contracted German adjectives, similar names and genuine verbs"
   ).toBe("Je länger wir üben, umso sicherer werden wir.");
 });
 
-test("W29 recheck word order and spelling across a repaired phrase without grading", () => {
+describe("W29 recheck word order and spelling across a repaired phrase without grading", () => {
   for (const [lang, draft, target] of [
     [
       "en",
@@ -1968,17 +1968,19 @@ test("W29 recheck word order and spelling across a repaired phrase without gradi
       "Falls du Zeit hast, ruf mich an.",
     ],
   ] as const) {
-    const report = check(lang, draft);
-    expect(report.correction, draft).toBe(target);
-    expect(report.response).toBe(draft);
-    expect(report.verdict).toBe("not_assessed");
-    expect(check(lang, target).correction, target).toBeNull();
-    let offset = 0;
-    for (const point of report.points) {
-      const index = draft.indexOf(point.original, offset);
-      expect(index, draft).toBeGreaterThanOrEqual(offset);
-      offset = index + point.original.length;
-    }
+    test(lang + " " + draft, () => {
+      const report = check(lang, draft);
+      expect(report.correction, draft).toBe(target);
+      expect(report.response).toBe(draft);
+      expect(report.verdict).toBe("not_assessed");
+      expect(check(lang, target).correction, target).toBeNull();
+      let offset = 0;
+      for (const point of report.points) {
+        const index = draft.indexOf(point.original, offset);
+        expect(index, draft).toBeGreaterThanOrEqual(offset);
+        offset = index + point.original.length;
+      }
+    });
   }
 });
 
@@ -2317,8 +2319,7 @@ test("W29 distinguish frequency from intensity and keep adjacent time units and 
   }
 });
 
-test("W29 each previous multi-error miss has a complete reading, without grading or rewriting the draft", () => {
-  const missed: string[] = [];
+describe("W29 each previous multi-error miss has a complete reading, without grading or rewriting the draft", () => {
   for (const [language, draft, target] of [
     [
       "en",
@@ -2487,19 +2488,20 @@ test("W29 each previous multi-error miss has a complete reading, without grading
       "So einleuchtend die Erklärung zunächst erscheinen mag, einer genaueren Prüfung hält sie kaum stand.",
     ],
   ] as const) {
-    const result = check(language, draft);
-    expect(result.verdict).toBe("not_assessed");
-    expect(result.response).toBe(draft);
-    if (
-      result.correction !== target &&
-      !result.spellingChoice?.options.some((o) => o.sentence === target)
-    )
-      missed.push(draft);
-    const clean = check(language, target);
-    expect(clean.correction, target).toBeNull();
-    expect(clean.spellingChoice, target).toBeUndefined();
+    test(`${language} / ${draft}`, () => {
+      const result = check(language, draft);
+      expect(result.verdict).toBe("not_assessed");
+      expect(result.response).toBe(draft);
+      expect(
+        result.correction === target ||
+          result.spellingChoice?.options.some((o) => o.sentence === target),
+        target,
+      ).toBe(true);
+      const clean = check(language, target);
+      expect(clean.correction, target).toBeNull();
+      expect(clean.spellingChoice, target).toBeUndefined();
+    });
   }
-  expect(missed).toEqual([]);
 });
 
 test("W29 keep real words, names, negation, time and unrelated contexts", () => {
@@ -2632,8 +2634,7 @@ test("W29 keep an explicit time or probability cue, and do not infer tense from 
   }
 });
 
-test("W29 revise the first validation misses across word families and recover play instead of win or sift", () => {
-  const misses: string[] = [];
+describe("W29 revise the first validation misses across word families and recover play instead of win or sift", () => {
   for (const [lang, draft, target] of [
     [
       "en",
@@ -2776,15 +2777,16 @@ test("W29 revise the first validation misses across word families and recover pl
       "Dass der Autor auf eine eindeutige Auflösung verzichtet, verleiht der Erzählung ihren besonderen Reiz.",
     ],
   ] as const) {
-    const r = check(lang, draft);
-    expect(r.response).toBe(draft);
-    expect(r.verdict).toBe("not_assessed");
-    if (r.correction !== target) misses.push(draft);
-    const control = check(lang, target);
-    expect(control.correction, target).toBeNull();
-    expect(control.spellingChoice, target).toBeUndefined();
+    test(lang + " " + draft, () => {
+      const r = check(lang, draft);
+      expect(r.response).toBe(draft);
+      expect(r.verdict).toBe("not_assessed");
+      expect(r.correction).toBe(target);
+      const control = check(lang, target);
+      expect(control.correction, target).toBeNull();
+      expect(control.spellingChoice, target).toBeUndefined();
+    });
   }
-  expect(misses).toEqual([]);
 });
 
 test("W29 avoid unsupported readings, protect animals, dates, occupations and objects", () => {
@@ -2816,8 +2818,7 @@ test("W29 avoid unsupported readings, protect animals, dates, occupations and ob
   expect(unclear.spellingChoice?.options.every((x) => !x.sentence)).toBe(true);
 });
 
-test("W29 recover the 27 partial corrections and resolve the food reading of Huete", () => {
-  const misses: string[] = [];
+describe("W29 recover the 27 partial corrections and resolve the food reading of Huete", () => {
   for (const [lang, draft, target] of [
     [
       "en",
@@ -2948,19 +2949,21 @@ test("W29 recover the 27 partial corrections and resolve the food reading of Hue
       "Die Deutung gewinnt erst dann an Plausibilität, wenn man den historischen Hintergrund einbezieht.",
     ],
   ] as const) {
-    const r = check(lang, draft);
-    expect(r.verdict).toBe("not_assessed");
-    expect(r.response).toBe(draft);
-    if (draft.includes("msste")) {
-      expect(r.correction).toBeNull();
-      if (!r.spellingChoice?.options.some((o) => o.sentence === target))
-        misses.push(draft);
-    } else if (r.correction !== target) misses.push(draft);
-    const c = check(lang, target);
-    expect(c.correction, target).toBeNull();
-    expect(c.spellingChoice, target).toBeUndefined();
+    test(lang + " " + draft, () => {
+      const r = check(lang, draft);
+      expect(r.verdict).toBe("not_assessed");
+      expect(r.response).toBe(draft);
+      if (draft.includes("msste")) {
+        expect(r.correction).toBeNull();
+        expect(
+          r.spellingChoice?.options.some((o) => o.sentence === target),
+        ).toBe(true);
+      } else expect(r.correction).toBe(target);
+      const c = check(lang, target);
+      expect(c.correction, target).toBeNull();
+      expect(c.spellingChoice, target).toBeUndefined();
+    });
   }
-  expect(misses).toEqual([]);
 });
 test("W29 prefer grammatical context without suppressing a real noun, time, or a stated meaning", () => {
   for (const [lang, draft] of [
@@ -3141,8 +3144,7 @@ test("W29 shorter internal typing slips need the correct syntactic frame", () =>
     expect(check(lang, draft).correction, draft).toBe(target);
 });
 
-test("W29 distinguish object, predicate and time in additional multi-error drafts", () => {
-  const misses: string[] = [];
+describe("W29 distinguish object, predicate and time in additional multi-error drafts", () => {
   for (const [lang, draft, target] of [
     [
       "en",
@@ -3291,13 +3293,14 @@ test("W29 distinguish object, predicate and time in additional multi-error draft
       "Allen Bedenken zum Trotz hielt der Ausschuss an seinem ursprünglichen Vorschlag fest.",
     ],
   ] as const) {
-    const r = check(lang, draft);
-    expect(r.response).toBe(draft);
-    expect(r.verdict).toBe("not_assessed");
-    if (r.correction !== target) misses.push(draft);
-    expect(check(lang, target).correction, target).toBeNull();
+    test(`${lang} / ${draft}`, () => {
+      const r = check(lang, draft);
+      expect(r.response).toBe(draft);
+      expect(r.verdict).toBe("not_assessed");
+      expect(r.correction).toBe(target);
+      expect(check(lang, target).correction, target).toBeNull();
+    });
   }
-  expect(misses).toEqual([]);
 });
 test("W29 do not turn an animal into a room, a walk in water into a wait or a cold into a modal", () => {
   for (const [lang, draft] of [

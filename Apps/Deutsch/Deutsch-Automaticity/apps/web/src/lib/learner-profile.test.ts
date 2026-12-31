@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import {
   createLearnerProfile,
   writeOnlineFeedbackChoice,
+  writeRecordingChoice,
+  recordingStorageAllowed,
   normalizeLearnerProfile,
   reconcileOnlineFeedbackChoice,
 } from "./learner-profile";
@@ -112,4 +114,111 @@ describe("explicit online choice survives immediate reload", () => {
     ).toBe(false);
     expect(JSON.parse(raw).privacy.allowOnlineAI).toBe(false);
   });
+});
+
+describe("the recording preference is independent of online checking", () => {
+  test("a change is immediate and preserves existing learning and privacy data", () => {
+    const original = {
+      displayName: "Learner",
+      languages: { english: { custom: 1 }, german: { custom: 2 } },
+      privacy: { allowOnlineAI: false, storeAudio: false, other: "keep" },
+    };
+    let raw = JSON.stringify(original);
+    const storage = {
+      getItem: () => raw,
+      setItem: (_key: string, value: string) => {
+        raw = value;
+      },
+    };
+    for (const enabled of [true, false]) {
+      expect(writeRecordingChoice(enabled, storage)).toBe(true);
+      expect(JSON.parse(raw)).toEqual({
+        ...original,
+        privacy: { ...original.privacy, storeAudio: enabled },
+      });
+    }
+  });
+  test("missing data cannot opt into text uploads and damaged data stays intact", () => {
+    let raw: string | null = null;
+    const storage = {
+      getItem: () => raw,
+      setItem: (_key: string, value: string) => {
+        raw = value;
+      },
+    };
+    expect(writeRecordingChoice(true, storage)).toBe(true);
+    expect(JSON.parse(raw ?? "{}").privacy).toMatchObject({
+      storeAudio: true,
+      allowOnlineAI: false,
+    });
+    for (const damaged of ["{broken", "[]", '{"privacy":[]}']) {
+      raw = damaged;
+      expect(writeRecordingChoice(false, storage)).toBe(false);
+      expect(raw).toBe(damaged);
+    }
+    expect(
+      writeRecordingChoice(true, {
+        ...storage,
+        getItem: () => null,
+        setItem: () => {
+          throw new Error("storage full");
+        },
+      }),
+    ).toBe(false);
+  });
+});
+
+test("an earlier recording opt-in cannot overrule a later refusal during assessment", async () => {
+  const enabled = {
+    getItem: () => JSON.stringify({ privacy: { storeAudio: true } }),
+  };
+  expect(await recordingStorageAllowed(true, enabled)).toBe(true);
+  expect(await recordingStorageAllowed(false, enabled)).toBe(false);
+  for (const raw of [
+    null,
+    "{broken",
+    "{}",
+    '{"privacy":{"storeAudio":false}}',
+    '{"privacy":{"storeAudio":"true"}}',
+  ]) {
+    expect(await recordingStorageAllowed(true, { getItem: () => raw })).toBe(
+      false,
+    );
+  }
+  expect(
+    await recordingStorageAllowed(true, {
+      getItem: () => {
+        throw new Error("storage disabled");
+      },
+    }),
+  ).toBe(false);
+});
+
+test("a desktop save rechecks the shared profile after the recording began", async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
+  let consent: unknown = true;
+  let unreadable = false;
+  const learnerProfile = {
+    read: async () => {
+      if (unreadable) throw new Error("Profile is locked");
+      return { privacy: { storeAudio: consent } };
+    },
+  };
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { learnerProfile },
+  });
+  try {
+    expect(await recordingStorageAllowed(true)).toBe(true);
+    expect(await recordingStorageAllowed(false)).toBe(false);
+    consent = false;
+    expect(await recordingStorageAllowed(true)).toBe(false);
+    consent = "true";
+    expect(await recordingStorageAllowed(true)).toBe(false);
+    unreadable = true;
+    expect(await recordingStorageAllowed(true)).toBe(false);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, "window", descriptor);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import { normalizeApiOrigin } from "@/lib/api-origin";
 import {
   readStoredState,
@@ -18,6 +19,7 @@ import { makeId, todayKey } from "@/lib/utils";
 import {
   emptyEvidenceSummary,
   mergeLearnerProfile,
+  persistRecordingChoice,
   readLearnerProfile,
   reconcileOnlineFeedbackChoice,
   writeOnlineFeedbackChoice,
@@ -197,19 +199,13 @@ function getDefaultApiBaseUrl() {
 
 /**
  * AppState جاری را محلی ذخیره می‌کند و boolean موفقیت نوشتن را به هشدار رابط می‌دهد.
- * پس از نوشتن، همگامی دفتر تمرین قدیمی به‌صورت ناهمگام اجرا می‌شود؛ خطایش رویداد automaticity-sync-error دارد و قبولی ساختگی ایجاد نمی‌کند.
+ * پس از ذخیره، همگام‌سازی دفتر تمرین قدیمی در صفحهٔ یادگیری انجام می‌شود.
  */
 function persistAppState(state: AppState) {
   if (typeof window === "undefined") return false;
   // An unreadable previous value was already quarantined during hydration,
   // so saving never depends on parsing what is currently stored.
-  if (!writeStoredState(localStorage, STORAGE_KEY, state, STORAGE_RECOVERY_NAMESPACE)) return false;
-  void syncLegacyPracticeInBrowser("en").catch((error) =>
-    window.dispatchEvent(
-      new CustomEvent("automaticity-sync-error", { detail: String(error) }),
-    ),
-  );
-  return true;
+  return writeStoredState(localStorage, STORAGE_KEY, state, STORAGE_RECOVERY_NAMESPACE);
 }
 
 export const DEFAULT_STATE: AppState = {
@@ -829,6 +825,7 @@ interface StoreValue {
   recordAttempt: (attempt: Omit<Attempt, "id" | "createdAt">) => void;
   setTodayGrammar: (grammar: GrammarUnit) => void;
   setOnlineFeedback: (enabled: boolean) => void;
+  setRecordingChoice: (enabled: boolean) => void;
 }
 
 const AppStoreContext = React.createContext<StoreValue | null>(null);
@@ -874,9 +871,47 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // ذخیرهٔ واکنشی تا پایان hydration صبر می‌کند تا DEFAULT_STATE روی پیشرفت موجود نوشته نشود.
+  const incomingState = React.useRef<AppState | null>(null);
+  const savedState = React.useRef<AppState | null>(null);
+  const onHelp = usePathname() === "/support";
   React.useEffect(() => {
-    if (hydrated) setPersistenceProblem(!persistAppState(state));
-  }, [hydrated, state]);
+    if (!hydrated || incomingState.current === state) return;
+    if (savedState.current !== state) {
+      const saved = persistAppState(state);
+      setPersistenceProblem(!saved);
+      if (!saved) return;
+      savedState.current = state;
+    }
+    // Help needs no catalog. Resume the import on client-side return without
+    // writing the same state over a newer copy saved by another tab.
+    if (!onHelp)
+      void syncLegacyPracticeInBrowser("en").catch((error) =>
+        window.dispatchEvent(
+          new CustomEvent("automaticity-sync-error", { detail: String(error) }),
+        ),
+      );
+  }, [hydrated, state, onHelp]);
+
+  React.useEffect(() => {
+    function syncFromAnotherTab(event: StorageEvent) {
+      if (event.key !== STORAGE_KEY || !event.newValue) return;
+      try {
+        // Read the latest value. Multiple storage events may already be queued.
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw !== event.newValue) return;
+        const value = JSON.parse(raw);
+        if (!value || typeof value !== "object" || Array.isArray(value) || !value.settings) return;
+        const next = normalizeAppState(value);
+        mutationVersion.current += 1;
+        incomingState.current = next;
+        setState(next);
+      } catch {
+        // Never replace a working in-memory session with unreadable data.
+      }
+    }
+    window.addEventListener("storage", syncFromAnotherTab);
+    return () => window.removeEventListener("storage", syncFromAnotherTab);
+  }, []);
 
   React.useEffect(() => {
     // Browsers grant persistent storage more readily after a user gesture,
@@ -974,10 +1009,14 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     if (!hydrated || !profileReady) return;
     // ادغام پس از آماده‌شدن هر دو منبع با تأخیر کوتاه انجام می‌شود؛ دادهٔ سطح فقط با رضایت اشتراک ارسال می‌شود.
     const timer = window.setTimeout(() => {
+      // Recording choices are written on toggle. A delayed update from another tab
+      // must never overwrite a more recent refusal.
+      const privacy: Partial<ReturnType<typeof profilePrivacy>> = profilePrivacy(state);
+      delete privacy.storeAudio;
       const update = {
         displayName: state.learner.displayName,
         avatarDataUrl: state.learner.avatarDataUrl,
-        privacy: profilePrivacy(state),
+        privacy,
         ...(state.learner.shareAcrossApps
           ? {
               language: "english" as const,
@@ -1054,6 +1093,18 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       return draft;
     });
   }, []);
+
+  const setRecordingChoice = React.useCallback(
+    (enabled: boolean) => {
+      void persistRecordingChoice(enabled).then((saved) => {
+        if (!saved) setProfilePersistenceProblem(true);
+      });
+      mutate((draft) => {
+        draft.settings.saveAudio = enabled;
+      });
+    },
+    [mutate],
+  );
 
   const setOnlineFeedback = React.useCallback(
     (enabled: boolean) => {
@@ -1143,6 +1194,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       recordAttempt,
       setTodayGrammar,
       setOnlineFeedback,
+      setRecordingChoice,
     }),
     [
       state,
@@ -1152,6 +1204,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       recordAttempt,
       setTodayGrammar,
       setOnlineFeedback,
+      setRecordingChoice,
     ],
   );
 

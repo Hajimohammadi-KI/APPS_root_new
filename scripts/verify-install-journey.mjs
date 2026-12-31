@@ -107,9 +107,19 @@ async function checkPhoneReview(tab, origin, lang) {
       ),
     );
   }
+  const following = units[units.indexOf(unit) + 1];
+  const target = new URL(await next.getAttribute("href"), origin);
+  assert.equal(target.origin, origin);
+  assert.equal(target.pathname, "/practice");
+  assert.equal(target.searchParams.get("topic"), following.title);
+  // Wait for the new document and curriculum just as on the initial visit.
   await next.tap();
+  await tab.waitForURL(target.href, { waitUntil: "domcontentloaded" });
+  await expect(tab.locator("#practice-response")).toBeVisible({
+    timeout: 20000,
+  });
   await expect(tab.locator(".worksheet-lesson-title")).toHaveText(
-    units[units.indexOf(unit) + 1].title,
+    following.title,
   );
   await expect(tab.locator("#practice-response")).toBeEditable();
 }
@@ -144,9 +154,13 @@ async function journey(
     page.setDefaultTimeout(15500);
     await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
     const guide = page.locator("#install .device-guide");
-    await expect(guide).toHaveAttribute("data-platform", platform, {
-      timeout: 23000,
-    });
+    // On a fresh document the server renders "other" until the browser
+    // identifies this device. Assert detection separately on every load.
+    const expectPlatform = () =>
+      expect(guide).toHaveAttribute("data-platform", platform, {
+        timeout: 23000,
+      });
+    await expectPlatform();
     const link = page.locator('.lh-heading a[href="#install"]');
     const summary = page.locator("#install > summary");
     const steps = guide.locator("ol");
@@ -388,6 +402,7 @@ async function journey(
     // A real iOS standalone session must still offer cross-device transfer.
     if (name === "iphone" || name === "small" || name === "surface") {
       await page.reload({ waitUntil: "domcontentloaded" });
+      await expectPlatform();
       await expect(guide).toBeVisible();
       await expect(steps).toContainText(menu[platform]);
       await expect(steps).toBeInViewport({ ratio: 0.99 });
@@ -427,6 +442,7 @@ async function journey(
           Object.defineProperty(navigator, "standalone", { value: true }),
         );
         await page.reload({ waitUntil: "domcontentloaded" });
+        await expectPlatform();
         await expect(guide).toHaveAttribute("data-install-state", "installed");
         await expect(link).toHaveCount(0);
         // The installed app should never ask the learner to switch to a browser.
@@ -658,6 +674,105 @@ async function messageLink(browser, base, i) {
   }
 }
 
+// Use a disposable worker cache on loopback. This is independent of
+// the optional native prompt, which requires an installed desktop browser.
+async function checkOfflineGuide(page, origin) {
+  const ctx = page.context();
+  const guide = page.locator("#install .device-guide");
+  // The first browser visit must cache the real entry page and the
+  // guide together. Reload with all network access blocked.
+  await ctx.setOffline(true);
+  await page.reload({ waitUntil: "domcontentloaded", timeout: 45000 });
+  await expect(guide.locator("ol")).toContainText(
+    "Install this site as an app",
+    { timeout: 30000 },
+  );
+  // Inspect the active worker, still offline. A browser tab must never
+  // count as a standalone launch, even when all files are present.
+  const panel = page.locator("#offline-ready");
+  await panel.locator("summary").click();
+  const result = panel.locator("[data-lesson-cache]");
+  await expect(result).toHaveAttribute("data-lesson-cache", "ready", {
+    timeout: 15000,
+  });
+  await expect(page.locator('[data-observation="offlineLaunch"]')).toHaveValue(
+    "not-tested",
+  );
+  // Exercise eviction in the disposable loopback profile only. Deleting
+  // a single public script must invalidate the previous positive answer.
+  if (new URL(origin).hostname === "127.0.0.1") {
+    const removed = await page.evaluate(async () => {
+      const names = (await caches.keys()).filter((name) =>
+        /^(?:english-automaticity|deutschflow)-web-/.test(name),
+      );
+      if (names.length !== 1) return false;
+      return (await caches.open(names[0])).delete("/learning-core/practice.js");
+    });
+    assert(removed, "missing local test fixture");
+    await panel.locator("button").click();
+    await expect(result).toHaveAttribute("data-lesson-cache", "missing");
+    // Offline recovery cannot pass. With connectivity restored, the
+    // explicit repair must recover the script for a second offline launch.
+    const repair = panel.locator("[data-restore-lessons]");
+    await repair.click();
+    await expect(result).toHaveAttribute("data-lesson-cache", "failed", {
+      timeout: 16000,
+    });
+    await ctx.setOffline(false);
+    await repair.click();
+    await expect(result).toHaveAttribute("data-lesson-cache", "ready", {
+      timeout: 26000,
+    });
+    await ctx.setOffline(true);
+    // Open the same recommended task in a new document so an in-memory
+    // exercise cannot accidentally pass the offline recovery assertion.
+    const lesson = await page
+      .locator(".lh-primary[href*=task]")
+      .first()
+      .getAttribute("href");
+    assert(lesson && new URL(lesson, origin).origin === origin);
+    await page.goto(new URL(lesson, origin).href, {
+      waitUntil: "domcontentloaded",
+    });
+    await expect(page.locator("#practice-response")).toBeVisible({
+      timeout: 15000,
+    });
+  }
+}
+
+async function checkOfflineInstall(browser, origin) {
+  assert.equal(new URL(origin).hostname, "127.0.0.1");
+  const ctx = await browser.newContext({
+    ...windows,
+    serviceWorkers: "allow",
+    reducedMotion: "reduce",
+  });
+  try {
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(origin + "/#install", {
+      waitUntil: "domcontentloaded",
+      timeout: 60000,
+    });
+    const guide = page.locator("#install .device-guide");
+    await expect(guide).toBeVisible({ timeout: 30000 });
+    await page.waitForFunction(
+      () => navigator.serviceWorker.controller?.state === "activated",
+      null,
+      { timeout: 120000 },
+    );
+    await checkOfflineGuide(page, origin);
+    assert.deepEqual(errors, []);
+    console.log(
+      origin,
+      "offline guide, missing-file warning and restored lesson OK",
+    );
+  } finally {
+    await ctx.close();
+  }
+}
+
 // Collect both languages' failures, including the small-screen profiles,
 // rather than masking a platform-specific regression behind the first one.
 const failures = [];
@@ -681,6 +796,22 @@ for (const [engine, profiles] of cases) {
           }
         }),
       );
+    if (engine === chromium && process.env.INSTALL_WINDOWS_BROWSERS !== "1") {
+      for (const base of bases) {
+        const { origin, hostname } = new URL(base);
+        if (hostname === "127.0.0.1") {
+          try {
+            await checkOfflineInstall(browser, origin);
+          } catch (error) {
+            failures.push([
+              origin,
+              "offline",
+              String(error.stack).slice(0, 620),
+            ]);
+          }
+        }
+      }
+    }
   } finally {
     await browser.close();
   }
@@ -736,67 +867,7 @@ if (process.env.INSTALL_WINDOWS_BROWSERS === "1") {
         );
         await expect(guide.locator("[data-install-now]")).toBeVisible();
         await expect(guide).toHaveAttribute("data-install-state", "ready");
-        // The first browser visit must cache the real entry page and the
-        // guide together. Reload with all network access blocked.
-        await ctx.setOffline(true);
-        await page.reload({ waitUntil: "domcontentloaded", timeout: 45000 });
-        await expect(guide.locator("ol")).toContainText(
-          "Install this site as an app",
-          { timeout: 30000 },
-        );
-        // Inspect the active worker, still offline. A browser tab must never
-        // count as a standalone launch, even when all files are present.
-        const panel = page.locator("#offline-ready");
-        await panel.locator("summary").click();
-        const result = panel.locator("[data-lesson-cache]");
-        await expect(result).toHaveAttribute("data-lesson-cache", "ready", {
-          timeout: 15000,
-        });
-        await expect(
-          page.locator('[data-observation="offlineLaunch"]'),
-        ).toHaveValue("not-tested");
-        // Exercise eviction in the disposable loopback profile only. Deleting
-        // a single public script must invalidate the previous positive answer.
-        if (new URL(origin).hostname === "127.0.0.1") {
-          const removed = await page.evaluate(async () => {
-            const names = (await caches.keys()).filter((name) =>
-              /^(?:english-automaticity|deutschflow)-web-/.test(name),
-            );
-            if (names.length !== 1) return false;
-            return (await caches.open(names[0])).delete(
-              "/learning-core/practice.js",
-            );
-          });
-          assert(removed, "missing local test fixture");
-          await panel.locator("button").click();
-          await expect(result).toHaveAttribute("data-lesson-cache", "missing");
-          // Offline recovery cannot pass. With connectivity restored, the
-          // explicit repair must recover the script for a second offline launch.
-          const repair = panel.locator("[data-restore-lessons]");
-          await repair.click();
-          await expect(result).toHaveAttribute("data-lesson-cache", "failed", {
-            timeout: 16000,
-          });
-          await ctx.setOffline(false);
-          await repair.click();
-          await expect(result).toHaveAttribute("data-lesson-cache", "ready", {
-            timeout: 26000,
-          });
-          await ctx.setOffline(true);
-          // Open the same recommended task in a new document so an in-memory
-          // exercise cannot accidentally pass the offline recovery assertion.
-          const lesson = await page
-            .locator(".lh-primary[href*=task]")
-            .first()
-            .getAttribute("href");
-          assert(lesson && new URL(lesson, origin).origin === origin);
-          await page.goto(new URL(lesson, origin).href, {
-            waitUntil: "domcontentloaded",
-          });
-          await expect(page.locator("#practice-response")).toBeVisible({
-            timeout: 15000,
-          });
-        }
+        await checkOfflineGuide(page, origin);
         console.log(channel, origin, "real install offer and offline guide OK");
       } finally {
         await ctx.close();

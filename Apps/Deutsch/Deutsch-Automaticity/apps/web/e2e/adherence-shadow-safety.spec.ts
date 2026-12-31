@@ -103,7 +103,10 @@ test("Adherence-Shadow bleibt unsichtbar, reversibel und von Lerndaten getrennt"
 
   await page.locator(".time[data-min='30']").click();
   await expect(
-    page.getByRole("heading", { name: "Deine heutige 30-Minuten-Lernmission" }),
+    page.getByRole("heading", { level: 1, name: "Sieben zusätzliche Übungen" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Etwa 30 Minuten", { exact: true }),
   ).toBeVisible();
   expect(
     await page.evaluate(

@@ -64,13 +64,154 @@ async function check(lang, address) {
       ([key, bytes]) => localStorage.setItem(key, bytes),
       [choiceKey, choice],
     );
-    await open(step("transfer"));
+    // A missing entry script must not strand the learner on a loading page.
+    // Retrying must open this exact task without modifying the saved choice.
+    const lesson =
+      origin + "/practice?task=" + encodeURIComponent(step("transfer"));
+    const entry = "**/learning-core/practice.js";
+    await page.route(entry, (route) => route.abort("failed"));
+    await page.goto(lesson);
+    const retry = page.locator("[data-practice-retry]");
+    await expect(retry).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("[data-practice-daily]")).toHaveAttribute(
+      "href",
+      en ? "/daily" : "/heute",
+    );
+    assert.equal(await retry.evaluate((link) => link.href), lesson);
+    await page.unroute(entry);
+    await retry.press("Enter");
+    await expect(field).toBeEditable({ timeout: 20000 });
+    await expect(retry).toHaveCount(0);
+    // The loaded worksheet adds the authored topic and level to the URL.
+    const restored = new URL(lesson);
+    restored.searchParams.set("topic", unit.title);
+    restored.searchParams.set("level", unit.level);
+    await expect(page).toHaveURL(restored.href);
+    assert.equal(
+      await page.evaluate((k) => localStorage.getItem(k), choiceKey),
+      choice,
+    );
     // A multi-sentence answer catches a full-width label squeezing the saved
     // textarea to one third of the card on a desktop.
     const draft = en
       ? "Welcome! I am Mina, your new teacher. Our group is in room three and ready."
       : "Willkommen! Wir sind das neue Team. Wir sind in Raum drei und bereit.";
+    // The global resume entry and the per-task copy must agree, even when
+    // storage fills halfway through a switch to a different question.
+    const sessionKey = "automaticity:v2:" + lang + ":session";
+    const taskKey = (id) => sessionKey + ":task:" + encodeURIComponent(id);
+    const saved = (key) => page.evaluate((k) => localStorage.getItem(k), key);
+    await field.fill(draft);
+    const original = await saved(sessionKey);
+    assert.equal(JSON.parse(original).draft, draft);
+    // A preference failure must not throw from a secondary change listener
+    // or make the selectors disagree with the visible worksheet.
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("Full", "QuotaExceededError");
+      };
+    });
+    const chooser = page.locator(
+      en
+        ? 'select[aria-label="Grammar topic"]'
+        : 'select[aria-label="Grammatikthema"]',
+    );
+    await chooser.evaluate((select) => {
+      select.selectedIndex = 1;
+      select.dispatchEvent(new Event("change"));
+    });
+    const storageError = en ? "Storage is full" : "Speicher ist voll";
+    await expect(page.locator("#practice-error")).toContainText(storageError);
+    assert.deepEqual(errors, []);
+    await expect(chooser).toHaveValue(unit.id);
+    assert.equal(await saved(choiceKey), choice);
+    await page.reload();
+    await expect(field).toHaveValue(draft);
+    const other = taskKey(step("retrieve"));
+    await page.evaluate((key) => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, value) {
+        if (k === key) throw new DOMException("Full", "QuotaExceededError");
+        return write.call(this, k, value);
+      };
+    }, other);
+    await page.locator(".practice-stage-options").evaluate((details) => {
+      details.open = true;
+    });
+    await page.locator('[data-cycle-stage="retrieve"]').click();
+    await expect(page.locator("#practice-error")).toContainText(storageError);
+    await expect(field).toHaveValue(draft);
+    await expect(page).toHaveURL(restored.href);
+    assert.equal(await saved(sessionKey), original);
+    assert.equal(await saved(other), null);
+    const revised = draft + " OK.";
+    await field.fill(revised);
+    const active = await saved(sessionKey);
+    assert.equal(JSON.parse(active).taskId, step("transfer"));
+    assert.equal(JSON.parse(active).draft, revised);
+    assert.equal(await saved(taskKey(step("transfer"))), active);
+    await page.reload();
+    await expect(field).toHaveValue(revised);
+    // Interrupt either half of submitting an answer, then retry. An answer
+    // without a matching resume record must never count as another attempt.
+    const attempts = () =>
+      page.evaluate(
+        (prefix) =>
+          Object.keys(localStorage)
+            .filter((key) => key.startsWith(prefix))
+            .map((key) => JSON.parse(localStorage.getItem(key)))
+            .filter((event) => event.type === "attempt").length,
+        "automaticity:v2:" + lang + ":event:",
+      );
+    // Simulate closing the browser between saving the resume link and
+    // writing the matching answer. A link alone is not a saved attempt.
+    await page.evaluate(
+      (keys) => {
+        for (const key of keys) {
+          const current = JSON.parse(localStorage.getItem(key));
+          current.submittedId = "interrupted-before-attempt";
+          localStorage.setItem(key, JSON.stringify(current));
+        }
+      },
+      [sessionKey, taskKey(step("transfer"))],
+    );
+    await page.reload();
+    await expect(field).toBeEditable();
+    await expect(field).toHaveValue(revised);
+    await expect(result).toHaveCount(0);
+    assert.equal(await attempts(), 0);
+    for (const failAt of ["session", "attempt"]) {
+      await page.evaluate(
+        ({ failAt, task, events }) => {
+          const write = Storage.prototype.setItem;
+          Storage.prototype.setItem = function (k, value) {
+            if (
+              failAt === "session"
+                ? k === task && JSON.parse(value).submittedId
+                : k.startsWith(events) && JSON.parse(value).type === "attempt"
+            )
+              throw new DOMException("Full", "QuotaExceededError");
+            return write.call(this, k, value);
+          };
+        },
+        {
+          failAt,
+          task: taskKey(step("transfer")),
+          events: "automaticity:v2:" + lang + ":event:",
+        },
+      );
+      await page.locator(".task-panel form button[type=submit]").click();
+      await expect(page.locator("#practice-error")).toContainText(storageError);
+      assert.equal(await attempts(), 0, failAt);
+      await expect(field).toBeEditable();
+      await expect(field).toHaveValue(revised);
+      assert.equal(await saved(sessionKey), active);
+      assert.equal(await saved(taskKey(step("transfer"))), active);
+      await page.reload();
+      await expect(field).toHaveValue(revised);
+    }
     await submit(draft, "unscored");
+    assert.equal(await attempts(), 1);
     await expect(next).toBeVisible();
     await expect(result).toContainText("بدون نمره");
     await expect(result).toHaveAttribute("dir", "rtl");

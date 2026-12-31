@@ -1,3 +1,4 @@
+import { recordingStorageAllowed } from "@/lib/learner-profile";
 import {
   spokenPracticeEvidence,
   describeRecording,
@@ -46,7 +47,10 @@ interface RecorderOptions {
   readonly onRecordingStarted: () => void;
   readonly onRecorded: () => void;
   readonly onEvaluated: () => void;
-  readonly onSaved: (evaluation: EvaluationResponse) => void;
+  readonly onSaved: (
+    evaluation: EvaluationResponse,
+    audioStored: boolean,
+  ) => void;
 }
 
 function providerError(payload: unknown): string | null {
@@ -780,7 +784,15 @@ export function useStudioRecorder({
     }
     const id = attemptIdRef.current ?? crypto.randomUUID();
     const occurredAt = new Date().toISOString();
-    const stored = studioAudioToStore(audioBlobRef.current, storeAudio, id);
+    const recording = audioBlobRef.current;
+    const reviewed = confirmedTranscriptRef.current;
+    const allowed = await recordingStorageAllowed(storeAudio);
+    if (
+      recording !== audioBlobRef.current ||
+      reviewed !== confirmedTranscriptRef.current
+    )
+      return;
+    const stored = studioAudioToStore(recording, allowed, id);
     try {
       await saveConversationSession({
         id,
@@ -813,7 +825,7 @@ export function useStudioRecorder({
         latencyMs: seconds * 1_000,
         assessedBy: "online",
         sessionMinutes: currentSessionMinutes(),
-        audioCaptured: audioBlobRef.current.size > 0,
+        audioCaptured: recording.size > 0,
         ...(stored.audioReferenceId
           ? { audioReferenceId: stored.audioReferenceId }
           : {}),
@@ -823,7 +835,7 @@ export function useStudioRecorder({
       savedEvidenceIdRef.current = bundle.evidence.id;
       setSavedId(id);
       setMessage(stored.audio ? text.saved : text.savedWithoutAudio);
-      onSaved(evaluation);
+      onSaved(evaluation, Boolean(stored.audio));
     } catch {
       setMessage(
         language === "de"

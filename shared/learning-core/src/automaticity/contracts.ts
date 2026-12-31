@@ -1,4 +1,5 @@
 export const AUTOMATICITY_VERSION = 2 as const;
+export const RESPONSE_CLOCK_TOLERANCE_MS = 1000;
 export type Language = "en" | "de";
 export type Modality = "writing" | "speaking";
 export type Stage =
@@ -266,7 +267,9 @@ export function parseAutomaticityEvent(
     if (timing.activeMs !== null) {
       assert(
         (timing.activeMs as number) <=
-          Date.parse(value.at as string) - Date.parse(timing.startedAt) + 1000,
+          Date.parse(value.at as string) -
+            Date.parse(timing.startedAt) +
+            RESPONSE_CLOCK_TOLERANCE_MS,
         "Active time exceeds wall time",
       );
       assert(

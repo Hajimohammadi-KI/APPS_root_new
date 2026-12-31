@@ -1,5 +1,5 @@
 import type { CurriculumPack, PracticeTask } from "./curriculum";
-import type { Language } from "./contracts";
+import { isRecord, type Language } from "./contracts";
 import { readAutomaticityEvents, type LocalStore } from "./storage";
 import { readHumanReviewManifest } from "./human-review";
 import { sha256 } from "./backup";
@@ -18,22 +18,37 @@ export interface LoadedPilot {
   plan: SchedulerPilotPlan;
   sha256: string;
 }
-export async function loadSchedulerPilot(
-  pack: CurriculumPack,
-  store: LocalStore,
-): Promise<LoadedPilot | null> {
+// Download the small, optional plan while the catalog is in flight. A
+// failed catalog must not leave an unhandled background request behind.
+export async function requestSchedulerPilot(
+  language: Language,
+): Promise<unknown> {
   try {
     const response = await fetch(
-      `/learning-core/scheduler-pilot-${pack.language}.json`,
+      `/learning-core/scheduler-pilot-${language}.json`,
       { cache: "no-store", signal: AbortSignal.timeout(2000) },
     );
     if (!response.ok) return null;
     const text = await response.text();
     if (text.length > 100000) return null;
-    const envelope = JSON.parse(text);
-    if (envelope.schemaVersion !== 1 || !envelope.plan) return null;
+    const envelope: unknown = JSON.parse(text);
+    return isRecord(envelope) && envelope.schemaVersion === 1
+      ? envelope.plan
+      : null;
+  } catch {
+    return null;
+  }
+}
+export async function loadSchedulerPilot(
+  pack: CurriculumPack,
+  store: LocalStore,
+  source = requestSchedulerPilot(pack.language),
+): Promise<LoadedPilot | null> {
+  try {
+    const raw = await source;
+    if (!raw) return null;
     const plan = await validateSchedulerPilotPlan(
-      envelope.plan,
+      raw,
       pack,
       await readHumanReviewManifest(pack.language),
       readAutomaticityEvents(store, pack.language).events,

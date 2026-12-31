@@ -3,7 +3,10 @@ import { createRequire } from "node:module";
 const { chromium, expect } = createRequire(
   new URL("../Apps/English/English-Automaticity/package.json", import.meta.url),
 )("@playwright/test");
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await chromium.launch({
+  channel: process.env.PLAYWRIGHT_CHROMIUM_CHANNEL ?? "msedge",
+  headless: true,
+});
 const errors = [];
 const lessons = [
   {
@@ -51,6 +54,41 @@ async function walk(i, width) {
         : route.abort(),
     );
     const page = await ctx.newPage();
+    // Let the catalog arrive while the learner is pressing the menu. The
+    // primary action should keep working while the exact lesson loads.
+    const lang = i ? "de" : "en";
+    const catalog = base + "/learning-core/curriculum-" + lang + ".json";
+    const scheduler = base + "/learning-core/scheduler-pilot-" + lang + ".json";
+    let release,
+      requests = 0,
+      plans = 0;
+    const waiting = new Promise((resolve) => {
+      release = resolve;
+    });
+    // Observe the plan before navigating. Do not hold it behind the menu:
+    // the optional plan deliberately times out after two seconds.
+    let planStatus;
+    page.on("request", (request) => {
+      if (request.url() === scheduler) plans++;
+    });
+    page.on("response", (response) => {
+      if (response.url() === scheduler) planStatus = response.status();
+    });
+    await page.route(catalog, async (route) => {
+      requests++;
+      await waiting;
+      await route.continue();
+    });
+    await page.addInitScript(() => {
+      if (location.pathname !== "/") return;
+      const observer = new MutationObserver(() => {
+        if (document.querySelector(".lh-primary")) {
+          performance.mark("practice-link-mounted");
+          observer.disconnect();
+        }
+      });
+      observer.observe(document, { childList: true, subtree: true });
+    });
     page.setDefaultTimeout(12000);
     page.on("pageerror", (error) => errors.push(error.message));
     const answer = page.locator("#practice-response"),
@@ -95,8 +133,52 @@ async function walk(i, width) {
         "true",
       );
     }
-    await page.goto(base);
+    await page.goto(base, { waitUntil: "domcontentloaded" });
     const link = page.locator(".lh-primary[href*=task]");
+    const menu = page.locator("details.lh-more > summary");
+    try {
+      await expect(page.locator(".lh-first-steps")).toBeVisible({
+        timeout: 20000,
+      });
+      await expect(page.locator(".lh-primary")).toHaveAttribute(
+        "href",
+        "/practice",
+      );
+      await menu.hover();
+      await expect.poll(() => plans, { timeout: 20000 }).toBe(1);
+      await page.mouse.down();
+      const lessonsReady = page.waitForResponse(catalog, { timeout: 20000 });
+      release();
+      const response = await lessonsReady;
+      assert.ok(response.ok());
+      await response.finished();
+      await expect.poll(() => planStatus, { timeout: 20000 }).toBe(200);
+      await page.evaluate(async () => {
+        for (let frame = 0; frame < 5; frame++)
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+      });
+      // The exact task must not move the menu underneath the press.
+      await expect(page.locator(".lh-primary")).toHaveAttribute(
+        "href",
+        "/practice",
+      );
+    } finally {
+      release();
+      await page.mouse.up();
+    }
+    await expect(page.locator('a[href="/coach#oral-grammar"]')).toBeVisible();
+    await expect(link).toBeVisible({ timeout: 20000 });
+    assert.equal(requests, 1, "The home page must share one catalog request");
+    assert.equal(plans, 1, "The home page must share one plan request");
+    assert.ok(
+      await page.evaluate(
+        (url) =>
+          performance.getEntriesByName(url)[0]?.startTime <=
+          performance.getEntriesByName("practice-link-mounted")[0]?.startTime,
+        catalog,
+      ),
+      "Start the catalog during recovery, before mounting the practice link",
+    );
     await expect(link).toContainText("شروع");
     await link.click();
     await expect(answer).toBeVisible();
@@ -242,7 +324,8 @@ async function walk(i, width) {
     await expect(next).toHaveCount(0);
     await visible(finish, "finish after review");
     await finish.click();
-    await expect(link).toBeVisible();
+    await expect(page).toHaveURL(base + "/");
+    await expect(link).toBeVisible({ timeout: 20000 });
     if (width === 390) {
       const retired = i
         ? "de.c.005.retrieve.98.cues-202611013.distinct-202611022.speaking"
@@ -269,6 +352,77 @@ async function walk(i, width) {
     await ctx.close();
   }
 }
+// The browser may keep a document in its back/forward cache after pagehide
+// has released the practice lock. Exercise both outcomes deterministically.
+async function restoredPractice(i) {
+  const language = i ? "de" : "en";
+  const base = new URL(
+    process.argv[2 + i] || "http://127.0.0.1:" + (i ? 3210 : 3202),
+  ).origin;
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  try {
+    await ctx.route("**/*", (route) =>
+      new URL(route.request().url()).origin === base &&
+      ["GET", "HEAD"].includes(route.request().method())
+        ? route.continue()
+        : route.abort(),
+    );
+    const first = await ctx.newPage();
+    const peer = await ctx.newPage();
+    for (const p of [first, peer]) {
+      p.on("pageerror", (e) => errors.push([language, "restore", e.message]));
+    }
+    const answer = first.locator("#practice-response");
+    const key = "automaticity:v2:" + language + ":session";
+    const transition = (name) =>
+      first.evaluate((type) => {
+        window.dispatchEvent(
+          new PageTransitionEvent(type, { persisted: true }),
+        );
+      }, name);
+    await first.goto(base + "/practice");
+    await answer.fill("Before navigation");
+    await transition("pagehide");
+    await peer.goto(first.url());
+    const newer = "Saved in another tab";
+    await peer.locator("#practice-response").fill(newer);
+    await transition("pageshow");
+    await expect(answer).toHaveValue(newer, { timeout: 20000 });
+    await expect(answer).toBeDisabled();
+    await peer.close();
+    await first.reload();
+    await expect(answer).toBeEditable({ timeout: 20000 });
+    await expect(answer).toHaveValue(newer);
+    await first.evaluate((name) => {
+      const save = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, value) {
+        if (k === name) throw new DOMException("Full", "QuotaExceededError");
+        return save.call(this, k, value);
+      };
+    }, key);
+    const unsaved = "Keep this available to copy";
+    await answer.fill(unsaved);
+    await expect(first.locator("#practice-error")).not.toBeEmpty();
+    await transition("pagehide");
+    await transition("pageshow");
+    await expect(first.locator("[data-practice-reload]")).toBeVisible();
+    await expect(answer).toHaveValue(unsaved);
+    await expect(answer).toHaveJSProperty("readOnly", true);
+    assert.equal(
+      await first.evaluate(
+        (name) => JSON.parse(localStorage.getItem(name)).draft,
+        key,
+      ),
+      newer,
+    );
+    console.log(
+      language,
+      "restored tab protected the newer draft and kept unsaved text available",
+    );
+  } finally {
+    await ctx.close();
+  }
+}
 try {
   for (const width of [390, 1280, 320]) {
     const runs = await Promise.allSettled([walk(0, width), walk(1, width)]);
@@ -276,6 +430,7 @@ try {
       if (r.status === "rejected")
         errors.push([lessons[i].id, width, r.reason.message.slice(0, 230)]);
   }
+  for (const i of [0, 1]) await restoredPractice(i);
 } finally {
   await browser.close();
 }

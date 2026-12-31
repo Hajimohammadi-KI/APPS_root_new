@@ -303,6 +303,11 @@ try {
       const review = await browser.newContext({ serviceWorkers: "block" });
       const reviewPage = await review.newPage();
       await reviewPage.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+      // Only the in-memory review profile on this loopback server has the
+      // developer session needed to reach the independent review-key check.
+      await reviewPage.route(base + "/api/staff-session", (route) =>
+        route.fulfill({ json: { role: "developer", configured: true } }),
+      );
       const decisions = [];
       await reviewPage.route(
         "**/api/learner-feedback/review",

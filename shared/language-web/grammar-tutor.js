@@ -36,6 +36,99 @@
       return { allowed: false, reason: "preferences_unreadable" };
     }
   };
+  const supportNames = { en: "English", de: "Deutsch", fa: "فارسی" };
+  function supportFor(context) {
+    const code = (value) =>
+      Object.keys(supportNames).find(
+        (key) => key === value || supportNames[key] === value,
+      );
+    const selected =
+      code(context.supportLanguage) ||
+      code(
+        window.document?.querySelector?.("[data-support-language-select]")
+          ?.value,
+      );
+    if (selected) return selected;
+    try {
+      return (
+        code(
+          localStorage.getItem(
+            context.language === "de"
+              ? "deutsch-automaticity:explanation-language"
+              : "english-explanation-language",
+          ),
+        ) || "fa"
+      );
+    } catch {
+      return "fa";
+    }
+  }
+  const translations = {
+    en: {
+      offline:
+        "Checked on this device for free. The full meaning and independent mastery have not been verified.",
+      personal_required:
+        "Your personal connection is missing or expired. Reconnect in settings.",
+      session_limit:
+        "You have used all three requests for this session. You can keep practising offline.",
+      desktop_upgrade_required:
+        "Update the desktop app to use English feedback.",
+      rate_limited: "Too many requests. Try again later.",
+      disabled: "Online feedback is disabled in your privacy settings.",
+      preferences_unreadable:
+        "Could not read your privacy settings. Your answer was not sent.",
+      missing_configuration:
+        "Online feedback is not configured. You can keep practising offline.",
+      provider_disconnected:
+        "The service is disconnected. Check your connection and try again.",
+      timeout: "The service took too long to reply. Your draft is still here.",
+      access_denied: "Check your personal API key and model access.",
+      invalid_response:
+        "The reply could not be verified. Your answer has not been graded.",
+      unavailable: "The service is unavailable. Your draft is still here.",
+      advisory:
+        "AI feedback is for practice. It does not change your score or establish mastery.",
+      example: "Persian example",
+      negation:
+        "Check the negatives in the condition and result separately. What happens in each version if the condition is met?",
+      condition:
+        "Read the condition and result separately. Check that the time and outcome express your meaning.",
+      request: "Who is asking, and who should act in each version?",
+    },
+    de: {
+      offline:
+        "Kostenlos auf diesem Gerät geprüft. Die vollständige Bedeutung und die selbstständige Beherrschung wurden nicht bestätigt.",
+      personal_required:
+        "Deine persönliche Verbindung fehlt oder ist abgelaufen. Stelle sie in den Einstellungen wieder her.",
+      session_limit:
+        "Alle drei Anfragen dieser Sitzung sind verbraucht. Du kannst offline weiterüben.",
+      desktop_upgrade_required:
+        "Aktualisiere die Desktop-App, um englisches Feedback zu erhalten.",
+      rate_limited: "Zu viele Anfragen. Versuche es später erneut.",
+      disabled:
+        "Online-Feedback ist in deinen Datenschutzeinstellungen deaktiviert.",
+      preferences_unreadable:
+        "Deine Datenschutzeinstellungen konnten nicht gelesen werden. Die Antwort wurde nicht gesendet.",
+      missing_configuration:
+        "Online-Feedback ist nicht eingerichtet. Du kannst offline weiterüben.",
+      provider_disconnected:
+        "Keine Verbindung zum Dienst. Prüfe deine Verbindung und versuche es erneut.",
+      timeout: "Die Antwort hat zu lange gedauert. Dein Entwurf ist noch da.",
+      access_denied:
+        "Prüfe deinen persönlichen API-Schlüssel und den Modellzugriff.",
+      invalid_response:
+        "Die Rückmeldung konnte nicht überprüft werden. Deine Antwort wurde nicht bewertet.",
+      unavailable: "Der Dienst ist nicht verfügbar. Dein Entwurf ist noch da.",
+      advisory:
+        "KI-Feedback dient zum Üben. Es ändert deine Punktzahl nicht und ist kein Nachweis.",
+      example: "Persisches Beispiel",
+      negation:
+        "Prüfe die Verneinung in Bedingung und Folge getrennt. Was passiert in beiden Texten, wenn die Bedingung erfüllt ist?",
+      condition:
+        "Lies Bedingung und Folge getrennt. Passen Zeit und Ergebnis zu deiner Aussage?",
+      request: "Wer bittet in beiden Texten um etwas und wer soll handeln?",
+    },
+  };
   const messages = {
     offline:
       "بررسی روی دستگاه انجام شد. معنی کامل جمله تأیید نشده است. این بررسی هزینهٔ API ندارد و نمرهٔ تأییدشدهٔ تسلط نیست.",
@@ -64,11 +157,7 @@
     unavailable:
       "سرویس هوش مصنوعی در دسترس نیست. متن خودت محفوظ است؛ پس از اتصال دوباره بررسی کن.",
   };
-  const failed = (reason) => ({
-    ok: false,
-    reason: reason in messages ? reason : "unavailable",
-    message: messages[reason] || messages.unavailable,
-  });
+
   function localSuggestion(context) {
     return window.AutomaticityText?.buildCorrectionFeedback({
       language: context.language,
@@ -195,6 +284,15 @@
     }
   }
   async function request(context, personal = false, current = () => true) {
+    const support = supportFor(context);
+    const failed = (reason) => {
+      const key = Object.hasOwn(messages, reason) ? reason : "unavailable";
+      return {
+        ok: false,
+        reason: key,
+        message: translations[support]?.[key] || messages[key],
+      };
+    };
     if (!personal) return failed("offline");
     const choice = preference(context.language);
     if (!choice.allowed) return failed(choice.reason || "disabled");
@@ -207,7 +305,7 @@
       }),
       learnerIntentFa: context.intendedMeaningFa || "",
       learnerInput: context.response,
-      language: context.supportLanguage || "فارسی",
+      language: supportNames[support],
       targetLanguage: context.language,
       purpose: "grammar-evaluation",
       consent: true,
@@ -237,7 +335,7 @@
     }
   }
   // Prompts for self-review only. Different surface forms do not prove a semantic error.
-  function meaningCue(context) {
+  function meaningCue(context, copy) {
     const intent = context.intendedMeaningFa || "";
     const response = context.response || "";
     if (!intent || !response) return "";
@@ -248,14 +346,25 @@
         ) ||
         /نمی|نیست|ندار|نخواه/u.test(intent)
       )
-        return "نفی را در شرط و نتیجه جداگانه بررسی کن. اگر شرط برقرار شود، طبق هر دو متن چه اتفاقی می‌افتد؟";
-      return "شرط و نتیجه را جدا بخوان. زمان و نتیجهٔ هر دو بخش باید منظورت را برساند.";
+        return (
+          copy?.negation ||
+          "نفی را در شرط و نتیجه جداگانه بررسی کن. اگر شرط برقرار شود، طبق هر دو متن چه اتفاقی می‌افتد؟"
+        );
+      return (
+        copy?.condition ||
+        "شرط و نتیجه را جدا بخوان. زمان و نتیجهٔ هر دو بخش باید منظورت را برساند."
+      );
     }
     if (/از .{1,40} خواست|درخواست کرد|به .{1,40} گفت/u.test(intent))
-      return "در هر دو متن، چه کسی درخواست می‌کند و چه کسی باید کار را انجام دهد؟";
+      return (
+        copy?.request ||
+        "در هر دو متن، چه کسی درخواست می‌کند و چه کسی باید کار را انجام دهد؟"
+      );
     return "";
   }
   function render(context, result) {
+    const supportLanguage = supportFor(context);
+    const copy = translations[supportLanguage];
     const core = window.AutomaticityText;
     const evaluation = result?.ok ? result.evaluation : null;
     const rule = evaluation?.grammarRule;
@@ -267,7 +376,7 @@
         !context.verdict &&
         !!context.prompt &&
         !context.correction,
-      supportLanguage: "fa",
+      supportLanguage,
       response: context.response,
       intendedMeaningFa: context.intendedMeaningFa,
       translationFa: evaluation?.translationFa,
@@ -279,7 +388,15 @@
       verdict: context.verdict || "not_assessed",
       topic: context.topic,
       feedback: result?.ok
-        ? "بازخورد هوش مصنوعی برای تمرین است و نمره یا گواه تسلط نیست."
+        ? [
+            copy?.advisory ||
+              "بازخورد هوش مصنوعی برای تمرین است و نمره یا گواه تسلط نیست.",
+            ...(evaluation?.verdict === "correct"
+              ? evaluation.feedbackPoints.map((point) => point.message)
+              : []),
+          ]
+            .filter(Boolean)
+            .join(" ")
         : result?.reason === "offline"
           ? result.message
           : result?.message || context.feedback,
@@ -316,7 +433,7 @@
             next.prompt,
             next.translationFa,
             next.meaningExampleFa
-              ? `مثال فارسی برای راهنمایی: «${next.meaningExampleFa}»`
+              ? `${copy?.example || "مثال فارسی برای راهنمایی"}: «${next.meaningExampleFa}»`
               : "",
           ]
             .filter(Boolean)
@@ -327,7 +444,7 @@
       result?.reason === "offline" &&
       !feedback.meaningIssues?.length &&
       !feedback.meaningQuestion
-        ? meaningCue(context)
+        ? meaningCue(context, copy)
         : "";
     return core.renderCorrectionFeedback(
       cue
@@ -352,8 +469,10 @@
         ? "/einstellungen#personal-ai"
         : "/settings#personal-ai";
     const area = document.createElement("section");
-    area.dir = "rtl";
-    area.lang = "fa";
+    const language = supportFor(context);
+    const say = (en, de, fa) => ({ en, de, fa })[language];
+    area.dir = language === "fa" ? "rtl" : "ltr";
+    area.lang = language;
     area.style.cssText =
       "margin:1rem 0;padding:1rem;background:#fff;border:1px solid #9abbb5;border-radius:14px;text-align:start;overflow-wrap:anywhere";
     const status = document.createElement("p");
@@ -361,7 +480,11 @@
     area.append(status);
     const link = document.createElement("a");
     link.href = settings;
-    link.textContent = "تنظیمات آفلاین و کلید شخصی";
+    link.textContent = say(
+      "Offline settings and personal API key",
+      "Offline-Einstellungen und persönlicher API-Schlüssel",
+      "تنظیمات آفلاین و کلید شخصی",
+    );
     link.style.cssText =
       "display:block;color:#075b54;text-decoration:underline;padding:.6rem 0";
     const session = client?.info();
@@ -371,7 +494,11 @@
       button.type = "button";
       button.className = "primary-btn";
       button.dataset.personalCheck = "";
-      button.textContent = "بررسی با کلید من (پولی)";
+      button.textContent = say(
+        "Check with my key (paid)",
+        "Mit meinem Schlüssel prüfen (kostenpflichtig)",
+        "بررسی با کلید من (پولی)",
+      );
       button.style.cssText =
         "background:#075e56;color:white;min-height:48px;max-width:100%;height:auto;white-space:normal";
       const current = () =>
@@ -380,37 +507,59 @@
           context.response.trim() &&
         document.querySelector("#intentInput")?.value.trim() ===
           context.intendedMeaningFa?.trim();
-      status.textContent =
+      status.textContent = say(
+        `Optional. Requests remaining: ${session.remaining}. Your answer, Persian meaning and lesson topic will be sent to OpenAI.`,
+        `Optional. Verbleibende Anfragen: ${session.remaining}. Deine Antwort, die persische Bedeutung und das Thema werden an OpenAI gesendet.`,
         "اختیاری • تا " +
-        session.remaining.toLocaleString("fa-IR") +
-        " درخواست در این نوبت. متن پاسخ، منظور فارسی و موضوع درس برای OpenAI ارسال می‌شود.";
+          session.remaining.toLocaleString("fa-IR") +
+          " درخواست در این نوبت. متن پاسخ، منظور فارسی و موضوع درس برای OpenAI ارسال می‌شود.",
+      );
       button.addEventListener("click", async () => {
         if (button.disabled) return;
         if (!current()) {
-          status.textContent = "متن عوض شده است. دوباره بررسی عادی را بزن.";
+          status.textContent = say(
+            "Your text changed. Run the regular check again.",
+            "Dein Text hat sich geändert. Prüfe ihn erneut.",
+            "متن عوض شده است. دوباره بررسی عادی را بزن.",
+          );
           return;
         }
         if (
           !window.confirm(
-            "یک بررسی با GPT-6.2 Sol انجام شود؟ متن، منظور فارسی و موضوع درس فرستاده می‌شود و هزینه از حساب API خودت کم می‌شود.",
+            say(
+              "Send your text, Persian meaning and lesson topic to OpenAI for one review with GPT-6.2 Sol? Your API account will be charged.",
+              "Text, persische Bedeutung und Thema für eine Prüfung mit GPT-6.2 Sol an OpenAI senden? Dein API-Konto wird belastet.",
+              "یک بررسی با GPT-6.2 Sol انجام شود؟ متن، منظور فارسی و موضوع درس فرستاده می‌شود و هزینه از حساب API خودت کم می‌شود.",
+            ),
           )
         )
           return;
         button.disabled = true;
-        status.textContent = "در حال دریافت پیشنهاد برای همین جمله…";
+        status.textContent = say(
+          "Checking this sentence…",
+          "Dieser Satz wird geprüft…",
+          "در حال دریافت پیشنهاد برای همین جمله…",
+        );
         const result = await request(context, true, current);
         if (!current()) {
           if (area.isConnected)
-            status.textContent =
-              "متن عوض شد. نتیجهٔ قبلی روی متن تازه اعمال نشد.";
+            status.textContent = say(
+              "Your text changed. The previous result was not applied.",
+              "Dein Text hat sich geändert. Das frühere Ergebnis wurde nicht übernommen.",
+              "متن عوض شد. نتیجهٔ قبلی روی متن تازه اعمال نشد.",
+            );
           return;
         }
         if (!result.ok) {
-          status.textContent = `${result.message} بررسی عادی همچنان در بالا در دسترس است.`;
+          status.textContent = `${result.message} ${say("The regular check is still available above.", "Die normale Prüfung ist oben weiterhin verfügbar.", "بررسی عادی همچنان در بالا در دسترس است.")}`;
           button.remove();
           return;
         }
-        status.textContent = `نظر پیشنهادی ${result.source} • نمرهٔ تمرین تغییری نکرد.`;
+        status.textContent = say(
+          `Suggestion from ${result.source}. Your score is unchanged.`,
+          `Vorschlag von ${result.source}. Deine Punktzahl bleibt gleich.`,
+          `نظر پیشنهادی ${result.source} • نمرهٔ تمرین تغییری نکرد.`,
+        );
         const report = document.createElement("div");
         report.innerHTML = render(context, result);
         button.replaceWith(report);
@@ -418,8 +567,16 @@
       area.append(button);
     } else {
       status.textContent = available
-        ? "سقف این نوبت تمام شد. می‌توانی رایگان ادامه بدهی."
-        : "برای بررسی شخصیِ اختیاری، کلید خودت را در تنظیمات همین برگه وارد کن.";
+        ? say(
+            "Session limit reached. You can still practise for free.",
+            "Sitzungslimit erreicht. Du kannst kostenlos weiterüben.",
+            "سقف این نوبت تمام شد. می‌توانی رایگان ادامه بدهی.",
+          )
+        : say(
+            "For an optional personal review, enter your own key in this tab’s settings.",
+            "Für eine freiwillige persönliche Prüfung gib deinen Schlüssel in den Einstellungen dieses Tabs ein.",
+            "برای بررسی شخصیِ اختیاری، کلید خودت را در تنظیمات همین برگه وارد کن.",
+          );
     }
     area.append(link);
     container.append(area);

@@ -36,11 +36,24 @@ export function AppUpdateNotice() {
     React.useState<ServiceWorkerRegistration | null>(null);
   const [release, setRelease] = React.useState<UpdateRelease | null>(null);
   const [ready, setReady] = React.useState(false);
-  const [updating, setUpdating] = React.useState(false);
-  const updatingRef = React.useRef(false);
+  const [status, setStatus] = React.useState<"idle" | "updating" | "failed">(
+    "idle",
+  );
+  const updateTimer = React.useRef<number | null>(null);
+  const stopWaiting = React.useCallback(() => {
+    if (updateTimer.current !== null) window.clearTimeout(updateTimer.current);
+    updateTimer.current = null;
+  }, []);
 
   React.useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
+    let service: ServiceWorkerContainer;
+    try {
+      service = navigator.serviceWorker;
+      if (!service) return;
+    } catch {
+      // Storage policy can deny the getter even when the API is present.
+      return;
+    }
     let active = true;
     const cleanups: (() => void)[] = [];
 
@@ -52,29 +65,31 @@ export function AppUpdateNotice() {
       .catch(() => undefined);
 
     const onControllerChange = () => {
-      if (updatingRef.current) window.location.reload();
+      if (updateTimer.current !== null) {
+        stopWaiting();
+        window.location.reload();
+      } else {
+        // A different tab activated the worker, or this update was deferred.
+        // Never reload an editing screen after the user has resumed work.
+        setReady(false);
+        setStatus("idle");
+      }
     };
-    navigator.serviceWorker.addEventListener(
-      "controllerchange",
-      onControllerChange,
-    );
+    service.addEventListener("controllerchange", onControllerChange);
 
-    void navigator.serviceWorker
-      .register("/sw.js")
+    void Promise.resolve()
+      .then(() => service.register("/sw.js"))
       .then((nextRegistration) => {
         if (!active || !nextRegistration) return;
         setRegistration(nextRegistration);
-        if (nextRegistration.waiting && navigator.serviceWorker.controller)
-          setReady(true);
+        if (nextRegistration.waiting && service.controller) setReady(true);
+        const watched = new WeakSet<ServiceWorker>();
         const onUpdateFound = () => {
           const worker = nextRegistration.installing;
-          if (!worker) return;
+          if (!worker || watched.has(worker)) return;
+          watched.add(worker);
           const onStateChange = () => {
-            if (
-              active &&
-              worker.state === "installed" &&
-              navigator.serviceWorker.controller
-            ) {
+            if (active && worker.state === "installed" && service.controller) {
               setReady(true);
             }
           };
@@ -87,6 +102,8 @@ export function AppUpdateNotice() {
         cleanups.push(() =>
           nextRegistration.removeEventListener("updatefound", onUpdateFound),
         );
+        // The update may have started before register() resolved.
+        onUpdateFound();
       })
       .catch(() => {
         // Browser policy or an offline first visit may prevent registration.
@@ -96,32 +113,39 @@ export function AppUpdateNotice() {
 
     return () => {
       active = false;
+      stopWaiting();
       for (const cleanup of cleanups) cleanup();
-      navigator.serviceWorker.removeEventListener(
-        "controllerchange",
-        onControllerChange,
-      );
+      service.removeEventListener("controllerchange", onControllerChange);
     };
-  }, []);
+  }, [stopWaiting]);
 
   if (
     !ready ||
     !release ||
     !shouldOfferUpdate(
       release,
-      !!navigator.serviceWorker.controller,
-      !!registration?.waiting,
+      ready,
+      !!registration?.waiting || status === "failed",
       updateSession,
     )
   )
     return null;
 
   function installUpdate() {
+    if (updateTimer.current !== null) return;
     const waitingWorker = registration?.waiting;
-    if (!waitingWorker) return;
-    updatingRef.current = true;
-    setUpdating(true);
-    waitingWorker.postMessage({ type: "SKIP_WAITING" });
+    const fail = () => {
+      stopWaiting();
+      setStatus("failed");
+    };
+    if (!waitingWorker) return fail();
+    setStatus("updating");
+    updateTimer.current = window.setTimeout(fail, 10000);
+    try {
+      waitingWorker.postMessage({ type: "SKIP_WAITING" });
+    } catch {
+      fail();
+    }
   }
 
   return (
@@ -153,12 +177,14 @@ export function AppUpdateNotice() {
         </p>
         <UpdateNotes changes={release.changes} />
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button disabled={updating} onClick={installUpdate}>
+          <Button disabled={status === "updating"} onClick={installUpdate}>
             <ArrowUpCircle aria-hidden />
-            {updating ? "Updating..." : "Update now"}
+            {status === "updating" ? "Updating..." : "Update now"}
           </Button>
           <Button
             onClick={() => {
+              stopWaiting();
+              setStatus("idle");
               updateSession.defer(release.webRelease);
               setReady(false);
             }}
@@ -167,6 +193,12 @@ export function AppUpdateNotice() {
             <Clock3 aria-hidden /> Later
           </Button>
         </div>
+        {status === "failed" && (
+          <p role="alert" className="mt-2 text-sm">
+            The update didn’t finish. Keep this page open until you’ve saved
+            your work, then try again.
+          </p>
+        )}
       </CardContent>
     </Card>
   );

@@ -3,7 +3,7 @@
 // Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
 // Refresh the device report layout without clearing saved learner observations.
 // Refresh English and German review forms without touching learner choices.
-const CACHE = "deutschflow-web-2026.12.30.24";
+const CACHE = "deutschflow-web-2026.12.31.1";
 // Every Next.js document needs its own build assets.
 const APP_PAGES = [
   "/",
@@ -31,7 +31,7 @@ const CORE = [
   "/learning-core/task-guide.js",
   "/local-transcription/worker.js",
   // Keep the offline grammar preview in step with the German page.
-  "/replacements/de/grammar-runtime.js?v=2026.12.24.11",
+  "/replacements/de/grammar-runtime.js?v=2026.12.31.1",
   "/replacements/de/grammar-catalog.js?v=20261102-content-2",
   "/device-access/learning-path.js",
   "/device-access/grammar-drafts.js",
@@ -326,6 +326,17 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Runtime downloads are optional. A full or disabled cache must not
+// reject the fetch event or invalidate the installed offline release.
+async function cacheDownload(request, copy) {
+  try {
+    const cache = await caches.open(CACHE);
+    await cache.put(request, copy);
+  } catch {
+    // The original network response is still available to the learner.
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") {
     return;
@@ -371,7 +382,8 @@ self.addEventListener("fetch", (event) => {
     fetch(event.request)
       .then((response) => {
         if (
-          response.ok &&
+          response.status === 200 &&
+          !response.headers.get("vary")?.includes("*") &&
           // Auch die statischen Grammatikseiten und ihre Skripte gehören zum
           // installierten Release und dürfen online nicht überschrieben werden.
           !CORE.some((path) => path.split("?")[0] === url.pathname) &&
@@ -381,30 +393,38 @@ self.addEventListener("fetch", (event) => {
           !response.headers.get("content-type")?.includes("text/x-component") &&
           new URL(event.request.url).origin === self.location.origin
         ) {
-          const copy = response.clone();
-          event.waitUntil(
-            caches.open(CACHE).then((cache) => cache.put(event.request, copy)),
-          );
+          event.waitUntil(cacheDownload(event.request, response.clone()));
         }
         return response;
       })
       .catch(async () => {
-        // A failed or pending install can have another cache on this origin.
-        const cache = await caches.open(CACHE);
-        const exact = await cache.match(event.request);
-        if (exact) return exact;
-        // Lesson parameters select local content inside the same route shell.
-        if (event.request.mode === "navigate") {
-          const page = await cache.match(url.pathname);
-          if (page) return page;
-          return (
-            (await cache.match("/offline.html")) ??
-            new Response("Offline", {
-              status: 503,
-              headers: { "content-type": "text/plain; charset=utf-8" },
-            })
-          );
+        const navigation = event.request.mode === "navigate";
+        try {
+          // A failed or pending install can have another cache on this origin.
+          const cache = await caches.open(CACHE);
+          const exact = await cache.match(event.request);
+          if (exact) return exact;
+          // Lesson parameters select local content inside the same route shell.
+          if (navigation) {
+            const page = await cache.match(url.pathname);
+            if (page) return page;
+            const offline = await cache.match("/offline.html");
+            if (offline) return offline;
+          }
+        } catch {
+          // A browser can withdraw cache access after installation.
         }
+        if (navigation)
+          return new Response(
+            "Diese Seite ist offline nicht verfügbar. Verbinde dich erneut und versuche es noch einmal. Behalte deine gespeicherten Websitedaten.",
+            {
+              status: 503,
+              headers: {
+                "content-type": "text/plain; charset=utf-8",
+                "cache-control": "no-store",
+              },
+            },
+          );
         return new Response("", { status: 503 });
       }),
   );

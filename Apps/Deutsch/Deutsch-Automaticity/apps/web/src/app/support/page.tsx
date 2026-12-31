@@ -22,7 +22,11 @@ export default function SupportPage() {
     // AppShell stellt bereits das main-Landmark mit Sprunglink bereit.
     <div className="mx-auto max-w-5xl px-6 py-10 sm:px-8">
       <div className="mb-8">
-        <Link className="text-sm text-primary hover:underline" href="/">
+        <Link
+          className="text-sm text-primary hover:underline"
+          href="/"
+          prefetch={false}
+        >
           ← Zurück zur Lern-App
         </Link>
       </div>
@@ -65,6 +69,7 @@ export default function SupportPage() {
             <Link
               className="mt-3 inline-flex text-sm font-medium text-primary hover:underline"
               href="/privacy"
+              prefetch={false}
             >
               Datenschutzhinweis lesen →
             </Link>

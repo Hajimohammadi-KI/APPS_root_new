@@ -311,10 +311,15 @@ for (const width of widths) {
       await page.goto(`${base}/fertigkeiten`);
       await page.locator('[data-level="A1"] > summary').click();
       const firstSample = page
-        .getByText("نمونهٔ خواندن و شنیدن", { exact: true })
-        .locator("..");
+        .locator('[data-level="A1"] [data-receptive-sample]')
+        .first();
       await firstSample.locator("summary").first().click();
-      await expect(firstSample.getByText(/فقط همین سؤال/)).toBeVisible();
+      await expect(
+        firstSample.getByText(/این تمرین‌ها تعیین سطح نیستند/),
+      ).toBeVisible();
+      const switchTo = (name) =>
+        firstSample.getByRole("button", { name, exact: true }).click();
+      await switchTo("شنیدن");
       await firstSample
         .getByRole("button", { name: "شنیدن با صدای محلی دستگاه" })
         .click();
@@ -329,46 +334,65 @@ for (const width of widths) {
         .getByRole("button", { name: "شنیدن با صدای محلی دستگاه" })
         .click();
       assert.equal(await page.evaluate(() => window.__spoken), 1);
-      await firstSample.getByLabel("Um neun Uhr").check();
-      await firstSample.getByRole("button", { name: "بررسی پاسخ" }).click();
+      await switchTo("خواندن");
+      const reading = (sample) =>
+        sample
+          .locator('[data-receptive-mode="reading"] [data-receptive-question]')
+          .first();
+      const basic = reading(firstSample);
+      await basic.getByLabel("Um neun Uhr").check();
+      await basic.getByRole("button", { name: "بررسی پاسخ" }).click();
       await expect(
-        firstSample.getByText("هنوز درست نیست؛ متن را دوباره بررسی کن."),
+        basic.getByText("هنوز درست نیست؛ شواهد متن را دوباره بررسی کن."),
       ).toBeVisible();
-      await firstSample.getByLabel("Um zehn Uhr").check();
-      await firstSample.getByRole("button", { name: "بررسی پاسخ" }).click();
+      await basic.getByLabel("Um zehn Uhr").check();
+      await basic.getByRole("button", { name: "بررسی پاسخ" }).click();
       await expect(
-        firstSample.getByText("درست است؛ پاسخ از متن به دست می‌آید."),
+        basic.getByText("درست است؛ پاسخ از متن به دست می‌آید."),
       ).toBeVisible();
+      await switchTo("شنیدن");
       await expect(
-        firstSample.getByText(/این نتیجه سطح زبان را تعیین نمی‌کند/),
-      ).toBeVisible();
+        firstSample.locator('[data-receptive-mode="listening"] input:checked'),
+      ).toHaveCount(0);
+      await switchTo("خواندن");
+      await expect(basic.getByLabel("Um zehn Uhr")).toBeChecked();
 
       await page.getByText("Lernpfad auswählen", { exact: true }).click();
       await page.getByLabel("Niveau C2 anzeigen").check();
       await page.getByRole("button", { name: "Auswahl anwenden" }).click();
-      const c2 = page.locator('[data-level="C2"]');
-      await c2.locator("summary").first().click();
-      await c2.getByText("نمونهٔ خواندن و شنیدن", { exact: true }).click();
+      const advanced = page.locator('[data-level="C2"]');
+      await advanced.locator("summary").first().click();
+      await advanced
+        .getByText("نمونهٔ خواندن و شنیدن", { exact: true })
+        .click();
+      const c2 = reading(advanced);
       await c2
         .getByLabel(
-          "Die praktische Wirksamkeit des Entwurfs steht bereits fest.",
+          "Die praktische Wirksamkeit ist an allen Standorten nachgewiesen.",
         )
         .check();
       await c2.getByRole("button", { name: "بررسی پاسخ" }).click();
       await expect(
-        c2.getByText("هنوز درست نیست؛ متن را دوباره بررسی کن."),
+        c2.getByText("هنوز درست نیست؛ شواهد متن را دوباره بررسی کن."),
       ).toBeVisible();
       await expect(
-        c2.getByText("قانع‌کننده‌بودن نظری را از شواهد موفقیت در عمل جدا کن."),
+        c2.getByText(
+          "اطلاعات هر بخش را مقایسه کن؛ نتیجه‌ای فراتر از متن نگیر.",
+        ),
       ).toBeVisible();
       await c2
         .getByLabel(
-          "Der Entwurf ist plausibel, seine praktische Bewährung bleibt offen.",
+          "Der Entwurf ist plausibel; praktische Wirksamkeit und Übertragbarkeit bleiben offen.",
         )
         .check();
       await c2.getByRole("button", { name: "بررسی پاسخ" }).click();
       await expect(
         c2.getByText("درست است؛ پاسخ از متن به دست می‌آید."),
+      ).toBeVisible();
+      await expect(
+        c2.getByText(
+          "طرح معقول و تجربهٔ نخست مثبت است، اما سنجش منظم و تعمیم به محل‌های دیگر هنوز وجود ندارد.",
+        ),
       ).toBeVisible();
     },
   );

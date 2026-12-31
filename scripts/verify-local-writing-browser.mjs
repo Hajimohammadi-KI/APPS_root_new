@@ -622,14 +622,21 @@ try {
         : "My freind saw a kitcen and a priate near the libary.";
       await draftInput.fill(disputed);
       await page.locator("#checkBtn").click();
-      await expect(result.locator(".correction-sentence")).toHaveCount(0);
+      // W29 corrects only the unambiguous words. A partial preview must
+      // retain both unresolved spellings and let the learner choose.
+      await expect(result.locator(".correction-sentence")).toHaveText(
+        j
+          ? "Eine Fasche und eine Tasce vor der Schule."
+          : "My friend saw a kitcen and a priate near the library.",
+      );
+      await expect(result).toContainText("فقط بخش‌های مطمئن");
       await expect(result).toHaveAttribute(
         "data-correction-verdict",
         "not_assessed",
       );
       for (const token of j
-        ? ["Flasche", "Tasse", "Schule"]
-        : ["kitchen", "pirate", "friend", "library"])
+        ? ["Flasche", "Tasche", "Tasse", "Taste", "Schule"]
+        : ["kitchen", "kitten", "pirate", "private", "friend", "library"])
         await expect(result).toContainText(token);
       await expect(draftInput).toHaveValue(disputed);
       assert.deepEqual(errors, []);

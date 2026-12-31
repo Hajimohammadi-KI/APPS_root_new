@@ -163,6 +163,78 @@ for (const product of products) {
       );
     }
   });
+
+  test(`${product.prefix} keeps successful downloads usable when runtime caching is unavailable`, async () => {
+    type FetchEvent = {
+      request: Request;
+      respondWith: (response: Promise<Response>) => void;
+      waitUntil: (promise: Promise<unknown>) => void;
+    };
+    const source = await readFile(product.path, "utf8");
+    for (const mode of [
+      "normal",
+      "partial",
+      "vary",
+      "blocked",
+      "full",
+      "offline",
+    ]) {
+      let serve: ((event: FetchEvent) => void) | undefined;
+      let writes = 0;
+      const background: Promise<unknown>[] = [];
+      vm.runInNewContext(source, {
+        URL,
+        Response,
+        self: {
+          location: { origin: "https://app.example" },
+          addEventListener(name: string, handler: (event: FetchEvent) => void) {
+            if (name === "fetch") serve = handler;
+          },
+        },
+        fetch: async () => {
+          if (mode === "offline") throw Error("offline");
+          return new Response("download", {
+            status: mode === "partial" ? 206 : 200,
+            headers: mode === "vary" ? { Vary: "*" } : {},
+          });
+        },
+        caches: {
+          open: async () => {
+            if (mode === "blocked" || mode === "offline")
+              throw new DOMException("Unavailable", "SecurityError");
+            return {
+              put: async () => {
+                writes++;
+                if (mode === "full")
+                  throw new DOMException("Full", "QuotaExceededError");
+              },
+            };
+          },
+        },
+      });
+      const request = new Request("https://app.example/extra");
+      if (mode === "offline")
+        Object.defineProperty(request, "mode", { value: "navigate" });
+      let result: Promise<Response> | undefined;
+      serve!({
+        request,
+        respondWith(value) {
+          result = value;
+        },
+        waitUntil(value) {
+          background.push(value);
+        },
+      });
+      const response = await result!;
+      expect(response.status).toBe(
+        mode === "offline" ? 503 : mode === "partial" ? 206 : 200,
+      );
+      if (mode !== "offline") expect(await response.text()).toBe("download");
+      else expect((await response.text()).length).toBeGreaterThan(10);
+      await Promise.all(background);
+      expect(writes).toBe(mode === "normal" || mode === "full" ? 1 : 0);
+    }
+  });
   test(`${product.prefix} never overwrites installed HTML with flight data or a page from a later build`, async () => {
     const handlers: Record<
       string,

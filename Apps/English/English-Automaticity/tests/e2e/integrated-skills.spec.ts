@@ -149,7 +149,7 @@ test("plays original listening and opens the exact speaking lesson in the studio
   const historyLength = await page.evaluate(() => window.history.length);
   await page.getByRole("button", { name: "Return to lesson" }).click();
 
-  await expect(page).toHaveURL(/\/?screen=integrated-skills$/);
+  await expect(page).toHaveURL(/\/integrated-skills$/);
   await expect(
     page.getByRole("heading", { level: 1, name: "Integrated Skills Path" }),
   ).toBeVisible();

@@ -3,7 +3,7 @@
 // Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
 // Refresh the device report layout without clearing saved learner observations.
 // Refresh English and German review forms without touching learner choices.
-const CACHE = "english-automaticity-web-2026.12.30.24";
+const CACHE = "english-automaticity-web-2026.12.31.1";
 // Every Next.js document, including the fallback, needs its own build assets.
 const APP_PAGES = [
   "/",
@@ -333,6 +333,17 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Runtime downloads are optional. A full or disabled cache must not
+// reject the fetch event or invalidate the installed offline release.
+async function cacheDownload(request, copy) {
+  try {
+    const cache = await caches.open(CACHE);
+    await cache.put(request, copy);
+  } catch {
+    // The original network response is still available to the learner.
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
@@ -375,7 +386,8 @@ self.addEventListener("fetch", (event) => {
     fetch(event.request)
       .then((response) => {
         if (
-          response.ok &&
+          response.status === 200 &&
+          !response.headers.get("vary")?.includes("*") &&
           // Auch die statischen Grammatikseiten und ihre Skripte gehören zum
           // installierten Release und dürfen online nicht überschrieben werden.
           !PRECACHE.some((path) => path.split("?")[0] === url.pathname) &&
@@ -385,24 +397,38 @@ self.addEventListener("fetch", (event) => {
           !response.headers.get("content-type")?.includes("text/x-component") &&
           new URL(event.request.url).origin === self.location.origin
         ) {
-          const copy = response.clone();
-          event.waitUntil(
-            caches.open(CACHE).then((cache) => cache.put(event.request, copy)),
-          );
+          event.waitUntil(cacheDownload(event.request, response.clone()));
         }
         return response;
       })
       .catch(async () => {
-        // A failed or pending install can have another cache on this origin.
-        const cache = await caches.open(CACHE);
-        const exact = await cache.match(event.request);
-        if (exact) return exact;
-        // Lesson parameters select local content inside the same route shell.
-        if (event.request.mode === "navigate") {
-          const page = await cache.match(url.pathname);
-          if (page) return page;
-          return (await cache.match("/offline")) ?? Response.error();
+        const navigation = event.request.mode === "navigate";
+        try {
+          // A failed or pending install can have another cache on this origin.
+          const cache = await caches.open(CACHE);
+          const exact = await cache.match(event.request);
+          if (exact) return exact;
+          // Lesson parameters select local content inside the same route shell.
+          if (navigation) {
+            const page = await cache.match(url.pathname);
+            if (page) return page;
+            const offline = await cache.match("/offline");
+            if (offline) return offline;
+          }
+        } catch {
+          // A browser can withdraw cache access after installation.
         }
+        if (navigation)
+          return new Response(
+            "This page is unavailable offline. Reconnect and try again. Keep your saved site data.",
+            {
+              status: 503,
+              headers: {
+                "content-type": "text/plain; charset=utf-8",
+                "cache-control": "no-store",
+              },
+            },
+          );
         return Response.error();
       }),
   );

@@ -27,7 +27,7 @@ test("Automatik-Mission speichert den Schreibnachweis dauerhaft", async ({
   await page.goto("/automatik");
 
   await expect(
-    page.getByRole("heading", { name: "Automatik-Mission" }),
+    page.getByRole("heading", { name: "Dein nächster Schritt im Lernweg" }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: /2\. Automatisieren & schreiben/ })
@@ -69,10 +69,10 @@ test("Automatik-Mission bleibt auf dem Smartphone bedienbar", async ({
 
   await expect(page).toHaveURL(/\/automatik$/);
   await expect(
-    page.getByRole("heading", { name: "Automatik-Mission" }),
+    page.getByRole("heading", { name: "Dein nächster Schritt im Lernweg" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Nachweis starten" }),
+    page.getByRole("button", { name: "Übung starten" }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: /2\. Automatisieren & schreiben/ }),
@@ -87,4 +87,64 @@ test("Automatik-Mission bleibt auf dem Smartphone bedienbar", async ({
   );
   expect(hasHorizontalOverflow).toBe(false);
   expect(consoleErrors).toEqual([]);
+});
+
+test("an interrupted history write keeps the journal and permits one clean retry", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const historyKey = "automaticity:learning-evidence:v1";
+  const stateKey = "GrammarAutomaticityV11_de";
+  await selectWeilMission(page);
+  await page.goto("/automatik");
+  await page
+    .getByRole("button", { name: /2\. Automatisieren & schreiben/ })
+    .click();
+  const field = page.getByLabel("Nebensatz mit weil-Tagebuch");
+  const save = page.getByRole("button", {
+    name: "Schreiben analysieren und speichern",
+  });
+  const text = JOURNAL;
+  await field.fill(text);
+  const attempts = () =>
+    page.evaluate(
+      (key) =>
+        JSON.parse(localStorage.getItem(key) ?? "{}").attempts?.length ?? 0,
+      stateKey,
+    );
+  const previous = await attempts();
+  await page.evaluate((key) => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (
+        name === key &&
+        sessionStorage.getItem("test-release-write") !== "yes"
+      )
+        throw new DOMException("Test quota", "QuotaExceededError");
+      return write.call(this, name, value);
+    };
+  }, historyKey);
+  await save.click();
+  await expect(
+    page.getByText(/Übungsverlauf konnte nicht gespeichert werden/),
+  ).toBeVisible();
+  expect(await attempts()).toBe(previous);
+  await expect(field).toHaveValue(text);
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), historyKey),
+  ).toBeNull();
+  await page.evaluate(() =>
+    sessionStorage.setItem("test-release-write", "yes"),
+  );
+  await save.click();
+  await expect(page.getByText(/Tagebuch gespeichert/).first()).toBeVisible();
+  await expect.poll(attempts).toBe(previous + 1);
+  expect(
+    await page.evaluate(
+      (key) => JSON.parse(localStorage.getItem(key) ?? "{}").responses.length,
+      historyKey,
+    ),
+  ).toBe(1);
+  expect(errors).toEqual([]);
 });

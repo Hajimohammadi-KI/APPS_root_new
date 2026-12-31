@@ -72,7 +72,7 @@ function ConnectionDiagnostics() {
           : statusCopy[status]
       }
       aria-live="polite"
-      className="hidden min-h-9 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-bold text-foreground lg:inline-flex"
+      className="inline-flex min-h-11 max-w-full items-center gap-2 whitespace-normal text-start rounded-full border border-border bg-card px-3 text-xs font-bold text-foreground"
       disabled={status === "checking" || status === "device"}
       onClick={() => {
         // Erneut prüfen, ohne die Seite und damit einen ungespeicherten

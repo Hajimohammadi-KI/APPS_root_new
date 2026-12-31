@@ -33,6 +33,89 @@ test("conditional German drafts can keep a local preview", () => {
   ])
     expect(recognizes(draft)).toBe(false);
 });
+test("German repairs preserve word order, location, punctuation and unrelated clauses", () => {
+  const script = readFileSync(
+    new URL(
+      "../Apps/Deutsch/Deutsch-Automaticity/apps/web/public/replacements/de/grammar-runtime.js",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const section = (start, end) => {
+    const pos = script.indexOf(start);
+    expect(pos).toBeGreaterThan(-1);
+    expect(script.indexOf(end, pos)).toBeGreaterThan(pos);
+    return script.slice(pos, script.indexOf(end, pos));
+  };
+  const { closed, open } = runInNewContext(
+    section("const localClosedFeedback =", "const closedAnswerCheck =") +
+      section("const localEsGibtFeedback =", "let progress =") +
+      "({ closed: localClosedFeedback, open: localEsGibtFeedback })",
+    {
+      normalize: (s) => s.trim().toLowerCase(),
+      localizedMessage: (m) => m.Deutsch,
+      escapeHtml: (s) => s,
+    },
+  );
+  for (const [input, output] of [
+    [
+      "Es gibt ein Supermarkt in meiner Straße.",
+      "Es gibt einen Supermarkt in meiner Straße.",
+    ],
+    [
+      "In meiner Straße gibt es eine Supermarkt!",
+      "In meiner Straße gibt es einen Supermarkt!",
+    ],
+    ["Gibt es ein Supermarkt in Bonn?", "Gibt es einen Supermarkt in Bonn?"],
+    [
+      "In meine Straße gibt es einen Supermarkt.",
+      "In meiner Straße gibt es einen Supermarkt.",
+    ],
+    [
+      "Es gibt eine Spermarket im Strasse.",
+      "Es gibt einen Supermarkt in der Straße.",
+    ],
+    [
+      "Es gibt einen Supermarkt im Straße.",
+      "Es gibt einen Supermarkt in der Straße.",
+    ],
+    [
+      "In der Nähe gibt es ein Supermarkt und ein Café.",
+      "In der Nähe gibt es einen Supermarkt und ein Café.",
+    ],
+  ]) {
+    for (const check of [open, closed]) {
+      const issue = check(input, "Es gibt einen Supermarkt in Berlin.");
+      expect(issue?.corrected).toBe(output);
+      expect(issue.points.length).toBeGreaterThan(0);
+      expect(check(output)).toBeNull();
+    }
+  }
+  for (const answer of [
+    "Es gibt ein Supermarktgebäude in Köln.",
+    "Es gibt ein Supermarkt-Angebot.",
+    "Es gibt einen Supermarkt und ein Kino.",
+    "Gibt es ein Problem mit dem Supermarkt?",
+    "Es gibt eine Apotheke in meiner Straße.",
+    "Es gibt ein Café im Straßenviertel.",
+  ]) {
+    expect(open(answer)).toBeNull();
+    expect(closed(answer)).toBeNull();
+  }
+  expect(closed("Ich sehe der Mann heute.").corrected).toBe(
+    "Ich sehe den Mann heute.",
+  );
+  expect(closed("Ich gebe der Mann dem Buch zurück!").corrected).toBe(
+    "Ich gebe dem Mann das Buch zurück!",
+  );
+  expect(
+    open("Ich weiß, dass es in meiner Stadt viele Parks gibt."),
+  ).toBeNull();
+  expect(open("In meiner Stadt viele Parks!").corrected).toBe(
+    "In meiner Stadt gibt es viele Parks!",
+  );
+});
+
 for (const app of [
   "English/English-Automaticity",
   "Deutsch/Deutsch-Automaticity",
@@ -72,8 +155,17 @@ for (const app of [
     const listeners = new Map();
     const pending = [];
     const key = (url) => new URL(url, origin).href.slice(origin.length);
-    const marker = JSON.parse(readFileSync(new URL(`../Apps/${app}/apps/web/public/web-release.json`, import.meta.url), "utf8"));
-    const current = (de ? "deutschflow-web-" : "english-automaticity-web-") + marker.release;
+    const marker = JSON.parse(
+      readFileSync(
+        new URL(
+          `../Apps/${app}/apps/web/public/web-release.json`,
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    const current =
+      (de ? "deutschflow-web-" : "english-automaticity-web-") + marker.release;
     const staging = current + "-install-stage";
     const stores = new Map();
     async function fetchAsset(request) {
@@ -117,15 +209,18 @@ for (const app of [
         skipWaiting() {},
       },
       caches: {
-        has: async name => stores.has(name),
-        delete: async name => stores.delete(name),
+        has: async (name) => stores.has(name),
+        delete: async (name) => stores.delete(name),
         open: async (name) => {
           if (!stores.has(name)) stores.set(name, new Map());
           const entries = stores.get(name);
           return {
-            keys: async () => [...entries.keys()].map(path => ({url: new URL(path, origin).href})),
-            match: async req => entries.get(key(req))?.clone(),
-            delete: async req => entries.delete(key(req)),
+            keys: async () =>
+              [...entries.keys()].map((path) => ({
+                url: new URL(path, origin).href,
+              })),
+            match: async (req) => entries.get(key(req))?.clone(),
+            delete: async (req) => entries.delete(key(req)),
             put: async (req, response) => {
               if (name === current && cached.length === 0) {
                 // Erst der vollstaendige Staging-Cache darf aktiviert werden.

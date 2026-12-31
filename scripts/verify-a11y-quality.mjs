@@ -143,8 +143,38 @@ async function exercise(browser, base, de, viewport) {
     await enter(submit);
     await focus(verdict);
     await expect(page.locator("[data-verdict=match]")).toBeVisible();
+    // A block above the next question can expand one frame after focus
+    // moves. Simulate late layout without waiting for a particular font.
+    await page.evaluate(() => {
+      const resize = (event) => {
+        if (event.target.id !== "conversation-question") return;
+        document.removeEventListener("focusin", resize);
+        const heading = event.target;
+        requestAnimationFrame(() => {
+          heading.style.marginBlockStart = window.innerHeight + 10 + "px";
+          heading.dataset.resized = "true";
+        });
+      };
+      document.addEventListener("focusin", resize);
+    });
     await enter("[data-advance]");
+    await page
+      .locator("#conversation-question[data-resized]")
+      .waitFor({ state: "attached" });
     await focus("#conversation-question");
+    // Explicit scrolling wins even if the question still has keyboard focus.
+    await page.evaluate(async () => {
+      window.dispatchEvent(new WheelEvent("wheel", { deltaY: -500 }));
+      window.scrollTo({ top: 0, behavior: "instant" });
+      for (let frame = 0; frame < 4; frame++)
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    await expect(page.locator("#conversation-question")).toBeFocused();
+    await expect(page.locator("#conversation-question")).not.toBeInViewport();
+    await page.locator("#conversation-question").evaluate((heading) => {
+      heading.style.removeProperty("margin-block-start");
+      delete heading.dataset.resized;
+    });
     await checkEditor(
       spoken,
       finish,

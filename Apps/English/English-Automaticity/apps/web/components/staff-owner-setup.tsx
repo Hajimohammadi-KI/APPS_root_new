@@ -99,8 +99,8 @@ export function StaffOwnerSetup({
       <h2>{t("Create owner account", "Eigentümerkonto erstellen")}</h2>
       <p>
         {t(
-          "Choose your own email and password. This account manages staff access for both apps. The private activation key prevents anyone else from claiming ownership.",
-          "Eigene E-Mail-Adresse und eigenes Passwort festlegen. Dieses Konto verwaltet den Zugang für beide Apps. Der private Aktivierungsschlüssel schützt die erstmalige Einrichtung.",
+          "Choose your email and password. This account manages staff access for this app only. Use this app’s private activation key. Set up the other app separately.",
+          "Wähle deine E-Mail-Adresse und dein Passwort. Dieses Konto verwaltet den Zugang nur für diese App. Verwende den privaten Aktivierungsschlüssel dieser App. Richte die andere App separat ein.",
         )}
       </p>
       <form

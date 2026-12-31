@@ -1,24 +1,35 @@
+import { signInAsTestStaff } from "./staff";
 import { expect, test } from "@playwright/test";
 
 test("Startseite und aktiver Tagesweg zeigen denselben ehrlichen Lernstand", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Willkommen" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await expect(
-    page.getByText(
-      "Nach deiner ersten gespeicherten Übung beginnt hier dein echtes Diagramm.",
-    ),
+    page.getByRole("heading", { level: 1, name: "Willkommen!" }),
   ).toBeVisible();
-
+  await expect(page.locator(".lh-settings")).toContainText("Übungsniveau A1");
+  await expect(
+    page.getByText("Auf diesem Gerät gespeichert. Abgleich ist optional."),
+  ).toBeVisible();
+  await expect(page.locator(".lh-primary")).toHaveAttribute(
+    "href",
+    /[?&]level=A1(&|$)/,
+  );
   await page.goto("/heute");
   await expect(
-    page.getByRole("heading", { name: "Deine heutige 15-Minuten-Lernmission" }),
+    page.getByRole("heading", { level: 1, name: "Sieben zusätzliche Übungen" }),
   ).toBeVisible();
-  await expect(page.getByText("sein: bin/ist/sind · A1")).toBeVisible();
+  await expect(
+    page.getByText("Personalpronomen und sein · A1", { exact: true }).first(),
+  ).toBeVisible();
   await expect(page.getByText("0 von 7 Aktivitäten erledigt")).toBeVisible();
-  await expect(page.getByText("0% geprüfte Beherrschung")).toBeVisible();
-  await expect(page.getByText("Lokaler App-Dienst bereit")).toBeVisible();
+  await expect(page.locator(".activity")).toHaveCount(7);
+  await expect(
+    page.getByText("Üben auf diesem Gerät", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/[0-9]+% geprüfte Beherrschung/i)).toHaveCount(0);
 });
 
 test("Phase drei hält Status und Öffnen-Aktion im schmalen Desktop-Kartenrahmen", async ({
@@ -29,6 +40,7 @@ test("Phase drei hält Status und Öffnen-Aktion im schmalen Desktop-Kartenrahme
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto("/heute");
 
+  await expect(page.locator(".cards.three .activity")).toHaveCount(3);
   const escapedControls = await page
     .locator(".cards.three .activity")
     .evaluateAll((cards) =>
@@ -52,24 +64,24 @@ test("Navigationsüberschriften falten nur ihre eigene Linkgruppe", async ({
   page,
 }) => {
   await page.goto("/heute");
-  const heading = page.getByRole("button", {
-    name: /Grammatik und Deutsch lernen/,
-  });
-  const linkedItem = page.getByRole("button", { name: "Grammatik-Labor" });
-
-  await expect(heading).toHaveAttribute("aria-expanded", "true");
+  const tools = page.locator("nav details").first();
+  const heading = tools.locator("summary");
+  const linkedItem = tools.locator('a[href="/heute"]');
+  const grammar = page.locator('nav a[href="/grammatik"]').first();
+  await expect(linkedItem).toBeVisible();
   await heading.click();
-  await expect(heading).toHaveAttribute("aria-expanded", "false");
   await expect(linkedItem).toBeHidden();
+  await expect(grammar).toBeVisible();
   await heading.click();
   await expect(linkedItem).toBeVisible();
+  await expect(grammar).toBeVisible();
 });
 
 test("Integrierte Fertigkeiten verwendet den kanonischen App-Pfad", async ({
   page,
 }) => {
   await page.goto("/heute");
-  await page.getByRole("button", { name: "Integrierte Fertigkeiten" }).click();
+  await page.locator('nav a[href="/fertigkeiten"]').first().click();
   await expect(page).toHaveURL(/\/fertigkeiten$/);
 });
 
@@ -92,7 +104,7 @@ test("Gesprächsstudio kehrt ohne Verlaufsschleife zum Tageskontext zurück", as
 
   await expect(page).toHaveURL(/\/heute$/);
   await expect(
-    page.getByRole("heading", { name: "Deine heutige 15-Minuten-Lernmission" }),
+    page.getByRole("heading", { name: "Sieben zusätzliche Übungen" }),
   ).toBeVisible();
   expect(await page.evaluate(() => window.history.length)).toBe(historyLength);
 });
@@ -101,14 +113,16 @@ test("Interaktive Kästen zeigen Hover und Fokus bei korrekter Schreibrichtung",
   page,
 }) => {
   await page.goto("/heute");
-  const menuItem = page.getByRole("button", { name: "Grammatik-Labor" });
-
-  // Hover and keyboard focus use the same semantic control instead of a mouse-only effect.
+  const menuItem = page.locator('nav a[href="/grammatik"]').first();
+  const background = () =>
+    menuItem.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const initial = await background();
   await menuItem.hover();
-  expect(
-    await menuItem.evaluate((element) => getComputedStyle(element).boxShadow),
-  ).not.toBe("none");
+  await expect.poll(background).not.toBe(initial);
   await menuItem.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(menuItem).toBeFocused();
   expect(
     await menuItem.evaluate(
       (element) => getComputedStyle(element).outlineStyle,
@@ -142,11 +156,15 @@ test("Lokaler Dienst kann ohne Seitenverlust erneut geprüft werden", async ({
       status: serviceReady ? 200 : 503,
     });
   });
-  await page.goto("/");
-
+  await page.goto("/staff/developer");
+  await expect(page).toHaveURL(/\/staff\?returnTo=/);
+  await signInAsTestStaff(page, "developer");
+  await page.goto("/staff/developer");
   const retry = page.getByRole("button", {
     name: "Lokalen App-Dienst erneut prüfen",
   });
+  await expect(retry).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(retry).toBeVisible();
   serviceReady = true;
   await retry.click();
@@ -164,8 +182,14 @@ test("Mikrofonfehler bietet Tippen als Wiederherstellung an", async ({
       value: undefined,
     });
   });
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "deutsch-automaticity:explanation-language",
+      "Deutsch",
+    ),
+  );
   await page.goto("/studio");
-  await page.getByRole("button", { name: "Record", exact: true }).click();
+  await page.getByRole("button", { name: "Aufnehmen", exact: true }).click();
 
   await expect(
     page.getByRole("button", { name: "Durch Tippen fortfahren" }),

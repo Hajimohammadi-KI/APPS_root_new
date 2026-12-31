@@ -132,8 +132,10 @@ async function chooseStudioLevel(page, base, level, navigate = true) {
     page.locator(".speech-practice:has(.pronunciation-coach)"),
   ).toHaveCount(1);
   await expect(page.locator(".pronunciation-coach")).toHaveCount(1);
+  // The guidance paragraphs can have their own language. Only the lesson
+  // heading identifies the active level and topic in the target language.
   await expect(
-    page.locator(".conversation-followup-card > p[lang]").first(),
+    page.locator('.conversation-followup-card > p[lang][dir="ltr"] > strong'),
   ).toContainText(level);
 }
 
@@ -269,10 +271,10 @@ async function verifyStudio(page, base, language, level) {
 }
 
 async function showEnglishWord(page, word) {
-  const show = page.getByRole("button", { name: "Show support", exact: true });
-  if (await show.isVisible()) await show.click();
+  // Reading opens support once the linked lesson has hydrated. Avoid
+  // clicking the transient button from the previous lesson during startup.
   const card = page.locator(`[data-vocabulary-word="${word}"]`);
-  await expect(card).toBeVisible();
+  await expect(card).toBeVisible({ timeout: 20000 });
   if (!(await card.evaluate((element) => element.open)))
     await card.locator(":scope > summary").click();
   return card;
@@ -362,6 +364,9 @@ async function verifyVocabulary(page, base, language) {
       .getByRole("button", { name: "Hide support", exact: true })
       .click();
     await expect(card.locator("textarea")).not.toBeVisible();
+    await page
+      .getByRole("button", { name: "Show support", exact: true })
+      .click();
     card = await open();
     await expect(card.locator("textarea")).toHaveValue(note);
   }
@@ -451,9 +456,15 @@ async function blockedNote(base, width) {
         waitUntil: "networkidle",
       },
     );
+    const alert = recovery.page.locator("main[role=alert]");
+    await expect(alert).toContainText(
+      "This browser blocked access to saved progress",
+      { timeout: 20000 },
+    );
+    await expect(alert).toContainText("Keep your existing site data");
     await expect(
-      recovery.page.getByText("Learning data needs recovery", { exact: true }),
-    ).toBeVisible();
+      alert.getByRole("link", { name: "Practice without saving" }),
+    ).toHaveAttribute("href", "/daily");
     assert.deepEqual(recovery.errors, []);
   } finally {
     await recovery.context.close();
@@ -481,6 +492,9 @@ async function blockedNote(base, width) {
     );
     await page
       .getByRole("button", { name: "Hide support", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Show support", exact: true })
       .click();
     card = await showEnglishWord(page, "corroborate");
     await expect(card.locator("textarea")).toHaveValue(note);

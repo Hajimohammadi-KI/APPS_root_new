@@ -1,6 +1,10 @@
 /** قرارداد مشترک API آلمانی؛ اعتبارسنجی شکل داده از تصمیم آموزشی و ذخیرهٔ وضعیت زبان‌آموز جداست. */
 import { z } from "zod";
 
+// Browser validation uses the interpreter. Even Zod's capability probe
+// for dynamic code generation violates the production script policy.
+if ("document" in globalThis) z.config({ jitless: true });
+
 /** شناسهٔ نسخهٔ قرارداد API است؛ تغییر آن تصمیم انتشار است و نباید از دادهٔ درخواست گرفته شود. */
 export const apiVersion = "v1" as const;
 

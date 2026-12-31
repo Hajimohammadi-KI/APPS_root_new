@@ -112,6 +112,23 @@ try {
       },
       { sessionKey, taskKey, eventKey, sessionBytes, eventBytes },
     );
+    await context.addInitScript((lang) => {
+      const key =
+        lang === "en"
+          ? "english-explanation-language"
+          : "deutsch-automaticity:explanation-language";
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, lang);
+    }, language);
+    const openArchive = async () => {
+      await page
+        .getByText(
+          language === "en"
+            ? "View earlier task and saved response"
+            : "Frühere Aufgabe und gespeicherte Antwort ansehen",
+          { exact: true },
+        )
+        .click();
+    };
     const asset = await context.request.get(
       base + "/learning-core/practice.js",
     );
@@ -128,6 +145,7 @@ try {
     const archived = page.getByRole("textbox", {
       name: language === "en" ? "Archived response" : "Archivierte Antwort",
     });
+    await openArchive();
     await expect(archived).toHaveValue(savedText);
     assert.equal(await archived.getAttribute("readonly"), "");
     await expect(
@@ -151,50 +169,39 @@ try {
     await page.screenshot({
       path: resolve(folder, `${language}-archived-draft.png`),
     });
+    // The preview and the active lesson both display learner-facing
+    // instructions. The underlying authored prompt is preserved separately.
+    const preview = await page
+      .locator(".task-panel > .task-prompt")
+      .innerText();
+    assert(preview.trim());
     await page
       .getByRole("button", {
         name:
-          language === "en" ? "Open replacement exercise" : "Neue Übung öffnen",
+          language === "en"
+            ? "Continue with the updated exercise"
+            : "Mit der neuen Übung fortfahren",
         exact: true,
       })
       .click();
-    await expect(page.locator(".task-prompt")).toHaveText(replacement.prompt);
-    await expect(
-      page.getByRole("textbox", {
-        name: language === "en" ? "Your response" : "Deine Antwort",
-        exact: true,
-      }),
-    ).toHaveValue("");
+    await expect(page.locator("#practice-prompt")).toContainText(preview);
+    assert.equal(new URL(page.url()).searchParams.get("task"), replacement.id);
+    const writing = page.locator("#practice-response");
+    await expect(writing).toHaveValue("");
     assert.deepEqual(await originalStored(), {
       draft: sessionBytes,
       attempt: eventBytes,
     });
     const response = language === "en" ? "I am ready." : "Ich habe heute Zeit.";
-    await page
-      .getByRole("textbox", {
-        name: language === "en" ? "Your response" : "Deine Antwort",
-        exact: true,
-      })
-      .fill(response);
+    await writing.fill(response);
     await page.reload();
+    await expect(writing).toHaveValue(response);
+    const submit = page.locator("#practice-root form button[type=submit]");
+    await submit.click();
+    await expect(page.locator(".lesson-result")).toBeVisible();
     await expect(
-      page.getByRole("textbox", {
-        name: language === "en" ? "Your response" : "Deine Antwort",
-        exact: true,
-      }),
-    ).toHaveValue(response);
-    await page
-      .getByRole("button", {
-        name: language === "en" ? "Save and check" : "Speichern und prüfen",
-        exact: true,
-      })
-      .click();
-    await expect(
-      page.getByRole("button", {
-        name: language === "en" ? "Save and check" : "Speichern und prüfen",
-        exact: true,
-      }),
-    ).toBeDisabled();
+      page.locator("#practice-root form button[type=submit]:enabled"),
+    ).toHaveCount(0);
     await expect
       .poll(() =>
         page.evaluate(
@@ -230,6 +237,11 @@ try {
       (row) => row.type === "attempt" && row.task.id === replacement.id,
     );
     assert(attempt);
+    assert.equal(attempt.task.version, replacement.version);
+    assert.equal(
+      attempt.task.definitionSha256,
+      hash(JSON.stringify(replacement)),
+    );
     assert.equal(attempt.response.text, response);
     assert(
       events
@@ -244,16 +256,35 @@ try {
     });
     const retiredIds = new Set(unit.retiredTasks.map((row) => row.taskId));
     for (let step = 0; step < 8; step++) {
-      await page
-        .getByRole("button", {
-          name: language === "en" ? "Next task" : "Nächste Aufgabe",
-          exact: true,
-        })
-        .click();
-      await expect(page.locator(".task-prompt")).toBeVisible();
-      assert(!retiredIds.has(new URL(page.url()).searchParams.get("task")));
+      const current = new URL(page.url()).searchParams.get("task");
+      const options = page.locator("details.practice-stage-options");
+      if (!(await options.evaluate((node) => node.open)))
+        await options.locator("summary").click();
+      const next = options.getByRole("button", {
+        name: language === "en" ? "Next task" : "Nächste Aufgabe",
+        exact: true,
+      });
+      if (await next.isVisible()) {
+        await next.click();
+      } else {
+        // After submission or the last step, choose another available stage.
+        const stages = options.locator(
+          "button[data-cycle-stage][aria-pressed=false]:enabled",
+        );
+        const count = await stages.count();
+        assert(count > 0);
+        await stages.nth(step % count).click();
+      }
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get("task"))
+        .not.toBe(current);
+      await expect(page.locator("#practice-prompt")).toBeVisible();
+      const selected = new URL(page.url()).searchParams.get("task");
+      assert(unit.tasks.some((row) => row.id === selected));
+      assert(!retiredIds.has(selected));
     }
     await page.goto(`${base}/practice?task=${encodeURIComponent(task.id)}`);
+    await openArchive();
     await expect(archived).toHaveValue(savedText);
     assert.deepEqual(await originalStored(), {
       draft: sessionBytes,
@@ -316,7 +347,22 @@ try {
       },
       { language, spoken, sessionKey, session },
     );
+    // Capture only the synthetic blob handed to the native player. The app
+    // allows media playback, while its content policy can block fetch(blob:).
+    await page.addInitScript(() => {
+      const create = URL.createObjectURL.bind(URL);
+      const recordings = new Map();
+      URL.createObjectURL = (blob) => {
+        const url = create(blob);
+        if (blob instanceof Blob && blob.type.startsWith("audio/"))
+          recordings.set(url, blob);
+        return url;
+      };
+      window.archivedRecordingBytes = (url) =>
+        recordings.get(url).arrayBuffer();
+    });
     await page.goto(`${base}/practice?task=${encodeURIComponent(spoken.id)}`);
+    await openArchive();
     await expect(archived).toHaveValue("Archived spoken transcript");
     const audio = page.locator("audio");
     await expect(audio).toHaveCount(1);
@@ -324,7 +370,7 @@ try {
       .poll(() => audio.evaluate((player) => player.duration))
       .toBe(1);
     const archivedAudioHash = await audio.evaluate(async (player) => {
-      const bytes = await (await fetch(player.src)).arrayBuffer();
+      const bytes = await window.archivedRecordingBytes(player.currentSrc);
       return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
         .map((value) => value.toString(16).padStart(2, "0"))
         .join("");
@@ -333,7 +379,9 @@ try {
     await page
       .getByRole("button", {
         name:
-          language === "en" ? "Open replacement exercise" : "Neue Übung öffnen",
+          language === "en"
+            ? "Continue with the updated exercise"
+            : "Mit der neuen Übung fortfahren",
         exact: true,
       })
       .click();

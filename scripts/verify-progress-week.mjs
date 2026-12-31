@@ -107,11 +107,35 @@ async function check(language, address) {
       .fill(
         en ? "They are in another room." : "Wir sind in einem anderen Raum.",
       );
+    // A real clock correction can put wall time before the start of the task.
+    // Keep the original answer while excluding this interval from latency.
+    await page.clock.setFixedTime(new Date(date(1).getTime() - 2_000));
     await page.locator(".task-panel form button[type=submit]").click();
     await expect(page.locator(".lesson-result")).toHaveAttribute(
       "data-result",
       "unscored",
     );
+    const recorded = await page.evaluate((lang) => {
+      const prefix = "automaticity:v2:" + lang + ":";
+      const { submittedId } = JSON.parse(
+        localStorage.getItem(prefix + "session"),
+      );
+      return Object.keys(localStorage)
+        .filter((name) => name.startsWith(prefix + "event:"))
+        .map((name) => JSON.parse(localStorage.getItem(name)))
+        .find((event) => event.type === "attempt" && event.id === submittedId);
+    }, language);
+    assert.equal(
+      recorded.response.text,
+      en ? "They are in another room." : "Wir sind in einem anderen Raum.",
+    );
+    assert.deepEqual(recorded.timing, {
+      startedAt: recorded.at,
+      activeMs: null,
+      firstInputMs: null,
+      source: "unavailable",
+    });
+    await page.clock.setFixedTime(date(1));
     await page.goto(progress);
     await expect(goal).toHaveAttribute("value", "1");
     await expect(lessons).toHaveAttribute("data-completed-lessons", "0");

@@ -27,6 +27,27 @@ body {
   margin: 0 auto;
   padding: 32px 24px 64px;
 }
+/* The recovery links must work even when the practice script never arrives.
+   Keep them out of the tab order during a normal, brief startup. */
+.practice-start-help {
+  animation: show-practice-help 0s 4s backwards;
+}
+@keyframes show-practice-help {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+.practice-start-help a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-inline-end: 16px;
+  color: #075f54;
+  font-weight: 600;
+}
 h1,
 h2,
 h3,

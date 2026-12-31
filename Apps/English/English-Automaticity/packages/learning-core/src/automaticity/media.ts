@@ -1,5 +1,9 @@
 import { sha256 } from "./backup";
-import type { Language } from "./contracts";
+import {
+  type AttemptEvent,
+  type Language,
+  RESPONSE_CLOCK_TOLERANCE_MS,
+} from "./contracts";
 export interface StoredRecording {
   id: string;
   blob: Blob;
@@ -21,10 +25,21 @@ function openMedia(
     req.onerror = () => reject(req.error);
   });
 }
+type RecordingInput = Omit<StoredRecording, "sha256">;
+export function storeRecording(
+  factory: IDBFactory,
+  input: RecordingInput,
+): Promise<StoredRecording>;
+export function storeRecording(
+  factory: IDBFactory,
+  input: RecordingInput,
+  maySave: () => Promise<boolean>,
+): Promise<StoredRecording | null>;
 export async function storeRecording(
   factory: IDBFactory,
-  input: Omit<StoredRecording, "sha256">,
-): Promise<StoredRecording> {
+  input: RecordingInput,
+  maySave?: () => Promise<boolean>,
+): Promise<StoredRecording | null> {
   if (!input.blob.size || input.durationMs <= 0)
     throw new Error("No playable recording was captured.");
   const row = {
@@ -33,6 +48,9 @@ export async function storeRecording(
   };
   const db = await openMedia(factory, input.language);
   try {
+    // Both hashing and opening IndexedDB may take time. Check the latest
+    // preference after both operations and before starting the transaction.
+    if (maySave && !(await maySave())) return null;
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction("audio", "readwrite");
       tx.objectStore("audio").put(row);
@@ -95,4 +113,35 @@ export class ResponseTimer {
       firstInputMs: this.first === null ? null : Math.round(this.first),
     };
   }
+}
+
+/** A wall clock can pause or jump while performance.now keeps advancing.
+ * Keep the response, but never turn an incompatible interval into evidence.
+ * After a rollback, the only known time is the instant we captured the answer.
+ */
+export function captureResponseTiming(
+  startedAt: string,
+  capturedAt: string,
+  measured: ReturnType<ResponseTimer["read"]> | undefined,
+): AttemptEvent["timing"] {
+  const elapsed = Date.parse(capturedAt) - Date.parse(startedAt);
+  if (
+    measured &&
+    elapsed >= 0 &&
+    Number.isSafeInteger(measured.activeMs) &&
+    measured.activeMs >= 0 &&
+    measured.activeMs <= elapsed + RESPONSE_CLOCK_TOLERANCE_MS &&
+    (measured.firstInputMs === null ||
+      (Number.isSafeInteger(measured.firstInputMs) &&
+        measured.firstInputMs >= 0 &&
+        measured.firstInputMs <= measured.activeMs))
+  ) {
+    return { startedAt, ...measured, source: "monotonic_visible" };
+  }
+  return {
+    startedAt: elapsed >= 0 ? startedAt : capturedAt,
+    activeMs: null,
+    firstInputMs: null,
+    source: "unavailable",
+  };
 }

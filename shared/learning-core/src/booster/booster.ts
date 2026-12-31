@@ -252,6 +252,14 @@ function isAttempt(value: unknown): value is BoosterAttemptResultV1 {
   );
 }
 
+function recentAttempts(rows: BoosterAttemptResultV1[], now: Date | string) {
+  const cutoff = asDate(now).getTime() - RETENTION_DAYS * 86_400_000;
+  return rows
+    .filter((row) => Date.parse(row.occurredAt) >= cutoff)
+    .sort((left, right) => left.occurredAt.localeCompare(right.occurredAt))
+    .slice(-MAX_ATTEMPTS);
+}
+
 export function readBoosterAttempts(
   storage: BoosterKeyValueStorage,
   now: Date | string = new Date(),
@@ -260,12 +268,7 @@ export function readBoosterAttempts(
   try {
     const parsed: unknown = JSON.parse(storage.getItem(key) ?? "[]");
     if (!Array.isArray(parsed)) return [];
-    const cutoff = asDate(now).getTime() - RETENTION_DAYS * 86_400_000;
-    return parsed
-      .filter(isAttempt)
-      .filter((row) => Date.parse(row.occurredAt) >= cutoff)
-      .sort((left, right) => left.occurredAt.localeCompare(right.occurredAt))
-      .slice(-MAX_ATTEMPTS);
+    return recentAttempts(parsed.filter(isAttempt), now);
   } catch {
     return [];
   }
@@ -277,13 +280,19 @@ export function saveBoosterAttempt(
   key = BOOSTER_ATTEMPT_STORAGE_KEY,
 ): readonly BoosterAttemptResultV1[] {
   if (!isAttempt(attempt)) throw new RangeError("Invalid booster attempt");
+  // An empty view on a failed read must never authorize clearing earlier work.
+  const previous: unknown = JSON.parse(storage.getItem(key) ?? "[]");
+  if (!Array.isArray(previous) || !previous.every(isAttempt))
+    throw new Error("Unreadable booster history");
   const next = [
-    ...readBoosterAttempts(storage, attempt.occurredAt, key).filter(
+    ...recentAttempts(previous, attempt.occurredAt).filter(
       (row) => row.attemptId !== attempt.attemptId,
     ),
     attempt,
   ].slice(-MAX_ATTEMPTS);
-  storage.setItem(key, JSON.stringify(next));
+  const value = JSON.stringify(next);
+  storage.setItem(key, value);
+  if (storage.getItem(key) !== value) throw Error("Booster save not retained");
   return next;
 }
 

@@ -253,6 +253,51 @@ async function run(lang, origin, desktop, tablet) {
     await go(first, "/");
     await ready(first);
     await openPanel(first);
+    // Permission may be revoked after a successful pairing. Keep the code
+    // hidden and require a verified retry before reporting a local unlink.
+    const denyPairRead = () =>
+      first.evaluate((language) => {
+        const read = Storage.prototype.getItem;
+        Storage.prototype.getItem = function (key) {
+          if (key === "study-pair:secret:v1:" + language)
+            throw new DOMException("Storage blocked", "SecurityError");
+          return read.call(this, key);
+        };
+        window.restorePairRead = () => {
+          Storage.prototype.getItem = read;
+          delete window.restorePairRead;
+        };
+      }, lang);
+    await home.locator("[data-sync-reveal]").click();
+    await expect(home.locator("[data-sync-code]")).toBeVisible();
+    const versionBeforeEdit = cloud.version();
+    await denyPairRead();
+    await first.evaluate(() =>
+      document.dispatchEvent(new Event("input", { bubbles: true })),
+    );
+    await expect(home).toHaveAttribute("data-status", "error", {
+      timeout: 5000,
+    });
+    await expect(home.locator("[data-sync-code]")).toHaveCount(0);
+    assert.equal(cloud.version(), versionBeforeEdit);
+    await first.evaluate(() => window.restorePairRead());
+    await online(first);
+    await ready(first);
+    await denyPairRead();
+    await home.locator("[data-sync-reveal]").click();
+    await expect(home).toHaveAttribute("data-status", "error");
+    await expect(home.locator("[data-sync-code]")).toHaveCount(0);
+    await home.locator("[data-sync-unlink]").click();
+    await expect(home).toHaveAttribute("data-connected", "true");
+    await first.evaluate(() => window.restorePairRead());
+    assert.ok(
+      await first.evaluate(
+        (language) =>
+          !!localStorage.getItem("study-pair:secret:v1:" + language),
+        lang,
+      ),
+      "A failed unlink must preserve the pairing",
+    );
     await home.locator("[data-sync-unlink]").click();
     await expect(home).toHaveAttribute("data-connected", "false");
     assert.deepEqual(await coach(first), next);
@@ -277,7 +322,7 @@ async function run(lang, origin, desktop, tablet) {
     assert.deepEqual(cloud.errors, []);
     console.log(
       lang,
-      "opt-in, encrypted pairing, offline coach handoff, unlink and erase passed",
+      "opt-in, encrypted pairing, offline coach handoff, revoked access, unlink and erase passed",
     );
   } finally {
     await Promise.all(contexts.map((context) => context.close()));

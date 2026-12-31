@@ -69,6 +69,7 @@ try {
       await page.goto(
         base + "/learning-core/content-review.html?unit=de.c.090",
       );
+      await page.locator("#review-unit").waitFor();
       await expect(page.locator("#review-unit")).toHaveValue("de.c.090");
       await expect(page.locator('.review-prompt q[lang="en"]')).toHaveCount(3);
       await expect(page.locator("#content-review")).not.toContainText(
@@ -228,6 +229,7 @@ try {
     await page.goto(
       `${base}/learning-core/content-review.html?unit=not-installed&focus=unknown`,
     );
+    await page.locator("#review-unit").waitFor();
     await expect(page.locator("#review-unit")).toHaveValue(pack.units[0].id);
     await expect(page.locator("#review-cycles-only")).not.toBeChecked();
     assert.equal(

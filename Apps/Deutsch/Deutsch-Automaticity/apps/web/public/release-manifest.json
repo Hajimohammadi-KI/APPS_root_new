@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-30T21:49:01.395Z",
+  "publishedAt": "2026-12-31T00:23:01.778Z",
   "version": "20.9.76",
-  "webRelease": "2026.12.30.24",
+  "webRelease": "2026.12.31.1",
   "changes": [
+    "Die Aufnahme-Einstellung gilt sofort. Die Bestätigung zeigt, ob die Sitzung Ton enthält. Tagesplan und Grammatik bleiben bei Speicherproblemen nutzbar. Verbesserte Satzkorrektur und Navigation. Antworten werden auch bei einer Änderung der Gerätezeit gespeichert. Die aktive Gesprächsfrage bleibt bei Layoutänderungen im Blick.",
     "Lernfortschritt mit einer privaten Sicherung übertragen. Alte Codes auf der bisherigen Seite verwenden und neue Geräte auf der neuen Seite verbinden.",
     "Verbposition und Kommas bei Einschüben korrigieren. Themenlinks und Niveaus im Gesprächsstudio berücksichtigen.",
     "Neue Red-Team-Grammatikfälle korrigieren; neun neue Befunde und separate Statusverwaltung.",

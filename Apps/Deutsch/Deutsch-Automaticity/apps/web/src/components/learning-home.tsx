@@ -350,9 +350,35 @@ export function LearningHome({
       active = false;
     };
   }, [selection, language, usable, allowAdvance]);
+  // Loading the lesson map moves the links below it. Keep the same
+  // recommendation under a pressed pointer until the click has finished.
+  const [press, setPress] = useState<{
+    id: number;
+    step: typeof selection;
+  } | null>(null);
+  useEffect(() => {
+    if (!press) return;
+    let frame = 0;
+    const clear = () => setPress(null);
+    const release = (event: PointerEvent) => {
+      if (event.pointerId === press.id) frame = requestAnimationFrame(clear);
+    };
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+    window.addEventListener("blur", clear);
+    window.addEventListener("pagehide", clear);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+      window.removeEventListener("blur", clear);
+      window.removeEventListener("pagehide", clear);
+    };
+  }, [press]);
   // Avoid relabeling another selection or resetting a keyboard user's expanded
   // list when a focus event refreshes the same recommendation.
   const path =
+    !press &&
     usable &&
     snapshot &&
     snapshot.selection.href === selection?.href &&
@@ -361,7 +387,7 @@ export function LearningHome({
     snapshot.allowAdvance === allowAdvance
       ? snapshot
       : null;
-  const nextStep = path?.current ?? selection;
+  const nextStep = press ? press.step : (path?.current ?? selection);
   // مرور موعدرسیده به صف همان نسخه می‌رود؛ انتخاب گرامر در پیوند مستقل محفوظ است.
   const receptive =
     usable && !daily.paused && daily.repairs === 0 ? daily.receptiveNext : null;
@@ -509,6 +535,16 @@ export function LearningHome({
     <div
       className="learning-home"
       data-first-visit={firstVisit ? "true" : undefined}
+      onPointerDownCapture={(event) => {
+        if (
+          !path &&
+          event.isPrimary &&
+          event.button === 0 &&
+          event.target instanceof Element &&
+          event.target.closest("a, button, summary, select, input")
+        )
+          setPress({ id: event.pointerId, step: nextStep });
+      }}
       lang={language}
       dir="ltr"
     >

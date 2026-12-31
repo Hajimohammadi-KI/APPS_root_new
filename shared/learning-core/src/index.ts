@@ -722,6 +722,18 @@ export function writeLearningEvidenceLedger(
   storage.setItem(key, JSON.stringify(ledger));
 }
 
+function persistEvidence(
+  storage: KeyValueStorage,
+  key: string,
+  next: LearningEvidenceLedger,
+): LearningEvidenceLedger {
+  const bytes = JSON.stringify(next);
+  storage.setItem(key, bytes);
+  if (storage.getItem(key) !== bytes)
+    throw new Error("The new practice history was not retained.");
+  return next;
+}
+
 export function appendLearningEvidenceBundleToStorage(
   storage: KeyValueStorage,
   bundle: LearningEvidenceBundle,
@@ -754,8 +766,7 @@ export function appendLearningEvidenceBundleToStorage(
     readLearningEvidenceLedger(storage, key),
     bundle,
   );
-  storage.setItem(key, JSON.stringify(next));
-  return next;
+  return persistEvidence(storage, key, next);
 }
 
 export function appendEvidenceInvalidationToStorage(
@@ -784,8 +795,7 @@ export function appendEvidenceInvalidationToStorage(
     ...current,
     events: upsertById(current.events, event, Infinity),
   };
-  storage.setItem(key, JSON.stringify(next));
-  return next;
+  return persistEvidence(storage, key, next);
 }
 
 export function isEvidenceActive(

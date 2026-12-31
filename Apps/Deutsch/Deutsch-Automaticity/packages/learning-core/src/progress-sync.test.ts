@@ -1743,6 +1743,78 @@ for (const language of ["en", "de"] as const) {
     expect(db.getItem(key)).toBeNull();
     expect(client.state().status).not.toBe("ready");
   });
+  for (const action of [
+    "reveal",
+    "unlink",
+    "recheck",
+    "retry",
+    "edit",
+  ] as const) {
+    test(`${language}: lost storage access during ${action} keeps pairing data private and recoverable`, async () => {
+      const db = store(),
+        key = connectionKey(language),
+        read = db.getItem,
+        remove = db.removeItem,
+        calls: string[] = [];
+      let blocked = false;
+      db.getItem = (k) => {
+        if (blocked && k === key)
+          throw new DOMException("Denied", "SecurityError");
+        return read(k);
+      };
+      const client = createProgressSync(language, {
+        db,
+        path: () => "/",
+        editing: () => false,
+        refresh: () => {},
+        send: async (_bearer, body) => {
+          calls.push(body.action);
+          if (action === "retry" && body.action === "read") {
+            blocked = true;
+            throw new SyncFailure("retry");
+          }
+          return { etag: '"qa"' };
+        },
+      });
+      await client.create();
+      const saved = read(key);
+      expect(saved).toBeTruthy();
+      const pairedCode = client.code();
+      expect(pairedCode).toHaveLength(32);
+      if (action === "recheck") {
+        db.removeItem = () => {
+          blocked = true;
+        };
+      } else if (action === "retry") {
+        await client.sync();
+      } else blocked = true;
+      if (action === "edit") {
+        expect(client.changed()).toBe(false);
+        expect(calls).toEqual(["create"]);
+      }
+      if (action === "reveal") expect(client.code()).toBe("");
+      if (action === "unlink" || action === "recheck") client.disconnect();
+      expect(client.state().status).toBe("error");
+      expect(read(key)).toBe(saved);
+      expect(client.code()).toBe("");
+      client.restore();
+      expect(client.state().status).toBe("error");
+      expect(client.state().connected).toBe(true);
+      blocked = false;
+      if (action === "unlink" || action === "recheck") {
+        await client.sync();
+        expect(calls).toEqual(["create"]);
+        db.removeItem = remove;
+        client.disconnect();
+        expect(client.state().status).toBe("off");
+        expect(read(key)).toBeNull();
+      } else {
+        client.restore();
+        expect(client.code()).toBe(pairedCode);
+        expect(client.state().status).toBe("ready");
+      }
+    });
+  }
   test(`${language}: an unretained unlink does not report off or continue synchronization`, async () => {
     const db = store(),
       key = connectionKey(language),

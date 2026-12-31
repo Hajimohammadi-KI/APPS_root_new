@@ -55,10 +55,10 @@ for (const language of ["en", "de"] as const) {
       }
     },
   );
-  test(language + " no correct model triggers its own correction", () => {
-    const conflicts: string[] = [];
-    for (const s of sentenceTopics(language))
-      for (const item of s.items) {
+  for (const [index, set] of sentenceTopics(language).entries())
+    test(`${language} topic ${index}: no correct model triggers its own correction`, () => {
+      const conflicts: string[] = [];
+      for (const item of set.items) {
         const result = buildCorrectionFeedback({
           language,
           response: item.correct,
@@ -71,8 +71,8 @@ for (const language of ["en", "de"] as const) {
             item.correct + " → " + (result.correction ?? "spelling"),
           );
       }
-    expect(conflicts).toEqual([]);
-  });
+      expect(conflicts).toEqual([]);
+    });
   test(
     language +
       " only matching options can save progress, with no change to self checks or choices",

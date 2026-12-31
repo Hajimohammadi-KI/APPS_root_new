@@ -5,6 +5,34 @@ import { resolve } from "node:path";
 // installation. The public route must remain unavailable to guests.
 import { prepareReviewBrowser } from "./lib/local-review-browser.mjs";
 const installed = process.argv.includes("--installed");
+const isolated = process.argv[2] === "--isolated";
+const targets = isolated
+  ? [[process.argv[3], process.env.E2E_BASE_URL]]
+  : [
+      ["en", process.argv[2] ?? "http://127.0.0.1:3202"],
+      ["de", process.argv[3] ?? "http://127.0.0.1:3210"],
+    ];
+
+async function signIn(page, base, language) {
+  if (installed) return prepareReviewBrowser(page, base, language, true);
+  if (!isolated) return;
+  assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/);
+  assert.ok(["en", "de"].includes(language));
+  const password = process.env.E2E_TEACHER_PASSWORD;
+  assert.ok(password, "Use verify-language-end-to-end.mjs --handoff");
+  const anonymous = await page.request.get(
+    base + "/assessment-readiness.json",
+    { maxRedirects: 0 },
+  );
+  assert.equal(anonymous.status(), 401);
+  const session = await page.request.post(base + "/api/staff-session", {
+    data: { role: "teacher", password },
+    headers: { origin: base },
+    maxRedirects: 0,
+  });
+  assert.equal(session.status(), 200);
+  assert.equal((await session.json()).role, "teacher");
+}
 const require = createRequire(
   resolve(
     import.meta.dirname,
@@ -12,26 +40,17 @@ const require = createRequire(
   ),
 );
 const { chromium, expect } = require("@playwright/test");
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await chromium.launch({ headless: true });
 const report = [];
 try {
-  for (const [language, base] of [
-    ["en", process.argv[2] ?? "http://127.0.0.1:3202"],
-    ["de", process.argv[3] ?? "http://127.0.0.1:3210"],
-  ]) {
+  for (const [language, base] of targets) {
     // Reuse a temporary signed-in profile for the protected metadata.
     const contextForData = await browser.newContext({
       serviceWorkers: "block",
     });
     const readiness = await (async () => {
       try {
-        if (installed)
-          await prepareReviewBrowser(
-            await contextForData.newPage(),
-            base,
-            language,
-            true,
-          );
+        await signIn(await contextForData.newPage(), base, language);
         const response = await contextForData.request.get(
           `${base}/assessment-readiness.json`,
           { maxRedirects: 0 },
@@ -72,7 +91,7 @@ try {
       try {
         // Simulate a Persian learner hint choice only in this empty profile.
         // The entire guide, including its collapsed task descriptions, stays LTR.
-        if (installed) await prepareReviewBrowser(page, base, language, true);
+        await signIn(page, base, language);
         const key =
           language === "en"
             ? "english-explanation-language"

@@ -26,6 +26,7 @@ export const BOOSTER_COPY: Readonly<Record<"en" | "de", BoosterCopy>> = {
     finish: "Finish booster",
     saved: "Practice evidence saved locally.",
     notSaved: "The attempt could not be saved locally.",
+    audioNotSaved: "Practice saved. Audio could not be saved. Try again.",
     noEvidence:
       "No evidence was created. Empty or abandoned work never counts.",
     practiceOnly:
@@ -74,6 +75,8 @@ export const BOOSTER_COPY: Readonly<Record<"en" | "de", BoosterCopy>> = {
     finish: "Booster beenden",
     saved: "Der Übungsnachweis wurde lokal gespeichert.",
     notSaved: "Der Versuch konnte nicht lokal gespeichert werden.",
+    audioNotSaved:
+      "Übung gespeichert. Audio konnte nicht gespeichert werden. Versuche es erneut.",
     noEvidence:
       "Es wurde kein Nachweis erstellt. Leere oder abgebrochene Arbeit zählt nie.",
     practiceOnly:

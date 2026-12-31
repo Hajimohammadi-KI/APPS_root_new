@@ -547,3 +547,63 @@ test("automaticity mission follows the lesson selected in Grammar Lab", async ({
     "Write at least 4 connected sentences.",
   );
 });
+
+test("an interrupted history write keeps the journal and permits one clean retry", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const historyKey = "automaticity:learning-evidence:v1";
+  const stateKey = "grammar-automaticity:v27";
+  await useTestAssessment(page, true);
+  await selectTopic(page, "Present perfect");
+  await page.goto("/progress");
+  const section = await openMission(page, "Present perfect");
+  await section.getByRole("button", { name: /2\. Automate & write/ }).click();
+  const field = section.getByLabel("Present perfect journal");
+  const save = section.getByRole("button", {
+    name: "Analyse and save writing",
+  });
+  const text = journal;
+  await field.fill(text);
+  const attempts = () =>
+    page.evaluate(
+      (key) =>
+        JSON.parse(localStorage.getItem(key) ?? "{}").attempts?.length ?? 0,
+      stateKey,
+    );
+  const previous = await attempts();
+  await page.evaluate((key) => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (
+        name === key &&
+        sessionStorage.getItem("test-release-write") !== "yes"
+      )
+        throw new DOMException("Test quota", "QuotaExceededError");
+      return write.call(this, name, value);
+    };
+  }, historyKey);
+  await save.click();
+  await expect(
+    page.getByText(/Practice history could not be saved/),
+  ).toBeVisible();
+  expect(await attempts()).toBe(previous);
+  await expect(field).toHaveValue(text);
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), historyKey),
+  ).toBeNull();
+  await page.evaluate(() =>
+    sessionStorage.setItem("test-release-write", "yes"),
+  );
+  await save.click();
+  await expect(page.getByText(/Journal saved/).first()).toBeVisible();
+  await expect.poll(attempts).toBe(previous + 1);
+  expect(
+    await page.evaluate(
+      (key) => JSON.parse(localStorage.getItem(key) ?? "{}").responses.length,
+      historyKey,
+    ),
+  ).toBe(1);
+  expect(errors).toEqual([]);
+});

@@ -1311,6 +1311,9 @@ html body .lh-tools .ls-open small {
     grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
     gap: 20px;
   }
+  .lh-extras :is(.lh-tools, .lh-library) {
+    gap: 6px;
+  }
   .lh-extras:has(details[open]) {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -39,6 +39,38 @@ interface Props {
   day: string;
   save: (change: () => CoachState) => boolean;
 }
+function revealQuestion(target: HTMLElement) {
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "start", behavior: "instant" });
+  // Late layout and browser scroll anchoring can move an announced
+  // question offscreen. Stop as soon as the learner takes control.
+  if (typeof ResizeObserver === "undefined") return;
+  const inputs = ["pointerdown", "wheel", "touchstart", "keydown"];
+  let frame = 0;
+  const layout = new ResizeObserver(() => {
+    // Measure after the browser has applied its own scroll adjustment.
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      if (!target.isConnected || document.activeElement !== target)
+        return stop();
+      const { top, bottom } = target.getBoundingClientRect();
+      if (bottom <= 0 || top >= window.innerHeight)
+        target.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+  });
+  const timer = window.setTimeout(stop, 2000);
+  function stop() {
+    cancelAnimationFrame(frame);
+    layout.disconnect();
+    window.clearTimeout(timer);
+    for (const event of inputs) window.removeEventListener(event, stop, true);
+    target.removeEventListener("blur", stop);
+  }
+  for (const event of inputs)
+    window.addEventListener(event, stop, { capture: true, passive: true });
+  target.addEventListener("blur", stop);
+  layout.observe(target.closest(".daily-coach") ?? target);
+}
 function focusExercise() {
   const previous = document.activeElement;
   requestAnimationFrame(() => {
@@ -54,8 +86,7 @@ function focusExercise() {
       ) ??
       section?.querySelector<HTMLElement>("[data-coach-heading]") ??
       section;
-    target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: "start" });
+    if (target) revealQuestion(target);
   });
 }
 const prompts = {

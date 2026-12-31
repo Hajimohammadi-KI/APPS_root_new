@@ -1,95 +1,84 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { readFileSync, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomBytes } from "node:crypto";
+import { setTimeout as wait } from "node:timers/promises";
 
-// این آزمون فقط مخزن QA سرور محلی را تغییر می‌دهد؛ هیچ حساب واقعی مالک تولید نمی‌شود.
+// Run via verify-language-end-to-end.mjs --staff-accounts. Each site has
+// a separate temporary, in-memory store. Never read credentials or clear
+// an existing store to prepare this test.
 const require = createRequire(
   resolve(
     import.meta.dirname,
     "../Apps/English/English-Automaticity/package.json",
   ),
 );
-const { chromium, expect } = require("@playwright/test");
-const privateConfig = JSON.parse(
-  readFileSync(
-    resolve(
-      import.meta.dirname,
-      "../artifacts/private/language-staff-admin.json",
-    ),
-    "utf8",
-  ),
+const { chromium, expect: playwrightExpect } = require("@playwright/test");
+const expect = playwrightExpect.configure({ timeout: 20000 });
+assert.equal(
+  process.argv[2],
+  "--isolated",
+  "Run verify-language-end-to-end.mjs --staff-accounts",
 );
-const bases = [
-  process.argv[2] ?? "http://127.0.0.1:3202",
-  process.argv[3] ?? "http://127.0.0.1:3210",
-];
-if (
-  bases.some(
-    (base) => !["127.0.0.1", "localhost"].includes(new URL(base).hostname),
-  )
-)
-  throw Error("Account mutation tests require isolated localhost QA servers");
-const nonce = randomBytes(8).toString("hex");
-const ownerEmail = `owner-${nonce}@example.invalid`;
-const teacherEmail = `teacher-${nonce}@example.invalid`;
-const developerEmail = `developer-${nonce}@example.invalid`;
-const ownerPassword = randomBytes(24).toString("base64url");
-const teacherPassword = randomBytes(24).toString("base64url");
-const developerPassword = randomBytes(24).toString("base64url");
-const nextPassword = randomBytes(24).toString("base64url");
-const secrets = [
-  privateConfig.setupSecret,
-  ownerPassword,
-  teacherPassword,
-  developerPassword,
-  nextPassword,
-];
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const sites = JSON.parse(process.env.E2E_STAFF_SERVERS ?? "[]");
+assert.ok(sites.length === 1 || sites.length === 2);
+for (const { lang, web, setup } of sites) {
+  assert.ok(["en", "de"].includes(lang));
+  assert.match(web, /^http:\/\/127\.0\.0\.1:\d+$/);
+  assert.ok(typeof setup === "string" && setup.length === 43);
+}
+const browser = await chromium.launch({ headless: true });
 mkdirSync(resolve(import.meta.dirname, "../artifacts/staff-accounts"), {
   recursive: true,
 });
-
-/** ایمیل و رمز را فقط به فرم محلی می‌دهد؛ خروجی، منوی تأییدشدهٔ همان نشست است. */
-async function login(page, base, email, password) {
+const secrets = sites.map((site) => site.setup);
+function temporaryPassword() {
+  const value = randomBytes(24).toString("base64url");
+  secrets.push(value);
+  return value;
+}
+const nonce = randomBytes(8).toString("hex");
+async function login(page, base, email, password, role, initial = false) {
   await page.goto(base + "/staff");
-  await page.locator('input[name="email"]').fill(email);
-  await page.locator('input[name="password"]').fill(password);
-  await page.locator('button[type="submit"]').click();
+  const form = page
+    .locator("form")
+    .filter({ has: page.locator('input[name="email"]') });
+  await form.locator('input[name="email"]').fill(email);
+  await form.locator('input[name="password"]').fill(password);
+  await form.locator('button[type="submit"]').click();
+  if (initial) {
+    const change = page
+      .locator("form")
+      .filter({ has: page.locator('input[name="newPassword"]') });
+    await expect(change).toBeVisible();
+    await expect(
+      page.locator("nav a[href='/staff/developer/accounts']"),
+    ).toHaveCount(0);
+    const personal = temporaryPassword();
+    await change.locator('input[name="currentPassword"]').fill(password);
+    await change.locator('input[name="newPassword"]').fill(personal);
+    await change.locator('input[name="confirmation"]').fill(personal);
+    await change.locator('button[type="submit"]').click();
+  }
+  // The portal link is also visible while the temporary-password form is
+  // submitting. Wait for the new session before testing its permissions.
+  await expect(page.locator("html")).toHaveAttribute("data-staff-role", role, {
+    timeout: 15000,
+  });
   await expect(page.locator('nav[aria-label] a[href="/staff"]')).toBeVisible();
 }
 
-try {
-  // فقط سندِ صریحاً نام‌گذاری‌شدهٔ QA پاک می‌شود؛ مخزن واقعی و انتخاب ایمیل مالک دست‌نخورده‌اند.
-  const qa = JSON.parse(
-    readFileSync(
-      resolve(
-        import.meta.dirname,
-        "../artifacts/private/language-staff-qa.json",
-      ),
-      "utf8",
-    ),
-  );
-  assert.match(qa.pathname, /^language-staff\/qa-\d+\.json$/u);
-  const blob = createRequire(
-    resolve(import.meta.dirname, "../shared/learning-core/package.json"),
-  )("@vercel/blob");
-  const existing = await blob.get(qa.pathname, {
-    access: "private",
-    token: privateConfig.blobToken,
-    useCache: false,
-  });
-  if (existing) {
-    const metadata = await blob.head(qa.pathname, {
-      token: privateConfig.blobToken,
-    });
-    assert.equal(existing.blob.etag.replace(/^W\//u, ""), metadata.etag);
-    await blob.del(qa.pathname, {
-      token: privateConfig.blobToken,
-      ifMatch: metadata.etag,
-    });
-  }
+async function testSite({ lang, web: base, setup }, previous) {
+  const ownerEmail = `owner-${lang}-${nonce}@example.invalid`;
+  const teacherEmail = `teacher-${lang}-${nonce}@example.invalid`;
+  const developerEmail = `developer-${lang}-${nonce}@example.invalid`;
+  const ownerPassword = temporaryPassword(),
+    nextPassword = temporaryPassword();
+  const teacherPassword = temporaryPassword(),
+    developerPassword = temporaryPassword();
+  const t = (en, de) => (lang === "en" ? en : de);
+  const saved = t("Saved for this app", "Für diese App gespeichert");
   const ownerContext = await browser.newContext({
     viewport: { width: 1280, height: 1000 },
   });
@@ -110,158 +99,202 @@ try {
   });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(bases[0] + "/staff");
+  await page.goto(base + "/staff");
   await expect(
-    page.getByRole("heading", { name: "Create owner account" }),
+    page.getByRole("heading", {
+      name: t("Create owner account", "Eigentümerkonto erstellen"),
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(t("this app only", "nur für diese App"), { exact: false }),
   ).toBeVisible();
   await page.locator('input[name="email"]').fill(ownerEmail);
   await page.locator('input[name="password"]').fill(ownerPassword);
   await page.locator('input[name="confirmation"]').fill(ownerPassword);
-  await page.locator('input[name="setupKey"]').fill(privateConfig.setupSecret);
+  await page.locator('input[name="setupKey"]').fill(setup);
   await page.locator('button[type="submit"]').click();
   await expect(
     page.locator('a[href="/staff/developer/accounts"]'),
   ).toBeVisible();
+  const activated = Date.now();
   const setupAgain = await ownerContext.request.post(
-    bases[0] + "/api/staff-setup",
+    base + "/api/staff-setup",
     {
-      headers: { origin: bases[0] },
+      headers: { origin: base },
       data: {
         email: ownerEmail,
         password: ownerPassword,
-        setupKey: privateConfig.setupSecret,
+        setupKey: setup,
       },
     },
   );
   assert.equal(setupAgain.status(), 409);
 
-  // مالک نقش و رمز دو حساب تازه را تعیین می‌کند؛ نتیجه باید در هر دو اپ همان حساب مشترک باشد.
+  // Even after both owners have activated, access stays local to the project.
+  if (previous) {
+    const denied = await ownerContext.request.post(
+      base + "/api/staff-session",
+      { headers: { origin: base }, data: previous },
+    );
+    assert.equal(denied.status(), 401);
+  }
   for (const [email, password, role] of [
     [teacherEmail, teacherPassword, "teacher"],
     [developerEmail, developerPassword, "developer"],
   ]) {
-    await page.goto(bases[0] + "/staff/developer/accounts");
+    await page.goto(base + "/staff/developer/accounts");
     await page.locator('input[name="email"]').fill(email);
-    await page.locator("select").nth(1).selectOption(role);
+    await page.locator("form select").nth(1).selectOption(role);
     await page.locator('input[name="password"]').fill(password);
     await page.locator('input[name="confirmation"]').fill(password);
     await page.locator('input[name="currentPassword"]').fill(ownerPassword);
     await page.locator('button[type="submit"]').click();
-    await expect(page.getByRole("status")).toContainText("Saved for both apps");
+    await expect(page.locator('form [role="status"]')).toContainText(saved);
   }
   const teacherContext = await browser.newContext();
   const teacher = await teacherContext.newPage();
-  await login(teacher, bases[1], teacherEmail, teacherPassword);
+  await login(teacher, base, teacherEmail, teacherPassword, "teacher", true);
   await expect(
-    teacher.getByRole("heading", { name: "Menü für Lehrkräfte" }),
+    teacher.getByRole("heading", {
+      name: t("Teacher menu", "Menü für Lehrkräfte"),
+    }),
   ).toBeVisible();
   await expect(
     teacher.locator('a[href="/staff/developer/accounts"]'),
   ).toHaveCount(0);
   const teacherDenied = await teacherContext.request.get(
-    bases[1] + "/api/staff-accounts",
+    base + "/api/staff-accounts",
   );
   assert.equal(teacherDenied.status(), 403);
   const developerContext = await browser.newContext();
   const developer = await developerContext.newPage();
-  await login(developer, bases[0], developerEmail, developerPassword);
+  await login(
+    developer,
+    base,
+    developerEmail,
+    developerPassword,
+    "developer",
+    true,
+  );
   assert.equal(
-    (
-      await developerContext.request.get(bases[0] + "/api/staff-accounts")
-    ).status(),
+    (await developerContext.request.get(base + "/api/staff-accounts")).status(),
     403,
   );
   await expect(
     developer.locator('a[href="/staff/developer/accounts"]'),
   ).toHaveCount(0);
 
-  // کوکی به پورت وابسته نیست؛ زمینهٔ جدا، دو دستگاه/دامنهٔ مستقل را روی localhost شبیه‌سازی می‌کند.
-  const germanOwnerContext = await browser.newContext();
-  const germanOwner = await germanOwnerContext.newPage();
-  await login(germanOwner, bases[1], ownerEmail, ownerPassword);
+  // نمایش زبان/جهت و نبود شمارنده در همهٔ اندازه‌ها بررسی می‌شود؛ ذخیرهٔ یادگیرنده هرگز دست‌کاری نمی‌شود.
+
+  for (const width of [390, 1280]) {
+    const context = await browser.newContext({
+      viewport: { width, height: 1000 },
+    });
+    const guest = await context.newPage();
+    await guest.goto(base + "/staff");
+    await expect(guest.locator("main.staff-workspace")).toHaveAttribute(
+      "lang",
+      lang,
+    );
+    await expect(guest.locator("main.staff-workspace")).toHaveAttribute(
+      "dir",
+      "ltr",
+    );
+    assert.ok(
+      !/[\u0600-\u06ff]/u.test(
+        await guest.locator("main.staff-workspace").innerText(),
+      ),
+    );
+    await guest.goto(base + "/practice?notebook=1");
+    const card = guest.locator(".practice-notebook");
+    await expect(card).toBeVisible();
+    assert.ok(!/\d+\s+(?:von|of)\s+\d+/u.test(await card.innerText()));
+    const current = card.getByRole("button", {
+      name: /Return to this exercise|Zurück zu dieser Übung|بازگشت به همین تمرین/u,
+    });
+    await expect(current).toBeVisible();
+    const answer = guest.locator("#practice-response");
+    const draft = t("My unfinished answer", "Meine unfertige Antwort");
+    await answer.fill(draft);
+    const original = guest.url();
+    await current.click();
+    await expect(guest.locator(".practice-prompt-heading")).toBeFocused();
+    await expect(answer).toHaveValue(draft);
+    assert.equal(guest.url(), original);
+    assert.ok(
+      await guest.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await guest.screenshot({
+      path: resolve(
+        import.meta.dirname,
+        `../artifacts/staff-accounts/${lang}-${width}.png`,
+      ),
+    });
+    await context.close();
+  }
+  // Owner activation, role setup and first passwords consume most of
+  // the ten writes per minute. Respect the same limit as the real portal.
+  const remaining = 60_100 - (Date.now() - activated);
+  if (remaining > 0) await wait(remaining);
+
+  // A second browser holds the original owner session across password rotation.
+  const secondOwnerContext = await browser.newContext();
+  const secondOwner = await secondOwnerContext.newPage();
+  await login(secondOwner, base, ownerEmail, ownerPassword, "developer");
   await expect(
-    germanOwner.locator('a[href="/staff/developer/accounts"]'),
+    secondOwner.locator('a[href="/staff/developer/accounts"]'),
   ).toBeVisible();
-  const metadata = await ownerContext.request.get(
-    bases[0] + "/api/staff-accounts",
-  );
+  const metadata = await ownerContext.request.get(base + "/api/staff-accounts");
   const data = await metadata.json();
   assert.ok(!JSON.stringify(data).includes("passwordHash"));
   const ownerId = data.accounts.find(
     (account) => account.email === ownerEmail,
   ).id;
-  await page.goto(bases[0] + "/staff/developer/accounts");
-  await page.locator("select").first().selectOption("update");
-  await page.locator("select").nth(1).selectOption(ownerId);
+  await page.goto(base + "/staff/developer/accounts");
+  await page.locator("form select").first().selectOption("update");
+  await page.locator("form select").nth(1).selectOption(ownerId);
   await expect(page.locator('input[name="email"]')).toHaveValue(ownerEmail);
   await page.locator('input[name="password"]').fill(nextPassword);
   await page.locator('input[name="confirmation"]').fill(nextPassword);
   await page.locator('input[name="currentPassword"]').fill(ownerPassword);
   await page.locator('button[type="submit"]').click();
-  await expect(page.getByRole("status")).toContainText("Saved for both apps");
-  const staleSession = await germanOwnerContext.request.get(
-    bases[1] + "/staff/settings",
+  await expect(page.locator('form [role="status"]')).toContainText(saved);
+  const staleSession = await secondOwnerContext.request.get(
+    base + "/staff/settings",
     { maxRedirects: 0 },
   );
   assert.equal(staleSession.status(), 307);
   const oldLogin = await ownerContext.request.post(
-    bases[0] + "/api/staff-session",
+    base + "/api/staff-session",
     {
-      headers: { origin: bases[0] },
+      headers: { origin: base },
       data: { email: ownerEmail, password: ownerPassword },
     },
   );
   assert.equal(oldLogin.status(), 401);
-  await login(germanOwner, bases[1], ownerEmail, nextPassword);
+  await login(secondOwner, base, ownerEmail, nextPassword, "developer");
 
-  // نمایش زبان/جهت و نبود شمارنده در همهٔ اندازه‌ها بررسی می‌شود؛ ذخیرهٔ یادگیرنده هرگز دست‌کاری نمی‌شود.
-  for (const [index, base] of bases.entries()) {
-    for (const width of [390, 1280]) {
-      const context = await browser.newContext({
-        viewport: { width, height: 1000 },
-      });
-      const guest = await context.newPage();
-      await guest.goto(base + "/staff");
-      await expect(guest.locator("main.staff-workspace")).toHaveAttribute(
-        "lang",
-        index === 0 ? "en" : "de",
-      );
-      await expect(guest.locator("main.staff-workspace")).toHaveAttribute(
-        "dir",
-        "ltr",
-      );
-      assert.ok(
-        !/[\u0600-\u06ff]/u.test(
-          await guest.locator("main.staff-workspace").innerText(),
-        ),
-      );
-      await guest.goto(base + "/practice?notebook=1");
-      const card = guest.locator(".practice-notebook");
-      await expect(card).toBeVisible();
-      assert.ok(!/\d+\s+(?:von|of)\s+\d+/u.test(await card.innerText()));
-      await expect(card.locator("button,a").first()).toBeVisible();
-      assert.ok(
-        await guest.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      );
-      await guest.screenshot({
-        path: resolve(
-          import.meta.dirname,
-          `../artifacts/staff-accounts/${index === 0 ? "en" : "de"}-${width}.png`,
-        ),
-      });
-      await context.close();
-    }
-  }
   assert.deepEqual(errors, []);
   await ownerContext.close();
-  await germanOwnerContext.close();
+  await secondOwnerContext.close();
   await teacherContext.close();
   await developerContext.close();
   console.log(
-    "Owner setup, email login, shared roles, owner-only account management, password rotation, native language and notebook cleanup passed.",
+    lang,
+    "Owner setup, role restrictions, first password change, revocation, guest views and notebook passed",
   );
+  return { email: ownerEmail, password: nextPassword };
+}
+
+try {
+  let previous;
+  for (const site of sites) previous = await testSite(site, previous);
+  if (sites.length === 2)
+    console.log(
+      "The second site required separate setup and rejected the first site's login.",
+    );
 } catch (error) {
   let safe =
     error instanceof Error ? (error.stack ?? error.message) : String(error);

@@ -16,10 +16,14 @@ import { challengeManifest } from "./grammar-challenges";
 const args = Bun.argv.slice(2);
 if (
   args.length &&
-  !(args.length === 2 && args[0] === "--challenges" && args[1]?.trim())
+  !(
+    args.length === 2 &&
+    (args[0] === "--challenges" || args[0] === "--development") &&
+    args[1]?.trim()
+  )
 )
   throw Error(
-    "Usage: bun scripts/prepare-model-benchmark.ts [--challenges output-folder]",
+    "Usage: bun scripts/prepare-model-benchmark.ts [--challenges output-folder | --development output-folder]",
   );
 const root = resolve(import.meta.dir, ".."),
   folder = args[1] ? resolve(args[1]) : resolve(root, "docs/model-evaluation");
@@ -111,7 +115,10 @@ async function developmentManifest() {
   };
   return manifest;
 }
-const manifest = args[1] ? challengeManifest() : await developmentManifest();
+const manifest =
+  args[0] === "--challenges"
+    ? challengeManifest()
+    : await developmentManifest();
 parseManifest(manifest);
 const rows = manifest.cases.map((row) => ({
   id: row.id,

@@ -4,7 +4,7 @@ import {
   normaliseAnswer,
   validateModelAssessment,
 } from "./assessment";
-import { ResponseTimer } from "./media";
+import { captureResponseTiming, ResponseTimer } from "./media";
 import {
   selectDailyFocus,
   selectDailyTask,
@@ -702,6 +702,38 @@ describe("scoped feedback and task selection", () => {
     timer.input();
     clock = 10600;
     expect(timer.read()).toEqual({ activeMs: 800, firstInputMs: 600 });
+  });
+  test("a stalled or reset device clock does not block saving an answer or manufacture fluency", () => {
+    const start = "2026-12-05T12:00:00.000Z";
+    const earlier = "2026-12-05T11:59:58.000Z";
+    const later = "2026-12-05T12:00:05.000Z";
+    const measured = { activeMs: 2000, firstInputMs: 1000 };
+    const unavailable = {
+      source: "unavailable",
+      activeMs: null,
+      firstInputMs: null,
+    };
+    expect(captureResponseTiming(start, start, measured)).toEqual({
+      startedAt: start,
+      ...unavailable,
+    });
+    expect(captureResponseTiming(start, earlier, measured)).toEqual({
+      startedAt: earlier,
+      ...unavailable,
+    });
+    expect(captureResponseTiming(start, earlier, undefined)).toEqual({
+      startedAt: earlier,
+      ...unavailable,
+    });
+    expect(captureResponseTiming(start, later, undefined)).toEqual({
+      startedAt: start,
+      ...unavailable,
+    });
+    expect(captureResponseTiming(start, later, measured)).toEqual({
+      startedAt: start,
+      source: "monotonic_visible",
+      ...measured,
+    });
   });
   test("a repaired error leaves the repair queue but remains in history", () => {
     const fail = assessControlledTask(

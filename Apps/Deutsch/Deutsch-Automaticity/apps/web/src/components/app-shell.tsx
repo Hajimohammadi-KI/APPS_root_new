@@ -197,9 +197,7 @@ export function AppShell({
             </section>
           ) : null}
           {children}
-          {["/studio", "/fehler", "/wiederholungen", "/lehrkraft"].includes(
-            pathname,
-          ) ? (
+          {["/studio", "/fehler", "/wiederholungen"].includes(pathname) ? (
             <Disclosure summary="Antworten & Lernnachweise">
               <AutomaticityEvidenceSummary />
             </Disclosure>

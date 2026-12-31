@@ -42,14 +42,23 @@ test("preserves legacy content while applying the shared accessible theme", asyn
   });
 
   await page.goto(migratedUrl);
-  for (const text of [
-    "Personal learning dashboard",
-    "Small, measurable practice that turns English into a usable skill.",
-    "Select a course",
-    "Master Everyday Conversations",
-  ]) {
-    await expect(page.getByText(text, { exact: true })).toBeVisible();
-  }
+  await expect(
+    page.getByRole("heading", { name: "Welcome!", level: 1 }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /Practice level A1 · Change your level/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("One sentence to start", { exact: true }),
+  ).toBeVisible();
+  // Wait for the curriculum to replace the first-paint welcome with the lesson.
+  await expect(
+    page.locator("#lh-next-title [data-learning-path-focus]"),
+  ).toHaveText("Verb be: am/is/are");
+  await expect(page.locator("a.lh-primary")).toHaveAttribute(
+    "href",
+    /^\/practice\?task=en\./,
+  );
   await expect(
     page.getByText("Next 3 tasks", { exact: true }),
   ).not.toBeAttached();
@@ -74,12 +83,12 @@ test("preserves legacy content while applying the shared accessible theme", asyn
     primary: "#1760df",
   });
   expect(migratedTheme).toEqual({
-    background: "#f7f4fb",
-    border: "#ded4e7",
-    card: "#fffefe",
-    foreground: "#21182f",
-    muted: "#655d70",
-    primary: "#7651b4",
+    background: "#fff",
+    border: "#dce9e8",
+    card: "#fff",
+    foreground: "#08364a",
+    muted: "#526a73",
+    primary: "#00686b",
   });
   await page.screenshot({
     fullPage: true,
@@ -98,23 +107,51 @@ test("keeps every legacy surface, catalog, and primary control available", async
   await expect(page.locator("#grammarList .grammarBtn")).toHaveCount(84);
   await expect(page.locator("#resourceGrid .learningCard")).toHaveCount(43);
 
+  await page.addInitScript(() =>
+    localStorage.setItem("english-explanation-language", "en"),
+  );
   await page.goto(migratedUrl);
   const navigation = page.getByRole("navigation", {
-    name: "Product navigation",
+    name: "Learning navigation",
   });
-  await expect(navigation.getByRole("link")).toHaveCount(13);
-  await expect(navigation.getByRole("button")).toHaveCount(4);
+  await expect(navigation.getByRole("link")).toHaveCount(8);
+  await navigation.locator("summary").click();
+  await expect(navigation.getByRole("link")).toHaveCount(15);
+  for (const label of [
+    "Conversation",
+    "Daily activities",
+    "Grammar",
+    "Error workshop",
+    "Audio library",
+    "Learning resources",
+  ]) {
+    await expect(
+      navigation.getByRole("link", { name: label, exact: true }),
+    ).toBeVisible();
+  }
 
   await page.goto(`${migratedUrl}/studio`);
-  for (const label of [
-    "Level",
-    "Skill",
-    "Category",
-    "Topic",
+  await page
+    .locator("summary")
+    .filter({ hasText: "Topic & practice mode" })
+    .click();
+  for (const label of ["Level", "Skill", "Category", "Topic"]) {
+    await expect(
+      page.getByRole("combobox", { name: label, exact: true }),
+    ).toBeVisible();
+  }
+  await expect(page.getByLabel("Topic").locator("option")).toHaveCount(72);
+  await page
+    .locator("summary")
+    .filter({ hasText: "Session details & feedback" })
+    .click();
+  for (const name of [
     "Grammar correction",
     "Recording and transcript feedback",
   ]) {
-    await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name, exact: true }),
+    ).toBeVisible();
   }
   await expect(
     page.getByRole("button", { name: "Record", exact: true }),
@@ -146,16 +183,18 @@ test("keeps every legacy surface, catalog, and primary control available", async
 
   await page.goto(`${migratedUrl}/grammar`);
   await expect(
-    page.getByText("112 CEFR-aligned units · 672 tracked exercises"),
+    page.getByText("112 CEFR-aligned units · 706 tracked exercises"),
   ).toBeVisible();
-  for (const label of [
-    "Search topics",
-    "Check answer",
-    "Hint",
-    "Next task",
-    "Use today",
-  ]) {
-    await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+  await page.locator("#catalogToggle").click();
+  await expect(page.locator("#topicSearch")).toBeVisible();
+  for (const [selector, label] of [
+    ["#checkBtn", "Check answer"],
+    ["#hintBtn", "Hint"],
+    ["#nextBtn", "Next task"],
+    ["[data-action=use-today]", "Use today"],
+  ] as const) {
+    await expect(page.locator(selector)).toBeVisible();
+    await expect(page.locator(selector)).toContainText(label);
   }
   await page.screenshot({
     fullPage: true,
@@ -180,7 +219,7 @@ test("keeps every legacy surface, catalog, and primary control available", async
     "Reading style",
     "Text size",
     "Require correct spelling for grammar mastery",
-    "Allow optional online grammar checks",
+    "Allow online feedback when I request a check",
     "Export data",
     "Choose backup folder",
   ]) {

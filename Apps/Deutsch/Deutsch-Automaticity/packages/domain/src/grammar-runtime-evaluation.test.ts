@@ -21,6 +21,17 @@ const dailyBrowserSource = readFileSync(
   ),
   "utf8",
 );
+const lessonDependencies = ["writing.js", "grammar-drafts.js"]
+  .map((file) =>
+    readFileSync(
+      new URL(
+        `../../../apps/web/public/device-access/${file}`,
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  )
+  .join("\n");
 const tutorBrowserSource = readFileSync(
   new URL(
     "../../../apps/web/public/device-access/grammar-tutor.js",
@@ -53,6 +64,7 @@ function grammarPage(
   expected: string,
   options: {
     open?: boolean;
+    support?: "Deutsch" | "English" | "فارسی";
     alternatives?: string[];
     ai?: AiVerdict;
     skipRecoveryWrite?: boolean;
@@ -157,6 +169,7 @@ function grammarPage(
     ],
   };
   const context = {
+    selectedSupport: options.support ?? "Deutsch",
     draftState: {
       assisted: false,
       markAssisted() {
@@ -211,12 +224,15 @@ function grammarPage(
   // Load the actual runtime and expose its handler without starting unrelated UI setup.
   const instrumented = runtimeSource.replace(
     /\n\}\)\(\);\s*$/u,
-    "\n drafts = draftState; globalThis.harness = { checkAnswer, dailyContext, detectAnswerLanguage, saveTodayChoice: typeof saveTodayChoice === 'function' ? saveTodayChoice : undefined };\n})();",
+    "\n explanationLanguage = selectedSupport; drafts = draftState; globalThis.harness = { checkAnswer, dailyContext, detectAnswerLanguage, saveTodayChoice: typeof saveTodayChoice === 'function' ? saveTodayChoice : undefined };\n})();",
   );
   runInNewContext(
-    `${dailyBrowserSource}\n${textBrowserSource}\nwindow.AutomaticityText = globalThis.AutomaticityText;\n${tutorBrowserSource}\n${instrumented}`,
+    `${dailyBrowserSource}\n${textBrowserSource}\nwindow.AutomaticityText = globalThis.AutomaticityText;\n${lessonDependencies}\n${tutorBrowserSource}\n${instrumented}`,
     context,
   );
+  if (typeof context.harness.checkAnswer !== "function") {
+    throw new Error("The complete Grammar Lab runtime did not initialize");
+  }
   return {
     detect: context.harness.detectAnswerLanguage,
     dailyContext: context.harness.dailyContext,
@@ -356,6 +372,35 @@ describe("active Grammar-Labor answer handler", () => {
       );
     },
   );
+  for (const [support, language] of [
+    ["Deutsch", "de"],
+    ["English", "en"],
+    ["فارسی", "fa"],
+  ] as const) {
+    it(`keeps an isolated spelling preview ungraded in ${support}`, async () => {
+      for (const [answer, target] of [
+        ["Prufung", "Prüfung"],
+        ["Fruend", "Freund"],
+      ] as const) {
+        const page = grammarPage("Ein anderes Beispiel.", {
+          open: true,
+          support,
+        });
+        await page.answer(answer, "املا را بررسی کن.");
+        expect(page.feedback.innerHTML).toContain(
+          `class="correction-feedback" lang="${language}"`,
+        );
+        expect(page.feedback.innerHTML).toContain(
+          'data-correction-verdict="not_assessed"',
+        );
+        expect(page.feedback.innerHTML).toContain(target);
+        expect(
+          page.storage.has("deutsch-automaticity:grammar-progress:v3"),
+        ).toBe(false);
+        expect(page.postBodies).toHaveLength(0);
+      }
+    });
+  }
   it.each([
     // A borrowed phrase inside a mixed-language question must not unlock feedback.
     "Wie gefällt dir this Art und weise?",
@@ -640,6 +685,7 @@ describe("active Grammar-Labor answer handler", () => {
     async (ai, className) => {
       const page = grammarPage("In meiner Stadt gibt es viele Parks.", {
         open: true,
+        support: "فارسی",
         ai,
       });
       await page.answer(

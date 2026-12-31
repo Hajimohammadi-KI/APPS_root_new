@@ -64,10 +64,14 @@ for (const [name, type, options] of [
           await page.clock.install({ time: new Date("2026-12-29T22:59:20Z") });
           await page.goto(base);
           const main = page.locator(".lh-primary");
-          if (completed)
-            await expect(main).toHaveAttribute("href", /practice\?task=/);
-          else {
-            await expect(main).toHaveAttribute("href", "/coach");
+          // Both profiles initially render the generic /practice link. Wait
+          // for the local plan and curriculum before moving the test clock.
+          await expect(main).toHaveAttribute(
+            "href",
+            completed ? /practice\?task=/ : "/coach",
+            { timeout: 20000 },
+          );
+          if (!completed) {
             await expect(main).toHaveAttribute("data-resume-coach", "resume");
           }
           // The dashboard refresh runs at least once after midnight. Do not send

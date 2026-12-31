@@ -1,5 +1,6 @@
 "use client";
 
+import { recordingStorageAllowed } from "@/lib/learner-profile";
 import { useEffect, useRef, useState } from "react";
 import { grammarUnits } from "@grammar/content";
 import { detectAnswerLanguage } from "@grammar/domain";
@@ -249,21 +250,27 @@ export function AutomaticityLab({
     }
   }
 
+  const saving = useRef(false);
+  async function saveResponse(save: () => Promise<void>) {
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      await save();
+    } catch {
+      setMessage(
+        "Dein Übungsverlauf konnte nicht gespeichert werden. Lass diese Seite offen, kopiere deine Antwort und exportiere vor dem nächsten Versuch eine Sicherung.",
+      );
+    } finally {
+      saving.current = false;
+    }
+  }
+
   async function saveWriting() {
     const analysis = await analyzeLessonOutput(journal, 4);
     const occurredAt = new Date().toISOString();
     setJournalAnalysis(analysis);
     setDailyAnswer(`${KEY}:journal`, journal);
     if (!analysis) return;
-    recordAttempt({
-      topic: TOPIC,
-      mode: "writing",
-      inputText: journal,
-      correctedText: analysis.corrected,
-      targetHit: analysis.targetHit,
-      verified: analysis.verified,
-      accuracyScore: analysis.score,
-    });
     appendLearningEvidenceBundleToStorage(
       window.localStorage,
       buildAttemptVerticalSlice({
@@ -286,6 +293,15 @@ export function AutomaticityLab({
         sourceId: "deutsch-authored-grammar-curriculum-v20",
       }),
     );
+    recordAttempt({
+      topic: TOPIC,
+      mode: "writing",
+      inputText: journal,
+      correctedText: analysis.corrected,
+      targetHit: analysis.targetHit,
+      verified: analysis.verified,
+      accuracyScore: analysis.score,
+    });
     saveDetectedErrors(analysis, journal);
     if (analysis.targetHit) setDailyAnswer(`${KEY}:writing`, "done");
     markActivity(1);
@@ -348,6 +364,29 @@ export function AutomaticityLab({
     setSpeechAnalysis(analysis);
     setDailyAnswer(`${KEY}:transcript`, transcript);
     if (!analysis) return;
+    let audioStored = false;
+    if (
+      audio?.size &&
+      (await recordingStorageAllowed(state.settings.saveAudio))
+    ) {
+      try {
+        await saveAudio({
+          id: `automatik-audio-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,
+          date: new Date().toISOString(),
+          topic: `${TOPIC} im Alltag`,
+          transcript,
+          correctedTranscript: transcript,
+          targetGrammar: TOPIC,
+          blob: audio,
+        });
+        audioStored = true;
+      } catch {
+        setMessage(
+          "Die Aufnahme konnte nicht gespeichert werden. Lass diese Seite offen und kopiere vor dem nächsten Versuch dein Transkript.",
+        );
+        return;
+      }
+    }
     const fluencyScore = Math.min(
       100,
       Math.round((analysis.wordCount / Math.max(1, seconds) / 2) * 100),
@@ -366,21 +405,9 @@ export function AutomaticityLab({
     });
     saveDetectedErrors(analysis, transcript);
 
-    if (state.settings.saveAudio && audio) {
-      await saveAudio({
-        id: `automatik-audio-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,
-        date: new Date().toISOString(),
-        topic: `${TOPIC} im Alltag`,
-        transcript,
-        correctedTranscript: transcript,
-        targetGrammar: TOPIC,
-        blob: audio,
-      });
-    }
-
     if (!speakingReady) {
       setMessage(
-        `Aufnahme gespeichert, aber noch nicht abgeschlossen. Repariere die Hinweise und verwende „${TOPIC}“ korrekt.`,
+        `${audioStored ? "Aufnahme gespeichert." : "Die Aufnahme wurde nicht gespeichert."} Die Übung ist noch nicht abgeschlossen. Repariere die Hinweise und verwende „${TOPIC}“ korrekt.`,
       );
       return;
     }
@@ -405,7 +432,9 @@ export function AutomaticityLab({
     });
     markActivity(1);
     setMessage(
-      "Sprechnachweis abgeschlossen und gespeichert. Höre ihn an und wiederhole ihn bei Bedarf.",
+      audioStored
+        ? "Sprechübung abgeschlossen. Du kannst die gespeicherte Aufnahme erneut anhören."
+        : "Sprechübung abgeschlossen. Die Aufnahme wurde nicht gespeichert.",
     );
   }
 
@@ -485,7 +514,7 @@ export function AutomaticityLab({
           value={journal}
           analysis={journalAnalysis}
           onChange={setJournal}
-          onSave={() => void saveWriting()}
+          onSave={() => void saveResponse(saveWriting)}
         />
       ) : null}
 
@@ -513,7 +542,7 @@ export function AutomaticityLab({
           onRecord={() => void startRecording()}
           onStop={() => void stopRecording()}
           onTranscript={recorder.editTranscript}
-          onSave={() => void saveSpeaking()}
+          onSave={() => void saveResponse(saveSpeaking)}
         />
       ) : null}
 

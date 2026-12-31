@@ -459,18 +459,26 @@ export function createProgressSync(language: Language, env: Environment) {
     };
     for (const listener of listeners) listener();
   }
+  // Storage access can be revoked while the panel is open. Notify the UI
+  // without reading the failed store again or forgetting which pairing was
+  // reviewed. A retry must still check that the same revision is present.
+  function reportStorageFailure() {
+    view = { ...view, status: "error", resume: null };
+    delete view.conflicts;
+    for (const listener of listeners) listener();
+  }
   function disconnect() {
-    if (changedRevision(connection())) {
-      restore();
-      return;
-    }
     epoch++;
     try {
+      if (changedRevision(connection())) {
+        restore();
+        return;
+      }
       db.removeItem(key);
       if (db.getItem(key) !== null) throw Error("unlink_not_retained");
     } catch {
       disconnectPending = true;
-      set("error");
+      reportStorageFailure();
       return;
     }
     disconnectPending = false;
@@ -783,14 +791,12 @@ export function createProgressSync(language: Language, env: Environment) {
     } catch (error) {
       if (version !== epoch) return;
       let status: SyncState["status"] = "error";
+      let retry = false;
       if (error instanceof SyncFailure) {
         if (error.status === "retry") {
           // A stale confirmation never authorizes a different revision.
           status = "error";
-          if (method === "sync" && db.getItem(key))
-            setTimeout(() => {
-              if (version === epoch) void run("sync");
-            }, 1500);
+          retry = method === "sync";
         } else status = error.status;
       } else if (
         error instanceof TypeError ||
@@ -803,9 +809,14 @@ export function createProgressSync(language: Language, env: Environment) {
       )
         status = "limit";
       try {
-        set(status);
+        const current = connection();
+        if (retry && current)
+          setTimeout(() => {
+            if (version === epoch) void run("sync");
+          }, 1500);
+        set(status, current);
       } catch {
-        set("error", null);
+        reportStorageFailure();
       }
     } finally {
       running = false;
@@ -819,6 +830,9 @@ export function createProgressSync(language: Language, env: Environment) {
         (!lastLocal || !sameRows(lastLocal, collectProgress(db, language)))
       );
     } catch {
+      // The edit check runs before a network sync. A failed read is not
+      // evidence that the on-device data is up to date.
+      reportStorageFailure();
       return false;
     }
   }
@@ -846,7 +860,8 @@ export function createProgressSync(language: Language, env: Environment) {
         previous,
       );
     } catch {
-      set("error", previous);
+      if (previous) set("error", previous);
+      else reportStorageFailure();
     }
   }
   restore();
@@ -869,8 +884,16 @@ export function createProgressSync(language: Language, env: Environment) {
     recovery,
     remember,
     // Keep an old reveal button from reading a replacement account's secret.
-    code: () =>
-      reviewedCode && connection()?.code === reviewedCode ? reviewedCode : "",
+    code: () => {
+      try {
+        return reviewedCode && connection()?.code === reviewedCode
+          ? reviewedCode
+          : "";
+      } catch {
+        reportStorageFailure();
+        return "";
+      }
+    },
     changed,
     restore,
   };

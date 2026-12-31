@@ -19,7 +19,7 @@ const fixtureSource =
   JSON.stringify(source) +
   ");const {placementLevels}=await import(" +
   JSON.stringify(bank) +
-  ");const rows=[];for(const lang of ['en','de'])for(const [variant,rank] of [[0,3],[1,1],[1,-1]]){const answers=[],steps=[];const round={variant,method:'extended-v1',answers};for(let q;q=placementStep(lang,round);){const answer=rank<0?null:placementLevels.indexOf(q.level)<=rank?q.correct:(q.correct+1)%3;steps.push({prompt:q.prompt,answer});answers.push(answer)}const r=placementResult(lang,round);rows.push({lang,variant,rank,steps,answers,level:r.estimatedLevel})}console.log(JSON.stringify(rows));";
+  ");const rows=[];for(const lang of ['en','de'])for(const [variant,rank] of [[0,3],[1,1],[1,-1]]){const answers=[],steps=[];const round={variant,method:'extended-v2',answers};for(let q;q=placementStep(lang,round);){const answer=rank<0?null:placementLevels.indexOf(q.level)<=rank?q.correct:(q.correct+1)%3;steps.push({prompt:q.prompt,answer});answers.push(answer)}const r=placementResult(lang,round);rows.push({lang,variant,rank,steps,answers,level:r.estimatedLevel})}console.log(JSON.stringify(rows));";
 const fixtures = JSON.parse(
   execFileSync("bun", ["-e", fixtureSource], { cwd: root, encoding: "utf8" }),
 );
@@ -94,7 +94,7 @@ for (const engine of ["chromium", "webkit"]) {
         }
         await expect(field("result")).toBeVisible();
         assert.deepEqual((await read()).completed.answers, fixture.answers);
-        assert.equal((await read()).completed.method, "extended-v1");
+        assert.equal((await read()).completed.method, "extended-v2");
         assert.equal(await field("domain").count(), 3);
         if (fixture.level) {
           await expect(field("level-estimate")).toContainText(fixture.level);
@@ -249,7 +249,9 @@ for (const engine of ["chromium", "webkit"]) {
         await field("close").click();
         await open();
         await field("retry").click();
-        await expect.poll(async () => (await read()).pending?.method).toBe("extended-v1");
+        await expect
+          .poll(async () => (await read()).pending?.method)
+          .toBe("extended-v2");
         console.log(
           "PASS",
           engine,

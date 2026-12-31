@@ -686,10 +686,12 @@ export function RecordCard({
 }
 
 export function DailyCompleteDialog({
+  audioStored,
   onReturn,
   onPractiseAgain,
   onReviewMistakes,
 }: Readonly<{
+  audioStored: boolean;
   onReturn: () => void;
   onPractiseAgain: () => void;
   onReviewMistakes: () => void;
@@ -706,7 +708,9 @@ export function DailyCompleteDialog({
           Die heutige Sprechübung ist abgeschlossen.
         </h2>
         <p>
-          Aufnahme, Transkript, Korrekturen und Ergebnis wurden gespeichert.
+          {audioStored
+            ? "Aufnahme, Transkript, Korrekturen und Ergebnis wurden gespeichert."
+            : "Transkript, Korrekturen und Ergebnis wurden gespeichert. Die Aufnahme wurde nicht gespeichert."}
         </p>
         <button type="button" className="primary" onClick={onReturn}>
           OK · Zum heutigen Training

@@ -6,7 +6,11 @@ import {
   type LearningPathSelection,
 } from "./learning-path";
 import { loadCurriculumPack } from "./overview";
-import { loadSchedulerPilot, type LoadedPilot } from "./scheduler-pilot-panel";
+import {
+  loadSchedulerPilot,
+  requestSchedulerPilot,
+  type LoadedPilot,
+} from "./scheduler-pilot-panel";
 import {
   outsidePilotPack,
   readPilotEnrollment,
@@ -29,6 +33,24 @@ function launchRequest(): LearningPathRequest {
   return request;
 }
 
+// Recovery may start the catalog well before the dashboard mounts. Associate
+// the optional public plan with that page's exact catalog request, and consume
+// it only once. A failed catalog, another tab, or a later subscription cannot
+// reuse a previous visit's plan. Validation and history reads wait for mount.
+const startupPlans = new WeakMap<Promise<CurriculumPack>, Promise<unknown>>();
+export async function preloadLearningPath(language: Language): Promise<void> {
+  const catalog = loadCurriculumPack(language);
+  if (!startupPlans.has(catalog)) {
+    startupPlans.set(catalog, requestSchedulerPilot(language));
+  }
+  try {
+    await catalog;
+  } catch {
+    startupPlans.delete(catalog);
+    // The mounted view retries the catalog and can show its offline fallback.
+  }
+}
+
 /** Subscribe without writing preferences or importing legacy learning records. */
 export function watchLearningPath(
   language: Language,
@@ -46,8 +68,12 @@ export function watchLearningPath(
     try {
       if (!pack) {
         loading = true;
-        pack = await loadCurriculumPack(language);
-        pilot = await loadSchedulerPilot(pack, localStorage);
+        const catalog = loadCurriculumPack(language);
+        const schedule =
+          startupPlans.get(catalog) ?? requestSchedulerPilot(language);
+        startupPlans.delete(catalog);
+        pack = await catalog;
+        pilot = await loadSchedulerPilot(pack, localStorage, schedule);
       }
       const at = new Date().toISOString();
       const policyPack = pilot

@@ -1295,7 +1295,7 @@
     <script defer blocking="render" src="/device-access/learning-path.js"></script>
     <link rel="stylesheet" href="/device-access/page-chrome.css" />
     <script defer blocking="render" src="/device-access/navigation-config.js"></script>
-    <script defer blocking="render" src="/device-access/page-chrome.js"></script>
+    <script defer blocking="render" src="/device-access/page-chrome.js" onerror="const root=document.documentElement;const reveal=()=>{root.dataset.startupState='ready'};if(root.dataset.startupContent==='ready')reveal();else window.addEventListener('language-workspace-ready',reveal,{once:true})"></script>
     <link rel="stylesheet" href="/device-access/calm-theme.css" />
     <link rel="stylesheet" href="/device-access/explanation-language.css" />
     <link rel="stylesheet" href="/device-access/worksheet.css" />
@@ -1923,15 +1923,20 @@
         const sidebar = $("#sidebar");
         const menuBtn = $("#menuBtn");
         const scrim = $("#scrim");
-        window.createLanguageDrawer(sidebar, menuBtn, scrim);
+        window.createLanguageDrawer?.(sidebar, menuBtn, scrim);
 
         // The visual page consumes the same authored catalog as @grammar/content.
         // `content:check` fails the build if this generated browser payload drifts.
         const grammarUnits = window.__ENGLISH_GRAMMAR_UNITS__;
-        if (!Array.isArray(grammarUnits) || !grammarUnits.length) {
-          throw new Error(
-            "The canonical English grammar catalog did not load.",
-          );
+        if (
+          !Array.isArray(grammarUnits) ||
+          !grammarUnits.length ||
+          !window.AutomaticityText?.checkClosedAnswer ||
+          !window.languageGrammarTutor?.render ||
+          typeof window.createGrammarDrafts !== "function"
+        ) {
+          document.documentElement.dataset.grammarFallback = "true";
+          return;
         }
         const cefrLevels = ["A1", "A2", "B1", "B2", "C1", "C2"];
         const curriculum = Object.fromEntries(
@@ -3024,9 +3029,8 @@
               status: "pending",
             });
           }
-          localStorage.setItem(
-            appStateKey,
-            JSON.stringify({
+          try {
+            const updated = JSON.stringify({
               ...appState,
               reviews,
               todayGrammar: {
@@ -3034,8 +3038,15 @@
                 level: progress.activeLevel,
                 date: new Date().toISOString().slice(0, 10),
               },
-            }),
-          );
+            });
+            localStorage.setItem(appStateKey, updated);
+            if (localStorage.getItem(appStateKey) !== updated)
+              throw new Error("Daily review was not retained");
+          } catch {
+            window.dispatchEvent(new Event("language-storage-unavailable"));
+            notify("Your review could not be saved. Keep this page open and export a backup before trying again.");
+            return;
+          }
 
           window.dispatchEvent(new Event("automaticity-choice-updated"));
           location.href = `/daily?from=grammar&level=${encodeURIComponent(progress.activeLevel)}&topic=${encodeURIComponent(progress.activeTopic)}`;

@@ -64,7 +64,19 @@ try {
     waitUntil: "networkidle",
   });
   await context.setOffline(true);
-  const prompt = page.locator(".coach-card .prompt-audio");
+  await page.locator(".studio-rehearsal details > summary").click();
+  // The warm-up has its own sample. Exercise the teacher recording for
+  // the current question, including when the guidance language is Persian.
+  const prompt = page.locator(".coach-card").getByRole("button", {
+    name:
+      language === "en"
+        ? /^(?:Hear prompt|متن سؤال را به انگلیسی بشنو)$/
+        : /^(?:Aufgabe anhören|متن سؤال را به آلمانی بشنو)$/,
+  });
+  const topic = await page
+    .locator("[data-studio-topic]")
+    .getAttribute("data-studio-topic");
+  assert.ok(topic && topic.startsWith(language + "-"));
   await prompt.click();
   const missing = page.getByText(
     language === "en"
@@ -72,46 +84,49 @@ try {
       : /noch keine Aufnahme zum Anhören verfügbar/u,
   );
   await expect(missing).toBeVisible();
-  await page.evaluate(async (language) => {
-    const dbName =
-      language === "en"
-        ? "english-automaticity-teacher-content"
-        : "deutsch-automaticity-teacher-content";
-    const request = indexedDB.open(dbName, 1);
-    request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains("content"))
-        request.result.createObjectStore("content", { keyPath: "id" });
-      if (!request.result.objectStoreNames.contains("audio"))
-        request.result.createObjectStore("audio");
-    };
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    try {
-      const tx = db.transaction(["content", "audio"], "readwrite");
-      tx.objectStore("content").put({
-        id: "playback-fixture",
-        kind: "conversation",
-        level: "A1",
-        title: "Fixture",
-        body: "Fixture",
-        contextKey: `conversation.${language}-a1-001`,
-        status: "published",
-        updatedAt: "2026-11-12T00:00:00.000Z",
+  await page.evaluate(
+    async ({ language, topic }) => {
+      const dbName =
+        language === "en"
+          ? "english-automaticity-teacher-content"
+          : "deutsch-automaticity-teacher-content";
+      const request = indexedDB.open(dbName, 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains("content"))
+          request.result.createObjectStore("content", { keyPath: "id" });
+        if (!request.result.objectStoreNames.contains("audio"))
+          request.result.createObjectStore("audio");
+      };
+      const db = await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
       });
-      tx.objectStore("audio").put(
-        new Blob(["offline test audio"], { type: "audio/mpeg" }),
-        "playback-fixture",
-      );
-      await new Promise((resolve, reject) => {
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    } finally {
-      db.close();
-    }
-  }, language);
+      try {
+        const tx = db.transaction(["content", "audio"], "readwrite");
+        tx.objectStore("content").put({
+          id: "playback-fixture",
+          kind: "conversation",
+          level: "A1",
+          title: "Fixture",
+          body: "Fixture",
+          contextKey: `conversation.${topic}`,
+          status: "published",
+          updatedAt: "2026-11-12T00:00:00.000Z",
+        });
+        tx.objectStore("audio").put(
+          new Blob(["offline test audio"], { type: "audio/mpeg" }),
+          "playback-fixture",
+        );
+        await new Promise((resolve, reject) => {
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } finally {
+        db.close();
+      }
+    },
+    { language, topic },
+  );
   await prompt.click();
   await expect
     .poll(() => page.evaluate(() => window.__teacherPlayCalls))

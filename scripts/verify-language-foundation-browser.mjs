@@ -341,9 +341,9 @@ try {
             "Saved without a score",
           );
           await expect(page.locator("#feedback")).not.toHaveClass(/\bbad\b/);
-          await expect(page.locator("#feedback .answer-rule")).toContainText(
-            `Rule: ${unit.rule}`,
-          );
+          await expect(
+            page.locator("#feedback .correction-feedback"),
+          ).toContainText(unit.rule);
           await page.locator("#repairInput").fill(expected);
           await page.locator("#repairBtn").click();
           await expect(page.locator("#feedback")).toContainText(
@@ -382,7 +382,7 @@ try {
               await page.locator("#answerInput").fill(wrongOption);
               await page.locator("#checkBtn").click();
               await expect(page.locator("#feedback")).toContainText(
-                "Not correct: This is one of the given options",
+                "This option does not fit this sentence.",
               );
               await expect(page.locator("#feedback")).toHaveClass(/\bbad\b/);
             }
@@ -406,6 +406,12 @@ try {
             "Das ist noch der Satz, der korrigiert werden soll.",
           );
           await expect(page.locator("#feedback")).toHaveClass(/\bbad\b/);
+          await expect(
+            page.locator("#feedback .correction-feedback"),
+          ).toHaveAttribute("data-correction-verdict", "needs_repair");
+          await expect(
+            page.locator("#feedback .answer-comparison"),
+          ).toHaveCount(0);
           await page
             .locator("#answerInput")
             .fill("Ich habe heute leider keine Zeit für den Kurs.");
@@ -414,10 +420,14 @@ try {
             "Ohne Bewertung gespeichert",
           );
           await expect(page.locator("#feedback")).not.toHaveClass(/\bbad\b/);
+          await expect(
+            page.locator("#feedback .correction-feedback"),
+          ).toHaveAttribute("data-correction-verdict", "not_assessed");
+          await page.locator("#feedback .answer-comparison > summary").click();
           await expect(page.locator("#feedback mark").first()).toBeVisible();
-          await expect(page.locator("#feedback .answer-rule")).toContainText(
-            unit.rule,
-          );
+          await expect(
+            page.locator("#feedback .correction-feedback"),
+          ).toContainText(unit.rule);
           // Select an actual open exercise and preserve its original text offline.
           const pick = await page.evaluate(() => {
             for (const [
@@ -450,7 +460,12 @@ try {
               "Ich arbeite heute im Büro. Ich lerne jeden Tag Deutsch. Wir sprechen oft über unsere Aufgaben. Ich möchte meine Gedanken klar erklären.",
             );
           await page.locator("#checkBtn").click();
-          await expect(page.locator("#feedback")).toContainText("Selbstcheck");
+          await expect(page.locator("#feedback")).toContainText(
+            "Die vollständige Bedeutung und die selbstständige Beherrschung wurden nicht bestätigt.",
+          );
+          await expect(
+            page.locator("#feedback .correction-feedback"),
+          ).toHaveAttribute("data-correction-verdict", "not_assessed");
         }
         const key = `${language === "en" ? "english" : "deutsch"}-automaticity:grammar-open-responses:v1`;
         const original = await page.evaluate(

@@ -30,6 +30,7 @@ import {
 } from "@/lib/teacher-content";
 import { originalGermanStarterContent } from "@/lib/original-starter-content";
 import { buildTeacherReviewQueue } from "@/lib/teacher-review-queue";
+import { AutomaticityEvidenceSummary } from "@/features/progress/automaticity-evidence-summary";
 import { useLearnerState } from "@/features/learner-state/learner-state-provider";
 
 const empty = (): TeacherContentItem => ({
@@ -206,8 +207,9 @@ export default function LehrkraftPage() {
   }
   return (
     <main className="teacher-page">
+      <AutomaticityEvidenceSummary />
       <a
-        href="/practice?review=1"
+        href="/staff/practice?review=1"
         className="inline-block rounded-xl bg-worksheet-teal! border-worksheet-teal! text-white! px-4 py-3"
       >
         Originalantworten und Aufnahmen aus Übungen prüfen

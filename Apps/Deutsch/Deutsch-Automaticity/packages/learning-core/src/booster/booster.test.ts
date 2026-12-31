@@ -149,6 +149,40 @@ describe("forced-output booster contract", () => {
     expect(result.learningOutcome).toBe("not-evaluated");
   });
 
+  test("failed, incomplete or unreadable booster storage never counts as a save", () => {
+    const result = scoreBoosterAttempt(attempt());
+    const storage = new MemoryStorage();
+    for (const raw of ["{", "{}", '[{"futureFormat":2}]']) {
+      storage.setItem(BOOSTER_ATTEMPT_STORAGE_KEY, raw);
+      expect(() => saveBoosterAttempt(storage, result)).toThrow();
+      expect(storage.getItem(BOOSTER_ATTEMPT_STORAGE_KEY)).toBe(raw);
+    }
+    let writes = 0;
+    expect(() =>
+      saveBoosterAttempt(
+        {
+          getItem: () => {
+            throw Error("Read denied");
+          },
+          setItem: () => {
+            writes++;
+          },
+        },
+        result,
+      ),
+    ).toThrow();
+    expect(writes).toBe(0);
+    expect(() =>
+      saveBoosterAttempt(
+        {
+          getItem: () => null,
+          setItem: () => {},
+        },
+        result,
+      ),
+    ).toThrow();
+  });
+
   test("links a minimal stored result to attempt, round, plan, and target IDs", () => {
     const storage = new MemoryStorage();
     const result = scoreBoosterAttempt(attempt());

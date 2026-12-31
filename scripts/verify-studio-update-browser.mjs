@@ -66,10 +66,20 @@ try {
       ).json();
       await expect(notice).toContainText(marker.release);
       if (width === 390) {
-        // A pending update must not push the actual speaking task below the first screen.
+        // The current speaking prompt starts with a rehearsal. The longer
+        // prompt also occurs in the optional conversation panel.
+        const rehearsal = page.locator('[data-rehearsal-step="1"]');
+        await expect(rehearsal.locator(".rehearsal-cue")).toBeInViewport({
+          ratio: 0.5,
+        });
+        const skip = rehearsal.locator("details.rehearsal-skip");
+        await skip.locator("summary").click();
         await expect(
-          page.getByText(/Give four short sentences:/),
-        ).toBeInViewport({ ratio: 0.5 });
+          skip.getByText(/Give four short sentences:/),
+        ).toBeInViewport({
+          ratio: 0.5,
+        });
+        await skip.locator("summary").click();
       }
       await page.screenshot({
         path: resolve(

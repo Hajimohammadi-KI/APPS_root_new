@@ -2,7 +2,11 @@
 // against the same sentence. A later comma, tense or case edit cannot
 // silently move the span belonging to another issue.
 import type { Offer } from "./advanced-writing";
-import { intendedParticiple, examSittingContext } from "./german-participles";
+import {
+  dayOfMonth,
+  intendedParticiple,
+  examSittingContext,
+} from "./german-participles";
 import { relativeDas } from "./german-relative-das";
 
 // Indirect questions keep the learner's question word and speaker.
@@ -174,8 +178,10 @@ function correspondence(s: string, add: Offer) {
           s.slice(m.indices![1]![1]),
         );
     // A second finite verb after und may only look like a participle.
+    // "gesitzt" cannot be a finite verb. The exam reading was excluded above.
     if (
       form &&
+      word !== "gesitzt" &&
       /(?:^| )(?:und|oder|aber|denn|sondern) (?:[\p{L}-]+ ){0,4}$/u.test(
         s.slice(0, m.indices![1]![0]).split(/[,;:]/u).at(-1)!,
       ) &&
@@ -187,7 +193,7 @@ function correspondence(s: string, add: Offer) {
     if (
       (!listed && !form) ||
       (!/(?:^| )(?:hab(?:e|en|t)|hat|hast|hatte|hatten|bin|bist|ist|sind|seid|war|waren|hätte|hätten|wurde|wurden|werden|wird) (?:[\p{L}-]+ ){0,10}$/iu.test(
-        s.slice(0, m.indices![1]![0]),
+        s.slice(0, m.indices![1]![0]).replace(dayOfMonth, "Tag"),
       ) &&
         !/^ (?:habe|hat|haben|hast|bin|ist|sind|hatte|hatten|war|waren|wurde|wurden|wird|werden)\b/u.test(
           s.slice(m.indices![1]![1]),

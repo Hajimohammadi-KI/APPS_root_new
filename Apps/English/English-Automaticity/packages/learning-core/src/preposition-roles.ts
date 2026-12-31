@@ -6,6 +6,30 @@
 export const interestTopic =
   "(?:Musik|Sport|Kunst|Architektur|Biologie|Chemie|Physik|Astronomie|Psychologie|Wirtschaft|Politik|Geschichte|Mathematik|Literatur|Sprachen|Technik|Medizin|Fotografie|Informatik|Statistik|Datenanalyse|Sprachverarbeitung|Wissensgraphen|Algorithmen|maschinelles Lernen|künstliche Intelligenz|neuronale Netze|Machine Learning|Natural Language Processing)";
 
+const rememberSubject =
+  "(?:(?:ich erinnere|erinnere ich) mich|(?:du erinnerst|erinnerst du) dich|(?:(?:sie|er|man) erinnert|erinnert (?:sie|er|man)|sie erinnern|erinnern sie) sich|(?:wir erinnern|erinnern wir) uns|(?:ihr erinnert|erinnert ihr) euch)";
+const memoryObject =
+  "(?:mich|dich|ihn|uns|euch|(?:den|einen|meinen|unseren|diesen) (?:Urlaub|Termin|Tag|Moment|Ausflug|Abend|Besuch|Sommer|Unfall|Kurs)|(?:die|eine|meine|unsere|diese) (?:Reise|Prüfung|Kindheit|Zeit|Geschichte|Feier)|(?:das|ein|mein|unser|dieses) (?:Konzert|Gespräch|Treffen|Erlebnis|Spiel|Fest))";
+
+// A complete remembered object cannot be a time, place, manner or
+// companion. Keep "auf der Reise", "mit uns" and "für dich" intact.
+export const memoryPreposition = new RegExp(
+  String.raw`^${rememberSubject}(?: (?:noch|oft|gut|gern|gerne|nicht|mehr)){0,2} (?<p>auf|über|für(?! (?:mich|dich|ihn|uns|euch)\b)|mit(?! (?:uns|euch)\b)) ${memoryObject}(?=\s*(?:$|[.!?]))`,
+  "diu",
+);
+
+// "Ich erinnere mich mit den Tag" needs "an den Tag". If the preposition
+// changes, no case detector should teach the dative governed by mit.
+export function memoryAfterMit(before: string, tail: string) {
+  if (!before.endsWith("mit ")) return false;
+  const lead = before
+    .split(/[.!?\n\r]/u)
+    .at(-1)!
+    .trimStart();
+  const match = memoryPreposition.exec(lead + tail);
+  return match?.indices?.groups?.p?.[1] === lead.length - 1;
+}
+
 const germanTopic = new RegExp(
   "^(?:(?:moderne|klassische|deutsche|zeitgenössische|neue) )?" +
     interestTopic +

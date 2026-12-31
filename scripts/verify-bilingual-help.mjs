@@ -41,6 +41,24 @@ for (const engine of ["chromium", "webkit"]) {
           ? route.continue()
           : route.abort(),
       );
+      // Sample the first visible frame, before a later React effect can
+      // conceal a flash of the wrong language or reading direction.
+      await context.addInitScript(() => {
+        if (
+          location.pathname !== "/support" ||
+          new URLSearchParams(location.search).get("lang") !== "fa"
+        )
+          return;
+        const inspect = () => {
+          const guide = document.querySelector("[data-app-usage-guide]");
+          if (!guide?.getBoundingClientRect().height) {
+            requestAnimationFrame(inspect);
+            return;
+          }
+          window.firstHelpFrame = { lang: guide.lang, dir: guide.dir };
+        };
+        requestAnimationFrame(inspect);
+      });
       const page = await context.newPage(),
         errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -70,10 +88,21 @@ for (const engine of ["chromium", "webkit"]) {
           { key, original, prefix },
         );
         await page.goto(base + "/support?lang=fa#help-placement");
+        await page.waitForFunction(() => window.firstHelpFrame, null, {
+          timeout: 15000,
+        });
+        assert.deepEqual(await page.evaluate(() => window.firstHelpFrame), {
+          lang: "fa",
+          dir: "rtl",
+        });
         await expect(help).toHaveAttribute("lang", "fa");
         await expect(help).toHaveAttribute("dir", "rtl");
-        await expect(help.locator("[data-help-languages] legend span[lang=fa]")).toHaveAttribute("dir", "rtl");
-        await expect(help.locator(`[data-help-languages] legend span[lang=${lang}]`)).toHaveAttribute("dir", "ltr");
+        await expect(
+          help.locator("[data-help-languages] legend span[lang=fa]"),
+        ).toHaveAttribute("dir", "rtl");
+        await expect(
+          help.locator(`[data-help-languages] legend span[lang=${lang}]`),
+        ).toHaveAttribute("dir", "ltr");
 
         await expect(chapter("help-placement")).toHaveAttribute("open", "");
         await expect(chapter("help-placement")).toContainText("۲۴ تا ۳۶");
@@ -84,8 +113,12 @@ for (const engine of ["chromium", "webkit"]) {
         await switchTo(lang);
         await expect(help).toHaveAttribute("lang", lang);
         await expect(help).toHaveAttribute("dir", "ltr");
-        await expect(help.locator("[data-help-languages] legend span[lang=fa]")).toHaveAttribute("dir", "rtl");
-        await expect(help.locator(`[data-help-languages] legend span[lang=${lang}]`)).toHaveAttribute("dir", "ltr");
+        await expect(
+          help.locator("[data-help-languages] legend span[lang=fa]"),
+        ).toHaveAttribute("dir", "rtl");
+        await expect(
+          help.locator(`[data-help-languages] legend span[lang=${lang}]`),
+        ).toHaveAttribute("dir", "ltr");
 
         await expect(chapter("help-placement")).toContainText("24–36");
         assert.deepEqual(await read(), [original, "B2"]);

@@ -5,6 +5,7 @@ const targets = [
   "Apps/Deutsch/Deutsch-Automaticity/apps/web/src",
 ];
 const files = {
+  "home-startup.ts": "components/home-startup.ts",
   // Both rendered support forms need the same keyboard and fragment behavior.
   "use-support-fragment.ts": "components/use-support-fragment.ts",
   // Bundle the same voluntary device check in both courses.

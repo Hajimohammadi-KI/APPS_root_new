@@ -1,11 +1,69 @@
 import { test, expect } from "bun:test";
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { homeStartupBootstrap } from "../shared/language-home/home-startup";
 const component = (name: string) =>
   readFileSync(
     new URL("../shared/language-home/" + name + ".tsx", import.meta.url),
     "utf8",
   );
+
+test("R04: startup resumes after cancellation or Back and leaves no unload handler", async () => {
+  const browser = Object.assign(new EventTarget(), {
+    location: { pathname: "/support" },
+    languageHomeStartup: undefined as Window["languageHomeStartup"],
+  });
+  let wake: (() => void) | undefined;
+  const context = {
+    window: browser,
+    setTimeout: (callback: () => void) => {
+      wake = callback;
+      return 1;
+    },
+    clearTimeout: () => {
+      wake = undefined;
+    },
+  };
+  runInNewContext(homeStartupBootstrap, context);
+  expect(browser.languageHomeStartup).toBeUndefined();
+  browser.location.pathname = "/";
+  runInNewContext(homeStartupBootstrap, context);
+  const gate = browser.languageHomeStartup;
+  if (!gate) throw Error("Home startup guard missing");
+  expect(gate.pending).toBeUndefined();
+  const leave = () =>
+    browser.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  expect(leave()).toBe(true);
+  const first = gate.pending;
+  expect(first).toBeDefined();
+  // An initial pageshow is not the return from a cached navigation.
+  browser.dispatchEvent(new Event("pageshow"));
+  expect(gate.pending).toBe(first);
+  browser.dispatchEvent(new Event("pagehide"));
+  expect(wake).toBeUndefined();
+  browser.dispatchEvent(
+    Object.assign(new Event("pageshow"), { persisted: true }),
+  );
+  await first;
+  expect(gate.pending).toBeUndefined();
+  leave();
+  const cancelled = gate.pending;
+  browser.dispatchEvent(new Event("focus"));
+  await cancelled;
+  expect(gate.pending).toBeUndefined();
+  expect(wake).toBeUndefined();
+  leave();
+  const stopped = gate.pending;
+  wake?.();
+  await stopped;
+  expect(gate.pending).toBeUndefined();
+  gate.finish();
+  expect(browser.languageHomeStartup).toBeUndefined();
+  expect(leave()).toBe(true);
+  expect(gate.pending).toBeUndefined();
+  expect(wake).toBeUndefined();
+});
 
 test("R04: show one next step, demote the alternate route, and leave optional instructions closed", () => {
   const home = component("learning-home");

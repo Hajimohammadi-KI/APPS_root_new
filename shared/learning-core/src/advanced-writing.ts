@@ -6,6 +6,7 @@ import { linkedEnglish } from "./linked-english";
 import { linkedGerman } from "./linked-german";
 import type { WritingIssue } from "./writing-rules";
 import { reviewEnglishAuxiliaries } from "./advanced-english";
+import { dayOfMonth } from "./german-participles";
 import { reviewGermanAuxiliaries } from "./advanced-german";
 import { reviewDeliveryAgreement } from "./delivery-agreement";
 
@@ -1597,6 +1598,7 @@ export type Offer = (
   cue?: string,
 ) => void;
 
+const germanSentences = new RegExp(`(?:${dayOfMonth.source}|[^.!?;])+`, "gu");
 export function advancedWritingIssues(
   text: string,
   language: Language,
@@ -1607,7 +1609,9 @@ export function advancedWritingIssues(
   const review =
     language === "en" ? reviewEnglishAuxiliaries : reviewGermanAuxiliaries;
   // A sentence boundary is never crossed, even when two verbs look related.
-  for (const m of text.matchAll(/[^.!?;]+/gu)) {
+  for (const m of text.matchAll(
+    language === "de" ? germanSentences : /[^.!?;]+/gu,
+  )) {
     const sentence = m[0].trim();
     if (!sentence || sentence.length > 600) continue;
     const offset = m.index! + m[0].indexOf(sentence);

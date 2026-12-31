@@ -17,20 +17,29 @@ const alignChapter = (href: string) => {
   const element = document.getElementById(href.slice(1));
   if (element instanceof HTMLDetailsElement) element.open = true;
 };
+function requestedLanguage(target: Target) {
+  const language = new URLSearchParams(window.location.search).get("lang");
+  return language === "fa" || language === target ? language : null;
+}
+function savedLanguage(target: Target) {
+  return readSupportLanguage(target) === "fa" ? "fa" : target;
+}
 /** Help language is intentionally independent from the learner's saved
  * explanation-language preference. Direct links may select either language. */
 export function AppHelpGuide({ target }: Readonly<{ target: Target }>) {
-  const [language, setLanguage] = useState<SupportLanguage>(target);
+  // The recovery boundary mounts the guide on the client. Resolve the
+  // language before the first frame so a Persian deep link starts RTL.
+  const [language, setLanguage] = useState<SupportLanguage>(() =>
+    typeof window === "undefined"
+      ? target
+      : (requestedLanguage(target) ?? savedLanguage(target)),
+  );
   const picked = useRef(false);
   useEffect(() => {
     const refresh = () => {
-      const requested = new URLSearchParams(location.search).get("lang");
-      if (requested === "fa" || requested === target) {
-        setLanguage(requested);
-        return;
-      }
-      if (picked.current) return;
-      setLanguage(readSupportLanguage(target) === "fa" ? "fa" : target);
+      const requested = requestedLanguage(target);
+      if (requested) setLanguage(requested);
+      else if (!picked.current) setLanguage(savedLanguage(target));
     };
     const changed = (event: StorageEvent) => {
       if (!event.key || event.key === supportLanguageKey(target)) refresh();

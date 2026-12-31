@@ -10,6 +10,13 @@ const bases = process.argv.slice(2);
 assert.equal(bases.length, 2);
 const samples = {
   en: [
+    ["A2", "I prefer tea than coffee.", "I prefer tea to coffee.", ["to"]],
+    [
+      "B1",
+      "I have been in London yesterday.",
+      "I was in London yesterday.",
+      ["was"],
+    ],
     [
       "B2",
       "She have a new bicycle, but the brakes doesn't work.",
@@ -30,6 +37,13 @@ const samples = {
     ],
   ],
   de: [
+    ["A2", "Gestern habe ich die Prüfung gesitzt.", null, "exam"],
+    [
+      "B1",
+      "Er hat mir gestern besucht.",
+      "Er hat mich gestern besucht.",
+      ["mich"],
+    ],
     [
       "B2",
       "Die Ergebnisse der Studie zeigt, dass die Methode zuverlässig sind.",
@@ -99,6 +113,26 @@ try {
             );
             const page = await ctx.newPage();
             page.on("pageerror", (err) => errors.push(err.message));
+            const cutConnection = level === "A2" && support === "fa";
+            if (cutConnection)
+              await page.addInitScript(() => {
+                const fetchOnline = window.fetch.bind(window);
+                window.fetch = (url, options) => {
+                  if (url !== "/api/learner-feedback" || options?.method)
+                    return fetchOnline(url, options);
+                  window.reviewStatusTest = "waiting";
+                  return new Promise((_, reject) => {
+                    options.signal.addEventListener(
+                      "abort",
+                      () => {
+                        window.reviewStatusTest = "aborted";
+                        reject(new DOMException("Offline", "AbortError"));
+                      },
+                      { once: true },
+                    );
+                  });
+                };
+              });
             const task = pack.units
               .find((u) => u.learningCycle && u.level === level)
               .learningCycle.steps.find((s) => s.stage === "produce").taskId;
@@ -109,7 +143,18 @@ try {
             const input = page.locator("#practice-response"),
               card = page.locator(".correction-feedback").first();
             await expect(input).toBeEditable();
+            if (cutConnection)
+              assert.equal(
+                await page.evaluate(() => window.reviewStatusTest),
+                "waiting",
+              );
             await ctx.setOffline(true);
+            if (cutConnection)
+              await expect
+                .poll(() => page.evaluate(() => window.reviewStatusTest), {
+                  timeout: 1500,
+                })
+                .toBe("aborted");
             await input.fill(before);
             await page.locator(".task-panel form button[type=submit]").click();
             await expect(card).toHaveAttribute(
@@ -122,12 +167,17 @@ try {
             );
             await expect(input).toHaveValue(before);
             const scope = card.locator("[data-writing-scope]");
-            if (kind === "time") {
+            const needsHint = kind === "time" || kind === "exam";
+            if (needsHint) {
               // A question about meaning has priority over the optional workshop.
               const hint = card.locator("[data-draft-hint]");
               await expect(hint).toBeVisible();
-              await expect(hint).toContainText("would arrive");
-              await expect(hint).toContainText("would have arrived");
+              const choices =
+                kind === "exam"
+                  ? ["abgelegt", "geschrieben"]
+                  : ["would arrive", "would have arrived"];
+              for (const choice of choices)
+                await expect(hint).toContainText(choice);
               await expect(card.locator(".correction-sentence")).toHaveCount(0);
             } else {
               await expect(scope).toBeVisible();
@@ -167,30 +217,34 @@ try {
               [390, 844],
             ]) {
               await page.setViewportSize({ width, height });
-              const geometry = await page.evaluate(async () => {
-                await new Promise((done) =>
-                  requestAnimationFrame(() => requestAnimationFrame(done)),
-                );
-                const bounds = (sel) =>
-                  document.querySelector(sel)?.getBoundingClientRect();
-                // Use the actual sticky header of both lesson shells.
-                return {
-                  meter: bounds(".lesson-meter")?.top,
-                  header: bounds(".calm-practice-topbar")?.bottom,
-                  bottom: bounds("[data-lesson-next]")?.bottom,
-                  overflow: document.documentElement.scrollWidth - innerWidth,
-                  scroll: window.scrollY,
-                };
-              });
-              assert(geometry.overflow <= 1, JSON.stringify(geometry));
-              if (width >= 1366) {
-                assert(
-                  geometry.meter >= geometry.header - 1 &&
-                    geometry.bottom <= height + 1 &&
-                    geometry.scroll <= 1,
-                  JSON.stringify({ lang, support, level, width, geometry }),
-                );
-              }
+              // Chromium can deliver resize before the short laptop media
+              // query finishes reflow. Require all bounds on the same frame.
+              await expect(async () => {
+                const geometry = await page.evaluate(async () => {
+                  await new Promise((done) =>
+                    requestAnimationFrame(() => requestAnimationFrame(done)),
+                  );
+                  const bounds = (sel) =>
+                    document.querySelector(sel)?.getBoundingClientRect();
+                  // Use the actual sticky header of both lesson shells.
+                  return {
+                    meter: bounds(".lesson-meter")?.top,
+                    header: bounds(".calm-practice-topbar")?.bottom,
+                    bottom: bounds("[data-lesson-next]")?.bottom,
+                    overflow: document.documentElement.scrollWidth - innerWidth,
+                    scroll: window.scrollY,
+                  };
+                });
+                assert(geometry.overflow <= 1, JSON.stringify(geometry));
+                if (width >= 1366) {
+                  assert(
+                    geometry.meter >= geometry.header - 1 &&
+                      geometry.bottom <= height + 1 &&
+                      geometry.scroll <= 1,
+                    JSON.stringify({ lang, support, level, width, geometry }),
+                  );
+                }
+              }).toPass({ intervals: [50, 100, 150], timeout: 1500 });
               if (
                 process.env.LESSON_SNAPSHOT &&
                 support === "fa" &&
@@ -224,8 +278,9 @@ try {
               "data-result",
               "unscored",
             );
-            const firstLine =
-              kind === "time" ? card.locator("[data-draft-hint]") : scope;
+            const firstLine = needsHint
+              ? card.locator("[data-draft-hint]")
+              : scope;
             await expect(firstLine).toBeInViewport({ ratio: 1 });
             await expect(input).toHaveValue(before);
             const onPhone = await firstLine.evaluate((element) => ({

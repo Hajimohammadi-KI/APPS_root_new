@@ -566,6 +566,19 @@ const entries = {
       "Schreibe einen Satz mit enter oder ask me.",
     ],
   ),
+  enPreferTo: entry(
+    [
+      "برای مقایسهٔ دو چیز یا دو فعالیت از prefer A to B استفاده کن. هر دو فعالیت را با فعل ing بنویس.",
+      "Use prefer A to B to compare two things. For two activities, use the -ing form on both sides.",
+      "Vergleiche zwei Dinge mit prefer A to B. Bei zwei Tätigkeiten steht auf beiden Seiten die ing-Form.",
+    ],
+    "I prefer walking to driving.",
+    [
+      "دو فعالیت را با prefer و to مقایسه کن.",
+      "Compare two activities using prefer and to.",
+      "Vergleiche zwei Tätigkeiten mit prefer und to.",
+    ],
+  ),
   enVerbPreposition: entry(
     [
       "این فعل با حرف اضافهٔ {to} می‌آید.",

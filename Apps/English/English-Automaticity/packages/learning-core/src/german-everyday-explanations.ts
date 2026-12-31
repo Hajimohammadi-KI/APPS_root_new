@@ -471,6 +471,17 @@ const entries = {
       "Schreibe mit können drei Dinge, die du gut kannst.",
     ],
   ),
+  deRemember: entry(
+    "برای گفتن اینکه چه چیزی یا چه کسی را به یاد می‌آوری، پس از sich erinnern از an و حالت آکوزاتیو استفاده کن.",
+    "Use sich erinnern with an and the accusative to say who or what you remember.",
+    "Woran oder an wen erinnerst du dich? Auf sich erinnern folgt hier an mit Akkusativ.",
+    "Ich erinnere mich an den Urlaub.",
+    [
+      "با Ich erinnere mich an از یک خاطره بنویس.",
+      "Describe a memory starting with Ich erinnere mich an.",
+      "Beschreibe eine Erinnerung mit Ich erinnere mich an.",
+    ],
+  ),
   deVerbPreposition: entry(
     "این فعل یا صفت حرف اضافهٔ ثابتی دارد: {to}.",
     "This verb or adjective has a fixed preposition: {to}.",

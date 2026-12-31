@@ -13,7 +13,11 @@ import { possibleSpokeNoun } from "./advanced-english";
 // Preserve the explicitly plural article before inferring singular gender.
 import { markedPlural } from "./advanced-german";
 import { inShortOrder } from "./german-short-orders";
-import { germanInterestRole, supportedComplement } from "./preposition-roles";
+import {
+  germanInterestRole,
+  memoryAfterMit,
+  supportedComplement,
+} from "./preposition-roles";
 import {
   academicSpelling,
   spellingFrame,
@@ -275,6 +279,7 @@ function grammatical(
       // A following infinitive can belong to mithelfen. A finite verb
       // can make seit a conjunction instead of a case governor.
       startsGermanGroup(left, lead, word + following) ||
+      (left === "mit" && memoryAfterMit(lead, word + following)) ||
       // In "ohne dem Kind zu helfen", helfen governs the dative.
       // Do not turn the recipient into an accusative object of ohne.
       (left === "ohne" &&

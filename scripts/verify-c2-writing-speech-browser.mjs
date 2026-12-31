@@ -98,11 +98,40 @@ try {
       await page.goto(`${base}/practice?task=${encodeURIComponent(task)}`, {
         waitUntil: "networkidle",
       });
+      // Fetching the pack can finish before the editor has persisted its
+      // first session. A reload before that point tests a first visit.
+      const input = page.locator("#practice-response");
+      const saved = () =>
+        page.evaluate(
+          ([lang, id]) => {
+            const key = `automaticity:v2:${lang}:session`;
+            const session = localStorage.getItem(key);
+            if (
+              !session ||
+              localStorage.getItem(`${key}:task:${encodeURIComponent(id)}`) !==
+                session
+            )
+              return null;
+            const state = JSON.parse(session);
+            return state.taskId === id && !state.submittedId
+              ? state.draft
+              : null;
+          },
+          [language, task],
+        );
+      await expect(input).toBeEditable();
+      await expect.poll(saved).toBe("");
       await page.reload({ waitUntil: "networkidle" });
       await expect(page.locator(".feedback")).toContainText(
         "پاسخ نوشتاری برای بازیابی وجود نداشت",
       );
-      await page.locator("#practice-response").fill(answer);
+      await input.fill(answer);
+      await expect.poll(saved).toBe(answer);
+      await page.reload({ waitUntil: "networkidle" });
+      await expect(input).toHaveValue(answer);
+      await expect(page.locator(".feedback")).toContainText(
+        "پیش‌نویس پاسخ بازگردانده شد",
+      );
       await page
         .getByRole("button", { name: "ذخیرهٔ پاسخ", exact: true })
         .click();

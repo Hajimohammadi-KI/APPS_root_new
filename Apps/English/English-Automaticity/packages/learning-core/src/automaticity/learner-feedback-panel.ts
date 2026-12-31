@@ -10,45 +10,70 @@ import {
 } from "./learner-feedback";
 
 const ENDPOINT = "/api/learner-feedback";
+type ReviewStatus = { available?: unknown; paused?: unknown };
+
+// An availability check can already be in flight when practice goes
+// offline. Abort only those optional reads, never a submission or a save.
+async function reviewStatus(path: string): Promise<ReviewStatus | null> {
+  if (globalThis.navigator?.onLine === false) return null;
+  if (typeof AbortController === "undefined") return {};
+  const controller = new AbortController();
+  let disconnected = false;
+  const stop = () => {
+    disconnected = true;
+    controller.abort();
+  };
+  const timer = setTimeout(() => controller.abort(), 5000);
+  globalThis.window?.addEventListener("offline", stop, { once: true });
+  try {
+    const response = await fetch(path, {
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    return response.ok ? await response.json() : {};
+  } catch {
+    // Retry a disconnect when online. An unavailable service should not
+    // impose its timeout again on each submission in the same page.
+    return disconnected ? null : {};
+  } finally {
+    clearTimeout(timer);
+    globalThis.window?.removeEventListener("offline", stop);
+  }
+}
+
 const pausedRequests = new Map<string, Promise<ReadonlySet<string>>>();
-/** Exercises that several learners reported as wrong (R100), one request per
- * page; without the comment service or a network nothing is paused. */
+/** Keep confirmed pauses even offline. Share each lookup on the page, but
+ * allow a later online attempt to retry a lookup interrupted by a disconnect. */
 export function pausedTaskIds(
   language: "en" | "de",
 ): Promise<ReadonlySet<string>> {
   let request = pausedRequests.get(language);
   if (!request) {
-    request = available()
-      .then((on) =>
-        on
-          ? fetch(`${ENDPOINT}?paused=${language}`, {
-              signal: AbortSignal.timeout(5000),
-            }).then((response) => (response.ok ? response.json() : null))
-          : null,
-      )
-      .then(
-        (body: { paused?: unknown } | null) =>
-          new Set(
-            Array.isArray(body?.paused)
-              ? body.paused.filter((id): id is string => typeof id === "string")
-              : [],
-          ),
-      )
-      .catch(() => new Set<string>());
+    request = available().then(async (on) => {
+      const body = on
+        ? await reviewStatus(`${ENDPOINT}?paused=${language}`)
+        : null;
+      if (on === null || (on && body === null)) pausedRequests.delete(language);
+      return new Set(
+        Array.isArray(body?.paused)
+          ? body.paused.filter((id): id is string => typeof id === "string")
+          : [],
+      );
+    });
     pausedRequests.set(language, request);
   }
   return request;
 }
-let availability: Promise<boolean> | null = null;
+let availability: Promise<boolean | null> | null = null;
 /** One availability request per page; a missing route counts as switched off. */
-function available(): Promise<boolean> {
-  availability ??= fetch(ENDPOINT, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(5000),
-  })
-    .then((response) => (response.ok ? response.json() : null))
-    .then((body: { available?: unknown } | null) => body?.available === true)
-    .catch(() => false);
+function available(): Promise<boolean | null> {
+  availability ??= reviewStatus(ENDPOINT).then((body) => {
+    if (body === null) {
+      availability = null;
+      return null;
+    }
+    return body.available === true;
+  });
   return availability;
 }
 

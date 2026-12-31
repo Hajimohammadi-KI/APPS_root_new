@@ -776,6 +776,67 @@ test("each live gap, local change and unfinished reference has a specific public
       expect(proof.openReason?.trim().length ?? 0).toBeGreaterThan(20);
 });
 
+test("publishing the review refreshes the offline page without changing cache identity", async () => {
+  const root = await makeRoot();
+  const data = fixture();
+  data.items[0].review = {
+    order: 1,
+    anchor: "install",
+    label: "نصب",
+    score: 3,
+    issue: "دسترسی",
+    gaps: ["بررسی روی دستگاه واقعی"],
+    related: [],
+  };
+  data.changes = [
+    {
+      date: data.updated,
+      ref: data.release,
+      title: "Not public",
+      detail: "Not public",
+      state: "local",
+      proofs: [
+        {
+          area: "R87",
+          fix: "نمایش آفلاین",
+          proof: "بررسی نسخه",
+          verified: { en: data.updated, de: data.updated },
+        },
+      ],
+    },
+  ];
+  const sites = [];
+  for (const [index, lang] of [[1, "en"], [2, "de"]]) {
+    const directory = dirname(resolve(root, outputs[index]));
+    const worker = resolve(directory, "sw.js");
+    const page = resolve(directory, "improvements.html");
+    const source =
+      (await readFile(worker, "utf8")) +
+      '\r\nconst pages = ["/improvements.html"];\r\n';
+    await writeFile(worker, source);
+    sites.push({ lang, worker, page, source });
+  }
+  await saveSource(root, data);
+  await synchronizeRoadmap({ root });
+  const first = await Promise.all(sites.map(({ worker }) => readFile(worker, "utf8")));
+  data.changes[0].state = "published";
+  await saveSource(root, data);
+  await synchronizeRoadmap({ root });
+  for (const [i, { lang, worker, page, source }] of sites.entries()) {
+    const published = await readFile(worker, "utf8");
+    expect(published).not.toBe(first[i]);
+    const html = await readFile(page);
+    const digest = createHash("sha256").update(html).digest("hex");
+    expect(published).toBe(`// Offline improvements SHA-256: ${digest}\r\n${source}`);
+    await synchronizeRoadmap({ root, app: lang, check: true });
+    await writeFile(worker, first[i]);
+    await expect(synchronizeRoadmap({ root, app: lang, check: true })).rejects.toThrow("sw.js");
+    expect(await readFile(worker, "utf8")).toBe(first[i]);
+    await synchronizeRoadmap({ root });
+    expect(await readFile(worker, "utf8")).toBe(published);
+  }
+});
+
 // The public view must never inherit staff notes, paths or unchecked claims.
 test("a learner can follow the same review on either site without staff access", async () => {
   const root = await makeRoot();

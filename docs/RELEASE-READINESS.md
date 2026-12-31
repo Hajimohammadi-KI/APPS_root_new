@@ -25,18 +25,22 @@ Pick a release id `YYYY.MM.DD.N` and set it in each app's
 notes, and history for this deployment before generating or building. Keep
 new changes at `tested` until the canonical release marker is confirmed;
 previously verified changes can retain `published`. Then regenerate all
-five HTML views and the Markdown copy.
+five HTML views and the Markdown copy. The same command updates a SHA-256
+comment for each public improvements page in its app’s `sw.js`. Include both
+workers when committing and deploying the final confirmation. This lets a
+browser refresh its offline copy even when the release number stays the same.
 
 ```powershell
 bun scripts/language-apps-roadmap.mjs
 bun scripts/language-apps-roadmap.mjs --check
 ```
 
-`--check` compares all six outputs byte for byte with the JSON and never
-writes files. It fails with the stale or missing paths and the regeneration
-command. Each app's build runs `--check --app=en` or `--check --app=de`, which
-checks that app's restricted archive and public improvements page. App selection is available only
-for checks; generation always updates every output.
+`--check` compares the six roadmap outputs and both service worker stamps
+with the JSON and never writes files. It lists stale or missing paths and the
+command to regenerate them. Each app's build runs `--check --app=en` or
+`--check --app=de` to verify its restricted archive, public improvements page
+and worker stamp. App selection is available only for checks. Generation
+always updates every output.
 
 ### Keep the review and checklist in sync
 

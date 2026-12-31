@@ -41,7 +41,10 @@ export function LearningRecoveryBoundary({
       }
       const persistence = { storage, indexedDB: factory };
       // Fetch both public files while recovery runs. Progress is read later.
-      if (window.location.pathname === "/")
+      if (
+        window.location.pathname === "/" &&
+        !window.languageHomeStartup?.pending
+      )
         void preloadLearningPath("en").catch(() => undefined);
       await recoverBeforeMount(persistence, "en");
       await preserveLegacyStateDurable(
@@ -49,6 +52,10 @@ export function LearningRecoveryBoundary({
         "en",
         new Date().toISOString(),
       );
+      // Recovery can finish after the browser has already started leaving.
+      // Let the next page open without mounting new background requests.
+      while (active && window.languageHomeStartup?.pending)
+        await window.languageHomeStartup.pending;
       if (active) setReady(true);
     })().catch((reason: unknown) => {
       if (!active) return;
@@ -66,6 +73,9 @@ export function LearningRecoveryBoundary({
       active = false;
     };
   }, []);
+  useEffect(() => {
+    if (ready || error) window.languageHomeStartup?.finish();
+  }, [ready, error]);
   if (error?.kind === "blocked")
     return (
       <main className="mx-auto grid max-w-xl gap-4 p-6" role="alert">

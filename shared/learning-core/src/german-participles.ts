@@ -71,31 +71,65 @@ put("versprocht", "versprochen", false);
 const prefix =
   /^(?:zurück|zusammen|vorbei|weiter|wieder|kennen|teil|fern|fest|los|weg|auf|aus|ein|mit|nach|vor|her|hin|ab|an|zu|um)(?=ge)/u;
 
-// Nur ein erkennbares Prüfungsobjekt oder Passivsubjekt löst die Rückfrage
-// aus. Nach/in einer Prüfung kann man tatsächlich gesessen haben.
+// An ordinal before a month is part of the sentence ("am 5. Mai").
+export const dayOfMonth =
+  /\b(?:0?[1-9]|[12]\d|3[01])\.(?= (?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b)/gu;
+const pairedDays =
+  /\b((?:Mon|Diens|Donners|Frei|Sams|Sonn)tag|Mittwoch) (?:und|oder) (?:am )?(?:(?:Mon|Diens|Donners|Frei|Sams|Sonn)tag|Mittwoch)\b/giu;
+
+// An exam can be the object of "ablegen" or the subject of its passive.
+// A time or location adjunct ("in der Prüfung", "die ganze Prüfung")
+// still allows literal sitting. Keep the decision local to the verb group.
+const examNoun =
+  /^(?:(?:[abc][12]|deutsch|englisch|mathe(?:matik)?|sprach|abschluss|aufnahme|abitur|bachelor|master|fach|fahr|theorie|praxis|eignungs|einbürgerungs|führerschein|goethe|telc|nach|schul|semester|staats|universitäts|universitaets|zwischen|zulassungs)-?)?(?:prüfung(?:en)?|klausur(?:en)?|examen)$/u;
+const examArticle =
+  /^(?:die|das|ein|eine|kein|keine|meine?|deine?|seine?|ihre?|unsere?|eure?|dies(?:e|es)|welche|beide|alle|mehrere|zwei|drei)$/u;
+const examAdjunct =
+  /^(?:in|im|an|am|auf|bei|beim|vor|nach|während|seit|bis|zwischen|hinter|neben|über|unter|wegen|für|mit|trotz|statt|zu|zur|zum|der|dem|den|einer|dieser|meiner|seiner|ihrer|ganze[nmsr]?|gesamte[nmsr]?|komplette[nmsr]?)$/u;
+
 export function examSittingContext(text: string): boolean {
-  const exam =
-    "(?:(?:eine?|die|das|diese?|meine?|deine?|unsere?|seine?|ihre?) )?(?:schriftliche |mündliche )?(?:Prüfung(?:en)?|Klausur(?:en)?|Examen)";
-  const modifier =
-    "(?:(?:heute|gestern|morgen|noch|schon|bereits|unbedingt|bald|erneut|online) )*";
-  const passive = new RegExp(
-    "^(?:" +
-      exam +
-      ") (?:(?:muss|müssen|musste|mussten|soll|sollen|sollte|sollten|kann|können|wird|werden|wurde|wurden) )" +
-      modifier +
-      "gesitzt(?: (?:werden|worden))?[.!?]?$",
-    "iu",
-  );
-  const active = new RegExp(
-    "^(?:ich|du|er|sie|wir|ihr) (?:habe|hast|hat|haben|habt|hatte|hatten) " +
-      modifier +
-      exam +
-      " " +
-      modifier +
-      "gesitzt[.!?]?$",
-    "iu",
-  );
-  return passive.test(text.trim()) || active.test(text.trim());
+  if (!/\bgesitzt\b/iu.test(text)) return false;
+  const clauses = text
+    .normalize("NFC")
+    .replace(dayOfMonth, "Tag")
+    .replace(pairedDays, "$1")
+    .toLowerCase()
+    .split(
+      /[.?!,;:\n]|\b(?:und|aber|oder|sondern|weil|obwohl|währenddessen)\b/u,
+    );
+  for (const clause of clauses) {
+    const words = clause.trim().split(/\s+/u);
+    for (const [at, word] of words.entries()) {
+      if (word !== "gesitzt") continue;
+      // The subject can follow the verb in a question. Dates and the
+      // agent of a passive can separate the exam from the participle.
+      let noun = at - 1;
+      while (noun >= 0 && at - noun <= 10 && !examNoun.test(words[noun]!))
+        noun--;
+      if (noun < 0 || at - noun > 10) continue;
+      if (/^(?:lang|über|hindurch)$/u.test(words[noun + 1]!)) continue;
+      // Inspect the exam phrase, not an earlier place or date. Compare
+      // "in der Schule die Prüfung" with "in der schriftlichen Prüfung".
+      let adjunct = false;
+      for (let i = noun - 1; i >= 0 && noun - i <= 5; i--) {
+        const previous = words[i]!;
+        if (examArticle.test(previous)) {
+          adjunct = i > 0 && examAdjunct.test(words[i - 1]!);
+          break;
+        }
+        if (examAdjunct.test(previous)) {
+          adjunct = true;
+          break;
+        }
+        if (
+          /^(?:habe|hast|hat|haben|habt|hatte|hatten|ist|sind)$/u.test(previous)
+        )
+          break;
+      }
+      if (!adjunct) return true;
+    }
+  }
+  return false;
 }
 
 /**

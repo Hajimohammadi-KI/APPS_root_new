@@ -1056,6 +1056,27 @@ async function verifyAppRelease(root, app, release) {
   }
 }
 
+// A proof can change after the app is installed, under the same release.
+// A byte change in the worker makes the browser install the updated public
+// page. The cache name, learner storage and private roadmap stay untouched.
+async function offlineReviewWorker(root, page, html) {
+  const path = page.replace("/improvements.html", "/sw.js");
+  let source;
+  try {
+    source = await readFile(resolve(root, path), "utf8");
+  } catch (error) {
+    // Standalone roadmap previews need no worker. App builds also check
+    // the release files, including the presence of sw.js.
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+  if (!/["']\/improvements\.html["']/u.test(source)) return null;
+  const digest = createHash("sha256").update(html).digest("hex");
+  const eol = source.includes("\r\n") ? "\r\n" : "\n";
+  const body = source.replace(/^\/\/ Offline improvements SHA-256:[^\r\n]*\r?\n/u, "");
+  return [path, `// Offline improvements SHA-256: ${digest}${eol}${body}`];
+}
+
 // A root parameter keeps checks testable without changing working directories.
 export async function synchronizeRoadmap({
   root = repositoryRoot,
@@ -1087,13 +1108,14 @@ export async function synchronizeRoadmap({
   // Only serve the public projection for sources that explicitly opt into the review.
   if (reviewAreas(data).length) {
     for (const lang of app ? [app] : ["en", "de"]) {
-      outputs.push([
-        destinations[lang === "en" ? 1 : 2].replace(
-          "/roadmap.html",
-          "/improvements.html",
-        ),
-        learnerReview(data, lang),
-      ]);
+      const page = destinations[lang === "en" ? 1 : 2].replace(
+        "/roadmap.html",
+        "/improvements.html",
+      );
+      const content = learnerReview(data, lang);
+      outputs.push([page, content]);
+      const worker = await offlineReviewWorker(root, page, content);
+      if (worker) outputs.push(worker);
     }
   }
   if (check) {

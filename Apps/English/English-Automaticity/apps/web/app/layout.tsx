@@ -1,6 +1,7 @@
 import { SyncRuntime } from "@/components/sync-runtime";
 // Capture the first browser offer before the client component tree hydrates.
 import { installBootstrap } from "@/components/install-bootstrap";
+import { homeStartupBootstrap } from "@/components/home-startup";
 import { SupportDisplay } from "@/components/learning-support";
 import { LearningRecoveryBoundary } from "@/features/components/learning-recovery-boundary";
 import type { Metadata, Viewport } from "next";
@@ -71,6 +72,7 @@ export default function RootLayout({
       <head>
         {/* Only hold the event. The learner explicitly opens the native dialog. */}
         <script id="install-offer">{installBootstrap}</script>
+        <script id="home-startup">{homeStartupBootstrap}</script>
       </head>
       <body>
         <LearningRecoveryBoundary>

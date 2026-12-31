@@ -1,9 +1,10 @@
+// Offline improvements SHA-256: af5832ab8204e11e584ee2de3278111125357c1f8495b90aea44fcde96d68f3c
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
 // Cache public improvements with the app while keeping the staff archive private.
 // Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
 // Refresh the device report layout without clearing saved learner observations.
 // Refresh English and German review forms without touching learner choices.
-const CACHE = "english-automaticity-web-2026.12.31.2";
+const CACHE = "english-automaticity-web-2026.12.31.3";
 // Every Next.js document, including the fallback, needs its own build assets.
 const APP_PAGES = [
   "/",

@@ -1,3 +1,4 @@
+import { memoryPreposition } from "./preposition-roles";
 import { matchesOf } from "./rule-matches";
 import { verbsLast } from "./verbs-last";
 import { onlyInfinitive } from "./doubtful-changes";
@@ -195,6 +196,15 @@ const spot =
 
 const coming =
   /(?:^|[^\p{L}])(?:morgen|übermorgen|bald|schon|nächste[mnrs]?|kommende[mnrs]?|heute Abend|am \p{Lu}\p{Ll}+(?:tag|abend|mittwoch))(?!\p{L})/iu;
+const visitTime = `(?:gestern|heute|oft|schon|nie|wieder|auch|noch|nicht|letzte Woche|letzten (?:Monat|${day})|letztes Jahr|am ${day})`;
+const visitSubject =
+  "(?:ich habe|du hast|(?:er|sie|man) hat|(?:wir|sie) haben|ihr habt)";
+const visitQuestion =
+  "(?:habe ich|hast du|hat (?:er|sie|man)|haben (?:wir|sie)|habt ihr)";
+const visitPlace = `(?:in ${city}|im Krankenhaus|zu Hause|in der Schule)`;
+const accusative = (p: string) =>
+  ({ dir: "dich", mir: "mich", ihm: "ihn" })[p.toLowerCase()]!;
+
 const rules: readonly Rule[] = [
   // Mein Bruder und ich gehe
   [
@@ -1184,13 +1194,26 @@ const rules: readonly Rule[] = [
         /\bsehen? dir (?:am|heute)/u.test(s)
       )
         return;
-      put(
-        "p",
-        { dir: "dich", mir: "mich", ihm: "ihn" }[m.groups.p!.toLowerCase()]!,
-        "deAccusativePronoun",
-      );
+      put("p", accusative(m.groups.p!), "deAccusativePronoun");
     },
   ],
+  // The pronoun is the sole object of besuchen. No coordinated verbs,
+  // extra objects or inferred reflexives (e.g. "ich habe mir ...").
+  [
+    rx(
+      `^(?:${visitSubject}|(?:${visitTime} )?${visitQuestion}) (?<p>dir|mir|ihm)(?: ${visitTime}){0,2}(?: ${visitPlace})? besucht${stop}`,
+    ),
+    (m, put) => {
+      if (
+        /\b(?:ich habe mir|habe ich mir|du hast dir|hast du dir)\b/iu.test(m[0])
+      )
+        return;
+      put("p", accusative(m.groups.p!), "deAccusativePronoun");
+    },
+  ],
+  // "sich an ... erinnern" with a memory as the complement. A place,
+  // companion or manner such as "auf der Reise" can be an adjunct.
+  [memoryPreposition, (_, put) => put("p", "an", "deRemember")],
   // Ich freue mir auf dich.
   [
     rx(

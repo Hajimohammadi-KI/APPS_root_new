@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 const root = resolve(import.meta.dirname, ".."),
@@ -13,6 +14,22 @@ const output = resolve(
   `artifacts/grammar-scope-browser/${new Date().toISOString().replace(/[:.]/g, "-")}`,
 );
 await mkdir(output, { recursive: true });
+// Render the untracked outputs in the evidence directory. Never refresh the
+// canonical inventory as a side effect of testing the offline browser.
+execFileSync(
+  "bun",
+  ["scripts/build-grammar-scope.ts", "--preview-root=" + output],
+  { cwd: root },
+);
+const inventory = "docs/grammar-scope/inventory.json";
+const normalized = async (dir) =>
+  (await readFile(resolve(dir, inventory), "utf8")).replace(/\r\n/g, "\n");
+assert.ok(
+  (await normalized(root)) === (await normalized(output)),
+  "Generated grammar scope differs from the checked inventory",
+);
+const roadmap = "docs/language-apps-roadmap.html";
+await copyFile(resolve(root, roadmap), resolve(output, roadmap));
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const report = {
   createdAt: new Date().toISOString(),
@@ -28,7 +45,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await context.setOffline(true);
   await page.goto(
-    pathToFileURL(resolve(root, "docs/LANGUAGE-GRAMMAR-SCOPE.html")).href,
+    pathToFileURL(resolve(output, "docs/LANGUAGE-GRAMMAR-SCOPE.html")).href,
   );
   await expect(page.locator("#count")).toHaveText("280 targets shown");
   report.cases.push("standalone HTML works offline with all 280 targets");
@@ -93,6 +110,8 @@ try {
   const links = await page
     .locator("main > p a")
     .evaluateAll((links) => links.map((link) => link.href));
+  assert.equal(links.length, 3);
+  assert.equal(links[0], pathToFileURL(resolve(output, roadmap)).href);
   for (const href of links) assert((await readFile(new URL(href))).length > 0);
   report.cases.push("roadmap and generated-data links resolve to local files");
   assert.deepEqual(errors, []);

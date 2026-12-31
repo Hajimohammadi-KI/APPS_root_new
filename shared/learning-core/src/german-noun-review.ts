@@ -6,6 +6,7 @@ import { keepsForm, personWord } from "./german-subjects";
 import { germanVerbForms } from "./german-verb-table";
 import { germanArticle } from "./grammar-lexicon";
 import { splitCompound } from "./local-writing";
+import { memoryAfterMit } from "./preposition-roles";
 import type { WritingIssue } from "./writing-rules";
 
 type Gender = "m" | "f" | "n";
@@ -438,6 +439,12 @@ export function germanNounReview(
     const start = tokens[i]!.index!;
     const original = tokens[i]![0];
     if (original === replacement) return;
+    if (
+      kind === "article" &&
+      words[i - 1] === "mit" &&
+      memoryAfterMit(text.slice(0, start), text.slice(start))
+    )
+      return;
     // "eine schöner Stadt als Rom": the comparative keeps its -er.
     if (
       kind === "adjective" &&

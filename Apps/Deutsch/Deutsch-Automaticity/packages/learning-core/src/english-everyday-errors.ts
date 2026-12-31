@@ -264,6 +264,12 @@ const quantifiedCountHeads = new Set(
 const complementBases =
   "pay|leave|go|come|stay|return|enter|join|attend|visit|wait|stop|start|begin|run|walk|swim|sit|stand|speak|talk|tell|say|ask|make|take|give|get|put|keep|look|watch|help|finish|complete|write|read|send|bring|buy|sell|drive|travel|study|work|play|meet|see|hear|listen|use|share|sign|accept|refuse|be|have|do|try|call|learn|teach|cancel|check|cover|review|continue|repeat|prepare|submit|deliver|open|close|reach|arrive";
 
+// Compare parallel noun phrases or activities. A real comparative, a
+// quantity or an infinitive can license a different construction.
+const preferenceNoun =
+  "(?:(?:action|horror|comedy|adventure|romantic) (?:films?|movies?)|(?:classical|pop|rock|jazz|country|live) music|ice cream|(?:apple|orange|fruit) juice|mineral water|(?:milk|dark|white) chocolate|(?:train|air|rail) travel|(?:online|evening|morning) classes|(?:team|individual) sports)";
+const preferenceItem = String.raw`(?:(?:the|an?|this|that|my|your|our|their) )?(?:(?:cup|glass|bowl|slice|piece|bottle|plate) of )?(?:${preferenceNoun}|(?:(?:${quality}|green|black|white|blue|iced|fresh|public|private|dark|classical|science|living in|going by|travell?ing by|reading|watching|playing|drinking|eating|learning|studying) )?(?!(?:more|less|fewer|rather|other|sooner|to|not|than)\b)[\p{L}]+(?:-[\p{L}]+)?)`;
+
 const rules: readonly Rule[] = [
   [
     // Präposition und Verbform gemeinsam ändern; niemals "insisted on pay".
@@ -1650,6 +1656,25 @@ const rules: readonly Rule[] = [
     },
   ],
   // --- Comparison ---------------------------------------------------------
+  [
+    rx(
+      String.raw`${start}(?:(?:do|does|did|would) )?${subject}(?:['’]d| would)? (?:(?:usually|really|generally|always|often) )?prefer(?:s|red)? (?<left>${preferenceItem}) (?<x>than) (?<right>${preferenceItem})${end}`,
+    ),
+    (m, put, sentence) => {
+      // "I prefer smaller than usual" compares sizes. "More students
+      // said they prefer tea than coffee" can compare group counts.
+      const last = m.groups.left!.split(" ").at(-1)!.toLowerCase();
+      if (
+        Object.hasOwn(superlatives, last) ||
+        /^(?:usual|normal|average|before|ever|expected)$/iu.test(
+          m.groups.right!,
+        ) ||
+        /\b(?:more|fewer|less|rather)\b/iu.test(sentence.slice(0, m.index))
+      )
+        return;
+      put("x", "to", "enPreferTo");
+    },
+  ],
   [
     rx(
       `\\b(?<x>more (?<a>${short})) (?=than (?:me|you|him|her|us|them|my|your|his|our|their|the|an?|in|last|yesterday|before|I|it|this|that|other|others|ever|mine|yours|(?<name>\\p{L}+))\\b)`,

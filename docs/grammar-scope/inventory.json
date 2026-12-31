@@ -61,7 +61,7 @@
     },
     {
       "path": "scripts/build-grammar-scope.ts",
-      "sha256": "483b86f18b22fbc4fb0a26311158b992eb58b21d0dd55e46a15a75c0635a77cf"
+      "sha256": "c85d8f7b8d60d132616b60616b6a7b42b570157e8485416d64b61109a5a81c1b"
     },
     {
       "path": "scripts/build-automaticity-curriculum.ts",

@@ -38,6 +38,50 @@ const another =
 const holds =
   /^(?:remember|miss|love|like|hate|know|want|need|think|believe|regret|hope|prefer|mean|say|tell|suppose|guess|enjoy)$/u;
 
+// Only allow short complements that cannot contain another time or clause.
+// In "I have visited the museum that opened last month" the time dates
+// the opening. "I have been here since yesterday" is still ongoing.
+const place =
+  /^(?:\p{Lu}\p{L}+(?: \p{Lu}\p{L}+)?|the (?:museum|park|city|office|library|hospital|cinema|station|beach|zoo|airport|theatre|theater|hotel|market|school))$/u;
+function completedPerfect(who: string, aux: string, rest: string) {
+  const m = /^ (been|gone|visited|worked) (.+)$/u.exec(rest);
+  if (!m || /\b(?:family|team)$/iu.test(who)) return;
+  const plural =
+    /^(?:you|they|we)$|\b(?:friends|parents|children|neighbours)$/iu.test(who);
+  if (aux !== (plural || /^i$/iu.test(who) ? "have" : "has")) return;
+  const complement = m[2]!;
+  const atPlace = /^(?:in|at) (.+)$/u.exec(complement);
+  const location =
+    /^(?:here|there|abroad|at (?:home|school|work|university))$/u.test(
+      complement,
+    ) ||
+    (atPlace && place.test(atPlace[1]!));
+  switch (m[1]) {
+    case "been":
+      if (
+        location ||
+        /^(?:ill|sick|tired|busy|away|absent|late|happy|sad)$/u.test(complement)
+      )
+        return plural ? "were" : "was";
+      break;
+    case "gone":
+      if (
+        /^(?:home|there|abroad|back|away|to (?:work|school|bed))$/u.test(
+          complement,
+        ) ||
+        (complement.startsWith("to ") && place.test(complement.slice(3)))
+      )
+        return "went";
+      break;
+    case "visited":
+      if (place.test(complement)) return "visited";
+      break;
+    case "worked":
+      if (location || complement === "from home") return "worked";
+      break;
+  }
+}
+
 const everyday =
   /^(?:walk|watch|play|work|visit|call|arrive|welcome|die|finish|cook|clean|dance|study|stay|talk|listen|ask|help|open|close|start|stop|wait|wash|travel|move|want|need|like|love|live|try|use|look|learn|answer|order|paint|rain|snow|smile|laugh|cry|jump|climb|invite|turn|plan|shop|drop|enjoy|decide|happen|change|miss|kiss|marry|borrow|carry|collect|deliver|download|fix|join|kick|park|phone|pick|practise|practice|prepare|push|pull|rent|repair|save|share|shout|thank|touch|worry|type|bake|celebrate|chat|check|count|cross|cycle|end|fail|fill|follow|hate|hope|hurry|jog|knock|land|last|lock|notice|pack|pass|post|print|promise|receive|relax|remember|rest|return|sail|seem|ski|smoke|sound|switch|taste|train|wish)$/u;
 function pastOf(verb: string) {
@@ -220,6 +264,26 @@ export function englishPastTime(text: string, support: Support) {
     const [when, who, verb, rest] = first
       ? [first[1]!, first[2]!, first[3]!, first[4]!]
       : [last![4]!, last![1]!, last![2]!, last![3]!];
+    const start =
+      at +
+      (first
+        ? sentence.indexOf(who, when.length) + who.length + 1
+        : who.length + 1);
+    if (verb === "have" || verb === "has") {
+      const replacement = completedPerfect(who, verb, rest);
+      if (replacement) {
+        const original = verb + rest.slice(0, rest.indexOf(" ", 1));
+        found.push({
+          start,
+          end: start + original.length,
+          original,
+          replacement,
+          ruleId: "finishedTime",
+          message: reason[support](when[0]!.toUpperCase() + when.slice(1)),
+        });
+      }
+      continue;
+    }
     if (habit.test(rest) || another.test(rest)) continue;
     const reading = englishReading(verb);
     if (!reading || reading.forms.has("past")) continue;
@@ -238,11 +302,6 @@ export function englishPastTime(text: string, support: Support) {
       })
     )
       continue;
-    const start =
-      at +
-      (first
-        ? sentence.indexOf(who, when.length) + who.length + 1
-        : who.length + 1);
     const replacement = pastOf(base);
     if (replacement === verb) continue;
     found.push({

@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-31T08:58:46.446Z",
+  "publishedAt": "2026-12-31T10:57:06.722Z",
   "version": "27.4.78",
-  "webRelease": "2026.12.31.2",
+  "webRelease": "2026.12.31.3",
   "changes": [
+    "Open Help during startup without loading lessons in the background on the page you just left. Return to Home to resume the lesson. Writing practice now shows how to compare two choices with prefer A to B and when to use the simple past with a finished time. If your connection drops, writing feedback no longer waits for an online check to time out. Persian help links open right-to-left from the first frame.",
     "Update how practice, review and support links are built. Saved answers and drafts use the same storage keys.",
     "Keep recording choices when switching screens, show when a session has no audio, and keep daily practice and grammar usable when storage is unavailable. Improve subject–verb feedback and lesson navigation. Save answers even when the device clock changes. Keep the active conversation question in view after the screen layout changes.",
     "Move saved progress with a private backup. Use the original site for old sync codes and the new site for future sync.",

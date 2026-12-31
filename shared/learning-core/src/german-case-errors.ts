@@ -1,3 +1,4 @@
+import { memoryAfterMit } from "./preposition-roles";
 import {
   adjectiveEnding,
   determinerIn,
@@ -193,6 +194,8 @@ export function germanCaseErrors(s: string): CaseEdit[] {
     );
     if (!forms.length) continue;
     const before = i > 0 && words[i - 1]!.gap === " " ? lower[i - 1]! : "";
+    if (before === "mit" && memoryAfterMit(s.slice(0, det.at), s.slice(det.at)))
+      continue;
     const from = clauseFrom(i),
       to = clauseTo(i);
     const near = lower.slice(from, to + 1);

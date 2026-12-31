@@ -52,7 +52,7 @@ const html = `<!doctype html>
 <main><div class="eyebrow">Phase 04 · English + German</div><h1>See what each grammar target means.</h1><p>Form, meaning, use, contrasts and acceptable alternatives for every existing unit, with explicit targets for missing coverage.</p>
 <div class="banner"><strong>${scope.summary.existingConstructions} existing units · ${scope.summary.additionalTargets} additional targets · ${scope.summary.familyAudits} language/family audits</strong><p>${scope.summary.requiredCells} required stage/mode cells; ${scope.summary.missingTaskCells} still need tasks. ${scope.summary.notApplicableCells} spoken cells are N/A because their targets concern written spelling.</p></div>
 <p class="note">These specifications were authored by Codex. Independent human content review is pending. Mapping a target does not certify its exercises, evaluator, CEFR level or learning effect.</p>
-<p><a href="LANGUAGE-AUTOMATICITY-ROADMAP.html">Main roadmap</a> · <a href="grammar-scope/inventory.json">Full inventory and coverage data</a> · <a href="grammar-scope/missing-work.json">Missing-work list</a></p>
+<p><a href="language-apps-roadmap.html">Main roadmap</a> · <a href="grammar-scope/inventory.json">Full inventory and coverage data</a> · <a href="grammar-scope/missing-work.json">Missing-work list</a></p>
 <div class="filters"><label>Search<input id="search" type="search" placeholder="Try valency, passive, en.c.113"></label><label>Language<select id="language"><option value="all">Both languages</option><option value="en">English</option><option value="de">German</option></select></label><label>Scope<select id="kind"><option value="all">All targets</option><option value="existing_unit">Existing units</option><option value="additional_target">Additional targets</option><option value="missing_target">Unimplemented targets</option></select></label><label>Family<select id="family"><option value="all">All families</option>${Array.from({ length: 21 }, (_, i) => `<option>G${String(i + 1).padStart(2, "0")}</option>`).join("")}</select></label></div>
 <p id="count" role="status" aria-live="polite"></p><section id="inventory"></section><footer>Scope version ${scope.version}. Original lesson aliases remain available in every unit. Many-to-many links labelled partial or reinforcement do not create task coverage.</footer></main>
 <script id="scope-data" type="application/json">${data}</script>
@@ -102,15 +102,25 @@ const outputs: [string, string][] = [
   ],
   ["docs/LANGUAGE-GRAMMAR-SCOPE.html", html],
 ];
+// A clean checkout contains the inventory, but not the generated previews.
+// Browser verification can render them without overwriting the checked data.
+const preview = Bun.argv.find((arg) => arg.startsWith("--preview-root="));
+const destination = preview
+  ? resolve(preview.slice("--preview-root=".length))
+  : root;
+if (preview && !Bun.argv.includes("--check"))
+  await mkdir(resolve(destination, "docs/grammar-scope"), { recursive: true });
 for (const [path, contents] of outputs) {
   if (Bun.argv.includes("--inventory-only") && path !== SCOPE_OUTPUT) continue;
   if (Bun.argv.includes("--check")) {
     if (
-      (await readFile(resolve(root, path), "utf8")).replace(/\r\n/g, "\n") !==
-      contents
+      (await readFile(resolve(destination, path), "utf8")).replace(
+        /\r\n/g,
+        "\n",
+      ) !== contents
     )
       throw new Error(`Stale scope output: ${path}`);
-  } else await writeFile(resolve(root, path), contents);
+  } else await writeFile(resolve(destination, path), contents);
 }
 console.log(JSON.stringify(scope.summary, null, 2));
 if (

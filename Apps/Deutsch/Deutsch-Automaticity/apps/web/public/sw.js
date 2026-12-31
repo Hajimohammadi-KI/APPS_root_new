@@ -1,9 +1,10 @@
+// Offline improvements SHA-256: 1a8ea5413a1ad84003ba02fb1635c27d8c581052b306e47c58eb0498c086b5a8
 // Use only local, valid assets so installation can complete without unretrievable LFS media.
 // Cache public improvements with the app while keeping the staff archive private.
 // Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
 // Refresh the device report layout without clearing saved learner observations.
 // Refresh English and German review forms without touching learner choices.
-const CACHE = "deutschflow-web-2026.12.31.2";
+const CACHE = "deutschflow-web-2026.12.31.3";
 // Every Next.js document needs its own build assets.
 const APP_PAGES = [
   "/",
@@ -31,7 +32,7 @@ const CORE = [
   "/learning-core/task-guide.js",
   "/local-transcription/worker.js",
   // Keep the offline grammar preview in step with the German page.
-  "/replacements/de/grammar-runtime.js?v=2026.12.31.2",
+  "/replacements/de/grammar-runtime.js?v=2026.12.31.3",
   "/replacements/de/grammar-catalog.js?v=20261102-content-2",
   "/device-access/learning-path.js",
   "/device-access/grammar-drafts.js",

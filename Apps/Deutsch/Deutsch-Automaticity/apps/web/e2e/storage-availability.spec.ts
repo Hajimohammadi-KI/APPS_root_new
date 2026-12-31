@@ -1,5 +1,64 @@
 import { expect, test } from "@playwright/test";
 
+test("Home defers startup requests while leaving and resumes on Back", async ({
+  page,
+}) => {
+  // A fast second navigation can start before React mounts. Hold just the
+  // scripts so the same order is deterministic even on a fast local server.
+  let resume!: () => void;
+  const scripts = new Promise<void>((done) => {
+    resume = done;
+  });
+  const requests: string[] = [];
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (
+      /\/(?:curriculum-(?:de|en)|scheduler-pilot-(?:de|en)|release-manifest)\.json$/.test(
+        path,
+      )
+    )
+      requests.push(path);
+  });
+  await page.route("**/_next/static/**", async (route) => {
+    if (route.request().resourceType() === "script") await scripts;
+    await route.continue();
+  });
+  try {
+    await page.goto("/", { waitUntil: "commit" });
+    await page.waitForFunction(
+      () => document.body && document.querySelector("#install-offer"),
+    );
+    const allowed = await page.evaluate(() => {
+      const leaving = new Event("beforeunload", { cancelable: true });
+      const allowed = window.dispatchEvent(leaving);
+      window.dispatchEvent(
+        new PageTransitionEvent("pagehide", { persisted: true }),
+      );
+      return allowed;
+    });
+    expect(allowed).toBe(true);
+  } finally {
+    resume();
+  }
+  await page.waitForLoadState("networkidle");
+  expect(requests).toEqual([]);
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    ),
+  );
+  await expect(page.locator(".lh-primary")).toHaveAttribute("href", /task=/);
+  expect(requests.filter((path) => path.includes("curriculum-"))).toHaveLength(
+    1,
+  );
+  expect(
+    requests.filter((path) => path.includes("scheduler-pilot-")),
+  ).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
 test("help defers the catalog and imports earlier work on return", async ({
   page,
 }) => {

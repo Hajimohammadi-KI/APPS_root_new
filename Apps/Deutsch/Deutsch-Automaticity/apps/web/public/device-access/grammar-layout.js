@@ -161,7 +161,7 @@ function showLimitedGrammar() {
   const select = (next) => {
     drafts[index] = answer.value;
     index = (next + tasks.length) % tasks.length;
-    progress.textContent = index + 1 + " / " + tasks.length;
+    progress.textContent = `${index + 1} / ${tasks.length}`;
     prompt.textContent = tasks[index][0];
     answer.value = drafts[index];
     clear();
@@ -176,15 +176,15 @@ function showLimitedGrammar() {
         "Bitte gib zuerst eine Antwort ein.",
       );
     } else if (!expected) {
-      feedback.textContent =
-        label(
-          "Not assessed. The full checker is unavailable.",
-          "Nicht bewertet. Die vollständige Prüfung ist nicht verfügbar.",
-        ) + " پاسخ ارزیابی نشده است.";
+      const message = label(
+        "Not assessed. The full checker is unavailable.",
+        "Nicht bewertet. Die vollständige Prüfung ist nicht verfügbar.",
+      );
+      feedback.textContent = `${message} پاسخ ارزیابی نشده است.`;
     } else {
       const match =
         value === expected ||
-        (expected.includes(" ") && value === expected + ".") ||
+        (expected.includes(" ") && value === `${expected}.`) ||
         (!de && index === 2 && /^She isn['’]t tired\.?$/u.test(value));
       feedback.classList.add(match ? "good" : "bad");
       feedback.textContent = match

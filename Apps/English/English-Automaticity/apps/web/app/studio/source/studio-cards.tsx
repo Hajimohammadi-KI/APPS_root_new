@@ -226,11 +226,11 @@ export function CoachCard({
               >
                 <span dir="ltr">
                   {persian
-                    ? String(warm.step).replace(
+                    ? `${String(warm.step).replace(
                         /\d/g,
                         (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)] ?? d,
-                      ) + " / ۵"
-                    : warm.step + " / 5"}
+                      )} / ۵`
+                    : `${warm.step} / 5`}
                 </span>{" "}
                 {warm.cue}
               </div>

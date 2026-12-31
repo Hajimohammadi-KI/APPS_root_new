@@ -172,7 +172,9 @@ test("local loopback return preserves original validated Host and port", () => {
       focus: "Read the paragraph",
     });
     for (const handler of [openNotebook, openPdfReader]) {
-      const response = handler(new Request("https://english.example/pdf-reader?" + query));
+      const response = handler(
+        new Request(`https://english.example/pdf-reader?${query}`),
+      );
       const target = requiredUrl(response.headers.get("location"));
       expect(target.searchParams.get("token")).toBeNull();
       expect(target.searchParams.get("sourceUrl")).toBeNull();

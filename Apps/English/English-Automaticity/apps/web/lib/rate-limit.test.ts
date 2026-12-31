@@ -34,7 +34,7 @@ test("derives the client key from the first forwarded address", () => {
 test("new client keys cannot exceed capacity or evict live counters", () => {
   const now = 1_000_000;
   const once = { ...rule, limit: 1 };
-  const makeKey = (i: number) => "synthetic-client-" + i;
+  const makeKey = (i: number) => `synthetic-client-${i}`;
   for (let i = 0; i < 10_000; i++) {
     if (rateLimit(from(makeKey(i)), once, now) !== null)
       throw Error("capacity refused a valid key");

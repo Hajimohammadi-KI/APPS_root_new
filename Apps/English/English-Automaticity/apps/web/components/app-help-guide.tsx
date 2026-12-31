@@ -128,9 +128,9 @@ export function AppHelpGuide({ target }: Readonly<{ target: Target }>) {
         {manual.chapters.map((chapter) => (
           <a
             key={chapter.id}
-            href={"#" + chapter.id}
+            href={`#${chapter.id}`}
             className={actionClass}
-            onClick={() => alignChapter("#" + chapter.id)}
+            onClick={() => alignChapter(`#${chapter.id}`)}
           >
             {chapter.title}
           </a>

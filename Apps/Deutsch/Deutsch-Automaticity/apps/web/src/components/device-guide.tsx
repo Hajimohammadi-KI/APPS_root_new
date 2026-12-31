@@ -428,7 +428,7 @@ export function InstallShortcut({
   return (
     <a
       className="lh-install"
-      href={"#" + target}
+      href={`#${target}`}
       data-offline-shortcut={appWindow ? "" : undefined}
       aria-controls={target}
       aria-label={appWindow ? offlineText[support].title : undefined}
@@ -438,7 +438,7 @@ export function InstallShortcut({
         // Tapping the same fragment again does not fire hashchange. Reopen
         // a closed guide but preserve normal modified clicks and history.
         if (
-          window.location.hash === "#" + target &&
+          window.location.hash === `#${target}` &&
           !event.ctrlKey &&
           !event.metaKey &&
           !event.shiftKey &&
@@ -820,7 +820,7 @@ export function DeviceGuide({
         {/* A temporary “other” form would lose keyboard focus and unsaved choices during hydration. */}
         {device ? (
           <DeviceCheck
-            key={language + ":" + device}
+            key={`${language}:${device}`}
             language={language}
             device={device}
             // The report names this window, not the result of an install prompt.

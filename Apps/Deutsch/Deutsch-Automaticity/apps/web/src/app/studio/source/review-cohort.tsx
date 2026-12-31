@@ -354,7 +354,7 @@ export function ReviewCohort({
             data-index-download=""
             onClick={() =>
               saveLocal(
-                language + "-speech-index.json",
+                `${language}-speech-index.json`,
                 JSON.stringify(intakeIndex(state), null, 2),
                 "application/json",
               )

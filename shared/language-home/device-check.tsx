@@ -194,7 +194,7 @@ export function DeviceCheck({
           null,
           2,
         ),
-        "device-check-" + language + ".json",
+        `device-check-${language}.json`,
       );
       setFailed(false);
     } catch {

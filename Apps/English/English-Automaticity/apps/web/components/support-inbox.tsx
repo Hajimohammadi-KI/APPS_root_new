@@ -212,8 +212,8 @@ export function SupportInboxSubmit({
       setConsent(null);
       setStatus(
         t(
-          "Sent privately. Your report number is " + attempt.id,
-          "Privat gesendet. Deine Vorgangsnummer: " + attempt.id,
+          `Sent privately. Your report number is ${attempt.id}`,
+          `Privat gesendet. Deine Vorgangsnummer: ${attempt.id}`,
         ),
       );
     } catch (error) {
@@ -575,12 +575,12 @@ export function SupportInboxDashboard({ language }: { language: Lang }) {
     complete: boolean;
     reserved?: number;
   } | null>(null);
-  const path = endpoint + "/review";
+  const path = `${endpoint}/review`;
   async function refresh(more = false) {
     setBusy(true);
     try {
       const result = await request(
-        more && cursor ? path + "?cursor=" + encodeURIComponent(cursor) : path,
+        more && cursor ? `${path}?cursor=${encodeURIComponent(cursor)}` : path,
       );
       const next = Array.isArray(result.items) ? result.items : [];
       setItems((previous) =>
@@ -763,7 +763,7 @@ export function SupportInboxDashboard({ language }: { language: Lang }) {
                   "Vom Lernenden gewählter Screenshot",
                 )}
                 className="max-w-full rounded-lg"
-                src={"data:" + image.mime + ";base64," + image.base64}
+                src={`data:${image.mime};base64,${image.base64}`}
               />
               <a
                 download={
@@ -771,7 +771,7 @@ export function SupportInboxDashboard({ language }: { language: Lang }) {
                     ? "screenshot.png"
                     : "screenshot.jpg"
                 }
-                href={"data:" + image.mime + ";base64," + image.base64}
+                href={`data:${image.mime};base64,${image.base64}`}
               >
                 {t("Download screenshot", "Screenshot herunterladen")}
               </a>

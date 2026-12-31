@@ -3,7 +3,7 @@
 // Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
 // Refresh the device report layout without clearing saved learner observations.
 // Refresh English and German review forms without touching learner choices.
-const CACHE = "deutschflow-web-2026.12.31.1";
+const CACHE = "deutschflow-web-2026.12.31.2";
 // Every Next.js document needs its own build assets.
 const APP_PAGES = [
   "/",
@@ -31,7 +31,7 @@ const CORE = [
   "/learning-core/task-guide.js",
   "/local-transcription/worker.js",
   // Keep the offline grammar preview in step with the German page.
-  "/replacements/de/grammar-runtime.js?v=2026.12.31.1",
+  "/replacements/de/grammar-runtime.js?v=2026.12.31.2",
   "/replacements/de/grammar-catalog.js?v=20261102-content-2",
   "/device-access/learning-path.js",
   "/device-access/grammar-drafts.js",
@@ -130,7 +130,7 @@ async function installApp(restore = false) {
   await requireCurrentRelease();
   const existed = await caches.has(CACHE);
   const oldCache = restore ? await caches.open(CACHE) : null;
-  const stageName = CACHE + "-install-stage";
+  const stageName = `${CACHE}-install-stage`;
   // Staging hat einen eigenen Cache. Ein alter aktiver Worker erhält niemals
   // eine teilweise heruntergeladene neue Installation.
   if (!restore) await caches.delete(stageName);

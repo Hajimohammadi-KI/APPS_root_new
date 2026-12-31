@@ -21,7 +21,7 @@ function compute(value: string) {
     new Date(d.getTime() - d.getTimezoneOffset() * 60000)
       .toISOString()
       .slice(0, 19);
-  const stamp = value.length === 16 ? value + ":00" : value;
+  const stamp = value.length === 16 ? `${value}:00` : value;
   const tomorrow = new Date(end.getTime() + 86400000);
   const offset =
     (tomorrow.getTimezoneOffset() - end.getTimezoneOffset()) * 60000;
@@ -36,7 +36,7 @@ function Schedule({ locale }: { locale: Language }) {
   const t = translate(locale);
   const [value, setValue] = useState("");
   const dates = compute(value);
-  const format = new Intl.DateTimeFormat(locale + "-u-ca-gregory", {
+  const format = new Intl.DateTimeFormat(`${locale}-u-ca-gregory`, {
     dateStyle: "medium",
     timeStyle: "long",
   });
@@ -102,7 +102,11 @@ function reveal(selector: string) {
   target.querySelector("summary")?.focus({ preventScroll: true });
   target.scrollIntoView({ block: "start" });
 }
-const sections = ["review-speech", "review-writing", "review-days"] as const;
+const sections: readonly string[] = [
+  "review-speech",
+  "review-writing",
+  "review-days",
+];
 // Deep links can open this section before the learner interface hydrates.
 export function ReviewEvidence({ language }: { language: Language }) {
   const t = translate(language);
@@ -118,7 +122,7 @@ export function ReviewEvidence({ language }: { language: Language }) {
     // Direct links land on the requested instructions even after Studio hydrates.
     const navigate = () => {
       const id = window.location.hash.slice(1);
-      const pos = sections.findIndex((s) => s === id);
+      const pos = sections.indexOf(id);
       if (!panel.current || (pos < 0 && id !== "review-evidence")) return;
       setActive(Math.max(0, pos));
       reveal("#review-evidence");
@@ -132,7 +136,7 @@ export function ReviewEvidence({ language }: { language: Language }) {
     try {
       const html = await makeStandardReview(language);
       saveLocal(
-        (language === "en" ? "English" : "German") + "-C1-C2.html",
+        `${language === "en" ? "English" : "German"}-C1-C2.html`,
         html,
         "text/html;charset=utf-8",
       );

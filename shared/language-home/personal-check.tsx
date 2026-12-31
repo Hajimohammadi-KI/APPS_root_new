@@ -82,8 +82,8 @@ function summary(row: Summary, en: boolean, now: number) {
   // Use the same observed interval in the downloaded report and in the history.
   if (row.elapsedDays) {
     const { first, last } = row.elapsedDays;
-    const days = first === last ? String(first) : first + "–" + last;
-    parts.push(en ? "after " + days + " days" : "nach " + days + " Tagen");
+    const days = first === last ? String(first) : `${first}–${last}`;
+    parts.push(en ? `after ${days} days` : `nach ${days} Tagen`);
   }
   if (row.other) parts.push(row.other + (en ? " unverified" : " ungeprüft"));
   if (row.assisted)
@@ -166,22 +166,18 @@ export function personalReportLines(state: CoachState, now: number) {
       : "Vorher → Folgecheck derselben Einheiten. Späte Paare stehen separat im Verlauf. Andere Antworten können richtig sein. Sprachniveau und Trainingseffekt müssen getrennt geprüft werden.",
     ...comparisons.map(
       (phase) =>
-        "- " + labels[lang][phase] + " · " + pairedResult(counts[phase], en),
+        `- ${labels[lang][phase]} · ${pairedResult(counts[phase], en)}`,
     ),
     ...reports.flatMap((progress) => {
       return [
-        "### " + progress.origin + " · " + personalTitle(state, progress.skill),
+        `### ${progress.origin} · ${personalTitle(state, progress.skill)}`,
         ...phases.map((name) => {
           const row = progress[name];
-          return (
-            "- " +
-            labels[lang][name] +
-            " · " +
-            summary(row, lang === "en", now) +
-            (row.recordedAt === null
+          const date =
+            row.recordedAt === null
               ? ""
-              : " · " + new Date(row.recordedAt).toISOString())
-          );
+              : ` · ${new Date(row.recordedAt).toISOString()}`;
+          return `- ${labels[lang][name]} · ${summary(row, lang === "en", now)}${date}`;
         }),
       ];
     }),
@@ -209,7 +205,7 @@ function History({ state, now }: { state: CoachState; now: number }) {
           null,
           2,
         ),
-        "writing-checks-" + lang + ".json",
+        `writing-checks-${lang}.json`,
       );
       setFailed(false);
     } catch {

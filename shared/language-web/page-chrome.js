@@ -336,7 +336,7 @@ document.addEventListener("DOMContentLoaded", () => {
       // doubles as the counter, with the longer action name available to speech.
       options.lang = label.lang;
       options.dir = label.dir;
-      summary.setAttribute("aria-label", caption + " · " + summary.textContent);
+      summary.setAttribute("aria-label", `${caption} · ${summary.textContent}`);
       summary.textContent = caption;
       // The chooser is recreated before its old toggle event can fire. Start
       // the new question with the menu closed, without writing a preference.
@@ -371,7 +371,7 @@ document.addEventListener("DOMContentLoaded", () => {
         prefix.length,
       );
       const query = new URLSearchParams({ level: prefix.slice(0, 2), topic });
-      return { topic, review, href: "/practice?" + query };
+      return { topic, review, href: `/practice?${query}` };
     };
 
     // Daily responses include retries and open writing. Keep the actual count
@@ -401,14 +401,13 @@ document.addEventListener("DOMContentLoaded", () => {
           : en
             ? "Responses saved today"
             : "Antworten heute";
-      const label =
-        lang === "fa" ? "هدف " + target : (en ? "Goal " : "Ziel ") + target;
+      const label = `${lang === "fa" ? "هدف" : en ? "Goal" : "Ziel"} ${target}`;
       box.querySelector("strong").textContent = caption;
       box.querySelector("b").textContent = count;
       box.querySelector("span").textContent = label;
       const meter = box.querySelector("progress");
       meter.setAttribute("aria-label", caption);
-      meter.setAttribute("aria-valuetext", count + " · " + label);
+      meter.setAttribute("aria-valuetext", `${count} · ${label}`);
       meter.max = goal;
       meter.value = Math.min(saved, goal);
       box.classList.toggle("goal-reached", saved >= goal);

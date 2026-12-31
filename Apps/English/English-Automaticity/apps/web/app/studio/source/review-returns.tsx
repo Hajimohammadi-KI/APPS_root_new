@@ -238,7 +238,7 @@ export function ReviewReturns({ language }: { language: Language }) {
                 {t.agreement} {report.agreed} · {t.pending} {report.unresolved}
               </p>
               <p>
-                {report.standardPacket ? standard + " · " : ""}
+                {report.standardPacket ? `${standard} · ` : ""}
                 <strong>
                   {actions} {report.actionRequired}
                 </strong>

@@ -13,10 +13,10 @@ function speechReviewFilename(
   html: string,
   structured: boolean,
 ) {
-  if (!structured) return language + "-pronunciation-human-review.html";
+  if (!structured) return `${language}-pronunciation-human-review.html`;
   const id = /<article data-id="([a-f0-9]{12})/u.exec(html)?.[1];
   if (!id) throw Error("Missing sample ID");
-  return language + "-speech-" + id + ".html";
+  return `${language}-speech-${id}.html`;
 }
 
 export function HumanSpeechReview({

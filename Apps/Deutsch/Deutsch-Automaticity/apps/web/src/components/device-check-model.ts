@@ -31,7 +31,7 @@ export type SavedCheck = Choices & {
 };
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 export function deviceKey(language: "de" | "en", device: InstallPlatform) {
-  return "device-check:v1:" + language + ":" + device;
+  return `device-check:v1:${language}:${device}`;
 }
 function validate(row: SavedCheck) {
   // A later save may keep a genuine earlier result. Require at least

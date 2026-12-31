@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-31T00:23:01.778Z",
+  "publishedAt": "2026-12-31T08:58:46.446Z",
   "version": "20.9.76",
-  "webRelease": "2026.12.31.1",
+  "webRelease": "2026.12.31.2",
   "changes": [
+    "Übungslinks und Texte in der Hilfe und beim Überprüfen überarbeitet. Gespeicherte Antworten und Entwürfe behalten ihre bisherigen Speicherschlüssel.",
     "Die Aufnahme-Einstellung gilt sofort. Die Bestätigung zeigt, ob die Sitzung Ton enthält. Tagesplan und Grammatik bleiben bei Speicherproblemen nutzbar. Verbesserte Satzkorrektur und Navigation. Antworten werden auch bei einer Änderung der Gerätezeit gespeichert. Die aktive Gesprächsfrage bleibt bei Layoutänderungen im Blick.",
     "Lernfortschritt mit einer privaten Sicherung übertragen. Alte Codes auf der bisherigen Seite verwenden und neue Geräte auf der neuen Seite verbinden.",
     "Verbposition und Kommas bei Einschüben korrigieren. Themenlinks und Niveaus im Gesprächsstudio berücksichtigen.",

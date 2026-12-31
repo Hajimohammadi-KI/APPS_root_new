@@ -3,7 +3,7 @@
 // Refresh the ungraded writing feedback. Keep teacher requests out of offline caches.
 // Refresh the device report layout without clearing saved learner observations.
 // Refresh English and German review forms without touching learner choices.
-const CACHE = "english-automaticity-web-2026.12.31.1";
+const CACHE = "english-automaticity-web-2026.12.31.2";
 // Every Next.js document, including the fallback, needs its own build assets.
 const APP_PAGES = [
   "/",
@@ -128,7 +128,7 @@ async function installApp(restore = false) {
   await requireCurrentRelease();
   const existed = await caches.has(CACHE);
   const oldCache = restore ? await caches.open(CACHE) : null;
-  const stageName = CACHE + "-install-stage";
+  const stageName = `${CACHE}-install-stage`;
   // Staging hat einen eigenen Cache. Ein alter aktiver Worker erhält niemals
   // eine teilweise heruntergeladene neue Installation.
   if (!restore) await caches.delete(stageName);

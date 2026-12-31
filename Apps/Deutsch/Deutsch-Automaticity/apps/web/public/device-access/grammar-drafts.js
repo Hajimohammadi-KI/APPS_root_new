@@ -191,7 +191,7 @@ window.createGrammarDrafts = ({
         encodeURIComponent(identity);
       // encodeURIComponent never emits a literal colon, so this suffix
       // cannot collide with another question's original draft identity.
-      key = legacyKey + ":merged";
+      key = `${legacyKey}:merged`;
       owned.clear();
       assisted = false;
       readable = true;

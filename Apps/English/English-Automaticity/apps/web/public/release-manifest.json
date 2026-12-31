@@ -1,8 +1,9 @@
 {
-  "publishedAt": "2026-12-31T00:23:01.778Z",
+  "publishedAt": "2026-12-31T08:58:46.446Z",
   "version": "27.4.78",
-  "webRelease": "2026.12.31.1",
+  "webRelease": "2026.12.31.2",
   "changes": [
+    "Update how practice, review and support links are built. Saved answers and drafts use the same storage keys.",
     "Keep recording choices when switching screens, show when a session has no audio, and keep daily practice and grammar usable when storage is unavailable. Improve subject–verb feedback and lesson navigation. Save answers even when the device clock changes. Keep the active conversation question in view after the screen layout changes.",
     "Move saved progress with a private backup. Use the original site for old sync codes and the new site for future sync.",
     "Preserve comparisons between qualities in writing feedback. Limit daily conversation credit to the selected speaking steps.",

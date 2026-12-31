@@ -44,9 +44,9 @@ export function pdfReaderAppOrigin(request: Request): string {
   const incoming = new URL(request.url);
   if (!localApp(incoming.origin)) return incoming.origin;
   const host = request.headers.get("host");
-  if (host && !/[\s\/@?#]/u.test(host)) {
+  if (host && !/[\s/@?#]/u.test(host)) {
     try {
-      const candidate = new URL(incoming.protocol + "//" + host);
+      const candidate = new URL(`${incoming.protocol}//${host}`);
       if (localApp(candidate.origin) && candidate.port === incoming.port)
         return candidate.origin;
     } catch {

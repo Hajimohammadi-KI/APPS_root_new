@@ -80,7 +80,7 @@ describe("studio helpers", () => {
   test("only real speaking steps can earn daily credit", () => {
     for (const activity of ["2", "3", "6"]) {
       const entry = readStudioEntry(
-        "?from=daily&level=B1&activity=" + activity,
+        `?from=daily&level=B1&activity=${activity}`,
         origin,
       );
       expect(entry?.kind === "daily" && entry.activity).toBe(Number(activity));
@@ -95,7 +95,7 @@ describe("studio helpers", () => {
       "&activity=9",
       "&activity=2.5",
     ]) {
-      const entry = readStudioEntry("?from=daily&level=B1" + suffix, origin);
+      const entry = readStudioEntry(`?from=daily&level=B1${suffix}`, origin);
       expect(entry?.kind === "daily" && entry.level).toBe("B1");
       expect(entry?.kind === "daily" && entry.activity).toBeNull();
     }

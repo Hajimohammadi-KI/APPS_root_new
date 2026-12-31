@@ -490,7 +490,7 @@ export function LearningHome({
                 ? "B2–C2 · Local review, no grade"
                 : "B2–C2 · Lokal und ohne Note",
             href: ["B2", "C1", "C2"].includes(level)
-              ? "/writing?level=" + level
+              ? `/writing?level=${level}`
               : "/writing",
             icon: PenLine,
           },

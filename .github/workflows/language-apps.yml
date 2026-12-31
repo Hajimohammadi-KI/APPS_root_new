@@ -14,6 +14,8 @@ on:
       - "scripts/language-apps-roadmap.mjs"
       - "scripts/language-apps-roadmap.test.mjs"
       - "scripts/hosted-speech-assets*.mjs"
+      - "scripts/wait-for-practice-cache*.mjs"
+      - "scripts/writing-pilot/credential*.ts"
       - "scripts/build-local-transcription.mjs"
       - "scripts/build-german-transcription.mjs"
       - "scripts/language-static-accessibility.test.mjs"
@@ -35,6 +37,8 @@ on:
       - "scripts/language-apps-roadmap.mjs"
       - "scripts/language-apps-roadmap.test.mjs"
       - "scripts/hosted-speech-assets*.mjs"
+      - "scripts/wait-for-practice-cache*.mjs"
+      - "scripts/writing-pilot/credential*.ts"
       - "scripts/build-local-transcription.mjs"
       - "scripts/build-german-transcription.mjs"
       - "scripts/language-static-accessibility.test.mjs"
@@ -84,6 +88,22 @@ jobs:
       - run: bun shared/learning-core/sync-workspaces.mjs --check
       # Gemeinsame React-Ansichten bleiben ebenfalls synchron (A23).
       - run: bun scripts/sync-language-home.ts --check
+      - run: bun test scripts/wait-for-practice-cache.test.mjs
+
+  windows-teacher-storage:
+    name: Windows teacher file permissions
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/writing-pilot
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      # Only creates disposable folders in the runner's temp directory.
+      - run: bun test ./scripts/writing-pilot/credential.test.ts
 
   english:
     name: English Automaticity

@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { extname, resolve } from "node:path";
+import { waitForPracticeCache } from "./wait-for-practice-cache.mjs";
 const root = resolve(import.meta.dirname, "..");
 const require = createRequire(
   resolve(root, "Apps/English/English-Automaticity/package.json"),
@@ -24,7 +25,12 @@ const output = resolve(
   `artifacts/practice-offline/${new Date().toISOString().replace(/[:.]/g, "-")}`,
 );
 await mkdir(output, { recursive: true });
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await chromium.launch({
+  channel:
+    process.env.PLAYWRIGHT_CHROMIUM_CHANNEL ||
+    (process.platform === "win32" ? "msedge" : undefined),
+  headless: true,
+});
 const report = {
   createdAt: new Date().toISOString(),
   scope:
@@ -107,11 +113,13 @@ try {
       await page.waitForFunction(
         () => navigator.serviceWorker.controller?.state === "activated",
       );
-      await page.waitForFunction(
-        async (language) =>
-          !!(await caches.match(`/learning-core/curriculum-${language}.json`)),
-        language,
+      const { release } = JSON.parse(
+        await readFile(
+          resolve(root, app, "apps/web/public/web-release.json"),
+          "utf8",
+        ),
       );
+      await waitForPracticeCache(page, expect, language, release);
       assert(new URL(page.url()).searchParams.has("task"));
       await page.evaluate(async () => {
         for (const name of await caches.keys()) {

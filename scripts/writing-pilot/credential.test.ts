@@ -18,7 +18,7 @@ test.skipIf(process.platform !== "win32")(
       expect(/^[a-zA-Z0-9_-]{32}$/u.test(first)).toBeTrue();
       expect((await teacherCredential(temp)) === first).toBeTrue();
       // Independently inspect the file ACL. Do not copy any account or key to test output.
-      const result = Bun.spawnSync(
+      const check = Bun.spawn(
         [
           join(
             process.env.SystemRoot!,
@@ -27,6 +27,7 @@ test.skipIf(process.platform !== "win32")(
             "v1.0",
             "powershell.exe",
           ),
+          "-NoLogo",
           "-NoProfile",
           "-NonInteractive",
           "-Command",
@@ -35,14 +36,30 @@ test.skipIf(process.platform !== "win32")(
           '$ErrorActionPreference="Stop";$me=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$rules=[IO.File]::GetAccessControl($env:PILOT_TEST_FILE).GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]);if ($rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $me){exit 2}',
         ],
         {
-          env: { ...process.env, PILOT_TEST_FILE: teacherPath(temp) },
+          env: {
+            SystemRoot: process.env.SystemRoot,
+            windir: process.env.SystemRoot,
+            USERPROFILE: process.env.USERPROFILE,
+            LOCALAPPDATA: process.env.LOCALAPPDATA,
+            APPDATA: process.env.APPDATA,
+            TEMP: process.env.TEMP,
+            TMP: process.env.TMP,
+            PILOT_TEST_FILE: teacherPath(temp),
+          },
           windowsHide: true,
+          stdin: "ignore",
+          stdout: "ignore",
+          stderr: "ignore",
+          timeout: 8000,
         },
       );
-      expect(result.exitCode).toBe(0);
+      expect(await check.exited).toBe(0);
+      expect(check.signalCode).toBeNull();
       // Treat a corrupted, existing key as an error instead of silently replacing it.
       await writeFile(teacherPath(temp), "invalid");
-      await expect(teacherCredential(temp)).rejects.toThrow();
+      await expect(teacherCredential(temp)).rejects.toThrow(
+        "Check the existing local teacher credential",
+      );
       expect(await readFile(teacherPath(temp), "utf8")).toBe("invalid");
     } finally {
       await rm(temp, { recursive: true, force: true });
@@ -56,7 +73,9 @@ test.skipIf(process.platform !== "win32")(
     const temp = await mkdtemp(join(tmpdir(), "writing-existing-"));
     try {
       await mkdir(join(temp, "AutomaticityWritingPilot"));
-      await expect(teacherCredential(temp)).rejects.toThrow();
+      // Only a deliberate rejection of the inherited ACL counts. A hung
+      // process, a missing executable or a permission read error must fail.
+      await expect(teacherCredential(temp)).rejects.toThrow("(exit 3)");
       expect(await Bun.file(teacherPath(temp)).exists()).toBeFalse();
     } finally {
       await rm(temp, { recursive: true, force: true });
